@@ -21,6 +21,8 @@ import { readFileSync } from 'node:fs';
 import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
+import { PROVIDERS } from '../y3k-code/providers.mjs';
+import { LOGIN, RETIRED_LOGIN, loginCommand, toolOfLogin, signInLine } from '../src/code/sign-in.js';
 import { ownFailedLine } from '../src/brain.js';
 import { pair, movePairing, forgetPairing, savedPairing } from '../src/code/transport.js';
 import { watchForEngine } from '../src/code/onboard.js';
@@ -355,8 +357,15 @@ await ok('installed and signed in, signed out, or not installed — with the com
   const hello = (p) => ({ ok: true, version: '0.2.0', thinkers: ['claude'], providers: [claude(p)] });
   const a = await claudeCodeStatus({ cmd: engine(hello({ installed: true, auth: 'ok' })) });
   assert.deepEqual([a.reach, a.installed, a.auth], ['ok', true, 'ok']);
+  // (`claude(...)` above is an engine from before 0.3.24: it names `claude`,
+  // which opens an ordinary prompt when a sign-in has lapsed. The card shows
+  // the command that works whatever the engine names: code/sign-in.js.)
   const b = await claudeCodeStatus({ cmd: engine(hello({ installed: true, auth: 'signed-out' })) });
-  assert.deepEqual([b.auth, b.loginCommand], ['signed-out', 'claude']);
+  assert.deepEqual([b.auth, b.loginCommand], ['signed-out', 'claude auth login']);
+  const b2 = await claudeCodeStatus({ cmd: engine(hello({ installed: true, auth: 'signed-out', loginCommand: 'claude auth login' })) });
+  assert.equal(b2.loginCommand, 'claude auth login', 'and an engine that names it is believed');
+  const b3 = await claudeCodeStatus({ cmd: engine({ ok: true, version: '0.2.0', thinkers: ['claude'], providers: [{ id: 'claude', installed: true, auth: 'signed-out' }] }) });
+  assert.equal(b3.loginCommand, 'claude auth login', 'one that names none at all');
   const c = await claudeCodeStatus({ cmd: engine(hello({ installed: false, auth: 'not-installed' })) });
   assert.equal(c.installed, false);
 });
@@ -833,6 +842,45 @@ await ok('the page and the engine read a sign-in failure by the same pattern and
   assert.equal(SIGNED_OUT_WORDS.flags, AUTH_FAIL.flags);
   assert.equal(SIGNED_OUT_HERE, SIGNED_OUT, 'the page words the fix differently from the engine');
 });
+
+// THE COMMAND THAT SIGNS CLAUDE CODE IN (2026-11-27, later that day). Colin
+// updated to 0.3.23, was told "run `claude` in a terminal, then come back",
+// and was still not let in. With a LAPSED sign-in, `claude` opens its ordinary
+// prompt (in a folder it has not been used in, a question about trusting the
+// folder) and never asks anyone to sign in. `claude auth login` opens the
+// sign-in page in every state. One table says it on each side.
+await ok('the page and the engine name the same command for each tool, and Claude Code\'s is the one that opens its sign-in', () => {
+  assert.deepEqual(LOGIN, Object.fromEntries(Object.entries(PROVIDERS).map(([id, p]) => [id, p.login])), 'the page\'s table of sign-in commands has drifted from the engine\'s');
+  assert.equal(PROVIDERS.claude.login, 'claude auth login');
+  assert.notEqual(LOGIN.claude, RETIRED_LOGIN.claude, 'the retired command is the one in use');
+  // every sentence either side says about it carries that command, and none
+  // sends anyone to the prompt to type /login there
+  for (const said of [SIGNED_OUT, SIGNED_OUT_HERE, ownFailedLine({ code: 'signed-out' })]) {
+    assert.ok(said.includes('`claude auth login`'), said);
+    assert.doesNotMatch(said, /\/login/, said);
+  }
+});
+await ok('whatever an engine names, the page shows the command that works: the retired one is replaced, any other is believed', () => {
+  const claude = (o) => ({ id: 'claude', label: 'Claude Code', ...o });
+  assert.equal(loginCommand(claude({ loginCommand: 'claude' })), 'claude auth login', 'an engine before 0.3.24');
+  assert.equal(loginCommand(claude({ login: 'claude' })), 'claude auth login', 'the oldest, which said `login`');
+  assert.equal(loginCommand(claude({})), 'claude auth login', 'one that names none');
+  assert.equal(loginCommand(claude({ loginCommand: 'claude auth login' })), 'claude auth login');
+  assert.equal(loginCommand(claude({ loginCommand: 'claude auth login --sso' })), 'claude auth login --sso', 'a newer engine\'s word is its own to choose');
+  // the other tools' commands were never wrong: `gemini` IS how Gemini CLI signs in
+  assert.equal(loginCommand({ id: 'gemini', loginCommand: 'gemini' }), 'gemini');
+  assert.equal(loginCommand({ id: 'codex', loginCommand: 'codex login' }), 'codex login');
+  assert.equal(loginCommand({ id: 'codex' }), 'codex login');
+  assert.equal(loginCommand({ id: 'nobody' }), null);
+  assert.equal(loginCommand(null), null);
+  // whose step a refusal is about, from the command it carries
+  assert.deepEqual(['claude', 'claude auth login', 'codex login', 'gemini', 'opencode auth login', 'rm -rf', '', undefined].map(toolOfLogin), ['claude', 'claude', 'codex', 'gemini', 'opencode', null, null, null]);
+});
+await ok('the step as one sentence carries the command itself, and says what happens after it', () => {
+  assert.equal(signInLine({ id: 'claude', label: 'Claude Code', loginCommand: 'claude' }), 'Sign in to Claude Code first: run `claude auth login` in a terminal, approve the page that opens in your browser, then come back.');
+  assert.equal(signInLine({ id: 'codex', label: 'Codex', loginCommand: 'codex login' }), 'Sign in to Codex first: run `codex login` in a terminal, sign in, then come back.');
+  assert.equal(signInLine({ id: 'mystery', label: 'Mystery' }), 'Sign in to Mystery first, then come back.');
+});
 await ok('an older engine\'s "refused" that is really the sign-in is read as that; a real refusal is left alone', () => {
   assert.deepEqual(readOwnFailure({ ok: false, code: 'refused', error: LAPSED }), { ok: false, code: 'signed-out', error: SIGNED_OUT_HERE });
   assert.equal(readOwnFailure({ ok: false, code: 'failed', error: 'Not logged in · Please run /login' }).code, 'signed-out');
@@ -868,7 +916,8 @@ await ok('through an older engine the site hears "signed out", the orb says the 
   const line = ownFailedLine();
   assert.match(line, /signed out on this computer/);
   assert.match(line, /apart from the Claude app/);
-  assert.match(line, /run `claude` in a terminal, then \/login/);
+  assert.match(line, /run `claude auth login` in a terminal, approve the page that opens/);
+  assert.doesNotMatch(line, /\/login/);
   assert.ok(!/it said/.test(line), 'the orb still quotes the raw sentence instead of saying what to do');
   // and it is treated as a computer that cannot think here: let go, look again
   assert.ok(made[0].closed, 'every turn after would have failed the same way');

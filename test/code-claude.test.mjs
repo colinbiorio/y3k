@@ -551,7 +551,7 @@ await ok('it is said once, in words, with the fix — not ten retries and an API
   const mine = events5.filter((e) => e.sid === s5.sid);
   const said = mine.filter((e) => e.type === 'notice' && e.code === 'signed-out');
   assert.equal(said.length, 1, 'said ' + said.length + ' times');
-  assert.match(said[0].text, /type claude and press Return, then type \/login/);
+  assert.match(said[0].text, /type claude auth login and press Return, then approve the page/);
   assert.equal(mine.filter((e) => e.type === 'notice' && e.code === 'retry').length, 0, 'the retries still show');
   assert.ok(!mine.some((e) => e.type === 'message.block' && /API Error/.test(e.text || '')), 'the raw 401 is shown as Claude\'s reply');
   assert.equal(end5.status, 'error');
@@ -618,7 +618,7 @@ for (const scenario of ['expired', 'expired-bare']) {
     const mine = evs.filter((e) => e.sid === sx.sid);
     const said = mine.filter((e) => e.type === 'notice' && e.code === 'signed-out');
     assert.equal(said.length, 1, 'said ' + said.length + ' times');
-    assert.match(said[0].text, /type claude and press Return, then type \/login/);
+    assert.match(said[0].text, /type claude auth login and press Return, then approve the page/);
     assert.match(said[0].text, /apart from the Claude app/, 'nothing tells a person signed in to the app that this sign-in is another');
     assert.equal(endx.status, 'error');
     assert.equal(endx.auth, true, 'the turn ended without saying it was the sign-in — keep going and the page read it as any error');
@@ -703,7 +703,7 @@ console.log('\nyour presence, on your own sign-in:');
     const o = await engineS.handle({ cmd: 'brain.complete', provider: 'claude', system: 'x', prompt: 'y' });
     assert.equal(o.ok, false);
     assert.equal(o.code, 'signed-out');
-    assert.match(o.error, /\/login/);
+    assert.match(o.error, /claude auth login/);
     engineS.shutdown();
   });
   await ok('signed out in the newer words: the same answer, and the page is told at once', async () => {
@@ -714,7 +714,7 @@ console.log('\nyour presence, on your own sign-in:');
     engineE.subscribe((e) => seen.push(e));
     const o = await engineE.handle({ cmd: 'brain.complete', provider: 'claude', system: 'x', prompt: 'y' });
     assert.deepEqual([o.ok, o.code], [false, 'signed-out'], 'a lapsed sign-in is filed as: ' + o.code);
-    assert.match(o.error, /\/login/);
+    assert.match(o.error, /claude auth login/);
     assert.match(o.error, /apart from the Claude app/);
     assert.ok(!/OAuth/.test(o.error), 'the client\'s raw sentence is passed on as the fix');
     // the look at start said "signed in" (what is kept on the computer looks
@@ -741,7 +741,7 @@ console.log('\nyour presence, on your own sign-in:');
     const lapsed = await think({ FAKE_CLAUDE_AUTH_FLIP: flip });
     assert.equal(lapsed.ran, 1, 'the turn never ran: the answer came from the look before it, not from the question after');
     assert.equal(lapsed.r.code, 'signed-out', 'the next rewording would be a refusal again: ' + lapsed.r.code);
-    assert.match(lapsed.r.error, /\/login/);
+    assert.match(lapsed.r.error, /claude auth login/);
     assert.equal(lapsed.seen.filter((ev) => ev.type === 'provider.status' && Array.isArray(ev.providers)).pop()?.providers.find((p) => p.id === 'claude').auth, 'signed-out');
     // the client says someone IS signed in → a refusal, in its own words, as before
     const inn = await think({});

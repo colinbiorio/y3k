@@ -12,6 +12,7 @@ import { renderDiff, diffStat } from './diff.js';
 import { langOf, highlight } from './highlight.js';
 import { fmtTokens } from './context-panel.js';
 import { usdText } from './meters.js';
+import { LOGIN } from '../sign-in.js';
 
 const KIND_ICON = { bash: 'terminal', edit: 'edit', write: 'file', read: 'read', search: 'search', web: 'web', mcp: 'plug', task: 'agent', todo: 'todo', plan: 'plan', question: 'question', other: 'dot' };
 const STATUS = { running: 'running', waiting: 'waiting on you', ok: '', error: 'error', denied: 'denied', stopped: 'stopped' };
@@ -535,8 +536,8 @@ export function renderItem(it, ctx) {
       if (it.code === 'signed-out') {
         return h('div.it.sys.lv-error.cv-signedout',
           h('b', 'Claude Code is signed out on this computer.'),
-          h('span', ' Its sign-in expired, so your message never reached Claude. To fix it: open Terminal, type '), h('code', 'claude'),
-          h('span', ' and press Return, then type '), h('code', '/login'), h('span', ' and sign in. Then send your message again here.'));
+          h('span', ' Its sign-in expired, so your message never reached Claude. To fix it: open Terminal, type '), h('code', LOGIN.claude),
+          h('span', ' and press Return, then approve the page that opens in your browser. Then send your message again here.'));
       }
       // the line between a conversation and the one it continues
       if (it.code === 'prior') return h('div.it.sys.cv-priorline', h('i'), h('span', it.text), h('i'));

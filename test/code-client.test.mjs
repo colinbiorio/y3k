@@ -551,7 +551,11 @@ await ok('signed out: the fix as steps, with what to type set apart; the turn sa
   const el = renderItem({ uid: 9100, kind: 'notice', level: 'error', code: 'signed-out', text: 'x' }, noCtx);
   assert.ok(el.classList.contains('cv-signedout'));
   assert.match(el.textContent, /Claude Code is signed out on this computer\./);
-  assert.deepEqual([...el.querySelectorAll('code')].map((c) => c.textContent), ['claude', '/login']);
+  // ONE command, and one that opens the sign-in by itself (2026-11-27): the
+  // step read `claude` then `/login`, and plain `claude` is where people stopped
+  assert.deepEqual([...el.querySelectorAll('code')].map((c) => c.textContent), ['claude auth login']);
+  assert.match(el.textContent, /type claude auth login and press Return, then approve the page that opens in your browser\./);
+  assert.doesNotMatch(el.textContent, /\/login/);
   const end = renderItem({ uid: 9101, kind: 'turn-end', status: 'error', error: 'Failed to authenticate. API Error: 401 …', auth: true }, noCtx);
   assert.equal(end.textContent, 'Not sent — Claude Code needs you to sign in again (see above).');
   assert.doesNotMatch(end.textContent, /API Error/);
@@ -4993,8 +4997,9 @@ console.log('\ny3kode\'s front door:');
     const t = mkOb();
     t.show(() => t.ob.toolRow(claudeOut));
     const text = t.box.textContent;
-    assert.match(text, /Sign in to Claude Code first: open Terminal, run claude, sign in, then come back\./);
-    assert.equal(byClass(byClass(t.box, 'ob-signin')[0], 'cm')[0].textContent, 'claude');
+    // (claudeOut is an engine before 0.3.24, naming `claude`: the page shows the command that works)
+    assert.match(text, /Sign in to Claude Code first: open Terminal, run claude auth login, approve the page that opens in your browser, then come back\./);
+    assert.equal(byClass(byClass(t.box, 'ob-signin')[0], 'cm')[0].textContent, 'claude auth login');
     // whose sign-in: a person signed in to the Claude app all day reads "sign
     // in to Claude Code" as y3kode having lost it (Colin, 2026-11-27)
     const whose = byClass(t.box, 'ob-whose');

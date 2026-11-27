@@ -22,11 +22,21 @@
 //    `opencode auth list`; for Gemini CLI, the sign-in type its settings name
 //    and whether its sign-in cache exists (the cache itself is never opened).
 
+// WHAT SIGNS CLAUDE CODE IN (2026-11-27, 0.3.24). This read `claude`, and for
+// someone who has never signed in that is right: Claude Code opens on its
+// sign-in. For a sign-in that has LAPSED it is wrong. `claude` then opens its
+// ordinary prompt (in a folder it has not been used in, a question about
+// trusting the folder first) and says nothing about signing in until a message
+// is sent. Colin ran it, saw nothing to do, came back, and was told to run it
+// again. `claude auth login` opens the sign-in page in every one of those
+// states and asks nothing else. Every sentence the engine says about signing
+// Claude Code in is made from this one line (engine.mjs, brain.mjs,
+// adapters/claude.mjs), and the page keeps the same table (src/code/sign-in.js).
 export const PROVIDERS = {
   claude: {
     label: 'Claude Code', vendor: 'Anthropic', bin: 'claude', adapter: 'claude', ready: true,
     install: { mac: 'curl -fsSL https://claude.ai/install.sh | bash', linux: 'curl -fsSL https://claude.ai/install.sh | bash', win: 'irm https://claude.ai/install.ps1 | iex', npm: 'npm install -g @anthropic-ai/claude-code' },
-    login: 'claude', methods: ['subscription', 'apiKey'], keyEnv: 'ANTHROPIC_API_KEY', keyPattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/,
+    login: 'claude auth login', methods: ['subscription', 'apiKey'], keyEnv: 'ANTHROPIC_API_KEY', keyPattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/,
     keyUrl: 'https://console.anthropic.com/settings/keys',
     models: [{ id: 'default', label: 'Default' }, { id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'haiku', label: 'Haiku' }],
   },
