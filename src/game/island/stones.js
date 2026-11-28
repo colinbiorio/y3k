@@ -13,13 +13,14 @@
 // the ground, its foot sees less sky. It takes the island's light as everything there does (the true sky's or the
 // present one's, the land's own shadow, the shadow maps, the sky's share at its place), and casts into the shadow maps.
 // WET where the sea reaches: as high as the swash runs (water.js's own numbers), and as high as the spray wets an open
-// shore: darker (the water in its pores) and glossy, the sky in it; under the mean water it is seen through the water,
-// as a body wading is.
+// shore: darker (the water in its pores) and glossy, the sky in it; what of it stands under the sea's sheet is covered
+// by the sheet (the sea draws its own floor there: a rock under water is not seen).
 //
 // HOW MANY, HOW FINE. The rocks are planted a square at a time round the eye, nearest first (a few milliseconds a frame
-// at most), each square's largest first. A rock is drawn out to ROCKS.far of its own lengths (a few pixels high there:
-// past that the ground's own texture carries it), at the level its distance over its length calls for; which level each
-// is at is worked out again when the eye has moved a few metres. Each model's each level is one instanced drawing.
+// at most), each square's largest first. A rock is drawn out to ROCKS.far of its own lengths (some eight pixels high
+// there: past that the ground's own texture carries it), in the way its distance over its length calls for (STONES,
+// below: six ways, from the whole scan to a speck); which each is at is worked out again when the eye has moved a few
+// metres. Each model's each way is one instanced drawing.
 // Past STONES.speck of its lengths (under some twenty-five pixels high) a rock is a SPECK: twenty triangles or twelve in
 // its scan's box, in its scan's mean colour. (A scan's last level, a hundred triangles, on a rock ten pixels high is a
 // hundred triangles each smaller than a pixel, and the GPU shades a pixel again for each of them that touches it:

@@ -263,7 +263,25 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-11-27** (latest) — **The camera does not take the microphone** (`src/main.js`, `src/camera.js`,
+- **2026-11-28** (latest) — **Lord Howe Island's rocks, and what the sea leaves on its beaches**
+  (`src/game/island/rocks.js`, `stones.js`, `rocks/`, new; `terrain.js`, `water.js`, `island.js`, `view.js`;
+  `scripts/island/rocks-build.mjs`, `rock-textures.py`; `test/rocks.test.mjs`, 7 checks). The last of four parts of the
+  island brought to standard. Nine scanned models from Poly Haven (CC0; credited all the same:
+  namaqualand_boulder_03, rock_07, rock_09, namaqualand_boulder_06, namaqualand_boulder_05, dead_quiver_branch_01,
+  dead_tree_trunk, lambis_shell, stone_01; GAME.md names who made each), each cut to three levels of detail with its
+  fine shape kept in a normal map in its own space, graded to the island's basalt, bleached wood and coral. Where they
+  lie is worked out from the island's own heights: talus under the mountains' walls (fallen blocks laid as families, the
+  greatest nearest the wall, half buried in the litter), boulder shores where the mountains and the headlands meet the
+  open sea (sea-rounded, each great boulder with its nest, pebbles between), and on the lagoon's clean sand only a sparse
+  wrack line and patches of coral rubble: 1.77 million rocks, each in the same place every time, planted round the eye
+  a square at a time and drawn instanced at the level its distance calls for. A rock is sunk in the ground with the
+  ground's colour climbing its foot, lit and shadowed as the island is, black and glossy where the sea wets it. The walls
+  are stacked lava flows of uneven thickness, each its own shade, with seams, ledges and columns. Two things of the
+  sea's own were mended at a steep shore: the swash's front no longer rules a white wire along it, and the white water
+  near the eye is foam with holes and a torn edge, not a flat band. 3.2 MB more is fetched when the island is first
+  come to (a phone's 1.1 MB). COST_PLACEHOLDER GAME.md "The island's rocks, and what the sea leaves on its beaches" has
+  the sources, the rules, what is rough (a body still walks through a rock) and what was measured.
+- **2026-11-27** — **The camera does not take the microphone** (`src/main.js`, `src/camera.js`,
   `src/voice.js`, `styles.css`). Colin: "mic and camera don't seem to be able to be served at the same time". Seen
   in Chromium with a stand-in camera and microphone: with a spoken conversation on, pressing the camera opened the
   lens and, 460 ms later, sent the camera's own greeting turn ("I just turned my camera on"), and every turn closes
