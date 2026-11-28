@@ -391,9 +391,14 @@ vec4 isleFlow = vec4( 0.0 );       // and where the pixel is in it: its share up
 // FLOWS.y of that (so one is 0.2 to 1.8 of it thick), and lie nearly level, wandering a few metres along the wall.
 void isleFlows( float y ) {
   float B = ${num(FLOWS.every)}, k0 = floor( y / B );
-  float ya = B * ( k0 - 1.0 + ${num(FLOWS.shift)} * ( lhHash( int( k0 ) - 1, 71 ) - 0.5 ) ), yb = B * ( k0 + ${num(FLOWS.shift)} * ( lhHash( int( k0 ), 71 ) - 0.5 ) );
-  float yc = B * ( k0 + 1.0 + ${num(FLOWS.shift)} * ( lhHash( int( k0 ) + 1, 71 ) - 0.5 ) ), yd = B * ( k0 + 2.0 + ${num(FLOWS.shift)} * ( lhHash( int( k0 ) + 2, 71 ) - 0.5 ) );
-  float lo = yc <= y ? yc : yb <= y ? yb : ya, hi = yb > y ? yb : yc > y ? yc : yd, id = yc <= y ? k0 + 1.0 : yb <= y ? k0 : k0 - 1.0;
+  // (the two feet that can lie in the pixel's own stretch of height first; then the one above or the one below, as the
+  // pixel's place asks: three hashes, not four)
+  int ki = int( k0 );
+  float yb = B * ( k0 + ${num(FLOWS.shift)} * ( lhHash( ki, 71 ) - 0.5 ) ), yc = B * ( k0 + 1.0 + ${num(FLOWS.shift)} * ( lhHash( ki + 1, 71 ) - 0.5 ) );
+  float lo, hi, id;
+  if ( yc <= y ) { lo = yc; hi = B * ( k0 + 2.0 + ${num(FLOWS.shift)} * ( lhHash( ki + 2, 71 ) - 0.5 ) ); id = k0 + 1.0; }
+  else if ( yb <= y ) { lo = yb; hi = yc; id = k0; }
+  else { lo = B * ( k0 - 1.0 + ${num(FLOWS.shift)} * ( lhHash( ki - 1, 71 ) - 0.5 ) ); hi = yb; id = k0 - 1.0; }
   float h1 = lhHash( int( id ), 73 ), h2 = lhHash( int( id ), 79 );
   isleFlow = vec4( ( y - lo ) / ( hi - lo ), hi - lo, h1, h2 );
   isleFlowOff = vec2( h1 * 37.0, h2 * 13.0 + lo * 0.37 );
@@ -476,17 +481,21 @@ void isleLayer( int i, float dist, vec3 dpx, vec3 dpy, vec3 n0, bool steep, out 
     // ITS LAVA FLOWS (isleFlows, above): each its own shade; a dark seam under each flow's foot where the one below has
     // weathered back, some with the red of baked soil in it; its top a ledge, rubbly and paler, the island's dark green
     // on it in patches; columns down the thick ones. A flow thinner than a pixel or two gives way to the wall's mean.
-    #ifndef ISLE_NO_FLOWS
+    #if ! defined( ISLE_NO_FLOWS ) && ! defined( ISLE_NO_STEEP ) && ! defined( ISLE_WATER )
     if ( isleFlow.y > 0.0 ) {
       float T = isleFlow.y, f = isleFlow.x, px = max( length( dpx ), length( dpy ) ), seen = 1.0 - smoothstep( 0.25 * T, 0.8 * T, px ), al = dot( isleW.xz, along );
       float seam = ( 1.0 - smoothstep( 0.0, 0.5 + 1.2 * px, f * T ) ) * seen, top = smoothstep( T - 1.3 - px, T - 0.3, f * T ) * seen;
       vec3 c = col.rgb * mix( 1.0, 0.74 + 0.5 * isleFlow.z, seen );
       c *= 1.0 - 0.5 * seam; c = mix( c, c * vec3( 1.9, 0.9, 0.6 ), seam * step( 0.78, isleFlow.w ) * 0.8 );
       c *= 1.0 + 0.22 * top;
-      c = mix( c, vec3( 0.026, 0.052, 0.017 ), top * 0.8 * smoothstep( 0.42, 0.62, gn( vec2( al * 0.22 + isleFlow.z * 31.0, isleFlow.w * 17.0 ) ) ) );
+      // (the patches' noise is worked out only on a ledge, the columns only in a thick flow near enough to show them: most
+      // of a wall's pixels are neither)
+      if ( top > 0.0 ) c = mix( c, vec3( 0.026, 0.052, 0.017 ), top * 0.8 * smoothstep( 0.42, 0.62, gn( vec2( al * 0.22 + isleFlow.z * 31.0, isleFlow.w * 17.0 ) ) ) );
       // (columns: cooling joints a metre or so apart down the middle of a thick flow, seen only where a pixel is finer than them)
-      float cols = smoothstep( 7.0, 11.0, T ) * smoothstep( 0.12, 0.3, f ) * smoothstep( 0.92, 0.7, f ) * ( 1.0 - smoothstep( 0.25, 0.7, px ) );
-      if ( cols > 0.0 ) { float u = fract( al * ( 0.7 + 0.5 * isleFlow.z ) + 0.6 * gn( vec2( al * 0.4, isleFlow.w * 9.0 ) ) ); c *= 1.0 - 0.34 * cols * ( 1.0 - smoothstep( 0.0, 0.16, min( u, 1.0 - u ) ) ); }
+      if ( T > 7.0 && px < 0.7 && f > 0.12 && f < 0.92 ) {
+        float cols = smoothstep( 7.0, 11.0, T ) * smoothstep( 0.12, 0.3, f ) * smoothstep( 0.92, 0.7, f ) * ( 1.0 - smoothstep( 0.25, 0.7, px ) );
+        float u = fract( al * ( 0.7 + 0.5 * isleFlow.z ) + 0.6 * gn( vec2( al * 0.4, isleFlow.w * 9.0 ) ) ); c *= 1.0 - 0.34 * cols * ( 1.0 - smoothstep( 0.0, 0.16, min( u, 1.0 - u ) ) );
+      }
       col.rgb = c;
     }
     #endif
