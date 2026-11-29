@@ -251,12 +251,15 @@ promise (the screenshot's floating thumbnail, a photo from Photos) as a file;
 Chrome on a Mac does not read file promises, only file URLs, its own drags of web
 content, and, in recent builds, raw image data on the drag. A picture dragged
 from another page in Chrome is a file. In other browsers it can arrive as its
-address alone (`text/uri-list`), and the room takes none of those. The page
-cannot fetch such an address: its content policy lets it reach only the site
-itself, the engine and a few named services. Two things could be done with one:
-hand the address to the coder as words, or have y3kode fetch it on this
-computer. The second is a new power, to be weighed before it is given. Pasting
-works in every browser.
+address alone (`text/uri-list`). The page cannot fetch such an address: its
+content policy lets it reach only the site itself, the engine and a few named
+services. So the address goes into the composer as words, "a picture from
+<address>" (the `<img>` the drag carried, before the link round it), for the
+coder to fetch if it likes. A link that is no picture goes as its address alone,
+and only web addresses are taken. A drag that began on the page itself stays the
+browser's own. Having y3kode fetch the picture on this computer would be a new
+power for the engine, to be weighed before it is given (Orion, 29 Nov 2026).
+Pasting works in every browser.
 
 ## what is not promised
 

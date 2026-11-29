@@ -906,6 +906,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.addEventListener('dragover', onDragOver);
     window.addEventListener('dragleave', onDragLeave);
     window.addEventListener('drop', onDrop);
+    // (a drag that begins on this page is the browser's own: a picture's address is taken only from outside)
+    window.addEventListener('dragstart', onDragStart);
+    window.addEventListener('dragend', onDragEnd);
     ui.scroll.addEventListener('scroll', () => { ui.scroll.classList.toggle('scrolled', ui.scroll.scrollTop > 4); });
     pairFromLink();
     renderChrome();
@@ -928,6 +931,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.removeEventListener('dragover', onDragOver);
     window.removeEventListener('dragleave', onDragLeave);
     window.removeEventListener('drop', onDrop);
+    window.removeEventListener('dragstart', onDragStart);
+    window.removeEventListener('dragend', onDragEnd);
+    innerDrag = false;
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
     window.Y3K?.liquid?.unring?.(ui.bar);
@@ -3065,7 +3071,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // is a picture refused, and the room says why, once a drag.
   // While a picture is over the room, what it would join is lit (.cv-dropping)
   // — and nothing is lit, and the pointer says no, where it would not be taken.
-  const dropHere = (e) => hasFiles(e) && dropTarget(e, dropState(document)) === 'kode';
+  // A PICTURE'S ADDRESS goes the same ways (Orion's call on Colin's list, 29 Nov
+  // 2026: "give it to the coder as words for now"). Firefox, and Safari for
+  // another site's picture, hand over only where it lives (text/uri-list), and
+  // the page cannot fetch it (CODE.md "pictures and files for the coder"); so it
+  // goes into the composer as words, "a picture from <address>" (a link that is
+  // no picture, as its address alone), and the coder fetches it if it likes. A
+  // drag that began on this page — words or a link moved within it — stays the
+  // browser's own (dragstart is heard only for those).
+  let innerDrag = false;
+  const onDragStart = () => { innerDrag = true; };
+  const onDragEnd = () => { innerDrag = false; };
+  const hasAddress = (e) => !innerDrag && !hasFiles(e) && Array.from(e?.dataTransfer?.types || []).includes('text/uri-list');
+  const dropHere = (e) => (hasFiles(e) || hasAddress(e)) && dropTarget(e, dropState(document)) === 'kode';
   // ended, and a line said to it continues it first (send: ONE CONVERSATION) — the composer's own test, too (renderDock)
   function lineGoesOn(s) { return !!s && s.state === 'ended' && !!s.providerSessionId && !viewingSid; }
   // 'take' (a conversation a line goes to) · 'wait' (none yet) · 'shut' (ended, and nothing to continue)
@@ -3245,9 +3263,31 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   function onDrop(e) {
     dragLight(false);
-    if (!dropHere(e)) return;
+    if (!dropHere(e)) { innerDrag = false; return; }
     e.preventDefault();
-    takeDropped([...(e.dataTransfer?.files || [])]);
+    if (hasFiles(e)) takeDropped([...(e.dataTransfer?.files || [])]);
+    else takeAddress(e.dataTransfer);
+  }
+  // where a dragged picture lives: the <img> the drag carried, else its first address. → { url, picture } or null
+  function addressOf(dt) {
+    const html = String(dt?.getData?.('text/html') || '');
+    const img = /<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i.exec(html)?.[1] || '';
+    const uri = String(dt?.getData?.('text/uri-list') || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l && !l.startsWith('#')) || '';
+    const url = /^https?:\/\//i.test(img) ? img : uri;
+    if (!/^https?:\/\/\S+$/i.test(url)) return null;
+    return { url, picture: !!img || /\.(png|jpe?g|gif|webp|avif|svg|bmp|heic)([?#]|$)/i.test(url) };
+  }
+  function takeAddress(dt) {
+    const way = dropWay();
+    if (way === 'shut') { sayShut(); return; }
+    const a = addressOf(dt);
+    if (!a) return;
+    const words = a.picture ? `a picture from ${a.url}` : a.url;
+    setDraft(draft.trim() ? `${draft.replace(/\s+$/, '')} ${words}` : words);
+    renderDock();
+    redrawHome();
+    if (way === 'wait') toast(`${a.picture ? 'the picture\'s address' : 'the address'} will go with your first message to the coder`);
+    else dockUi?.ta.focus({ preventScroll: true });
   }
   function takeDropped(files) {
     const way = dropWay();

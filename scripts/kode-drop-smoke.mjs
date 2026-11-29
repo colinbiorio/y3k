@@ -265,6 +265,19 @@ try {
   }
   r = await dropAt('composer'); await shot('2-live-taken');
   await clearAll();
+  // a picture's address from another page, with no file (as Firefox, or Safari from another site, hands one
+  // over): into the composer as words, for the coder to fetch (the page cannot)
+  await page.fill('#chat .cv-input', '');
+  const ap = await page.evaluate(pointFor, 'list');
+  const items = [{ mimeType: 'text/uri-list', data: 'https://example.com/page' },
+    { mimeType: 'text/html', data: '<a href="https://example.com/page"><img src="https://cdn.example.com/cat.png"></a>' }];
+  for (const type of ['dragEnter', 'dragOver', 'drop']) await cdp.send('Input.dispatchDragEvent', { type, x: ap.x, y: ap.y, data: { items, dragOperationsMask: 1 | 2 | 16 } });
+  await page.waitForTimeout(T(500));
+  const words = await page.inputValue('#chat .cv-input');
+  console.log(`    a picture's address, no file: the composer says ${JSON.stringify(words)}`);
+  check('a picture\'s address from another page goes into the composer as words', words === 'a picture from https://cdn.example.com/cat.png', words);
+  check('…and the page stays where it was', new URL(page.url()).origin === new URL(SITE).origin, page.url());
+  await page.fill('#chat .cv-input', '');
 
   // the composer names the model CHOSEN (Colin: "i have opus 5.5 selected rn but the chat name is still 'Fable 5.2'")
   await page.fill('#chat .cv-input', 'hello there');
