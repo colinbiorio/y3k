@@ -119,6 +119,131 @@ the house, the workshop, the tower, the hall) are in the bar's build list. **The
 something to fight** came forward at Colin's word the same day: press **bots**,
 call one up, and throw the ring at it.
 
+### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
+
+The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the
+lagoon; the island's own plants; the rocks and the beach's life). The island had no rock on it but its ground's own
+textures: the feet of its walls were bare slopes, the shores under its mountains sand
+([`src/game/island/rocks.js`](src/game/island/rocks.js), [`stones.js`](src/game/island/stones.js) and `rocks/`, new;
+`terrain.js`, `water.js`, `island.js`, `view.js`; `scripts/island/rocks-build.mjs`, `rock-textures.py`;
+`test/rocks.test.mjs`).
+
+- **What a rock is.** A scanned model from Poly Haven (polyhaven.com, CC0: no rights reserved; credited all the same,
+  by asset and by who made it, as Poly Haven lists them). Nine of them: a great angular block
+  (`namaqualand_boulder_03`, Jenelle van Heerden and Dario Barresi), a blocky fragment (`rock_07`, Jenelle van Heerden)
+  and a flat-faced splinter (`rock_09`, Jenelle van Heerden) for what falls from the walls; a rounded boulder
+  (`namaqualand_boulder_06`, Greg Zaal and Jenelle van Heerden) and a flatter one (`namaqualand_boulder_05`, Jenelle
+  van Heerden and Dario Barresi) for what the surf has rounded; a bleached forked branch (`dead_quiver_branch_01`, Greg
+  Zaal and Jenelle van Heerden), a drift log (`dead_tree_trunk`, Rob Tuytel), a spider conch (`lambis_shell`, Kuutti
+  Siitonen) and a pitted lump for dead coral (`stone_01`, Dario Barresi and Rico Cilliers). Each is cut to three levels
+  of about 3,000, 600 and 120 triangles (the beach's things to two) by meshoptimizer's simplifier (MIT; a tool of the
+  build, not of the page), and its fine shape is kept in a normal map in the model's own space, baked from the scan's,
+  so every level is lit as the whole scan: a level's triangles are only its outline. Their colours are graded to the
+  island's: the angular basalt 0.08 to 0.09, the sea-rounded 0.12 to 0.13 (weathered grey), the wood bleached, the coral pale
+  (`src/game/island/rocks/rocks.json` says what each came from and was graded to). A rock's shape has no size of its own:
+  the talus's blocks are the fragment and the block at 0.3 to 5.6 m, and within 7 to 15 m of the eye the grain of the
+  land's own scanned basalt is read over them. A rounded boulder's has: it is drawn at no more than 1.5 times its scan,
+  and the long one lies on a side or on its back, never on its end.
+- **Where they lie, and by what rule** (rocks.js, no page and no GPU: the suite runs it). From the island's own 16 m
+  heights, once: a WALL is a point steeper than 45 degrees with two such beside it, higher than 10 m (7,418 points, 6,832
+  of them the southern mountains'); TALUS lies within 125 m below a wall and 5 m or more under it, thickest at the
+  wall's foot, its blocks greater under a greater wall (11,499 points); a ROCKY SHORE is where the land behind the
+  water's edge is steep or a wall stands within a few hundred metres, on the open sea's side, and in the lagoon only at
+  its steepest points (9,187 points). Neither is a sprinkling. A fallen block breaks and brings smaller ones with it: each
+  is laid as a FAMILY, a great one with its smaller ones touching it, more of them down the slope than up, scree between
+  the families where the talus is thickest. A boulder shore's great boulders (0.7 to 2.4 m) each hold a nest of smaller
+  ones, with cobbles between, thickest at the water's edge, thinning up to the storm ridge at 3.3 m and out to 1.3 m of
+  water, an angular block from the wall among them and now and then a ledge the swash runs over. 1,769,860 rocks on the
+  island (240,961 talus blocks, 52,606 pieces of scree, 1,090,496 boulders, 384,053 cobbles, 1,744 ledges), 72,757 of
+  them 1.2 m and over; each by its cell's own number, so the same block lies in the same place every time.
+- **The beaches** are clean coral sand, so what the sea leaves is sparse: along the top of the swash, a hand over its
+  reach and wandering, a WRACK LINE of lumps of dead coral, a shell, a bleached stick (one thing to two metres of
+  beach), and once in some hundred and fifty metres a drift log; and where the lagoon's beaches meet the water, coral
+  rubble in patches a few metres across. 9,772 things on the lines, 33 of them logs, and 32,371 pieces of rubble. A
+  boulder shore keeps its own: no wrack line there, its ground the shore's pebbles to the storm ridge, the floor under
+  its water rubble.
+- **How a rock stands in the island.** On the ground's own height, its upright the ground's own normal with a lean of
+  its own, a fifth to three fifths of its height sunk along that (more on a slope: a block on a slope is dug in, not
+  perched). The ground's colour climbs its foot, higher on its uphill side, and its foot sees less sky; moss on what
+  faces up in the forest's shade and Gower's mist; its colour takes the land's own shape as the ground's does (a gully
+  is darker than a ridge). It is lit as everything on the island is (either sky, the land's own shadow, the shadow maps,
+  the sky's share at its place) and casts into the shadow maps. No rock is drawn where a building stands.
+- **At the water.** A rock is WET where the sea reaches: soaked as high as the swash runs there and, above that, as high
+  as the sea throws its water (a hand in the lagoon's shelter, a rock's own height on a shore open to the swell), drying
+  upward along a wandering line; it keeps 0.45 of its dry colour, as wet sand does, and its film is glossy, most where
+  the swash is on it now. On an open shore, where the swash's film or the sea's own sheet stands round its foot, a thin
+  collar of lace laps its sides. Two things of the sea's own were mended with it, both there before the rocks (main
+  draws them at the same view and instant). **The swash's front** on the land carried a lace a few centimetres of water
+  deep: forty centimetres of beach on the lagoon's gentle slope, but a hand's width on steep ground, a white wire ruled
+  along the shore through the rocks; it now fades from a slope of 0.15 and is gone from 0.45 (terrain.js FRONT). **The
+  white water near the eye** was the share of foam under each pixel, which on a steep open shore is a flat white band
+  three metres wide with a ruled edge; where a pixel is finer than 1.6 m it is now foam (terrain.js FOAM): its thickest
+  is lace with holes in it, it lies in rafts with dark water between them and drains to a web as it ages, the oldest
+  lets the water show through, it thins toward the break's outer edge so that edge is torn, and on a steep shore it thins
+  to nothing where the water does. From afar it is the band it was.
+- **The walls' lava flows** (owed from the ground's part: from 200 to 400 m a wall showed its scan's strata in rows 13 m
+  apart). Lord Howe's walls are stacked basalt flows of uneven thickness. A flow's foot is every 11 m with each moved by
+  up to 0.4 of that either way, so a flow is 2.2 to 19.8 m thick, and lies nearly level, wandering a few metres along the
+  wall; each has its own shade and its own stretch of the scan, a dark seam at its foot where the one below has weathered
+  back (some with the red of baked soil), a paler rubbly ledge at its top with the island's dark green on it in patches,
+  and columns down the thick ones where a pixel is finer than they are (terrain.js FLOWS). Under a wall, where its talus
+  lies, the pale band of weathered rock at its foot is broken up by litter and soil.
+- **How many, how fine.** The rocks are planted a 64 m square at a time round the eye, nearest first, 3 ms a frame at
+  most, and a square far off is asked only for the rocks long enough to be drawn from there. A rock is drawn by its size
+  on the screen, a pebble's levels as a great block's. Each scan is cut to five levels, each about half the one before
+  (2,400 triangles, 1,050, 480, 220, 110): the first within 4.4 of the rock's own lengths (450 pixels high and over at
+  the most pixels the page draws), the second within 6.5 (300), the third within 13 (150), the fourth within 26 (75),
+  the last within 80 (25: with the scan's shape in its light to 40 lengths, then by its triangles' own normals); and
+  from there to 250 lengths (8 pixels) it is a SPECK: twenty triangles in its scan's box for a sea-rounded scan, a
+  block of twelve flat ones for an angular one, in the scan's mean colour. Under eight pixels it is not drawn: the
+  ground's own texture carries the far field (a pebble goes sooner still). The land's grain is read over a rock only
+  within 15 m; past that it is drawn by a smaller shader, and its last level and its speck by smaller ones still (no
+  shape map, no mirrored sky, wet by height alone). Each scan's each way of being drawn is one instanced drawing, 48 at
+  most. The lighter path (a phone, fine.js's plain) plants to 480 m, draws no rock at its first two levels, reads no
+  grain and takes maps of a quarter the texels. `rocks.bin` 302 KB and two KTX2 arrays: 3.28 MB in all, a phone's 1.13 MB.
+- **What a rock costs, and why** (measured: below). Not its shader, mostly, and not its pixels: its triangles. The same
+  rocks through the same shader with a quarter of the triangles cost a third (why, not found: the screen's edge
+  smoothing shades a pixel once for every triangle that touches it, but that alone is a fifth more, not three times).
+  The first build drew a pebble whole (2,400 triangles) out to thirteen of its lengths and every rock's last level (a
+  hundred triangles) down to four pixels: a boulder shore's far stones, each triangle smaller than a pixel, cost more
+  than all the land under them. Specks, levels by size on the screen, two more levels of each scan between the three
+  it had, the eight-pixel cut and the smaller shaders took the rocks from 6.7 ms a frame to about 2.2 at the boulder
+  shore and from 3.5 to about 1.0 at the talus.
+
+**What changed in the look** (before and after sheets and the reference photographs: the scratch folder
+`island-real/pr4`): under Lidgbird's and Gower's walls, fallen blocks half buried in the leaf litter, the greatest
+nearest the wall; under the mountains, shores of grey sea-rounded boulders and pebbles, black and glossy where the sea
+wets them, the white water torn among them; on the lagoon's sand a wrack line to walk along; and walls that are flows,
+ledges and seams from 300 m.
+
+**What is rough:**
+
+- **A body walks through a rock.** `blocksNear` (the rocks of 0.9 m and over that would be in a body's way) is made
+  and checked, and nothing asks it yet.
+- **A rock under water is not seen.** The sea's sheet draws its own floor, so what of a rock is under the sheet is gone
+  and the rock ends at the water; and the swash's film on the land runs through a rock, not round it: no splash, no
+  wake.
+- **The white water** near the eye has soft blobs for holes, not fine threads; it does not know where the rocks are;
+  and from afar it is still the plain band.
+- **The ground between the boulders is not as wet as they are**: the land's own rule darkens its pebbles to 0.62 at
+  the water, fading over two metres of height, where a rock goes to 0.45 with an edge.
+- **The cost** (below): at the pixel cap the frame is 3.5 ms longer standing in the densest of a boulder shore, 2.1 at
+  the talus and 2.0 where walls fill the view; the brief asked for the rocks well under one. The rocks themselves are
+  about 2.2 ms at that shore and 1.0 at the talus (their triangles, above, even at five levels of each scan); the walls'
+  lava flows cost the land's drawing about 1.8 ms where walls fill the view (baking them into tables was tried, and was
+  slower). On the beach as played it is 0.5 and on the slopes from 300 m 0.65 (the land's shader is larger everywhere:
+  T-II). At those places this gives back more than the speed pass won, and fine.js steps the pixels down there. The way
+  on: a rock's far levels as one picture facing the eye, the flows made once for a wall rather than in every pixel, and
+  the land's level triangles drawn without the rocky field's lines where no field is.
+- A speck is a blob or a block: from 300 m up the talus under the forest is dark dots. No shore platform as such: a
+  ledge is a flat block. A rock under fifty pixels casts no shadow. The levels hand over at once, without a fade.
+- The talus is laid by the 16 m grid's walls: a fall has no chute or fan of its own, and nothing grows on or between the
+  blocks but moss. The wrack is four things; no weed, no pumice.
+- The scans' feet stand within three centimetres of their own ground and their middles within an eighth of their length
+  of it: a rock rolled onto its end is sunk a little more or less than its numbers say.
+
+**Measured** (28 and 29 November 2026, the M2 MacBook Air on mains power, headless Chromium on the Mac's own chip, 2,940 x 1,912, the true sky, noon; the frame's own GPU time, hitches dropped, this branch and main alternated three times at each view): the boulder shore under Lidgbird at the water's edge 24.2, 24.0 and 24.2 ms against main's 20.6, 20.8 and 20.6 (3.5 more); the talus at Lidgbird's foot 24.7, 24.4 and 24.6 against 22.4, 22.5 and 22.7 (2.1); the walls from 300 m 24.1, 24.2 and 24.0 against 22.1, 22.1 and 22.0 (2.0); the beach as played 19.5, 19.3 and 19.5 against 19.1, 19.0 and 18.9 (0.5); the slopes from 300 m 29.8, 29.9 and 29.9 against 29.2, 29.2 and 29.3 (0.65). By parts (a part hidden and shown, three cycles, the last such run before that table): the rocks 2.2 ms at the boulder shore and 1.0 at the talus; the walls' flows 1.8 where walls fill the view; the white water's lace 0.2 to 0.3 at the shore; the rocky field in the ground 0.3. At a phone's size, the lighter path, the shore and the talus draw as they should (looked at; its cliffs are read from above only, as on main); neither the lighter path nor a phone's size was timed in this part: owed. What is fetched: 3.2 MB for the rocks when the island is first come to (the meshes 0.3, two KTX2 arrays 3.0), a phone's set 1.1. `npm test`: 2,549 checks, all pass (`test/rocks.test.mjs` 7 new). The GPU smokes: island 15, build 39, light 23, ship 39, fight 35 checks, all pass, no errors (the fight smoke first timed out twice while the Mac dozed between runs, as it then did on main too; kept awake, it passes).
+
 ### The island's frame time: where it goes, and what was won back (25 November 2026)
 
 The ground, the sea and the plants made the island look real, and each added to the GPU's time a frame: at the pixel
@@ -2002,6 +2127,8 @@ suite runs them; those that draw are read as text and looked at.
 | `island/map.js` | the island as an SVG for the map tab |
 | `island/life.js` | what grows and lives there as numbers: the palms by cell, the terns and tropicbirds by time, the woodhens and turtles stepped |
 | `island/creatures.js` | the palms, terns, tropicbirds, woodhens and turtles drawn, one instanced shape each (draws) |
+| `island/rocks.js` | the island's rocks and the beach's things as numbers: where the walls' talus and the boulder shores lie, each rock by its cell's number, how it is seated; the wrack line |
+| `island/stones.js` | them drawn: scanned models at three levels of detail, instanced, planted round the eye; wet at the water (draws) |
 | `island/lordhowe.bin`, `lordhowe-shape.js` | made by `scripts/island/lordhowe-build.mjs` from the elevation tiles: the heights (300 KB), the coast, shallows, peaks, arrival |
 | `buildings/` | `shelter.js`, `house.js`, `workshop.js`, `tower.js`, `hall.js`: the five drawn; `plinth.js`, a platform under one; `parts.js`, the shapes they are put together from (draws) |
 | `menu.js` | the controls sheet |
