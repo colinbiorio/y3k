@@ -308,6 +308,8 @@ ok('the GPU reads the same numbers: the chunk is written from the constants, sky
   assert.match(s, /t\.colorSpace = THREE\.SRGBColorSpace; t\.flipY = false; t\.generateMipmaps = true;/, 'the map filtered in light, with its smaller levels');
   assert.match(s, /lux\[NS \+ G\.i\] = L\.planets\[G\.i\]\.lux \* G\.fade/, 'its point goes out as its sphere comes in');
   assert.match(s, /planetFade\[b\[4\]\]/, 'and its veil with it');
+  assert.match(s, /if \(length\(d - uMoonDir\) < uGCut\.x \|\| length\(d - uSun\) < uGCut\.y\) discard;/, 'behind the Moon\'s disc, or the Sun\'s, it is not drawn');
+  assert.match(s, /g\.distance > L\.sunDistance \? 2 \* Math\.sin\(L\.radius \* D2R \/ 2\) : -1/, 'the Sun hides only what is beyond it');
 });
 
 ok('no page and no three in the globes\' numbers; they ask no clock; only sky.js reads them, behind the switch', () => {

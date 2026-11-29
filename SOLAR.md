@@ -996,6 +996,9 @@ the GPU for a body from a place beside it.
   it: for Jupiter the darkened disc's middle is in it (1.83 times the mean, where its albedo alone would give 1.56).
 - **Its veil is its point's.** The eye's veil round a bright point (the night's part) goes out with the point as the
   sphere comes in, and so does the key light's veil when a planet is the key.
+- **Behind the Moon, and the Sun.** The Moon is nearer than any planet, and the Sun than a planet beyond it: where
+  either disc stands in front, the body is not drawn (its point already was not). A planet crossing in front of the Sun
+  is drawn: its dark side, with the air's light over it.
 
 ### The maps
 
@@ -1050,7 +1053,9 @@ is within what Mars itself does).
   of its veil), 13.9 at forty with its map in, and at two and four hundred times a tilted, flattened Jupiter with its
   belts; Mars at two hundred times is a gibbous orange disc 14 pixels across, its northern cap, tilted 22 degrees to us,
   white at the lower left (the island sees the planets upside down); Mercury at 17:50 UTC, 6 degrees up in the dawn, is a gibbous warm-grey disc on the
-  twilight's blue.
+  twilight's blue. And on 19 March 2027 at 08:42:55 UTC, where the clockwork has the Moon's dark limb crossing Jupiter's
+  middle as the island sees it (an instant found by searching the clockwork, not taken from an almanac), Jupiter is
+  drawn half hidden, its cut edge the Moon's limb.
 - **Fetched.** With the switch off: nothing of the sky's. With it on, as played: the sky's modules (two more: `globes.js`,
   `globemaps.js`) and no planet's map. A view narrowed on Jupiter fetches Jupiter's map, and not Mars'.
 - **Frames** (whole frames, no part's own timer; vsync off; 2,940 x 1,912). As played at night toward Jupiter: 20.3 ms a
@@ -1071,7 +1076,8 @@ is within what Mars itself does).
   Sun is over a degree across). No moon's shadow on Jupiter, no rings: later slices.
 - **Mars has no air here**: no limb haze, no cloud, no dust; Jupiter no haze beyond what PHI carries.
 - **The air in front of a body is one value across it**, and a body is not flattened by the air low down as the Sun and
-  the Moon are (a planet is under a minute of arc across).
+  the Moon are (a planet is under a minute of arc across). The Moon's and the Sun's discs that hide a body are taken as
+  round where they are seen (low down the air flattens them a little), and their edge on the body is not softened.
 - **The veil is the naked eye's, in the sky's own angles.** Through a narrowed view its flat middle (a tenth of a degree,
   where the equation's domain begins) is seen as a pale disc round a planet that is not yet all sphere (at ten times,
   Jupiter 3.5 pixels in a disc 64 across, at an eighth of its strength). A telescope, when the game has one, wants the

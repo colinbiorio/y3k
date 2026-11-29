@@ -446,10 +446,10 @@ ${POINT_VEILS_GLSL}
 uniform vec3 uAirKey;
 ${TRUE_SKY_GLSL}
 uniform vec3 uGDir; uniform vec3 uGE1; uniform vec3 uGE2; uniform float uGPad;     // toward where it is seen; the picture's right and up there, by the limb's tangent; how far past the limb the square reaches
-varying vec2 vP; varying vec3 vSky; varying vec3 vFrame; varying vec3 vThrough;
+varying vec2 vP; varying vec3 vD; varying vec3 vSky; varying vec3 vFrame; varying vec3 vThrough;
 void main() {
-  vP = position.xy * uGPad;
-  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * normalize(uGDir + vP.x * uGE1 + vP.y * uGE2), 1.0);
+  vP = position.xy * uGPad; vD = uGDir + vP.x * uGE1 + vP.y * uGE2;
+  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * normalize(vD), 1.0);
   gl_Position = p.xyww;
   // the air in front of it and the veils over it: one value for so small a piece of sky
   vThrough = airT(uH, uGDir.y);
@@ -460,9 +460,14 @@ uniform float uAirCurve; uniform float uAirExp; uniform float uAirAdapt;
 ${SHOW_GLSL}
 ${GLOBE_GLSL}
 uniform float uGSunK; uniform float uGGain; uniform float uGShow; uniform float uGLin; uniform float uGShare;
-varying vec2 vP; varying vec3 vSky; varying vec3 vFrame; varying vec3 vThrough;
+uniform vec3 uSun; uniform vec3 uMoonDir; uniform vec2 uGCut;     // where the Moon and the Sun are seen; how wide each is (its chord) where it stands in front of the body (-1: it does not)
+varying vec2 vP; varying vec3 vD; varying vec3 vSky; varying vec3 vFrame; varying vec3 vThrough;
 vec3 keepHue(vec3 c) { float Y = min(dot(c, N_LUMA), 1.0), top = max(c.r, max(c.g, c.b)); return top > 1.0 ? mix(c, vec3(Y), clamp((top - 1.0) / max(top - Y, 1.0e-6), 0.0, 1.0)) : c; }
 void main() {
+  // the Moon is nearer than any planet, and the Sun than one beyond it: behind either disc a body is not seen (a planet
+  // crossing in front of the Sun is: its dark side, and the air's light over it)
+  vec3 d = normalize(vD);
+  if (length(d - uMoonDir) < uGCut.x || length(d - uSun) < uGCut.y) discard;
   float b2; vec3 lit = globeLight(vP, b2);
   // the limb's own pixel is shared with the sky by how much of it the body covers; the whole by how much of the body
   // is the sphere yet (globes.js GROW: its point goes out by the same share)
@@ -597,7 +602,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     u.uGMean.value.set(M.rhoMean[0], M.rhoMean[1], M.rhoMean[2]); u.uGRhoMax.value = M.RHO_MAX; u.uGMinnaert.value = M.law === MINNAERT ? M.k : 0;
   };
   const GLOBE = globes.list.map((g) => {
-    const u = { ...common, ...NIGHT, ...LOOK, ...BRIGHT_U, ...EYE_U, ...TRUE_U, ...globeLook(), uGDir: v3u(0, 1), uGE1: v3u(1), uGE2: v3u(0, 0, -1), uGPad: { value: 1 }, uGSunK: { value: 0 }, uGGain: { value: 1 }, uGShow: { value: 1 }, uGLin: { value: 0 }, uGShare: { value: 0 } };
+    const u = { ...common, ...NIGHT, ...LOOK, ...BRIGHT_U, ...EYE_U, ...TRUE_U, ...globeLook(), uGDir: v3u(0, 1), uGE1: v3u(1), uGE2: v3u(0, 0, -1), uGPad: { value: 1 }, uGCut: { value: new THREE.Vector2(-1, -1) }, uGSunK: { value: 0 }, uGGain: { value: 1 }, uGShow: { value: 1 }, uGLin: { value: 0 }, uGShare: { value: 0 } };
     const material = new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLOBE_VERT, fragmentShader: GLOBE_FRAG, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, toneMapped: false });
     ADOPTED.add(material);
     const mesh = new THREE.Mesh(globeGeo, material); mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.visible = false;
@@ -709,6 +714,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       if (g.pixels >= GROW.map) askMap(G);
       u.uGDir.value.set(g.seen[0], g.seen[1], g.seen[2]); u.uGE1.value.set(g.e1[0], g.e1[1], g.e1[2]); u.uGE2.value.set(g.e2[0], g.e2[1], g.e2[2]);
       u.uGPad.value = 1 + 4 / g.pixels;                             // two pixels past the limb, in the limb's own units
+      u.uGCut.value.set(L.moon.alt > -2 ? 2 * Math.sin(L.moon.radius * D2R / 2) : -1, g.distance > L.sunDistance ? 2 * Math.sin(L.radius * D2R / 2) : -1);
       lookInto(u, g.id, g.view, g.sun);
       u.uGMapIn.value = G.mapIn; u.uGTexel.value = 2 * Math.PI * BODIES[g.id].radii[0] / GLOBE_MAPS[g.id].w / (pixel * g.distance);
       // its lit face's mean brightness through the air, over the adapted level's own scene value k, as the eye sees it
