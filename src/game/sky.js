@@ -41,7 +41,7 @@ import { AIR, LUT, AIR_GLSL, SUN, GLARE, EYE, CURVES, luminance, transmittance, 
 import { createDaylight, GROUND, MATTERS } from './solar/daylight.js';
 import { NIGHT_GLSL, NIGHT_EYE_GLSL, SCAT_N, glowScatter, zodiacalGrid, ZL_GRID, starField, yearsOf, aberration, starPlace } from './solar/night.js';
 import { MOON_GLSL, MOON_MAPS, MARCH, LOOK as MOON_LOOK, EARTH_COLOUR, createMoonFace, marchGrowth, adaptedLight, linearShare, faceScale } from './solar/moon.js';
-import { GLOBE_GLSL, GLOBE_MAPS, GLOBES, GROW, MAP_IN, MINNAERT, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux } from './solar/globes.js';
+import { GLOBE_GLSL, GLOBE_MAPS, GROW, MAP_IN, MINNAERT, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux } from './solar/globes.js';
 import { horizonMatrix, position, BODIES } from './solar/ephemeris.js';
 import { STARS, STAR_FIELDS } from './solar/stars.js';
 import { when } from './solar/clock.js';
@@ -464,14 +464,14 @@ uniform vec3 uSun; uniform vec3 uMoonDir; uniform vec2 uGCut;     // where the M
 varying vec2 vP; varying vec3 vD; varying vec3 vSky; varying vec3 vFrame; varying vec3 vThrough;
 vec3 keepHue(vec3 c) { float Y = min(dot(c, N_LUMA), 1.0), top = max(c.r, max(c.g, c.b)); return top > 1.0 ? mix(c, vec3(Y), clamp((top - 1.0) / max(top - Y, 1.0e-6), 0.0, 1.0)) : c; }
 void main() {
-  // the Moon is nearer than any planet, and the Sun than one beyond it: behind either disc a body is not seen (a planet
-  // crossing in front of the Sun is: its dark side, and the air's light over it)
-  vec3 d = normalize(vD);
-  if (length(d - uMoonDir) < uGCut.x || length(d - uSun) < uGCut.y) discard;
   float b2; vec3 lit = globeLight(vP, b2);
   // the limb's own pixel is shared with the sky by how much of it the body covers; the whole by how much of the body
   // is the sphere yet (globes.js GROW: its point goes out by the same share)
   float b = sqrt(b2), on = clamp((1.0 - b) / max(fwidth(b), 1.0e-6) + 0.5, 0.0, 1.0) * uGShare;
+  // the Moon is nearer than any planet, and the Sun than one beyond it: behind either disc a body is not seen (a planet
+  // crossing in front of the Sun is: its dark side, and the air's light over it)
+  vec3 d = normalize(vD);
+  if (length(d - uMoonDir) < uGCut.x || length(d - uSun) < uGCut.y) discard;
   if (on <= 0.0) discard;
   lit *= vThrough * (uGSunK * uGGain);
   gl_FragColor = vec4(keepHue(airShow(vSky + (1.0 - uGLin) * lit) + uGLin * uGShow * lit + vFrame), on);
