@@ -1,0 +1,25 @@
+{
+ "Rhea": {
+  "path": "Rhea_Cassini_Voyager_mosaic_global_417m.tif",
+  "linear": true,
+  "credit": "USGS Astrogeology (Cassini ISS and Voyager)"
+ },
+ "Jupiter": {
+  "path": "PIA07782.jpg",
+  "linear": false,
+  "credit": "NASA/JPL/Space Science Institute (Cassini), Photojournal PIA07782"
+ },
+ "Enceladus": {
+  "path": "PIA12564.jpg",
+  "linear": true,
+  "credit": "NASA/JPL/Space Science Institute (Cassini), Photojournal PIA12564 (Feb 2010)",
+  "contrast_max": 1.35
+ },
+ "Mercury": {
+  "path": "mercury-2048.tif",
+  "linear": true,
+  "credit": "USGS Astrogeology (MESSENGER MDIS colour mosaic 665 m v3: 1000, 750 and 430 nm as R, G, B)",
+  "false_colour": true,
+  "gaps": true
+ }
+}

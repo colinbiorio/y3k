@@ -694,9 +694,13 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     const pixel = 2 * Math.tan(camera.fov * D2R / 2) / buf.y;      // a pixel's width at the picture's middle (radians)
     globes.at(now, L, HZ, pixel);
     const k = exposure * Math.max(adapted, EYE.floor), dip = -Math.sqrt(2 * L.height / AIR.ground) - 0.0005;
+    // how far from the middle of the picture a body can stand and still be in it (its corner, and a fifth more)
+    const pe = camera.projectionMatrix.elements, fw = SHARED.uAirCam.value[2], wide = 1.2 * Math.atan(Math.hypot(1 / pe[0], 1 / pe[5]));
     let faded = globesMoved; globesMoved = false;
     for (const G of GLOBE) {
-      const g = G.g, u = G.u, on = g.share > 0 && g.seen[1] > dip, fade = 1 - g.share;
+      const g = G.g, u = G.u, fade = 1 - g.share;
+      // drawn while it is more than a point, over the sea's edge and in the picture (a telescope on Jupiter asks for no map of Mars)
+      const on = g.share > 0 && g.seen[1] > dip && g.seen[0] * fw.x + g.seen[1] * fw.y + g.seen[2] * fw.z > Math.cos(Math.min(Math.PI, wide + g.view.limb));
       if (Math.abs(fade - G.fade) > 1e-4) { G.fade = fade; faded = true; }
       if (G.i >= 0) planetFade[G.i] = G.fade;
       G.mesh.visible = on && api.debug.globes;
