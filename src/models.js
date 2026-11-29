@@ -193,7 +193,7 @@ export function claudeFamilies(options) {
 // prefix ("openrouter/…") is part of the family: one model reached two ways is
 // two choices. A Claude name keeps Claude's own reading (claudeVersion).
 //   → { key, version: [major, minor, …], wide } or null (no number: no version to place it by)
-const STAMP = /(?:[-_@](?:\d{8}|\d{4}-\d{2}-\d{2}|\d{2}-\d{2}))+$/;
+const STAMP = /(?:[-_@](?:\d{8}|\d{4}-\d{2}-\d{2}|\d{2}-\d{4}|\d{4}-\d{2}|\d{2}-\d{2}))+$/;   // 20251001, 2025-04-14, 09-2025, 2025-09, 05-20
 const NOISE = /(?:-(?:preview|latest|exp|experimental))+$/i;
 export function modelVersion(id) {
   const raw = String(id || '').trim();

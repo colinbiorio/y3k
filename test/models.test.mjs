@@ -8,7 +8,7 @@ import assert from 'node:assert';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CLAUDE_MODELS, OPENAI_MODELS, modelsFor, makerOf, modelName, _resetCatalog, claudeFromCatalog, claudeMenu, notOffered } from '../src/models.js';
+import { CLAUDE_MODELS, OPENAI_MODELS, modelsFor, makerOf, modelName, _resetCatalog, claudeFromCatalog, claudeMenu, notOffered, claudeVersion, claudeFamilies, modelVersion, modelFamilies, familiesFor } from '../src/models.js';
 import { thinking } from '../src/model-mark.js';
 import { AI_LOGOS } from '../src/ai-logos.js';
 import { createEngine } from '../y3k-code/engine.mjs';
@@ -140,6 +140,129 @@ await ok("the models Claude Code did not name: the site's less what it offered, 
   assert.deepEqual(notOffered(offered, []), [], 'nothing known: none');
   // the control: a naive join by id alone would offer Opus twice
   assert.ok(every.filter((m) => !offered.some((o) => o.id === m.id)).some((m) => m.id === 'claude-opus-5-5'), 'the control is a control');
+});
+
+// THE PICKER BY FAMILY (kode, Colin 29 Nov 2026: "the first click on the model dropdown should only list the top
+// model tiers -- a second click or 'more models' option lists a longer, scrollable list of all offered models").
+// What Claude Code 2.1.312 answered `initialize` with on Colin's Mac (Claude Max) on 12 Nov 2026, as kode keeps
+// it (the parked picker's fixture, claude/families-and-slider 9fb0110); and the site's models it did not name.
+const HEARD = [
+  { id: 'default', label: 'Default (recommended)', description: 'Fable 5.1', resolved: 'claude-fable-5-1', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'opus', label: 'Opus 5.5', description: 'For complex work and everyday tasks', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-fable-5-2', label: 'Fable 5.2', description: 'For your toughest challenges', resolved: 'claude-fable-5-2', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'sonnet', label: 'Sonnet 5.5', description: 'Most efficient for simpler tasks', resolved: 'claude-sonnet-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'haiku', label: 'Haiku 5.5', description: 'Fastest for quick answers', resolved: 'claude-haiku-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'fable[1m]', label: 'Fable 5.1', description: 'Most capable for your hardest and longest-running tasks', resolved: 'claude-fable-5-1', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5', description: 'Fastest for quick answers', resolved: 'claude-haiku-4-5-20251001', efforts: [] },
+  { id: 'claude-sonnet-5', label: 'Sonnet 5', description: 'Efficient for routine tasks', resolved: 'claude-sonnet-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-opus-5', label: 'Opus 5', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-fable-5', label: 'Fable 5', description: 'Most capable for your hardest and longest-running tasks', resolved: 'claude-fable-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-opus-4-8', label: 'Opus 4.8', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-8', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-opus-4-7', label: 'Opus 4.7', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-7', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  { id: 'claude-opus-4-6', label: 'Opus 4.6', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-6', efforts: ['low', 'medium', 'high', 'max'] },
+  { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6', description: 'Efficient for routine tasks', resolved: 'claude-sonnet-4-6', efforts: ['low', 'medium', 'high', 'max'] },
+];
+
+await ok("a Claude model's family and version, from its id; nothing guessed for an alias or another maker's name", () => {
+  assert.deepEqual(claudeVersion('claude-fable-5-2'), { family: 'fable', major: 5, minor: 2 });
+  assert.deepEqual(claudeVersion('claude-opus-5'), { family: 'opus', major: 5, minor: 0 }, 'no minor is .0');
+  assert.deepEqual(claudeVersion('claude-haiku-4-5-20251001'), { family: 'haiku', major: 4, minor: 5 }, 'a dated id');
+  assert.deepEqual(claudeVersion('claude-opus-4-20250514'), { family: 'opus', major: 4, minor: 0 }, 'a date is not a minor');
+  assert.deepEqual(claudeVersion('claude-fable-5-1[1m]'), { family: 'fable', major: 5, minor: 1 }, 'the context suffix aside');
+  assert.deepEqual(claudeVersion('Claude-Sonnet-4-6'), { family: 'sonnet', major: 4, minor: 6 });
+  for (const id of ['opus', 'default', 'fable[1m]', 'opusplan', 'claude-mythos-5', 'claude-3-7-sonnet-20250219', 'gpt-5', '', null]) assert.equal(claudeVersion(id), null, String(id));
+});
+
+await ok("Claude by family: four names, each its newest first; every option placed once and none dropped (Colin, 12 Nov: \"just 'fable', 'opus' 'sonnet' and 'haiku' defaulting to the latest model\")", () => {
+  const more = notOffered(HEARD, claudeMenu([])).map((m) => ({ id: m.id, label: m.label, description: 'not named', efforts: [], resolved: '' }));
+  const all = [...HEARD, ...more];
+  const { families, rest } = claudeFamilies(all);
+  assert.deepEqual(families.map((f) => f.label), ['Fable', 'Opus', 'Sonnet', 'Haiku']);
+  const line = (f) => f.stops.map((s) => `${s.text}=${s.ids.join('+')}`).join(' ');
+  assert.equal(line(families[0]), '5.2=claude-fable-5-2 5.1=fable[1m]+default 5=claude-fable-5');
+  assert.equal(line(families[1]), '5.5=opus 5=claude-opus-5 4.8=claude-opus-4-8 4.7=claude-opus-4-7 4.6=claude-opus-4-6 4.5=claude-opus-4-5 4=claude-opus-4-0');
+  assert.equal(line(families[2]), '5.5=sonnet 5=claude-sonnet-5 4.6=claude-sonnet-4-6 4.5=claude-sonnet-4-5 4=claude-sonnet-4-0');
+  assert.equal(line(families[3]), '5.5=haiku 4.5=claude-haiku-4-5-20251001+claude-haiku-4-5');
+  assert.deepEqual(rest, []);
+  // the first click: each family's newest, by its full name — Fable 5.2, though this Claude Code's default is still 5.1
+  assert.deepEqual(families.map((f) => [f.stops[0].id, f.stops[0].label]), [['claude-fable-5-2', 'Fable 5.2'], ['opus', 'Opus 5.5'], ['sonnet', 'Sonnet 5.5'], ['haiku', 'Haiku 5.5']]);
+  // a stop is set by the name Claude Code gave it, and carries its line and its efforts
+  const f51 = families[0].stops[1];
+  assert.equal(f51.id, 'fable[1m]', '"default" never names a stop another option has');
+  assert.equal(f51.label, 'Fable 5.1');
+  assert.equal(f51.description, 'Most capable for your hardest and longest-running tasks');
+  assert.deepEqual(families[1].stops[4].efforts, ['low', 'medium', 'high', 'max'], 'Opus 4.6 has no xhigh');
+  assert.equal(families[3].stops[1].id, 'claude-haiku-4-5-20251001', "Claude Code's own name for Haiku 4.5 before the site's");
+  // nothing dropped, nothing twice
+  const placed = [...families.flatMap((f) => f.stops.flatMap((s) => s.ids)), ...rest.map((o) => o.id)];
+  assert.deepEqual([...placed].sort(), all.map((o) => o.id).sort());
+  // newest first within every family
+  for (const f of families) for (let i = 1; i < f.stops.length; i++) assert.ok(f.stops[i - 1].major > f.stops[i].major || (f.stops[i - 1].major === f.stops[i].major && f.stops[i - 1].minor >= f.stops[i].minor), f.label);
+  // the control: the list as Claude Code gave it puts Fable 5.2 third, after Default and Opus
+  assert.equal(HEARD.findIndex((m) => m.id === 'claude-fable-5-2'), 2, 'the control is a control');
+  // familiesFor reads Claude Code's options the Claude way
+  assert.deepEqual(familiesFor('claude', all).families.map((f) => f.label), ['Fable', 'Opus', 'Sonnet', 'Haiku']);
+});
+
+await ok('Claude by family: a version offered plain and with the long window keeps both; an alias that does not say its version is "latest"; what fits no family is kept beside them', () => {
+  const { families, rest } = claudeFamilies([
+    { id: 'default', label: 'Default' },                                           // does not say what it is
+    { id: 'opus', label: 'Opus' },                                                 // an alias with no version said
+    { id: 'opus[1m]', label: 'Opus (1M)' },
+    { id: 'claude-opus-4-6', label: 'Opus 4.6' }, { id: 'claude-opus-4-6[1m]', label: 'Opus 4.6 (1M)', description: 'the long window' },
+    { id: 'sonnet[1m]', label: 'Sonnet (1M)', resolved: 'claude-sonnet-5-5' },     // only the long window offered: one stop, plainly named
+    { id: 'opusplan', label: 'Opus Plan Mode' },
+    { id: 'haiku', label: 'Haiku', resolved: 'claude-sonnet-5-5' },                // an alias that says it is another family: not guessed
+    { id: 'my-gateway/claude', label: 'Gateway' }, { id: 'claude-mythos-5', label: 'Mythos' }, { id: '', label: 'nameless' },
+  ]);
+  assert.deepEqual(families.map((f) => f.family), ['opus', 'sonnet']);
+  assert.deepEqual(families[0].stops.map((s) => [s.text, s.id, s.wide]), [['latest', 'opus', false], ['latest 1M', 'opus[1m]', true], ['4.6', 'claude-opus-4-6', false], ['4.6 1M', 'claude-opus-4-6[1m]', true]]);
+  assert.deepEqual(families[0].stops.map((s) => s.label), ['Opus (latest)', 'Opus 1M (latest)', 'Opus 4.6', 'Opus 4.6 1M']);
+  assert.equal(families[0].stops[3].description, 'the long window');
+  assert.deepEqual(families[1].stops.map((s) => [s.text, s.id, s.label, s.wide]), [['5.5', 'sonnet[1m]', 'Sonnet 5.5', true]]);
+  assert.deepEqual(rest.map((o) => o.id), ['default', 'opusplan', 'haiku', 'my-gateway/claude', 'claude-mythos-5']);
+  // "default" that says what it is and stands alone at that version is that version's stop
+  const alone = claudeFamilies([{ id: 'default', label: 'Default', resolved: 'claude-opus-5-5' }, { id: 'claude-opus-5', label: 'Opus 5' }]);
+  assert.deepEqual(alone.families[0].stops.map((s) => [s.text, s.id]), [['5.5', 'default'], ['5', 'claude-opus-5']]);
+  assert.deepEqual(alone.rest, []);
+  assert.deepEqual(claudeFamilies([]), { families: [], rest: [] });
+  assert.deepEqual(claudeFamilies(null), { families: [], rest: [] });
+});
+
+await ok('any other maker by family (29 Nov): the first number is the version, the name without it the family; dates, -preview and -latest name no family; a route is part of it; nothing dropped', () => {
+  assert.deepEqual(modelVersion('gpt-5.5-codex'), { key: 'gpt-#-codex', version: [5, 5], wide: false });
+  assert.deepEqual(modelVersion('o4-mini'), { key: 'o#-mini', version: [4], wide: false });
+  assert.deepEqual(modelVersion('gemini-3-pro-preview'), { key: 'gemini-#-pro', version: [3], wide: false }, '-preview names no family');
+  assert.deepEqual(modelVersion('gemini-2.5-flash-preview-09-2025'), { key: 'gemini-#-flash', version: [2, 5], wide: false }, 'nor a date');
+  assert.deepEqual(modelVersion('gpt-4.1-2025-04-14'), { key: 'gpt-#', version: [4, 1], wide: false });
+  assert.deepEqual(modelVersion('anthropic/claude-opus-5-5'), { key: 'anthropic/claude-opus-#', version: [5, 5], wide: false }, "a Claude name keeps Claude's reading, under its route");
+  assert.deepEqual(modelVersion('openrouter/moonshotai/kimi-k2.5'), { key: 'openrouter/moonshotai/kimi-k#', version: [2, 5], wide: false });
+  for (const id of ['default', 'codex-mini-latest', 'gpt', '', null]) assert.equal(modelVersion(id), null, String(id));
+  // Codex as its model/list says: GPT-5.5-Codex heads its family, GPT-5.5 its own, and the rest stand beside
+  const codex = [
+    { id: 'gpt-5.4-codex', label: 'GPT-5.4-Codex', description: 'the one before' }, { id: 'gpt-5.5-codex', label: 'GPT-5.5-Codex', description: 'for coding' },
+    { id: 'gpt-5.5', label: 'GPT-5.5' }, { id: 'gpt-5.5-codex-mini', label: 'GPT-5.5-Codex-Mini' }, { id: 'o4-mini', label: 'o4-mini' }, { id: 'codex-mini-latest', label: 'codex-mini-latest' },
+  ];
+  const c = familiesFor('codex', codex);
+  assert.deepEqual(c.families.map((f) => [f.label, f.stops.map((s) => s.id)]), [
+    ['GPT Codex', ['gpt-5.5-codex', 'gpt-5.4-codex']], ['GPT', ['gpt-5.5']], ['GPT Codex Mini', ['gpt-5.5-codex-mini']], ['o mini', ['o4-mini']]]);
+  assert.deepEqual(c.rest.map((o) => o.id), ['codex-mini-latest']);
+  assert.equal(c.families[0].stops[0].description, 'for coding');
+  // Gemini: a preview of 3 heads the family 2.5 is in, under the family's plain name
+  const g = modelFamilies([{ id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' }, { id: 'gemini-3-pro-preview', label: 'Gemini 3 Pro Preview' }, { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' }, { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' }]);
+  assert.deepEqual(g.families.map((f) => [f.label, f.stops.map((s) => s.id)]), [['Gemini Pro', ['gemini-3-pro-preview', 'gemini-2.5-pro']], ['Gemini Flash', ['gemini-2.5-flash']], ['Gemini Flash Lite', ['gemini-2.5-flash-lite']]]);
+  // OpenCode: each route's own families, in the order it listed them
+  const o = modelFamilies([{ id: 'anthropic/claude-opus-4-8', label: 'Anthropic · Claude Opus 4.8' }, { id: 'anthropic/claude-opus-5-5', label: 'Anthropic · Claude Opus 5.5' },
+    { id: 'openrouter/anthropic/claude-opus-5-5', label: 'OpenRouter · Claude Opus 5.5' }, { id: 'openrouter/deepseek/deepseek-chat-v3.1', label: 'OpenRouter · DeepSeek V3.1' }]);
+  assert.deepEqual(o.families.map((f) => [f.label, f.stops[0].id]), [['Anthropic · Claude Opus', 'anthropic/claude-opus-5-5'], ['OpenRouter · Claude Opus', 'openrouter/anthropic/claude-opus-5-5'], ['OpenRouter · DeepSeek', 'openrouter/deepseek/deepseek-chat-v3.1']]);
+  // nothing dropped, nothing twice; the long window after the plain one
+  const w = modelFamilies([{ id: 'x-2[1m]', label: 'X 2 1M' }, { id: 'x-2', label: 'X 2' }, { id: 'x-1', label: 'X 1' }]);
+  assert.deepEqual(w.families[0].stops.map((s) => s.text), ['2', '2 1M', '1']);
+  for (const list of [codex]) {
+    const r = modelFamilies(list);
+    assert.deepEqual([...r.families.flatMap((f) => f.stops.map((s) => s.id)), ...r.rest.map((x) => x.id)].sort(), list.map((x) => x.id).sort());
+  }
+  assert.deepEqual(modelFamilies(null), { families: [], rest: [] });
 });
 
 console.log('\ny3kode:');
