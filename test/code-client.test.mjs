@@ -983,6 +983,68 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     cv.close();
   });
 
+  // THE MODEL CHOSEN, IN FULL (Colin, 29 Nov 2026: "the name of the model in the chat box at the bottom of the
+  // screen should always update to the full name of the model selected, never left to an old selection -- like
+  // for example i have opus 5.5 selected rn but the chat name is still 'Fable 5.2'"). It was the last reply's.
+  await ok('the composer names the model chosen, in full, at once — never the last reply\'s, which its title says (29 Nov)', async () => {
+    const cv = await viewWith('chosen', { link: { companion: () => ({ name: 'Orion' }), talk: () => {} } });
+    const sid = 'mn1';
+    // the shape Claude Code's initialize gives (the menu test below has the one of 6 Oct)
+    cv._feed({ type: 'provider.status', provider: 'claude', models: [
+      { id: 'default', label: 'Default (recommended)', resolved: 'claude-fable-5-2' },
+      { id: 'opus', label: 'Opus', resolved: 'claude-opus-5-5' },
+      { id: 'claude-fable-5-1[1m]', label: 'Fable', resolved: 'claude-fable-5-1' },
+      { id: 'sonnet', label: 'Sonnet', description: 'Sonnet 5.5 · for everyday work' },
+      { id: 'haiku', label: 'Haiku' },
+    ] });
+    cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/mn1', mode: 'ask' });
+    cv.open(); await settle(); tick();
+    const name = () => $('button.cv-who span.cv-whoname').textContent;
+    const title = () => $('button.cv-who').title;
+    assert.equal(name(), 'Fable 5.2', 'nothing chosen: the default, by the model it stands for');
+    // a reply from Fable 5.2; then Opus 5.5 is chosen, and the name follows the choice before any turn runs on it
+    cv._feed({ sid, type: 'message.start', id: 'a1', model: 'claude-fable-5-2' });
+    cv._feed({ sid, type: 'message.block', id: 'a1', block: 0, kind: 'text', text: 'Done.' });
+    cv._feed({ sid, type: 'message.end', id: 'a1' });
+    tick();
+    assert.equal(name(), 'Fable 5.2');
+    cv._feed({ sid, type: 'model.changed', model: 'claude-opus-5-5' });
+    tick();
+    assert.equal(name(), 'Opus 5.5', 'Colin\'s case: Opus 5.5 chosen, the name still said Fable 5.2');
+    assert.match(title(), /Opus 5\.5 \(the last reply was Fable 5\.2\)/, 'the last reply\'s model is not said where it differs');
+    // an alias, as the menu sends it: by the model it resolves to
+    cv._feed({ sid, type: 'model.changed', model: 'opus' });
+    tick();
+    assert.equal(name(), 'Opus 5.5');
+    // the long context window is part of the name
+    cv._feed({ sid, type: 'model.changed', model: 'claude-fable-5-1[1m]' });
+    tick();
+    assert.equal(name(), 'Fable 5.1 1M');
+    // no resolved id: the version its description names, else its label
+    cv._feed({ sid, type: 'model.changed', model: 'sonnet' });
+    tick();
+    assert.equal(name(), 'Sonnet 5.5');
+    cv._feed({ sid, type: 'model.changed', model: 'haiku' });
+    tick();
+    assert.equal(name(), 'Haiku');
+    // a model the menu does not have (typed in "Another model…"): from its own id, never the last reply's
+    cv._feed({ sid, type: 'model.changed', model: 'claude-opus-4-1' });
+    tick();
+    assert.equal(name(), 'Opus 4.1');
+    // a turn answered by the model chosen: the title says no "last reply" beside it
+    cv._feed({ sid, type: 'turn.started' });
+    cv._feed({ sid, type: 'message.start', id: 'a2', model: 'claude-opus-4-1' });
+    cv._feed({ sid, type: 'message.end', id: 'a2' });
+    cv._feed({ sid, type: 'turn.ended', status: 'success' });
+    tick();
+    assert.ok(!/last reply/.test(title()), title());
+    cv.close();
+    // and in the source: the composer's name is the chosen model's, not lastModel's first
+    const view = read('src/code/code-view.js');
+    assert.ok(!view.includes('modelName(lastModel(s) || s.model)'), 'the last reply\'s model is the composer\'s name again');
+    assert.match(view, /const chosen = chosenModel\(s\);\n    const model = chosen\.name;/);
+  });
+
   // THE CODING HISTORY (Colin, 18 Nov): a turn as one short entry for the presence's memory, asked once in kode
   await ok('the coding history: a turn is one short entry, the folder and files by name, the coder\'s first words back, plain; none without a turn', () => {
     const s = { cwd: '/Users/someone/code/y3k', changedThisTurn: true, files: ['/Users/someone/code/y3k/src/game/combat.js', 'src/game/fight.js', 'src/game/combat.js'], items: [

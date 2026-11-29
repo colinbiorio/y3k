@@ -27,7 +27,7 @@ import {
 } from './transport.js';
 import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { createVoicer, forVoice, getRank, setRank, RANK_NAMES, RANK_LINES, mask } from './voice.js';
-import { hasFiles, dropTarget, fitsAsIs, KODE_B64_MAX } from '../kode-drop.js';
+import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, splitPictures } from '../kode-drop.js';
 import { shrinkPicture } from '../picture.js';
 
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', opencode: 'OpenCode' };
@@ -2616,20 +2616,29 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // the composer. At its edge, who answers: the maker's mark and the model
     // (it codes, and moves the orb) — pressed, a small orb: the presence alone.
     // The button lives while the model does, so the turn from one to the other
-    // is a transition, not a redraw.
-    const model = modelName(lastModel(s) || s.model);
-    const who = keyed(d.to, `${makerOf(s.provider, lastModel(s) || s.model)}|${model}|${comp?.name || ''}`, () => whoButton(s, model));
+    // is a transition, not a redraw. THE MODEL IS THE ONE CHOSEN, IN FULL
+    // (Colin, 29 Nov 2026: "the name of the model in the chat box at the bottom
+    // of the screen should always update to the full name of the model
+    // selected, never left to an old selection -- like for example i have opus
+    // 5.5 selected rn but the chat name is still 'Fable 5.2'"): it was the last
+    // reply's model first, so a switch showed only once a turn had run on it.
+    // That one is said in the title now, where it differs.
+    const chosen = chosenModel(s);
+    const model = chosen.name;
+    const last = lastModel(s), lastName = last ? modelName(last) : '';
+    const who = keyed(d.to, `${makerOf(s.provider, chosen.id || last || s.model)}|${model}|${comp?.name || ''}`, () => whoButton(s, model, chosen.id || last || s.model));
     if (who) {
       const agent = AGENT_NAME[s.provider] || 'The coder';
+      const also = lastName && lastName !== model ? ` (the last reply was ${lastName})` : '';
       who.classList.toggle('orion', toOrion);
       if (who.getAttribute('aria-pressed') !== String(toOrion)) who.setAttribute('aria-pressed', String(toOrion));
       put(who, 'title', toOrion ? `Talking to ${comp.name} alone — no hands on the computer. Press to bring back ${agent}.`
-        : comp ? `${agent} · ${model} — it codes, and moves the orb. Press to talk to ${comp.name} alone.` : `${agent} · ${model}`);
+        : comp ? `${agent} · ${model}${also} — it codes, and moves the orb. Press to talk to ${comp.name} alone.` : `${agent} · ${model}${also}`);
       put(who.lastChild, 'textContent', toOrion ? comp.name : model);
     }
     d.box.classList.toggle('running', running && !toOrion);
     d.box.classList.toggle('to-orion', toOrion);
-    const goesOn = ended && !!s.providerSessionId && !viewingSid;   // ended, but a line continues it (send)
+    const goesOn = lineGoesOn(s);   // ended, but a line continues it (send)
     put(d.ta, 'placeholder', toOrion ? `Say something to ${comp.name}…` : goesOn ? 'Say more — it goes on from here…' : ended ? 'This session has ended.' : running ? 'Add to what it is doing… (Esc to stop)' : `Tell ${AGENT_NAME[s.provider] || 'it'} what to do…`);
     put(d.ta, 'disabled', ended && !toOrion && !goesOn);
     put(d.clip, 'disabled', ended && !goesOn);
@@ -2747,8 +2756,37 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return null;
   }
 
-  function whoButton(s, model) {
-    const maker = makerOf(s.provider, lastModel(s) || s.model);
+  // THE MODEL CHOSEN, BY ITS FULL NAME: "Opus 5.5", "Fable 5.2". The option the
+  // toolbar's menu has selected (pickOption: the same match) when it is that
+  // very model — the same id, with or without its context window, or the id it
+  // resolves to — said from the id the tool says it resolves to ("opus" →
+  // claude-opus-5-5, "default" → the model it stands for that day), else from
+  // its own id when that is a model's (a version in it, not an alias), else
+  // from the version its description names ("Sonnet 5.5 · for everyday work"),
+  // else by its label. Anything else is said from itself: a name the menu does
+  // not have (one typed in "Another model…"), or one the menu only matched by
+  // containing it ("claude-opus-4-1" holds the alias "opus", which is Opus
+  // 5.5). The long context window is said too ("Fable 5.1 1M").
+  //   → { id, name }: id is the model's own where one is known, for its maker's mark
+  const FAMILY_SAID = /\b(Fable|Mythos|Opus|Sonnet|Haiku)\s+\d+(?:\.\d+)?\b/;
+  function chosenModel(s) {
+    const cur = s.model || 'default';
+    const bare = (x) => String(x || '').replace(/\[[^\]]*\]$/, '');
+    const isModel = (x) => !!x && x !== 'default' && /\d/.test(bare(x));
+    const o = pickOption(modelOptions(s.provider), cur);
+    const exact = !!o && (o.id === cur || bare(o.id) === bare(cur) || (!!o.resolved && bare(o.resolved) === bare(cur)));
+    const wide = /\[1m\]$/i.test(String(exact ? o.id : cur)) ? ' 1M' : '';
+    if (!exact) return { id: isModel(cur) ? cur : '', name: cur === 'default' ? 'Default' : modelName(cur) + wide };
+    const id = o.resolved || (isModel(o.id) ? o.id : '');
+    if (id) return { id, name: modelName(id) + wide };
+    const said = FAMILY_SAID.exec(String(o.description || ''));
+    if (said) return { id: '', name: said[0] + wide };
+    const label = String(o.label || '').replace(/\s*\([^)]*\)\s*$/, '').trim();   // "Default (recommended)" → "Default"
+    return { id: '', name: label || modelName(cur) };
+  }
+
+  function whoButton(s, model, id) {
+    const maker = makerOf(s.provider, id);
     const b = h('button.cv-who.mk-' + maker, { type: 'button', 'aria-pressed': 'false' },
       h('span.cv-whoface', { 'aria-hidden': 'true' }, h('span.cv-whomark', makerMark(maker)), h('span.cv-whoorb')),
       h('span.cv-whoname', model));
@@ -2909,13 +2947,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // (src/kode-drop.js fitsAsIs), else redrawn to fit first, as the chat's
   // pictures are (src/picture.js), so a phone's photo or a big screenshot is
   // not turned away (2026-10-25: it was refused over 5MB of file, and one
-  // between 3.75 and 5MB was sent on past Anthropic's limit). Four at most,
-  // counted again as each lands: several dropped at once all pass the first
-  // count.
+  // between 3.75 and 5MB was sent on past Anthropic's limit). AS MANY AS THE
+  // PERSON LIKES (Colin, 29 Nov 2026: "i noticed once that you could only
+  // upload 4 images at a time -- there should not be a limit at all"): it was
+  // four at most, and the fifth of a drop was turned away with a toast. The
+  // per-picture size is the API's and stays; the first four of a message go in
+  // it as pictures, the rest saved in the folder for the coder (send,
+  // src/kode-drop.js INLINE_IMAGES). Each keeps a name, for that.
   const images = () => attachments.filter((a) => a.kind !== 'file');
   const files = () => attachments.filter((a) => a.kind === 'file');
+  const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
+  const pictureName = (file, type) => `${String(file?.name || '').replace(/\.[^.]*$/, '') || 'picture'}.${EXT[type] || 'png'}`;
   async function addImage(file) {
-    if (images().length >= 4) { toast('four images at most'); return; }
     let pic = file;
     if (!fitsAsIs(file)) {
       if (file.size > 25 * 1024 * 1024) { toast('that image is too large to read (25 MB at most)'); return; }
@@ -2924,9 +2967,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const reader = new FileReader();
     reader.onload = () => {
-      if (images().length >= 4) { toast('four images at most'); return; }
       const url = String(reader.result);
-      attachments.push({ kind: 'image', url, mediaType: pic.type, data: url.split(',')[1] });
+      attachments.push({ kind: 'image', url, mediaType: pic.type, data: url.split(',')[1], name: pictureName(file, pic.type), size: pic.size || 0 });
       attachVer++;
       renderDock();
       redrawHome();
@@ -2937,7 +2979,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // by drag field, no file uploads, but we should accept all files and change the image icon to a
   // paper clip"). A picture the coders read as one goes as before; anything else is read here and,
   // when the message is sent, saved by y3kode in the conversation's own folder (files.put, 0.3.14,
-  // under .y3k/attachments/), the message saying where. Ten megabytes, eight files at most.
+  // under .y3k/attachments/), the message saying where. Ten megabytes each (y3kode's FILE_MAX). It
+  // was eight files at most; there is no count now (29 Nov 2026): each is saved on its own command
+  // and named by one line of the message, which holds 200,000 characters, over a thousand of them.
   const FILE_ENGINE = '0.3.14';
   const FILE_MAX = 10 * 1024 * 1024;
   function addAny(file) {
@@ -2945,12 +2989,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return addFile(file);
   }
   function addFile(file) {
-    if (files().length >= 8) { toast('eight files at most'); return; }
     if ((file.size || 0) > FILE_MAX) { toast(`${file.name || 'that file'} is too large (10 MB at most)`); return; }
     if (!file.size) { toast(`${file.name || 'that file'} is empty`); return; }
     const reader = new FileReader();
     reader.onload = () => {
-      if (files().length >= 8) { toast('eight files at most'); return; }
       const url = String(reader.result);
       attachments.push({ kind: 'file', name: file.name || 'file', size: file.size || 0, mediaType: file.type || 'application/octet-stream', data: url.split(',')[1] || '' });
       attachVer++;
@@ -2973,7 +3015,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch { return null; }
   };
-  async function fileLines(s) {
+  // `saved`: the pictures past the message's first four (src/kode-drop.js splitPictures), saved the
+  // same way and named in order after the files, for the coder to open with its own tools (Claude
+  // Code's Read shows the model a picture file as a picture).
+  async function fileLines(s, saved = []) {
     const out = [];
     for (const f of files()) {
       if (versionAtLeast(hello?.version, FILE_ENGINE)) {
@@ -2986,6 +3031,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         out.push(`Attached file \`${f.name}\`:\n\`\`\`\n${text}\n\`\`\``);
       }
     }
+    for (const p of saved) {
+      if (!versionAtLeast(hello?.version, FILE_ENGINE)) return { error: `More than ${INLINE_IMAGES} pictures in one message need y3kode ${FILE_ENGINE} — update y3kode, or send ${INLINE_IMAGES} at a time.` };
+      const r = await cmd({ cmd: 'files.put', cwd: s.cwd, name: p.name || 'picture.png', data: p.data });
+      if (!r?.ok) return { error: `${p.name || 'a picture'}: ${r?.error || 'not saved'}` };
+      out.push(`Attached picture: \`${r.path}\` (${p.name || 'picture'}, ${sizeText(r.bytes || p.size || 0)}); read the file to see it.`);
+    }
     return { text: out.join('\n') };
   }
 
@@ -2997,26 +3048,42 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // as a pasted one does: a thumbnail over the box, removable until it is
   // sent, carried to y3kode on this computer with the words (session.send's
   // attachments) and to nothing else. With no conversation on screen yet it
-  // waits for the first, as a prompt in the box does; a session that has ended
-  // (or an old one being read) takes none, as its image button does not.
+  // waits for the first, as a prompt in the box does.
+  // WHEREVER AND WHENEVER A TYPED LINE WOULD GO (Colin, 29 Nov 2026: "diagnose
+  // and fix why my images aren't able to be dragged into the screen"). A
+  // conversation that has ended is still the conversation (CODE.md line 8): a
+  // line said to it continues it first (send), and so a picture dropped on it
+  // is taken, and goes with that line. It used to be refused: every dragover in
+  // the room answered "none", so the browser showed the no-entry pointer and
+  // never delivered the drop at all (scripts/kode-drop-smoke.mjs, on main
+  // 419dbca), whenever the conversation on screen had ended — after /exit, a
+  // crash, a lapsed sign-in, an engine that came back — though the box said
+  // "Say more — it goes on from here". Only where no line can go either (an
+  // ended session with no conversation of the coder's to continue, its box shut)
+  // is a picture refused, and the room says why, once a drag.
   // While a picture is over the room, what it would join is lit (.cv-dropping)
   // — and nothing is lit, and the pointer says no, where it would not be taken.
-  const dropHere = (e) => hasFiles(e) && dropTarget(e, { inCode: document.body.classList.contains('in-code') }) === 'kode';
-  // 'take' (a conversation on screen) · 'wait' (none yet) · 'shut' (ended, or an old one)
+  const dropHere = (e) => hasFiles(e) && dropTarget(e, dropState(document)) === 'kode';
+  // ended, and a line said to it continues it first (send: ONE CONVERSATION) — the composer's own test, too (renderDock)
+  function lineGoesOn(s) { return !!s && s.state === 'ended' && !!s.providerSessionId && !viewingSid; }
+  // 'take' (a conversation a line goes to) · 'wait' (none yet) · 'shut' (ended, and nothing to continue)
   function dropWay() {
     const s = currentSession();
     if (!s) return 'wait';
-    return s.state === 'ended' || viewingSid ? 'shut' : 'take';
+    if (viewingSid) return 'shut';
+    return s.state !== 'ended' || lineGoesOn(s) ? 'take' : 'shut';
   }
   const dragLight = (on) => root?.classList.toggle('cv-dropping', !!on);
+  let shutSaid = false;   // the refusal said once a drag, not at every dragover
   function onDragOver(e) {
     if (!dropHere(e)) { dragLight(false); return; }
     e.preventDefault();
     const way = dropWay();
     if (e.dataTransfer) e.dataTransfer.dropEffect = way === 'shut' ? 'none' : 'copy';
     dragLight(way !== 'shut');
+    if (way === 'shut' && !shutSaid) { shutSaid = true; toast(SHUT_SAID); }
   }
-  function onDragLeave(e) { if (!e.relatedTarget) dragLight(false); }
+  function onDragLeave(e) { if (!e.relatedTarget) { dragLight(false); shutSaid = false; } }
   // A wheel over the orb — the stage, between the bubbles, where the room takes
   // no pointer so the orb can be turned — still scrolls the conversation.
   // THE ROOM ENDS ABOVE THE CHAT BAR (body.kode-chat; styles.css, THE FRESH
@@ -3170,13 +3237,16 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   function onDrop(e) {
     dragLight(false);
+    const said = shutSaid;
+    shutSaid = false;
     if (!dropHere(e)) return;
     e.preventDefault();
-    takeDropped([...(e.dataTransfer?.files || [])]);
+    takeDropped([...(e.dataTransfer?.files || [])], said);
   }
-  function takeDropped(files) {
+  const SHUT_SAID = 'this session has ended and cannot go on, so a picture cannot go to it';
+  function takeDropped(files, said = false) {
     const way = dropWay();
-    if (way === 'shut') { toast('this session has ended — continue it to give the coder a file'); return; }
+    if (way === 'shut') { if (!said) toast(SHUT_SAID); return; }
     if (!files.length) return;
     for (const f of files) addAny(f);
     const pics = files.filter((f) => /^image\//.test(f.type || ''));
@@ -3257,12 +3327,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     capLine = null;
     let said = text;
-    if (files().length) {
-      const fl = await fileLines(s);
+    // the first four pictures in the message itself, any more saved in the folder and named (no count)
+    const { inline: pics, saved } = splitPictures(images());
+    if (files().length || saved.length) {
+      const fl = await fileLines(s, saved);
       if (fl.error) { toast(fl.error); return; }
       said = [text, fl.text].filter(Boolean).join('\n\n');
     }
-    const pics = images();
     const r = await cmd({ cmd: 'session.send', sid: s.sid, text: said || '(image)', handoff, attachments: pics.length ? pics.map((a) => ({ type: 'image', mediaType: a.mediaType, data: a.data })) : undefined });
     if (r.ok && first) notes.delete(s.sid);
     if (!r.ok) { toast(r.error || 'not sent'); return; }

@@ -38,7 +38,7 @@ import { createPortal } from './portal.js';
 import { scrubTags, beatSplitter, parseKommand } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
-import { hasFiles, dropTarget } from './kode-drop.js';
+import { hasFiles, dropTarget, dropState } from './kode-drop.js';
 import { kodeLine } from './kode-route.mjs';
 import { openTravel } from './travel.js';
 import { createHomeRun, outcomeWords } from './home-run.js';
@@ -2538,12 +2538,15 @@ $('chat-thumb').addEventListener('click', clearChatImage);
 // they go to chat instead -- make sure that when you're draggin a photo into
 // y3kode, the photo gets added to the coding conversation unless it's
 // explicitly dropped in the chat bar"). While kode is open only a drop on the
-// chat bar itself is the chat's; anywhere else is kode's, which takes it into
-// the composer (code-view.js onDrop) — so here the chat bar is not lit for it,
-// and the picture is not read. Where it goes is one function, both sides'
-// (src/kode-drop.js dropTarget). Every pass is still prevented, wherever it
-// is going: one that is not lets the browser open the file over the page.
-const dropTo = (e) => dropTarget(e, { inCode: document.body.classList.contains('in-code') });
+// chat bar itself is the chat's, and only while the bar is the presence's (no
+// conversation on screen: once the coder's composer is the bar, body.kode-chat,
+// all of it is the coder's, 29 Nov 2026); anywhere else is kode's, which takes
+// it into the composer (code-view.js onDrop) — so here the chat bar is not lit
+// for it, and the picture is not read. Where it goes is one function, both
+// sides' (src/kode-drop.js dropTarget, asked with dropState). Every pass is
+// still prevented, wherever it is going: one that is not lets the browser open
+// the file over the page.
+const dropTo = (e) => dropTarget(e, dropState(document));
 const unlightChat = () => { chatEl.classList.remove('drag'); if (!chatImageB64) chatEl.classList.remove('open'); };
 window.addEventListener('dragover', (e) => {
   if (!hasFiles(e)) return;
