@@ -843,7 +843,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       const ids = () => [...$('div.cv-controls select').querySelectorAll('option')].map((o) => o.value);
       await tasks(() => { tick(); return ids().includes('claude-fable-5-2'); });
       const got = ids();
-      assert.deepEqual(got.slice(0, 2), ['default', 'opus'], "what Claude Code named comes first, as it named it");
+      // by family since 29 Nov 2026 (the first click is each family's newest), each newest first: what Claude Code
+      // named keeps its own name in its place, and a "default" that says nothing of what it is goes under "Other"
+      const groups = [...$('div.cv-controls select').querySelectorAll('optgroup')].map((g) => [g.getAttribute('label'), g.querySelectorAll('option').map((o) => o.value)]);
+      assert.deepEqual(groups.map((g) => g[0]), ['Fable', 'Opus', 'Sonnet', 'Haiku', 'Other']);
+      assert.equal(groups[1][1][0], 'opus', "the Opus Claude Code named heads its family, by the name it gave");
+      assert.deepEqual(groups[4][1], ['default']);
+      assert.equal(groups[0][1][0], 'claude-fable-5-2', 'the newest Fable the site knows heads its family');
       assert.ok(got.includes('claude-fable-5-2'), 'a model the site knows and this Claude Code does not is offered');
       assert.equal(got.filter((x) => /opus-5-5/.test(x)).length, 0, 'the one Claude Code names "opus" is not offered again under its long id');
       assert.ok(got.includes('claude-fable-5-1'), 'the floor is there too');
@@ -1130,11 +1136,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     press(ta, 'Escape', { keyCode: 229 });
     // the model dropdown, open: Escape closes it (its own handler) and stops nothing
     const pick = $('div.cv-controls .gs-btn');
+    // (a second click on the model's short list opens the whole one, 29 Nov 2026: clicked until it closes)
+    const shut = () => { for (let k = 0; k < 3 && $('div.cv-controls .gs.open'); k++) pick.click(); };
     pick.click();
     assert.ok($('div.cv-controls .gs.open'), 'the dropdown is open');
     press(pick, 'Escape');
     press(document.querySelector('div.gs-pop'), 'Escape');
-    pick.click();
+    shut();
     // a field outside the room (the Settings modal over it)
     const away = document.createElement('input');
     document.body.appendChild(away);
@@ -1149,7 +1157,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     tick();
     pick.click();
     press(pick, 'Escape');
-    pick.click();
+    shut();
     press(away, 'Enter');
     await settle();
     assert.equal(asked('permission.answer').length, 0, 'a dropdown or a field elsewhere answers nothing');
@@ -5008,7 +5016,7 @@ console.log('\ny3kode\'s front door:');
     const cv = read('src/code/code-view.js');
     // the matcher, cut out and run against what Claude Code's initialize
     // actually returned on this machine on 2026-10-06
-    const at = cv.indexOf('  function pickOption(opts, cur) {');
+    const at = cv.indexOf('  function pickOption(opts, cur, exactOnly) {');
     assert.ok(at > 0, 'pickOption is gone');
     const src = cv.slice(at, cv.indexOf('\n  }\n', at) + 4);
     const pickOption = new Function(src + '\nreturn pickOption;')();
@@ -5029,10 +5037,14 @@ console.log('\ny3kode\'s front door:');
     assert.equal(pickOption([...two].reverse(), 'claude-fable-5-1')?.label, 'Fable 5.1', 'the order of the list decides it');
     assert.equal(pickOption(two, 'claude-fable-5-1-20991231')?.label, 'Fable 5.1', 'a dated id is matched by the longest option it contains');
     assert.equal(pickOption(two, 'gpt-9'), null, 'a model the list does not have is not guessed');
+    // exact only (the picker places the rest by version): no containment
+    assert.equal(pickOption(two, 'claude-fable-5-1-20991231', true), null, 'exactOnly guesses');
+    assert.equal(pickOption(opts, 'claude-opus-5-5', true)?.label, 'Default (recommended)', 'exactOnly misses a resolved id');
     // only one option is ever selected
-    assert.ok(/if \(o === chosen\) op\.selected = true;/.test(cv), 'the menu marks more than one option');
+    assert.ok(/if \(on\) op\.selected = true;/.test(cv) && /f\.stops\.forEach\(\(x, i\) => g\.appendChild\(option\(x\.id, x\.label, x\.description, at\.stop === x, i === 0\)\)\);/.test(cv), 'the menu marks more than one option');
     // mid-session, a change is asked first, and Cancel puts the menu back
-    const set = cv.slice(cv.indexOf('    const setModel = async (model) => {'), cv.indexOf("    sel.dataset.was = sel.value;"));
+    const set = cv.slice(cv.indexOf('    const setModel = async (model) => {'), cv.indexOf("    sel.addEventListener('change', () => setModel(sel.value));"));
+    assert.ok(set.length > 100, 'setModel is gone');
     assert.match(set, /const spoken = s\.items\.some\(\(i\) => i\.kind === 'user'\);/, 'the warning is not tied to there being a conversation');
     assert.match(set, /if \(spoken\) \{[\s\S]*?await confirmDialog\(/, 'a change mid-session is not asked');
     assert.match(set, /if \(!go\) \{ back\(\); return; \}/, 'Cancel does not put the menu back');

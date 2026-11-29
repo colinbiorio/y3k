@@ -14,13 +14,24 @@
 //   glassSelect(select, {
 //     describe: (option) => string,        a line under each option (default: data-desc)
 //     other: { label, placeholder, pick(text) }   "Another model…", typed
+//     brief: { more, keep(option) }        a short list first (below)
 //   }) -> the wrapper element, in the select's place
+//
+// A SHORT LIST FIRST (Colin, 29 Nov 2026: "the first click on the model
+// dropdown should only list the top model tiers -- a second click or 'more
+// models' option lists a longer, scrollable list of all offered models"). With
+// `brief`, the first open shows only the options `keep` says (and the one
+// chosen, wherever it is), then a last row, `more`. That row, or a second
+// click on the button, opens the whole list: every option under its
+// <optgroup>'s name (a group to a screen reader), scrollable, with the filter
+// when there are many and the typed choice last. A third click closes it, as
+// Escape does at any time.
 // ============================================================================
 
 const FILTER_FROM = 9;   // options before the list grows a filter
 let made = 0;            // each dropdown's ids are its own
 
-export function glassSelect(sel, { describe = null, other = null } = {}) {
+export function glassSelect(sel, { describe = null, other = null, brief = null } = {}) {
   if (!sel || sel.__glass) return sel?.__glass || null;
   const doc = sel.ownerDocument || document;
   const uid = 'gs' + (++made);
@@ -54,8 +65,10 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
   sel.__glass = wrap;
 
   const desc = (o) => (describe ? describe(o) : o.dataset?.desc) || '';
-  // its options, read live each time (a select whose list is replaced is still this one)
-  const optionsOf = () => (sel.options ? [...sel.options] : [...(sel.children || sel.childNodes || [])].filter((n) => n.tagName === 'OPTION'));
+  // its options, read live each time (a select whose list is replaced is still this one), those in an <optgroup> too
+  const kids = (n) => [...(n.children || n.childNodes || [])];
+  const optionsOf = () => (sel.options ? [...sel.options] : kids(sel).flatMap((n) => (n.tagName === 'OPTGROUP' ? kids(n) : [n])).filter((n) => n.tagName === 'OPTION'));
+  const groupOf = (o) => (o.parentNode?.tagName === 'OPTGROUP' ? o.parentNode.getAttribute('label') || '' : '');
   const current = () => { const os = optionsOf(); return os.find((o) => o.selected) || os.find((o) => o.value === sel.value) || os[0] || null; };
   function refresh() {
     const o = current();
@@ -80,10 +93,10 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     new MutationObserver(refresh).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected'] });
   }
 
-  let pop = null, filterEl = null, active = -1, rows = [], typing = false;
+  let pop = null, filterEl = null, active = -1, rows = [], typing = false, short = false;
   function close({ focus = false } = {}) {
     if (!pop) return;
-    pop.remove(); pop = null; filterEl = null; rows = []; active = -1; typing = false;
+    pop.remove(); pop = null; filterEl = null; rows = []; active = -1; typing = false; short = false;
     wrap.classList.remove('open');
     btn.setAttribute('aria-expanded', 'false');
     btn.removeAttribute('aria-controls');
@@ -108,8 +121,10 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     pop.style.minWidth = w + 'px';
     pop.style.left = left + 'px';
     const below = window.innerHeight - r.bottom - 12;
-    if (below < 220 && r.top > below) { pop.style.top = ''; pop.style.bottom = (window.innerHeight - r.top + 6) + 'px'; pop.style.maxHeight = Math.max(160, r.top - 18) + 'px'; }
-    else { pop.style.bottom = ''; pop.style.top = (r.bottom + 6) + 'px'; pop.style.maxHeight = Math.max(160, below) + 'px'; }
+    // the whole of a long list keeps to a reading height, and scrolls
+    const cap = brief && !short ? Math.max(160, Math.min(560, window.innerHeight * 0.7)) : Infinity;
+    if (below < 220 && r.top > below) { pop.style.top = ''; pop.style.bottom = (window.innerHeight - r.top + 6) + 'px'; pop.style.maxHeight = Math.min(cap, Math.max(160, r.top - 18)) + 'px'; }
+    else { pop.style.bottom = ''; pop.style.top = (r.bottom + 6) + 'px'; pop.style.maxHeight = Math.min(cap, Math.max(160, below)) + 'px'; }
   }
   function highlight(i) {
     active = Math.max(0, Math.min(rows.length - 1, i));
@@ -125,10 +140,30 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     list.textContent = '';
     rows = [];
     const f = filter.trim().toLowerCase();
+    // the whole list goes under its groups' names; the short one is the rows alone
+    let group = null, named = null;
     for (const o of optionsOf()) {
       if (o.hidden) continue;
+      if (short && !o.selected && !brief.keep(o)) continue;
       const d = desc(o);
       if (f && !(o.textContent.toLowerCase().includes(f) || d.toLowerCase().includes(f) || o.value.toLowerCase().includes(f))) continue;
+      const g = short ? '' : groupOf(o);
+      if (g !== named) {
+        named = g;
+        group = null;
+        if (g) {
+          group = doc.createElement('div');
+          group.className = 'gs-group';
+          group.setAttribute('role', 'group');
+          group.setAttribute('aria-label', g);
+          const head = doc.createElement('div');
+          head.className = 'gs-ghead';
+          head.setAttribute('aria-hidden', 'true');
+          head.textContent = g;
+          group.append(head);
+          list.append(group);
+        }
+      }
       const row = doc.createElement('div');
       row.className = 'gs-opt' + (o.selected ? ' on' : '') + (o.disabled ? ' off' : '');
       row.setAttribute('role', 'option');
@@ -145,9 +180,21 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
         row.addEventListener('pointermove', () => highlight(rows.indexOf(row)));
         rows.push(row);
       }
-      list.append(row);
+      (group || list).append(row);
     }
-    if (other) {
+    if (short) {
+      // the last row of the short list opens the whole one
+      const row = doc.createElement('div');
+      row.className = 'gs-opt gs-more';
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', 'false');
+      row.setAttribute('id', uid + '-' + rows.length);
+      row.textContent = brief.more || 'More…';
+      row.addEventListener('click', () => expand());
+      row.addEventListener('pointermove', () => highlight(rows.indexOf(row)));
+      rows.push(row);
+      list.append(row);
+    } else if (other) {
       const row = doc.createElement('div');
       row.className = 'gs-opt gs-other';
       row.setAttribute('role', 'option');
@@ -182,10 +229,12 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     row.append(input);
     input.focus();
   }
-  function open() {
+  // `whole`: the whole list, even where there is a short one
+  function open(whole = false) {
     if (pop || sel.disabled) return;
+    short = !!brief && !whole;
     pop = doc.createElement('div');
-    pop.className = 'gs-pop';
+    pop.className = 'gs-pop' + (brief ? (short ? ' gs-short' : ' gs-whole') : '');
     // The list is the listbox, not the pop around it: a filter field is no
     // option, and does not belong inside one.
     const list = doc.createElement('div');
@@ -194,7 +243,7 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     list.setAttribute('id', uid + '-list');
     if (label) list.setAttribute('aria-label', label);
     btn.setAttribute('aria-controls', uid + '-list');
-    const many = optionsOf().length >= FILTER_FROM;
+    const many = !short && optionsOf().length >= FILTER_FROM;
     if (many) {
       const f = doc.createElement('input');
       f.className = 'gs-filter';
@@ -223,6 +272,12 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     doc.addEventListener('pointerdown', outside, true);
     window.addEventListener('resize', place);
   }
+  // the short list grows into the whole one, in its place: the lit row is the one chosen
+  function expand() {
+    if (!pop || !short) return;
+    close();
+    open(true);
+  }
   function keys(e) {
     if (!pop) return;
     // Tab leaves from the button, wherever in the list focus was, so it goes
@@ -234,7 +289,8 @@ export function glassSelect(sel, { describe = null, other = null } = {}) {
     else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); rows[active]?.click(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close({ focus: true }); }
   }
-  btn.addEventListener('click', () => (pop ? close() : open()));
+  // a second click on a short list opens the whole one; any other closes it
+  btn.addEventListener('click', () => (!pop ? open() : short ? expand() : close()));
   btn.addEventListener('keydown', (e) => {
     if (pop) { keys(e); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
