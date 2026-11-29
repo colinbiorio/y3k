@@ -335,7 +335,7 @@ ok('SOLAR.md and the README say what was built, with each map\'s credit, in the 
   for (const part of ['Lommel-Seeliger', 'Minnaert', 'Mallama', 'PIA07782', 'MESSENGER', 'NASA 3D Resources', 'globe-maps.py', 'base.py', '### What is approximated in the globes', '### What the next slices need from here']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const id of IDS) assert.ok(md.includes(GLOBE_MAPS[id].credit), 'SOLAR.md credits the map of ' + id);
   for (const line of measured) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);
-  assert.match(readme, /- \*\*2026-11-29\*\* \(latest\) — \*\*The solar system's base layer, its first slice: the planets as globes/, 'its line');
+  assert.match(readme, /- \*\*2026-11-29\*\*( \(latest\))? — \*\*The solar system's base layer, its first slice: the planets as globes/, 'its line (the latest until the next)');
   assert.ok(readme.indexOf('the planets as globes') < readme.indexOf('Lord Howe Island\'s rocks, and what the sea leaves'), 'newest first');
 });
 

@@ -38,14 +38,14 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 # remembered and not read again: Mercury 2 to 170 degrees, Mars to 120 from spacecraft, Jupiter to 130); a note on the map
 BODIES = {
     'mercury': {'name': 'Mercury', 'law': 'lommel-seeliger', 'k': 0.0, 'held': 170,
-                'credit': 'USGS Astrogeology Science Center: Mercury MESSENGER MDIS global colour mosaic, 665 m, v3 (NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington)',
+                'credit': 'USGS Astrogeology Science Center: Mercury MESSENGER MDIS Global Color Mosaic 665m, v3 (the MESSENGER team; Arizona State University; NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington)',
                 'note': 'the mosaic is false colour (1000, 750 and 430 nm): its brightness pattern is kept and Mercury\'s measured colour given to every cell; 4% without data near the poles filled from what is round it'},
     'mars': {'name': 'Mars', 'law': 'lommel-seeliger', 'k': 0.0, 'held': 120,
-             'credit': 'NASA 3D Resources (github.com/nasa/NASA-3D-Resources): Mars, from the Viking orbiters\' mosaics (NASA/JPL/USGS)',
-             'note': 'a picture exposed by eye, put on Mars\' measured albedo and colour; its contrast, three times Mars\' own in V, eased toward the disc\'s mean by a power (base.py EASE: T-II), the ice kept white; the caps are the mosaic\'s season'},
+             'credit': 'NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Mars): NASA/JPL/USGS',
+             'note': 'a picture exposed by eye (the mosaic it was made from is not named with the file), put on Mars\' measured albedo and colour; its contrast, three times Mars\' own in V, eased toward the disc\'s mean by a power (base.py EASE: T-II), the ice kept white; the caps are the picture\'s season'},
     'jupiter': {'name': 'Jupiter', 'law': 'minnaert', 'k': 1.0, 'held': 130,
-                'credit': 'NASA/JPL/Space Science Institute: Cassini\'s best map of Jupiter, PIA07782 (11-12 December 2000)',
-                'note': 'the clouds of December 2000, in planetocentric latitude; longitude zero taken at the map\'s middle, east to the right (the caption does not say); past 70 degrees of latitude a flat fill'},
+                'credit': 'NASA/JPL/Space Science Institute: Cassini\'s Best Maps of Jupiter (Cylindrical Map), PIA07782, from images of 11 and 12 December 2000',
+                'note': 'the clouds of December 2000, in planetocentric latitude, their colour made from two filters (750 and 451 nm) and set to Jupiter\'s measured mean; longitude zero taken at the map\'s middle, east to the right (the caption does not say); toward the poles the map is less clear (seen at a slant)'},
 }
 ids = sys.argv[4].split(',') if len(sys.argv) > 4 else list(BODIES)
 STEP, CELL, SUB = 2, 3, 2

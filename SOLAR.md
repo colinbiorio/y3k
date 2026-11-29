@@ -65,7 +65,9 @@ air and the Sun: its own section below): three more plain modules beside the clo
 below): the stars, the Milky Way, the zodiacal light, the airglow, the planets, the Moon's light and the eye at
 night, in `night.js` and two generated files, and `test/night.test.mjs` (20 checks). **Its third part, the Moon,
 is built behind it too** (its own section below): `moon.js`, two maps and their numbers, and `test/moon.test.mjs` (9
-checks). The world tab uses them only when the page's address says `?sky=true`.
+checks). **The base layer's first slice is built behind it as well** (its own section below): the planets as globes,
+with Mercury, Mars and Jupiter, in `globes.js`, a generated file and three maps, and `test/globes.test.mjs` (11 checks).
+The world tab uses them only when the page's address says `?sky=true`.
 
 | file | what it is |
 |---|---|
@@ -930,6 +932,171 @@ on its dark part, dimmed, reddened and flattened by the air low down as the Sun 
 - **The landing (step 4)**: the maps at their full resolution, and the frame from `moon.js` (`createMoonFace`) carries
   over: the same axes, the same law, the light from above instead of from the Earth.
 
+## The solar system's base layer, its first slice: the planets as globes (29 November 2026)
+
+Colin, 22 November 2026, on what comes after the island: "render the whole solar system at a very basic level very
+quickly -- just like the spheres with surface level imagery but no actual detail on the surface yet -- then focus in on
+Earth". Basic means no detail beyond the map. It does not mean a wrong colour, a wrong size or a wrong light.
+
+This slice is the machinery, with Mercury, Mars and Jupiter as its first three. A body that has a map is a point while
+it is small, as the night draws it; then a sphere of its true shape at its true place, turned by the IAU's rotation,
+lit by the Sun with a law of its own, wearing its map from the moment it is large enough to show one. **Behind the same
+switch** (`?sky=true`); without it nothing has changed and none of its files is fetched. With it, from the beach, every
+planet is still a point (Jupiter at its nearest is 0.44 of a pixel across): nothing of this is drawn, and no map is
+fetched, until a narrower view or a nearer eye grows a body past a pixel and a half. The game has neither yet: no
+telescope, no ship that leaves the Earth. The pictures here are a probe's, which narrows the game's own view or asks
+the GPU for a body from a place beside it.
+
+| file | what it is |
+|---|---|
+| `solar/globes.js` | the globes as numbers: a look at a body's true shape from anywhere, the two light laws, each body's phase function, where a body over the island is seen and how it is turned, when it is a point, a disc, a sphere, the eye's rule; and `GLOBE_GLSL`, the same for the GPU |
+| `solar/globemaps.js` | each map's numbers, its law, PHI every 2 degrees, its credit and what is not true of it. Generated (`scripts/solar/globe-maps.py`) |
+| `solar/maps/mercury.jpg`, `mars.jpg`, `jupiter.jpg` | plate carree in each body's IAU frame (column 0 at longitude -180, east to the right; planetocentric latitude): rho = RHO_MAX sRGB-to-linear(byte), the albedo relative to sunlight. `scripts/solar/base.py`'s own pictures, byte for byte |
+| `../sky.js` | draws each as a small square of sky, after the dome and the stars; fetches a map when its body is five pixels across and in the picture; lets a body's point and veil go out as its sphere comes in |
+
+### The method
+
+- **The shape, and a look at it.** A body is its three radii (`bodies.js`, the IAU's): Jupiter's polar radius is 0.935 of
+  its equatorial, and it is drawn so. A look is met with the ellipsoid in a space squashed until the body is a unit
+  sphere; the normal is the ellipsoid's own, and the place met is read in planetocentric latitude, the maps' own. Each
+  pixel of a body's square of sky carries its offset from the body's middle in units of the limb, so the look is never
+  the difference of two nearly equal directions (a direction in the GPU's single precision is good to a hundredth of an
+  arcsecond; Mercury is six arcseconds across). The same lines draw a planet in a telescope and one that fills the
+  picture from beside it (`globeView()` takes an eye anywhere: the later stages' ships will hand it theirs).
+- **Its turn and its place.** `orientation(id)` at the instant its light left, onto the J2000 equator and the horizon of
+  the instant, as the Moon's. Its place is its apparent place on the J2000 equator (the clockwork's, twice a second)
+  turned by each frame's own horizon and lifted by the air exactly as its point is, so the point and the sphere are one
+  place while one gives way to the other.
+- **The law** is the Moon's, made general: L = E rho PHI(alpha) f(mu0, mu) / pi, E the Sun's light at the body by the
+  inverse square of its true distance. For a body without air f = 2 mu0 / (mu0 + mu) (Lommel-Seeliger: Mercury and Mars at
+  full phase are as bright at the limb as at the middle). For Jupiter's cloud deck f = (k + 1/2) mu0^k mu^(k - 1) (M.
+  Minnaert, Astrophys. J. 93, 403, 1941: darkened to the limb; the factor keeps a full disc's mean at rho, so one kind of
+  map serves both laws). **Jupiter's k is chosen (T-II): 1, which is Lambert's law.** Its measured exponents, by latitude
+  and colour (I. Mendikoa et al., A&A 607, A72, 2017, tables B1 to B8, which use the law in this form), were not read:
+  owed.
+- **PHI, fitted to the clockwork** (`scripts/solar/globe-maps.py`, as `moon.py` did for the Moon). For each phase angle
+  the whole disc's light under the law with PHI = 1 (the body's own shape, its own map in 3 degree cells, twelve faces,
+  the Sun to the east and to the west) is set against the clockwork's magnitude (Mallama and Hilton 2018), which the
+  script asks the clockwork itself for (it runs node on `ephemeris.js`), and PHI is the one over the other. So it carries
+  what the surface does that the law does not: an airless body's opposition surge and roughness (Mercury's falls to 0.18
+  at 90 degrees), a cloud deck's forward throw (Jupiter's is 0.79 at 64 degrees, passes 1 near 113 and is 1.44 at 130:
+  its clouds are brighter there than Lambert's law). At full phase PHI is 0.94 for Mercury, 1.01 for Mars and 0.97 for Jupiter: the
+  maps' scale (NASA's fact sheets' albedos) against the magnitudes on the game's Sun of -26.74. Past the phase angle the
+  paper gives each equation for, PHI is held (Mercury 170 degrees, Mars 120, Jupiter 130: as remembered from the paper,
+  not read again).
+- **A point, a disc, a sphere** (`GROW`). Under 1.5 pixels across a body is its point, shown by the eye's thresholds as
+  the night's part has it. From 1.5 to 4 pixels the sphere comes in and the point goes out by the same smooth share, so
+  nothing pops. Until 5 pixels the sphere wears its mean albedo (a disc that small can show no more); at 5, if it is in
+  the picture, its map is asked for, once, and comes in over 0.6 s. The map is read at the level a pixel covers, so a disc
+  of six pixels is the map's own mean there and the detail arrives as the body grows.
+- **The eye looking at it** is the Moon's rule (`moon.js` LOOK): a lit face far brighter than the level the eye is
+  adapted to is seen as a light of its own, its brightness growing as the cube root of its light, shown in a frame of
+  its own in proportion, its brightest tenth where the eye's curve puts that brightness; below a third of white it is
+  part of the scene (Mercury in the dawn, Jupiter by day). The brightest tenth is the full disc's own as its law draws
+  it: for Jupiter the darkened disc's middle is in it (1.83 times the mean, where its albedo alone would give 1.56).
+- **Its veil is its point's.** The eye's veil round a bright point (the night's part) goes out with the point as the
+  sphere comes in, and so does the key light's veil when a planet is the key.
+
+### The maps
+
+Each is a mission's picture turned into albedo by `scripts/solar/base.py` (Orion, 24 to 29 November): scaled until the
+full disc's mean of rho, over every longitude the body turns to us, is `bodies.js`'s geometric albedo; its mean colour
+set to the planet's measured one (Mallama, Krobusek and Pavlov 2017, through `bodies.js`).
+
+| body | the map, and its credit | what was done to it | what is not true of it |
+|---|---|---|---|
+| Mercury | USGS Astrogeology Science Center: Mercury MESSENGER MDIS Global Color Mosaic 665m, v3 (the MESSENGER team; Arizona State University; NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington) | reduced from 23,054 x 11,527 to 2048 x 1024 by area (`base-reduce.py`); its brightness pattern kept, its disc's mean set to 0.142; 4% without data near the poles filled from what is round it | the mosaic is false colour (1000, 750 and 430 nm as red, green and blue, each stretched): its hues were dropped and Mercury's measured colour given to every cell, so the map has no colour differences of its own |
+| Mars | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Mars): NASA/JPL/USGS | its disc's mean set to 0.17; its colour drawn in toward white by 0.59 and set to the measured mean; **its contrast eased (T-II)**: each cell's luminance moved toward the disc's mean by the power 0.33, the ice kept white | a picture exposed by eye, whose mosaic is not named with the file. Its dark and bright markings stood 1 to 6 apart and its faces' light turned by 0.34 mag, where Mars' own turn it by about a tenth; eased, Syrtis Major to Tharsis is 1 to 1.7 (about what they are in V) and the faces turn by 0.11 mag. The caps are the picture's season, not the date's; no dust, no cloud |
+| Jupiter | NASA/JPL/Space Science Institute: Cassini's Best Maps of Jupiter (Cylindrical Map), PIA07782, from images of 11 and 12 December 2000 | reduced from 3601 x 1801; its disc's mean set to 0.538; its colour's distance from white raised by 1.35 and set to the measured mean | the clouds of December 2000, not tonight's; its colour was made from two filters (750 and 451 nm); longitude zero is taken at the map's middle with east to the right, which the caption does not say, so where the Great Red Spot stands (48 degrees west on the map, and it drifts) is not to be trusted; toward the poles the map is less clear and nearly flat past 70 degrees |
+
+### What was measured
+
+`node test/globes.test.mjs` measures and prints these (no GPU), and fails if a line here stops being true.
+
+- The maps: Mercury 2048 x 1024 (552 KB), Mars 1440 x 720 (167 KB), Jupiter 2048 x 1024 (359 KB), 1.10 MB together; each globe's mean albedo (red, green, blue): Mercury 0.167, 0.139, 0.115; Mars 0.228, 0.162, 0.099; Jupiter 0.533, 0.504, 0.443; Mars' Syrtis Major 0.120 and Tharsis 0.209, Jupiter's equatorial zone 0.92 between belts of 0.33 and 0.49
+- The phase functions (PHI at 0, 45, 90 degrees, and where each is held): Mercury 0.940, 0.321, 0.177 (held past 170); Mars 1.010, 0.677, 0.556 (held past 120); Jupiter 0.966, 0.803, 0.829 (held past 130)
+- Size and turn at 10 instants from 1999 to 2040, the three bodies: the drawn limb within 8e-16 of sky()'s diameter, the flattening as seen within 8e-7, the place under the eye within 0.006 degrees of the clockwork's (aberration, which moves the disc and not its face, is not in the frame), the north pole's angle within 0.0000 degrees, the bright limb's 0.0000, the phase angle 0.0063
+- On 28 November 2026 at 16:30 UTC (03:30 on the island, before dawn): Jupiter 33.9 degrees up, 38.9 arcsec across its equator and 36.4 through its poles, V -2.17, phase angle 10.5, longitude 36.9 (System III, east) under the eye; Mars 31.2 degrees up, 7.8 arcsec, V 0.50, phase angle 37.3, 90% lit, longitude -79.9 and latitude 22.4 under the eye
+- Each disc's light under the law against the clockwork's magnitude (mag; the mean over twelve faces and both sides, then the brightest and the darkest face) at phase 0, 45 and 90 degrees: Mercury +0.0000 (-0.05 to +0.05 by the face turned), -0.0002 (-0.07 to +0.06 by the face turned), +0.0000 (-0.09 to +0.09 by the face turned); Mars -0.0000 (-0.07 to +0.05 by the face turned), -0.0003 (-0.08 to +0.06 by the face turned), +0.0000 (-0.10 to +0.07 by the face turned); Jupiter +0.0000 (-0.02 to +0.02 by the face turned), -0.0001 (-0.02 to +0.02 by the face turned), +0.0000 (-0.02 to +0.03 by the face turned); at 120 degrees, where the lit part is a crescent, the faces stand Mercury -0.11 to +0.09, Mars -0.11 to +0.09, Jupiter -0.02 to +0.03; Mars from 25 degrees of latitude, the most it tilts to the Earth: -0.086 to +0.033 at 0, -0.106 to +0.041 at 45
+- The same at 10 real instants from the island (the face, the phase and the distances as they were): Mercury -0.093 to +0.085 mag from sky()'s magnitude, Mars -0.095 to +0.040, Jupiter -0.017 to +0.020; on 28 November 2026 at 16:30 UTC Jupiter +0.017 and Mars -0.091
+- A point, a disc, a sphere: from the beach (a pixel 1.87 arcminutes) the planets at their nearest in two centuries are Mercury 0.11, Mars 0.22, Jupiter 0.44 pixels across: points; the sphere comes in from 1.5 to 4 pixels as the point goes out, the map is asked for at 5; on 28 November 2026 Jupiter is 0.35 pixels as played, 3.5 through a telescope ten times narrower (88% sphere) and 13.9 at forty
+- The faces' mean luminance above the air on 28 November 2026 (the clockwork's light over the lit disc's solid angle): Jupiter 718 cd/m2, Mars 1664; Mercury on 28 November at 17:50 UTC 10164; each full disc's brightest tenth over its mean, as its law draws it (the eye's anchor): Mercury 1.21, Mars 1.16, Jupiter 1.83
+
+Every face of every body is held within 0.1 mag of the clockwork at phase 0, 20 and 45 degrees from over its equator,
+and at 90 degrees too for Mercury and Jupiter; Mars at 90, where the lit half is one patch of the map, within 0.11. From
+the Earth's most tilted view of Mars (25 degrees of latitude under the eye) one face reaches 0.106 at 45 degrees. The
+magnitude law is one number a phase: Mars' own rotation and seasons move the real planet by several hundredths either
+way, and from the Earth it is never seen past 47 degrees of phase, so the law is silent at 90 (T-II: the map's turning
+is within what Mars itself does).
+
+**On the GPU** (the M2's own chip, headless Chromium on Metal; not in `npm test`; on mains power, 29 November):
+
+- **Each disc's light, read back.** The chunk the sky draws with, drawing a body 512 by 512 with nothing between it and
+  the eye, its light summed over the pixels' solid angles and set against the clockwork's magnitude, from 1 au at twelve
+  faces and both sides (mag: the mean, then the brightest and the darkest face). Mercury: +0.0008 (-0.047 to +0.047) at
+  phase 0, -0.0011 (-0.069 to +0.064) at 45, -0.0011 (-0.090 to +0.087) at 90. Mars: +0.0014 (-0.067 to +0.048), -0.0006
+  (-0.084 to +0.057), -0.0005 (-0.105 to +0.071). Jupiter: -0.0018 (-0.017 to +0.019), -0.0018 (-0.018 to +0.019),
+  -0.0012 (-0.020 to +0.025). The CPU's sums over 3 degree cells (above) and these over the maps' own texels agree to
+  0.002 mag. As the island sees them on 28 November 2026 at 16:30 UTC, the true face, phase and distance: Jupiter
+  +0.016 mag (phase angle 10.5), Mars -0.091 (37.3 degrees, latitude 22.4 under the eye), Mercury +0.035 (52.0).
+- **Its size, in the picture.** The same drawing's width across the equator over the clockwork's diameter: 0.9999995
+  (Mercury), 0.9999994 (Mars), 0.9999996 (Jupiter); its height through the poles over that: 0.99907, 0.99412 and 0.93512
+  (the radii say 0.99907, 0.99411, 0.93513).
+- **The pictures** (kept outside the repository). A contact sheet: each of the three from 3.88 of its radii, where its
+  equator spans a third of the game's own view, at phase 0, 45 and 90 degrees with one white a row: Mercury flat to its
+  limb with its rayed craters, Mars butterscotch with Valles Marineris and its darker lands, Jupiter's belts, zones and
+  Great Red Spot darkened to the limb, each half lit at 90. From the island on 28 November 2026 at 16:30 UTC, the view
+  narrowed: Jupiter is 0.35 pixels as played (its point and glow, as before), 3.5 at ten times (88% sphere, in the last
+  of its veil), 13.9 at forty with its map in, and at two and four hundred times a tilted, flattened Jupiter with its
+  belts; Mars at two hundred times is a gibbous orange disc 14 pixels across, its northern cap, tilted 22 degrees to us,
+  white at the lower left (the island sees the planets upside down); Mercury at 17:50 UTC, 6 degrees up in the dawn, is a gibbous warm-grey disc on the
+  twilight's blue.
+- **Fetched.** With the switch off: nothing of the sky's. With it on, as played: the sky's modules (two more: `globes.js`,
+  `globemaps.js`) and no planet's map. A view narrowed on Jupiter fetches Jupiter's map, and not Mars'.
+- **Frames** (whole frames, no part's own timer; vsync off; 2,940 x 1,912). As played at night toward Jupiter: 20.3 ms a
+  frame on this branch, 20.3 on main. Through a view two hundred times narrower on Jupiter, the land drawn: 11.0 ms with
+  its globe drawn and 11.0 without. Nothing of this is drawn as played, so it costs nothing there.
+
+### What is approximated in the globes
+
+- **Jupiter's limb darkening is chosen** (k = 1, Lambert's: T-II), one exponent for every latitude and colour; the
+  measured ones are owed. With k fixed, PHI makes the whole disc's light right at every phase; how that light is spread
+  between the middle and the limb is the law's.
+- **One PHI for every place of a body**, fitted to the whole disc, as the Moon's: the real surge and roughness vary with
+  the ground. And PHI is held past the last phase angle each magnitude equation is given for.
+- **The clockwork's magnitudes are the mean planet's**: Mars' own rotation and seasons (its markings, its caps, its
+  dust) are not in its equation here, and are "owed" above; the maps' faces turn the light by their own patterns instead
+  (Mercury by 0.05 mag either way at full, Mars 0.07, Jupiter 0.02).
+- **No relief and no shadows**: a smooth ellipsoid. The Sun is a point to the terminator (no penumbra: on Mercury the
+  Sun is over a degree across). No moon's shadow on Jupiter, no rings: later slices.
+- **Mars has no air here**: no limb haze, no cloud, no dust; Jupiter no haze beyond what PHI carries.
+- **The air in front of a body is one value across it**, and a body is not flattened by the air low down as the Sun and
+  the Moon are (a planet is under a minute of arc across).
+- **The veil is the naked eye's, in the sky's own angles.** Through a narrowed view its flat middle (a tenth of a degree,
+  where the equation's domain begins) is seen as a pale disc round a planet that is not yet all sphere (at ten times,
+  Jupiter 3.5 pixels in a disc 64 across, at an eighth of its strength). A telescope, when the game has one, wants the
+  veil in the eye's own angles.
+- **The eye's rule** is the Moon's, and as chosen as it is there. A body's brightest places pass white (Mars' cap, the
+  middle of Jupiter's equatorial zone), as Tycho does on the Moon.
+- **Longitudes**: Mars' and Mercury's maps were checked against known places (Syrtis Major, Tharsis, Hellas; the rayed
+  crater Kuiper; Mercury's mosaic says -180 to 180 itself). Jupiter's cannot be: its clouds drift in System III.
+- **Not measured**: the lighter path and a phone (the same few lines for a handful of pixels).
+
+### What the next slices need from here
+
+- **The other bodies' maps (slice 2)**: an entry in `globe-maps.py` and a picture from `base.py`; `base.json` says which
+  are stopgaps. A body with no magnitude equation (the moons, the dwarfs: `NaN`) needs the fit's other branch: its albedo
+  at full phase and the Moon's PHI shape, said. A body with no map (Venus' cloud tops, Uranus) can come as its mean
+  albedo alone: the sphere wears `rhoMean` until a map is in, and one never has to come. `createGlobes()` reads
+  `daylight.js`'s seven planets: the moons need their own records from `sky()`, and their places beside their planets
+  wear the planet's own precision.
+- **Saturn's rings (slice 3)**: the square of sky must reach the rings (`uGPad`), the ring plane is z = 0 in the same
+  squashed axes, and the globe's and the rings' shadows on each other are one more look along the Sun's way.
+- **The Sun's disc and the Earth** from elsewhere than the island: `globeView()` already takes any eye; the dome, the
+  air and the eye's exposure are the island's and are not there in space.
+- **The telescope**: the view narrowed is all a probe does. The game's own needs the veil's rule (above) and the stars
+  past the catalogue.
+
 ## What the tests cannot check, and what is rough
 
 - **The Earth's real rotation.** The clock is UTC. UT1 - UTC (under 0.9 s) is not known ahead and is not in the
@@ -1029,6 +1196,8 @@ numpy, pyerfa, OpenEXR, Pillow; run with `python -I`):
 | the star places' fixture | ERFA (pyerfa), the IAU's SOFA library | `python -I scripts/solar/stars-erfa.py src/game/solar/stars.js test/fixtures/solar/stars.json` |
 | the zodiacal light, the airglow | Ch. Leinert et al., A&AS 127, 1 (1998), Tables 16 and 13 | typed into `night.js`, each beside its source |
 | the eye's threshold | B. E. Schaefer's program for the visual limiting magnitude (Sky & Telescope, May 1998), fitted to H. R. Blackwell's measurements | its constants, typed into `night.js` |
+| the planets' maps (`maps/mercury.jpg`, `mars.jpg`, `jupiter.jpg`) | Mercury: the USGS MESSENGER MDIS Global Color Mosaic 665m v3 (`Mercury_MESSENGER_ClrMosaic_global_665m_v3.tif`, 798 MB); Mars: NASA 3D Resources' `Mars.jpg`; Jupiter: Cassini's PIA07782 (JPL Photojournal); each credited in "The maps" above | `python -I scripts/solar/base-reduce.py <the Mercury tif> <mercury-2048.tif>`, then `python -I scripts/solar/base.py <the NASA 3D Resources maps> <out> scripts/solar/base-overrides.json <the folder holding the other downloads>` (it makes every body's map; run again from the repository's copy it gave these three byte for byte) |
+| their numbers (`globemaps.js`), the copies in `maps/`, the fixture | base.py's `<out>`, and the clockwork's own magnitudes | `python -I scripts/solar/globe-maps.py <out> src/game/solar test/fixtures/solar` (it runs node on `ephemeris.js` for the magnitudes) |
 | the Moon's face (`moon-albedo.jpg`, `moon-relief.png`, `moonmaps.js`, the fixture) | NASA's Scientific Visualization Studio, CGI Moon Kit (svs.gsfc.nasa.gov/4720): LRO LROC WAC and LOLA data (NASA/GSFC/Arizona State University): `lroc_color_16bit_srgb_4k.tif`, `ldem_16.tif` | `python -I scripts/solar/moon.py <colour tif> <ldem_16.tif> <out>`, then `python -I scripts/solar/moon-maps.py <out> <ldem_16.tif> src/game/solar test/fixtures/solar` (the albedo byte for byte from moon.py's run); `moon-render.py <out>` draws the reference sheet |
 
 **Licences.** This repository is MIT. What it carries from elsewhere is measurement and published theory, with
@@ -1039,8 +1208,11 @@ the numbers used and, in the fixtures, the answers to the questions written besi
 Mallama and others are cited for their published numbers and equations. The Bright Star Catalogue is carried as
 the numbers the game uses (seven a star), credited where it sits. The Milky Way's texture is NASA SVS's Deep Star
 Maps 2020, reduced to a 411 KB cube map in true units and credited as the SVS asks ("NASA/Goddard Space Flight
-Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC."). If a holder of any of these asks for a
-different credit or for removal, it is one file each.
+Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC."). The planets' maps are NASA's and the USGS's
+public pictures, reduced, put on each body's measured albedo and colour, and credited where they sit and in "The maps"
+above: Mercury's from the MESSENGER mission's mosaic as the USGS Astrogeology Science Center publishes it, Mars' from
+NASA 3D Resources, Jupiter's Cassini's PIA07782 (NASA/JPL/Space Science Institute). If a holder of any of these asks
+for a different credit or for removal, it is one file each.
 
 ## What step 2 needs from here
 

@@ -263,7 +263,25 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-11-28** (latest) — **Lord Howe Island's rocks, and what the sea leaves on its beaches**
+- **2026-11-29** (latest) — **The solar system's base layer, its first slice: the planets as globes, behind the
+  switch** (`src/game/solar/globes.js`, `globemaps.js`, `maps/`, new; `src/game/sky.js`; `scripts/solar/base.py`,
+  `base-reduce.py`, `base-overrides.json`, `globe-maps.py`; `test/globes.test.mjs`, 11 checks). Colin: "render the whole
+  solar system at a very basic level very quickly -- just like the spheres with surface level imagery but no actual
+  detail on the surface yet". The machinery, with Mercury, Mars and Jupiter as its first three. With `?sky=true`, a
+  body that has a map is a point while it is small, as the night draws it, then a sphere of its true shape (Jupiter
+  flattened by its own radii) at its true place, turned by the IAU's rotation and lit by the Sun with the Moon's law made
+  general: Lommel-Seeliger for the airless, Minnaert's limb darkening for Jupiter, each with a phase function fitted so
+  that the whole disc's light is the clockwork's magnitude at every phase. From the beach every planet is still a point
+  (Jupiter at its nearest is 0.44 of a pixel): nothing new is drawn and no map is fetched until a narrower view or a
+  nearer eye grows one past a pixel and a half, and its map (1.1 MB for the three) is asked for at five pixels. The maps
+  are a mission's pictures put on each body's measured albedo and colour: Mercury's from the MESSENGER mosaic (USGS
+  Astrogeology Science Center), Mars' from NASA 3D Resources (its contrast eased to Mars' own), Jupiter's Cassini's
+  PIA07782 (NASA/JPL/Space Science Institute). Measured: every face of each within 0.1 mag of the clockwork at phase 0,
+  20 and 45 degrees; on the M2's chip the summed light within 0.002 mag in the mean, the drawn disc within a millionth of
+  its size, Jupiter's flattening 0.93512 for 0.93513; frames as before. Without the switch nothing has changed.
+  [`SOLAR.md`](SOLAR.md) "The solar system's base layer" has the method, each map's credit and what is not true of it,
+  what was measured, what is chosen (Jupiter's limb darkening) and what the next slices need.
+- **2026-11-28** — **Lord Howe Island's rocks, and what the sea leaves on its beaches**
   (`src/game/island/rocks.js`, `stones.js`, `rocks/`, new; `terrain.js`, `water.js`, `island.js`, `view.js`;
   `scripts/island/rocks-build.mjs`, `rock-textures.py`; `test/rocks.test.mjs`, 7 checks). The last of four parts of the
   island brought to standard. Nine scanned models from Poly Haven (CC0; credited all the same:

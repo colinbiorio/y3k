@@ -68,7 +68,7 @@ export const lawLux = (id, r, d, alpha) => magLux(magnitudeOf(id, r / AU, d / AU
 //                        (a disc of a few pixels cannot show more), and at GROW.map its map is asked for, once, and
 //                        comes in over MAP_IN seconds. The map is read at the level a pixel covers, so a disc of six
 //                        pixels is the map's own mean there and the detail arrives as the body grows.
-// From the island's beach a pixel is 1.7 arcminutes and Jupiter 0.8 at its largest: every planet is a point there, as it
+// From the island's beach a pixel is 1.9 arcminutes and Jupiter 0.8 at its largest: every planet is a point there, as it
 // is to the eye, nothing here is drawn and no map is fetched. A telescope, or a ship on its way, grows them.
 export const GROW = Object.freeze({ disc: Object.freeze([1.5, 4]), map: 5 });
 export const MAP_IN = 0.6;
