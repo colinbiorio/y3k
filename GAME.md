@@ -207,8 +207,8 @@ textures: the feet of its walls were bare slopes, the shores under its mountains
   The first build drew a pebble whole (2,400 triangles) out to thirteen of its lengths and every rock's last level (a
   hundred triangles) down to four pixels: a boulder shore's far stones, each triangle smaller than a pixel, cost more
   than all the land under them. Specks, levels by size on the screen, two more levels of each scan between the three
-  it had, the eight-pixel cut and the smaller shaders took the rocks from 6.7 ms a frame to SHORE_NOW at the boulder
-  shore and from 3.5 to TALUS_NOW at the talus.
+  it had, the eight-pixel cut and the smaller shaders took the rocks from 6.7 ms a frame to about 2.2 at the boulder
+  shore and from 3.5 to about 1.0 at the talus.
 
 **What changed in the look** (before and after sheets and the reference photographs: the scratch folder
 `island-real/pr4`): under Lidgbird's and Gower's walls, fallen blocks half buried in the leaf litter, the greatest
@@ -227,11 +227,14 @@ ledges and seams from 300 m.
   and from afar it is still the plain band.
 - **The ground between the boulders is not as wet as they are**: the land's own rule darkens its pebbles to 0.62 at
   the water, fading over two metres of height, where a rock goes to 0.45 with an edge.
-- **The cost at a boulder shore** (below): 2.8 ms a frame at the pixel cap standing in the densest of one, 1.2 at the
-  talus; the brief asked for well under one. It is the scans' middle level's triangles (above). The way on is two more
-  levels of each scan between those there are (about 220 and 45 triangles: `scripts/island/rocks-build.mjs` MODELS'
-  `lods`, and stones.js's LOD_OF), so that no level is drawn with triangles under five pixels across; not built here.
-  The walls' lava flows cost the land's drawing 1.8 ms where walls fill the view (0.4 at the shore, 0.1 on the beach).
+- **The cost** (below): at the pixel cap the frame is 3.5 ms longer standing in the densest of a boulder shore, 2.1 at
+  the talus and 2.0 where walls fill the view; the brief asked for the rocks well under one. The rocks themselves are
+  about 2.2 ms at that shore and 1.0 at the talus (their triangles, above, even at five levels of each scan); the walls'
+  lava flows cost the land's drawing about 1.8 ms where walls fill the view (baking them into tables was tried, and was
+  slower). On the beach as played it is 0.5 and on the slopes from 300 m 0.65 (the land's shader is larger everywhere:
+  T-II). At those places this gives back more than the speed pass won, and fine.js steps the pixels down there. The way
+  on: a rock's far levels as one picture facing the eye, the flows made once for a wall rather than in every pixel, and
+  the land's level triangles drawn without the rocky field's lines where no field is.
 - A speck is a blob or a block: from 300 m up the talus under the forest is dark dots. No shore platform as such: a
   ledge is a flat block. A rock under fifty pixels casts no shadow. The levels hand over at once, without a fade.
 - The talus is laid by the 16 m grid's walls: a fall has no chute or fan of its own, and nothing grows on or between the
@@ -239,7 +242,7 @@ ledges and seams from 300 m.
 - The scans' feet stand within three centimetres of their own ground and their middles within an eighth of their length
   of it: a rock rolled onto its end is sunk a little more or less than its numbers say.
 
-MEASURED_PLACEHOLDER
+**Measured** (28 and 29 November 2026, the M2 MacBook Air on mains power, headless Chromium on the Mac's own chip, 2,940 x 1,912, the true sky, noon; the frame's own GPU time, hitches dropped, this branch and main alternated three times at each view): the boulder shore under Lidgbird at the water's edge 24.2, 24.0 and 24.2 ms against main's 20.6, 20.8 and 20.6 (3.5 more); the talus at Lidgbird's foot 24.7, 24.4 and 24.6 against 22.4, 22.5 and 22.7 (2.1); the walls from 300 m 24.1, 24.2 and 24.0 against 22.1, 22.1 and 22.0 (2.0); the beach as played 19.5, 19.3 and 19.5 against 19.1, 19.0 and 18.9 (0.5); the slopes from 300 m 29.8, 29.9 and 29.9 against 29.2, 29.2 and 29.3 (0.65). By parts (a part hidden and shown, three cycles, the last such run before that table): the rocks 2.2 ms at the boulder shore and 1.0 at the talus; the walls' flows 1.8 where walls fill the view; the white water's lace 0.2 to 0.3 at the shore; the rocky field in the ground 0.3. At a phone's size, the lighter path, the shore and the talus draw as they should (looked at; its cliffs are read from above only, as on main); neither the lighter path nor a phone's size was timed in this part: owed. What is fetched: 3.2 MB for the rocks when the island is first come to (the meshes 0.3, two KTX2 arrays 3.0), a phone's set 1.1. `npm test`: 2,549 checks, all pass (`test/rocks.test.mjs` 7 new). The GPU smokes: island 15, build 39, light 23, ship 39, fight 35 checks, all pass, no errors (the fight smoke first timed out twice while the Mac dozed between runs, as it then did on main too; kept awake, it passes).
 
 ### The island's frame time: where it goes, and what was won back (25 November 2026)
 
