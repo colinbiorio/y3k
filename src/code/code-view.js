@@ -3076,16 +3076,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return s.state !== 'ended' || lineGoesOn(s) ? 'take' : 'shut';
   }
   const dragLight = (on) => root?.classList.toggle('cv-dropping', !!on);
-  let shutSaid = false;   // the refusal said once a drag, not at every dragover
+  // The refusal is said once a drag, not at every dragover: once, and again only
+  // after four seconds with no drag over the room. (By time, not by dragleave:
+  // Safari gives a drag's events no relatedTarget, so leaving the window cannot
+  // be told from crossing into the next element.)
+  const SHUT_SAID = 'this session has ended and cannot go on, so a picture cannot go to it';
+  let shutAt = 0;
+  const sayShut = () => { if (Date.now() - shutAt > 4000) toast(SHUT_SAID); shutAt = Date.now(); };
   function onDragOver(e) {
     if (!dropHere(e)) { dragLight(false); return; }
     e.preventDefault();
     const way = dropWay();
     if (e.dataTransfer) e.dataTransfer.dropEffect = way === 'shut' ? 'none' : 'copy';
     dragLight(way !== 'shut');
-    if (way === 'shut' && !shutSaid) { shutSaid = true; toast(SHUT_SAID); }
+    if (way === 'shut') sayShut();
   }
-  function onDragLeave(e) { if (!e.relatedTarget) { dragLight(false); shutSaid = false; } }
+  function onDragLeave(e) { if (!e.relatedTarget) dragLight(false); }
   // A wheel over the orb — the stage, between the bubbles, where the room takes
   // no pointer so the orb can be turned — still scrolls the conversation.
   // THE ROOM ENDS ABOVE THE CHAT BAR (body.kode-chat; styles.css, THE FRESH
@@ -3239,16 +3245,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   function onDrop(e) {
     dragLight(false);
-    const said = shutSaid;
-    shutSaid = false;
     if (!dropHere(e)) return;
     e.preventDefault();
-    takeDropped([...(e.dataTransfer?.files || [])], said);
+    takeDropped([...(e.dataTransfer?.files || [])]);
   }
-  const SHUT_SAID = 'this session has ended and cannot go on, so a picture cannot go to it';
-  function takeDropped(files, said = false) {
+  function takeDropped(files) {
     const way = dropWay();
-    if (way === 'shut') { if (!said) toast(SHUT_SAID); return; }
+    if (way === 'shut') { sayShut(); return; }   // (a browser delivers none to a dragover answered "none"; said, if not just now)
     if (!files.length) return;
     for (const f of files) addAny(f);
     const pics = files.filter((f) => /^image\//.test(f.type || ''));

@@ -461,6 +461,7 @@ installDom();
     assert.equal(over.dataTransfer.dropEffect, 'none');
     assert.ok(!roomEl().classList.contains('cv-dropping'), 'lit where it would not be taken');
     drag('dragover', $('div.cv-list'));
+    drag('dragleave', null);   // (Safari's drag events carry no relatedTarget: crossing into the next element looks like this)
     drag('dragover', $('div.cv-dock'));
     assert.deepEqual(toasts, ['this session has ended and cannot go on, so a picture cannot go to it'], 'said more than once a drag, or not at all');
     // a browser delivers no drop to a dragover answered "none"; one delivered all the same is refused, unsaid again
@@ -468,10 +469,15 @@ installDom();
     await settle();
     assert.equal(toasts.length, 1);
     assert.equal($$('span.cv-att').length, 0);
-    // the next drag says it again
-    drag('dragleave', null);
-    drag('dragover', $('div.cv-list'));
-    assert.equal(toasts.length, 2);
+    // a drag after four seconds with none says it again
+    const realNow = Date.now;
+    Date.now = () => realNow() + 5000;
+    try {
+      drag('dragover', $('div.cv-list'));
+      assert.equal(toasts.length, 2);
+      drag('dragover', $('div.cv-list'));
+      assert.equal(toasts.length, 2);
+    } finally { Date.now = realNow; }
     cv.close();
   });
 
