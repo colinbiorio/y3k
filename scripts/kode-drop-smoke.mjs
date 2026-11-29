@@ -110,7 +110,9 @@ try {
   const store = createStore(join(tmp, 'engine'));
   store.setConfig({ signIn: true });
   store.setFolder(repo, { trusted: true, trustedAt: Date.now(), lastUsed: Date.now(), name: repo.split('/').pop(), isGit: true });
-  engine = createEngine({ store, consent: fixedConsent(true), env: { ...process.env, FAKE_CLAUDE_LOG: join(tmp, 'fake.log') },
+  // (a settings folder of the run's own: the stand-in keeps its transcripts there, so a conversation that has
+  // ended can be continued, and the engine never looks in the person's own ~/.claude for one)
+  engine = createEngine({ store, consent: fixedConsent(true), env: { ...process.env, FAKE_CLAUDE_LOG: join(tmp, 'fake.log'), CLAUDE_CONFIG_DIR: join(tmp, 'claude') },
     bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') }, door: () => null });
   // every command the page sends, as the engine is handed it
   const heard = [];
