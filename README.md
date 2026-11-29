@@ -263,7 +263,28 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-11-29** (latest) — **The solar system's base layer, its first slice: the planets as globes, behind the
+- **2026-11-29** (later, latest) — **kode takes a dropped picture wherever a typed line would go, as many as you like,
+  and names the model chosen** (`src/kode-drop.js`, `src/code/code-view.js`, `src/main.js`;
+  `scripts/kode-drop-smoke.mjs`, new; `test/kode-drop.test.mjs`, 22 checks; `test/code-client.test.mjs`). Colin:
+  "diagnose and fix why my images aren't able to be dragged into the screen, and i noticed once that you could only
+  upload 4 images at a time -- there should not be a limit at all", and "the name of the model in the chat box at the
+  bottom of the screen should always update to the full name of the model selected, never left to an old selection".
+  Reproduced in Chromium by dragging real files through the browser's own drag machinery (a `DataTransfer` built by a
+  script cannot show it: Chromium ignores a drop effect set on one). **The cause:** with the conversation on screen
+  ended, as `/exit`, a crash, a lapsed sign-in or an engine that came back leave it, every dragover in the room
+  was answered with the drop effect `none`. The browser showed the no-entry pointer and never delivered the drop, and
+  the toast that would have said why was never reached, though a line typed there continues the conversation. Now a
+  conversation a line continues takes a picture too, and the picture goes with that line. Only an ended session with
+  nothing to continue refuses one, and it says why. **A second, found on the way:** while the composer is the chat
+  bar, a picture let go on the bar's frame round it went into the presence's hidden chat box; now all of the bar is
+  the coder's then. **No count:** the four-picture and eight-file caps are gone. y3kode takes four pictures in one
+  message, so the first four go in it and the rest are saved in the conversation's folder (`.y3k/attachments`, out of
+  git) and named in the message for the coder to open. The sizes stay, and an empty picture is said, not sent.
+  **The composer** says the model chosen in full ("Opus 5.5") from the moment it is chosen; it showed the last reply's
+  model until a turn ran, and that one is in its title now, where it differs. What browsers hand over for a picture
+  from the Finder, a screenshot's floating thumbnail and another page, and the API's limits downstream, are in
+  [`CODE.md`](CODE.md) "pictures and files for the coder".
+- **2026-11-29** — **The solar system's base layer, its first slice: the planets as globes, behind the
   switch** (`src/game/solar/globes.js`, `globemaps.js`, `maps/`, new; `src/game/sky.js`; `scripts/solar/base.py`,
   `base-reduce.py`, `base-overrides.json`, `globe-maps.py`; `test/globes.test.mjs`, 11 checks). Colin: "render the whole
   solar system at a very basic level very quickly -- just like the spheres with surface level imagery but no actual

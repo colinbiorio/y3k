@@ -2959,6 +2959,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
   const pictureName = (file, type) => `${String(file?.name || '').replace(/\.[^.]*$/, '') || 'picture'}.${EXT[type] || 'png'}`;
   async function addImage(file) {
+    // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
+    if (!file.size) { toast(`${file.name || 'that picture'} is empty`); return; }
     let pic = file;
     if (!fitsAsIs(file)) {
       if (file.size > 25 * 1024 * 1024) { toast('that image is too large to read (25 MB at most)'); return; }

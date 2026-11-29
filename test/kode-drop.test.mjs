@@ -262,6 +262,11 @@ installDom();
     assert.equal($$('span.cv-att').length, 18, 'the files join the pictures');
     assert.equal($$('span.cv-att.file').length, 10);
     assert.equal($('span.cv-att.file span.cv-attname').textContent, 'notes-0.txt');
+    // a picture of no bytes (one dragged from a Firefox page into Chrome can come so) is said, not sent on empty
+    drag('drop', $('div.cv-dock div.cv-composer'), [new File([], 'empty.png', { type: 'image/png' })]);
+    await settle();
+    assert.deepEqual(toasts, ['empty.png is empty']);
+    assert.equal($$('span.cv-att').length, 18, 'an empty picture went on');
     cv.close();
   });
 
