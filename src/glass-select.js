@@ -117,8 +117,10 @@ export function glassSelect(sel, { describe = null, other = null, brief = null }
     if (!pop) return;
     const r = btn.getBoundingClientRect();
     const w = Math.max(r.width, 230);
-    const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
     pop.style.minWidth = w + 'px';
+    // by the width it is drawn at (its lines can make it wider than its least), so a narrow screen keeps it whole
+    const drawn = Math.max(w, pop.getBoundingClientRect?.().width || 0);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - drawn - 8));
     pop.style.left = left + 'px';
     const below = window.innerHeight - r.bottom - 12;
     // the whole of a long list keeps to a reading height, and scrolls
