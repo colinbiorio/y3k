@@ -1,0 +1,254 @@
+// globes.js — THE PLANETS AS GLOBES, AS NUMBERS: how a body is turned (the IAU's rotation, from the clockwork), what
+// lights it (the Sun, by the inverse square of its true distance), the light law its face gives back, how a look from
+// anywhere meets its true shape, and when it is a point, a disc, or a sphere with its map. No page and no three in it:
+// the tests run it, and sky.js draws with it. GLOBE_GLSL (at the foot) is the same written out for the GPU from the same
+// constants, so the two cannot drift apart. SOLAR.md "The solar system's base layer" says what is physical, what is
+// chosen and what is owed. It is THE MOON'S LAW MADE GENERAL (moon.js): the Moon keeps its own file, with its relief,
+// its shadows and its earthshine.
+//
+// THE FACE is one picture a body (globemaps.js says their layout; scripts/solar/base.py made them): the albedo from a
+// mission's map, on the body's measured albedo and colour, in its own IAU frame. A look that meets the body is a place on
+// its surface; the body's own axes (orientation(id) at the instant its light left: the clockwork) say which place, so its
+// spin, the tilt of its axis and the face it turns to us all come out of the rotation itself and are not drawn on.
+//
+// THE SHAPE is the body's own three radii (bodies.js: the IAU's): Jupiter is a sixteenth flatter through its poles than
+// across its equator, and is drawn so. A look is met with the ellipsoid in a space squashed until it is a unit sphere, and
+// worked out from the look's small offset from the body's middle, never from two nearly equal directions: the same lines
+// serve a planet a few arcseconds across in a telescope and one that fills the picture from a ship beside it.
+//
+// THE LIGHT LAW: a place of albedo rho, lit at the cosine mu0 and seen at the cosine mu of its normal, under a light of
+// E lux at a phase angle alpha, gives
+//     L = E rho PHI(alpha) f(mu0, mu) / pi   cd/m2
+//   f = 2 mu0 / (mu0 + mu)             a body without air (Lommel-Seeliger, as the Moon: a full disc as bright at its limb
+//                                      as at its middle, which is how Mercury and Mars at opposition look)
+//   f = (k + 1/2) mu0^k mu^(k - 1)     a giant's cloud deck (M. Minnaert's law, Astrophys. J. 93, 403, 1941: darkened to
+//                                      the limb; k = 1 is Lambert's law; the factor keeps a full disc's mean at rho)
+// PHI is fitted per body (scripts/solar/globe-maps.py) so that the whole disc's light, with the body's own shape and map,
+// is the clockwork's magnitude at every phase (A. Mallama and J. L. Hilton, Astronomy and Computing 25, 10, 2018): it
+// carries the surface's own scattering, an airless body's opposition surge and roughness, a cloud deck's forward throw.
+// Jupiter's k is CHOSEN (T-II): 1, Lambert's. Its measured exponents, by latitude and colour (I. Mendikoa et al., A&A
+// 607, A72, 2017, tables B1 to B8, which use the law in this form), have not been read, and are owed.
+import { GLOBE_MAPS, GLOBE_PHI_STEP } from './globemaps.js';
+import { orientation, magnitudeOf, refraction, OBLIQUITY, AU, BODIES } from './ephemeris.js';
+import { magLux } from './night.js';
+import { luminance, shown, sunIlluminance, EYE } from './air.js';
+
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const smooth01 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+// the bodies that have a face so far (the rest are still points: night.js)
+export const GLOBES = Object.freeze(Object.keys(GLOBE_MAPS));
+export const MINNAERT = 'minnaert';
+
+// ------------------------------------------------------------------------------------------- the law
+// PHI at a phase angle (degrees), between the table's entries
+export function phi(id, alpha) {
+  const t = GLOBE_MAPS[id].phi, x = clamp(alpha, 0, 180) / GLOBE_PHI_STEP, i = Math.min(t.length - 2, Math.floor(x)), f = x - i;
+  return t[i] * (1 - f) + t[i + 1] * f;
+}
+// f(mu0, mu): nothing where the light does not reach, or the eye
+export function shade(id, mu0, mu) {
+  if (!(mu0 > 0 && mu > 0)) return 0;
+  const m = GLOBE_MAPS[id];
+  return m.law === MINNAERT ? (m.k + 0.5) * Math.pow(mu0, m.k) * Math.pow(mu, m.k - 1) : 2 * mu0 / (mu0 + mu);
+}
+// L for a place of albedo rho (one colour) under E lux at the phase angle alpha (degrees)
+export const globeLuminance = (id, E, rho, alpha, mu0, mu) => E * rho * phi(id, alpha) * shade(id, mu0, mu) / Math.PI;
+// the Sun's light at a body r km from it (lux, on a plane facing it), and the body's whole light at an eye d km from
+// it by the clockwork's magnitude (lux above any air): what the drawn disc's light is held to
+export const sunAt = (r) => sunIlluminance(r);
+export const lawLux = (id, r, d, alpha) => magLux(magnitudeOf(id, r / AU, d / AU, alpha));
+
+// ------------------------------------------------------------------------------------------- a point, a disc, a sphere
+// HOW A BODY IS DRAWN BY HOW LARGE IT IS SEEN (its equatorial diameter, in pixels):
+//   under GROW.disc[0]   a point, as the night draws it: shown by how far it stands over the eye's threshold (night.js)
+//   between the two      the point goes out as the sphere comes in, each by the same smooth share, so nothing pops
+//   over GROW.disc[1]    the sphere alone: its true shape, its phase, its law. Until GROW.map it wears its mean albedo
+//                        (a disc of a few pixels cannot show more), and at GROW.map its map is asked for, once, and
+//                        comes in over MAP_IN seconds. The map is read at the level a pixel covers, so a disc of six
+//                        pixels is the map's own mean there and the detail arrives as the body grows.
+// From the island's beach a pixel is 1.7 arcminutes and Jupiter 0.8 at its largest: every planet is a point there, as it
+// is to the eye, nothing here is drawn and no map is fetched. A telescope, or a ship on its way, grows them.
+export const GROW = Object.freeze({ disc: Object.freeze([1.5, 4]), map: 5 });
+export const MAP_IN = 0.6;
+export const sphereShare = (pixels) => smooth01(GROW.disc[0], GROW.disc[1], pixels);
+
+// ------------------------------------------------------------------------------------------- a look at a body
+// globeView(id, toward, right, up, km, out): the numbers a look needs, for an eye `km` from the body's middle. `toward`
+// is the unit direction from the eye to the middle, `right` and `up` the picture's own axes there (unit, square to it and
+// to each other), all three in THE BODY'S OWN AXES (x through its prime meridian, z its north pole). A look is then two
+// numbers p = (x, y) in the picture's plane, in units of `tan`: the tangent of the angle its equatorial radius is seen at,
+// so that |p| = 1 is the limb of the sphere that holds the body. What is filled (squashed space: the body's axes each
+// over its own radius, times the equatorial, so the body is a unit sphere):
+//   mid      toward the middle, unit            num   [m, k1, k2]: the look is mid (m + x k1 + y k2) + x a1 + y a2
+//   a1, a2   the picture's axes, square to mid   dist  the eye's distance from the middle (radii)
+//   squash   the equatorial radius over each     tan, limb   as above, and the same angle (radians)
+// globeHit() below is what the GPU does with them, in doubles, for the tests.
+export function globeView(id, toward, right, up, km, out = {}) {
+  const R = BODIES[id].radii, a = R[0], S = out.squash || (out.squash = [1, 1, 1]), D = Math.max(km / a, 1.0001);
+  S[0] = 1; S[1] = a / R[1]; S[2] = a / R[2];
+  const mid = out.mid || (out.mid = [0, 0, 0]), a1 = out.a1 || (out.a1 = [0, 0, 0]), a2 = out.a2 || (out.a2 = [0, 0, 0]), num = out.num || (out.num = [0, 0, 0]);
+  const t = 1 / Math.sqrt(D * D - 1);
+  let m = 0; for (let k = 0; k < 3; k += 1) { mid[k] = S[k] * toward[k]; m += mid[k] * mid[k]; } m = Math.sqrt(m);
+  for (let k = 0; k < 3; k += 1) mid[k] /= m;
+  let k1 = 0, k2 = 0;
+  for (let k = 0; k < 3; k += 1) { a1[k] = S[k] * right[k] * t; a2[k] = S[k] * up[k] * t; k1 += a1[k] * mid[k]; k2 += a2[k] * mid[k]; }
+  for (let k = 0; k < 3; k += 1) { a1[k] -= k1 * mid[k]; a2[k] -= k2 * mid[k]; }
+  num[0] = m; num[1] = k1; num[2] = k2;
+  out.dist = D * m; out.tan = t; out.limb = Math.asin(1 / D); out.km = D * a; out.id = id;
+  return out;
+}
+// where the look p meets the body: `hit` gets the place (a unit vector from the middle, in the body's axes: its
+// planetocentric latitude and longitude), the surface's normal there and the way back to the eye; what comes back is the
+// look's nearest pass to the middle over the body's radius, squared, in the squashed space: under 1 it meets the body
+export function globeHit(V, x, y, hit = null) {
+  const den = V.num[0] + x * V.num[1] + y * V.num[2], q0 = (x * V.a1[0] + y * V.a2[0]) / den, q1 = (x * V.a1[1] + y * V.a2[1]) / den, q2 = (x * V.a1[2] + y * V.a2[2]) / den;
+  const r2 = q0 * q0 + q1 * q1 + q2 * q2, c2 = 1 / (1 + r2), b2 = V.dist * V.dist * r2 * c2;
+  if (!hit || b2 >= 1) return b2;
+  const s = Math.sqrt(1 - b2), c = Math.sqrt(c2), f = c * (V.dist * c - s), g = V.dist * (1 - c2) + c * s, S = V.squash;
+  const P = [q0 * f - V.mid[0] * g, q1 * f - V.mid[1] * g, q2 * f - V.mid[2] * g];
+  const unit = (v) => { const n = Math.hypot(v[0], v[1], v[2]); v[0] /= n; v[1] /= n; v[2] /= n; return v; };
+  hit.normal = unit([P[0] * S[0], P[1] * S[1], P[2] * S[2]]);
+  hit.place = unit([P[0] / S[0], P[1] / S[1], P[2] / S[2]]);
+  hit.eye = unit([-(V.mid[0] + q0) / S[0], -(V.mid[1] + q1) / S[1], -(V.mid[2] + q2) / S[2]]);
+  hit.lat = Math.asin(clamp(hit.place[2], -1, 1)) * R2D; hit.lon = Math.atan2(hit.place[1], hit.place[0]) * R2D;
+  return b2;
+}
+// the picture's axes for an eye over a place on the body (degrees: planetocentric latitude, east longitude), north up:
+// toward the middle, right (east on the body's face) and up, in the body's axes
+export function overPlace(lat, lon, out = {}) {
+  const la = lat * D2R, lo = lon * D2R, v = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+  const up = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)], right = [-Math.sin(lo), Math.cos(lo), 0];
+  out.toward = [-v[0], -v[1], -v[2]]; out.right = right; out.up = up; out.eye = v;
+  return out;
+}
+// the Sun's direction from a body, `alpha` degrees from the eye's (the phase angle), round toward the picture's right
+// (side +1: the lit limb on the right) or its left (-1)
+export function sunAtPhase(view, alpha, side = 1, out = [0, 0, 0]) {
+  const a = alpha * D2R, c = Math.cos(a), s = side * Math.sin(a);
+  for (let k = 0; k < 3; k += 1) out[k] = c * view.eye[k] + s * view.right[k];
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------- the eye looking at one
+// As the Moon (moon.js LOOK, where the reasons are): a lit face far brighter than the level the eye is adapted to is seen
+// as a light of its own, its brightness growing over that level as the cube root of its light (S. S. Stevens), and is
+// shown in a frame of its own, in proportion, its brightest tenth where the eye's curve puts that brightness; below a
+// third of white it is simply part of the scene (Jupiter in a telescope by day is a pale disc in the blue). X: the lit
+// face's mean scene value; k: the adapted level's own.
+export const LOOK = Object.freeze({ power: 1 / 3, linear: Object.freeze([0.3, 0.6]) });
+export const adaptedLight = (x, k) => (x <= k || !(k > 0) ? x : k * Math.pow(x / k, LOOK.power));
+export const linearShare = (X) => smooth01(LOOK.linear[0], LOOK.linear[1], X);
+export const faceScale = (id, X, curve = EYE.curve) => { const b = GLOBE_MAPS[id].bright * X; return b > 1e-9 ? shown(b, curve) / b : 1; };
+
+// ------------------------------------------------------------------------------------------- over the island, at an instant
+// createGlobes(): at(when, L, hz, pixel) with daylight.js's light record L (its planets' places, twice a second; the
+// Sun's), the horizon's matrix of this instant (ephemeris.js horizonMatrix) and a pixel's width (radians) fills, for each
+// body of GLOBES:
+//   pixels, share   how large it is seen (its equatorial diameter in pixels) and how much of it is the sphere (0: a point)
+// and, for those whose share is over 0 (nothing more is worked out for a point):
+//   seen, dir       toward where it is seen (the air's lift in it) and where it is (world frame: x east, y up, z south),
+//                   from its apparent place on the J2000 equator turned by this frame's own horizon (as its point is)
+//   e1, e2          the picture's right and up at its seen place (world frame), in units of view.tan
+//   view            globeView's numbers, in the body's axes as it was turned when the light now arriving left it
+//   sun             toward the Sun from the body, in its own axes; sunLux its light there; alpha the phase angle seen
+//   phi, sunK       PHI there, and sunLux PHI / pi: the law's whole factor in front of rho f
+//   litMean         the lit part's mean luminance above the air (cd/m2): the clockwork's light over its solid angle
+//   through         what the air lets through of it along its line
+//   subLon, subLat  the place under the eye (degrees), from this frame: a check on the clockwork's own
+export function createGlobes(ids = GLOBES) {
+  const CE = Math.cos(OBLIQUITY), SE = Math.sin(OBLIQUITY), Q = [0, 0, 0, 1], S = [0, 0, 0], tb = [0, 0, 0], rb = [0, 0, 0], ub = [0, 0, 0];
+  const list = ids.map((id) => ({ id, at: -1, pixels: 0, share: 0, up: false, seen: [0, 1, 0], dir: [0, 1, 0], e1: [1, 0, 0], e2: [0, 1, 0], frame: new Float64Array(9), view: globeView(id, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1e9), sun: [0, 0, 1],
+    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0 }));
+  const toBody = (m, w, out) => { for (let k = 0; k < 3; k += 1) out[k] = m[3 * k] * w[0] + m[3 * k + 1] * w[1] + m[3 * k + 2] * w[2]; return out; };
+  function at(when, L, hz, pixel) {
+    const ms = +when;
+    for (const g of list) {
+      if (g.at < 0) for (let i = 0; i < L.planets.length; i += 1) if (L.planets[i].id === g.id) g.at = i;      // its place in daylight's list
+      const p = L.planets[g.at]; if (!p) { g.share = 0; g.pixels = 0; continue; }
+      g.distance = p.distance; g.lux = p.lux;
+      g.pixels = 2 * Math.asin(Math.min(1, BODIES[g.id].radii[0] / p.distance)) / pixel; g.share = sphereShare(g.pixels);
+      if (!(g.share > 0)) continue;
+      // where it is, and where it is seen: its apparent place on the J2000 equator through this frame's horizon, lifted
+      const j = p.j2000, E = hz[0] * j[0] + hz[1] * j[1] + hz[2] * j[2], N = hz[3] * j[0] + hz[4] * j[1] + hz[5] * j[2], U = hz[6] * j[0] + hz[7] * j[1] + hz[8] * j[2];
+      const h = Math.hypot(E, N) || 1, alt = Math.asin(clamp(U, -1, 1)) * R2D, seen = (alt + refraction(alt) * L.refraction) * D2R, cs = Math.cos(seen);
+      g.dir[0] = E; g.dir[1] = U; g.dir[2] = -N; g.seen[0] = cs * E / h; g.seen[1] = Math.sin(seen); g.seen[2] = -cs * N / h;
+      // the body's axes: the IAU's rotation when the light left (ecliptic of J2000), onto the J2000 equator, onto the horizon
+      orientation(g.id, ms - 1000 * (p.lightTime || 0), Q);
+      const [x, y, z, w] = Q, R = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+      for (let k = 0; k < 3; k += 1) {
+        const ex = R[k], ey = R[3 + k], ez = R[6 + k], qx = ex, qy = CE * ey - SE * ez, qz = SE * ey + CE * ez;
+        g.frame[3 * k] = hz[0] * qx + hz[1] * qy + hz[2] * qz; g.frame[3 * k + 1] = hz[6] * qx + hz[7] * qy + hz[8] * qz; g.frame[3 * k + 2] = -(hz[3] * qx + hz[4] * qy + hz[5] * qz);
+      }
+      // the picture's axes on the sky: right is level (the air lifts a body straight up, so it is the same axis where the
+      // body is and where it is seen), up is square to it and to the look
+      const rx = N / h, rz = E / h;                                    // (-dir.z, 0, dir.x) over its length
+      const right = [rx, 0, rz], upT = [-g.dir[1] * rz, g.dir[2] * rx * -1 + g.dir[0] * rz, g.dir[1] * rx], upS = [-g.seen[1] * rz, g.seen[0] * rz - g.seen[2] * rx, g.seen[1] * rx];
+      toBody(g.frame, g.dir, tb); toBody(g.frame, right, rb); toBody(g.frame, upT, ub);
+      globeView(g.id, tb, rb, ub, p.distance, g.view);
+      for (let k = 0; k < 3; k += 1) { g.e1[k] = right[k] * g.view.tan; g.e2[k] = upS[k] * g.view.tan; }
+      // the Sun from the body (world frame, km), its light there, and the phase angle
+      for (let k = 0; k < 3; k += 1) S[k] = L.trueSun[k] * L.sunDistance - g.dir[k] * p.distance;
+      const r = Math.hypot(S[0], S[1], S[2]);
+      toBody(g.frame, S, g.sun); for (let k = 0; k < 3; k += 1) g.sun[k] /= r;
+      g.sunLux = L.lux * (L.sunDistance / r) ** 2;
+      g.alpha = Math.acos(clamp(-(g.sun[0] * tb[0] + g.sun[1] * tb[1] + g.sun[2] * tb[2]), -1, 1)) * R2D;
+      g.phi = phi(g.id, g.alpha); g.sunK = g.sunLux * g.phi / Math.PI;
+      g.subLat = Math.asin(clamp(-tb[2], -1, 1)) * R2D; g.subLon = ((Math.atan2(-tb[1], -tb[0]) * R2D) + 360) % 360;
+      const rad = g.view.limb, lit = Math.max((1 + Math.cos(g.alpha * D2R)) / 2, 1e-3);
+      g.litMean = p.lux / (Math.PI * rad * rad * lit); g.through = p.lux > 0 ? luminance(p.direct) / p.lux : 0;
+    }
+    return list;
+  }
+  return { list, at };
+}
+
+// ------------------------------------------------------------------------------------------- the same, for the GPU
+const f = (x) => { const s = Number(x).toPrecision(9); return /[.e]/.test(s) ? s : s + '.0'; };
+// GLOBE_GLSL: a body's light along a look that meets it. Its uniforms are set by sky.js, from globeView()'s numbers.
+export const GLOBE_GLSL = `
+uniform sampler2D uGMap;          // the body's map, as sRGB: the GPU hands back rho / RHO_MAX in linear light, filtered in light
+uniform vec3 uGMean;              // its mean albedo, three colours: what it wears until the map has come
+uniform float uGMapIn;            // how much of the map is in (0 until it is fetched, to 1 over a moment)
+uniform float uGRhoMax;           // the map's scale: rho = uGRhoMax times the texel
+uniform float uGTexel;            // the map's finest texel on the equator, over a pixel's width at the body's middle (both km)
+uniform vec3 uGMid;               // globeView(): toward the body's middle, in its squashed axes
+uniform vec3 uGA1;                //   the picture's right there, square to uGMid
+uniform vec3 uGA2;                //   and its up
+uniform vec3 uGNum;               //   m, k1, k2
+uniform float uGDist;             //   the eye's distance from the middle (equatorial radii, squashed)
+uniform vec3 uGSquash;            //   the equatorial radius over each of the body's three
+uniform vec3 uGSun;               // toward the Sun from the body's middle, in its own axes
+uniform float uGMinnaert;         // 0: Lommel-Seeliger; else Minnaert's exponent k
+const float G_PI = 3.14159265358979;
+// the look p (the picture's plane, in units of the limb's tangent): its nearest pass to the middle over the body's
+// radius, squared (under 1 it meets the body); q its offset from the way to the middle, c2 its cosine from it, squared
+float globePass(vec2 p, out vec3 q, out float c2) {
+  q = (p.x * uGA1 + p.y * uGA2) / (uGNum.x + p.x * uGNum.y + p.y * uGNum.z);
+  float r2 = dot(q, q); c2 = 1.0 / (1.0 + r2);
+  return uGDist * uGDist * r2 * c2;
+}
+// where a place (a unit vector from the middle, in the body's own axes) falls in the map: longitude across from -180,
+// latitude (planetocentric) down from +90
+vec2 globeUV(vec3 P) { return vec2(atan(P.y, P.x) * ${f(0.5 / Math.PI)} + 0.5, 0.5 - asin(clamp(P.z, -1.0, 1.0)) * ${f(1 / Math.PI)}); }
+// the law's f(mu0, mu)
+float globeShade(float mu0, float mu) {
+  if (mu0 <= 0.0) return 0.0;
+  return uGMinnaert > 0.0 ? (uGMinnaert + 0.5) * pow(mu0, uGMinnaert) * pow(mu, uGMinnaert - 1.0) : 2.0 * mu0 / (mu0 + mu);
+}
+// the body's light along the look p, per unit of (the Sun's light there times PHI over pi): rho f. b2 as globePass gives
+// it; a look that passes just outside (the limb's own pixel) is given the limb's light, for the caller's soft edge
+vec3 globeLight(vec2 p, out float b2) {
+  vec3 q; float c2; b2 = globePass(p, q, c2);
+  float s = sqrt(max(0.0, 1.0 - b2)), c = sqrt(c2);
+  vec3 Pq = q * (c * (uGDist * c - s)) - uGMid * (uGDist * (1.0 - c2) + c * s);       // on the unit sphere, squashed
+  vec3 n = normalize(Pq * uGSquash), P = normalize(Pq / uGSquash), v = -normalize((uGMid + q) / uGSquash);
+  float mu = max(dot(n, v), 1.0e-3), mu0 = dot(n, uGSun);
+  // how much of the surface the pixel covers (as it is foreshortened toward the limb): which level of the map to read
+  vec3 rho = uGMean;
+  if (uGMapIn > 0.0) rho = mix(rho, textureLod(uGMap, globeUV(P), max(0.0, -log2(uGTexel * sqrt(max(mu, 0.02))))).rgb * uGRhoMax, uGMapIn);
+  return rho * globeShade(mu0, mu);
+}
+`;
+export { GLOBE_MAPS, GLOBE_PHI_STEP };
