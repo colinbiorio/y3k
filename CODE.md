@@ -184,8 +184,11 @@ to move the orb, which never moves over the presence's own turn or a broadcast,
 and the screen's answer — what it understood, or why not — is what the coder
 hears. It goes the one way: the coder moves the orb; nothing gives the presence
 the coder's hands (line 1). The composer's edge shows the maker of the AI that is
-coding and its model; pressed, it turns into a small orb, and the person talks to
-their presence alone, with no hands on the computer.
+coding and the model chosen, by its full name ("Opus 5.5"), from the moment it is
+chosen (29 Nov 2026, Colin: "never left to an old selection"; it used to be the
+last reply's model, which its title now says where it differs); pressed, it turns
+into a small orb, and the person talks to their presence alone, with no hands on
+the computer.
 
 Either can be spoken to from the Code screen: the composer's switch sends a
 message to the coder or to the presence. What is said to the presence is an
@@ -216,6 +219,44 @@ Nothing on disk is changed back: what the coder did to files stays done, and
 the screen says so before the person agrees. A session that is mid-turn is not
 gone back from; it is stopped first. A session that continues another
 ("Continue it", or gone back) is drawn with that conversation above it.
+
+## pictures and files for the coder
+
+A picture or a file joins the composer's next message wherever and whenever a
+typed line would go: dropped anywhere in the room (the whole chat bar too, while
+the composer is the bar), pasted, or picked with the clip; with no conversation
+yet it waits for the first. It goes to y3kode on this computer and to nothing
+else (line 2). A conversation that has ended takes one as well, since a line
+said to it continues it first (line 8); only an ended session with nothing to
+continue refuses one, and says why. (Until 29 Nov 2026 an ended conversation
+answered every drag with "none": the browser showed the no-entry pointer and
+never delivered the drop. `scripts/kode-drop-smoke.mjs` drags real files in
+Chromium in each state.)
+
+There is no count (Colin, 29 Nov 2026: "there should not be a limit at all").
+Every y3kode so far takes four pictures in one message, so the first four go in
+it as pictures and the rest are saved in the conversation's folder
+(`.y3k/attachments/`, which keeps itself out of git) and named in the message for
+the coder to open; any other file goes the same way. The sizes stay: a picture
+past Anthropic's 5 MB of base64, or of a kind not every coder reads, is redrawn to
+fit; a file is at most 10 MB. Downstream limits remain that the room cannot lift.
+The Messages API takes at most 600 images in a request (100 on a 200k-context
+model). Past 20 images in one request, every image must keep under a smaller size,
+and Claude Code then asks for /compact. Every turn resends the conversation's
+images, so a conversation that gathers many large pictures meets those first.
+
+What a browser hands the page, as far as could be found (29 Nov 2026): a file
+from the Finder or the Desktop is `Files` everywhere. Safari takes a macOS file
+promise (the screenshot's floating thumbnail, a photo from Photos) as a file;
+Chrome on a Mac does not read file promises, only file URLs, its own drags of web
+content, and, in recent builds, raw image data on the drag. A picture dragged
+from another page in Chrome is a file. In other browsers it can arrive as its
+address alone (`text/uri-list`), and the room takes none of those. The page
+cannot fetch such an address: its content policy lets it reach only the site
+itself, the engine and a few named services. Two things could be done with one:
+hand the address to the coder as words, or have y3kode fetch it on this
+computer. The second is a new power, to be weighed before it is given. Pasting
+works in every browser.
 
 ## what is not promised
 

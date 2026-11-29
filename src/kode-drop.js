@@ -19,19 +19,41 @@ export const hasFiles = (e) => Array.from(e?.dataTransfer?.types || []).includes
 
 // WHERE A DROP GOES: 'chat' or 'kode'.
 //   e      the drag event; only its target is read
-//   state  { inCode }: whether kode is open (body.in-code)
+//   state  { inCode, kodeChat }: whether kode is open (body.in-code), and
+//          whether the coder's composer is the chat bar (body.kode-chat)
 // The chat bar is #chat and everything inside it, walked up from the target
 // (a text node under the pointer included) — except the coder's own composer,
 // which lives in the chat bar since 2026-10-29 (code-view.js renderDock,
-// body.kode-chat): a picture let go on it is the coder's.
+// body.kode-chat): a picture let go on it is the coder's. AND WHILE THE
+// COMPOSER IS THE BAR, ALL OF THE BAR IS (29 Nov 2026): the presence's own row
+// is put away then (styles.css body.kode-chat), so a picture let go on the
+// bar's frame round the composer went into a chat box no one could see, to
+// ride the presence's next turn anywhere on the site.
 export function dropTarget(e, state) {
   if (!state?.inCode) return 'chat';
   for (let n = e?.target || null; n; n = n.parentNode) {
     if (n.classList?.contains?.('cv-composer')) return 'kode';
-    if (n.id === 'chat') return 'chat';
+    if (n.id === 'chat') return state.kodeChat ? 'kode' : 'chat';
   }
   return 'kode';
 }
+// The state both sides ask it with, read from the page (main.js, code-view.js).
+export const dropState = (doc = globalThis.document) => {
+  const cls = doc?.body?.classList;
+  return { inCode: !!cls?.contains('in-code'), kodeChat: !!cls?.contains('kode-chat') };
+};
+
+// HOW MANY PICTURES GO IN THE MESSAGE ITSELF. As many as the person likes go
+// with a message (Colin, 29 Nov 2026: "there should not be a limit at all").
+// Every y3kode so far takes at most four in one message (y3k-code/engine.mjs
+// MAX_IMAGES, which also keeps a message's command well inside the engine's
+// 32MB door: four of 5MB each), so the first four go in it as pictures, and
+// any more are saved for the coder in the conversation's folder (files.put,
+// as a dropped file is, y3kode 0.3.14) and named in the message, in order, for
+// the coder to open with its own tools (Claude Code's Read shows the model a
+// picture file as a picture). The files have no count either.
+export const INLINE_IMAGES = 4;
+export const splitPictures = (pics) => ({ inline: (pics || []).slice(0, INLINE_IMAGES), saved: (pics || []).slice(INLINE_IMAGES) });
 
 // WHAT A CODER IS HANDED AS IT IS. Every coder y3kode drives reads PNG, JPEG,
 // GIF and WebP (y3k-code/adapters/*.mjs drop anything else), and Anthropic

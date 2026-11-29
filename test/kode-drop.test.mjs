@@ -8,14 +8,16 @@
 // what kode does with a drop (the view itself, under test/fakes/mini-dom.mjs:
 // lit while a picture is over the room, a thumbnail in the composer that can
 // be taken off, carried by session.send to y3kode and to nothing else, held
-// for the first message when there is no conversation, refused by one that
-// has ended); and the lines in main.js, code-view.js and styles.css that put
-// it there.
+// for the first message when there is no conversation, taken by one that has
+// ended when a line would continue it, and refused, saying why, only where no
+// line can go; as many as the person likes, the first four in the message and
+// the rest saved in the folder: 29 Nov 2026); and the lines in main.js,
+// code-view.js and styles.css that put it there.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dropTarget, hasFiles, fitsAsIs, KODE_KINDS, KODE_B64_MAX } from '../src/kode-drop.js';
+import { dropTarget, dropState, hasFiles, fitsAsIs, KODE_KINDS, KODE_B64_MAX, INLINE_IMAGES, splitPictures } from '../src/kode-drop.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -53,6 +55,24 @@ await ok('outside kode every drop is the chat\'s, wherever it lands (nothing cha
 });
 await ok('in kode, a drop on the chat bar is the chat\'s: #chat and anything in it, a text node too', () => {
   for (const t of [chat, chatBox, chatInput, chatWords, chatPlus]) assert.equal(dropTarget(ev(t), { inCode: true }), 'chat');
+  for (const t of [chat, chatBox, chatInput, chatWords, chatPlus]) assert.equal(dropTarget(ev(t), { inCode: true, kodeChat: false }), 'chat');
+});
+// 29 Nov 2026: a picture let go on the bar's frame round the composer went to the presence's hidden chat box
+await ok('but while the coder\'s composer IS the chat bar (body.kode-chat), all of the bar is the coder\'s, its frame too', () => {
+  const composerInBar = { nodeType: 1, id: '', classList: { contains: (c) => c === 'cv-composer' }, parentNode: chatBox };
+  const words = { nodeType: 3, parentNode: { nodeType: 1, id: '', parentNode: composerInBar } };
+  for (const t of [chat, chatBox, chatInput, chatWords, chatPlus, composerInBar, words]) assert.equal(dropTarget(ev(t), { inCode: true, kodeChat: true }), 'kode');
+  // without it, only the composer itself is the coder's
+  assert.equal(dropTarget(ev(words), { inCode: true }), 'kode');
+  assert.equal(dropTarget(ev(chatBox), { inCode: true }), 'chat');
+  // and outside kode the bar is the chat's whatever the classes say
+  assert.equal(dropTarget(ev(chatBox), { inCode: false, kodeChat: true }), 'chat');
+  // dropState reads both from the page's body
+  const body = (cls) => ({ body: { classList: { contains: (c) => cls.includes(c) } } });
+  assert.deepEqual(dropState(body(['in-code', 'kode-chat'])), { inCode: true, kodeChat: true });
+  assert.deepEqual(dropState(body(['in-code'])), { inCode: true, kodeChat: false });
+  assert.deepEqual(dropState(body([])), { inCode: false, kodeChat: false });
+  assert.deepEqual(dropState(null), { inCode: false, kodeChat: false });
 });
 await ok('in kode, anywhere else is the coder\'s: the pane, the composer, the transcript, the orb\'s column, the page itself', () => {
   for (const t of [room, pane, composer, transcript, stage, body, html, doc, history]) assert.equal(dropTarget(ev(t), { inCode: true }), 'kode');
@@ -93,7 +113,22 @@ await ok('under Anthropic\'s 5MB of base64, which is under what the engine takes
   const engine = read('y3k-code/engine.mjs');
   const max = Number(/const MAX_IMAGE_B64 = ([\d_]+);/.exec(engine)[1].replace(/_/g, ''));
   assert.ok(KODE_B64_MAX <= max, `${KODE_B64_MAX} > the engine's ${max}`);
-  assert.match(engine, /const MAX_IMAGES = 4;/, 'the composer\'s four at most');
+  // the engine takes four pictures in one message: the page puts no more than that in it (the rest are saved)
+  const four = Number(/const MAX_IMAGES = (\d+);/.exec(engine)[1]);
+  assert.equal(INLINE_IMAGES, four, 'the message carries more pictures than y3kode takes in one');
+  // and four of the largest fit the engine's door with room to spare
+  const door = Number(/const CMD_MAX = (\d+) \* 1024 \* 1024;/.exec(read('y3k-code/http.mjs'))[1]) * 1024 * 1024;
+  assert.ok(INLINE_IMAGES * KODE_B64_MAX < door * 0.7, 'four pictures crowd the engine\'s 32MB door');
+});
+await ok('no count: the first four of a message go in it, the rest in order after (splitPictures)', () => {
+  const p = (n) => Array.from({ length: n }, (_, i) => ({ name: `p${i + 1}` }));
+  for (const n of [0, 1, 4, 5, 9, 40]) {
+    const { inline, saved } = splitPictures(p(n));
+    assert.equal(inline.length, Math.min(n, 4));
+    assert.equal(saved.length, Math.max(0, n - 4));
+    assert.deepEqual([...inline, ...saved].map((x) => x.name), p(n).map((x) => x.name), 'the order is lost');
+  }
+  assert.deepEqual(splitPictures(null), { inline: [], saved: [] });
 });
 
 // --- the view itself ---------------------------------------------------------------
@@ -207,28 +242,94 @@ installDom();
     cv.close();
   });
 
-  await ok('a thumbnail comes off before it is sent; four pictures at most, even dropped at once; any other file joins as a file (2026-11-02)', async () => {
+  await ok('a thumbnail comes off before it is sent; any other file joins as a file (2026-11-02); and there is no count: all of a drop of nine joins (29 Nov)', async () => {
     toasts.length = 0; sent.length = 0;
     const cv = await viewWith('many');
     cv.open();
     await settle();
     cv._feed({ sid: 'd3', type: 'session.started', provider: 'claude', cwd: '/tmp/d3', mode: 'ask' });
     await settle();
-    drag('drop', $('div.cv-dock div.cv-composer'), [png('a.png'), png('b.png'), png('c.png'), png('d.png'), png('e.png')]);
-    await settle();
-    assert.equal($$('span.cv-att').length, 4, 'five went on');
-    assert.deepEqual(toasts, ['four images at most']);
+    drag('drop', $('div.cv-dock div.cv-composer'), 'abcdefghi'.split('').map((c) => png(c + '.png')));
+    await settle(12);
+    assert.equal($$('span.cv-att').length, 9, 'not all nine went on (it was four at most)');
+    assert.deepEqual(toasts, [], 'a picture was turned away');
     $('span.cv-att button').click();
     tick();
-    assert.equal($$('span.cv-att').length, 3, 'the thumbnail did not come off');
-    toasts.length = 0;
-    drag('drop', $('div.cv-dock div.cv-composer'), [new File(['notes'], 'notes.txt', { type: 'text/plain' })]);
+    assert.equal($$('span.cv-att').length, 8, 'the thumbnail did not come off');
+    drag('drop', $('div.cv-dock div.cv-composer'), Array.from({ length: 10 }, (_, i) => new File(['notes ' + i], `notes-${i}.txt`, { type: 'text/plain' })));
+    await settle(12);
+    assert.deepEqual(toasts, [], 'a file is turned away (it was eight at most)');
+    assert.equal($$('span.cv-att').length, 18, 'the files join the pictures');
+    assert.equal($$('span.cv-att.file').length, 10);
+    assert.equal($('span.cv-att.file span.cv-attname').textContent, 'notes-0.txt');
+    // a picture of no bytes (one dragged from a Firefox page into Chrome can come so) is said, not sent on empty
+    drag('drop', $('div.cv-dock div.cv-composer'), [new File([], 'empty.png', { type: 'image/png' })]);
     await settle();
-    assert.deepEqual(toasts, [], 'a file is no longer turned away');
-    assert.equal($$('span.cv-att').length, 4, 'the file joins the pictures');
-    assert.equal($$('span.cv-att.file').length, 1);
-    assert.equal($('span.cv-att.file span.cv-attname').textContent, 'notes.txt');
+    assert.deepEqual(toasts, ['empty.png is empty']);
+    assert.equal($$('span.cv-att').length, 18, 'an empty picture went on');
     cv.close();
+  });
+
+  // AS MANY AS THE PERSON LIKES (29 Nov 2026): y3kode takes four pictures in one message, so the first four go in it
+  // and the rest are saved in the conversation's folder (files.put, 0.3.14) and named in the message, in order.
+  await ok('six pictures go with one message: four in it as pictures, two saved in the folder and named in it; an engine without files.put says what it needs and loses nothing', async () => {
+    toasts.length = 0; sent.length = 0;
+    const base = window.y3kCode.cmd;
+    window.y3kCode.cmd = async (o) => {
+      sent.push(o);
+      if (o.cmd === 'files.put') return { ok: true, path: `.y3k/attachments/2026-11-29T00-00-00-000Z-ab12-${o.name}`, bytes: 70 };
+      return { ok: true };
+    };
+    const cv = await viewWith('six');
+    cv.open();
+    await settle();
+    cv._hello({ version: '0.3.23' });
+    cv._feed({ sid: 's6', type: 'session.started', provider: 'claude', cwd: '/tmp/s6', mode: 'ask' });
+    await settle();
+    drag('drop', $('div.cv-dock div.cv-composer'), ['one', 'two', 'three', 'four', 'five', 'six'].map((n) => png(n + '.png')));
+    await settle(12);
+    assert.equal($$('span.cv-att').length, 6);
+    const ta = $('textarea.cv-input');
+    ta.value = 'what do these show?';
+    ta.dispatch('input');
+    ta.dispatch('keydown', { key: 'Enter' });
+    await settle(30);
+    const put = sent.filter((o) => o.cmd === 'files.put');
+    assert.deepEqual(put.map((o) => [o.cwd, o.name, o.data]), [['/tmp/s6', 'five.png', PNG.toString('base64')], ['/tmp/s6', 'six.png', PNG.toString('base64')]], 'the fifth and sixth are not saved in the folder, in order');
+    const msg = sent.filter((o) => o.cmd === 'session.send');
+    assert.equal(msg.length, 1);
+    assert.equal(msg[0].attachments.length, 4, 'not four in the message');
+    assert.deepEqual(msg[0].attachments[0], { type: 'image', mediaType: 'image/png', data: PNG.toString('base64') });
+    assert.equal(msg[0].text, 'what do these show?\n\n'
+      + 'Attached picture: `.y3k/attachments/2026-11-29T00-00-00-000Z-ab12-five.png` (five.png, 70 B); read the file to see it.\n'
+      + 'Attached picture: `.y3k/attachments/2026-11-29T00-00-00-000Z-ab12-six.png` (six.png, 70 B); read the file to see it.');
+    assert.equal($$('span.cv-att').length, 0, 'still in the composer after they were sent');
+    assert.deepEqual(toasts, []);
+    // four or fewer: all in the message, nothing saved
+    sent.length = 0;
+    drag('drop', $('div.cv-dock div.cv-composer'), [png('a.png'), png('b.png'), png('c.png'), png('d.png')]);
+    await settle(12);
+    ta.value = 'and these';
+    ta.dispatch('input');
+    ta.dispatch('keydown', { key: 'Enter' });
+    await settle(30);
+    assert.equal(sent.filter((o) => o.cmd === 'files.put').length, 0, 'four were saved as files');
+    assert.equal(sent.filter((o) => o.cmd === 'session.send')[0].attachments.length, 4);
+    // an engine older than files.put: more than four is said, not sent, and nothing is lost
+    cv._hello({ version: '0.3.13' });
+    sent.length = 0;
+    drag('drop', $('div.cv-dock div.cv-composer'), ['1', '2', '3', '4', '5'].map((n) => png(n + '.png')));
+    await settle(12);
+    ta.value = 'five';
+    ta.dispatch('input');
+    ta.dispatch('keydown', { key: 'Enter' });
+    await settle(30);
+    assert.equal(sent.filter((o) => o.cmd === 'session.send').length, 0, 'sent without its fifth picture');
+    assert.deepEqual(toasts, ['More than 4 pictures in one message need y3kode 0.3.14 — update y3kode, or send 4 at a time.']);
+    assert.equal($$('span.cv-att').length, 5, 'the pictures are lost');
+    assert.equal(ta.value, 'five', 'the words are lost');
+    cv.close();
+    window.y3kCode.cmd = base;
   });
 
   // ANY FILE (2026-11-02): saved by y3kode in the conversation's folder (files.put, 0.3.14) and
@@ -311,22 +412,72 @@ installDom();
     cv.close();
   });
 
-  await ok('a session that has ended takes none: nothing lit, the pointer says no, and a drop is told why', async () => {
-    toasts.length = 0;
+  // WHEREVER AND WHENEVER A TYPED LINE WOULD GO (Colin, 29 Nov 2026: "diagnose and fix why my images aren't able to
+  // be dragged into the screen"). The cause, in Chromium (scripts/kode-drop-smoke.mjs): with the conversation on
+  // screen ended, every dragover was answered "none", so the browser never delivered the drop at all.
+  await ok('a conversation that has ended takes a picture as a typed line would: lit, a copy, the thumbnail; the line continues it and the picture goes with it', async () => {
+    toasts.length = 0; sent.length = 0;
     const cv = await viewWith('ended');
     cv.open();
     await settle();
-    cv._feed({ sid: 'd5', type: 'session.started', provider: 'claude', cwd: '/tmp/d5', mode: 'ask' });
+    cv._feed({ sid: 'd5', type: 'session.started', provider: 'claude', cwd: '/tmp/d5', mode: 'ask', providerSessionId: '11111111-2222-4333-8444-555555555555' });
     await settle();
     cv._feed({ sid: 'd5', type: 'session.ended', reason: 'exit', exitCode: 0 });
     await settle();
+    assert.match($('textarea.cv-input').placeholder, /goes on from here/, 'not a conversation a line continues');
+    const over = drag('dragover', $('div.cv-list'));
+    assert.ok(over.defaultPrevented);
+    assert.equal(over.dataTransfer.dropEffect, 'copy', 'the pointer says no to a conversation a line would continue');
+    assert.ok(roomEl().classList.contains('cv-dropping'), 'the composer is not lit');
+    drag('drop', $('div.cv-list'), [png()]);
+    await settle();
+    assert.deepEqual(toasts, []);
+    assert.equal($$('div.cv-attach span.cv-att img').length, 1, 'no thumbnail in the composer');
+    assert.equal(document.activeElement, $('textarea.cv-input'), 'the box is not ready for the words');
+    const ta = $('textarea.cv-input');
+    ta.value = 'and this one?';
+    ta.dispatch('input');
+    ta.dispatch('keydown', { key: 'Enter' });
+    await settle(20);
+    const cmds = sent.map((o) => o.cmd).filter((c) => /^session\.(resume|send)$/.test(c));
+    assert.deepEqual(cmds, ['session.resume', 'session.send'], 'the line does not continue the conversation first');
+    const msg = sent.find((o) => o.cmd === 'session.send');
+    assert.equal(msg.text, 'and this one?');
+    assert.deepEqual(msg.attachments, [{ type: 'image', mediaType: 'image/png', data: PNG.toString('base64') }], 'the picture did not go with it');
+    cv.close();
+  });
+
+  await ok('only where no line can go either (ended, with nothing to continue) is a picture refused: nothing lit, the pointer says no, and why is said once a drag', async () => {
+    toasts.length = 0;
+    const cv = await viewWith('shut');
+    cv.open();
+    await settle();
+    cv._feed({ sid: 'd6', type: 'session.started', provider: 'claude', cwd: '/tmp/d6', mode: 'ask' });
+    await settle();
+    cv._feed({ sid: 'd6', type: 'session.ended', reason: 'crashed', exitCode: 1 });
+    await settle();
+    assert.ok($('textarea.cv-input').disabled, 'a line can go to it');
     const over = drag('dragover', $('div.cv-list'));
     assert.equal(over.dataTransfer.dropEffect, 'none');
     assert.ok(!roomEl().classList.contains('cv-dropping'), 'lit where it would not be taken');
+    drag('dragover', $('div.cv-list'));
+    drag('dragleave', null);   // (Safari's drag events carry no relatedTarget: crossing into the next element looks like this)
+    drag('dragover', $('div.cv-dock'));
+    assert.deepEqual(toasts, ['this session has ended and cannot go on, so a picture cannot go to it'], 'said more than once a drag, or not at all');
+    // a browser delivers no drop to a dragover answered "none"; one delivered all the same is refused, unsaid again
     drag('drop', $('div.cv-list'), [png()]);
     await settle();
-    assert.deepEqual(toasts, ['this session has ended — continue it to give the coder a file']);
+    assert.equal(toasts.length, 1);
     assert.equal($$('span.cv-att').length, 0);
+    // a drag after four seconds with none says it again
+    const realNow = Date.now;
+    Date.now = () => realNow() + 5000;
+    try {
+      drag('dragover', $('div.cv-list'));
+      assert.equal(toasts.length, 2);
+      drag('dragover', $('div.cv-list'));
+      assert.equal(toasts.length, 2);
+    } finally { Date.now = realNow; }
     cv.close();
   });
 
@@ -350,8 +501,8 @@ const view = read('src/code/code-view.js');
 const css = read('styles.css');
 
 await ok('main.js asks the same function, and in kode steps aside before it lights the chat or reads the picture', () => {
-  assert.match(main, /import \{ hasFiles, dropTarget \} from '\.\/kode-drop\.js';/);
-  assert.match(main, /const dropTo = \(e\) => dropTarget\(e, \{ inCode: document\.body\.classList\.contains\('in-code'\) \}\);/);
+  assert.match(main, /import \{ hasFiles, dropTarget, dropState \} from '\.\/kode-drop\.js';/);
+  assert.match(main, /const dropTo = \(e\) => dropTarget\(e, dropState\(document\)\);/);
   const over = main.slice(main.indexOf("window.addEventListener('dragover'"), main.indexOf("window.addEventListener('dragleave'"));
   assert.match(over, /if \(!hasFiles\(e\)\) return;\n {2}e\.preventDefault\(\);\n {2}if \(dropTo\(e\) === 'kode'\) \{ unlightChat\(\); return; \}\n {2}chatEl\.classList\.add\('open', 'drag'\);/,
     'every pass prevented, and the chat bar lit only for its own');
@@ -368,20 +519,30 @@ await ok('code-view.js: kode\'s listeners live with the room, take what dropTarg
     assert.ok(open.includes(`window.addEventListener('${t}', ${fn});`), `open() does not listen for ${t}`);
     assert.ok(close.includes(`window.removeEventListener('${t}', ${fn});`), `close() leaves ${t} listened for`);
   }
-  assert.match(view, /const dropHere = \(e\) => hasFiles\(e\) && dropTarget\(e, \{ inCode: document\.body\.classList\.contains\('in-code'\) \}\) === 'kode';/, 'kode asks something other than main.js');
-  const take = view.slice(view.indexOf('  function takeDropped(files) {'), view.indexOf('  async function send(s, ta) {'));
+  assert.match(view, /const dropHere = \(e\) => hasFiles\(e\) && dropTarget\(e, dropState\(document\)\) === 'kode';/, 'kode asks something other than main.js');
+  // a picture is taken wherever a line would go: the drop's test and the composer's are one
+  const way = view.slice(view.indexOf('  function dropWay() {'), view.indexOf('  const dragLight ='));
+  assert.match(way, /return s\.state !== 'ended' \|\| lineGoesOn\(s\) \? 'take' : 'shut';/, 'an ended conversation a line continues refuses a picture again');
+  assert.match(view, /const goesOn = lineGoesOn\(s\);/, 'the composer asks something other than the drop');
+  assert.match(view, /function lineGoesOn\(s\) \{ return !!s && s\.state === 'ended' && !!s\.providerSessionId && !viewingSid; \}/);
+  assert.match(view, /if \(s\.state === 'ended' && s\.providerSessionId && !viewingSid && text !== '\/clear' && text !== '\/new'\) \{/, 'send continues another kind of conversation than the drop takes');
+  const take = view.slice(view.indexOf('  function takeDropped(files'), view.indexOf('  async function send(s, ta) {'));
   assert.match(take, /for \(const f of files\) addAny\(f\);/, 'a drop does not go where a pasted file goes');
   assert.match(view, /function addAny\(file\) \{\n\s+if \(\/\^image\\\/\/\.test\(file\.type \|\| ''\)\) return addImage\(file\);/, 'a picture is not a picture any more');
   assert.ok(!/\bfetch\(|\/api\/|link\.talk|link\.sendBack/.test(take), 'a dropped picture goes somewhere besides the composer');
   assert.match(view, /const r = await cmd\(\{ cmd: 'session\.send', sid: s\.sid, text: said \|\| '\(image\)', handoff, attachments: pics\.length \? pics\.map\(\(a\) => \(\{ type: 'image', mediaType: a\.mediaType, data: a\.data \}\)\) : undefined \}\);/);
+  assert.match(view, /const \{ inline: pics, saved \} = splitPictures\(images\(\)\);/, 'the message carries every picture itself again, past what y3kode takes');
 });
-await ok('a picture that does not fit is redrawn to fit, not turned away; the composer\'s four are counted as each lands', () => {
+await ok('a picture that does not fit is redrawn to fit, not turned away; and none is counted: no cap on pictures or files (29 Nov)', () => {
   const add = view.slice(view.indexOf('  async function addImage(file) {'), view.indexOf('  // ANY FILE JOINS THE NEXT MESSAGE TOO'));
   assert.match(add, /if \(!fitsAsIs\(file\)\) \{/);
   assert.match(add, /pic = await shrinkPicture\(file, \{ side: 1568, maxBytes: Math\.floor\(\(KODE_B64_MAX \* 3\) \/ 4\) \}\);/);
-  assert.match(add, /reader\.onload = \(\) => \{\n\s+if \(images\(\)\.length >= 4\) \{ toast\('four images at most'\); return; \}/);
   assert.match(add, /mediaType: pic\.type/);
   assert.ok(!/file\.size > 5 \* 1024 \* 1024/.test(add), 'the old 5MB-of-file refusal is back');
+  const file = view.slice(view.indexOf('  function addFile(file) {'), view.indexOf('  const sizeText ='));
+  assert.ok(!/images\(\)\.length >=|files\(\)\.length >=|at most'\)/.test(add + file), 'a count is back');
+  assert.ok(!/toast\('(four images|eight files) at most'\)/.test(view), 'a count\'s toast is back');
+  assert.match(file, /if \(\(file\.size \|\| 0\) > FILE_MAX\)/, 'the per-file size went with the count');
 });
 await ok('styles.css lights the composer (and the home) in the chat bar\'s own drag light; the chat bar keeps its own', () => {
   assert.match(css, /\.code-root\.cv-dropping \.cv-dock \.cv-composer \{/);
