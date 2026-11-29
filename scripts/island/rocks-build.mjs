@@ -5,6 +5,7 @@
 //
 //   node scripts/island/rocks-build.mjs fetch <downloads>                       # the scans (2k glTF), from Poly Haven's API
 //   node scripts/island/rocks-build.mjs make <downloads> <work> <out> --meshopt <dir>   # the meshes; then rock-textures.py
+//   (with --no-frames: the meshes alone, when only their levels have changed: the pictures are the scans', not the levels')
 //
 // <out> is src/game/island/rocks/. Needs the meshoptimizer package (MIT, npm; `--meshopt` is its folder: the repo itself
 // depends on nothing) and curl (fetch). What `make` writes:
@@ -19,8 +20,10 @@
 // points, and this is a quarter of a megabyte for all of them.
 //
 // HOW A SCAN IS CUT DOWN. meshoptimizer's simplifier (edge collapses that keep the scan's own points and its texture's
-// seams) to about 3,000 triangles, 600 and 120: the nearest for a rock within a few of its own lengths, the last for one a
-// few pixels high. Its fine shape is not lost: rock-textures.py turns the scan's normal map into one in the model's own
+// seams) to six levels, each a little under half the one before: about 2,400 triangles, 1,050, 480, 220, 110 and 48 (the
+// beach's things to two). The nearest is for a rock that fills a quarter of the screen's height, the last for one a few
+// tens of pixels high. (Six, not three: what a rock costs to draw is its triangles, measured, so each level is drawn
+// only while its triangles are several pixels across: stones.js STONES.) Its fine shape is not lost: rock-textures.py turns the scan's normal map into one in the model's own
 // space (from the frames written here), which any level reads by the same texture coordinates; a level's own triangles
 // are only its outline.
 //
@@ -49,11 +52,11 @@ import { pathToFileURL } from 'node:url';
 // name, Poly Haven id, the triangles each level is cut to, its texture layer and its cell there ([column, row, cells a
 // side]: the beach's small things share one layer, a quarter each), the texels a side its frame is drawn at
 export const MODELS = [
-  { name: 'slab', id: 'namaqualand_boulder_03', lods: [3200, 640, 130], layer: 0, cell: [0, 0, 1], bake: 2048 },
-  { name: 'chunk', id: 'rock_07', lods: [2400, 480, 110], layer: 1, cell: [0, 0, 1], bake: 2048 },
-  { name: 'shard', id: 'rock_09', lods: [1800, 360, 90], layer: 2, cell: [0, 0, 1], bake: 2048 },
-  { name: 'boulder', id: 'namaqualand_boulder_06', lods: [2400, 480, 110], layer: 3, cell: [0, 0, 1], bake: 2048 },
-  { name: 'cobble', id: 'namaqualand_boulder_05', lods: [2200, 440, 100], layer: 4, cell: [0, 0, 1], bake: 2048 },
+  { name: 'slab', id: 'namaqualand_boulder_03', lods: [3200, 1400, 640, 290, 130, 56], layer: 0, cell: [0, 0, 1], bake: 2048 },
+  { name: 'chunk', id: 'rock_07', lods: [2400, 1050, 480, 220, 110, 48], layer: 1, cell: [0, 0, 1], bake: 2048 },
+  { name: 'shard', id: 'rock_09', lods: [1800, 800, 360, 170, 90, 40], layer: 2, cell: [0, 0, 1], bake: 2048 },
+  { name: 'boulder', id: 'namaqualand_boulder_06', lods: [2400, 1050, 480, 220, 110, 48], layer: 3, cell: [0, 0, 1], bake: 2048 },
+  { name: 'cobble', id: 'namaqualand_boulder_05', lods: [2200, 960, 440, 200, 100, 44], layer: 4, cell: [0, 0, 1], bake: 2048 },
   { name: 'stick', id: 'dead_quiver_branch_01', lods: [700, 160], layer: 5, cell: [0, 0, 2], bake: 1024 },
   { name: 'log', id: 'dead_tree_trunk', lods: [1600, 320], layer: 5, cell: [1, 0, 2], bake: 1024 },
   { name: 'shell', id: 'lambis_shell', lods: [900, 200], layer: 5, cell: [0, 1, 2], bake: 1024 },
@@ -135,7 +138,8 @@ function frame(m, R) {
 // ---- one level: the scan's triangles cut to `target`, its points gathered
 function level(S, m, target, last) {
   // (the texture coordinates weigh in the collapses, so the picture is not dragged across the rock, and its seams are
-  // kept; only the last level, a few pixels high, may cross them, where that keeps its shape better or its count)
+  // kept; only a rock's last levels, of 150 triangles and under, a few tens of pixels high, may cross them, where that
+  // keeps their shape better or their count)
   let [idx, err] = S.simplifyWithAttributes(m.idx, m.pos, 3, m.uv, 2, [0.6, 0.6], null, target * 3, 1.0, []);
   if (last) { const [i2, e2] = S.simplifyWithAttributes(m.idx, m.pos, 3, m.uv, 2, [0.6, 0.6], null, target * 3, 1.0, ['Permissive']); if (e2 < err || idx.length > target * 3 * 1.25) { idx = i2; err = e2; } }
   const map = new Map(), pos = [], nor = [], uv = [], out = new Uint16Array(idx.length);
@@ -161,10 +165,10 @@ async function make(dl, work, out) {
     for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) { const v = m.pos[3 * k + c]; if (v < min[c]) min[c] = v; if (v > max[c]) max[c] = v; }
     let uvLo = Infinity, uvHi = -Infinity; for (const v of m.uv) { if (v < uvLo) uvLo = v; if (v > uvHi) uvHi = v; }
     if (uvLo < -0.01 || uvHi > 1.01) throw new Error(`${M.id}: its texture coordinates leave the picture (${uvLo}, ${uvHi})`);
-    writeFileSync(join(work, `${M.name}-frame.f32`), Buffer.from(frame(m, M.bake).buffer));
+    if (!argv.includes('--no-frames')) writeFileSync(join(work, `${M.name}-frame.f32`), Buffer.from(frame(m, M.bake).buffer));
     const [cx, cy, cn] = M.cell, lods = [];
     M.lods.forEach((target, li) => {
-      const L = level(S, m, target, li === M.lods.length - 1 && M.lods.length > 2), nv = L.pos.length / 3;
+      const L = level(S, m, target, target <= 150 && M.lods.length > 2), nv = L.pos.length / 3;
       const P = new Uint16Array(nv * 3), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2);
       for (let k = 0; k < nv; k++) {
         for (let c = 0; c < 3; c++) { P[3 * k + c] = Math.round(((L.pos[3 * k + c] - min[c]) / (max[c] - min[c])) * 65535); N[4 * k + c] = Math.round(Math.max(-1, Math.min(1, L.nor[3 * k + c])) * 127); }
@@ -181,7 +185,7 @@ async function make(dl, work, out) {
   const hj = Buffer.from(JSON.stringify(head), 'utf8'), pad = Buffer.alloc((4 - (hj.length % 4)) % 4, 0x20), len = Buffer.alloc(4); len.writeUInt32LE(hj.length + pad.length);
   const body = deflateSync(Buffer.concat([len, hj, pad, ...blobs]), { level: 9 });
   writeFileSync(join(out, 'rocks.bin'), Buffer.concat([Buffer.from('ROK1'), body]));
-  writeFileSync(join(work, 'rocks-bake.json'), JSON.stringify(bake, null, 1));
+  if (!argv.includes('--no-frames')) writeFileSync(join(work, 'rocks-bake.json'), JSON.stringify(bake, null, 1));
   console.log(join(out, 'rocks.bin'), 4 + body.length, 'bytes (', at, 'before deflate )');
 }
 

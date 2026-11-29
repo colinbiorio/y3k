@@ -190,23 +190,25 @@ textures: the feet of its walls were bare slopes, the shores under its mountains
   lies, the pale band of weathered rock at its foot is broken up by litter and soil.
 - **How many, how fine.** The rocks are planted a 64 m square at a time round the eye, nearest first, 3 ms a frame at
   most, and a square far off is asked only for the rocks long enough to be drawn from there. A rock is drawn by its size
-  on the screen, a pebble's levels as a great block's: whole within 6.5 of its own lengths (300 pixels high and over at
-  the most pixels the page draws), at its scan's middle level within 26 (75 pixels), at its last within 80 (25 pixels:
-  with the scan's shape in its light to 40 lengths, then by its triangles' own normals), and from there to 250 lengths
-  (8 pixels) as a SPECK: twenty triangles in its scan's box for a sea-rounded scan, a block of twelve flat ones for an
-  angular one, in the scan's mean colour. Under eight pixels it is not drawn: the ground's own texture carries the far
-  field (a pebble goes sooner still). The land's grain is read over a rock only within 15 m; past that it is drawn by a
-  smaller shader, and its last level and its speck by smaller ones still (no shape map, no mirrored sky, wet by height
-  alone). Each scan's each way of being drawn is one instanced drawing, 38 at most. The lighter path (a phone,
-  fine.js's plain) plants to 480 m, draws no whole level, reads no grain and takes maps of a quarter the texels.
-  `rocks.bin` 241 KB and two KTX2 arrays: 3.22 MB in all, a phone's 1.07 MB.
-- **What a rock costs, and why** (measured: below). Not its shader, mostly, and not its pixels: its triangles. The page
-  smooths edges with four samples a pixel, and the GPU shades a pixel once for every triangle that touches one of them:
-  the same rocks through the same shader with a quarter of the triangles cost a third. The first build drew a pebble
-  whole (2,400 triangles) out to thirteen of its lengths and every rock's last level (a hundred triangles) down to four
-  pixels: a boulder shore's far stones, each triangle smaller than a pixel, cost more than all the land under them.
-  Specks, levels by size on the screen, the eight-pixel cut and the smaller shaders took the boulder shore from 6.7 ms
-  to 2.8 and the talus from 3.5 to 1.2. What is left is the middle level: 480 triangles on a rock 75 to 300 pixels high.
+  on the screen, a pebble's levels as a great block's. Each scan is cut to five levels, each about half the one before
+  (2,400 triangles, 1,050, 480, 220, 110): the first within 4.4 of the rock's own lengths (450 pixels high and over at
+  the most pixels the page draws), the second within 6.5 (300), the third within 13 (150), the fourth within 26 (75),
+  the last within 80 (25: with the scan's shape in its light to 40 lengths, then by its triangles' own normals); and
+  from there to 250 lengths (8 pixels) it is a SPECK: twenty triangles in its scan's box for a sea-rounded scan, a
+  block of twelve flat ones for an angular one, in the scan's mean colour. Under eight pixels it is not drawn: the
+  ground's own texture carries the far field (a pebble goes sooner still). The land's grain is read over a rock only
+  within 15 m; past that it is drawn by a smaller shader, and its last level and its speck by smaller ones still (no
+  shape map, no mirrored sky, wet by height alone). Each scan's each way of being drawn is one instanced drawing, 48 at
+  most. The lighter path (a phone, fine.js's plain) plants to 480 m, draws no rock at its first two levels, reads no
+  grain and takes maps of a quarter the texels. `rocks.bin` 302 KB and two KTX2 arrays: 3.28 MB in all, a phone's 1.13 MB.
+- **What a rock costs, and why** (measured: below). Not its shader, mostly, and not its pixels: its triangles. The same
+  rocks through the same shader with a quarter of the triangles cost a third (why, not found: the screen's edge
+  smoothing shades a pixel once for every triangle that touches it, but that alone is a fifth more, not three times).
+  The first build drew a pebble whole (2,400 triangles) out to thirteen of its lengths and every rock's last level (a
+  hundred triangles) down to four pixels: a boulder shore's far stones, each triangle smaller than a pixel, cost more
+  than all the land under them. Specks, levels by size on the screen, two more levels of each scan between the three
+  it had, the eight-pixel cut and the smaller shaders took the rocks from 6.7 ms a frame to SHORE_NOW at the boulder
+  shore and from 3.5 to TALUS_NOW at the talus.
 
 **What changed in the look** (before and after sheets and the reference photographs: the scratch folder
 `island-real/pr4`): under Lidgbird's and Gower's walls, fallen blocks half buried in the leaf litter, the greatest

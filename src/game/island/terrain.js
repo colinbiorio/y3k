@@ -77,8 +77,9 @@ export const FRONT = { deep: 0.035, slope: 0.15 };
 // held to `most` (so its thickest still has holes); it lies in rafts with dark water between them, each raft `web` of its
 // cell's half-width (the oldest, a web of threads; the freshest, with cracks between the rafts), and the oldest is no
 // more opaque than `veil`; on a steep shore it thins to nothing over the last `thin` m of water; and toward the break's
-// outer edge it thins to `outer` of itself (water.js seaBroke), so that edge is torn, not ruled
-export const FOAM = { most: 0.6, web: [0.1, 0.5], veil: 0.55, thin: 0.2, outer: 0.3, near: 0.4, far: 1.6 };
+// outer edge it thins to `outer` of itself (water.js seaBroke), so that edge is torn, not ruled; the rafts' own cells
+// are worked out only where a pixel is finer than `cell` m (coarser, it sees their mean cover)
+export const FOAM = { most: 0.6, web: [0.1, 0.5], veil: 0.55, thin: 0.2, outer: 0.3, near: 0.4, far: 1.6, cell: 0.4 };
 
 // ---- the maps, fetched once for the page (both arrays together, transcoded off the page's thread) and kept: going to
 // the void and back does not fetch them again
@@ -854,8 +855,14 @@ const SEA_AFTER = `
     float steepK = smoothstep( ${num(FRONT.slope)}, ${num(3 * FRONT.slope)}, isleSlope ), ft = uSeaClock.x, rag = gn( vW.xz * 0.45 + vec2( 0.13, -0.08 ) * ft );
     float body = ( white * ( ${num(FOAM.outer)} + ${num(1 - FOAM.outer)} * seaBroke ) + wCaps ) * ( 0.45 + 1.1 * rag ) * mix( 1.0, smoothstep( 0.0, ${num(FOAM.thin)}, seaD0 ), steepK ), edge = wEdge * ( 1.0 - steepK );
     float fresh = smoothstep( 0.35, 1.1, max( body, 4.0 * edge ) );
-    float cell = abs( 0.65 * gn( vW.xz * 2.3 + vec2( -0.21, 0.16 ) * ft ) + 0.35 * gn( vW.xz * 6.1 + vec2( 0.3, 0.22 ) * ft ) - 0.5 ) * 2.0, keep = mix( ${num(FOAM.web[0])}, ${num(FOAM.web[1])}, fresh );
-    veil = mix( 1.0, ( 1.0 - smoothstep( keep - 0.2, keep + 0.08, cell ) ) * ( ${num(FOAM.veil)} + ${num(1 - FOAM.veil)} * fresh ), laceNear );
+    // (the rafts' cells are a hand to a pace across: where a pixel is coarser than they are it sees their mean cover, and
+    // none of their noise is worked out)
+    float keep = mix( ${num(FOAM.web[0])}, ${num(FOAM.web[1])}, fresh ), cover = 0.94 * smoothstep( 0.0, 0.52, keep );
+    if ( lacePx < ${num(FOAM.cell)} ) {
+      float cell = abs( 0.65 * gn( vW.xz * 2.3 + vec2( -0.21, 0.16 ) * ft ) + 0.35 * gn( vW.xz * 6.1 + vec2( 0.3, 0.22 ) * ft ) - 0.5 ) * 2.0;
+      cover = mix( 1.0 - smoothstep( keep - 0.2, keep + 0.08, cell ), cover, smoothstep( ${num(0.5 * FOAM.cell)}, ${num(FOAM.cell)}, lacePx ) );
+    }
+    veil = mix( 1.0, cover * ( ${num(FOAM.veil)} + ${num(1 - FOAM.veil)} * fresh ), laceNear );
     wIn = mix( wIn, min( body + edge, ${num(FOAM.most)} ), laceNear );
   }
   #endif

@@ -1,10 +1,10 @@
 // stones.js — LORD HOWE ISLAND'S ROCKS AND THE BEACH'S THINGS, DRAWN (three.js), from rocks.js's numbers: the talus under
 // the mountains' walls, the boulder shores, and the wrack line.
 //
-// WHAT A ROCK IS. A scanned model (Poly Haven, CC0; scripts/island/rocks-build.mjs cuts each to three levels of detail,
+// WHAT A ROCK IS. A scanned model (Poly Haven, CC0; scripts/island/rocks-build.mjs cuts each to five levels of detail,
 // rock-textures.py grades its colour to the island's and bakes its shape): its colour from its own picture; its shape in
-// the light from a normal map kept in the model's own space, so the level of a few thousand triangles, the one of a few
-// hundred and the one of a hundred are all lit as the whole scan (a level's triangles are only its outline); within a
+// the light from a normal map kept in the model's own space, so the level of a few thousand triangles and the one of a
+// hundred are lit as the whole scan (a level's triangles are only its outline); within a
 // few metres of the eye, the grain of the land's own scanned basalt read over it (terrain.js's maps: a rock scaled up
 // from a hand's size keeps a rock's grain).
 //
@@ -19,7 +19,7 @@
 // HOW MANY, HOW FINE. The rocks are planted a square at a time round the eye, nearest first (a few milliseconds a frame
 // at most), each square's largest first. A rock is drawn out to ROCKS.far of its own lengths (some eight pixels high
 // there: past that the ground's own texture carries it), in the way its distance over its length calls for (STONES,
-// below: six ways, from the whole scan to a speck); which each is at is worked out again when the eye has moved a few
+// below: eight ways, from the whole scan to a speck); which each is at is worked out again when the eye has moved a few
 // metres. Each model's each way is one instanced drawing.
 // Past STONES.speck of its lengths (under some twenty-five pixels high) a rock is a SPECK: twenty triangles or twelve in
 // its scan's box, in its scan's mean colour. (A scan's last level, a hundred triangles, on a rock ten pixels high is a
@@ -32,20 +32,20 @@ import { loadArrays } from './terrain.js';
 
 // each way of drawing: its square (m), how far out its squares are planted, the most of each model's each level drawn
 export const STONES = {
-  rocks: { tile: 64, reach: 900, most: [160, 900, 1500, 2500, 4000, 12000], lite: { reach: 480, most: [0, 0, 800, 1200, 2000, 5000] } },
+  rocks: { tile: 64, reach: 900, most: [80, 160, 600, 900, 2000, 2500, 4000, 12000], lite: { reach: 480, most: [0, 0, 0, 500, 1200, 1200, 2000, 5000] } },
   wrack: { tile: 32, reach: 64, most: [260, 1500], lite: { reach: 40, most: [0, 700] } },
-  // a rock of length s at d metres is drawn whole within near * s (three hundred pixels high and over, at the most
-  // pixels the page draws), at its middle level within mid * s (seventy-five and over), at its scan's last within
-  // last * s with its scan's shape in the light (fifty and over) and out to speck * s without (twenty-five), and as a
-  // speck from there to ROCKS.far * s (eight): by its size on the screen, a pebble's levels as a great block's. What a
-  // level costs is its triangles: measured, a GPU that smooths edges shades a pixel once for every triangle that
-  // touches it, and the same rocks through the same shader with a quarter of the triangles cost a third (so a boulder
-  // shore's pebbles, drawn whole at thirteen lengths, cost more than its boulders)
-  near: 6.5, mid: 26, last: 40, speck: 80,
-  // the land's own grain is read over a rock's whole and middle levels within this many metres of the eye (fading in
-  // over the last eight); past that, and at its last level, it is drawn by a smaller shader without it, and past
-  // STONES.last by one smaller still: its scan's colour and its own foot, its triangles' own normals, no mirrored sky,
-  // wet by its height alone
+  // HOW FINE, by a rock's size on the screen, a pebble's as a great block's: a rock of length s at d metres is drawn at
+  // its scan's first level within whole * s (450 pixels high and over, at the most pixels the page draws), its second
+  // within near * s (300), its third within mid * s (150), its fourth within low * s (75), its fifth within last * s
+  // (50), its sixth within speck * s (25), and as a speck from there to ROCKS.far * s (8). What a level costs is its
+  // triangles (measured: the same rocks through the same shader with a quarter of the triangles cost a third; a boulder
+  // shore's pebbles, drawn whole at thirteen lengths, cost more than its boulders), so each is drawn only while its
+  // triangles are several pixels across
+  whole: 4.4, near: 6.5, mid: 13, low: 26, last: 40, speck: 80,
+  // the land's own grain is read over a rock's first three levels within this many metres of the eye (fading in over
+  // the last eight); past that, and at its fourth level, it is drawn by a smaller shader without it, and at its last two
+  // (under some seventy-five pixels high) by one smaller still: its scan's colour and its own foot, its triangles' own
+  // normals, no mirrored sky, wet by its height alone
   grain: 15,
   // a square is asked only for the rocks long enough to be drawn from where the eye is: all of them within the first
   // distance (m), then those at least each length (rocks.js farOf)
@@ -310,12 +310,12 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
   const col0 = blank(true), surf0 = blank(false);
   const uniforms = { uRockCol: { value: col0 }, uRockSurf: { value: surf0 }, uRockGrain: U.uIsleSurf, uRockSky: U.uIsleSky, uRockLook: U.uIsleLook, uRockMoss: { value: new THREE.Vector3(...STONES.moss) },
     uSeaMap: W.uSeaMap, uSeaGrid: W.uSeaGrid, uSeaN: W.uSeaN, uSeaClock: W.uSeaClock };
-  // (four materials: a rock's whole level and its middle one within the grain's reach; its middle level past that, and
-  // the beach's things; its last level; a speck)
+  // (four materials: a rock's first three levels within the grain's reach; its third past that, its fourth, and the
+  // beach's things; its last two; a speck)
   const mats = { near: stoneMaterial({ grain: !lite, uniforms, env }), small: stoneMaterial({ uniforms, env }), light: stoneMaterial({ far: true, uniforms, env }), speck: stoneMaterial({ far: true, speck: true, uniforms, env }) };
-  const geos = [], state = { models: 'fetching', maps: 'fetching', planted: 0, shown: [0, 0, 0, 0, 0, 0], squares: 0, ms: 0 };
-  // a rock's six ways of being drawn, nearest first, and the level of its scan each takes (the last: a speck, no scan's)
-  const LOD_OF = [0, 1, 1, 2, 2, 3], MAT_OF = [mats.near, mats.near, mats.small, mats.small, mats.light, mats.speck];
+  const geos = [], state = { models: 'fetching', maps: 'fetching', planted: 0, shown: [0, 0, 0, 0, 0, 0, 0, 0], squares: 0, ms: 0 };
+  // a rock's eight ways of being drawn, nearest first, and the level of its scan each takes (the last: a speck, no scan's)
+  const LOD_OF = [0, 1, 2, 2, 3, 4, 5, 6], MAT_OF = [mats.near, mats.near, mats.near, mats.small, mats.small, mats.light, mats.light, mats.speck];
   // ---- each model's each level: an instanced mesh, empty until the models have come
   const sets = {};                                     // name -> [mesh of each level]
   const cfg = (name) => { const C = WRACK.has(name) ? STONES.wrack : STONES.rocks; return lite ? { ...C, ...C.lite } : C; };
@@ -328,7 +328,7 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
       for (const [k, size] of [['aRock', 4], ['aFoot', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
       const m = new THREE.InstancedMesh(g, WRACK.has(name) ? mats.small : MAT_OF[li], n);
       m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = `${name}-${li}`;
-      if (li >= 4 && !WRACK.has(name)) m.userData.isleTwin = true;     // (under some fifty pixels high it casts into no shadow map)
+      if (li >= 6 && !WRACK.has(name)) m.userData.isleTwin = true;     // (under some fifty pixels high it casts into no shadow map)
       // (the nearer levels are drawn first, each nearest first, and all of them before the land: on this GPU a pixel
       // drawn and then hidden has been paid for, and a boulder shore seen along its length is rocks behind rocks)
       m.renderOrder = -8 + li;
@@ -411,18 +411,18 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
           let li;
           if (wrack) { li = d < 7 + 22 * s ? 0 : d < Math.min(110, 24 + 60 * s) ? 1 : -1; if (li === 0 && !sets[MODELS[sq.model[k]]][0]) li = 1; }
           else {
-            li = d >= K.far * farOf(s) ? -1 : STONES.force >= 0 ? STONES.force : d < STONES.near * s ? 0 : d < STONES.mid * s ? (d - 0.6 * s < STONES.grain ? 1 : 2) : d < STONES.last * s ? 3 : d < STONES.speck * s ? 4 : 5;
-            while (li >= 0 && li < 2 && !sets[MODELS[sq.model[k]]][li]) li += 1;       // (the lighter path draws no whole level and reads no grain)
+            li = d >= K.far * farOf(s) ? -1 : STONES.force >= 0 ? STONES.force : d < STONES.whole * s ? 0 : d < STONES.near * s ? 1 : d < STONES.mid * s ? (d - 0.6 * s < STONES.grain ? 2 : 3) : d < STONES.low * s ? 4 : d < STONES.last * s ? 5 : d < STONES.speck * s ? 6 : 7;
+            while (li >= 0 && li < 3 && !sets[MODELS[sq.model[k]]][li]) li += 1;       // (the lighter path draws no rock at its first two levels and reads no grain)
           }
-          if (li < 0 || (li < 4 && built && built(x, z))) continue;
+          if (li < 0 || (li < 6 && built && built(x, z))) continue;
           P[li].push(sq, k, d);
         }
       }
     }
-    state.shown = [0, 0, 0, 0, 0, 0];
+    state.shown = [0, 0, 0, 0, 0, 0, 0, 0];
     for (const name of MODELS) sets[name].forEach((m, li) => {
       if (!m) return;
-      const P = picks[name][li], cap = m.instanceMatrix.count, far = !WRACK.has(name) && li >= 4;
+      const P = picks[name][li], cap = m.instanceMatrix.count, far = !WRACK.has(name) && li >= 6;
       // (nearest first, across the ground, where it casts into the shadow maps: terrain.js draws only those its maps can
       // reach; the squares come nearest first, so what a level cannot hold is its furthest)
       const idx = Array.from({ length: P.length / 3 }, (_, q) => q), hd = far ? null : idx.map((q) => Math.hypot(P[3 * q].at[4 * P[3 * q + 1]] - ex, P[3 * q].at[4 * P[3 * q + 1] + 2] - ez));

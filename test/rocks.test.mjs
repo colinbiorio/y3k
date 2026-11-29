@@ -170,7 +170,7 @@ ok('the counts and the bounds: the island\'s rocks by kind, no block larger than
   console.log(`    ${all} rocks on the island (${JSON.stringify(n)}), ${great} of them 1.2 m and over, at most ${most} in a ${T} m square; ${round} sea-rounded; on the beaches ${wr.wrack} things on the wrack lines and ${wr.rubble} of rubble`);
 });
 
-ok('the models\' file is the module\'s: the nine scans by name and order, each one\'s box the module\'s own measures, standing on its foot, three levels (two for the beach\'s things) each coarser than the last; the files within their budget', () => {
+ok('the models\' file is the module\'s: the nine scans by name and order, each one\'s box the module\'s own measures, standing on its foot, six levels (two for the beach\'s things) each about half the one before; the files within their budget', () => {
   const raw = new Uint8Array(readFileSync(join(ROOT, 'src/game/island/rocks/rocks.bin')));
   assert.equal(String.fromCharCode(...raw.subarray(0, 4)), 'ROK1');
   const body = inflateSync(raw.subarray(4)), n = new DataView(body.buffer, body.byteOffset).getUint32(0, true), file = JSON.parse(new TextDecoder().decode(body.subarray(4, 4 + n)));
@@ -183,8 +183,8 @@ ok('the models\' file is the module\'s: the nine scans by name and order, each o
     // (as scanned: its foot within three centimetres of y = 0, its middle within an eighth of its length of the origin)
     assert.ok(Math.abs(m.min[1]) < 0.03, m.name + ' stands on y = 0: ' + m.min[1]);
     for (const c of [0, 2]) assert.ok(Math.abs(m.min[c] + m.max[c]) / 2 < 0.125 * D[c], `${m.name}'s middle near the origin (${c}): ${((m.min[c] + m.max[c]) / 2).toFixed(3)}`);
-    assert.equal(m.lods.length, wrack.has(m.name) ? 2 : 3);
-    for (let l = 1; l < m.lods.length; l++) assert.ok(m.lods[l].tris < 0.5 * m.lods[l - 1].tris, m.name + '\'s level ' + l);
+    assert.equal(m.lods.length, wrack.has(m.name) ? 2 : 6);
+    for (let l = 1; l < m.lods.length; l++) assert.ok(m.lods[l].tris < 0.55 * m.lods[l - 1].tris, m.name + '\'s level ' + l);
     assert.ok(m.lods[0].tris <= 3200 && m.lods[m.lods.length - 1].tris <= 330 && m.lods.every((l) => l.verts < 65536), m.name + '\'s triangles');
     assert.ok(m.layer >= 0 && m.layer < json.layers);
   }
@@ -215,8 +215,8 @@ ok('the shaders\' numbers are the module\'s: the swash\'s reach, the open shore,
   // how fine a rock is drawn: by its size on the screen (lengths from the eye), each level further than the one before,
   // the last of them where rocks.js stops drawing it; the grain's reach in the shader is the module's
   const STONES = constOf(stones, 'STONES');
-  assert.ok(STONES.near < STONES.mid && STONES.mid < STONES.last && STONES.last < STONES.speck && STONES.speck < ROCKS.far);
-  assert.equal(STONES.rocks.most.length, 6); assert.equal(STONES.rocks.lite.most.length, 6); assert.equal(STONES.rocks.lite.most[0], 0);
+  assert.ok(STONES.whole < STONES.near && STONES.near < STONES.mid && STONES.mid < STONES.low && STONES.low < STONES.last && STONES.last < STONES.speck && STONES.speck < ROCKS.far);
+  assert.equal(STONES.rocks.most.length, 8); assert.equal(STONES.rocks.lite.most.length, 8); assert.deepEqual(STONES.rocks.lite.most.slice(0, 3), [0, 0, 0]);
   assert.ok(stones.includes('smoothstep( ${num(STONES.grain - 8)}, ${num(STONES.grain)}, rkDist )') && stones.includes('d - 0.6 * s < STONES.grain'));
   for (let c = 1; c < STONES.classes.length; c++) assert.ok(farOf(STONES.classes[c][1]) <= STONES.classes[c - 1][0] + 1e-9, 'a square asked for its great ones holds every rock that can be drawn from there');
   // what climbs a rock's foot is the ground's own colour there (terrain.js's surfaces' means, to within a fifth)
