@@ -220,6 +220,26 @@ the screen says so before the person agrees. A session that is mid-turn is not
 gone back from; it is stopped first. A session that continues another
 ("Continue it", or gone back) is drawn with that conversation above it.
 
+## the model picker
+
+The first click on the toolbar's model shows only the newest model of each
+family the coding tool offers: for Claude Code, Fable, Opus, Sonnet and Haiku
+(Colin, 29 Nov 2026: "the first click on the model dropdown should only list the
+top model tiers"). It also shows the model the conversation is on, marked,
+whichever one it is. "More models", or a second click, opens every model by
+family, newest first: the list scrolls, has a filter, and ends with "Another
+model…" for a name it lacks. Nothing is hard-coded. The families are read from
+what the tool offered when the session began, and for Claude also from every
+model the site's catalogue knows (`src/models.js` `familiesFor`). So a model that
+ships tomorrow heads its family on the day the catalogue has it. Codex, Gemini
+and OpenCode get families of their own, read from their models' names: the
+first number is the version, and the name without it is the family. A choice is
+set by the name the tool gave it ("opus", "default"), and mid-conversation it is
+asked first, as before. kode is not offered on a touch-only phone, since there is
+no engine to pair there. At a phone's size the toolbar scrolls sideways to reach
+the picker. (The families come from the parked picker of 13 Nov; its version
+slider was left out, because Colin asked for two clicks.)
+
 ## pictures and files for the coder
 
 A picture or a file joins the composer's next message wherever and whenever a
