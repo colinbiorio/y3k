@@ -4426,10 +4426,12 @@ await ok('liquid glass: every action its own panel, drawn not blurred, settling 
   const css = read('styles.css');
   const lg = css.slice(css.indexOf('/* ===== y3kode IN LIQUID GLASS'), css.indexOf('/* ===== A FINGER IS NOT A CURSOR'));
   assert.ok(lg.length > 2000, 'the glass block is there');
-  // every kind of item wears the rim, and so do the composer, send/stop and the mark
+  // every kind of item wears the rim, and so does the composer. Send, stop and the maker's mark wear none since 30 Nov
+  // 2026: they are glyphs poured in unimat, with no bead to ring (the block "kode IN UNIMAT"; Colin, 29 Nov 2026)
   const rim = lg.slice(0, lg.indexOf('{', lg.indexOf('/* the rim:')));
   for (const sel of ['.it.us::after', '.it.as::after', '.it.tl::after', '.it.or::after', '.it.sys::after', '.it.pm::after', '.it.qs::after', '.it.pl::after',
-    '.cv-pane::after', '.cv-bar::after', '.cv-composer::after', '.cv-whoface::after', '.cv-send::after']) assert.ok(rim.includes(sel), sel + ' has no rim');
+    '.cv-pane::after', '.cv-bar::after', '.cv-composer::after']) assert.ok(rim.includes(sel), sel + ' has no rim');
+  for (const sel of ['.cv-whoface::after', '.cv-send::after']) assert.ok(!rim.includes(sel), sel + ' is a bead of glass again');
   // drawn, not computed: the one live blur is the drawer's, and only where the
   // glass is all. It runs the pane's full height over a transcript that moves on
   // every frame of a turn, so it is a viewport-scale blur, and small (mid, the
@@ -4452,10 +4454,12 @@ await ok('liquid glass: every action its own panel, drawn not blurred, settling 
   assert.ok(css.includes(':root:is([data-gfx="smooth"], [data-motion="less"]) :is(.code-root, .code-root .it, .cv-drawer),'));
   // the glint is not the item's settling: enter() waits for the item's own animation
   assert.match(read('src/code/code-view.js'), /e\.target !== el \|\| e\.pseudoElement/);
-  // send is a clear bead, stop a red one
+  // send and stop are glyphs poured in unimat, no bead under either (30 Nov 2026; they were a clear bead and a red one):
+  // the arrow, and stop in the thought tab's close red, poured with that light's own tint
   // (…in the pane, and in the site's chat bar, where the composer lives since 2026-10-29)
-  assert.match(lg, /:is\(\.cv-pane, \.cv-composer\) \.cv-send \{[^}]*radial-gradient/);
-  assert.match(lg, /:is\(\.cv-pane, \.cv-composer\) \.cv-send\.stop \{[^}]*rgba\(255, 81, 71/);
+  assert.match(lg, /:is\(\.cv-pane, \.cv-composer\) \.cv-send \{[^}]*background: none; box-shadow: none;/);
+  assert.match(lg, /:is\(\.cv-pane, \.cv-composer\) \.cv-send\.stop \{[^}]*background: none; box-shadow: none; \}/);
+  assert.ok(!/\.cv-send[^{]*\{[^}]*radial-gradient/.test(lg), 'send or stop is a bead of glass again');
 });
 
 await ok('the stylesheet: no tab strip, no "+", no × (one conversation, forever; 2026-10-29); the turn\'s light stills with the rest (2026-10-08)', () => {

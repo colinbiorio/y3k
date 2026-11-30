@@ -168,6 +168,10 @@ function ring(host, opts) {
 export const liquid = {
   ring: (host, opts) => ring(host, opts),
   unring: (key) => unring(key),
+  // A GLYPH POURED FOR IT TOO (kode in unimat, 30 Nov 2026: its chat bar's mark, clip, microphone and send, its modes,
+  // its personality): the very mount the rails' and the chat bar's own glyphs are poured by. The handle comes back,
+  // and the room lets it go when it is done with it (code-view.js pourIn); null where there is no WebGL2.
+  pour: (el, cfg) => mount(el, cfg),
 };
 function unring(key) {
   const h = RINGED.get(key);

@@ -17,6 +17,7 @@ import { updateRing, updateBars, updateCost, billingOf, usdText } from './render
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
+import { glyph, markGlyph, POUR, modePour, modeRecipe } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
 import { consent } from '../consent.js';
@@ -937,6 +938,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
     window.Y3K?.liquid?.unring?.(ui.bar);
+    letGoPours();                    // the composer's glyphs, the modes: let go with the room
     document.body.classList.remove('kode-chat');
     if (dockUi?.box && chatHost && dockUi.box.parentNode === chatHost) dockUi.box.remove();
     chatHost = null;
@@ -1110,6 +1112,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     renderMeters(s);
     renderControls(s);
     arrange(ui.bar, [bar.row, s ? bar.row2 : null]);
+    pourIn(ui.bar);      // the modes
   }
 
   // ONE CONVERSATION, FOREVER (Colin, 2026-10-29: "no new chats -- no
@@ -1206,7 +1209,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     keyed(bar.provider, [s.sid, s.provider, s.state === 'ended' ? 'off' : s.state === 'running' ? 'run' : 'ok', p?.label, p?.version].join('|'), () => providerChip(s));
     if (!holds(bar.model)) keyed(bar.model, [s.sid, s.model, off, JSON.stringify(modelOptions(s.provider))].join('|'), () => modelSelect(s));
     if (!holds(bar.effort)) keyed(bar.effort, [s.sid, s.model, s.effort, off, JSON.stringify(modelOptions(s.provider).find((o) => o.id === s.model)?.efforts || null)].join('|'), () => effortSelect(s));
-    keyed(bar.modes, [s.sid, s.mode, off, s.provider, (p?.modes || MODES).join()].join('|'), () => modeSwitch(s));
+    markModes(keyed(bar.modes, [s.sid, off, s.provider, (p?.modes || MODES).join()].join('|'), () => modeSwitch(s)), s.mode);
     keyed(bar.persona, 'persona', personaSlider);   // built once: its own input keeps it current
     arrange(bar.row2, [bar.name.el, bar.folder.el, bar.provider.el, bar.model.el, bar.effort.el, bar.modes.el, bar.persona.el]);
   }
@@ -1900,16 +1903,30 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return wrap;
   }
 
+  // THE MODES, AS TINTED UNIMAT (Colin, 29 Nov 2026: "i like the colors, but lets make the buttons unimat, the same
+  // style as the red/yellow/green exit/minimize/expand buttons when you open a thought tab"): each mode a pill of the
+  // material in its colour under its word (render/unimat.js modePour, MODE_TINT), the one chosen lit, the rest standing
+  // back. Built once for the conversation and marked in place (markModes), so the pills are poured once and a change of
+  // mode is the light moving, not four new pours.
   function modeSwitch(s) {
     const wrap = h('div.cv-modes', { role: 'radiogroup', 'aria-label': 'What it may do on its own', title: 'Shift+Tab to cycle' });
     const offered = S.providers.find((p) => p.id === s.provider)?.modes || MODES;
     for (const m of MODES) {
       const can = offered.includes(m);
-      const b = h('button.cv-mode.m-' + m + (s.mode === m ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(s.mode === m), title: can ? MODE_INFO[m].hint : `Not available with ${AGENT_NAME[s.provider] || s.provider}`, disabled: !can || s.state === 'ended' || !!viewingSid }, MODE_INFO[m].label);
+      const b = h('button.cv-mode.m-' + m, { type: 'button', role: 'radio', 'aria-checked': 'false', title: can ? MODE_INFO[m].hint : `Not available with ${AGENT_NAME[s.provider] || s.provider}`, disabled: !can || s.state === 'ended' || !!viewingSid },
+        modePour(m), h('span.cv-modeword', MODE_INFO[m].label));
       b.addEventListener('click', () => setMode(s, m));
       wrap.appendChild(b);
     }
+    markModes(wrap, s.mode);
     return wrap;
+  }
+  function markModes(wrap, mode) {
+    for (const b of wrap?.children || []) {
+      const on = b.classList.contains('m-' + mode);
+      b.classList.toggle('on', on);
+      if (b.getAttribute('aria-checked') !== String(on)) b.setAttribute('aria-checked', String(on));
+    }
   }
 
   async function setMode(s, m) {
@@ -2307,6 +2324,30 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   let attachments = [];
   let attachVer = 0;            // bumped whenever attachments change
   let dockUi = null;
+  // THE ROOM IN UNIMAT (render/unimat.js; Colin, 29 Nov 2026: "let's give them all a unimat upgrade"). Every host
+  // marked data-pour is poured once it is on the page, by the house's own mount (window.Y3K.liquid.pour: the rails',
+  // the chat bar's and the world bar's glyphs are poured by it). Its drawing stands in until the pour lands, and stays
+  // where there is no liquid (no WebGL2; the tests' page). A pour is let go as soon as its host has left the page, and
+  // every one as the room closes. A host poured lights its button (.lit), which then drops the look it stood in with.
+  const poured = new Map();     // host -> the mount's handle
+  function pourIn(el) {
+    for (const [g, hd] of poured) if (!g.isConnected) { try { hd.destroy(); } catch { /* gone */ } poured.delete(g); }
+    const pour = globalThis.window?.Y3K?.liquid?.pour;
+    if (!el || !pour || !globalThis.document?.body?.classList.contains('merc-sdf')) return;
+    for (const g of el.querySelectorAll('[data-pour]:not(.mercury)')) {
+      if (poured.has(g) || !g.isConnected) continue;
+      const kind = g.dataset.pour;
+      const cfg = kind === 'mode' ? modeRecipe(g.dataset.mode) : POUR[kind] ? { ...POUR[kind], svgEl: g.querySelector('svg') } : null;
+      if (!cfg || (!cfg.shape && !cfg.svgEl)) continue;
+      g.classList.add('mercury');
+      let hd = null;
+      try { hd = pour(g, { ...cfg, visibleWhen: () => !!root }); } catch { hd = null; }
+      if (!hd) { g.classList.remove('mercury'); continue; }
+      poured.set(g, hd);
+      g.closest('button, label')?.classList.add('lit');
+    }
+  }
+  function letGoPours() { for (const hd of poured.values()) { try { hd.destroy(); } catch { /* gone */ } } poured.clear(); }
   // Chromium 123+ grows a textarea with its text in CSS (field-sizing), with no
   // measuring at all; elsewhere fit() measures, and only when the text changes.
   const FIELD_SIZING = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
@@ -2330,11 +2371,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     const pick = h('input', { type: 'file', multiple: true, hidden: true });
     pick.addEventListener('change', () => { for (const f of pick.files) addAny(f); pick.value = ''; });
-    const clip = h('button.cv-iconbtn', { type: 'button', title: 'Attach a file' }, icon('clip'));
+    // the clip, the microphone and send are glyphs poured in unimat (render/unimat.js; pourIn): send holds its stop
+    // too, and shows the one its kind says (.stop), so a turn's start and end pour nothing anew
+    const clip = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Attach a file' }, glyph('clip'));
     clip.addEventListener('click', () => pick.click());
-    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, icon('mic'));
+    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, glyph('mic'));
     micBtn.addEventListener('click', (e) => toggleMic(e.shiftKey));
-    const act = h('button.cv-send', { type: 'button' });
+    const act = h('button.cv-send', { type: 'button' }, glyph('send'), glyph('stop'));
     act.addEventListener('click', () => {
       const s = currentSession();
       if (!s) return;
@@ -2606,9 +2649,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ta.value = plan.draft;
     ta.addEventListener('input', () => { plan.draft = ta.value; });
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); planSend(); } });
-    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, icon('mic'));
+    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, glyph('mic'));
     micBtn.addEventListener('click', (e) => toggleMic(e.shiftKey, planTarget()));
-    const sendBtn = h('button.cv-send', { type: 'button', title: `Say it to ${name} (Enter)` }, icon('send'));
+    const sendBtn = h('button.cv-send', { type: 'button', title: `Say it to ${name} (Enter)` }, glyph('send'));
     sendBtn.addEventListener('click', () => planSend());
     const canHear = !!link?.dictate && (link.canDictate?.() !== false);
     const box = h('div.cv-composer.to-orion.cv-plancomposer', canHear ? micBtn : null, ta, sendBtn);
@@ -2715,10 +2758,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     put(d.clip, 'disabled', ended && !goesOn);
     const kind = running && !toOrion ? 'stop' : 'send';
     if (d.act.dataset.kind !== kind) {
+      const was = d.act.dataset.kind;
       d.act.dataset.kind = kind;
       d.act.classList.toggle('stop', kind === 'stop');
       d.act.title = kind === 'stop' ? 'Stop (Esc)' : 'Send (Enter)';
-      swap(d.act, icon(kind));
+      // the glyph it turns to pours into being, as the old icon popped in
+      if (was) poured.get(d.act.querySelector('.g-' + kind))?.pour?.();
     }
     put(d.act, 'disabled', kind === 'send' && ended && !toOrion && !goesOn);
     // the microphone: lit while it listens, marked while it is hands-free,
@@ -2734,6 +2779,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     else if (mic.speaking && micHere) put(d.ta, 'placeholder', 'Reading the reply aloud — Esc or the microphone to stop');
     if (shortcuts.open && (ended || slash.items.length)) { shortcuts.open = false; shortcuts.el?.remove(); }
     arrange(d.box, [slash.items.length ? slash.wrap : shortcuts.open ? shortcuts.el : null, d.orbit, who, d.clip, d.pick, canHear ? d.mic : null, d.ta, d.act]);   // the menu's wrap, its list inside
+    pourIn(d.box);
 
     keyed(d.foot, ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,
       () => (ended ? endedBar(s) : h('div.cv-hint', h('span.cv-modehint.m-' + (s.mode || 'ask'), MODE_INFO[s.mode]?.long || ''), h('span.muted', ' · shift+tab to change · ? for shortcuts'))));
@@ -2856,10 +2902,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return { id: '', name: label || modelName(cur) };
   }
 
+  // (the maker's own mark, poured in unimat: render/unimat.js markGlyph; the presence's orb turns in for it, pressed)
   function whoButton(s, model, id) {
     const maker = makerOf(s.provider, id);
     const b = h('button.cv-who.mk-' + maker, { type: 'button', 'aria-pressed': 'false' },
-      h('span.cv-whoface', { 'aria-hidden': 'true' }, h('span.cv-whomark', makerMark(maker)), h('span.cv-whoorb')),
+      h('span.cv-whoface', { 'aria-hidden': 'true' }, markGlyph(maker), h('span.cv-whoorb')),
       h('span.cv-whoname', model));
     b.addEventListener('click', () => {
       if (!companion() && talkTo !== 'orion') { toast('Sign in to y3k to talk to your presence here'); return; }
@@ -3929,6 +3976,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     homeSig = sig;
     homeFor = ui.homeEl;
     swap(ui.homeEl, homeScreen(down));
+    pourIn(ui.homeEl);   // the planning card's microphone and send
     // "Continue in …" answers Enter — unless the person is typing somewhere.
     const cont = ui.homeEl.querySelector('.ob-continue');
     if (cont && !document.activeElement?.closest?.('input, textarea, select, [contenteditable]')) cont.focus({ preventScroll: true });

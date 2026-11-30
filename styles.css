@@ -4691,11 +4691,17 @@ body.in-code .home-panel-head { display: none; }
 /* --- toolbar --- */
 .cv-bar { padding: 10px 12px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; gap: 8px; }
 .cv-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-/* THE MICROPHONE in the composer: lit while it listens (a slow pulse, the
-   same breath the tab dots use), ringed while it is hands-free. */
-:is(.cv-pane, .cv-composer) .cv-mic.on { color: #fff; background: rgba(255, 81, 71, 0.22); animation: cv-pulse 1.4s ease-in-out infinite; }
-:is(.cv-pane, .cv-composer) .cv-mic.loop { box-shadow: 0 0 0 2px rgba(255, 81, 71, 0.55); }
-:is(.cv-pane, .cv-composer) .cv-mic.loop.on { background: rgba(255, 81, 71, 0.34); }
+/* THE MICROPHONE in the composer, in the chat bar's own language (30 Nov
+   2026; .chat-btn::after, #chat-voice): poured in unimat, its red dot over
+   it blinking while it listens, the glyph breathing as the presence's does;
+   hands-free and between listens, the dot held, dimmer. */
+.cv-composer .cv-mic { position: relative; }
+.cv-composer .cv-mic::after { content: ''; position: absolute; top: -3px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
+  background: #ff2f3d; box-shadow: 0 0 9px rgba(255, 47, 61, 0.85), 0 0 20px rgba(255, 47, 61, 0.4); opacity: 0; pointer-events: none; z-index: 3; }
+.cv-composer .cv-mic.on::after { opacity: 1; animation: rec-blink 1.15s ease-in-out infinite; }
+.cv-composer .cv-mic.loop:not(.on)::after { opacity: 0.55; }
+.cv-composer .cv-mic.on > .cv-g { animation: chat-listen 1.7s ease-in-out infinite; }
+:root[data-motion="less"] .cv-composer .cv-mic.on::after, :root[data-motion="less"] .cv-composer .cv-mic.on > .cv-g { animation: none; }
 .cv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cv-chip, .cv-sel { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.07); font-size: 0.8rem; color: #cfd4dc; max-width: 100%; }
@@ -5585,7 +5591,7 @@ body.in-code .home-panel-head { display: none; }
 .code-root .it.pm::after, .code-root .it.qs::after, .code-root .it.pl::after,
 .cv-composer::after, .cv-todos::after, .cv-note::after, .cv-notecard::after,
 .cv-card::after, .cv-modecard::after, .cv-prov::after,
-.cv-whoface::after, :is(.cv-pane, .cv-composer) .cv-send::after, .code-root .btn::after {
+.code-root .btn::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
   background: var(--lg-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
@@ -5682,36 +5688,31 @@ body.in-code .home-panel-head { display: none; }
 .code-root.cv-dropping .cv-home { box-shadow: inset 0 0 0 2px rgba(205, 213, 223, 0.6), inset 0 0 40px rgba(205, 213, 223, 0.1); background: rgba(203, 211, 221, 0.05); border-radius: 18px; }
 .cv-waitpics > .cv-attach { flex: none; width: auto; margin: 0; }
 
-/* send and stop: beads of glass — clear with a white arrow, red to stop */
-:is(.cv-pane, .cv-composer) .cv-send { position: relative; width: 38px; height: 38px; color: #fff;
-  background: radial-gradient(120% 120% at 30% 16%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.13) 55%, rgba(255, 255, 255, 0.07));
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5), inset 0 -3px 6px rgba(0, 0, 0, 0.28), 0 8px 18px -8px rgba(0, 0, 0, 0.8);
-  transition: transform 0.18s var(--lg-ease), background 0.2s ease, box-shadow 0.2s ease; }
-:is(.cv-pane, .cv-composer) .cv-send:hover { background: radial-gradient(120% 120% at 30% 16%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.2) 55%, rgba(255, 255, 255, 0.1)); }
-:is(.cv-pane, .cv-composer) .cv-send:active { transform: scale(0.9); }
+/* send and stop: glyphs poured in unimat, no bead under either (Colin, 29 Nov 2026: "the model logo, the file clip,
+   the mic button, and the send button are all traditional buttons ... let's give them all a unimat upgrade"; the
+   block "kode IN UNIMAT" at the end of this file): the arrow, and stop a square in the thought tab's close red. Each
+   pours into being as the other gives way to it (code-view.js renderDock), as the old icon popped in. */
+:is(.cv-pane, .cv-composer) .cv-send { position: relative; width: 40px; height: 40px; color: #e9edf2; background: none; box-shadow: none;
+  transition: opacity 0.2s ease; }
+:is(.cv-pane, .cv-composer) .cv-send:hover { background: none; }
+:is(.cv-pane, .cv-composer) .cv-send:active { transform: none; }
 :is(.cv-pane, .cv-composer) .cv-send:disabled { opacity: 0.35; }
-:is(.cv-pane, .cv-composer) .cv-send.stop { color: #fff;
-  background: radial-gradient(120% 120% at 30% 16%, rgba(255, 186, 178, 0.9), rgba(255, 81, 71, 0.68) 55%, rgba(196, 38, 30, 0.6));
-  box-shadow: inset 0 1px 1px rgba(255, 220, 215, 0.7), inset 0 -3px 6px rgba(80, 0, 0, 0.35), 0 8px 18px -8px rgba(0, 0, 0, 0.8), 0 0 18px -4px rgba(255, 81, 71, 0.6);
-  --lg-rim: linear-gradient(150deg, rgba(255, 220, 215, 0.9), rgba(255, 120, 110, 0.3) 40%, rgba(255, 160, 150, 0.5)); }
-:is(.cv-pane, .cv-composer) .cv-send.stop:hover { background: radial-gradient(120% 120% at 30% 16%, rgba(255, 200, 192, 0.95), rgba(255, 96, 86, 0.75) 55%, rgba(206, 46, 38, 0.66)); }
-:is(.cv-pane, .cv-composer) .cv-send > .ic { position: relative; z-index: 2; animation: lg-pop 0.3s var(--lg-ease); }
-@keyframes lg-pop { from { transform: scale(0.4) rotate(-30deg); opacity: 0; } to { transform: none; opacity: 1; } }
-:root[data-motion="less"] .cv-pane .cv-send > .ic { animation: none; }
+:is(.cv-pane, .cv-composer) .cv-send.stop { color: #ff8f86; background: none; box-shadow: none; }
+:is(.cv-pane, .cv-composer) .cv-send.stop:hover { background: none; }
 
-/* WHO ANSWERS (render/maker.js): the maker's mark in a bead of glass, the
-   model under it. Pressed, the mark turns away and a small orb turns in —
-   the presence, alone, with no hands on the computer — and back. */
+/* WHO ANSWERS (render/maker.js, render/unimat.js): the maker's own mark,
+   poured in unimat with no bead under it, the model under it. Pressed, the
+   mark turns away and a small orb turns in — the presence, alone, with no
+   hands on the computer — and back. */
 :is(.cv-pane, .cv-composer) .cv-who { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 3px; flex: none; align-self: flex-end;
   width: 58px; padding: 0 0 1px; margin-right: 2px; border: 0; background: none; cursor: pointer; color: #cfd4dc; }
 .cv-whoface { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
-  background: var(--lg-3); box-shadow: var(--lg-lip), 0 6px 14px -8px rgba(0, 0, 0, 0.75);
-  transition: transform 0.25s var(--lg-ease), background 0.4s ease, box-shadow 0.4s ease; }
+  transition: transform 0.25s var(--lg-ease); }
 .cv-who:hover .cv-whoface { transform: translateY(-1px) scale(1.04); }
 .cv-who:active .cv-whoface { transform: scale(0.92); }
 .cv-whomark, .cv-whoorb { grid-area: 1 / 1; transition: transform 0.46s var(--lg-ease), opacity 0.3s ease; }
 .cv-whomark { display: grid; place-items: center; }
-.cv-whomark .mk-svg { width: 20px; height: 20px; display: block; }
+.cv-whomark .mk-svg { width: 22px; height: 22px; display: block; }
 .mk-openai .mk-svg, .mk-opencode .mk-svg { color: #f2f4f7; }
 .cv-whoorb { position: relative; width: 22px; height: 22px; border-radius: 50%; opacity: 0; transform: scale(0.2) rotate(-120deg);
   background: radial-gradient(circle at 34% 28%, #fff 0, #ffe2f1 10%, #ff9ecf 34%, #8f7bff 68%, #2c2168 100%);
@@ -5722,9 +5723,7 @@ body.in-code .home-panel-head { display: none; }
 @keyframes lg-turn { to { transform: rotate(360deg); } }
 .cv-who.orion .cv-whomark { opacity: 0; transform: scale(0.2) rotate(140deg); }
 .cv-who.orion .cv-whoorb { opacity: 1; transform: none; }
-.cv-who.orion .cv-whoface { background: radial-gradient(circle, rgba(255, 158, 207, 0.2), rgba(143, 123, 255, 0.06) 70%), var(--lg-3);
-  box-shadow: var(--lg-lip), 0 0 16px -4px rgba(255, 158, 207, 0.5);
-  --lg-rim: linear-gradient(150deg, rgba(255, 198, 230, 0.8), rgba(255, 158, 207, 0.2) 40%, rgba(200, 180, 255, 0.5)); }
+.cv-who.orion .cv-whoface { background: radial-gradient(circle, rgba(255, 158, 207, 0.2), rgba(143, 123, 255, 0.06) 62%, transparent 72%); }
 .cv-whoname { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.62rem !important; line-height: 1.15; color: #aab1bd; }
 .cv-who.orion .cv-whoname { color: #ffc3e0; }
 :is(.cv-pane, .cv-composer) .cv-who:focus-visible { outline: 1px solid rgba(220, 225, 235, 0.5); outline-offset: 2px; border-radius: 12px; }
@@ -6525,3 +6524,43 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
   backdrop-filter: var(--wg-see-xl); -webkit-backdrop-filter: var(--wg-see-xl); box-shadow: var(--wg-lip), 0 30px 80px -24px rgba(0, 0, 0, 0.55); text-shadow: var(--wg-ink); }
   :root[data-glass="all"] #game-body :is(.body-label, .body-opt, .body-kind, .muted) { color: rgba(236, 241, 248, 0.82); }
   :root[data-glass="all"] #game-body :is(.body-opt.on, .body-kind.on) { color: #fff; } }
+
+/* ===== kode IN UNIMAT (30 Nov 2026) ==========================================
+   Colin, 29 Nov 2026: "the y3k kode chat bar still has some non-unimat features -- the model logo, the file clip, the
+   mic button, and the send button are all traditional buttons, but the minimalism of y3k relies on that uniformity, so
+   let's give them all a unimat upgrade. similarly, the top info window of kode has non-unimat features like the
+   ask/plan/accept/auto slider -- i like the colors, but lets make the buttons unimat, the same style as the
+   red/yellow/green exit/minimize/expand buttons when you open a thought tab from clicking on the orb."
+   Every piece is poured by the house's own mount (render/unimat.js; code-view.js pourIn). What is drawn here is its
+   seat, and the look it stands in with until it pours, or where it cannot (no WebGL2). */
+
+/* a glyph's seat: its own drawing, in silver, until the pour lands (.mercury hides the drawing then) */
+.cv-g { position: relative; display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: #dfe4ea; }
+.cv-g > svg { display: block; width: 22px; height: 22px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.cv-g.mercury { padding: 0; cursor: inherit; }
+
+/* THE CHAT BAR'S GLYPHS: no beads. The glyph is the button, as the presence's own microphone and camera are in the same
+   bar; the button keeps a size to be pressed, and the keyboard's ring. */
+:is(.code-root, .cv-composer) :is(.cv-iconbtn.cv-glyphbtn, .cv-iconbtn.cv-mic, .cv-send) { position: relative; display: inline-grid; place-items: center;
+  width: 38px; height: 38px; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; color: #dfe4ea; cursor: pointer; flex: none; }
+:is(.code-root, .cv-composer) :is(.cv-iconbtn.cv-glyphbtn, .cv-iconbtn.cv-mic, .cv-send):hover { background: none; }
+:is(.code-root, .cv-composer) :is(.cv-iconbtn.cv-glyphbtn, .cv-iconbtn.cv-mic, .cv-send):active { transform: none; }
+:is(.code-root, .cv-composer) :is(.cv-iconbtn.cv-glyphbtn, .cv-iconbtn.cv-mic, .cv-send):focus-visible { outline: 1px solid rgba(235, 242, 250, 0.85); outline-offset: 1px; }
+:is(.code-root, .cv-composer) :is(.cv-iconbtn.cv-glyphbtn, .cv-iconbtn.cv-mic, .cv-send):disabled { opacity: 0.35; cursor: default; }
+/* send holds its stop: the one its kind says is shown (code-view.js renderDock) */
+.cv-send > .cv-g { width: 30px; height: 30px; }
+.cv-send > .g-stop, .cv-send.stop > .g-send { display: none; }
+.cv-send.stop > .g-stop { display: grid; }
+
+/* THE MODES AS TINTED UNIMAT: a pill of the material in each mode's colour under its word (render/unimat.js MODE_TINT,
+   the way the thought tab's lights are a tint on the material, windows.js LIGHTS); the one chosen lit, the rest standing
+   back as lights that are off. Its gradient (.cv-mode.on.m-*, above) is the look it stands in with: poured, .lit
+   takes it away. */
+.cv-modes { gap: 4px; }
+.cv-mode { position: relative; isolation: isolate; }
+.cv-mode .cv-modepour { position: absolute; inset: 0; z-index: 0; border-radius: 999px; padding: 0; opacity: 0; transition: opacity 0.28s ease; }
+.cv-mode .cv-modeword { position: relative; z-index: 1; pointer-events: none; }
+.code-root .cv-mode.lit, .code-root .cv-mode.lit.on { background: none; box-shadow: none; }
+.cv-mode.lit .cv-modepour { opacity: 0.3; }
+.cv-mode.lit:hover:not(.on):not(:disabled) .cv-modepour { opacity: 0.5; }
+.cv-mode.lit.on .cv-modepour { opacity: 1; }
