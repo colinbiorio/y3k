@@ -6552,18 +6552,23 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-send > .g-stop, .cv-send.stop > .g-send { display: none; }
 .cv-send.stop > .g-stop { display: grid; }
 
-/* THE MODES AS TINTED UNIMAT: a pill of the material in each mode's colour under its word (render/unimat.js MODE_TINT,
-   the way the thought tab's lights are a tint on the material, windows.js LIGHTS); the one chosen lit, the rest standing
-   back as lights that are off. Its gradient (.cv-mode.on.m-*, above) is the look it stands in with: poured, .lit
-   takes it away. */
-.cv-modes { gap: 4px; }
-.cv-mode { position: relative; isolation: isolate; }
-.cv-mode .cv-modepour { position: absolute; inset: 0; z-index: 0; border-radius: 999px; padding: 0; opacity: 0; transition: opacity 0.28s ease; }
-.cv-mode .cv-modeword { position: relative; z-index: 1; pointer-events: none; }
-.code-root .cv-mode.lit, .code-root .cv-mode.lit.on { background: none; box-shadow: none; }
-.cv-mode.lit .cv-modepour { opacity: 0.3; }
-.cv-mode.lit:hover:not(.on):not(:disabled) .cv-modepour { opacity: 0.5; }
-.cv-mode.lit.on .cv-modepour { opacity: 1; }
+/* THE MODES AS TINTED UNIMAT: before each mode's word, a light of the material in its colour (render/unimat.js
+   MODE_TINT), poured as the thought tab's red, yellow and green lights are (windows.js LIGHTS). The chosen one is lit
+   and its word wears its colour, on a clearer bubble of glass (the world bar's open glyph); the rest stand back, as
+   lights that are off. The CSS dot is the look it stands in with until it pours. */
+.cv-modes { gap: 2px; }
+.cv-mode { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px 3px 8px; }
+.cv-mode .cv-modelight { position: relative; display: block; flex: none; width: 10px; height: 10px; padding: 0; border-radius: 50%;
+  background: currentColor; opacity: 0.38; transition: opacity 0.25s ease; }
+.cv-mode.m-ask .cv-modelight { color: #eef1f5; } .cv-mode.m-plan .cv-modelight { color: #8fb8ff; }
+.cv-mode.m-acceptEdits .cv-modelight { color: #c9a2ff; } .cv-mode.m-auto .cv-modelight { color: #ffcf70; }
+.cv-mode .cv-modelight.mercury { background: none; }
+.cv-mode:hover:not(.on):not(:disabled) .cv-modelight { opacity: 0.6; }
+.cv-mode.on .cv-modelight { opacity: 1; }
+.code-root .cv-mode.on, .code-root .cv-mode.on:is(.m-ask, .m-plan, .m-acceptEdits, .m-auto) { background: rgba(255, 255, 255, 0.12); text-shadow: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.34); }
+.code-root .cv-mode.on.m-ask { color: #f4f6f9; } .code-root .cv-mode.on.m-plan { color: #a9c8ff; }
+.code-root .cv-mode.on.m-acceptEdits { color: #d6b8ff; } .code-root .cv-mode.on.m-auto { color: #ffd27a; }
 
 /* THE PERSONALITY ALONG THE RAINBOW (Colin, 29 Nov 2026: "same for the purple personality slider -- except for that
    one, let's make it a gradient instead, so purple can stay on the orion end, and off can be red -- follow the rainbow,
@@ -6581,3 +6586,20 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-persona-range:focus-visible ~ .cv-persona-bead { outline: 2px solid rgba(235, 242, 250, 0.75); outline-offset: 2px; }
 .cv-persona.lit :is(.cv-persona-track, .cv-persona-bead) { background: none; box-shadow: none; }
 :root[data-motion="less"] .cv-persona-bead { transition: none; }
+
+/* THE TOOLBAR'S GLYPHS (Orion, 30 Nov 2026: "the top box's row of round icon buttons ... are still traditional round
+   beads"): bare glyphs, as the chat bar's. A switch that is on wears its colour on its glyph (burn's ember, keep
+   going's green: code-view.js tintSwitch) and, like every mark in the chat bar whose mode is on, a dot over it. The
+   tell-it dot is a bead of the presence's pink. */
+.cv-bar .cv-iconbtn.cv-glyphbtn { width: 34px; height: 34px; }
+.cv-bar .cv-glyphbtn > .cv-g { width: 24px; height: 24px; }
+.cv-bar .cv-glyphbtn > .cv-g > svg { width: 20px; height: 20px; }
+.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn)::after { content: ''; position: absolute; top: 0; left: 50%; width: 6px; height: 6px; margin-left: -3px;
+  border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.cv-bar .cv-glyphbtn.cv-keep::after { background: #87eb9c; box-shadow: 0 0 8px rgba(135, 235, 156, 0.8); }
+.cv-bar .cv-glyphbtn.cv-burn::after { background: #ffb366; box-shadow: 0 0 8px rgba(255, 179, 102, 0.85); }
+.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn).on::after { opacity: 1; }
+.cv-bar .cv-glyphbtn.cv-keep.on > .cv-g { color: #87eb9c; }
+.cv-bar .cv-glyphbtn.cv-burn.on > .cv-g { color: #ffb366; }
+.cv-bar .cv-glyphbtn > .cv-g.g-tell { width: 20px; height: 20px; }
+.cv-g.mercury > .or-dot { display: none; }

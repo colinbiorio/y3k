@@ -1126,8 +1126,9 @@ void main(){
   // the colour, which is what a coloured bead actually looks like
   vec3 tint = uTint;
   if (uRampN > 1.5) {
-    // along the body's own length (uFrame.x, its half-length), from its left end
-    float t = clamp((vUv.x * 2.0 - 1.0) * uRangeX / max(uFrame.x, 1e-3) * 0.5 + 0.5, 0.0, 1.0) * (uRampN - 1.0);
+    // along the body's own length (uFrame.x, its half-length; a glyph's is its mark's, one unit), from its left end
+    float halfLen = uFrame.x > 0.0 ? uFrame.x : 1.0;
+    float t = clamp((vUv.x * 2.0 - 1.0) * uRangeX / halfLen * 0.5 + 0.5, 0.0, 1.0) * (uRampN - 1.0);
     tint = uRamp[0];
     for (int k = 1; k < 8; k++) tint = mix(tint, uRamp[k], clamp(t - float(k - 1), 0.0, 1.0));
   }

@@ -17,7 +17,7 @@ import { updateRing, updateBars, updateCost, billingOf, usdText } from './render
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
-import { glyph, markGlyph, POUR, modePour, modeRecipe, rainbowAt, rgb } from './render/unimat.js';
+import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
 import { consent } from '../consent.js';
@@ -1177,14 +1177,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const comp = companion();
     keyed(bar.tell, s && comp && s.usage.turns && !told.has(s.sid) && !s.noteBack ? `${s.sid}|${comp.name}` : null, () => {
-      const tell = h('button.cv-iconbtn.cv-tell', { type: 'button', title: `Tell ${comp.name} about this session` }, h('span.or-dot'));
+      const tell = h('button.cv-iconbtn.cv-glyphbtn.cv-tell', { type: 'button', title: `Tell ${comp.name} about this session` }, tellGlyph(h('span.or-dot')));
       tell.addEventListener('click', () => { s.noteBack = { text: draftBack(s) }; renderDock(); renderMeters(currentSession()); });
       return tell;
     });
     arrange(bar.right, [s ? bar.ring : null, s || lim ? bar.bars : null, s ? bar.cost : null, bar.tell.el, ...bar.tools]);
     if (bar.bars && !bar.bars.hasAttribute('tabindex')) { bar.bars.tabIndex = 0; bar.bars.setAttribute('role', 'button'); }
-    if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; }
-    if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; }
+    if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; tintSwitch(bar.burn, on && EMBER); }
+    if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; tintSwitch(bar.keep, on && GREEN); }
     expanded();
     if (panel.open) renderPanel();
   }
@@ -1300,19 +1300,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // KEEP GOING (0.3.11): the switch. On, the engine on this computer speaks
     // for the person to this conversation — when the plan's limit lifts, when
     // nothing has been asked for a while, after a restart — see toggleKeep.
-    const keep = h('button.cv-iconbtn.cv-keep', { type: 'button', title: KEEP_TITLE.off, 'aria-pressed': 'false' }, icon('loop'));
+    const keep = h('button.cv-iconbtn.cv-glyphbtn.cv-keep', { type: 'button', title: KEEP_TITLE.off, 'aria-pressed': 'false' }, glyph('loop'));
     keep.addEventListener('click', () => toggleKeep());
     // BURN (0.3.16): the switch for ~/orion/bin/burn, at the top of kode; only this button sets it
-    const burnBtn = h('button.cv-iconbtn.cv-burn', { type: 'button', title: 'Burn: off', 'aria-pressed': 'false', hidden: true }, icon('flame'));
+    const burnBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-burn', { type: 'button', title: 'Burn: off', 'aria-pressed': 'false', hidden: true }, glyph('flame'));
     burnBtn.addEventListener('click', () => toggleBurn());
-    const keys = h('button.cv-iconbtn', { type: 'button', title: 'Coding tools and keys' }, icon('key'));
+    const keys = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Coding tools and keys' }, glyph('key'));
     keys.addEventListener('click', () => toggleDrawer('providers'));
-    const plug = h('button.cv-iconbtn', { type: 'button', title: 'Connectors' }, icon('plug'));
+    const plug = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Connectors' }, glyph('plug'));
     plug.addEventListener('click', () => toggleDrawer('connectors'));
     // THE AGENT PANEL (0.3.18): every live agent on this computer and what it is working on
-    const agentsBtn = h('button.cv-iconbtn.cv-agentsbtn', { type: 'button', title: 'Agents: every live session and agent on this computer' }, icon('agents'));
+    const agentsBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-agentsbtn', { type: 'button', title: 'Agents: every live session and agent on this computer' }, glyph('agents'));
     agentsBtn.addEventListener('click', () => toggleDrawer('agents'));
-    const act = h('button.cv-iconbtn', { type: 'button', title: 'What y3kode did on this computer' }, icon('activity'));
+    const act = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'What y3kode did on this computer' }, glyph('activity'));
     act.addEventListener('click', () => toggleDrawer('activity'));
     right.append(burnBtn, keep, agentsBtn, plug, act, keys);
     return right;
@@ -2351,10 +2351,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!el || !pour || !globalThis.document?.body?.classList.contains('merc-sdf')) return;
     for (const g of el.querySelectorAll('[data-pour]:not(.mercury)')) {
       if (poured.has(g) || !g.isConnected) continue;
-      const kind = g.dataset.pour;
-      const cfg = kind === 'mode' ? modeRecipe(g.dataset.mode) : POUR[kind] ? { ...POUR[kind], svgEl: g.querySelector('svg') } : null;
-      if (!cfg || (!cfg.shape && !cfg.svgEl)) continue;
-      if (g.dataset.tint) cfg.tint = g.dataset.tint.split(',').map(Number);   // a colour of its own now (the personality's bead)
+      const cfg = recipeFor(g);   // render/unimat.js: its recipe, its colour, its drawing
+      if (!cfg) continue;
       g.classList.add('mercury');
       let hd = null;
       try { hd = pour(g, { ...cfg, visibleWhen: () => !!root }); } catch { hd = null; }
@@ -2362,6 +2360,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       poured.set(g, hd);
       g.closest('button, label')?.classList.add('lit');
     }
+  }
+  // a switch that is on wears its colour on its glyph (burn's ember, keep going's green); off, the material untinted
+  function tintSwitch(btn, colour) {
+    const g = btn?.firstElementChild;   // its glyph's host
+    if (!g?.dataset?.pour) return;
+    const want = colour ? colour.join(',') : '';
+    if ((g.dataset.tint || '') === want) return;
+    if (want) g.dataset.tint = want; else delete g.dataset.tint;
+    poured.get(g)?.setTint?.(colour || [1, 1, 1]);
   }
   function letGoPours() { for (const hd of poured.values()) { try { hd.destroy(); } catch { /* gone */ } } poured.clear(); }
   // Chromium 123+ grows a textarea with its text in CSS (field-sizing), with no
