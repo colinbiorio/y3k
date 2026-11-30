@@ -34,6 +34,10 @@ export const POUR = {
   send: { size: 29, thicken: 1.3, trans: 0.6, seed: 64.9 },
   stop: { size: 27, trans: 0.6, tint: RED, seed: 66.3 },
   mark: { size: 24, thicken: 1.1, trans: 0.6, seed: 67.7 },
+  // the personality: a track poured in the rainbow (the material's ramp, mercury-buttons.js uRamp), the size of its host,
+  // held still as the house's borders are; and a bead that wears the colour where it sits (its host's data-tint)
+  rainbow: { shape: 'line', track: true, interactive: false, framePx: 6, still: true, viscosity: 1.7, seed: 79.3 },
+  bead: { shape: 'disc', size: 22, interactive: false, viscosity: 1.6, seed: 81.1 },
 };
 
 // A glyph's host: the drawing, ready to pour.
@@ -98,4 +102,5 @@ export function rainbowAt(t) {
 }
 // the same colours as CSS, for the track and bead drawn where nothing pours
 export const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(', ')})`;
+POUR.rainbow.ramp = RAINBOW;
 export const RAINBOW_CSS = `linear-gradient(90deg, ${RAINBOW.map((c, i) => `${rgb(c)} ${Math.round((i / (RAINBOW.length - 1)) * 100)}%`).join(', ')})`;

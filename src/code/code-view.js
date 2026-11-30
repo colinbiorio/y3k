@@ -17,7 +17,7 @@ import { updateRing, updateBars, updateCost, billingOf, usdText } from './render
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
-import { glyph, markGlyph, POUR, modePour, modeRecipe } from './render/unimat.js';
+import { glyph, markGlyph, POUR, modePour, modeRecipe, rainbowAt, rgb } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
 import { consent } from '../consent.js';
@@ -1895,11 +1895,26 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   // PERSONALITY: how much of the presence is in what the coder says (voice.js).
   // Five ranks, remembered on this device; it applies to the next message.
+  // ALONG THE RAINBOW, IN UNIMAT (Colin, 29 Nov 2026: "same for the purple personality slider -- except for that one,
+  // let's make it a gradient instead, so purple can stay on the orion end, and off can be red -- follow the rainbow,
+  // adding more stops if you wish"): the range keeps every bit of its behaviour (a drag, the arrows, its name), unseen
+  // over a track poured in the rainbow (render/unimat.js RAINBOW) and a bead that wears the colour of where it sits.
+  // Where nothing pours, the same rainbow is drawn and the bead in its colour.
   function personaSlider() {
     const name = h('span.cv-persona-name', RANK_NAMES[getRank()]);
     const input = h('input.cv-persona-range', { type: 'range', min: '1', max: '5', step: '1', value: String(getRank()), 'aria-label': 'Personality' });
-    const wrap = h('label.cv-persona', { title: RANK_LINES[getRank()] }, h('span.cv-persona-label', 'Personality'), input, name);
-    input.addEventListener('input', () => { const r = setRank(input.value); name.textContent = RANK_NAMES[r]; wrap.title = RANK_LINES[r]; });
+    const bead = h('span.cv-persona-bead', { 'aria-hidden': 'true', dataset: { pour: 'bead' } });
+    const rail = h('span.cv-persona-rail', h('span.cv-persona-track', { 'aria-hidden': 'true', dataset: { pour: 'rainbow' } }), input, bead);
+    const wrap = h('label.cv-persona', { title: RANK_LINES[getRank()] }, h('span.cv-persona-label', 'Personality'), rail, name);
+    const place = () => {
+      const t = (Number(input.value) - 1) / 4, c = rainbowAt(t);
+      rail.style.setProperty?.('--persona-t', String(t));
+      rail.style.setProperty?.('--persona-c', rgb(c));
+      bead.dataset.tint = c.join(',');
+      poured.get(bead)?.setTint?.(c);
+    };
+    input.addEventListener('input', () => { const r = setRank(input.value); name.textContent = RANK_NAMES[r]; wrap.title = RANK_LINES[r]; place(); });
+    place();
     return wrap;
   }
 
@@ -2339,6 +2354,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       const kind = g.dataset.pour;
       const cfg = kind === 'mode' ? modeRecipe(g.dataset.mode) : POUR[kind] ? { ...POUR[kind], svgEl: g.querySelector('svg') } : null;
       if (!cfg || (!cfg.shape && !cfg.svgEl)) continue;
+      if (g.dataset.tint) cfg.tint = g.dataset.tint.split(',').map(Number);   // a colour of its own now (the personality's bead)
       g.classList.add('mercury');
       let hd = null;
       try { hd = pour(g, { ...cfg, visibleWhen: () => !!root }); } catch { hd = null; }
