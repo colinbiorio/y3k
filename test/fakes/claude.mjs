@@ -279,7 +279,9 @@ rl.on('line', (line) => {
   } else if (m.type === 'control_request') {
     const r = m.request || {};
     switch (r.subtype) {
-      case 'initialize': return ok(m.request_id, { models: [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'] }], account: { subscriptionType: 'max' } });
+      // (FAKE_CLAUDE_MODELS: the list a real Claude Code offers, as JSON in its own shape, for a picker to be seen with)
+      case 'initialize': return ok(m.request_id, { models: process.env.FAKE_CLAUDE_MODELS ? JSON.parse(process.env.FAKE_CLAUDE_MODELS)
+        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'] }], account: { subscriptionType: 'max' } });
       case 'get_context_usage': return ok(m.request_id, CTX);
       // The recording was made where plan limits were not offered
       // (rate_limits_available: false); a Max plan's answer carries them —

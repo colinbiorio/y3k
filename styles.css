@@ -4781,6 +4781,12 @@ body.in-code .home-panel-head { display: none; }
 .gs-desc { font-size: 0.76rem; color: #8b93a1; line-height: 1.35; }
 .gs-other { color: #b9bec8; margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.07); border-radius: 0 0 9px 9px; padding-top: 9px; }
 .gs-none { padding: 10px; color: #8b93a1; }
+/* A SHORT LIST FIRST (glass-select.js brief): its last row opens the whole list, which goes under its groups' names */
+.gs-more { flex-direction: row; align-items: center; justify-content: space-between; color: #b9bec8; margin-top: 4px; padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07); border-radius: 0 0 9px 9px; }
+.gs-more::after { content: '›'; color: #8b93a1; font-size: 1.1em; line-height: 1; }
+.gs-group + .gs-group { margin-top: 4px; padding-top: 2px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.gs-ghead { padding: 8px 10px 3px; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8b93a1; }
 /* in y3kode's toolbar the chip is the frame: the button inside it is bare */
 .code-root .cv-sel .gs-btn { height: 26px; padding: 0 4px 0 2px; background: none; border: 0; box-shadow: none; font-size: 0.8rem; max-width: 24ch; }
 .code-root .cv-sel .gs-btn:hover:not(:disabled) { background: none; color: #fff; }

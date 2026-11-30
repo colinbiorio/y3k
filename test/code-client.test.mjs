@@ -843,7 +843,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       const ids = () => [...$('div.cv-controls select').querySelectorAll('option')].map((o) => o.value);
       await tasks(() => { tick(); return ids().includes('claude-fable-5-2'); });
       const got = ids();
-      assert.deepEqual(got.slice(0, 2), ['default', 'opus'], "what Claude Code named comes first, as it named it");
+      // by family since 29 Nov 2026 (the first click is each family's newest), each newest first: what Claude Code
+      // named keeps its own name in its place, and a "default" that says nothing of what it is goes under "Other"
+      const groups = [...$('div.cv-controls select').querySelectorAll('optgroup')].map((g) => [g.getAttribute('label'), g.querySelectorAll('option').map((o) => o.value)]);
+      assert.deepEqual(groups.map((g) => g[0]), ['Fable', 'Opus', 'Sonnet', 'Haiku', 'Other']);
+      assert.equal(groups[1][1][0], 'opus', "the Opus Claude Code named heads its family, by the name it gave");
+      assert.deepEqual(groups[4][1], ['default']);
+      assert.equal(groups[0][1][0], 'claude-fable-5-2', 'the newest Fable the site knows heads its family');
       assert.ok(got.includes('claude-fable-5-2'), 'a model the site knows and this Claude Code does not is offered');
       assert.equal(got.filter((x) => /opus-5-5/.test(x)).length, 0, 'the one Claude Code names "opus" is not offered again under its long id');
       assert.ok(got.includes('claude-fable-5-1'), 'the floor is there too');
@@ -1115,6 +1121,82 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   const matchOne = proto.matches;
   proto.matches = function (sel) { return sel.split(',').some((one) => matchOne.call(this, one)); };
 
+  // THE PICKER (Colin, 29 Nov 2026: "the first click on the model dropdown should only list the top model tiers -- a
+  // second click or 'more models' option lists a longer, scrollable list of all offered models from your provider")
+  await ok('the picker: the first click is each family\'s newest and the model on now; "More models" is every model by family; a pick sets it by the tool\'s own name; Codex by its own families', async () => {
+    const asked = bridge();
+    // (a pick fires the select's own 'change', as a browser's does; the stand-in has no dispatchEvent of its own)
+    proto.dispatchEvent = function (e) { this.dispatch(e.type); return true; };
+    const cv = await viewWith('picker', { link: { companion: () => ({ name: 'Orion' }), talk: () => {} } });
+    // (opened first: the engine's hello ends any session the page held before it that it does not list)
+    cv.open();
+    await settle(10);
+    // what Claude Code offered (its shape of 12 Nov), with an older Opus the session is on
+    cv._feed({ type: 'provider.status', provider: 'claude', models: [
+      { id: 'default', label: 'Default (recommended)', description: 'Fable 5.1', resolved: 'claude-fable-5-1' },
+      { id: 'opus', label: 'Opus 5.5', description: 'For complex work and everyday tasks', resolved: 'claude-opus-5-5' },
+      { id: 'claude-fable-5-2', label: 'Fable 5.2', description: 'For your toughest challenges', resolved: 'claude-fable-5-2' },
+      { id: 'sonnet', label: 'Sonnet 5.5', description: 'Most efficient for simpler tasks', resolved: 'claude-sonnet-5-5' },
+      { id: 'haiku', label: 'Haiku 5.5', description: 'Fastest for quick answers', resolved: 'claude-haiku-5-5' },
+      { id: 'claude-opus-4-8', label: 'Opus 4.8', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-8' },
+    ] });
+    cv._feed({ sid: 'pk1', type: 'session.started', provider: 'claude', cwd: '/tmp/pk1', mode: 'ask', model: 'claude-opus-4-8' });
+    // the site's models (here the floor) are asked for when the menu is first drawn, and join it when they come
+    for (let k = 0; k < 40 && (room().querySelector('div.cv-controls select')?.querySelectorAll('option').length || 0) <= 6; k++) { tick(); await settle(5); }
+    tick();
+    const btn = () => room().querySelectorAll('.gs-btn').find((b) => /^Model, /.test(b.getAttribute('aria-label') || ''));
+    const rows = () => document.querySelectorAll('div.gs-pop div.gs-opt').map((r) => r.querySelector('span.gs-label')?.textContent || r.textContent);
+    const row = (t) => document.querySelectorAll('div.gs-pop div.gs-opt').find((r) => (r.querySelector('span.gs-label')?.textContent || r.textContent) === t);
+    assert.equal(btn().getAttribute('aria-label'), 'Model, Opus 4.8', 'the toolbar does not say the model the session is on');
+    btn().click();
+    assert.deepEqual(rows(), ['Fable 5.2', 'Opus 5.5', 'Opus 4.8', 'Sonnet 5.5', 'Haiku 5.5', 'More models'], 'the first click is not the four newest and the one on now');
+    assert.deepEqual(document.querySelectorAll('div.gs-pop div.gs-opt.on').map((r) => r.querySelector('span.gs-label').textContent), ['Opus 4.8'], 'the one on now is not the one marked');
+    assert.match(row('Fable 5.2').textContent, /For your toughest challenges/, 'each row carries its line');
+    // "More models": every model the tool offers and the site knows, by family, newest first
+    row('More models').click();
+    const groups = document.querySelectorAll('div.gs-pop div.gs-group');
+    assert.deepEqual(groups.map((g) => [g.getAttribute('role'), g.getAttribute('aria-label')]), [['group', 'Fable'], ['group', 'Opus'], ['group', 'Sonnet'], ['group', 'Haiku']]);
+    const inGroup = (name) => groups.find((g) => g.getAttribute('aria-label') === name).querySelectorAll('span.gs-label').map((l) => l.textContent);
+    assert.deepEqual(inGroup('Opus').slice(0, 3), ['Opus 5.5', 'Opus 5', 'Opus 4.8'], 'an older version, newest first');
+    assert.deepEqual(inGroup('Fable').slice(0, 2), ['Fable 5.2', 'Fable 5.1']);
+    assert.ok(rows().includes('Opus 4.6') && rows().includes('Sonnet 4.6'), 'not every model the site knows');
+    assert.equal(rows().at(-1), 'Another model…');
+    // a pick from the whole list: set by the name the tool gave it, and the menu says it at once
+    row('Fable 5.1').click();
+    await settle(); tick();
+    assert.deepEqual(asked('session.setModel').map((o) => o.model), ['default'], 'Fable 5.1 is the model this Claude Code\'s "default" stands for, and the name it offered for it');
+    const sel = room().querySelector('div.cv-controls select');
+    assert.equal(sel.querySelectorAll('option').filter((o) => o.selected).map((o) => o.textContent).join(), 'Fable 5.1', 'the menu does not mark the one picked');
+    // picked again from a fresh open: already on it, nothing is sent
+    btn().click();
+    assert.deepEqual(rows(), ['Fable 5.2', 'Fable 5.1', 'Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5', 'More models'], 'the short list does not follow the one on now');
+    row('Fable 5.1').click();
+    await settle(); tick();
+    assert.equal(asked('session.setModel').length, 1, 'the model it is on was set again');
+    // the second picked by the short list's own row: the family's newest, by the name the tool gave it
+    btn().click();
+    row('Opus 5.5').click();
+    await settle(); tick();
+    assert.deepEqual(asked('session.setModel').map((o) => o.model), ['default', 'opus']);
+    // Codex: its own families from its own list, the newest of each first; nothing chosen yet says so first
+    cv._feed({ type: 'provider.status', provider: 'codex', models: [{ id: 'gpt-5.4-codex', label: 'GPT-5.4-Codex' }, { id: 'gpt-5.5-codex', label: 'GPT-5.5-Codex' },
+      { id: 'gpt-5.5', label: 'GPT-5.5' }, { id: 'o4-mini', label: 'o4-mini' }, { id: 'codex-mini-latest', label: 'codex-mini-latest' }] });
+    cv._feed({ sid: 'pk2', type: 'session.started', provider: 'codex', cwd: '/tmp/pk2', mode: 'ask' });
+    $('textarea.cv-input').focus();   // (the toolbar keeps a slot that holds the focus: the last pick left it on the picker)
+    cv._show('pk2');
+    await settle(); tick();
+    btn().click();
+    assert.deepEqual(rows(), ['default', 'GPT-5.5-Codex', 'GPT-5.5', 'o4-mini', 'More models']);
+    row('More models').click();
+    assert.deepEqual(document.querySelectorAll('div.gs-pop div.gs-group').map((g) => g.getAttribute('aria-label')), ['GPT Codex', 'GPT', 'o mini', 'Other']);
+    row('GPT-5.4-Codex').click();
+    await settle(); tick();
+    assert.deepEqual(asked('session.setModel').at(-1), { cmd: 'session.setModel', sid: 'pk2', model: 'gpt-5.4-codex' });
+    cv.close();
+    delete window.y3kCode;
+    delete proto.dispatchEvent;
+  });
+
   await ok('the view: Escape is for what it was pressed in; only the coder\'s own composer and the room stop it or answer its card', async () => {
     const asked = bridge();
     const cv = await viewWith('keys', { link: { companion: () => ({ name: 'Orion' }), talk: () => {} } });
@@ -1130,11 +1212,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     press(ta, 'Escape', { keyCode: 229 });
     // the model dropdown, open: Escape closes it (its own handler) and stops nothing
     const pick = $('div.cv-controls .gs-btn');
+    // (a second click on the model's short list opens the whole one, 29 Nov 2026: clicked until it closes)
+    const shut = () => { for (let k = 0; k < 3 && $('div.cv-controls .gs.open'); k++) pick.click(); };
     pick.click();
     assert.ok($('div.cv-controls .gs.open'), 'the dropdown is open');
     press(pick, 'Escape');
     press(document.querySelector('div.gs-pop'), 'Escape');
-    pick.click();
+    shut();
     // a field outside the room (the Settings modal over it)
     const away = document.createElement('input');
     document.body.appendChild(away);
@@ -1149,7 +1233,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     tick();
     pick.click();
     press(pick, 'Escape');
-    pick.click();
+    shut();
     press(away, 'Enter');
     await settle();
     assert.equal(asked('permission.answer').length, 0, 'a dropdown or a field elsewhere answers nothing');
@@ -4569,6 +4653,79 @@ console.log('\ny3k\'s dropdown:');
     assert.equal(fps.btn.getAttribute('aria-label'), 'Frame rate, Model 0');
     d.wrap.remove(); s.wrap.remove(); r.remove();
   });
+
+  // A SHORT LIST FIRST (Colin, 29 Nov 2026: "the first click on the model dropdown should only list the top model
+  // tiers -- a second click or 'more models' option lists a longer, scrollable list of all offered models")
+  await ok('the dropdown, a short list first: the kept rows and the one chosen, then "More models"; that row or a second click opens the whole list under its groups; a third closes; all by keyboard too', () => {
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', 'Model');
+    const group = (label, list) => {
+      const g = document.createElement('optgroup');
+      g.setAttribute('label', label);
+      for (const [v, t, top] of list) { const o = document.createElement('option'); o.value = v; o.textContent = t; if (top) o.dataset.brief = '1'; g.appendChild(o); }
+      sel.appendChild(g);
+    };
+    group('Fable', [['f52', 'Fable 5.2', 1], ['f51', 'Fable 5.1']]);
+    group('Opus', [['o55', 'Opus 5.5', 1], ['o5', 'Opus 5'], ['o48', 'Opus 4.8']]);
+    group('Sonnet', [['s55', 'Sonnet 5.5', 1], ['s46', 'Sonnet 4.6']]);
+    group('Haiku', [['h55', 'Haiku 5.5', 1], ['h45', 'Haiku 4.5']]);
+    // the session is on an older one
+    sel.querySelectorAll('option').find((o) => o.value === 'o48').selected = true;
+    sel.value = 'o48';
+    const changes = [];
+    sel.dispatchEvent = (e) => { changes.push(sel.value); sel.dispatch(e.type); };
+    const wrap = glassSelect(sel, { brief: { more: 'More models', keep: (o) => o.dataset.brief === '1' }, other: { label: 'Another model…', placeholder: 'a model name', pick() {} } });
+    document.body.appendChild(wrap);
+    const btn = wrap.querySelector('button.gs-btn');
+    const names = () => optRows().map((r) => r.querySelector('span.gs-label')?.textContent || r.textContent);
+    assert.equal(btn.getAttribute('aria-label'), 'Model, Opus 4.8', 'the button names the one chosen, an older one too');
+    btn.click();
+    assert.deepEqual(names(), ['Fable 5.2', 'Opus 5.5', 'Opus 4.8', 'Sonnet 5.5', 'Haiku 5.5', 'More models']);
+    assert.ok(optRows()[2].classList.contains('on') && optRows()[2].getAttribute('aria-selected') === 'true', 'the one chosen is not marked');
+    assert.equal(lit(), 2, 'the lit row is not the one chosen');
+    assert.ok(!document.querySelector('div.gs-pop input.gs-filter') && !document.querySelector('div.gs-pop div.gs-group'), 'a short list has a filter or groups');
+    assert.equal(optRows().at(-1).getAttribute('role'), 'option');
+    // a second click: the whole list, under its groups' names, each a group a screen reader hears
+    btn.click();
+    assert.ok(pop(), 'a second click closed it');
+    const groups = document.querySelectorAll('div.gs-pop div.gs-group');
+    assert.deepEqual(groups.map((g) => [g.getAttribute('role'), g.getAttribute('aria-label')]), [['group', 'Fable'], ['group', 'Opus'], ['group', 'Sonnet'], ['group', 'Haiku']]);
+    assert.deepEqual(groups.map((g) => g.querySelectorAll('div.gs-opt').map((r) => r.textContent)), [['Fable 5.2', 'Fable 5.1'], ['Opus 5.5', 'Opus 5', 'Opus 4.8'], ['Sonnet 5.5', 'Sonnet 4.6'], ['Haiku 5.5', 'Haiku 4.5']]);
+    assert.ok(groups.every((g) => g.querySelector('div.gs-ghead')?.getAttribute('aria-hidden') === 'true'), 'a heading is read twice');
+    assert.equal(names().at(-1), 'Another model…');
+    assert.ok(document.querySelector('div.gs-pop input.gs-filter'), 'nine options and no filter');
+    assert.equal(names()[lit()], 'Opus 4.8', 'the whole list does not light the one chosen');
+    // the filter narrows it, and a group with nothing left goes
+    const f = document.activeElement;
+    f.value = 'sonnet';
+    f.dispatch('input');
+    assert.deepEqual(document.querySelectorAll('div.gs-pop div.gs-group').map((g) => g.getAttribute('aria-label')), ['Sonnet']);
+    // a third click closes
+    btn.click();
+    assert.ok(!pop(), 'a third click did not close it');
+    // by keyboard: ArrowDown opens the short list, the arrows reach "More models", Enter opens the whole list, Enter picks
+    btn.focus();
+    press('ArrowDown');
+    assert.ok(pop() && !document.querySelector('div.gs-pop div.gs-group'));
+    for (let k = 0; k < 6; k++) press('ArrowDown');
+    assert.equal(names()[lit()], 'More models');
+    assert.equal(btn.getAttribute('aria-activedescendant'), optRows()[lit()].getAttribute('id'), 'the row is not heard');
+    press('Enter');
+    assert.ok(document.querySelector('div.gs-pop div.gs-group'), 'Enter on "More models" did not open the whole list');
+    assert.equal(document.activeElement.className, 'gs-filter', 'the whole list\'s filter does not have the keys');
+    press('ArrowUp');   // from Opus 4.8 to Opus 5
+    press('Enter');
+    assert.deepEqual(changes, ['o5']);
+    assert.ok(!pop() && document.activeElement === btn, 'the list does not close back to its button');
+    // Escape closes either
+    btn.click(); press('Escape'); assert.ok(!pop());
+    btn.click(); btn.click(); press('Escape'); assert.ok(!pop() && document.activeElement === btn);
+    // a dropdown without a short list: a second click closes, as it always did
+    const plain = dropdown(5);
+    plain.btn.click(); plain.btn.click();
+    assert.ok(!pop(), 'a dropdown without a short list opened anything on a second click');
+    wrap.remove(); plain.wrap.remove();
+  });
   delete globalThis.HTMLSelectElement;
   globalThis.window = realWindow;
 }
@@ -5008,7 +5165,7 @@ console.log('\ny3kode\'s front door:');
     const cv = read('src/code/code-view.js');
     // the matcher, cut out and run against what Claude Code's initialize
     // actually returned on this machine on 2026-10-06
-    const at = cv.indexOf('  function pickOption(opts, cur) {');
+    const at = cv.indexOf('  function pickOption(opts, cur, exactOnly) {');
     assert.ok(at > 0, 'pickOption is gone');
     const src = cv.slice(at, cv.indexOf('\n  }\n', at) + 4);
     const pickOption = new Function(src + '\nreturn pickOption;')();
@@ -5029,10 +5186,14 @@ console.log('\ny3kode\'s front door:');
     assert.equal(pickOption([...two].reverse(), 'claude-fable-5-1')?.label, 'Fable 5.1', 'the order of the list decides it');
     assert.equal(pickOption(two, 'claude-fable-5-1-20991231')?.label, 'Fable 5.1', 'a dated id is matched by the longest option it contains');
     assert.equal(pickOption(two, 'gpt-9'), null, 'a model the list does not have is not guessed');
+    // exact only (the picker places the rest by version): no containment
+    assert.equal(pickOption(two, 'claude-fable-5-1-20991231', true), null, 'exactOnly guesses');
+    assert.equal(pickOption(opts, 'claude-opus-5-5', true)?.label, 'Default (recommended)', 'exactOnly misses a resolved id');
     // only one option is ever selected
-    assert.ok(/if \(o === chosen\) op\.selected = true;/.test(cv), 'the menu marks more than one option');
+    assert.ok(/if \(on\) op\.selected = true;/.test(cv) && /f\.stops\.forEach\(\(x, i\) => g\.appendChild\(option\(x\.id, x\.label, x\.description, at\.stop === x, i === 0\)\)\);/.test(cv), 'the menu marks more than one option');
     // mid-session, a change is asked first, and Cancel puts the menu back
-    const set = cv.slice(cv.indexOf('    const setModel = async (model) => {'), cv.indexOf("    sel.dataset.was = sel.value;"));
+    const set = cv.slice(cv.indexOf('    const setModel = async (model) => {'), cv.indexOf("    sel.addEventListener('change', () => setModel(sel.value));"));
+    assert.ok(set.length > 100, 'setModel is gone');
     assert.match(set, /const spoken = s\.items\.some\(\(i\) => i\.kind === 'user'\);/, 'the warning is not tied to there being a conversation');
     assert.match(set, /if \(spoken\) \{[\s\S]*?await confirmDialog\(/, 'a change mid-session is not asked');
     assert.match(set, /if \(!go\) \{ back\(\); return; \}/, 'Cancel does not put the menu back');

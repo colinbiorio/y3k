@@ -481,6 +481,67 @@ installDom();
     cv.close();
   });
 
+  // A PICTURE'S ADDRESS, AS WORDS (Orion's call, 29 Nov 2026: "give it to the coder as words for now"): Firefox,
+  // and Safari for another site's picture, hand over only where it lives; the page cannot fetch it.
+  await ok('a picture\'s address dragged from another page goes into the composer as words; a drag begun on the page stays the browser\'s', async () => {
+    toasts.length = 0;
+    const cv = await viewWith('address');
+    cv.open();
+    await settle();
+    cv._feed({ sid: 'u1', type: 'session.started', provider: 'claude', cwd: '/tmp/u1', mode: 'ask' });
+    await settle();
+    // a drag carrying no files, only what a browser says of a link or a picture
+    const link = (type, target, data) => {
+      const e = { type, target, relatedTarget: null, defaultPrevented: false, preventDefault() { e.defaultPrevented = true; },
+        dataTransfer: { types: Object.keys(data), files: [], dropEffect: 'move', getData: (t) => data[t] || '' } };
+      for (const fn of (won[type] || []).slice()) fn(e);
+      return e;
+    };
+    const pic = { 'text/uri-list': 'https://example.com/page', 'text/html': '<a href="https://example.com/page"><img alt="" src="https://cdn.example.com/cat.png?w=640"></a>' };
+    const over = link('dragover', $('div.cv-list'), pic);
+    assert.ok(over.defaultPrevented, 'not prevented: the browser would follow the link away from the page');
+    assert.equal(over.dataTransfer.dropEffect, 'copy');
+    assert.ok(roomEl().classList.contains('cv-dropping'), 'the composer is not lit');
+    const ta = $('textarea.cv-input');
+    ta.value = 'look at';
+    ta.dispatch('input');
+    link('drop', $('div.cv-list'), pic);
+    await settle();
+    assert.equal(ta.value, 'look at a picture from https://cdn.example.com/cat.png?w=640', 'the picture it carried, not the page it linked to');
+    assert.equal(document.activeElement, ta);
+    // an address alone that is a picture's; then a link that is no picture: its address alone
+    ta.value = ''; ta.dispatch('input');
+    link('drop', $('div.cv-list'), { 'text/uri-list': '# from a page\r\nhttps://example.com/a/b.webp' });
+    await settle();
+    assert.equal(ta.value, 'a picture from https://example.com/a/b.webp');
+    link('drop', $('div.cv-list'), { 'text/uri-list': 'https://example.com/docs' });
+    await settle();
+    assert.equal(ta.value, 'a picture from https://example.com/a/b.webp https://example.com/docs');
+    // nothing that is not a web address is taken
+    for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AAAA', 'file:///etc/passwd', 'https://exa mple.com/x.png']) {
+      link('drop', $('div.cv-list'), { 'text/uri-list': bad });
+      await settle();
+    }
+    assert.equal(ta.value, 'a picture from https://example.com/a/b.webp https://example.com/docs', 'an address that is not one went in');
+    // a drag that began on this page (words or a link moved within it): the browser's own, as before
+    for (const fn of won.dragstart || []) fn({ type: 'dragstart' });
+    const inner = link('dragover', $('div.cv-list'), pic);
+    assert.ok(!inner.defaultPrevented, 'kode took a drag that began on the page');
+    for (const fn of won.dragend || []) fn({ type: 'dragend' });
+    assert.ok(link('dragover', $('div.cv-list'), pic).defaultPrevented, 'once that drag ended, one from outside is not taken');
+    assert.deepEqual(toasts, []);
+    cv.close();
+    // with no conversation yet it waits in the box for the first message, and says so
+    toasts.length = 0;
+    const cv2 = await viewWith('address-wait');
+    cv2.open();
+    await settle();
+    link('drop', roomEl(), pic);
+    await settle();
+    assert.deepEqual(toasts, ['the picture\'s address will go with your first message to the coder']);
+    cv2.close();
+  });
+
   await ok('closed, kode hears no drag at all: its listeners go with the room', async () => {
     const cv = await viewWith('closed');
     cv.open();
@@ -490,6 +551,8 @@ installDom();
     assert.equal((won.drop || []).length, n - 1, 'the drop listener outlives the room');
     assert.equal((won.dragover || []).length, (won.drop || []).length);
     assert.equal((won.dragleave || []).length, (won.drop || []).length);
+    assert.equal((won.dragstart || []).length, 0, 'the dragstart listener outlives the room');
+    assert.equal((won.dragend || []).length, 0, 'the dragend listener outlives the room');
   });
   delete globalThis.window; delete globalThis.FileReader;
 }
@@ -515,11 +578,14 @@ await ok('main.js asks the same function, and in kode steps aside before it ligh
 await ok('code-view.js: kode\'s listeners live with the room, take what dropTarget says is kode\'s, into the composer', () => {
   const open = view.slice(view.indexOf('  function open() {'), view.indexOf('  function close() {'));
   const close = view.slice(view.indexOf('  function close() {'), view.indexOf('  // Leaving fades the room out'));
-  for (const [t, fn] of [['dragover', 'onDragOver'], ['dragleave', 'onDragLeave'], ['drop', 'onDrop']]) {
+  for (const [t, fn] of [['dragover', 'onDragOver'], ['dragleave', 'onDragLeave'], ['drop', 'onDrop'], ['dragstart', 'onDragStart'], ['dragend', 'onDragEnd']]) {
     assert.ok(open.includes(`window.addEventListener('${t}', ${fn});`), `open() does not listen for ${t}`);
     assert.ok(close.includes(`window.removeEventListener('${t}', ${fn});`), `close() leaves ${t} listened for`);
   }
-  assert.match(view, /const dropHere = \(e\) => hasFiles\(e\) && dropTarget\(e, dropState\(document\)\) === 'kode';/, 'kode asks something other than main.js');
+  assert.match(view, /const dropHere = \(e\) => \(hasFiles\(e\) \|\| hasAddress\(e\)\) && dropTarget\(e, dropState\(document\)\) === 'kode';/, 'kode asks something other than main.js');
+  assert.match(view, /const hasAddress = \(e\) => !innerDrag && !hasFiles\(e\) && Array\.from\(e\?\.dataTransfer\?\.types \|\| \[\]\)\.includes\('text\/uri-list'\);/, 'a drag begun on the page, or one with files, is taken as an address');
+  const addr = view.slice(view.indexOf('  function addressOf(dt) {'), view.indexOf('  function takeAddress(dt) {'));
+  assert.ok(!/\bfetch\(|cmd\(|link\./.test(addr + view.slice(view.indexOf('  function takeAddress(dt) {'), view.indexOf('  function takeDropped('))), 'an address is fetched or sent somewhere, not put in the box');
   // a picture is taken wherever a line would go: the drop's test and the composer's are one
   const way = view.slice(view.indexOf('  function dropWay() {'), view.indexOf('  const dragLight ='));
   assert.match(way, /return s\.state !== 'ended' \|\| lineGoesOn\(s\) \? 'take' : 'shut';/, 'an ended conversation a line continues refuses a picture again');

@@ -263,7 +263,24 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-11-29** (later, latest) — **kode takes a dropped picture wherever a typed line would go, as many as you like,
+- **2026-11-29** (evening, latest) — **kode's model picker: the newest of each family first, every model a click
+  away** (`src/models.js`, `src/glass-select.js`, `src/code/code-view.js`, `styles.css`; `scripts/kode-picker-smoke.mjs`,
+  new; `test/models.test.mjs`, 16 checks; `test/code-client.test.mjs`, 149). Colin: "when any model is selected, the
+  first click on the model dropdown should only list the top model tiers -- a second click or 'more models' option
+  lists a longer, scrollable list of all offered models from your provider -- so for claude, the most recent fable,
+  opus, sonnet, and haiku model should be the first click". **The first click** shows today Fable 5.2, Opus 5.5,
+  Sonnet 5.5 and Haiku 5.5, and the model the conversation is on, marked, wherever it stands. **"More models"**, or a
+  second click, shows every model, under Fable, Opus, Sonnet and Haiku, newest first, scrollable, with the filter and
+  "Another model…". The keyboard does it all. Nothing is hard-coded: the families are read from what Claude Code
+  offered and every Claude model the site's catalogue knows, by the parked picker's family logic of 13 Nov (its version
+  slider is not here). Codex, Gemini and OpenCode get families of their own from their models' names ("GPT Codex",
+  "Gemini Pro"). y3k's dropdown learned the short list in general (`brief`), with groups a screen reader hears, and is
+  placed by the width it is drawn at, so at a phone's size it stays whole on the screen. Seen in Chromium at a laptop's
+  size and a phone's (kode is not offered on a touch-only phone; at a phone's size the toolbar scrolls sideways to the
+  picker). Also, on Orion's call: **a picture's address dragged from another page** (Firefox, and Safari from another
+  site, hand over only that) goes into the composer as words, "a picture from <address>", for the coder to fetch; the
+  page cannot fetch it. [`CODE.md`](CODE.md) "the model picker".
+- **2026-11-29** (later) — **kode takes a dropped picture wherever a typed line would go, as many as you like,
   and names the model chosen** (`src/kode-drop.js`, `src/code/code-view.js`, `src/main.js`;
   `scripts/kode-drop-smoke.mjs`, new; `test/kode-drop.test.mjs`, 22 checks; `test/code-client.test.mjs`). Colin:
   "diagnose and fix why my images aren't able to be dragged into the screen, and i noticed once that you could only

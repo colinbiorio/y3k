@@ -315,17 +315,26 @@ try {
   await page.keyboard.press('Escape');
   check('Escape closes the panel, and stops nothing', !(await page.$('.cx-panel')) && !(await page.$('.it.sys.st-stopped')));
 
-  // THE MODEL DROPDOWN, in y3k glass: every model with its line, and any other by name
+  // THE MODEL DROPDOWN, in y3k glass: the newest of each family first (Colin, 29 Nov 2026: "the first click on the
+  // model dropdown should only list the top model tiers -- a second click or 'more models' option lists a longer,
+  // scrollable list"), then every model with its line, and any other by name
   await page.click('.cv-controls .cv-sel .gs-btn');
   await page.waitForSelector('.gs-pop .gs-opt', { timeout: 10000 });
-  const dd = await page.evaluate(() => ({
+  const listed = () => page.evaluate(() => ({
     opts: [...document.querySelectorAll('.gs-pop .gs-opt:not(.gs-other) .gs-label')].map((e) => e.textContent),
     descs: document.querySelectorAll('.gs-pop .gs-desc').length,
+    more: !!document.querySelector('.gs-pop .gs-more'),
+    groups: [...document.querySelectorAll('.gs-pop .gs-group')].map((g) => g.getAttribute('aria-label')),
     other: !!document.querySelector('.gs-pop .gs-other'),
     native: getComputedStyle(document.querySelector('.cv-controls select')).display,
   }));
-  check('the model list is y3k glass: every model, a line under each, and "Another model…"', dd.opts.length >= 1 && dd.descs >= 1 && dd.other && dd.native === 'none', JSON.stringify(dd));
+  let dd = await listed();
+  check('the model list is y3k glass: first the newest of each family, a line under each, and "More models"', dd.opts.includes('Fable 5.2') && dd.opts.includes('Opus 5.5') && dd.descs >= 1 && dd.more && !dd.other && dd.native === 'none', JSON.stringify(dd));
   await shot('4c-model-dropdown');
+  await page.click('.cv-controls .cv-sel .gs-btn');   // a second click
+  dd = await listed();
+  check('…a second click: every model by family, and "Another model…"', dd.groups.includes('Opus') && dd.opts.length > 6 && dd.other && !dd.more, JSON.stringify(dd));
+  await shot('4d-model-dropdown-whole');
   await page.keyboard.press('Escape');
   check('Escape closes the list', !(await page.$('.gs-pop')));
 

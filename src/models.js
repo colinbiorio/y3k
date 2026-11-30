@@ -110,13 +110,153 @@ export function claudeMenu(all) {
   return rows.map(({ id, label }) => ({ id, label }));
 }
 
-// THE MODELS CLAUDE CODE DID NOT NAME. Claude Code's own list is baked into
-// the version installed (2.1.312 knows no "claude-fable-5-2"), so a menu that
-// shows only what it offered goes stale the week a model ships. `every` (the
-// site's claudeMenu) less what `offered` already has — by id with the context
-// suffix taken off, and by the id an option says it resolves to ("opus" →
-// "claude-opus-5-5"). Checked 12 Nov 2026: Claude Code passes a name it does
-// not know on to the API all the same (it logs unrecognized_model and answers).
+// A CLAUDE MODEL'S FAMILY AND VERSION, read from its id: "claude-fable-5-2" is
+// fable 5.2, "claude-opus-5" is opus 5.0, "claude-haiku-4-5-20251001" is haiku
+// 4.5; the context suffix ("[1m]") is set aside. null for anything else: an
+// alias ("opus"), a gateway's own name, a family this site does not know.
+// (From the parked picker of 13 Nov, claude/families-and-slider 9fb0110.)
+export function claudeVersion(id) {
+  const core = String(id || '').replace(/\[[^\]]*\]$/, '').toLowerCase();
+  const r = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(core);
+  if (!r || !FAMILIES.includes(r[1])) return null;
+  return { family: r[1], major: +r[2], minor: r[3] === undefined ? 0 : +r[3] };
+}
+
+// THE MENU BY FAMILY. Colin, 12 Nov 2026: "i kind of like how anthropic has a
+// minimal dropdown menu first just 'fable', 'opus' 'sonnet' and 'haiku'
+// defaulting to the latest model -- let's keep that"; and 29 Nov: "the first
+// click on the model dropdown should only list the top model tiers -- a second
+// click or 'more models' option lists a longer, scrollable list of all offered
+// models from your provider". Every option a tool offered is placed — by the
+// version in its own id; else, for a family's alias ("opus", "fable[1m]") or
+// the tool's "default", by the version of the model it says it resolves to. A
+// family's stops run NEWEST FIRST, one per version; a version offered both
+// plain and with the long context window ("claude-opus-4-6" and
+// "claude-opus-4-6[1m]") keeps both, the plain one first. An alias that does
+// not say its version is the family's "latest". "default" joins the stop of
+// the version it resolves to and never makes a second one. What fits no
+// family (a plan-mode alias, a default that does not say what it is, a
+// gateway's name) comes back in `rest`, in the order given: NOTHING A TOOL
+// OFFERED IS DROPPED.
+//   → { families: [{ family, label, stops: [{ id, ids, text, label, description, efforts, major, minor, wide }] }], rest }
+// A stop's `id` is the name to set; `ids` are all the options that mean it.
+export function claudeFamilies(options) {
+  const bareId = (x) => String(x || '').replace(/\[[^\]]*\]$/, '');
+  const isWide = (x) => /\[1m\]$/i.test(String(x || ''));
+  const placed = new Map(FAMILIES.map((f) => [f, []])), rest = [];
+  for (const o of options || []) {
+    const id = String(o?.id || '');
+    if (!id) continue;
+    const own = claudeVersion(id), said = o.resolved ? claudeVersion(o.resolved) : null;
+    const alias = FAMILIES.includes(bareId(id).toLowerCase()) ? bareId(id).toLowerCase() : null;
+    if (own) placed.get(own.family).push({ o, ver: own, wide: isWide(id), dflt: false });
+    else if (alias && (!said || said.family === alias)) placed.get(alias).push({ o, ver: said, wide: isWide(id), dflt: false });
+    else if (id === 'default' && said) placed.get(said.family).push({ o, ver: said, wide: false, dflt: true });
+    else rest.push(o);
+  }
+  const families = [];
+  for (const family of FAMILIES) {
+    const Name = family[0].toUpperCase() + family.slice(1);
+    const groups = new Map();   // "5.2" | "latest" → what was offered at that version
+    for (const e of placed.get(family)) {
+      const key = e.ver ? `${e.ver.major}.${e.ver.minor}` : 'latest';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+    const stops = [];
+    for (const [, es] of groups) {
+      const ver = es[0].ver;
+      const text = ver ? `${ver.major}${ver.minor ? '.' + ver.minor : ''}` : 'latest';
+      const plain = es.filter((e) => !e.dflt && !e.wide), wide = es.filter((e) => !e.dflt && e.wide), dflt = es.filter((e) => e.dflt);
+      const stop = (list, tag, isW) => ({
+        id: list[0].o.id, ids: list.map((e) => e.o.id), text: text + tag,
+        label: ver ? `${Name} ${text}${tag}` : `${Name}${tag} (latest)`,
+        description: list.map((e) => e.o.description).find(Boolean) || '', efforts: list.map((e) => e.o.efforts).find((x) => x?.length) || [],
+        major: ver ? ver.major : Infinity, minor: ver ? ver.minor : 0, wide: isW,
+      });
+      if (plain.length && wide.length) stops.push(stop([...plain, ...dflt], '', false), stop(wide, ' 1M', true));
+      else stops.push(stop([...plain, ...wide, ...dflt], '', !plain.length && wide.length > 0));
+    }
+    stops.sort((x, y) => (y.major - x.major) || (y.minor - x.minor) || (x.wide - y.wide));
+    if (stops.length) families.push({ family, label: Name, stops });
+  }
+  return { families, rest };
+}
+
+// ANY OTHER MAKER'S MODELS, BY FAMILY (29 Nov 2026: "the same for the other
+// providers kode drives"). Codex, Gemini and OpenCode name models their
+// makers' own ways — "gpt-5.5-codex", "o4-mini", "gemini-2.5-flash",
+// "anthropic/claude-opus-5-5", "openrouter/moonshotai/kimi-k2" — so a name is
+// read plainly: its first number is its version, and the name with that number
+// taken out is its family ("gpt-#-codex", "o#-mini", "gemini-#-flash"). A date
+// stamp, "-preview", "-latest" or "-exp" names no family of its own. A route's
+// prefix ("openrouter/…") is part of the family: one model reached two ways is
+// two choices. A Claude name keeps Claude's own reading (claudeVersion).
+//   → { key, version: [major, minor, …], wide } or null (no number: no version to place it by)
+const STAMP = /(?:[-_@](?:\d{8}|\d{4}-\d{2}-\d{2}|\d{2}-\d{4}|\d{4}-\d{2}|\d{2}-\d{2}))+$/;   // 20251001, 2025-04-14, 09-2025, 2025-09, 05-20
+const NOISE = /(?:-(?:preview|latest|exp|experimental))+$/i;
+export function modelVersion(id) {
+  const raw = String(id || '').trim();
+  if (!raw || raw === 'default') return null;
+  const wide = /\[1m\]$/i.test(raw);
+  const parts = raw.replace(/\[[^\]]*\]$/, '').split('/');
+  const name = parts.pop(), route = parts.length ? parts.join('/') + '/' : '';
+  const c = claudeVersion(name);
+  if (c) return { key: `${route}claude-${c.family}-#`, version: [c.major, c.minor], wide };
+  let core = name;
+  for (let k = 0; k < 3; k++) core = core.replace(STAMP, '').replace(NOISE, '');
+  const m = /\d+(?:\.\d+)*/.exec(core);
+  if (!m) return null;
+  return { key: route + core.slice(0, m.index) + '#' + core.slice(m.index + m[0].length), version: m[0].split('.').map(Number), wide };
+}
+const newer = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (b[i] || 0) - (a[i] || 0); if (d) return d; } return 0; };
+// A family's name, from its newest model's own label with the version taken out ("GPT-5.5-Codex" → "GPT Codex",
+// "Anthropic · Claude Opus 5.5" → "Anthropic · Claude Opus"); else from the family's key.
+function familyLabel(key, top) {
+  const v = top.version.join('.');
+  const from = String(top.o.label || '');
+  const at = from.indexOf(v);
+  // the version out, with a "v" written before it ("DeepSeek V3.1" → "DeepSeek")
+  const cut = at >= 0 ? from.slice(0, at).replace(/(^|[\s·-])[vV]$/, '$1') + ' ' + from.slice(at + v.length) : '';
+  const words = (cut || key.replace(/#/g, ' ').replace(/^.*\//, '')).replace(/[-_\s]+/g, ' ').replace(/\s+·\s+/g, ' · ').replace(/\s+:/g, ':').trim()
+    .replace(/(\s(preview|latest|exp|experimental))+$/i, '');   // "Gemini 3 Pro Preview" is of the Gemini Pro family
+  return words.replace(/\bgpt\b/gi, 'GPT').replace(/^([a-z])(?=[a-z]{2})/, (c) => c.toUpperCase());
+}
+//   → the same shape as claudeFamilies: { families: [{ family, label, stops: [{ id, ids, text, label, description, efforts, version, wide }] }], rest }
+// Families in the order the tool listed them; each newest first; nothing dropped.
+export function modelFamilies(options) {
+  const byKey = new Map(), rest = [];
+  for (const o of options || []) {
+    const id = String(o?.id || '');
+    if (!id) continue;
+    const v = modelVersion(id);
+    if (!v) { rest.push(o); continue; }
+    if (!byKey.has(v.key)) byKey.set(v.key, []);
+    byKey.get(v.key).push({ o, version: v.version, wide: v.wide });
+  }
+  const families = [];
+  for (const [key, es] of byKey) {
+    es.sort((x, y) => newer(x.version, y.version) || (x.wide - y.wide));
+    families.push({
+      family: key, label: familyLabel(key, es[0]),
+      stops: es.map((e) => ({ id: e.o.id, ids: [e.o.id], text: e.version.join('.') + (e.wide ? ' 1M' : ''), label: e.o.label || e.o.id,
+        description: e.o.description || '', efforts: e.o.efforts || [], version: e.version, wide: e.wide })),
+    });
+  }
+  return { families, rest };
+}
+// The families for a provider's menu: Claude's own reading for Claude Code, the plain one for the rest.
+export const familiesFor = (provider, options) => (provider === 'claude' ? claudeFamilies(options) : modelFamilies(options));
+
+// THE MODELS CLAUDE CODE DID NOT NAME. Claude Code says its list once, when a
+// session starts (the plan's list as Anthropic's servers give it that day: on
+// 12 Nov 2026 it did name "claude-fable-5-2"), and kode keeps what it heard —
+// so a conversation begun before a model shipped has no row for it, and a
+// plan's list leaves older models out. `every` (the site's claudeMenu) less
+// what `offered` already has — by id with the context suffix taken off, and by
+// the id an option says it resolves to ("opus" → "claude-opus-5-5"). Checked
+// 12 Nov 2026: Claude Code passes a name it does not know on to the API all
+// the same (it logs unrecognized_model and answers).
 export function notOffered(offered, every) {
   const bare = (x) => String(x || '').replace(/\[[^\]]*\]$/, '');
   const has = new Set();
