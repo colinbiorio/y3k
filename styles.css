@@ -6603,3 +6603,27 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-bar .cv-glyphbtn.cv-burn.on > .cv-g { color: #ffb366; }
 .cv-bar .cv-glyphbtn > .cv-g.g-tell { width: 20px; height: 20px; }
 .cv-g.mercury > .or-dot { display: none; }
+
+/* THE TOP BOX IN THE FRAME (Colin, 29 Nov 2026: "it would also be nice if the silver border for the top kode box merged
+   with the larger rectangular border of the navigation bars, instead of sitting inside it. so it should really just
+   change to one horizontal line that forms a T (rotated 90 deg) on the left and right sides of the larger rectangular
+   silver border"). The toolbar spans the room the frame leaves, from the frame's top line down, its top corners the
+   frame's own; its edge into the room is one line poured as the frame is (code-view.js open), running under the frame's
+   sides at both ends: a ⊢ and a ⊣. Narrow, the toolbar sits under the orb's band, so a second line closes it above.
+   Where nothing pours, each line is drawn in silver (.liquid-ringed takes the drawing away once it pours). */
+.cv-barwrap { padding: 0; }
+.cv-bar { width: 100%; padding: 9px 12px 8px; border-radius: var(--nav-round, 18px) var(--nav-round, 18px) 0 0; }
+.cv-bar::after { display: none; }   /* its own ring: the frame and the line are its border now */
+.cv-barline { position: absolute; left: -3px; right: -3px; height: 6px; z-index: 2; pointer-events: none; }
+.cv-barline.bottom { bottom: -3px; }
+.cv-barline.top { top: -3px; display: none; }
+.cv-barline::after { content: ''; position: absolute; left: 3px; right: 3px; top: 2px; height: 2px; border-radius: 2px; background: rgba(220, 226, 234, 0.85); }
+@media (max-width: 900px) {
+  /* the room reaches the frame's sides, so the line can meet them; what is in it keeps its inset */
+  .code-root .cv-pane { left: var(--hole-l); right: var(--hole-r); top: 0; }
+  .cv-barwrap { padding: 0; }
+  .cv-bar { border-radius: 0; padding: 7px 12px; }
+  .cv-barline.top { display: block; }
+  .cv-list { padding-left: 22px; padding-right: 22px; }
+  .cv-dock { padding-left: 26px; padding-right: 26px; }
+}

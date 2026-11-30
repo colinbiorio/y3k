@@ -867,6 +867,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ui = {
       pane: h('div.cv-pane'),
       barWrap: h('div.cv-barwrap'),
+      // the toolbar's edges into the room: one line under it, and narrow, one over it too (styles.css .cv-barline)
+      barLines: [h('i.cv-barline.bottom', { 'aria-hidden': 'true' }), h('i.cv-barline.top', { 'aria-hidden': 'true' })],
       bar: h('div.cv-bar'),
       cmp: h('div.cv-cmpstrip', { hidden: true, role: 'status' }),   // "comparing: … · 3 answering" (renderCompareStrip)
       banner: h('div.cv-banner'),
@@ -878,7 +880,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       drawer: h('div.cv-drawer', { hidden: true }),
     };
     ui.scroll.append(ui.list);
-    ui.barWrap.append(ui.bar);
+    ui.barWrap.append(ui.bar, ...ui.barLines);
     ui.main.append(ui.scroll, ui.homeEl, ui.drawer);
     ui.pane.append(ui.barWrap, ui.cmp, ui.banner, ui.main, ui.dock);
     root.append(ui.pane);
@@ -893,7 +895,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // on its own); and a wheel over the orb, where the room takes no pointer,
     // still scrolls the conversation (onWheel).
     chatHost = document.querySelector('#chat .chat-menu');
-    window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: ui.bar, framePx: 2, seed: 71.3, visibleWhen: () => !!root });
+    // THE TOP BOX'S BORDER IS THE FRAME'S (Colin, 29 Nov 2026: "the silver border for the top kode box merged with the
+    // larger rectangular border of the navigation bars, instead of sitting inside it ... one horizontal line that forms a
+    // T (rotated 90 deg) on the left and right sides"): the toolbar spans the room the frame leaves, and its edge into
+    // the room is one line poured as the frame's own border is (mercury-mount.js LIVE_BORDER), its ends under the
+    // frame's sides: a ⊢ and a ⊣. (It wore a thin ring of its own, inside the frame.)
+    ui.barLines.forEach((line, i) => window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root }));
     window.addEventListener('wheel', onWheel, { passive: true });
     watchChat();
     root.addEventListener('y3k:shell-to-coder', (e) => shellToCoder(e.detail));
@@ -937,7 +944,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     innerDrag = false;
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
-    window.Y3K?.liquid?.unring?.(ui.bar);
+    for (const line of ui.barLines) window.Y3K?.liquid?.unring?.(line);
     letGoPours();                    // the composer's glyphs, the modes: let go with the room
     document.body.classList.remove('kode-chat');
     if (dockUi?.box && chatHost && dockUi.box.parentNode === chatHost) dockUi.box.remove();
