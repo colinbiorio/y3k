@@ -330,6 +330,12 @@ uniform float uStill;        // 1 = frozen metal (borders hold still; buttons ke
 // what lit it — the speculars stay white, the way a tinted glass bead's do,
 // instead of turning red with the body.
 uniform vec3  uTint;
+// A COLOUR THAT CHANGES ALONG THE BODY (kode's personality slider, 30 Nov 2026:
+// red at off, along the rainbow, to Orion's violet). uRampN colours spread evenly
+// from the body's left end to its right, mixed between, in place of uTint;
+// 0 (every other body) and nothing changes.
+uniform vec3  uRamp[8];
+uniform float uRampN;
 uniform float uMat;          // THE UNIMAT AXIS: 0 mercury · 0.5 glass · 1 water.
                              // Drives Fresnel, the transmitted lobe, absorption,
                              // the specular shape, the sheen and the meniscus
@@ -1118,9 +1124,16 @@ void main(){
   // the tint rides the body, not the highlights: mixing toward it by how far
   // each channel is BELOW white keeps a specular white while a mid-tone takes
   // the colour, which is what a coloured bead actually looks like
-  if (uTint != vec3(1.0)) {
+  vec3 tint = uTint;
+  if (uRampN > 1.5) {
+    // along the body's own length (uFrame.x, its half-length), from its left end
+    float t = clamp((vUv.x * 2.0 - 1.0) * uRangeX / max(uFrame.x, 1e-3) * 0.5 + 0.5, 0.0, 1.0) * (uRampN - 1.0);
+    tint = uRamp[0];
+    for (int k = 1; k < 8; k++) tint = mix(tint, uRamp[k], clamp(t - float(k - 1), 0.0, 1.0));
+  }
+  if (tint != vec3(1.0)) {
     float lift = max(col.r, max(col.g, col.b));
-    col = mix(col * uTint, col, clamp(lift * lift, 0.0, 1.0));
+    col = mix(col * tint, col, clamp(lift * lift, 0.0, 1.0));
   }
   float clr = clarity * bodyAmt * uTrans * sizeFade;
   float a = 1.0 - clr * (1.0 - fres) * (1.0 - rim*0.35);
@@ -1754,7 +1767,7 @@ function setupGL(gl, tile) {
     'uTrailN', 'uDropN', 'uHollow', 'uBand', 'uRim', 'uRadius', 'uStill', 'uFloor', 'uSpin', 'uSlab', 'uSlabH', 'uBevel',
 
 
-    'uMat', 'uTrans', 'uTide', 'uTideN', 'uLean', 'uTint']) {
+    'uMat', 'uTrans', 'uTide', 'uTideN', 'uLean', 'uTint', 'uRamp', 'uRampN']) {
     U[name] = gl.getUniformLocation(prog, name);
   }
   gl.uniform1i(U.uSDF, 0);
@@ -1954,6 +1967,9 @@ function startLoop() {
 
     gl.uniform1f(r.U.uMat, b.matOverride === null ? UNIMAT : b.matOverride);
     gl.uniform3f(r.U.uTint, b.tint[0], b.tint[1], b.tint[2]);
+    // a colour along the body (cfg.ramp): set for every body, since the program is shared
+    gl.uniform1f(r.U.uRampN, b.rampN);
+    if (b.rampN) gl.uniform3fv(r.U.uRamp, b.ramp);
     gl.uniform1f(r.U.uTrans, b.trans);
     gl.uniform2f(r.U.uSpin, b.spinYaw, b.spinPitch);
     gl.uniform1f(r.U.uSlab, b.slab);
@@ -2513,6 +2529,17 @@ function settleLiquid() {
 // ---------------------------------------------------------------------------
 // mount
 // ---------------------------------------------------------------------------
+// cfg.ramp as the shader reads it (uRamp): eight colours, flat, the last repeated past the end
+function rampOf(ramp) {
+  const out = new Float32Array(24).fill(1);
+  if (!Array.isArray(ramp) || !ramp.length) return out;
+  for (let i = 0; i < 8; i++) {
+    const c = ramp[Math.min(i, ramp.length - 1)] || [1, 1, 1];
+    out[i * 3] = +c[0]; out[i * 3 + 1] = +c[1]; out[i * 3 + 2] = +c[2];
+  }
+  return out;
+}
+
 export function mount(el, config = {}) {
   const r = renderer();
   if (!r.gl) return null; // caller keeps its non-GL fallback
@@ -2554,6 +2581,9 @@ export function mount(el, config = {}) {
     material: null,
     // [r,g,b] the unimat is coloured by. null is the material untinted.
     tint: null,
+    // [[r,g,b], …] up to eight colours along the body, left to right, in place of
+    // tint (kode's personality slider). null is one colour, the tint.
+    ramp: null,
     seed: Math.random() * 100, ...config,
   };
   if (PRESET_PATHS[cfg.shape]) Object.assign(cfg, PRESET_PATHS[cfg.shape]);
@@ -2655,6 +2685,7 @@ export function mount(el, config = {}) {
 
     matOverride: cfg.material, trans: cfg.trans,
     tint: Array.isArray(cfg.tint) ? cfg.tint : [1, 1, 1],
+    ramp: rampOf(cfg.ramp), rampN: Array.isArray(cfg.ramp) ? Math.min(8, cfg.ramp.length) : 0,
     spinYaw: 0, spinPitch: 0, spinVY: 0, spinVP: 0, spinDrag: false, thinking: false,
     trackEl: cfg.track ? (cfg.trackTarget || el) : null, _cw: 0, _ch: 0,
     state: 'idle', stateT: 0, pressed: false,
@@ -3094,6 +3125,12 @@ export function mount(el, config = {}) {
       if (!cfg.spin3D) return;
       const still = reduced() || document.documentElement.dataset.motion === 'less';
       b.thinking = !!on && !still;
+    },
+    // A NEW COLOUR, the body kept (kode's personality bead takes the colour of where it sits): the
+    // tint is read every frame, so a still body only owes one repaint.
+    setTint(rgb) {
+      b.tint = Array.isArray(rgb) && rgb.length === 3 ? rgb.map(Number) : [1, 1, 1];
+      b.drawn = false;
     },
     setSize(px) {
       const size = Math.max(4, px);
