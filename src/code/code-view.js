@@ -74,7 +74,7 @@ export function createCodeView(opts = {}) {
 // `link` (from main.js) is how Code reaches the rest of the house — the
 // presence's note, the line back, talking to the presence, the orb. src/code
 // itself never calls the site.
-function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount = () => null, link = null, waitFor = waitForVersion, settleMs = 4000 } = {}) {
+function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount = () => null, link = null, waitFor = waitForVersion, settleMs = 4000, lookGapMs = 3000, lookLaterMs = [4000, 12000] } = {}) {
   const S = createState();
   let transport = null;
   let root = null;
@@ -733,23 +733,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     tab.mark = mark;
     doc.title = mark ? `${mark} ${tab.base}` : tab.base;
   }
-  // (the turn's own clock stops while the page cannot be seen: see workClock)
-  globalThis.document?.addEventListener?.('visibilitychange', () => { markTab(); workClock(); });
-
   // THEN COME BACK (2026-11-27). The sign-in step ends with those words, and
   // coming back did nothing: the step stayed, and the refusal above it, until
   // "Check again" was found and pressed. On Colin's screen that button was
   // below the fold; he signed in and the page went on telling him to. Coming
-  // back IS the signal. While the folder screen holds a tool's setup in front
-  // of the folders (a sign-in, an install, a key), the page asks y3kode to
-  // look again whenever it is looked at again: shown again, or its window
-  // focused again (the terminal and the browser's sign-in page are both
+  // back IS the signal. While a tool the room would start with waits on its
+  // setup (a sign-in, an install, a key), the page asks y3kode to look again
+  // whenever it is looked at again: shown again, or its window brought to the
+  // front again (the terminal and the browser's sign-in page are both
   // somewhere else). It is the question "Check again" asks, no more than once
-  // in a few seconds, and twice more a little later, because the terminal may
-  // still be finishing the sign-in when the page is first returned to.
-  // Nothing is asked while no tool is waiting, or while the page is hidden.
-  const LOOK_GAP_MS = 3000;
-  const LOOK_LATER_MS = [4000, 12000];
+  // in a few seconds (`lookGapMs`), and twice more a little later
+  // (`lookLaterMs`), because the terminal may still be finishing the sign-in
+  // when the page is first returned to. Nothing is asked while no tool is
+  // waiting, while the room is shut, or while the page is hidden; and a second
+  // return inside the few seconds leaves the later looks where they were.
   let lookedAt = 0, lookRun = null, lookTimer = 0;
   function setupWaiting() {
     if (!ui || !transport || S.conn !== 'connected' || !S.providers.length) return null;
@@ -757,10 +754,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return S.providers.find((p) => ids.includes(p.id) && needsSetup(p)) || null;
   }
   function lookAgain(nth = 0) {
-    clearTimeout(lookTimer); lookTimer = 0;
     if (globalThis.document?.visibilityState === 'hidden' || !setupWaiting()) return null;
     if (lookRun) return lookRun;
-    if (Date.now() - lookedAt < LOOK_GAP_MS) return null;
+    if (Date.now() - lookedAt < lookGapMs) return null;
+    clearTimeout(lookTimer); lookTimer = 0;
     lookedAt = Date.now();
     lookRun = Promise.resolve(cmd({ cmd: 'provider.refresh' })).then((r) => {
       if (!r?.ok || !Array.isArray(r.providers)) return;
@@ -769,12 +766,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (ui && drawerKind === 'providers') renderProviders();
     }).catch(() => {}).finally(() => {
       lookRun = null;
-      if (nth < LOOK_LATER_MS.length && setupWaiting()) { lookTimer = setTimeout(() => lookAgain(nth + 1), LOOK_LATER_MS[nth]); lookTimer.unref?.(); }
+      if (nth < lookLaterMs.length && setupWaiting()) { lookTimer = setTimeout(() => lookAgain(nth + 1), lookLaterMs[nth]); lookTimer.unref?.(); }
     });
     return lookRun;
   }
-  globalThis.document?.addEventListener?.('visibilitychange', () => { if (globalThis.document.visibilityState !== 'hidden') lookAgain(); });
-  globalThis.addEventListener?.('focus', () => lookAgain());
+  // (one listener for the page being seen again: the tab's mark, the turn's
+  // clock, which stops while the page cannot be seen (workClock), and the look)
+  globalThis.document?.addEventListener?.('visibilitychange', () => { markTab(); workClock(); if (globalThis.document.visibilityState !== 'hidden') lookAgain(); });
+  globalThis.window?.addEventListener?.('focus', () => lookAgain());
 
   // CAPTIONS IN KODE ARE MESSAGES (2026-11-02, Colin: "text that gets output to the screen
   // doesn't disappear and conflicts in kode -- in kode, let's always have messages show up as a
@@ -3133,7 +3132,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (lost.has(s.providerSessionId)) { goOnBefore(); return; }
       const r = await cmd({ cmd: 'session.resume', provider: s.provider, cwd: s.cwd, providerSessionId: s.providerSessionId, sid: s.sid });
       if (r?.code === 'lost') { goOnBefore(s.providerSessionId); return; }
-      if (!r.ok) { toast(refusedWhy(r, 'could not continue it')); return; }
+      if (!r.ok) { toast(refusedWhy(r, 'could not continue it', s.provider)); return; }
       viewingSid = null;
       S.active = r.sid;
       rebuildTranscript(); renderChrome();
@@ -3513,7 +3512,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (lost.has(s.providerSessionId)) { goOnBefore(); return; }
       const r = await cmd({ cmd: 'session.resume', provider: s.provider, cwd: s.cwd, providerSessionId: s.providerSessionId, sid: s.sid });
       if (r?.code === 'lost') { goOnBefore(s.providerSessionId); return; }
-      if (!r?.ok) { toast(refusedWhy(r, 'could not continue it')); return; }
+      if (!r?.ok) { toast(r ? refusedWhy(r, 'could not continue it', s.provider) : 'could not continue it'); return; }
       const sid = r.sid || s.sid;
       viewingSid = null;
       S.active = sid;
@@ -4047,9 +4046,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // own): there is room, and the refusal and its list are out of date
     if (home.full && runningSessions().length < home.full) { home.full = 0; home.error = null; }
     // the tool a start was turned away for is ready now (signed in since, in
-    // a terminal): the refusal above the folders is out of date as well
+    // a terminal): the refusal above the folders is out of date as well. Only
+    // once it has been seen waiting on its setup since the refusal: the list
+    // of tools held here can be older than the refusal (the engine says so on
+    // its stream as it refuses, and the answer may come first), and a tool
+    // listed ready then would have taken the refusal away as it was drawn.
     const stuck = home.errorFor ? S.providers.find((p) => p.id === home.errorFor.tool) : null;
-    if (stuck && !needsSetup(stuck)) { if (home.error === home.errorFor.text) home.error = null; home.errorFor = null; }
+    if (stuck && needsSetup(stuck)) home.errorFor.seen = true;
+    else if (stuck && home.errorFor.seen) { if (home.error === home.errorFor.text) home.error = null; home.errorFor = null; }
     ui.scroll.hidden = true;
     ui.homeEl.hidden = false;
     ui.dock.hidden = true;
