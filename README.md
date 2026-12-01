@@ -263,7 +263,21 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (evening; latest) — **kode: rapid, ultracode, and the plan's limit said plainly (y3kode 0.3.25)**
+- **2026-12-01** (night; latest) — **kode: a glow where the dots were, follow up, the frame's joins curved, the orb at
+  the room's centre** (`styles.css`, `src/code/code-view.js`, `state.js`, `render/items.js`, `render/unimat.js`,
+  `src/mercury-buttons.js`, `src/body.js`; `test/code-client.test.mjs` (155), `chrome`). Colin, 1 Dec: "a follow up
+  button instead of only interrupt would be nice, the edges of the intersection are 90 deg instead of curving, flowing
+  into one another, and the orb seems to consistently choose a slightly uncentered rest position ... the dot indicator
+  when a button is selected -- applies to camera/mic /mind/dance too -- an ambient glow would look nicer". **A switch
+  that is on glows** behind its glyph in its own colour: kode's keep going, burn, rapid and ultracode, the komputer in
+  Orion's violet, the dance in the whole spectrum. The camera and the microphone glow in their red with its blink,
+  the privacy signal kept, as plain as the dot was on a phone and on the lighter path. **Follow up**: while the coder
+  works, an arrow beside stop says what is in the box without stopping it, and the line is drawn waiting until the turn
+  ends. **The ⊢ ⊣**: the toolbar's line flows into the frame's sides with curved fillets (the material's divider can
+  meet an upright now). **The orb** sat at the window's centre, 44px above the middle of the room you can see, and
+  stayed put when a rail folded. It now rests at the room's centre at the same size, measured at four laptop sizes
+  within a pixel. [`CODE.md`](CODE.md) "kode in unimat".
+- **2026-12-01** (evening) — **kode: rapid, ultracode, and the plan's limit said plainly (y3kode 0.3.25)**
   (`y3k-code/adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`, `orb.mjs`; `src/code/code-view.js`, `state.js`,
   `render/meters.js`, `render/items.js`, `render/unimat.js`, `src/kode-drop.js`, `src/picture.js`, `styles.css`,
   `legal.html`; `test/kode-more.test.mjs` (new, 13), `code-client` (154), `kode-drop`; `scripts/kode-more-smoke.mjs`
