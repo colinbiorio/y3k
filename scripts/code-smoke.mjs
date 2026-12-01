@@ -608,7 +608,22 @@ try {
   const inRoom = await page.evaluate(() => [...document.querySelectorAll('.cv-list .us-text')].map((x) => x.textContent).pop());
   check('…and in kode it is the same conversation, the line in it', inRoom === 'say hello from home', String(inRoom));
   // …and kode's messages select as text: a drag across the coder's reply takes its words
-  const reply = await page.evaluate(() => { const m = [...document.querySelectorAll('.cv-list .it.as')].pop(); m?.scrollIntoView({ block: 'center' }); const r = m?.getBoundingClientRect(); return r && { x0: r.left + 4, y0: r.top + r.height / 2, x1: r.right - 4, y1: r.top + r.height / 2, text: m.textContent }; });
+  // (measured once it has stopped moving: the room rises in as it opens and the list settles to its foot after the
+  // scroll, so a box read at once could be 100px from where the reply is by the time the mouse comes down; seen
+  // on 1 Dec 2026, on main as well, whenever the machine was busy)
+  const reply = await page.evaluate(async () => {
+    const m = [...document.querySelectorAll('.cv-list .it.as')].pop();
+    if (!m) return null;
+    m.scrollIntoView({ block: 'center' });
+    let r = m.getBoundingClientRect(), still = 0;
+    for (let i = 0; i < 60 && still < 3; i++) {
+      await new Promise((res) => setTimeout(res, 100));
+      const n = m.getBoundingClientRect();
+      still = Math.abs(n.top - r.top) < 0.5 && Math.abs(n.left - r.left) < 0.5 ? still + 1 : 0;
+      r = n;
+    }
+    return { x0: r.left + 4, y0: r.top + r.height / 2, x1: r.right - 4, y1: r.top + r.height / 2, text: m.textContent };
+  });
   if (reply) { await page.mouse.move(reply.x0, reply.y0); await page.mouse.down(); await page.mouse.move((reply.x0 + reply.x1) / 2, reply.y1, { steps: 4 }); await page.mouse.move(reply.x1, reply.y1, { steps: 4 }); await page.mouse.up(); }
   const took = await page.evaluate(() => (window.getSelection()?.toString() || '').trim());
   check('…and in kode a drag across the coder\'s reply selects its words, to copy', !!reply && took.length >= 6 && reply.text.includes(took.slice(0, 6)), JSON.stringify({ took: took.slice(0, 60) }));
