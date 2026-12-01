@@ -412,7 +412,10 @@ ok('the mic\'s dot holds while the conversation is on and the presence is speaki
   assert.ok(op >= 0.4 && op < 1, 'the waiting dot is invisible, or cannot be told from the listening one: ' + op);
   assert.ok(!/animation/.test(m[1]), 'the waiting dot blinks like the listening one');
   // and the listening rule still wins while listening (it must come from .active, with its blink)
-  assert.ok(/#chat-voice\.active::after,[\s\S]{0,200}\{ opacity: 1; animation: rec-blink/.test(css), 'the listening dot lost its blink');
+  // (slice 5: a red glow where the dot was, with the same blink: the privacy signal stays unmistakable)
+  assert.ok(/#chat-voice\.active::after[,\s][\s\S]{0,200}?\{ opacity: 1; animation: rec-blink/.test(css), 'the listening glow lost its blink');
+  assert.ok(/#chat-camera\.active::after, #chat\.cam-live #chat-camera::after,[\s\S]{0,200}?\{ opacity: 1; animation: rec-blink/.test(css), 'the camera\'s glow lost its blink');
+  assert.match(css, /\.chat-btn::after \{[^}]*inset: -9px;[^}]*rgba\(255, 47, 61, 0\.85\)/, 'the camera and the microphone glow in anything but their red');
 });
 
 console.log('\nwhat the page hides stays hidden:');

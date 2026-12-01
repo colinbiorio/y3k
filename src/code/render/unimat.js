@@ -21,6 +21,8 @@ const DRAW = {
   mic: { d: 'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z', fill: true },
   send: { d: 'M12 19.5V5.2M5.6 11.4 12 5l6.4 6.4' },
   stop: { d: 'M8.7 6.6h6.6a2.1 2.1 0 0 1 2.1 2.1v6.6a2.1 2.1 0 0 1-2.1 2.1H8.7a2.1 2.1 0 0 1-2.1-2.1V8.7a2.1 2.1 0 0 1 2.1-2.1z', fill: true },
+  // follow up (slice 5): what is said while the coder works goes after its turn, an arrow that waits its turn and goes on
+  follow: { d: 'M5.5 5.2v6.4a4.4 4.4 0 0 0 4.4 4.4h8.6M14.7 12.1l3.9 3.9-3.9 3.9' },
   // the toolbar's switches and drawers (Orion, 30 Nov 2026: "the top box's row of round icon buttons ... are still
   // traditional round beads"), drawn as the room's own icons are (code/dom.js), in the glyphs' weight
   flame: { d: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3.5C11.5 9 11 6 12 3z' },
@@ -60,6 +62,7 @@ export const POUR = {
   mic: { size: 27, trans: 0.6, seed: 63.1 },
   send: { size: 29, thicken: 1.3, trans: 0.6, seed: 64.9 },
   stop: { size: 27, trans: 0.6, tint: RED, seed: 66.3 },
+  follow: { size: 27, trans: 0.6, seed: 65.6 },
   mark: { size: 24, thicken: 1.1, trans: 0.6, seed: 67.7 },
   // the toolbar's glyphs, a size down from the chat bar's; the tell-it dot is a bead of the presence's pink
   flame: { size: 24, trans: 0.6, seed: 83.3 },

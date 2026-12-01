@@ -334,9 +334,23 @@ when its element leaves the page, and every pour when the room closes.
   (`cfg.ramp`: up to eight colours along a body), and the bead takes the colour where it sits (`handle.setTint`). The
   range itself keeps its keys and its name, unseen over them.
 - **The top box in the frame**: the toolbar spans the room the frame leaves, from the frame's top line down. Its edge
-  into the room is one line poured on the frame's own recipe, its ends under the frame's sides: a ⊢ and a ⊣. Narrow,
-  where the toolbar sits under the orb's band, a second line closes it above. The transcript starts below the line's
-  whole width and fades out before it as it scrolls, so nothing reads as slid under the bar.
+  into the room is one line poured on the frame's own recipe, its ends under the frame's sides: a ⊢ and a ⊣. Its
+  ends flow into the frame's sides with curved fillets above and below, not square corners (slice 5: the material's
+  divider can meet an upright at each end, smooth-unioned, `tee`). Narrow, where the toolbar sits under the orb's band,
+  a second line closes it above. The transcript starts below the line's whole width and fades out before it as it
+  scrolls, so nothing reads as slid under the bar.
+- **A switch that is on glows** in its own colour behind its glyph, breathing, where a dot sat (slice 5; Colin, 1 Dec
+  2026: "an ambient glow would look nicer"): keep going's green, burn's ember, rapid's electric sky, ultracode's
+  violet. The chat bar's marks do the same: the komputer alive in Orion's violet, the dance in the whole spectrum,
+  turning. The camera and the microphone (the chat bar's and kode's) glow in their red with its blink, because what can
+  see or hear you says so unmistakably, at least as plainly as the dot did, on a phone and on the lighter path too.
+- **Follow up**: while the coder works and the box has words, a poured arrow beside stop says them without stopping it
+  (what Enter does then: the line goes to Claude Code, which takes it when its turn ends). The line is drawn waiting
+  ("follows up: it goes when this turn ends") until that turn ends.
+- **The orb at the room's centre**: wide, the orb's frame is the window itself, moved so that its centre is the
+  room's, under the toolbar's line and between the rails. It is the same size as before. Measured on 1 Dec 2026 it had
+  sat at the window's centre, 44px above the middle of the room that can be seen, and a folded rail moved the room
+  while the orb stayed. Now it follows (`--cv-bar-b`, `body.reframe`).
 - **The bars' glass**: the toolbar is the frame's frost exactly (`#nav-sheet`: its grain over `--frost-rail`, the
   gradient anchored to the screen, the bars' blur where the glass is all, no shadow). Every message stands on the
   same glass, its own tint over it, with the world glass's soft shadow round its words so they hold over a bright sky.

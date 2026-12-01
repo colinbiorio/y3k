@@ -206,15 +206,22 @@ try {
   check('the mode is remembered for the folder', store.folders()[repo]?.mode === 'ask');
 
   // the orb keeps the whole window (styles.css, "WIDE: NO FRAME", 29 Oct): the
-  // pane floats over it as glass, and #orb-frame is laid out only on a narrow
-  // screen, where the orb becomes a band across the top.
+  // pane floats over it as glass. Its frame (slice 5, "THE ORB AT THE ROOM'S
+  // CENTRE") is the window itself, the same size, moved so that its centre is
+  // the room's: under the toolbar's line, between the rails.
   const geo = await page.evaluate(() => {
     const st = document.getElementById('orb-frame').getBoundingClientRect();
     const pane = document.querySelector('.cv-pane').getBoundingClientRect();
     const cv = document.querySelector('#stage canvas')?.getBoundingClientRect();
-    return { st: [st.left, st.width, st.height], pane: [pane.left, pane.right], cv: cv ? [cv.left, cv.width] : null, vw: innerWidth };
+    const bar = document.querySelector('.code-root .cv-barwrap').getBoundingClientRect();
+    const cs = getComputedStyle(document.body), px = (v) => parseFloat(cs.getPropertyValue(v)) || 0;
+    const room = [(px('--hole-l') + innerWidth - px('--hole-r')) / 2, (bar.bottom + innerHeight - px('--hole-b')) / 2];
+    return { st: [st.left, st.width, st.height], mid: [Math.round(st.left + st.width / 2), Math.round(st.top + st.height / 2)], room: room.map(Math.round),
+      pane: [pane.left, pane.right], cv: cv ? [cv.left, cv.width] : null, vw: innerWidth, vh: innerHeight };
   });
-  check('wide, no frame is laid out: the canvas spans the window and the pane floats over it between the rails', geo.st[1] === 0 && geo.cv && geo.cv[1] === geo.vw && geo.pane[0] >= 80 && geo.pane[1] <= geo.vw - 80, JSON.stringify(geo));
+  check('wide: the canvas spans the window, the pane floats over it between the rails, and the orb\'s frame is the window moved to the room\'s centre',
+    Math.round(geo.st[1]) === geo.vw && Math.round(geo.st[2]) === geo.vh && Math.abs(geo.mid[0] - geo.room[0]) <= 1 && Math.abs(geo.mid[1] - geo.room[1]) <= 1
+    && geo.cv && geo.cv[1] === geo.vw && geo.pane[0] >= 80 && geo.pane[1] <= geo.vw - 80, JSON.stringify(geo));
   // and the body is DRAWN at the window's middle, behind the glass
   const drawnX = await page.evaluate(() => { const e = window.Y3K.body.eye().proj; return ((1 - e[8]) / 2) * innerWidth; });
   check('the orb is drawn at the middle of the window', Math.abs(drawnX - geo.vw / 2) < 6, JSON.stringify({ drawnX, vw: geo.vw }));
@@ -429,6 +436,8 @@ try {
   await page.waitForFunction(() => /Working on it/.test(document.querySelector('.cv-list')?.textContent || ''), null, { timeout: 8000 });
   // the turn's own line, while it works: its clock moves, and it says what it is at
   await page.waitForSelector('.cv-working', { timeout: 10000 });
+  // (read once it says what it is at: the line can be drawn a moment before the first words are, "Working 0:00 · ~1 tok/s")
+  await page.waitForFunction(() => /· Writing/.test(document.querySelector('.cv-working')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
   const work0 = await page.textContent('.cv-working');
   await page.waitForFunction((was) => document.querySelector('.cv-working')?.textContent !== was, work0, { timeout: 10000 }).catch(() => {});
   const work1 = await page.textContent('.cv-working');

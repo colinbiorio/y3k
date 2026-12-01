@@ -150,6 +150,8 @@ try {
   // THE TURN'S OWN LINE: the stand-in writes "Working on it" and then waits
   await send('go slow');
   await page.waitForSelector('.cv-working', { timeout: T(15000) });
+  // (read once it says what it is at: the line can be drawn a moment before the first words are, "Working 0:00 · ~1 tok/s")
+  await page.waitForFunction(() => /· Writing/.test(document.querySelector('.cv-working')?.textContent || ''), null, { timeout: T(15000) }).catch(() => {});
   const w0 = await page.textContent('.cv-working');
   await until(async () => (await page.textContent('.cv-working')) !== w0, 6000);
   const w1 = await page.textContent('.cv-working');

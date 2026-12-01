@@ -1902,14 +1902,25 @@ body.merc-sdf .broadcast.live > svg.bc-live { display: block; } /* outranks the 
    ring behind the bar, which only said "something", and whose quieter
    graphics-mode version was hard to see at all. A dot is the same in every
    graphics mode. */
-.chat-btn { position: relative; }
-.chat-btn::after { content: ''; position: absolute; top: -5px; left: 50%; width: 8px; height: 8px; margin-left: -4px;
-  border-radius: 50%; background: #ff2f3d; box-shadow: 0 0 9px rgba(255, 47, 61, 0.85), 0 0 20px rgba(255, 47, 61, 0.4);
-  opacity: 0; pointer-events: none; z-index: 3; }
+.chat-btn { position: relative; isolation: isolate; }
+/* A GLOW, WHERE THE DOT WAS (slice 5; Colin, 1 Dec 2026: "the dot indicator when a button is selected -- applies to
+   camera/mic/mind/dance too -- an ambient glow would look nicer"). Still one per mark, so it says WHICH: behind the
+   mark, in its colour, and at least as plain as the dot was (in every graphics mode and at a phone's size). The camera
+   and the microphone keep their red and their blink, because what can see or hear you says so unmistakably (a privacy
+   signal, kept; Orion, 1 Dec); the komputer, alive, breathes in Orion's violet; the dance turns in the whole
+   spectrum. */
+.chat-btn::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 47, 61, 0.85), rgba(255, 47, 61, 0.42) 50%, rgba(255, 47, 61, 0) 100%);
+  opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+#brain-toggle::after { background: radial-gradient(closest-side, rgba(189, 153, 255, 0.85), rgba(189, 153, 255, 0.38) 50%, rgba(189, 153, 255, 0) 100%); }
+#chat-dance::after { background: conic-gradient(rgba(255, 92, 92, 0.85), rgba(255, 186, 82, 0.85), rgba(246, 236, 110, 0.85), rgba(112, 228, 140, 0.85),
+    rgba(92, 182, 255, 0.85), rgba(150, 122, 255, 0.85), rgba(222, 120, 255, 0.85), rgba(255, 92, 92, 0.85));
+  -webkit-mask: radial-gradient(closest-side, #000 42%, transparent 100%); mask: radial-gradient(closest-side, #000 42%, transparent 100%); }
 #chat-camera.active::after, #chat.cam-live #chat-camera::after,   /* the class, not :has() — a privacy signal rides one sure selector */
-#chat-voice.active::after,
-body.dancing #chat-dance::after,
-body.alive:not(.dancing) #brain-toggle::after { opacity: 1; animation: rec-blink 1.15s ease-in-out infinite; }
+#chat-voice.active::after { opacity: 1; animation: rec-blink 1.15s ease-in-out infinite; }
+body.alive:not(.dancing) #brain-toggle::after { opacity: 1; animation: glow-breathe 2.4s ease-in-out infinite; }
+body.dancing #chat-dance::after { opacity: 1; animation: glow-turn 5s linear infinite; }
+@keyframes glow-turn { to { transform: rotate(1turn); } }
 @keyframes rec-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.22; } }
 /* THE MIC'S DOT STAYS WHILE ITS MODE IS ON (2026-11-27). "A red dot above each
    mark whose mode is on" was not true of the microphone: its dot followed the
@@ -1920,7 +1931,7 @@ body.alive:not(.dancing) #brain-toggle::after { opacity: 1; animation: rec-blink
    the mic is waiting its turn the dot holds steady, dimmer, and it blinks
    again the moment listening does. Steady is also the truer signal: the
    microphone is kept open for the whole conversation (voice.js ensureMic). */
-#chat-voice[aria-pressed="true"]:not(.active)::after { opacity: 0.55; }
+#chat-voice[aria-pressed="true"]:not(.active)::after { opacity: 0.5; }
 /* AIRDEN'S MARK (src/airden.js) — your presence, speaking on its own. It has
    no seat in the row (two marks, the box, two marks; a third on either side
    would tip it), and set into the box's rim it was jammed where it did not
@@ -4692,14 +4703,16 @@ body.in-code .home-panel-head { display: none; }
 .cv-bar { padding: 10px 12px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; gap: 8px; }
 .cv-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 /* THE MICROPHONE in the composer, in the chat bar's own language (30 Nov
-   2026; .chat-btn::after, #chat-voice): poured in unimat, its red dot over
-   it blinking while it listens, the glyph breathing as the presence's does;
-   hands-free and between listens, the dot held, dimmer. */
-.cv-composer .cv-mic { position: relative; }
-.cv-composer .cv-mic::after { content: ''; position: absolute; top: -3px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
-  background: #ff2f3d; box-shadow: 0 0 9px rgba(255, 47, 61, 0.85), 0 0 20px rgba(255, 47, 61, 0.4); opacity: 0; pointer-events: none; z-index: 3; }
+   2026; .chat-btn::after, #chat-voice): poured in unimat, the glyph breathing
+   as the presence's does; while it listens a red glow behind it (slice 5: a
+   glow where a dot was, the red that says something hears), and hands-free
+   between listens the glow held, dimmer. */
+.cv-composer .cv-mic { position: relative; isolation: isolate; }
+.cv-composer .cv-mic::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 47, 61, 0.85), rgba(255, 47, 61, 0.42) 50%, rgba(255, 47, 61, 0) 100%);
+  opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
 .cv-composer .cv-mic.on::after { opacity: 1; animation: rec-blink 1.15s ease-in-out infinite; }
-.cv-composer .cv-mic.loop:not(.on)::after { opacity: 0.55; }
+.cv-composer .cv-mic.loop:not(.on)::after { opacity: 0.5; }
 .cv-composer .cv-mic.on > .cv-g { animation: chat-listen 1.7s ease-in-out infinite; }
 :root[data-motion="less"] .cv-composer .cv-mic.on::after, :root[data-motion="less"] .cv-composer .cv-mic.on > .cv-g { animation: none; }
 .cv-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -5449,6 +5462,17 @@ body.in-code .home-panel-head { display: none; }
      spans the item edge to edge: its keyboard focus ring is drawn inside it,
      or three of its four sides would be cut away. */
   .cv-list > .it:not(.pm):not(.qs):not(.pl) :focus-visible { outline-offset: -2px; }
+}
+/* THE ORB AT THE ROOM'S CENTRE (slice 5; Colin, 1 Dec 2026: "the orb seems to consistently choose a slightly uncentered
+   rest position"). Wide, the orb kept the window's centre, and the room is not centred on the window: the toolbar takes
+   the top of it (measured on 1 Dec at four laptop sizes: the orb 44px above the middle of what can be seen), and a rail
+   folded on one side moves the room sideways while the orb stayed put (and the bubbles, laid out about the room's
+   centre, went one way and the orb the other). Now the orb's frame is the window itself, the same size, moved so that
+   its centre is the room's: under the toolbar's line (--cv-bar-b, code-view.js), between the rails. The orb is drawn
+   at the same size, at the room's centre (body.js readFrame lets a frame run past the canvas for this). */
+@media (min-width: 901px) {
+  body.in-code #orb-frame { display: block; width: 100vw; height: 100vh;
+    left: calc((var(--hole-l) - var(--hole-r)) / 2); top: calc((var(--cv-bar-b, var(--hole-t)) - var(--hole-b)) / 2); }
 }
 /* Narrow: the orb becomes a band across the top instead of a column. */
 @media (max-width: 900px) {
@@ -6560,6 +6584,13 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 /* send holds its stop: the one its kind says is shown (code-view.js renderDock) */
 .cv-send > .cv-g { width: 30px; height: 30px; }
 .cv-send > .g-stop, .cv-send.stop > .g-send { display: none; }
+/* FOLLOW UP (slice 5): beside stop while the coder works and the box has words, poured as send is; a line said then is
+   drawn waiting, a little apart, until the turn it waits for ends */
+:is(.cv-pane, .cv-composer) .cv-follow { width: 38px; height: 38px; flex: none; }
+:is(.cv-pane, .cv-composer) .cv-follow > .cv-g { width: 26px; height: 26px; }
+:is(.cv-pane, .cv-composer) .cv-follow[hidden] { display: none; }
+.it.us.queued { opacity: 0.72; }
+.us-note.us-queued { font-style: italic; }
 .cv-send.stop > .g-stop { display: grid; }
 
 /* THE MODES AS TINTED UNIMAT: before each mode's word, a light of the material in its colour (render/unimat.js
@@ -6604,21 +6635,26 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-bar .cv-iconbtn.cv-glyphbtn { width: 34px; height: 34px; }
 .cv-bar .cv-glyphbtn > .cv-g { width: 24px; height: 24px; }
 .cv-bar .cv-glyphbtn > .cv-g > svg { width: 20px; height: 20px; }
-.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn)::after { content: ''; position: absolute; top: 0; left: 50%; width: 6px; height: 6px; margin-left: -3px;
-  border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
-.cv-bar .cv-glyphbtn.cv-keep::after { background: #87eb9c; box-shadow: 0 0 8px rgba(135, 235, 156, 0.8); }
-.cv-bar .cv-glyphbtn.cv-burn::after { background: #ffb366; box-shadow: 0 0 8px rgba(255, 179, 102, 0.85); }
-.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn).on::after { opacity: 1; }
+/* A SWITCH THAT IS ON GLOWS IN ITS OWN COLOUR (slice 5; Colin, 1 Dec 2026: "the dot indicator when a button is
+   selected ... an ambient glow would look nicer"): a soft light behind its glyph, breathing slowly, where a dot sat
+   over it. Keep going's green, burn's ember, rapid's electric sky, ultracode's violet (slice 4), each its glyph's own
+   tint. Behind the glyph and in the button's own stacking (isolation), so it never covers a neighbour. */
+.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn, .cv-rapid, .cv-ultra) { isolation: isolate; }
+.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn, .cv-rapid, .cv-ultra)::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; z-index: -1;
+  background: radial-gradient(closest-side, rgba(var(--glow), 0.8), rgba(var(--glow), 0.34) 50%, rgba(var(--glow), 0) 100%);
+  opacity: 0; pointer-events: none; transition: opacity 0.45s ease; }
+.cv-bar .cv-glyphbtn.cv-keep { --glow: 135, 235, 156; }
+.cv-bar .cv-glyphbtn.cv-burn { --glow: 255, 179, 102; }
+.cv-bar .cv-glyphbtn.cv-rapid { --glow: 143, 219, 255; }
+.cv-bar .cv-glyphbtn.cv-ultra { --glow: 189, 153, 255; }
+.cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn, .cv-rapid, .cv-ultra).on::after { opacity: 1; animation: glow-breathe 3.2s ease-in-out infinite; }
+:root[data-motion="less"] .cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn, .cv-rapid, .cv-ultra).on::after { animation: none; }
+@keyframes glow-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.9); } }
 .cv-bar .cv-glyphbtn.cv-keep.on > .cv-g { color: #87eb9c; }
 .cv-bar .cv-glyphbtn.cv-burn.on > .cv-g { color: #ffb366; }
 /* RAPID AND ULTRACODE (slice 4): lit in their own colours while on, as keep going and burn are (rapid's electric sky,
    ultracode's violet); a switch that cannot be pressed on now (an older y3kode, a model without it, usage credits off)
    is drawn faint, its title saying why */
-.cv-bar .cv-glyphbtn:is(.cv-rapid, .cv-ultra)::after { content: ''; position: absolute; top: 0; left: 50%; width: 6px; height: 6px; margin-left: -3px;
-  border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
-.cv-bar .cv-glyphbtn.cv-rapid::after { background: #8fdbff; box-shadow: 0 0 8px rgba(143, 219, 255, 0.85); }
-.cv-bar .cv-glyphbtn.cv-ultra::after { background: #bd99ff; box-shadow: 0 0 8px rgba(189, 153, 255, 0.85); }
-.cv-bar .cv-glyphbtn:is(.cv-rapid, .cv-ultra).on::after { opacity: 1; }
 .cv-bar .cv-glyphbtn.cv-rapid.on > .cv-g { color: #8fdbff; }
 .cv-bar .cv-glyphbtn.cv-ultra.on > .cv-g { color: #bd99ff; }
 .cv-bar .cv-glyphbtn.unavail > .cv-g { opacity: 0.42; }
