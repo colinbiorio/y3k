@@ -30,9 +30,9 @@ const DRAW = {
   activity: { d: 'M3 12h4l3-7 4 14 3-7h4' },
   key: { d: 'M7.5 10a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.7 11.3 20 2M16.5 5.5l2.5 2.5M14 8l2 2' },
   // RAPID and ULTRACODE (slice 4, 1 Dec 2026): Claude Code's own mark for fast mode is ↯, drawn here as a bolt; ultracode
-  // is many agents at once, drawn as one with four about it
+  // is one task fanned out to many agents at once, drawn as one point branching to three (a cross of four read as close)
   bolt: { d: 'M13.2 2.8 5.6 13.1h5.6l-1.3 8.1 7.6-10.3h-5.6z' },
-  ultra: { d: 'M12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zM9.9 10.3 6.6 7.6M14.1 10.3l3.3-2.7M9.9 13.7l-3.3 2.7M14.1 13.7l3.3 2.7M5.2 3.7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18.8 3.7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 16.3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18.8 16.3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z' },
+  ultra: { d: 'M5 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zM7.2 12c4.2 0 4.6-7 9.4-7M7.2 12h9.4M7.2 12c4.2 0 4.6 7 9.4 7M18.6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18.6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18.6 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4z' },
 };
 
 // The red the thought tab's close light wears (windows.js LIGHTS): what stops, stops in it.

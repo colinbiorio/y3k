@@ -14,6 +14,10 @@ import { fmtTokens } from './context-panel.js';
 import { usdText, resetText } from './meters.js';
 import { LOGIN } from '../sign-in.js';
 
+// How Claude Code ends a turn the plan's limit refused ("You've hit your usage limit · resets 4pm", "Claude AI usage
+// limit reached", a 429): y3k-code/keep.mjs LIMIT_TEXT, which reads it the same way, narrowed to what a turn says.
+const LIMIT_SAID = /usage limit|rate[_ -]?limit|hit your (?:usage )?limit|limit reached|\b429\b/i;
+
 const KIND_ICON = { bash: 'terminal', edit: 'edit', write: 'file', read: 'read', search: 'search', web: 'web', mcp: 'plug', task: 'agent', todo: 'todo', plan: 'plan', question: 'question', other: 'dot' };
 const STATUS = { running: 'running', waiting: 'waiting on you', ok: '', error: 'error', denied: 'denied', stopped: 'stopped' };
 
@@ -515,6 +519,8 @@ export function renderItem(it, ctx) {
     }
     case 'turn-end':
       if (it.auth) return h('div.it.sys.st-error', 'Not sent — Claude Code needs you to sign in again (see above).');
+      // the plan's limit: said once, plainly, in the line above it (case 'limit'); not again in Claude Code's raw words
+      if (it.status === 'error' && LIMIT_SAID.test(String(it.error || ''))) return h('div.it.sys.st-stopped', 'Not sent: your plan\'s limit is reached (see above).', stamp(it, 'sys-at'));
       return h('div.it.sys.' + (it.status === 'interrupted' ? 'st-stopped' : 'st-error'), it.status === 'interrupted' ? 'Stopped.' : `Something went wrong${it.error ? ': ' + it.error : ''}.`, stamp(it, 'sys-at'));
     // the room's own lines (state.js local.note, local.shell)
     case 'note':
@@ -540,7 +546,7 @@ export function renderItem(it, ctx) {
       const ws = full.length ? full : (it.windows || []).filter((w) => w.resetsAt).slice(0, 1);
       const when = ws.map((w) => `the ${named(w)} limit is back ${/^\d/.test(resetText(w.resetsAt)) ? 'at ' : ''}${resetText(w.resetsAt)}`).join('; ');
       const off = it.credits?.required || it.credits?.on === false;
-      return h('div.it.sys.lv-warn.cv-limitline', h('b', 'Your plan\'s limit is reached'), h('span', when ? `: ${when}. ` : '. '),
+      return h('div.it.sys.lv-warn.cv-limitline', h('b', 'Your plan\'s limit is reached'), h('span', when ? `: ${when}${/\.$/.test(when) ? ' ' : '. '}` : '. '),
         h('span', 'Nobody can reset it early, from here or anywhere. '),
         h('span', off ? 'Usage credits carry work past it; they are off now, and yours to turn on and cap at ' : 'Usage credits carry work past it, and are yours to manage at '),
         h('a.cv-usagelink', { href: 'https://claude.ai/settings/usage', target: '_blank', rel: 'noopener noreferrer' }, 'claude.ai/settings/usage'),

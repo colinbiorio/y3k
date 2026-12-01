@@ -70,7 +70,7 @@ const shownWindows = (limits) => {
 // plan's limit, from here or anywhere; what can be shown is when it lifts: beside each window, its time, and a window
 // that is full says only that ("Fable: back Thu 3:00 PM", fullWindows). `locale` for the tests; the page's own otherwise.
 export function resetText(ms, { now = Date.now(), locale, short = false } = {}) {
-  if (!ms || !Number.isFinite(ms)) return '';
+  if (!ms || !Number.isFinite(ms) || ms < now - 60000) return '';   // (a reset already past says nothing)
   const d = new Date(ms);
   const time = d.toLocaleTimeString(locale || [], { hour: 'numeric', minute: '2-digit' });
   const today = d.toDateString() === new Date(now).toDateString();
@@ -89,7 +89,7 @@ function barState(w, opts) {
 export function fullWindows(limits, opts) {
   const out = [];
   for (const w of limits?.windows || []) {
-    if (!(w.utilization >= 1 || (limits.status === 'rejected' && w.utilization >= 0.95)) || !w.resetsAt) continue;
+    if (!(w.utilization >= 1 || (limits.status === 'rejected' && w.utilization >= 0.95)) || !w.resetsAt || w.resetsAt < (opts?.now ?? Date.now())) continue;
     const label = w.label || (w.kind === 'five_hour' ? '5-hour' : w.kind === 'seven_day' ? 'Weekly' : limitLabel(w.kind).replace(/^weekly /, ''));
     out.push({ kind: w.kind, label, text: `${label}: back ${resetText(w.resetsAt, opts)}`, at: w.resetsAt });
   }

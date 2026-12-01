@@ -1547,6 +1547,182 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  // RAPID AND ULTRACODE, AND THE PLAN'S LIMIT (slice 4, y3kode 0.3.25; Colin, 29 Nov 2026: "you can't reset your limit in
+  // y3k, you can't select ultracode or rapid mode"). The view: each switch says where it stands as Claude Code reports it,
+  // rapid only ever switched on through its sheet (billed to usage credits, the price for the model on screen), the
+  // meters say when each window resets and where the person's usage page is, and a refusal is said once, plainly.
+  await ok('the view: rapid and ultracode on the toolbar, each said as Claude Code reports it; rapid on only through its sheet, which says it is billed to usage credits with the model\'s price; off is one press; credits off is "unavailable" and its sheet is the usage page alone (slice 4)', async () => {
+    const asked = bridge();
+    const plain = window.y3kCode.cmd;
+    window.y3kCode.cmd = async (o) => { plain(o); return o.cmd === 'session.setUltracode' ? { ok: true, on: !!o.on, requested: !!o.on, available: true } : { ok: true }; };
+    const realOpen = globalThis.open;
+    const opened = [];
+    globalThis.open = (u) => { opened.push(u); return null; };
+    // (the sheets remember an "always" in the browser's storage: a stand-in one here)
+    const hadStore = 'localStorage' in globalThis, realStore = globalThis.localStorage, kept = new Map();
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    try {
+      const cv = await viewWith('rapid', { link: { companion: () => ({ name: 'Orion' }), talk: () => {} } });
+      cv.open();
+      await settle(10);
+      cv._hello({ version: '0.3.25', workflowAgents: 4 });
+      cv._feed({ type: 'provider.status', provider: 'claude', models: [
+        { id: 'default', label: 'Default (recommended)', resolved: 'claude-fable-5-2', fast: true },
+        { id: 'opus', label: 'Opus 5.5', resolved: 'claude-opus-5-5', fast: true },
+        { id: 'sonnet', label: 'Sonnet 5.5', resolved: 'claude-sonnet-5-5' },
+      ] });
+      const sid = 'rp1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/rp1', mode: 'ask' });
+      cv._feed({ sid, type: 'fast.changed', asked: false, state: 'off', why: 'sdk_opt_in_required' });
+      cv._feed({ sid, type: 'ultracode.changed', on: false, requested: false, available: true });
+      tick(); await settle(); tick();
+      const rapid = () => $('button.cv-rapid'), ultra = () => $('button.cv-ultra');
+      const card = () => document.body.querySelector('div.consent-card');
+      assert.ok(rapid() && !rapid().hidden && ultra() && !ultra().hidden, 'the switches are not on the toolbar');
+      assert.equal(rapid().querySelector('span.cv-g').dataset.pour, 'bolt', 'rapid is not poured');
+      assert.equal(ultra().querySelector('span.cv-g').dataset.pour, 'ultra');
+      assert.match(rapid().title, /^Rapid: off · Fable 5\.2 up to 2\.5× faster, billed to your usage credits/);
+      assert.equal(rapid().getAttribute('aria-pressed'), 'false');
+      // pressed: the sheet, and nothing asked until it is answered; cancelled, nothing at all
+      rapid().click();
+      await settle();
+      assert.ok(card(), 'no sheet');
+      const note = card().querySelector('p.consent-note').textContent;
+      assert.match(card().querySelector('h3.consent-title').textContent, /^Switch rapid on for Fable 5\.2\?$/);
+      assert.match(note, /billed to your usage credits, never to the plan, even while the plan has usage left: \$16 per million tokens in and \$80 out on Fable 5\.2/);
+      assert.match(note, /claude\.ai\/settings\/usage; y3k never does any of that/);
+      assert.match(note, /Keep going switches it off before it says anything for you/);
+      assert.equal(card().querySelector('button.consent-always'), null, 'something billed can be allowed always');
+      assert.equal(asked('session.setFast').length, 0, 'asked before the sheet was answered');
+      card().querySelector('button.consent-cancel').click();
+      await settle();
+      assert.equal(asked('session.setFast').length, 0);
+      rapid().click(); await settle();
+      card().querySelector('button.consent-once').click();
+      await settle(); tick();
+      assert.deepEqual(asked('session.setFast').map((o) => [o.sid, o.on]), [[sid, true]]);
+      // as Claude Code says it: asked (from the next turn), then on after the turn, lit
+      cv._feed({ sid, type: 'fast.changed', asked: true, state: 'off', why: 'sdk_opt_in_required' });
+      tick();
+      assert.ok(rapid().classList.contains('on'));
+      assert.match(rapid().title, /from the next turn/);
+      cv._feed({ sid, type: 'fast.changed', asked: true, state: 'on', why: null });
+      cv._feed({ sid, type: 'usage.cost', totalUsd: 0.42, apiEquivalent: true });
+      cv._feed({ sid, type: 'session.ready', auth: 'none' });
+      cv._feed({ sid, type: 'usage.turn', inputTokens: 10, outputTokens: 10, fast: true });
+      tick();
+      assert.match(rapid().title, /^Rapid: on · Fable 5\.2/);
+      assert.equal(rapid().getAttribute('aria-pressed'), 'true');
+      // off: one press, no sheet
+      rapid().click(); await settle();
+      assert.equal(card(), null, 'switching off asked first');
+      assert.deepEqual(asked('session.setFast').map((o) => o.on), [true, false]);
+      // cooling down, refused for credits, a model without it
+      cv._feed({ sid, type: 'fast.changed', asked: true, state: 'cooldown', why: null }); tick();
+      assert.match(rapid().title, /cooling down/);
+      cv._feed({ sid, type: 'fast.changed', asked: true, state: 'off', why: 'extra_usage_disabled' }); tick();
+      assert.ok(rapid().classList.contains('unavail'));
+      assert.match(rapid().title, /unavailable: usage credits are off/);
+      cv._feed({ sid, type: 'fast.changed', asked: false, state: 'off', why: 'sdk_opt_in_required' });
+      cv._feed({ sid, type: 'model.changed', model: 'sonnet' }); tick();
+      assert.match(rapid().title, /^Rapid runs on Fable 5\.2, Opus 5\.5 and Opus 5; this conversation is on Sonnet 5\.5$/);
+      rapid().click(); await settle();
+      assert.equal(card(), null, 'a sheet for a model rapid does not run on');
+      // usage credits off (get_usage): unavailable, and its sheet is the person's usage page and nothing else
+      cv._feed({ sid, type: 'model.changed', model: 'opus' });
+      cv._feed({ sid, type: 'usage.limits', provider: 'claude', status: null, windows: [{ kind: 'five_hour', utilization: 0.4, resetsAt: Date.now() + 3600e3 }], credits: { on: false, why: 'out_of_credits', used: 0, cap: 40, currency: 'USD' } });
+      tick();
+      assert.match(rapid().title, /^Rapid: unavailable: usage credits are off/);
+      const before = asked('session.setFast').length;
+      rapid().click(); await settle();
+      assert.match(card().querySelector('h3.consent-title').textContent, /^Rapid needs usage credits$/);
+      assert.match(card().querySelector('p.consent-note').textContent, /y3k never turns them on or buys anything/);
+      card().querySelector('button.consent-once').click(); await settle();
+      assert.deepEqual(opened, ['https://claude.ai/settings/usage']);
+      assert.equal(asked('session.setFast').length, before, 'the usage page switched rapid on');
+      // ultracode: its sheet says what it spends; on as read back; off one press
+      ultra().click(); await settle();
+      const unote = card().querySelector('p.consent-note').textContent;
+      assert.match(unote, /\(on this computer, 4 at a time\)/);
+      assert.match(unote, /several times faster/);
+      assert.match(unote, /keep going holds it off while it speaks for you/);
+      card().querySelector('button.consent-once').click(); await settle(); tick();
+      assert.deepEqual(asked('session.setUltracode').map((o) => o.on), [true]);
+      cv._feed({ sid, type: 'ultracode.changed', on: true, requested: true, available: true }); tick();
+      assert.ok(ultra().classList.contains('on'));
+      assert.match(ultra().title, /^Ultracode: on/);
+      ultra().click(); await settle();
+      assert.equal(card(), null);
+      assert.deepEqual(asked('session.setUltracode').map((o) => o.on), [true, false]);
+      cv._feed({ sid, type: 'ultracode.changed', on: false, requested: false, available: false }); tick();
+      assert.match(ultra().title, /not available with this model or plan/);
+      // an older y3kode: shown, faint, saying what to update; another tool: hidden
+      cv._hello({ version: '0.3.24' });
+      cv._feed({ sid, type: 'model.changed', model: 'opus' }); tick();
+      assert.match(rapid().title, /Update y3kode to 0\.3\.25/);
+      assert.ok(rapid().classList.contains('unavail'));
+      cv._feed({ sid: 'rp2', type: 'session.started', provider: 'codex', cwd: '/tmp/rp2', mode: 'ask' });
+      $('textarea.cv-input')?.focus();
+      cv._show('rp2'); tick(); await settle(); tick();
+      assert.ok(rapid().hidden && ultra().hidden, 'rapid and ultracode for a tool that has neither');
+      cv.close();
+    } finally {
+      globalThis.open = realOpen;
+      if (hadStore) globalThis.localStorage = realStore; else delete globalThis.localStorage;
+      delete window.y3kCode;
+    }
+  });
+
+  await ok('the view: the meters say when each window resets, a full one as when it is back, the person\'s usage page one press away; a refusal is said once in the room with its reset and the page; the cost chip says billed once a rapid turn ran (slice 4)', async () => {
+    bridge();
+    try {
+      const cv = await viewWith('limits', {});
+      cv.open();
+      await settle(10);
+      cv._hello({ version: '0.3.25' });
+      const sid = 'lm1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/lm1', mode: 'ask' });
+      const soon = Date.now() + 2 * 3600e3, later = Date.now() + 50 * 3600e3;
+      cv._feed({ sid, type: 'usage.limits', provider: 'claude', status: null, windows: [{ kind: 'five_hour', utilization: 0.5, resetsAt: soon }, { kind: 'seven_day', utilization: 0.72, resetsAt: later },
+        { kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: later }] });
+      tick(); await settle(); tick();
+      const { resetText } = await import('../src/code/render/meters.js');
+      const resets = $$('div.mt-lim span.mt-reset').map((r) => r.textContent);
+      assert.deepEqual(resets, [resetText(soon, { short: true }), resetText(later, { short: true })]);
+      assert.equal($('span.mt-back').textContent, `Fable: back ${resetText(later)}`);
+      const a = $('a.mt-usage');
+      assert.deepEqual([a.href, a.target, a.rel], ['https://claude.ai/settings/usage', '_blank', 'noopener noreferrer']);
+      assert.match(a.title, /y3k never turns credits on or buys anything/);
+      // refused: one line in the room, its reset and the page; the turn's raw words are not said again
+      cv._feed({ sid, type: 'turn.started' });
+      cv._feed({ sid, type: 'usage.limits', provider: 'claude', status: 'rejected', windows: [{ kind: 'five_hour', utilization: 1, resetsAt: soon }], credits: { on: false, why: 'credits_required', required: true } });
+      cv._feed({ sid, type: 'usage.limits', provider: 'claude', status: 'rejected', windows: [{ kind: 'five_hour', utilization: 1, resetsAt: soon }] });
+      cv._feed({ sid, type: 'turn.ended', status: 'error', error: `You've hit your usage limit. It resets at ${new Date(soon).toISOString()}.` });
+      tick();
+      const lines = $$('div.cv-limitline');
+      assert.equal(lines.length, 1, 'a refusal said twice');
+      // (both full windows: the 5-hour one refused now, and Fable's own week, known from the reading before)
+      const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      assert.match(lines[0].textContent, new RegExp(`^Your plan's limit is reached: the 5-hour limit is back at ${esc(resetText(soon))}; the Fable limit is back ${esc(resetText(later))}\\.? Nobody can reset it early, from here or anywhere\\. Usage credits carry work past it; they are off now`));
+      assert.equal(lines[0].querySelector('a.cv-usagelink').href, 'https://claude.ai/settings/usage');
+      assert.ok(!/You've hit your usage limit/.test($('div.cv-list').textContent), 'Claude Code\'s raw words said again');
+      assert.match($('div.cv-list').textContent, /Not sent: your plan's limit is reached \(see above\)\./);
+      assert.match($('span.mt-back').textContent, /^5-hour: back /, 'the full 5-hour window is not said as when it is back');
+      // a rapid turn: the cost chip says billed
+      cv._feed({ sid, type: 'session.ready', auth: 'none' });
+      cv._feed({ sid, type: 'usage.cost', totalUsd: 0.31, apiEquivalent: true });
+      tick();
+      assert.match($('div.mt-cost').textContent, /covered$/);
+      cv._feed({ sid, type: 'usage.turn', inputTokens: 1, outputTokens: 1, fast: true });
+      tick();
+      assert.match($('div.mt-cost').textContent, /· billed$/);
+      assert.match($('div.mt-cost').title, /Rapid turns are billed to your usage credits \(1 so far/);
+      cv.close();
+    } finally {
+      delete window.y3kCode;
+    }
+  });
+
   // THEN COME BACK (2026-11-27). Colin signed Claude Code in, in a terminal, came back, and the folder screen went on
   // telling him to: "Check again" was below the fold. Coming back to the page is the signal now (lookAgain). And a
   // start turned away for the sign-in says the command that works, whatever the engine names (src/code/sign-in.js).
