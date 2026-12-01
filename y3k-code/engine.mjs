@@ -1038,6 +1038,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       update: updater.able,
       // the switch (keep.mjs): on, which conversation, what it waits for
       keep: keeper.status(),
+      // how many agents a workflow runs at once on this computer (0.3.25: the ultracode sheet says it)
+      workflowAgents: claude.workflowAgents(totalMem),
       // the burn switch (burn.mjs, 0.3.16): set only from kode's button
       burn: burn.status(),
       sessions: [...sessions.values()].map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),

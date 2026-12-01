@@ -52,8 +52,30 @@ export const dropState = (doc = globalThis.document) => {
 // as a dropped file is, y3kode 0.3.14) and named in the message, in order, for
 // the coder to open with its own tools (Claude Code's Read shows the model a
 // picture file as a picture). The files have no count either.
+//
+// A HUNDRED FROM y3kode 0.3.25 (slice 4). The Messages API takes 600 images in
+// a request, 100 on a model with a 200k context window, and the conversation's
+// earlier pictures count toward a request too: so 100 a message (engine.mjs
+// MAX_IMAGES), as many of them in the message as fit a 24MB budget of base64
+// under the engine's 32MB door with the words beside them, and the rest saved
+// as files as before. In order: once one does not fit, the rest are files.
+// Every picture is first shrunk to the 2,576px long edge the models read
+// (KODE_SIDE), so many pictures stay inside the API's stricter size for a
+// request of more than twenty (vision docs, 1 Dec 2026: 3,000px is safe).
 export const INLINE_IMAGES = 4;
-export const splitPictures = (pics) => ({ inline: (pics || []).slice(0, INLINE_IMAGES), saved: (pics || []).slice(INLINE_IMAGES) });
+export const INLINE_MAX = 100;
+export const MANY_ENGINE = '0.3.25';
+export const INLINE_BUDGET = 24 * 1024 * 1024;
+export const KODE_SIDE = 2576;
+export function splitPictures(pics, { max = INLINE_IMAGES, budget = INLINE_BUDGET } = {}) {
+  const inline = [], saved = [];
+  let used = 0;
+  for (const p of pics || []) {
+    const n = String(p?.data || '').length;
+    if (!saved.length && inline.length < max && used + n <= budget) { inline.push(p); used += n; } else saved.push(p);
+  }
+  return { inline, saved };
+}
 
 // WHAT A CODER IS HANDED AS IT IS. Every coder y3kode drives reads PNG, JPEG,
 // GIF and WebP (y3k-code/adapters/*.mjs drop anything else), and Anthropic

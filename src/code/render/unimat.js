@@ -29,6 +29,10 @@ const DRAW = {
   plug: { d: 'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21' },
   activity: { d: 'M3 12h4l3-7 4 14 3-7h4' },
   key: { d: 'M7.5 10a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.7 11.3 20 2M16.5 5.5l2.5 2.5M14 8l2 2' },
+  // RAPID and ULTRACODE (slice 4, 1 Dec 2026): Claude Code's own mark for fast mode is ↯, drawn here as a bolt; ultracode
+  // is many agents at once, drawn as one with four about it
+  bolt: { d: 'M13.2 2.8 5.6 13.1h5.6l-1.3 8.1 7.6-10.3h-5.6z' },
+  ultra: { d: 'M12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zM9.9 10.3 6.6 7.6M14.1 10.3l3.3-2.7M9.9 13.7l-3.3 2.7M14.1 13.7l3.3 2.7M5.2 3.7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18.8 3.7a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5.2 16.3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18.8 16.3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z' },
 };
 
 // The red the thought tab's close light wears (windows.js LIGHTS): what stops, stops in it.
@@ -43,6 +47,11 @@ export const GEMINI = [[0.45, 0.68, 0.94], [0.67, 0.52, 0.85], [0.92, 0.52, 0.57
 export const PINK = [1.00, 0.66, 0.84];
 export const EMBER = [1.00, 0.70, 0.40];
 export const GREEN = [0.53, 0.92, 0.61];
+// rapid's charge while it is on (an electric sky, the bolt's own), and ultracode's violet (Orion's end of the
+// personality's rainbow: many minds at once); rapid cooling down wears a steel grey
+export const ELECTRIC = [0.56, 0.86, 1.00];
+export const VIOLET = [0.74, 0.60, 1.00];
+export const STEEL = [0.62, 0.67, 0.76];
 
 // What each piece is poured as. svg recipes pour the host's own drawing; a shape recipe is the material itself in that
 // shape, the size of its host. trans 0.6 is the presence's microphone and camera's own, in the same bar.
@@ -59,6 +68,8 @@ export const POUR = {
   plug: { size: 24, trans: 0.6, seed: 87.5 },
   activity: { size: 24, trans: 0.6, seed: 88.9 },
   key: { size: 24, trans: 0.6, seed: 90.3 },
+  bolt: { size: 24, trans: 0.6, seed: 92.9 },
+  ultra: { size: 24, trans: 0.6, seed: 94.3 },
   tell: { shape: 'disc', size: 20, tint: PINK, trans: 0, envFloor: 0.45, seed: 91.7 },
   // the personality: a track poured in the rainbow (the material's ramp, mercury-buttons.js uRamp), the size of its host,
   // held still as the house's borders are; and a bead that wears the colour where it sits (its host's data-tint)

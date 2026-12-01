@@ -37,6 +37,20 @@ export async function shrinkPicture(file, { side, maxBytes }) {
   } catch { return null; } finally { URL.revokeObjectURL(url); }
 }
 
+// How many pixels a picture is, as the browser draws it (null if it cannot):
+// kode shrinks one past the long edge the models read (kode-drop.js KODE_SIDE).
+export async function pictureSize(file) {
+  let url = null;
+  try {
+    if (typeof Image !== 'function') return null;
+    url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img.naturalWidth && img.naturalHeight ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+  } catch { return null; } finally { if (url) URL.revokeObjectURL(url); }
+}
+
 // Does this picked file move (src/media-rules.mjs walks it)? Its first bytes
 // say whether it could, so a JPEG is never read whole for this.
 export async function movingPicture(file) {

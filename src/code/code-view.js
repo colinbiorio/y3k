@@ -13,11 +13,11 @@ import { MODES, MODE_INFO } from './protocol.js';
 import { waitForVersion, setLiveModel } from '../own-brain.js';
 import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
-import { updateRing, updateBars, updateCost, billingOf, usdText } from './render/meters.js';
+import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
-import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN } from './render/unimat.js';
+import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN, ELECTRIC, VIOLET, STEEL } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
 import { consent } from '../consent.js';
@@ -29,8 +29,8 @@ import {
 import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { signInLine, toolOfLogin } from './sign-in.js';
 import { createVoicer, forVoice, getRank, setRank, RANK_NAMES, RANK_LINES, mask } from './voice.js';
-import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, splitPictures } from '../kode-drop.js';
-import { shrinkPicture } from '../picture.js';
+import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
+import { shrinkPicture, pictureSize } from '../picture.js';
 
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', opencode: 'OpenCode' };
 const EFFORT_LABEL = { low: 'low', medium: 'medium', high: 'high', xhigh: 'extra high', max: 'max' };
@@ -1145,7 +1145,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       const right = toolButtons();
       bar = {
         right, tools: [...right.children], keep: right.querySelector('.cv-keep'), burn: right.querySelector('.cv-burn'),
-        ring: null, bars: null, cost: null, tell: slot(),
+        rapid: right.querySelector('.cv-rapid'), ultra: right.querySelector('.cv-ultra'),
+        ring: null, bars: null, cost: null, tell: slot(), back: slot(), usage: slot(),
         row2: h('div.cv-controls'), name: slot(), folder: slot(), provider: slot(), model: slot(), effort: slot(), modes: slot(), persona: slot(),
       };
       bar.row = h('div.cv-row', right);
@@ -1214,7 +1215,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const lim = s ? (s.usage.limits || lastLimits()) : lastLimits();
     if (s) {
       if (bar.ring) updateRing(bar.ring, s.usage.context); else { bar.ring = contextRing(s.usage.context); bar.ring.tabIndex = 0; bar.ring.setAttribute('role', 'button'); }
-      const billing = billingOf({ authSource: s.authSource, account: S.accounts?.[s.provider] });
+      const billing = { ...billingOf({ authSource: s.authSource, account: S.accounts?.[s.provider] }), fast: s.usage.fastTurns | 0 };
       if (bar.cost) updateCost(bar.cost, s.usage.cost, billing); else bar.cost = costChip(s.usage.cost, billing);
     }
     if (s || lim) {
@@ -1228,8 +1229,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       tell.addEventListener('click', () => { s.noteBack = { text: draftBack(s) }; renderDock(); renderMeters(currentSession()); });
       return tell;
     });
-    arrange(bar.right, [s ? bar.ring : null, s || lim ? bar.bars : null, s ? bar.cost : null, bar.tell.el, ...bar.tools]);
+    // A WINDOW THAT IS FULL, SAID PLAINLY, AND THE PLAN'S OWN PAGE ONE PRESS AWAY (slice 4; Colin, 29 Nov 2026: "you
+    // can't reset your limit in y3k"). Nobody can reset a limit, here or anywhere: what can be said is when it is back
+    // ("Fable: back Thu 3:00 PM"), and where usage credits are his to turn on and cap: claude.ai/settings/usage, his
+    // own page. y3k only links to it; nothing here turns credits on, buys or spends.
+    const full = fullWindows(lim);
+    keyed(bar.back, full.length ? full.map((f) => f.text).join('|') : null,
+      () => h('span.mt-back', { role: 'status', title: 'A limit of your plan that is used up, and when it is back. Nobody can reset it early; usage credits, on your plan\'s usage page, carry work past it.' }, ...full.map((f) => h('span', f.text))));
+    keyed(bar.usage, (s ? s.provider === 'claude' : !!lim) ? 'usage' : null,
+      () => h('a.mt-usage', { href: USAGE_URL, target: '_blank', rel: 'noopener noreferrer', title: 'Your plan\'s usage, its limits and your usage credits, on claude.ai: yours to manage there. y3k never turns credits on or buys anything.' }, 'usage', h('span.mt-arrow', { 'aria-hidden': 'true' }, '↗')));
+    arrange(bar.right, [s ? bar.ring : null, s || lim ? bar.bars : null, bar.back.el, bar.usage.el, s ? bar.cost : null, bar.tell.el, ...bar.tools]);
     if (bar.bars && !bar.bars.hasAttribute('tabindex')) { bar.bars.tabIndex = 0; bar.bars.setAttribute('role', 'button'); }
+    paintRapid(s);
+    paintUltra(s);
     if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; tintSwitch(bar.burn, on && EMBER); }
     if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; tintSwitch(bar.keep, on && GREEN); }
     expanded();
@@ -1352,6 +1364,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // BURN (0.3.16): the switch for ~/orion/bin/burn, at the top of kode; only this button sets it
     const burnBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-burn', { type: 'button', title: 'Burn: off', 'aria-pressed': 'false', hidden: true }, glyph('flame'));
     burnBtn.addEventListener('click', () => toggleBurn());
+    // RAPID AND ULTRACODE (slice 4, y3kode 0.3.25): Claude Code's own, each the person's to switch, behind a sheet
+    // that says what it costs (toggleRapid, toggleUltra); hidden for a tool that has neither
+    const rapid = h('button.cv-iconbtn.cv-glyphbtn.cv-rapid', { type: 'button', title: 'Rapid', 'aria-pressed': 'false', hidden: true }, glyph('bolt'));
+    rapid.addEventListener('click', () => toggleRapid());
+    const ultra = h('button.cv-iconbtn.cv-glyphbtn.cv-ultra', { type: 'button', title: 'Ultracode', 'aria-pressed': 'false', hidden: true }, glyph('ultra'));
+    ultra.addEventListener('click', () => toggleUltra());
     const keys = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Coding tools and keys' }, glyph('key'));
     keys.addEventListener('click', () => toggleDrawer('providers'));
     const plug = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Connectors' }, glyph('plug'));
@@ -1361,7 +1379,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     agentsBtn.addEventListener('click', () => toggleDrawer('agents'));
     const act = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'What y3kode did on this computer' }, glyph('activity'));
     act.addEventListener('click', () => toggleDrawer('activity'));
-    right.append(burnBtn, keep, agentsBtn, plug, act, keys);
+    right.append(rapid, ultra, burnBtn, keep, agentsBtn, plug, act, keys);
     return right;
   }
 
@@ -1495,6 +1513,123 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     toast(r.on ? 'Burn on: the next session starts within five minutes.' : 'Burn off: a session already running finishes its turn; nothing new starts.');
     renderChrome();
   }
+  // RAPID AND ULTRACODE (slice 4, 1 Dec 2026; Colin, 29 Nov: "you can't select ultracode or rapid mode -- those would be
+  // great, with our own y3k twist on the visual presentation"). Two of Claude Code's own, each a glyph poured in the
+  // material on the toolbar (a bolt, Claude Code's own ↯ for fast mode; one mind with four about it), lit in its own
+  // colour while it is on, and each said as Claude Code reports it, never as the wish (y3kode 0.3.25: fast.changed,
+  // ultracode.changed).
+  //   RAPID is fast mode: the same model, up to 2.5 times faster, and on a Claude plan paid ONLY from usage credits,
+  //   never from the plan. So it is switched on by the person alone, behind a sheet that says so with the price for
+  //   the model on screen, asked every time; it is never restored by itself, and keep going switches it off before it
+  //   says anything for them (the engine's holdForKeep). Where the credits are off it says "unavailable", with the
+  //   person's own usage page: y3k never turns credits on, caps or buys them.
+  //   ULTRACODE has Claude plan each substantial task as a workflow of many agents at once: it spends the plan's
+  //   limits faster, and its sheet says how. Keep going holds it off while it speaks; the person's next line gives
+  //   it back.
+  const MORE_ENGINE = '0.3.25';
+  const USAGE_URL = 'https://claude.ai/settings/usage';
+  const RAPID_PRICE = { 'Fable 5.2': '$16 per million tokens in and $80 out', 'Opus 5.5': '$8 per million tokens in and $40 out', 'Opus 5': '$10 per million tokens in and $50 out' };
+  const CREDITS_OFF = new Set(['extra_usage_disabled', 'out_of_credits', 'free', 'credits_required']);
+  const RAPID_CREDITS_NOTE = 'Rapid is Claude Code\'s fast mode, and on a Claude plan it is paid for only from usage credits, which are off on your plan now. '
+    + 'They are yours to turn on, cap and buy on your own page at claude.ai/settings/usage; y3k never turns them on or buys anything. Once they are on, rapid can be switched on here.';
+  // the model on screen, and whether rapid runs on it: as the coder says (y3kode 0.3.25 lists each model's fast mode), else by its name
+  function rapidModel(s) {
+    const opts = modelOptions(s.provider);
+    const name = chosenModel(s).name.replace(/ 1M$/, '');
+    const said = (S.models[s.provider] || []).some((m) => m.fast);
+    const o = pickOption(opts, s.model || 'default');
+    return { name, price: RAPID_PRICE[name] || null, ok: said && o ? !!o.fast : !!RAPID_PRICE[name] };
+  }
+  function rapidNote(m) {
+    const price = m.price ? `${m.price} on ${m.name}` : 'from $8 per million tokens in and $40 out on Opus 5.5 to $16 and $80 on Fable 5.2';
+    return `Rapid is Claude Code's fast mode: the same ${m.name} answers up to 2.5 times faster. On your Claude plan it is billed to your usage credits, `
+      + `never to the plan, even while the plan has usage left: ${price}, and the first rapid turn pays for the whole conversation again. `
+      + 'Usage credits are turned on, capped and bought on your own page at claude.ai/settings/usage; y3k never does any of that, and nothing here spends unless you switch this on. '
+      + 'It stays on for this conversation until you switch it off. Keep going switches it off before it says anything for you, so nothing is billed while you are away.';
+  }
+  function ultraNote() {
+    const n = hello?.workflowAgents;
+    return `Ultracode has Claude plan each substantial task as a workflow: a script that runs many agents at once${n ? ` (on this computer, ${n} at a time)` : ''}, `
+      + 'often more than one workflow for a single request. It spends your plan\'s 5-hour and weekly limits several times faster than the same work without it: '
+      + 'every agent starts with about 22,000 tokens of its own before it does anything. In ask mode each workflow asks you before it starts. '
+      + 'It stays on for this conversation until you switch it off; keep going holds it off while it speaks for you, so no workflow runs while you are away, '
+      + 'and your next message turns it back on. The word "ultracode" in a message asks for one workflow, for that message only.';
+  }
+  const creditsOff = (s) => (s?.usage.limits?.credits || lastLimits()?.credits)?.on === false;
+  function rapidState(s) {
+    if (!s || s.provider !== 'claude') return { kind: 'no' };
+    if (!versionAtLeast(hello?.version, MORE_ENGINE)) return { kind: 'old', title: `Rapid: Claude Code's fast mode. Update y3kode to ${MORE_ENGINE} to switch it on here` };
+    const f = s.fast || {};
+    const m = rapidModel(s);
+    if (f.asked && f.state === 'on') return { kind: 'on', title: `Rapid: on · ${m.name} answers up to 2.5× faster, billed to your usage credits · press to switch off`, tint: ELECTRIC };
+    if (f.asked && f.state === 'cooldown') return { kind: 'cooldown', title: 'Rapid: cooling down after its own rate limit; standard speed until it lifts · press to switch off', tint: STEEL };
+    if (f.asked && CREDITS_OFF.has(f.why)) return { kind: 'refused', title: 'Rapid: unavailable: usage credits are off (claude.ai/settings/usage) · press to switch off' };
+    if (f.asked && f.why && f.why !== 'sdk_opt_in_required') return { kind: 'refused', title: `Rapid: unavailable (${f.why.replace(/_/g, ' ')}) · press to switch off` };
+    if (f.asked) return { kind: 'asked', title: 'Rapid: on from the next turn; Claude Code says then whether it took · press to switch off', tint: ELECTRIC };
+    if (!m.ok) return { kind: 'model', title: `Rapid runs on Fable 5.2, Opus 5.5 and Opus 5; this conversation is on ${m.name}` };
+    if (creditsOff(s)) return { kind: 'credits', title: 'Rapid: unavailable: usage credits are off · press for your usage page' };
+    return { kind: 'off', title: `Rapid: off · ${m.name} up to 2.5× faster, billed to your usage credits · press to choose` };
+  }
+  function ultraState(s) {
+    if (!s || s.provider !== 'claude') return { kind: 'no' };
+    if (!versionAtLeast(hello?.version, MORE_ENGINE)) return { kind: 'old', title: `Ultracode: Claude Code's workflows of many agents. Update y3kode to ${MORE_ENGINE} to switch it on here` };
+    const u = s.ultracode;
+    if (u && !u.available) return { kind: 'none', title: 'Ultracode is not available with this model or plan' };
+    if (u?.on) return { kind: 'on', title: 'Ultracode: on · each substantial task runs as a workflow of many agents, spending your plan faster · press to switch off', tint: VIOLET };
+    if (u?.requested) return { kind: 'asked', title: 'Ultracode: asked for, and Claude Code has not switched it on · press to switch off' };
+    return { kind: 'off', title: 'Ultracode: off · Claude plans each substantial task as a workflow of many agents at once · press to choose' };
+  }
+  function paintSwitch(btn, st, lit) {
+    if (!btn) return;
+    btn.hidden = st.kind === 'no';
+    btn.classList.toggle('on', lit);
+    btn.classList.toggle('unavail', ['old', 'model', 'credits', 'refused', 'none'].includes(st.kind));
+    btn.setAttribute('aria-pressed', String(lit));
+    if (btn.title !== (st.title || '')) btn.title = st.title || '';
+    tintSwitch(btn, st.tint || null);
+  }
+  function paintRapid(s) { const st = rapidState(s); paintSwitch(bar?.rapid, st, ['on', 'asked', 'cooldown'].includes(st.kind)); }
+  function paintUltra(s) { const st = ultraState(s); paintSwitch(bar?.ultra, st, st.kind === 'on'); }
+  const openUsage = () => { try { globalThis.open?.(USAGE_URL, '_blank', 'noopener,noreferrer'); } catch { /* a page that may not open one */ } };
+  async function toggleRapid() {
+    const s = currentSession();
+    if (!s || viewingSid || s.state === 'ended') { toast('Rapid is for the conversation that is open: say something to it first.'); return; }
+    const st = rapidState(s);
+    if (st.kind === 'old' || st.kind === 'model') { toast(st.title); return; }
+    if (['on', 'asked', 'cooldown', 'refused'].includes(st.kind)) {
+      const r = await cmd({ cmd: 'session.setFast', sid: s.sid, on: false });
+      toast(r?.ok ? 'Rapid off: standard speed, covered by your plan, from the next turn.' : r?.error || 'Could not switch rapid off.');
+      return;
+    }
+    if (st.kind === 'credits') {
+      const a = await consent({ kind: 'kode-rapid-credits', title: 'Rapid needs usage credits', note: RAPID_CREDITS_NOTE, always: false, once: 'open the usage page', cancel: 'not now' });
+      if (a) openUsage();
+      return;
+    }
+    const m = rapidModel(s);
+    // (asked every time: nothing but this press switches on something billed)
+    const answer = await consent({ kind: 'kode-rapid', title: `Switch rapid on for ${m.name}?`, note: rapidNote(m), always: false, once: 'switch rapid on', cancel: 'cancel' });
+    if (!answer) return;
+    const r = await cmd({ cmd: 'session.setFast', sid: s.sid, on: true });
+    toast(r?.ok ? 'Rapid on from the next turn: Claude Code says then whether it took.' : r?.error || 'Could not switch rapid on.');
+  }
+  async function toggleUltra() {
+    const s = currentSession();
+    if (!s || viewingSid || s.state === 'ended') { toast('Ultracode is for the conversation that is open: say something to it first.'); return; }
+    const st = ultraState(s);
+    if (st.kind === 'old' || st.kind === 'none') { toast(st.title); return; }
+    if (st.kind === 'on' || st.kind === 'asked') {
+      const r = await cmd({ cmd: 'session.setUltracode', sid: s.sid, on: false });
+      if (!r?.ok) toast(r?.error || 'Could not switch ultracode off.');
+      return;
+    }
+    const answer = await consent({ kind: 'kode-ultracode', title: 'Switch ultracode on?', note: ultraNote(), always: 'always allow', once: 'allow just this time', cancel: 'cancel' });
+    if (!answer) return;
+    const r = await cmd({ cmd: 'session.setUltracode', sid: s.sid, on: true });
+    if (!r?.ok) { toast(r?.error || 'Could not switch ultracode on.'); return; }
+    if (!r.on) toast(r.available === false ? 'Ultracode is not available with this model or plan.' : 'Claude Code did not switch ultracode on.');
+  }
+
   async function toggleKeep() {
     const on = !!S.keep?.on;
     if (on) { const r = await cmd({ cmd: 'keep.set', on: false }); if (!r?.ok) toast(r?.error || 'Could not switch it off.'); return; }
@@ -1597,7 +1732,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const fromSession = S.models[provider];
     const p = S.providers.find((x) => x.id === provider);
     const named = fromSession?.length
-      ? fromSession.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || '', efforts: m.efforts || [], resolved: m.resolved || '' }))
+      ? fromSession.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || '', efforts: m.efforts || [], resolved: m.resolved || '', ...(m.fast ? { fast: true } : {}) }))
       : (p?.models || [{ id: 'default', label: 'Default' }]).map((m) => ({ id: m.id, label: m.label, description: m.description || '', efforts: [] }));
     const more = notOffered(named, catalogFor(provider)).map((m) => ({ id: m.id, label: m.label, description: NOT_NAMED, efforts: [], resolved: '' }));
     return [...named, ...more];
@@ -3161,9 +3296,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
     if (!file.size) { toast(`${file.name || 'that picture'} is empty`); return; }
     let pic = file;
-    if (!fitsAsIs(file)) {
+    // (slice 4: and one past the 2,576px long edge the models read is drawn at that, kode-drop.js KODE_SIDE: nothing
+    // the model sees is lost, the message is lighter, and a conversation of many pictures stays inside the API's
+    // stricter size for a request of more than twenty)
+    const px = fitsAsIs(file) ? await pictureSize(file) : null;
+    if (!fitsAsIs(file) || (px && Math.max(px.w, px.h) > KODE_SIDE)) {
       if (file.size > 25 * 1024 * 1024) { toast('that image is too large to read (25 MB at most)'); return; }
-      pic = await shrinkPicture(file, { side: 1568, maxBytes: Math.floor((KODE_B64_MAX * 3) / 4) });
+      pic = await shrinkPicture(file, { side: KODE_SIDE, maxBytes: Math.floor((KODE_B64_MAX * 3) / 4) });
       if (!pic) { toast('that image could not be read or made small enough — try a PNG or JPEG'); return; }
     }
     const reader = new FileReader();
@@ -3566,7 +3705,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     capLine = null;
     let said = text;
     // the first four pictures in the message itself, any more saved in the folder and named (no count)
-    const { inline: pics, saved } = splitPictures(images());
+    // (a hundred in the message from y3kode 0.3.25, within its door; four before: kode-drop.js)
+    const { inline: pics, saved } = splitPictures(images(), { max: versionAtLeast(hello?.version, MANY_ENGINE) ? INLINE_MAX : INLINE_IMAGES });
     if (files().length || saved.length) {
       const fl = await fileLines(s, saved);
       if (fl.error) { toast(fl.error); return; }

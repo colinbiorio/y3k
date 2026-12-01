@@ -66,21 +66,46 @@ const shownWindows = (limits) => {
   const main = ws.filter((w) => w.kind === 'five_hour' || w.kind === 'seven_day');
   return (main.length ? main : ws).slice(0, 2);
 };
-function barState(w) {
+// WHEN IT RESETS, SAID PLAINLY (slice 4; Colin, 29 Nov 2026: "you can't reset your limit in y3k"). Nobody can reset a
+// plan's limit, from here or anywhere; what can be shown is when it lifts: beside each window, its time, and a window
+// that is full says only that ("Fable: back Thu 3:00 PM", fullWindows). `locale` for the tests; the page's own otherwise.
+export function resetText(ms, { now = Date.now(), locale, short = false } = {}) {
+  if (!ms || !Number.isFinite(ms)) return '';
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString(locale || [], { hour: 'numeric', minute: '2-digit' });
+  const today = d.toDateString() === new Date(now).toDateString();
+  if (today) return time;
+  const day = d.toLocaleDateString(locale || [], { weekday: 'short' });
+  return short ? day : `${day} ${time}`;
+}
+function barState(w, opts) {
   const p = Math.round(Math.max(0, Math.min(1, w.utilization)) * 100);
   const label = limitLabel(w.kind, w.label);
-  return { p, cls: 'mt-lim ' + tone(p), title: `${label} limit: ${p}% used${w.resetsAt ? ` · resets in ${until(w.resetsAt)}` : ''}`, lab: label === '5-hour' ? '5h' : label === 'weekly' ? 'wk' : label.startsWith('weekly ') ? label.slice(7) : label };
+  return { p, cls: 'mt-lim ' + tone(p), title: `${label} limit: ${p}% used${w.resetsAt ? ` · resets ${resetText(w.resetsAt, opts)}, in ${until(w.resetsAt)}` : ''}`, lab: label === '5-hour' ? '5h' : label === 'weekly' ? 'wk' : label.startsWith('weekly ') ? label.slice(7) : label,
+    reset: w.resetsAt ? resetText(w.resetsAt, { ...opts, short: true }) : '' };
+}
+// Every window that is full, said as when it is back: "5-hour: back 4:30 PM", "Fable: back Thu 3:00 PM" (a model's own
+// weekly window by the server's name for it). Refused, a window counts as full whatever its number says.
+export function fullWindows(limits, opts) {
+  const out = [];
+  for (const w of limits?.windows || []) {
+    if (!(w.utilization >= 1 || (limits.status === 'rejected' && w.utilization >= 0.95)) || !w.resetsAt) continue;
+    const label = w.label || (w.kind === 'five_hour' ? '5-hour' : w.kind === 'seven_day' ? 'Weekly' : limitLabel(w.kind).replace(/^weekly /, ''));
+    out.push({ kind: w.kind, label, text: `${label}: back ${resetText(w.resetsAt, opts)}`, at: w.resetsAt });
+  }
+  return out;
 }
 
-export function limitBars(limits) {
+export function limitBars(limits, opts) {
   const ws = shownWindows(limits);
   if (!ws.length) return h('div.mt-limits.none', { title: 'Plan limits appear after the first reply' });
   const el = h('div.mt-limits', ws.map((w) => {
-    const b = barState(w);
+    const b = barState(w, opts);
     const row = h('div', { title: b.title },
       h('span.mt-lab', b.lab),
       h('span.mt-bar', h('span.mt-barfill', { style: { width: b.p + '%' } })),
-      h('span.mt-pct', b.p + '%'));
+      h('span.mt-pct', b.p + '%'),
+      h('span.mt-reset', b.reset));
     row.className = b.cls;
     return row;
   }));
@@ -90,19 +115,21 @@ export function limitBars(limits) {
 
 // The same windows: moved in place. Different ones: a new set (returned — the
 // caller puts it where the old one was). Still none: the same empty one.
-export function updateBars(el, limits) {
+export function updateBars(el, limits, opts) {
   const ws = shownWindows(limits);
-  if (!ws.length) return el.classList.contains('none') ? el : limitBars(limits);
-  if (el.dataset.kinds !== ws.map((w) => w.kind).join(',')) return limitBars(limits);
+  if (!ws.length) return el.classList.contains('none') ? el : limitBars(limits, opts);
+  if (el.dataset.kinds !== ws.map((w) => w.kind).join(',')) return limitBars(limits, opts);
   ws.forEach((w, i) => {
     const row = el.children[i];
-    const b = barState(w);
+    const b = barState(w, opts);
     if (row.className !== b.cls) row.className = b.cls;
     if (row.title !== b.title) row.title = b.title;
     const fill = row.querySelector('.mt-barfill');
     if (fill.style.width !== b.p + '%') fill.style.width = b.p + '%';
     const pct = row.querySelector('.mt-pct');
     if (pct.textContent !== b.p + '%') pct.textContent = b.p + '%';
+    const reset = row.querySelector('.mt-reset');
+    if (reset && reset.textContent !== b.reset) reset.textContent = b.reset;
   });
   return el;
 }
@@ -128,6 +155,12 @@ function costState(cost, billing = {}) {
   if (!cost || cost.totalUsd == null) return { cls: 'mt-cost none', text: '', title: '' };
   const v = cost.totalUsd;
   const usd = usdText(v);
+  // RAPID TURNS ARE BILLED (slice 4): on a Claude plan, fast mode is paid from usage credits, never from the plan; once
+  // one has run, "covered" is no longer the whole truth
+  if (billing.who === 'covered' && billing.fast > 0) {
+    return { cls: 'mt-cost billed', text: `${usd} · billed`,
+      title: `Rapid turns are billed to your usage credits (${billing.fast} so far, at rapid's own prices); the rest is covered by your Claude plan. The figure is the whole session at API prices.` };
+  }
   if (billing.who === 'covered') {
     const plan = billing.plan ? `your Claude ${billing.plan} plan` : 'your Claude plan';
     return { cls: 'mt-cost covered', text: `${usd} · covered`,

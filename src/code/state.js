@@ -23,11 +23,14 @@ function newSession(sid, e = {}) {
   return {
     sid, provider: e.provider || 'claude', cwd: e.cwd || '', title: e.title || null, named: !!e.named,   // named: the person gave the title (session.rename), not the first line
     mode: e.mode || null, model: e.model || null, effort: e.effort || null,
+    // rapid and ultracode as the coder reports them (y3kode 0.3.25): asked is the person's switch, state and why
+    // Claude Code's own fast_mode_state and its reason; ultracode as get_settings read it back
+    fast: null, ultracode: null,
     state: 'starting', ended: null, version: null, providerSessionId: e.providerSessionId || null,
     items: [],            // top-level transcript items, in order
     byKey: new Map(),     // 'm:<id>' | 't:<callId>' | 'p:<requestId>' → item
     todos: [], agents: new Map(), files: [], mcp: [], tools: [],
-    usage: { context: null, limits: null, cost: null, lastTurn: null, turns: 0 },
+    usage: { context: null, limits: null, cost: null, lastTurn: null, turns: 0, fastTurns: 0 },
     waiting: 0,           // permission/question/plan cards open
     unread: false,
     turn: null,           // the turn under way (openTurn), until it ends
@@ -623,7 +626,16 @@ export function apply(S, e, { replay = false } = {}) {
       const next = Array.isArray(e.windows) ? e.windows : [], was = s.usage.limits?.windows || [];
       const same = (a, b) => a.kind === b.kind && (a.label || '') === (b.label || '');
       const windows = e.status == null ? next.slice() : [...was.map((w) => next.find((n) => same(n, w)) || w), ...next.filter((n) => !was.some((w) => same(n, w)))];
-      s.usage.limits = { status: e.status, windows };
+      // usage credits (0.3.25): get_usage says them whole; a refusal says only whether they would carry it, kept beside
+      const credits = e.credits && typeof e.credits === 'object' ? (e.status == null ? e.credits : { ...(s.usage.limits?.credits || {}), ...e.credits }) : s.usage.limits?.credits || null;
+      s.usage.limits = { status: e.status, windows, credits };
+      // REFUSED BY THE PLAN'S LIMIT (0.3.25; Colin: "you can't reset your limit in y3k"). Nobody can reset it; the room
+      // says when it resets, and where usage credits are his to turn on. Once a refusal: a second word of the same
+      // refusal while that line is the newest thing in the room is not a second line.
+      if (e.status === 'rejected' && !(s.items.at(-1)?.kind === 'limit')) {
+        const it = item('limit', { windows: windows.filter((w) => w.resetsAt), credits, at: e.t || Date.now() });
+        s.items.push(it); touch(it);
+      }
       out.meta = true; break;
     }
     case 'usage.cost':
@@ -633,6 +645,7 @@ export function apply(S, e, { replay = false } = {}) {
       break;
     case 'usage.turn':
       s.usage.lastTurn = e;
+      if (e.fast) s.usage.fastTurns = (s.usage.fastTurns | 0) + 1;   // a rapid turn: billed to usage credits (the cost chip)
       if (s.turn) {
         s.turn.tin += e.inputTokens | 0; s.turn.tout += e.outputTokens | 0;
         if (e.durationMs > 0) s.turn.ms = e.durationMs;
@@ -644,6 +657,8 @@ export function apply(S, e, { replay = false } = {}) {
     case 'mode.changed': s.mode = e.mode; out.meta = true; break;
     case 'model.changed': s.model = e.model; out.meta = true; break;
     case 'effort.changed': s.effort = e.effort; out.meta = true; break;
+    case 'fast.changed': s.fast = { asked: !!e.asked, state: e.state || null, why: e.why || null }; out.meta = true; break;
+    case 'ultracode.changed': s.ultracode = { on: !!e.on, requested: !!e.requested, available: e.available !== false }; out.meta = true; break;
     case 'mcp.status': s.mcp = e.servers || []; out.meta = true; break;
     case 'files.changed': s.files = e.paths || []; s.changedThisTurn = true; out.meta = true; break;
     case 'git.status': s.git = { branch: e.branch, ahead: e.ahead | 0, behind: e.behind | 0, files: e.files || [] }; s.branch = e.branch; out.meta = true; break;

@@ -11,7 +11,7 @@ import { markdown, mdStream, codeBlock, copyText } from './markdown.js';
 import { renderDiff, diffStat } from './diff.js';
 import { langOf, highlight } from './highlight.js';
 import { fmtTokens } from './context-panel.js';
-import { usdText } from './meters.js';
+import { usdText, resetText } from './meters.js';
 import { LOGIN } from '../sign-in.js';
 
 const KIND_ICON = { bash: 'terminal', edit: 'edit', write: 'file', read: 'read', search: 'search', web: 'web', mcp: 'plug', task: 'agent', todo: 'todo', plan: 'plan', question: 'question', other: 'dot' };
@@ -530,6 +530,21 @@ export function renderItem(it, ctx) {
         running ? null : h('div.cv-shellfoot',
           h('span.muted', [it.code === 0 ? 'done' : it.code == null ? '' : `exit ${it.code}`, it.ms ? `${(it.ms / 1000).toFixed(1)}s` : '', it.truncated ? 'cut at 64KB' : ''].filter(Boolean).join(' · ')),
           send));
+    }
+    // REFUSED BY THE PLAN'S LIMIT (slice 4; Colin, 29 Nov 2026: "you can't reset your limit in y3k"). Nobody can reset
+    // it, from here or anywhere: the line says when it is back, and where usage credits, which carry work past it, are
+    // his to turn on and cap. A link to his own page; nothing here buys or spends.
+    case 'limit': {
+      const named = (w) => w.label || (w.kind === 'five_hour' ? '5-hour' : w.kind === 'seven_day' ? 'weekly' : String(w.kind || '').replace(/^seven_day_/, '').replace(/_/g, ' '));
+      const full = (it.windows || []).filter((w) => w.utilization >= 0.95 && w.resetsAt);
+      const ws = full.length ? full : (it.windows || []).filter((w) => w.resetsAt).slice(0, 1);
+      const when = ws.map((w) => `the ${named(w)} limit is back ${/^\d/.test(resetText(w.resetsAt)) ? 'at ' : ''}${resetText(w.resetsAt)}`).join('; ');
+      const off = it.credits?.required || it.credits?.on === false;
+      return h('div.it.sys.lv-warn.cv-limitline', h('b', 'Your plan\'s limit is reached'), h('span', when ? `: ${when}. ` : '. '),
+        h('span', 'Nobody can reset it early, from here or anywhere. '),
+        h('span', off ? 'Usage credits carry work past it; they are off now, and yours to turn on and cap at ' : 'Usage credits carry work past it, and are yours to manage at '),
+        h('a.cv-usagelink', { href: 'https://claude.ai/settings/usage', target: '_blank', rel: 'noopener noreferrer' }, 'claude.ai/settings/usage'),
+        h('span', '. y3k never buys anything.'), stamp(it, 'sys-at'));
     }
     case 'notice':
       // signed out: the fix, as steps, with the two things to type set apart
