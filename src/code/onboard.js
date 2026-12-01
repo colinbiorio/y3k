@@ -23,10 +23,10 @@
 import { h, icon, swap } from './dom.js';
 import { detectPlatform, pickBuild, localAccess, HOW_TO_CHECK, FIRST_OPEN } from './platform.js';
 import { PORTS, randomCode, probe, pair, findPaired, findEngine, savedPairing, openApproval, hasDesktopBridge, cleanCode } from './transport.js';
+import { loginCommand, afterLogin } from './sign-in.js';
 
-// What signs each tool in, typed in Terminal. The engine says so itself
-// (`loginCommand`); these are for an engine from before it did.
-const LOGIN = { claude: 'claude', codex: 'codex login', gemini: 'gemini', opencode: 'opencode auth login' };
+// (What signs each tool in, typed in Terminal: sign-in.js. It was a table
+// here, and it named a command that does nothing for a lapsed sign-in.)
 // The tools people pay for by subscription. They are never asked for a key:
 // the key is the person's own opt-in, behind "Use an API key instead".
 export const SIGN_IN_TOOLS = new Set(['claude', 'codex', 'gemini']);
@@ -55,7 +55,7 @@ export function authOf(p) {
 }
 // A tool the person has to set up before a folder and a mode are worth picking.
 export const needsSetup = (p) => ['signed-out', 'not-installed', 'needs-key'].includes(authOf(p));
-export const loginCommand = (p) => p?.loginCommand || LOGIN[p?.id] || p?.login || null;
+export { loginCommand };
 export const startCommand = (setup, code) => `${String(setup.command).trim()} --pair ${code}`;
 // The file from "Download the file instead" lands in Downloads on every system
 // people use; `~` reads the same in Terminal and in PowerShell.
@@ -603,7 +603,7 @@ export function createOnboard(env) {
     if (st === 'signed-out') {
       const login = loginCommand(p) || 'its sign-in command';
       return h('div.ob-setup.ob-signin',
-        h('div.cv-small', 'Sign in to ', h('b', name), ' first: open Terminal, run ', h('code.cm', login), ', sign in, then come back.'),
+        h('div.cv-small', 'Sign in to ', h('b', name), ' first: open Terminal, run ', h('code.cm', login), `, ${afterLogin(p.id)}, then come back.`),
         // WHOSE SIGN-IN (2026-11-27). Claude Code in the terminal keeps a sign-in
         // of its own. A person who works in the Claude app all day IS signed in,
         // there, and reads this step as y3kode having lost it; and the

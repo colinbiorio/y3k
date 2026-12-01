@@ -27,6 +27,7 @@ import {
   createCompanion, createDesktop, hasDesktopBridge, savedPairing, pendingPairing, clearPending, pair, probe, forgetPairing, movePairing,
 } from './transport.js';
 import { createOnboard, authOf, needsSetup } from './onboard.js';
+import { signInLine, toolOfLogin } from './sign-in.js';
 import { createVoicer, forVoice, getRank, setRank, RANK_NAMES, RANK_LINES, mask } from './voice.js';
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, splitPictures } from '../kode-drop.js';
 import { shrinkPicture } from '../picture.js';
@@ -73,7 +74,7 @@ export function createCodeView(opts = {}) {
 // `link` (from main.js) is how Code reaches the rest of the house — the
 // presence's note, the line back, talking to the presence, the orb. src/code
 // itself never calls the site.
-function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount = () => null, link = null, waitFor = waitForVersion, settleMs = 4000 } = {}) {
+function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount = () => null, link = null, waitFor = waitForVersion, settleMs = 4000, lookGapMs = 3000, lookLaterMs = [4000, 12000] } = {}) {
   const S = createState();
   let transport = null;
   let root = null;
@@ -85,7 +86,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // nothing that redraws home can paint over it.
   // home.full: the engine refused a start, running as many sessions as it can
   // (start, fullList): how many were running then, or 0.
-  let home = { screen: 'folders', browse: null, pending: null, error: null, pairing: null, full: 0, wantsFolders: false, continuing: false };
+  let home = { screen: 'folders', browse: null, pending: null, error: null, errorFor: null, pairing: null, full: 0, wantsFolders: false, continuing: false };
   const els = new Map();   // top-level item uid → element
   // ...and every subagent child drawn inside a Task card too, so a change deep
   // in a subagent patches that one element instead of redrawing the whole card.
@@ -732,8 +733,47 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     tab.mark = mark;
     doc.title = mark ? `${mark} ${tab.base}` : tab.base;
   }
-  // (the turn's own clock stops while the page cannot be seen: see workClock)
-  globalThis.document?.addEventListener?.('visibilitychange', () => { markTab(); workClock(); });
+  // THEN COME BACK (2026-11-27). The sign-in step ends with those words, and
+  // coming back did nothing: the step stayed, and the refusal above it, until
+  // "Check again" was found and pressed. On Colin's screen that button was
+  // below the fold; he signed in and the page went on telling him to. Coming
+  // back IS the signal. While a tool the room would start with waits on its
+  // setup (a sign-in, an install, a key), the page asks y3kode to look again
+  // whenever it is looked at again: shown again, or its window brought to the
+  // front again (the terminal and the browser's sign-in page are both
+  // somewhere else). It is the question "Check again" asks, no more than once
+  // in a few seconds (`lookGapMs`), and twice more a little later
+  // (`lookLaterMs`), because the terminal may still be finishing the sign-in
+  // when the page is first returned to. Nothing is asked while no tool is
+  // waiting, while the room is shut, or while the page is hidden; and a second
+  // return inside the few seconds leaves the later looks where they were.
+  let lookedAt = 0, lookRun = null, lookTimer = 0;
+  function setupWaiting() {
+    if (!ui || !transport || S.conn !== 'connected' || !S.providers.length) return null;
+    const ids = [home.gateFor, home.errorFor?.tool, chosenProvider(), S.recent[0]?.provider].filter(Boolean);
+    return S.providers.find((p) => ids.includes(p.id) && needsSetup(p)) || null;
+  }
+  function lookAgain(nth = 0) {
+    if (globalThis.document?.visibilityState === 'hidden' || !setupWaiting()) return null;
+    if (lookRun) return lookRun;
+    if (Date.now() - lookedAt < lookGapMs) return null;
+    clearTimeout(lookTimer); lookTimer = 0;
+    lookedAt = Date.now();
+    lookRun = Promise.resolve(cmd({ cmd: 'provider.refresh' })).then((r) => {
+      if (!r?.ok || !Array.isArray(r.providers)) return;
+      S.providers = r.providers;
+      redrawHome();
+      if (ui && drawerKind === 'providers') renderProviders();
+    }).catch(() => {}).finally(() => {
+      lookRun = null;
+      if (nth < lookLaterMs.length && setupWaiting()) { lookTimer = setTimeout(() => lookAgain(nth + 1), lookLaterMs[nth]); lookTimer.unref?.(); }
+    });
+    return lookRun;
+  }
+  // (one listener for the page being seen again: the tab's mark, the turn's
+  // clock, which stops while the page cannot be seen (workClock), and the look)
+  globalThis.document?.addEventListener?.('visibilitychange', () => { markTab(); workClock(); if (globalThis.document.visibilityState !== 'hidden') lookAgain(); });
+  globalThis.window?.addEventListener?.('focus', () => lookAgain());
 
   // CAPTIONS IN KODE ARE MESSAGES (2026-11-02, Colin: "text that gets output to the screen
   // doesn't disappear and conflicts in kode -- in kode, let's always have messages show up as a
@@ -3069,8 +3109,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   // The engine's own words for a full house carry a dash and no way out; the
   // page says it plainly, with the way out.
-  function refusedWhy(r, otherwise) {
+  // A START TURNED AWAY FOR THE SIGN-IN says the step in the page's words
+  // (sign-in.js), not the engine's: an engine before 0.3.24 words it "run
+  // `claude`", and for a lapsed sign-in that opens an ordinary prompt and
+  // asks for nothing. `provider` when the caller knows which tool; else the
+  // refusal's own `loginCommand` says whose it is.
+  function signedOutWhy(r, provider) {
+    const id = provider || toolOfLogin(r?.loginCommand);
+    const tool = id ? S.providers.find((p) => p.id === id) : null;
+    return tool ? signInLine(tool) : null;
+  }
+  function refusedWhy(r, otherwise, provider) {
     if (r.code === 'too-many') return 'y3kode is running as many sessions as it can at once. /clear makes room.';
+    if (r.code === 'signed-out') return signedOutWhy(r, provider) || r.error || otherwise;
     return r.error || otherwise;
   }
 
@@ -3081,7 +3132,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (lost.has(s.providerSessionId)) { goOnBefore(); return; }
       const r = await cmd({ cmd: 'session.resume', provider: s.provider, cwd: s.cwd, providerSessionId: s.providerSessionId, sid: s.sid });
       if (r?.code === 'lost') { goOnBefore(s.providerSessionId); return; }
-      if (!r.ok) { toast(refusedWhy(r, 'could not continue it')); return; }
+      if (!r.ok) { toast(refusedWhy(r, 'could not continue it', s.provider)); return; }
       viewingSid = null;
       S.active = r.sid;
       rebuildTranscript(); renderChrome();
@@ -3340,7 +3391,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (s.state === 'ended') {
       if (!s.providerSessionId || lost.has(s.providerSessionId)) return { ok: false, why: 'none' };
       const r = await cmd({ cmd: 'session.resume', provider: s.provider, cwd: s.cwd, providerSessionId: s.providerSessionId, sid: s.sid });
-      if (!r?.ok) return { ok: false, why: r?.code === 'lost' ? 'none' : 'refused', error: r?.error };
+      if (!r?.ok) return { ok: false, why: r?.code === 'lost' ? 'none' : 'refused', error: r ? refusedWhy(r, undefined, s.provider) : undefined };
       const sid = r.sid || s.sid;
       if (!viewingSid) S.active = sid;
       s = (await settled(sid)) || S.sessions.get(sid);
@@ -3461,7 +3512,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (lost.has(s.providerSessionId)) { goOnBefore(); return; }
       const r = await cmd({ cmd: 'session.resume', provider: s.provider, cwd: s.cwd, providerSessionId: s.providerSessionId, sid: s.sid });
       if (r?.code === 'lost') { goOnBefore(s.providerSessionId); return; }
-      if (!r?.ok) { toast(refusedWhy(r, 'could not continue it')); return; }
+      if (!r?.ok) { toast(r ? refusedWhy(r, 'could not continue it', s.provider) : 'could not continue it'); return; }
       const sid = r.sid || s.sid;
       viewingSid = null;
       S.active = sid;
@@ -3994,6 +4045,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // fewer running than when it refused (one stopped here, or ended on its
     // own): there is room, and the refusal and its list are out of date
     if (home.full && runningSessions().length < home.full) { home.full = 0; home.error = null; }
+    // the tool a start was turned away for is ready now (signed in since, in
+    // a terminal): the refusal above the folders is out of date as well. Only
+    // once it has been seen waiting on its setup since the refusal: the list
+    // of tools held here can be older than the refusal (the engine says so on
+    // its stream as it refuses, and the answer may come first), and a tool
+    // listed ready then would have taken the refusal away as it was drawn.
+    const stuck = home.errorFor ? S.providers.find((p) => p.id === home.errorFor.tool) : null;
+    if (stuck && needsSetup(stuck)) home.errorFor.seen = true;
+    else if (stuck && home.errorFor.seen) { if (home.error === home.errorFor.text) home.error = null; home.errorFor = null; }
     ui.scroll.hidden = true;
     ui.homeEl.hidden = false;
     ui.dock.hidden = true;
@@ -4275,17 +4335,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return;
     }
     if (!r.ok) {
-      home.error = r.error;
+      home.error = refusedWhy(r, 'It did not start.', provider);
       home.screen = 'folders';
       // Not signed in, not installed, no key: the folder screen puts that
       // tool's own steps first (onboard.toolGate) — no drawer to go hunting in.
-      if (/key|sign|login|auth|install/i.test(r.code || '')) home.gateFor = provider;
+      // (`errorFor`: whose setup the line above is about, so it goes when
+      // that tool is ready: lookAgain.)
+      if (/key|sign|login|auth|install/i.test(r.code || '')) { home.gateFor = provider; home.errorFor = { tool: provider, text: home.error }; }
       redrawHome();
       return;
     }
     home.pending = null;
     home.screen = 'folders';
     home.error = null;
+    home.errorFor = null;
     home.full = 0;
     home.gateFor = null;
     // Home is out of sight now; the error and the gate it showed are gone, so

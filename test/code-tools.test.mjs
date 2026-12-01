@@ -106,7 +106,7 @@ await ok('every tool says, up front, whether it can start — asked of the tool,
   for (const v of Object.values(auth)) assert.ok(['ok', 'signed-out', 'not-installed', 'needs-key', 'unknown'].includes(v), v);
   assert.equal(auth.claude, 'ok', 'its own `claude auth status` says signed in');
   const listed = (await cmd({ cmd: 'provider.list' })).providers.find((p) => p.id === 'claude');
-  assert.deepEqual([listed.loginCommand, listed.method, listed.account.state], ['claude', 'subscription', 'signed-in']);
+  assert.deepEqual([listed.loginCommand, listed.method, listed.account.state], ['claude auth login', 'subscription', 'signed-in']);
   assert.ok(!('email' in listed.account) && !JSON.stringify(listed).includes('"raw"'), 'only whether, and how — nothing about the account');
   const login = await cmd({ cmd: 'provider.login', provider: 'gemini' });
   assert.deepEqual([login.code, login.command, login.loginCommand], ['run-in-terminal', 'gemini', 'gemini']);

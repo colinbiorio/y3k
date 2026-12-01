@@ -661,8 +661,11 @@ ok('each provider says whether it can start, before a folder or a mode is picked
   assert.equal(authState('opencode', { detected: { opencode: { ...signedOut, ollama: true } } }), 'ok');
   assert.equal(authState('nope'), 'unknown');
   const claude = publicCatalog({ detected: { claude: signedOut } }).find((p) => p.id === 'claude');
-  assert.equal(claude.loginCommand, 'claude');
-  assert.deepEqual(publicCatalog({}).map((p) => p.loginCommand), ['claude', 'codex login', 'gemini', 'opencode auth login']);
+  // (0.3.24: `claude auth login`. Plain `claude` opens an ordinary prompt when
+  // a sign-in has lapsed, and asks for nothing: providers.mjs)
+  assert.equal(claude.loginCommand, 'claude auth login');
+  assert.equal(claude.login, 'claude auth login', 'older pages read `login`');
+  assert.deepEqual(publicCatalog({}).map((p) => p.loginCommand), ['claude auth login', 'codex login', 'gemini', 'opencode auth login']);
   assert.equal(claude.method, 'subscription');
   assert.equal(claude.signIn, true, 'older pages read `signIn` as "runs on its own sign-in"');
   const keyed = publicCatalog({ config: { auth: { claude: 'apiKey' } }, secrets: { claude: 'k' } }).find((p) => p.id === 'claude');

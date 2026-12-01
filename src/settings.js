@@ -17,6 +17,7 @@ import { shown as speedShown, setShown as setSpeedShown, recent as recentSpeeds,
 import { modelsFor, modelName } from './models.js';
 import { detectPlatform, pickBuild } from './code/platform.js';
 import { savedPairing } from './code/transport.js';
+import { LOGIN } from './code/sign-in.js';
 import { kommandWords } from './tags.mjs';
 import { enabled as computerEnabled, setEnabled as setComputerEnabled } from './computer.js';
 import { glassSelectAll } from './glass-select.js';
@@ -2024,7 +2025,7 @@ function kommandPane() {
         if (s.reach === 'unpaired') return card('unpaired', 'This browser is not connected to y3kode. Open kode once to connect it.', ['Open kode', openKode]);
         if (s.reach === 'old') return oldCard(s, seq);
         if (s.installed === false || s.auth === 'not-installed') return card('not-installed', 'Claude Code is not installed on this computer.', ['Install Claude Code', install]);
-        if (s.auth === 'signed-out' || s.auth === 'needs-key') return card('signed-out', 'Claude Code is installed but not signed in. Run this in a terminal, type /login and sign in, then check again.', null, s.loginCommand || 'claude');
+        if (s.auth === 'signed-out' || s.auth === 'needs-key') return card('signed-out', 'Claude Code is installed but not signed in. Run this in a terminal and approve the page that opens in your browser, then check again.', null, s.loginCommand || LOGIN.claude);
         const st = ownState();
         if (st.state === 'ready') return card('connected', 'Your presence replies through your Claude plan.');
         if (st.state === 'error') return card('error', st.why || 'y3kode did not answer.');

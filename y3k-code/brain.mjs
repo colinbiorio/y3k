@@ -30,6 +30,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { run } from './proc.mjs';
 import { AUTH_FAIL, authStatus, isModel, EFFORTS } from './adapters/claude.mjs';
+import { PROVIDERS } from './providers.mjs';
 
 // The clients that can think for a presence: those whose tool-less mode has
 // been checked. Codex and Gemini CLI run tools from their own sandboxes, and
@@ -170,7 +171,9 @@ export function imageTurn(prompt, image) {
 
 // What a thought says when the sign-in is the reason: the fix, and the one
 // fact that makes it make sense to someone signed in to the Claude app.
-export const SIGNED_OUT = 'Claude Code is signed out on this computer (the terminal\'s sign-in is its own, apart from the Claude app\'s): run `claude`, then /login.';
+// (the command is the table's, providers.mjs: the one that works when a
+// sign-in has lapsed)
+export const SIGNED_OUT = `Claude Code is signed out on this computer (the terminal's sign-in is its own, apart from the Claude app's): run \`${PROVIDERS.claude.login}\` in a terminal and approve the page that opens.`;
 
 // `status` is the second opinion (below): how to ask the client whether anyone
 // is signed in. The real one by default; a test that brings its own `runner`

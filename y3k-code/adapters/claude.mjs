@@ -28,6 +28,7 @@ import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } fr
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID } from '../orb.mjs';
+import { PROVIDERS } from '../providers.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
 // calls the mode that asks; newer CLIs name it 'manual' on the command line.)
@@ -234,7 +235,9 @@ export function claudeEnv(base, { auth, apiKey } = {}) {
 export const AUTH_FAIL = /authentication_failed|failed to authenticate|\bAPI Error: 401\b|OAuth (?:access |refresh )?(?:token|session)|could not be refreshed|not logged in|invalid (?:x-)?api[ -]?key|\brun \/login\b|re-?authenticate/i;
 // (its own, apart from the Claude app's: a person who uses the app all day is
 // signed in THERE and reads "sign in to Claude Code" as a fault in y3kode)
-export const SIGNED_OUT_TEXT = 'Claude Code\'s sign-in on this computer has expired, so your message never reached Claude. It is the terminal\'s own sign-in, kept apart from the Claude app\'s. To fix it: open Terminal, type claude and press Return, then type /login and sign in. Then send your message again here.';
+// (the command is the table's: `claude` alone opens an ordinary prompt when the
+// sign-in has lapsed, and asks for nothing; see providers.mjs)
+export const SIGNED_OUT_TEXT = `Claude Code's sign-in on this computer has expired, so your message never reached Claude. It is the terminal's own sign-in, kept apart from the Claude app's. To fix it: open Terminal, type ${PROVIDERS.claude.login} and press Return, then approve the page that opens in your browser. Then send your message again here.`;
 
 // THE PLAN'S WINDOWS, AS CLAUDE CODE ITSELF SHOWS THEM. get_usage's
 // rate_limits carries the 5-hour and weekly windows, a weekly window for each

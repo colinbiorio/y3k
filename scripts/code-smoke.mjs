@@ -608,7 +608,22 @@ try {
   const inRoom = await page.evaluate(() => [...document.querySelectorAll('.cv-list .us-text')].map((x) => x.textContent).pop());
   check('…and in kode it is the same conversation, the line in it', inRoom === 'say hello from home', String(inRoom));
   // …and kode's messages select as text: a drag across the coder's reply takes its words
-  const reply = await page.evaluate(() => { const m = [...document.querySelectorAll('.cv-list .it.as')].pop(); m?.scrollIntoView({ block: 'center' }); const r = m?.getBoundingClientRect(); return r && { x0: r.left + 4, y0: r.top + r.height / 2, x1: r.right - 4, y1: r.top + r.height / 2, text: m.textContent }; });
+  // (measured once it has stopped moving: the room rises in as it opens and the list settles to its foot after the
+  // scroll, so a box read at once could be 100px from where the reply is by the time the mouse comes down; seen
+  // on 1 Dec 2026, on main as well, whenever the machine was busy)
+  const reply = await page.evaluate(async () => {
+    const m = [...document.querySelectorAll('.cv-list .it.as')].pop();
+    if (!m) return null;
+    m.scrollIntoView({ block: 'center' });
+    let r = m.getBoundingClientRect(), still = 0;
+    for (let i = 0; i < 60 && still < 3; i++) {
+      await new Promise((res) => setTimeout(res, 100));
+      const n = m.getBoundingClientRect();
+      still = Math.abs(n.top - r.top) < 0.5 && Math.abs(n.left - r.left) < 0.5 ? still + 1 : 0;
+      r = n;
+    }
+    return { x0: r.left + 4, y0: r.top + r.height / 2, x1: r.right - 4, y1: r.top + r.height / 2, text: m.textContent };
+  });
   if (reply) { await page.mouse.move(reply.x0, reply.y0); await page.mouse.down(); await page.mouse.move((reply.x0 + reply.x1) / 2, reply.y1, { steps: 4 }); await page.mouse.move(reply.x1, reply.y1, { steps: 4 }); await page.mouse.up(); }
   const took = await page.evaluate(() => (window.getSelection()?.toString() || '').trim());
   check('…and in kode a drag across the coder\'s reply selects its words, to copy', !!reply && took.length >= 6 && reply.text.includes(took.slice(0, 6)), JSON.stringify({ took: took.slice(0, 60) }));
@@ -655,7 +670,9 @@ try {
     const row = [...document.querySelectorAll('.cv-drawer .cv-prov')].find((r) => r.querySelector('.cv-provhead b')?.textContent === 'Claude Code');
     return row && { text: row.textContent, cmd: row.querySelector('.ob-signin code')?.textContent, inputs: row.querySelectorAll('input').length, useKey: !!row.querySelector('.ob-usekey') };
   });
-  check('a signed-out Claude Code says how to sign in: `claude`', claudeRow?.cmd === 'claude' && /Sign in to Claude Code first: open Terminal, run claude, sign in, then come back/.test(claudeRow.text), JSON.stringify(claudeRow));
+  // (the engine here is patched to name `claude`, as one before 0.3.24 does: with a LAPSED sign-in that opens an
+  // ordinary prompt and asks nothing, so the page names the command that opens the sign-in, src/code/sign-in.js)
+  check('a signed-out Claude Code says how to sign in: `claude auth login`, even from an engine that names `claude`', claudeRow?.cmd === 'claude auth login' && /Sign in to Claude Code first: open Terminal, run claude auth login, approve the page that opens in your browser, then come back/.test(claudeRow.text), JSON.stringify(claudeRow));
   check('…and shows no key field (only "Use an API key instead")', claudeRow?.inputs === 0 && claudeRow.useKey, JSON.stringify(claudeRow));
   const viaKeys = await page.evaluate(() => document.querySelectorAll('.cv-drawer .cv-vias .cv-keyin').length);
   check('the open models reached through OpenCode still ask for their key', viaKeys === 8, String(viaKeys));
@@ -668,10 +685,23 @@ try {
   for (let k = 0; k < 100 && engine.sessionCount !== 0; k++) await new Promise((r) => setTimeout(r, 100));
   check('/new stops the conversation left and starts afresh from the folders', engine.sessionCount === 0, String(engine.sessionCount));
   const gate = await page.evaluate(() => ({ text: document.querySelector('.ob-gate')?.textContent, cont: !!document.querySelector('.ob-continue') }));
-  check('the folder screen asks for the sign-in before a folder and a mode', /Sign in to Claude Code first/.test(gate.text || '') && !gate.cont, JSON.stringify(gate));
+  check('the folder screen asks for the sign-in before a folder and a mode', /Sign in to Claude Code first/.test(gate.text || '') && /run claude auth login, approve the page/.test(gate.text || '') && !gate.cont, JSON.stringify(gate));
+  await shot('7b-signin-gate');
+  // THEN COME BACK (2026-11-27): signed in, in a terminal, and the page is come back to. It looks again by itself;
+  // "Check again" was below the fold on Colin's screen, and the step stayed after he had signed in.
+  const looked = [];
+  const onLook = (req) => {
+    if (req.url() !== cmdUrl || req.method() !== 'POST') return;
+    try { if (JSON.parse(req.postData() || '{}').cmd === 'provider.refresh') looked.push(Date.now()); } catch { /* not ours */ }
+  };
+  page.on('request', onLook);
   await page.unroute(cmdUrl);
-  await page.click('.ob-gate .ob-refresh');
-  await page.waitForSelector('.ob-continue', { timeout: 8000 });
+  // (back from the terminal with no text field holding the focus: then Enter is the button's, as below. Back into
+  // the composer, the button leaves the focus where it was, as it does for anyone typing.)
+  await page.evaluate(() => { document.activeElement?.blur?.(); window.dispatchEvent(new Event('focus')); });
+  const backAgain = await page.waitForSelector('.ob-continue', { timeout: 12000 }).then(() => true, () => false);
+  page.off('request', onLook);
+  check('signed in, and the page come back to: y3kode is asked again by itself and the sign-in step goes (no "Check again" pressed)', backAgain && looked.length >= 1, JSON.stringify({ backAgain, looks: looked.length }));
   const cont = await page.evaluate(() => ({ text: document.querySelector('.ob-continue')?.textContent, focused: document.activeElement?.classList.contains('ob-continue'), gate: !!document.querySelector('.ob-gate') }));
   check('signed in: one button to start afresh (after /new), focused for Enter', /^Start in y3k-smoke-repo-\w+ · Claude · ask/.test(cont.text || '') && cont.focused && !cont.gate, JSON.stringify(cont));
   await shot('8-continue');

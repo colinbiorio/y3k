@@ -11,6 +11,7 @@ import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
+import { LOGIN } from './code/sign-in.js';
 
 const BRAIN_KEY = 'y3k.brain'; // localStorage: { provider, key, model }
 
@@ -315,7 +316,7 @@ export const OWN_LINES = {
   // (its own sign-in: on 2026-11-27 Colin, signed in to the Claude app all day,
   // read "signed out" as y3kode failing. The terminal's Claude Code keeps a
   // sign-in apart from the app's, and that one had lapsed.)
-  'signed-out': 'Claude Code is signed out on this computer. The terminal keeps its own sign-in, apart from the Claude app\'s: run `claude` in a terminal, then /login, and your presence answers again.',
+  'signed-out': `Claude Code is signed out on this computer. The terminal keeps its own sign-in, apart from the Claude app's: run \`${LOGIN.claude}\` in a terminal, approve the page that opens, and your presence answers again.`,
   'not-installed': 'Claude Code is not installed on this computer. Settings → Brain can install it.',
   'needs-key': 'Claude Code on this computer is set to use a key it does not have. Settings → Brain shows where it stands.',
   busy: 'Claude Code on your computer is already thinking as much as it can at once; a moment, and ask again.',

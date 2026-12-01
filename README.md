@@ -263,7 +263,27 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (latest) — **kode in unimat: the chat bar, the toolbar, the modes and the personality poured in the
+- **2026-12-01** (later; latest) — **The sign-in step names a command that works, and coming back is the signal
+  (y3kode 0.3.24)** (`src/code/sign-in.js`, new; `src/code/code-view.js`, `onboard.js`, `render/items.js`,
+  `src/own-brain.js`, `src/brain.js`, `src/settings.js`; `y3k-code/providers.mjs`, `engine.mjs`, `brain.mjs`,
+  `adapters/claude.mjs`; `scripts/code-smoke.mjs`; tests in `code-client` (152), `own-brain-page`, `code-claude`,
+  `code-engine`, `code-tools`, `consent`). On 27 Nov Colin's terminal sign-in to Claude Code had lapsed, and every
+  place that said so told him to run `claude`. With a lapsed sign-in that opens Claude Code's ordinary prompt (in a
+  folder it has not met, a question about trusting it first) and asks nothing about signing in, so he ran it, saw
+  nothing to do, came back, and was told to run it again. **Every place now names `claude auth login`**, which opens
+  the sign-in page in every state, and says what follows ("approve the page that opens in your browser"): the folder
+  screen, the conversation's notice, the orb's line, Settings → Brain, the engine's own refusals and its doctor. The
+  page keeps one table of the four tools' commands (`sign-in.js`), held equal to the engine's by test, and **names the
+  working command whatever an older engine says**, so nobody has to update y3kode to be told right; a start turned
+  away for the sign-in says the step in the page's words. **Coming back is the signal**: "Check again" was below the
+  fold on his screen, so the step stayed after he had signed in. While a tool the room would start with waits on its
+  setup, the page asks y3kode to look again when it is shown again or its window is brought to the front (at most
+  once in three seconds, and twice more 4 and 12 seconds later, since the terminal may still be finishing), and the
+  step and the refusal over it go by themselves. The refusal waits until its tool has been seen waiting since: the
+  list of tools the page holds can be older than the refusal, and had taken it away as it was drawn. The kode smoke
+  signs in through a patched engine and comes back instead of pressing Check again. Colin gets the engine's half
+  with "update y3kode"; the page's half reaches him on the next load.
+- **2026-12-01** — **kode in unimat: the chat bar, the toolbar, the modes and the personality poured in the
   house's one material; the top box merged into the frame; the room on the bars' glass** (`src/code/render/unimat.js`,
   new; `src/code/code-view.js`, `src/mercury-buttons.js`, `src/mercury-mount.js`, `styles.css`;
   `test/code-client.test.mjs`, 149). Colin, 29 Nov: "the y3k kode chat bar still has some non-unimat features -- the

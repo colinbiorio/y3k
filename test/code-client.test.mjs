@@ -551,7 +551,11 @@ await ok('signed out: the fix as steps, with what to type set apart; the turn sa
   const el = renderItem({ uid: 9100, kind: 'notice', level: 'error', code: 'signed-out', text: 'x' }, noCtx);
   assert.ok(el.classList.contains('cv-signedout'));
   assert.match(el.textContent, /Claude Code is signed out on this computer\./);
-  assert.deepEqual([...el.querySelectorAll('code')].map((c) => c.textContent), ['claude', '/login']);
+  // ONE command, and one that opens the sign-in by itself (2026-11-27): the
+  // step read `claude` then `/login`, and plain `claude` is where people stopped
+  assert.deepEqual([...el.querySelectorAll('code')].map((c) => c.textContent), ['claude auth login']);
+  assert.match(el.textContent, /type claude auth login and press Return, then approve the page that opens in your browser\./);
+  assert.doesNotMatch(el.textContent, /\/login/);
   const end = renderItem({ uid: 9101, kind: 'turn-end', status: 'error', error: 'Failed to authenticate. API Error: 401 …', auth: true }, noCtx);
   assert.equal(end.textContent, 'Not sent — Claude Code needs you to sign in again (see above).');
   assert.doesNotMatch(end.textContent, /API Error/);
@@ -1539,6 +1543,195 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     } finally {
       delete document.visibilityState;
       delete document.title;
+      delete window.y3kCode;
+    }
+  });
+
+  // THEN COME BACK (2026-11-27). Colin signed Claude Code in, in a terminal, came back, and the folder screen went on
+  // telling him to: "Check again" was below the fold. Coming back to the page is the signal now (lookAgain). And a
+  // start turned away for the sign-in says the command that works, whatever the engine names (src/code/sign-in.js).
+  // The engine here is one from before 0.3.24: it names `claude`, in its catalog and in its refusal; with a LAPSED
+  // sign-in, `claude` opens an ordinary prompt and asks for nothing.
+  const signInEngine = () => {
+    const eng = { signedIn: false, streamFirst: true, sent: [], cv: null };
+    eng.claude = () => ({ id: 'claude', label: 'Claude Code', vendor: 'Anthropic', ready: true, installed: true, auth: eng.signedIn ? 'ok' : 'signed-out', method: 'subscription', loginCommand: 'claude' });
+    window.y3kCode = {
+      cmd: async (o) => {
+        eng.sent.push(o);
+        if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.23', providers: [eng.claude()], recent: [{ path: '/tmp/back', name: 'back', provider: 'claude', mode: 'ask' }] };
+        if (o.cmd === 'provider.refresh') return { ok: true, providers: [eng.claude()] };
+        if (o.cmd === 'workspace.open') return { ok: true, path: '/tmp/back', name: 'back', mode: 'ask' };
+        if (o.cmd === 'session.start') {
+          // as it refuses, the engine says so on its stream too (cannotGetIn); its answer may come first
+          if (eng.streamFirst) eng.cv._feed({ type: 'provider.status', providers: [eng.claude()] });
+          return { ok: false, code: 'signed-out', loginCommand: 'claude', error: 'Sign in to Claude Code first: run `claude` in a terminal, then come back.' };
+        }
+        return { ok: true };
+      },
+      onEvent: () => () => {}, since: async () => [],
+    };
+    eng.looks = () => eng.sent.filter((o) => o.cmd === 'provider.refresh').length;
+    return eng;
+  };
+  // the page's listeners for being come back to: shown again (the document), brought to the front again (the window)
+  const comeBack = () => {
+    const vis = [], focus = [];
+    const addDoc = document.addEventListener, addWin = window.addEventListener;
+    document.addEventListener = (t, fn, c) => { if (t === 'visibilitychange') vis.push(fn); addDoc(t, fn, c); };
+    window.addEventListener = (t, fn, c) => { if (t === 'focus') focus.push(fn); addWin.call(window, t, fn, c); };
+    return {
+      vis, focus,
+      listened() { document.addEventListener = addDoc; window.addEventListener = addWin; },
+      seen(v) { document.visibilityState = v; vis.forEach((f) => f()); },
+      front() { focus.forEach((f) => f()); },
+    };
+  };
+  const SIGN_IN_LINE = 'Sign in to Claude Code first: run `claude auth login` in a terminal, approve the page that opens in your browser, then come back.';
+
+  await ok('the view: the folder screen looks again when it is come back to: still signed out, the step stays; signed in since, it goes by itself; nothing is asked while nothing waits, the room is shut, or the page is hidden (2026-11-27)', async () => {
+    const eng = signInEngine();
+    const back = comeBack();
+    try {
+      const cv = eng.cv = await viewWith('lookagain', { lookGapMs: 0, lookLaterMs: [] });
+      back.listened();
+      assert.equal(back.vis.length, 1, 'one listener for the page being seen again: the tab\'s mark, the turn\'s clock and the look');
+      assert.equal(back.focus.length, 1, 'the window brought to the front again is not listened for');
+      back.front();
+      await settle();
+      assert.equal(eng.looks(), 0, 'asked with the room shut');
+      cv.open();
+      await settle(10); tick();
+      const gate = () => $('div.ob-gate');
+      assert.ok(gate(), 'the folder screen does not put the sign-in first');
+      assert.equal(gate().querySelector('code.cm')?.textContent, 'claude auth login', 'the step names what the engine named');
+      assert.match(gate().textContent, /run claude auth login, approve the page that opens in your browser, then come back\./);
+      assert.equal(eng.looks(), 0, 'asked before anyone went anywhere');
+      // the person in the terminal (the page hidden): nothing; the page seen again: one look; still signed out
+      back.seen('hidden');
+      await settle();
+      assert.equal(eng.looks(), 0, 'asked while the page is hidden');
+      back.seen('visible');
+      await settle(); tick();
+      assert.equal(eng.looks(), 1, 'the page seen again did not ask y3kode to look');
+      assert.ok(gate(), 'still signed out: the step stays');
+      // signed in, in the terminal; the browser's window brought to the front again: the step goes by itself
+      eng.signedIn = true;
+      back.front();
+      await settle(); tick();
+      assert.equal(eng.looks(), 2, 'the window come back to did not ask');
+      assert.equal(gate(), null, 'signed in, and the step stays until "Check again" is found');
+      assert.match($('button.ob-continue')?.textContent || '', /^Continue in back · /, 'one button back to work');
+      // nothing waits on its setup now: coming back asks nothing
+      back.front(); back.seen('visible');
+      await settle();
+      assert.equal(eng.looks(), 2, 'asked with nothing waiting');
+      cv.close();
+      back.front();
+      await settle();
+      assert.equal(eng.looks(), 2);
+    } finally {
+      back.listened();
+      delete document.visibilityState;
+      delete window.y3kCode;
+    }
+  });
+
+  await ok('the view: come back to once, it looks twice more a little later while the sign-in is still to do, and stops once nothing waits; a second return within the few seconds asks nothing and leaves the later look where it was (2026-11-27)', async () => {
+    const eng = signInEngine();
+    const back = comeBack();
+    // the view's own clock and its later looks (by their delays, which nothing else uses), moved by hand
+    const realSet = globalThis.setTimeout, realClear = globalThis.clearTimeout, realNow = Date.now;
+    let clock = realNow();
+    const due = [];
+    globalThis.setTimeout = (fn, ms, ...a) => { if (ms !== 4321 && ms !== 8765) return realSet(fn, ms, ...a); const t = { fn, at: clock + ms, unref() {} }; due.push(t); return t; };
+    globalThis.clearTimeout = (t) => { const i = due.indexOf(t); if (i >= 0) due.splice(i, 1); else realClear(t); };
+    Date.now = () => clock;
+    const pass = async (ms) => {
+      clock += ms;
+      for (const t of due.filter((x) => x.at <= clock)) { due.splice(due.indexOf(t), 1); t.fn(); await settle(); }
+      tick();
+    };
+    try {
+      const cv = eng.cv = await viewWith('lookslater', { lookGapMs: 3000, lookLaterMs: [4321, 8765] });
+      back.listened();
+      cv.open();
+      await settle(10); tick();
+      back.front();
+      await settle();
+      assert.equal(eng.looks(), 1);
+      assert.equal(due.length, 1, 'no later look');
+      // back again a second later (the terminal glanced at): nothing more, and the later look still due
+      await pass(1000);
+      back.front();
+      await settle();
+      assert.equal(eng.looks(), 1, 'asked twice within the few seconds');
+      assert.equal(due.length, 1, 'a second return within the gap dropped the later look');
+      await pass(3321);
+      assert.equal(eng.looks(), 2, 'the first later look');
+      await pass(8765);
+      assert.equal(eng.looks(), 3, 'the second later look');
+      assert.equal(due.length, 0, 'it goes on looking for good');
+      assert.ok($('div.ob-gate'), 'still signed out');
+      // come back to again, a while later; signed in before the next look: it is the last
+      await pass(5000);
+      back.front();
+      await settle();
+      assert.equal(eng.looks(), 4);
+      eng.signedIn = true;
+      await pass(4321);
+      assert.equal(eng.looks(), 5);
+      assert.equal(due.length, 0, 'it looked on with nothing waiting');
+      assert.equal($('div.ob-gate'), null);
+      cv.close();
+    } finally {
+      globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; Date.now = realNow;
+      back.listened();
+      delete window.y3kCode;
+    }
+  });
+
+  await ok('the view: a start turned away for the sign-in says the command that works, whatever the engine names; the refusal goes with the step once the tool is ready, and not before it has been seen waiting (2026-11-27)', async () => {
+    const eng = signInEngine();
+    eng.signedIn = true;   // the look says signed in, as it did on the morning of 27 Nov...
+    const back = comeBack();
+    try {
+      const cv = eng.cv = await viewWith('refusedsignin', { lookGapMs: 0, lookLaterMs: [] });
+      back.listened();
+      cv.open();
+      await settle(10); tick();
+      const err = () => $('div.cv-note.err')?.textContent ?? null;
+      // ...and the sign-in had lapsed: Continue is pressed, and the engine turns the start away in its own words
+      eng.signedIn = false;
+      $('button.ob-continue').click();
+      await settle(10); tick();
+      assert.ok(eng.sent.some((o) => o.cmd === 'session.start'), 'no start was asked for');
+      assert.equal(err(), SIGN_IN_LINE, 'the engine\'s own words, which send a lapsed sign-in to an ordinary prompt');
+      assert.ok($('div.ob-gate'), 'and the step itself, with the command to copy');
+      // signed in since, and the page come back to: the step and the refusal over it go together
+      eng.signedIn = true;
+      back.front();
+      await settle(); tick();
+      assert.equal($('div.ob-gate'), null);
+      assert.equal(err(), null, 'the refusal stayed over a tool that is ready');
+      // THE ANSWER BEFORE THE STREAM'S WORD: the list of tools held here is older than the refusal, and said ready.
+      // The refusal stays until the tool has been seen waiting on its sign-in, then seen ready.
+      eng.signedIn = false; eng.streamFirst = false;
+      $('button.ob-continue').click();
+      await settle(10); tick();
+      assert.equal(err(), SIGN_IN_LINE, 'the refusal went as it was drawn, under a list of tools older than it');
+      cv._feed({ type: 'provider.status', providers: [eng.claude()] });
+      await settle(); tick();
+      assert.equal(err(), SIGN_IN_LINE);
+      assert.ok($('div.ob-gate'));
+      eng.signedIn = true;
+      back.seen('visible');
+      await settle(); tick();
+      assert.equal(err(), null);
+      assert.equal($('div.ob-gate'), null);
+      cv.close();
+    } finally {
+      back.listened();
+      delete document.visibilityState;
       delete window.y3kCode;
     }
   });
@@ -4993,8 +5186,9 @@ console.log('\ny3kode\'s front door:');
     const t = mkOb();
     t.show(() => t.ob.toolRow(claudeOut));
     const text = t.box.textContent;
-    assert.match(text, /Sign in to Claude Code first: open Terminal, run claude, sign in, then come back\./);
-    assert.equal(byClass(byClass(t.box, 'ob-signin')[0], 'cm')[0].textContent, 'claude');
+    // (claudeOut is an engine before 0.3.24, naming `claude`: the page shows the command that works)
+    assert.match(text, /Sign in to Claude Code first: open Terminal, run claude auth login, approve the page that opens in your browser, then come back\./);
+    assert.equal(byClass(byClass(t.box, 'ob-signin')[0], 'cm')[0].textContent, 'claude auth login');
     // whose sign-in: a person signed in to the Claude app all day reads "sign
     // in to Claude Code" as y3kode having lost it (Colin, 2026-11-27)
     const whose = byClass(t.box, 'ob-whose');

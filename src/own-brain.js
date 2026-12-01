@@ -25,6 +25,7 @@
 // ============================================================================
 
 import { savedPairing } from './code/transport.js';
+import { LOGIN, loginCommand } from './code/sign-in.js';
 import { PROVIDER_NAMES } from './models.js';
 
 const KEY = 'y3k.ownBrain';                // localStorage: { provider } — 'claude', or 'none' when another was chosen
@@ -216,7 +217,9 @@ const CANNOT = new Set(['not-installed', 'signed-out', 'needs-key', 'unsupported
 // engine's own (y3k-code/adapters/claude.mjs AUTH_FAIL), held equal by test:
 // two readers of one sentence must not disagree about it.
 export const SIGNED_OUT_WORDS = /authentication_failed|failed to authenticate|\bAPI Error: 401\b|OAuth (?:access |refresh )?(?:token|session)|could not be refreshed|not logged in|invalid (?:x-)?api[ -]?key|\brun \/login\b|re-?authenticate/i;
-export const SIGNED_OUT_HERE = 'Claude Code is signed out on this computer (the terminal\'s sign-in is its own, apart from the Claude app\'s): run `claude`, then /login.';
+// (the command: code/sign-in.js. It read "run `claude`, then /login"; one
+// command that opens the sign-in page by itself is the one to name.)
+export const SIGNED_OUT_HERE = `Claude Code is signed out on this computer (the terminal's sign-in is its own, apart from the Claude app's): run \`${LOGIN.claude}\` in a terminal and approve the page that opens.`;
 export function readOwnFailure(r) {
   if (!r || r.ok) return r;
   const code = r.code || 'failed';
@@ -255,7 +258,7 @@ export async function claudeCodeStatus({ fresh = false, cmd = engineCmd } = {}) 
   return {
     reach: canThink(h, 'claude') ? 'ok' : 'old', version: h.version || null, canUpdate: h.update === true,
     installed: p.installed ?? null, auth: p.auth || 'unknown', method: p.account?.method || p.method || null,
-    loginCommand: p.loginCommand || p.login || 'claude', install: p.install || null,
+    loginCommand: loginCommand({ ...p, id: 'claude' }), install: p.install || null,
   };
 }
 // The two things Settings can ask y3kode to do about it.
