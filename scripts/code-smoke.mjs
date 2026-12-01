@@ -686,6 +686,7 @@ try {
   check('/new stops the conversation left and starts afresh from the folders', engine.sessionCount === 0, String(engine.sessionCount));
   const gate = await page.evaluate(() => ({ text: document.querySelector('.ob-gate')?.textContent, cont: !!document.querySelector('.ob-continue') }));
   check('the folder screen asks for the sign-in before a folder and a mode', /Sign in to Claude Code first/.test(gate.text || '') && /run claude auth login, approve the page/.test(gate.text || '') && !gate.cont, JSON.stringify(gate));
+  await shot('7b-signin-gate');
   // THEN COME BACK (2026-11-27): signed in, in a terminal, and the page is come back to. It looks again by itself;
   // "Check again" was below the fold on Colin's screen, and the step stayed after he had signed in.
   const looked = [];
@@ -695,7 +696,9 @@ try {
   };
   page.on('request', onLook);
   await page.unroute(cmdUrl);
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  // (back from the terminal with no text field holding the focus: then Enter is the button's, as below. Back into
+  // the composer, the button leaves the focus where it was, as it does for anyone typing.)
+  await page.evaluate(() => { document.activeElement?.blur?.(); window.dispatchEvent(new Event('focus')); });
   const backAgain = await page.waitForSelector('.ob-continue', { timeout: 12000 }).then(() => true, () => false);
   page.off('request', onLook);
   check('signed in, and the page come back to: y3kode is asked again by itself and the sign-in step goes (no "Check again" pressed)', backAgain && looked.length >= 1, JSON.stringify({ backAgain, looks: looked.length }));
