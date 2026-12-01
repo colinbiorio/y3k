@@ -6627,3 +6627,12 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
   .cv-list { padding-left: 22px; padding-right: 22px; }
   .cv-dock { padding-left: 26px; padding-right: 26px; }
 }
+
+/* THE ROOM STARTS UNDER THE LINE (Orion, 1 Dec 2026: a bubble cut by the toolbar's new line read as slid under it).
+   The pane is a column, so the transcript is laid out after the toolbar and its top follows the bar however tall the
+   bar wraps (measured, 1440x900: the scroll's top at the bar's bottom, 179 px). It starts below the line's whole width,
+   and what scrolls up dissolves before it reaches the line instead of being cut at it; at rest the first bubble is
+   clear of the fade. */
+.cv-pane > .cv-main { margin-top: 3px; }
+.cv-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); }
+.cv-list { padding-top: 24px; }
