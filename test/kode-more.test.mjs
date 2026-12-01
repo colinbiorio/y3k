@@ -237,5 +237,26 @@ await ok('the engine is 0.3.25', () => {
   assert.equal(VERSION, '0.3.25');
 });
 
+console.log('\nthe terms, and the sheets:');
+
+await ok('each sheet has its field in the terms, saying the same: rapid billed to usage credits and never the plan, ultracode spending the plan faster, both off under keep going', () => {
+  const legal = readFileSync(join(ROOT, 'legal.html'), 'utf8');
+  // (the sheets' words as one: the source writes each note as strings joined across lines)
+  const view = readFileSync(join(ROOT, 'src', 'code', 'code-view.js'), 'utf8').replace(/[`']\s*\n\s*\+\s*[`']/g, '').replace(/\\'/g, "'");
+  const field = (id) => (new RegExp(`<li id="${id}">([\\s\\S]*?)</li>`).exec(legal) || [])[1] || '';
+  const rapid = field('terms-rapid'), ultra = field('terms-ultracode');
+  assert.ok(rapid && ultra, 'a sheet with no field in the terms');
+  for (const said of ['billed to your usage credits, never to the plan, even while the plan has usage left', 'claude.ai/settings/usage', 'the first rapid turn', 'keep going switches it off']) {
+    assert.ok(rapid.toLowerCase().includes(said.toLowerCase()), 'the terms do not say: ' + said);
+    assert.ok(view.toLowerCase().includes(said.toLowerCase()), 'the sheet does not say: ' + said);
+  }
+  for (const said of ['several times faster', 'keep going holds it off', 'your next message turns it back on']) {
+    assert.ok(ultra.includes(said), 'the terms do not say: ' + said);
+    assert.ok(view.includes(said), 'the sheet does not say: ' + said);
+  }
+  assert.match(rapid, /every time/, 'the terms let rapid be allowed always');
+  assert.match(view, /kind: 'kode-rapid', title: `Switch rapid on for \$\{m\.name\}\?`, note: rapidNote\(m\), always: false/, 'rapid can be allowed always');
+});
+
 rmSync(base, { recursive: true, force: true });
 console.log(`\n${passed} checks passed.`);

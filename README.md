@@ -263,7 +263,30 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (later; latest) — **The sign-in step names a command that works, and coming back is the signal
+- **2026-12-01** (evening; latest) — **kode: rapid, ultracode, and the plan's limit said plainly (y3kode 0.3.25)**
+  (`y3k-code/adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`, `orb.mjs`; `src/code/code-view.js`, `state.js`,
+  `render/meters.js`, `render/items.js`, `render/unimat.js`, `src/kode-drop.js`, `src/picture.js`, `styles.css`,
+  `legal.html`; `test/kode-more.test.mjs` (new, 13), `code-client` (154), `kode-drop`; `scripts/kode-more-smoke.mjs`
+  (new)). Colin, 29 Nov: "you can't reset your limit in y3k, you can't select ultracode or rapid mode -- those would be
+  great, with our own y3k twist on the visual presentation". **Rapid** (a bolt, lit electric) is Claude Code's fast mode:
+  the same model up to 2.5 times faster, and on a Claude plan **paid only from usage credits, never the plan**. So it
+  is switched on only through a sheet that says so, with the price for the model on screen, asked every time. It is
+  never restored by itself and is off before any line keep going says. It is said as Claude Code reports it (on,
+  cooling down, or "unavailable: usage credits are off", with the person's own usage page), and the cost chip says
+  billed once a rapid turn has run. **Ultracode** (one task fanned out to three, lit violet) has Claude plan each
+  substantial task as a workflow of many agents; its sheet says it spends the plan several times faster. It is held off
+  while keep going speaks and comes back with the person's next line. On this 8 GB Mac a workflow runs four agents at
+  once, and the person's own lines are stamped as typed by a person, so the word "ultracode" works. **The plan's
+  limit** cannot be reset by anyone. Each window says when it resets, a full one says when it is back ("Fable: back Thu
+  3:00 PM"), "usage ↗" opens claude.ai/settings/usage, and a refusal is one line in the room with both, in place of
+  Claude Code's raw words. y3k only reads usage credits and never turns them on or buys them. **Pictures**: a hundred
+  in one message within a 24 MB budget, each drawn at the 2,576 px the models read; older engines keep four. **The
+  orb**: its server tells the coder it is its body, and a short line, unseen in the room, reminds it after any turn in
+  which it did not move (Colin, 1 Dec: "let's just remind the coder about the orb"). Researched first (Claude Code
+  2.1.332's docs and one read-only probe of its control protocol): Codex's own fast tiers are not wired, as Codex could
+  not be tested here, and Gemini CLI and OpenCode have no fast mode or workflows. [`CODE.md`](CODE.md) "more of what the
+  coding tools offer". Colin gets the engine's half with "update y3kode".
+- **2026-12-01** (later) — **The sign-in step names a command that works, and coming back is the signal
   (y3kode 0.3.24)** (`src/code/sign-in.js`, new; `src/code/code-view.js`, `onboard.js`, `render/items.js`,
   `src/own-brain.js`, `src/brain.js`, `src/settings.js`; `y3k-code/providers.mjs`, `engine.mjs`, `brain.mjs`,
   `adapters/claude.mjs`; `scripts/code-smoke.mjs`; tests in `code-client` (152), `own-brain-page`, `code-claude`,
