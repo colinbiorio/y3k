@@ -5463,6 +5463,17 @@ body.in-code .home-panel-head { display: none; }
      or three of its four sides would be cut away. */
   .cv-list > .it:not(.pm):not(.qs):not(.pl) :focus-visible { outline-offset: -2px; }
 }
+/* THE ORB AT THE ROOM'S CENTRE (slice 5; Colin, 1 Dec 2026: "the orb seems to consistently choose a slightly uncentered
+   rest position"). Wide, the orb kept the window's centre, and the room is not centred on the window: the toolbar takes
+   the top of it (measured on 1 Dec at four laptop sizes: the orb 44px above the middle of what can be seen), and a rail
+   folded on one side moves the room sideways while the orb stayed put (and the bubbles, laid out about the room's
+   centre, went one way and the orb the other). Now the orb's frame is the window itself, the same size, moved so that
+   its centre is the room's: under the toolbar's line (--cv-bar-b, code-view.js), between the rails. The orb is drawn
+   at the same size, at the room's centre (body.js readFrame lets a frame run past the canvas for this). */
+@media (min-width: 901px) {
+  body.in-code #orb-frame { display: block; width: 100vw; height: 100vh;
+    left: calc((var(--hole-l) - var(--hole-r)) / 2); top: calc((var(--cv-bar-b, var(--hole-t)) - var(--hole-b)) / 2); }
+}
 /* Narrow: the orb becomes a band across the top instead of a column. */
 @media (max-width: 900px) {
   body.in-code #orb-frame { display: block; inset: 0 0 auto 0; width: auto; height: calc(var(--hole-t) + 150px); }

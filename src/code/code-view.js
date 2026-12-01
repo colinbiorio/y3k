@@ -940,7 +940,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // T (rotated 90 deg) on the left and right sides"): the toolbar spans the room the frame leaves, and its edge into
     // the room is one line poured as the frame's own border is (mercury-mount.js LIVE_BORDER), its ends under the
     // frame's sides: a ⊢ and a ⊣. (It wore a thin ring of its own, inside the frame.)
-    ui.barLines.forEach((line, i) => window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root }));
+    // (slice 5; Colin, 1 Dec 2026: "the edges of the intersection are 90 deg instead of curving, flowing into one
+    // another"): its ends flow into the frame's sides, curving (mercury-buttons.js, a divider's `tee`)
+    ui.barLines.forEach((line, i) => window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, tee: 9, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root }));
     window.addEventListener('wheel', onWheel, { passive: true });
     watchChat();
     root.addEventListener('y3k:shell-to-coder', (e) => shellToCoder(e.detail));
@@ -958,10 +960,23 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.addEventListener('dragstart', onDragStart);
     window.addEventListener('dragend', onDragEnd);
     ui.scroll.addEventListener('scroll', () => { ui.scroll.classList.toggle('scrolled', ui.scroll.scrollTop > 4); });
+    // THE ROOM'S CENTRE, FOR THE ORB (slice 5; styles.css "THE ORB AT THE ROOM'S CENTRE"): the toolbar's line is where the
+    // room the orb is centred in begins. Kept as --cv-bar-b while the room is open, and the orb told when it moves.
+    if (typeof ResizeObserver === 'function') { barSeen = new ResizeObserver(markBar); barSeen.observe(ui.barWrap); }
+    window.addEventListener('resize', markBar);
     pairFromLink();
     renderChrome();
     renderDock();
     rebuildTranscript();
+    markBar();
+  }
+  let barSeen = null, barB = 0;
+  function markBar() {
+    const b = Math.round(ui?.barWrap?.getBoundingClientRect?.().bottom || 0);
+    if (!(b > 0) || b === barB) return;
+    barB = b;
+    document.body.style?.setProperty?.('--cv-bar-b', b + 'px');
+    window.Y3K?.body?.reframe?.();
   }
 
   function close() {
@@ -985,6 +1000,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
     for (const line of ui.barLines) window.Y3K?.liquid?.unring?.(line);
+    barSeen?.disconnect(); barSeen = null; window.removeEventListener('resize', markBar);
+    document.body.style?.removeProperty?.('--cv-bar-b'); barB = 0;   // (the orb goes back to the window's centre with the room)
     letGoPours();                    // the composer's glyphs, the modes: let go with the room
     document.body.classList.remove('kode-chat');
     if (dockUi?.box && chatHost && dockUi.box.parentNode === chatHost) dockUi.box.remove();

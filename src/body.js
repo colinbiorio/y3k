@@ -1903,10 +1903,12 @@ export function createBody(container) {
       const r = el.getBoundingClientRect();
       const c = renderer.domElement.getBoundingClientRect();
       if (r.width > 8 && r.height > 8 && c.width > 0 && c.height > 0) {
-        x0 = Math.max(0, Math.min(1, (r.left - c.left) / c.width));
-        x1 = Math.max(0, Math.min(1, (r.right - c.left) / c.width));
-        y0 = Math.max(0, Math.min(1, (r.top - c.top) / c.height));
-        y1 = Math.max(0, Math.min(1, (r.bottom - c.top) / c.height));
+        // (a frame may run past the canvas: kode's wide room is the window itself, moved so that its centre is the
+        // room's (slice 5, styles.css "THE ORB AT THE ROOM'S CENTRE"): the same size, the body at a new centre)
+        x0 = Math.max(-1, Math.min(2, (r.left - c.left) / c.width));
+        x1 = Math.max(-1, Math.min(2, (r.right - c.left) / c.width));
+        y0 = Math.max(-1, Math.min(2, (r.top - c.top) / c.height));
+        y1 = Math.max(-1, Math.min(2, (r.bottom - c.top) / c.height));
         if (!(x1 - x0 > 0.02) || !(y1 - y0 > 0.02)) { x0 = 0; y0 = 0; x1 = 1; y1 = 1; }
       }
     }
@@ -4415,6 +4417,9 @@ export function createBody(container) {
   };
 
   const api = {
+    // THE FRAME, MEASURED AGAIN NOW: for a page that moved #orb-frame without a class or a size changing (kode's
+    // toolbar growing a row moves the room's centre). The next frame re-reads it, and refits if it moved.
+    reframe() { glass.cls = null; },
     moods: Object.keys(MOODS),
     schemes: SCHEMES.map((s) => s.key),
     setRoom, // settings → Room: environment / brightness / grooves / tint / glow

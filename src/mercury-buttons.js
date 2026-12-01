@@ -306,6 +306,8 @@ uniform float uRangeY;       // shape-space half-height. Per-button for the same
                              //   unchanged, so the mark itself never resizes.
 uniform vec2  uFrame;        // wide shapes: half-extents (bubble body / frame box)
 uniform float uFrameT;       // frame ring half-thickness (units; px-constant via JS)
+uniform float uTee;          // a divider whose ends meet an upright (kode's toolbar line meeting the frame's sides, slice 5):
+                             //   the fillet's radius in units; 0 = the plain capsule, as every other divider
 uniform float uHollow;       // pill: 0 solid metal → 1 the interior dispels into the ring
 uniform float uBand;         // scales the horizon hot-band + sheen (wide flats read striped)
 uniform float uRim;          // meniscus width in units (thin marks need a finer edge)
@@ -487,7 +489,17 @@ float iconSDF(vec2 p){
   } else if(uShape==11){ // disc: a solid bead (the slider's notch)
     return sdCircle(p, 0.62);
   } else if(uShape==10){ // divider / slider track: a horizontal capsule
-    return sdCapsule(p, vec2(-uFrame.x + uFrameT, 0.0), vec2(uFrame.x - uFrameT, 0.0), uFrameT);
+    float dl = sdCapsule(p, vec2(-uFrame.x + uFrameT, 0.0), vec2(uFrame.x - uFrameT, 0.0), uFrameT);
+    // A TEE (slice 5; Colin, 1 Dec 2026: "the edges of the intersection are 90 deg instead of curving, flowing into one
+    // another"): at each end an upright, as the frame's side the line meets, joined to it by a smooth minimum, so the
+    // two corners curve into one another instead of meeting square. The uprights lie under the frame's own band.
+    if (uTee > 0.0) {
+      float up = uTee * 3.0 + uFrameT;
+      float ex = uFrame.x - uFrameT;
+      float dv = min(sdCapsule(p, vec2(-ex, -up), vec2(-ex, up), uFrameT), sdCapsule(p, vec2(ex, -up), vec2(ex, up), uFrameT));
+      dl = smin(dl, dv, uTee);
+    }
+    return dl;
   } else if(uShape==9){ // pill: solid box that HOLLOWS into its own border
     // radius comes from the tracked element, so the metal covers the real
     // corners instead of rounding past them
@@ -561,7 +573,11 @@ void main(){
   if (uShape >= 8 && uShape <= 12 && uShape != 11) {
     float rq = uRadius > 0.0 ? uRadius : max(0.12, uFrame.y - 0.06);
     float dq;
-    if (uShape == 10) dq = sdCapsule(p, vec2(-uFrame.x, 0.0), vec2(uFrame.x, 0.0), uFrameT);
+    if (uShape == 10) {
+      dq = sdCapsule(p, vec2(-uFrame.x, 0.0), vec2(uFrame.x, 0.0), uFrameT);
+      // (a tee's canvas is its line, its uprights and its fillets, and small: none of it is culled)
+      if (uTee > 0.0) dq = min(dq, 0.0);
+    }
     else if (uShape == 12) {
       // the same union iconSDF returns, and nothing more
       vec2 pr12 = p - vec2(uBulge.w, 0.0);
@@ -1763,7 +1779,7 @@ function setupGL(gl, tile) {
   const U = {};
   for (const name of ['uShape', 'uSDF', 'uTime', 'uSeed', 'uFlow', 'uVisc', 'uOctaves',
     'uTrail', 'uDrops', 'uClump', 'uCore', 'uWobble', 'uFocus', 'uReduced',
-    'uMouse', 'uHover', 'uSweep', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT',
+    'uMouse', 'uHover', 'uSweep', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee',
 
     'uTrailN', 'uDropN', 'uHollow', 'uBand', 'uRim', 'uRadius', 'uStill', 'uFloor', 'uSpin', 'uSlab', 'uSlabH', 'uBevel',
 
@@ -1960,6 +1976,7 @@ function startLoop() {
     gl.uniform4f(r.U.uBulge, b.bulge[0], b.bulge[1], b.bulge[2], b.bulge[3]);
     gl.uniform2f(r.U.uFrame, b.frameVec[0], b.frameVec[1]);
     gl.uniform1f(r.U.uFrameT, b.frameT);
+    gl.uniform1f(r.U.uTee, b.tee || 0);
     gl.uniform1f(r.U.uHollow, b.hollow);
     gl.uniform1f(r.U.uBand, b.band);
     gl.uniform1f(r.U.uRim, b.rim);
@@ -2720,7 +2737,7 @@ export function mount(el, config = {}) {
         }
       }
       let M = cfg.shape === 'line'
-        ? Math.max(10, cfg.framePx * 2.6)             // dividers stay slim
+        ? Math.max(10, cfg.framePx * 2.6, cfg.tee ? cfg.framePx + cfg.tee * 4 : 0)   // dividers stay slim (a tee's fillets want the room)
         : (cfg.shape === 'frame' ? Math.max(10, Math.min(18, h * 0.22))
                                  : Math.max(14, Math.min(36, h * 0.45)));
       // M is the ring's overhang beyond the box it wraps, and it stays. Pulling
@@ -2782,6 +2799,7 @@ export function mount(el, config = {}) {
       }
       const unit = unitRef;           // px per shape unit — now fixed, see above
       this.frameT = (cfg.framePx / 2) / unit; // px-constant at any box size
+      this.tee = cfg.shape === 'line' && cfg.tee > 0 ? cfg.tee / unit : 0;   // the fillets' radius (uTee), px-constant too
       // boxW lets the drawn RECT be narrower than the element it tracks. The
       // nav bar needs that: its canvas has to be wide enough to hold the swell
       // that protrudes past the bar, but the rect the band traces is only the
