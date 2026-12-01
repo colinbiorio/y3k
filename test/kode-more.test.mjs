@@ -221,7 +221,8 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   assert.match(TOOL.description, /colour, form and size/);
   assert.match(ORB_REMINDER, /^\n\n\(y3k: the orb beside this chat is your body here/);
   assert.ok(ORB_REMINDER.length < 260, 'the reminder is not short');
-  const r = await room('orb');
+  // (the orb's tool goes to a coder only where the engine has a door for it, so only then the reminder)
+  const r = await room('orb', {}, { door: () => 'http://127.0.0.1:9' });
   await r.say('hello', 1);
   assert.ok(r.textOf(r.users()[0]).endsWith(ORB_REMINDER), 'the first line went without it');
   assert.equal(r.mine('message.user')[0].text, 'hello', 'the room shows the reminder as the person\'s words');
@@ -231,6 +232,10 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   await r.say('and then', 3);
   assert.ok(r.textOf(r.users()[2]).endsWith(ORB_REMINDER), 'not reminded after a turn in which it did not move');
   r.done();
+  const bare = await room('orb-none');
+  await bare.say('hello', 1);
+  assert.equal(bare.textOf(bare.users()[0]), 'hello', 'reminded of a tool it was never handed');
+  bare.done();
 });
 
 await ok('the engine is 0.3.25', () => {

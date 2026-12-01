@@ -472,6 +472,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const s = { sid, provider, cwd: t.real, handoff: handoffBlock(handoff), title: title || null, named, started: now(), mode: chosen, sentFirst: false, resumeId: resumeId || null, fork: !!fork, auth: auth.method,
       prior: isSid(resumeOf) ? resumeOf : null, priorCut: Number.isInteger(priorCut) && priorCut >= 0 ? priorCut : null };
     s.emit = sessionEmitter(s);
+    // (the orb's tool is handed to the coder only where the engine has a door for it: only then is it reminded of it)
+    s.hasOrb = !!door();
     // the coder's own name for it (Claude Code's -n): the person's name for the conversation, else the folder
     const name = `y3k: ${named ? title : t.rec.name || t.real.split(/[\\/]/).pop()}`;
     s.adapter = A.createAdapter({
@@ -565,7 +567,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     if (first && handoff) s.handoff = handoffBlock(handoff);
     // the orb, remembered: on the first line, and after any turn in which it
     // did not move (ORB_REMINDER); never shown in the room, which shows `text`
-    const remind = !s.orbMoved;
+    const remind = s.hasOrb && !s.orbMoved;
     s.orbMoved = false;
     const full = (first && s.handoff ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
     if (first && !s.title) {
