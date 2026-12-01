@@ -17,6 +17,7 @@ import { updateRing, updateBars, updateCost, billingOf, usdText } from './render
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
+import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
 import { consent } from '../consent.js';
@@ -866,6 +867,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ui = {
       pane: h('div.cv-pane'),
       barWrap: h('div.cv-barwrap'),
+      // the toolbar's edges into the room: one line under it, and narrow, one over it too (styles.css .cv-barline)
+      barLines: [h('i.cv-barline.bottom', { 'aria-hidden': 'true' }), h('i.cv-barline.top', { 'aria-hidden': 'true' })],
       bar: h('div.cv-bar'),
       cmp: h('div.cv-cmpstrip', { hidden: true, role: 'status' }),   // "comparing: … · 3 answering" (renderCompareStrip)
       banner: h('div.cv-banner'),
@@ -877,7 +880,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       drawer: h('div.cv-drawer', { hidden: true }),
     };
     ui.scroll.append(ui.list);
-    ui.barWrap.append(ui.bar);
+    ui.barWrap.append(ui.bar, ...ui.barLines);
     ui.main.append(ui.scroll, ui.homeEl, ui.drawer);
     ui.pane.append(ui.barWrap, ui.cmp, ui.banner, ui.main, ui.dock);
     root.append(ui.pane);
@@ -892,7 +895,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // on its own); and a wheel over the orb, where the room takes no pointer,
     // still scrolls the conversation (onWheel).
     chatHost = document.querySelector('#chat .chat-menu');
-    window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: ui.bar, framePx: 2, seed: 71.3, visibleWhen: () => !!root });
+    // THE TOP BOX'S BORDER IS THE FRAME'S (Colin, 29 Nov 2026: "the silver border for the top kode box merged with the
+    // larger rectangular border of the navigation bars, instead of sitting inside it ... one horizontal line that forms a
+    // T (rotated 90 deg) on the left and right sides"): the toolbar spans the room the frame leaves, and its edge into
+    // the room is one line poured as the frame's own border is (mercury-mount.js LIVE_BORDER), its ends under the
+    // frame's sides: a ⊢ and a ⊣. (It wore a thin ring of its own, inside the frame.)
+    ui.barLines.forEach((line, i) => window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root }));
     window.addEventListener('wheel', onWheel, { passive: true });
     watchChat();
     root.addEventListener('y3k:shell-to-coder', (e) => shellToCoder(e.detail));
@@ -936,7 +944,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     innerDrag = false;
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
-    window.Y3K?.liquid?.unring?.(ui.bar);
+    for (const line of ui.barLines) window.Y3K?.liquid?.unring?.(line);
+    letGoPours();                    // the composer's glyphs, the modes: let go with the room
     document.body.classList.remove('kode-chat');
     if (dockUi?.box && chatHost && dockUi.box.parentNode === chatHost) dockUi.box.remove();
     chatHost = null;
@@ -1110,6 +1119,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     renderMeters(s);
     renderControls(s);
     arrange(ui.bar, [bar.row, s ? bar.row2 : null]);
+    pourIn(ui.bar);      // the modes
   }
 
   // ONE CONVERSATION, FOREVER (Colin, 2026-10-29: "no new chats -- no
@@ -1174,14 +1184,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const comp = companion();
     keyed(bar.tell, s && comp && s.usage.turns && !told.has(s.sid) && !s.noteBack ? `${s.sid}|${comp.name}` : null, () => {
-      const tell = h('button.cv-iconbtn.cv-tell', { type: 'button', title: `Tell ${comp.name} about this session` }, h('span.or-dot'));
+      const tell = h('button.cv-iconbtn.cv-glyphbtn.cv-tell', { type: 'button', title: `Tell ${comp.name} about this session` }, tellGlyph(h('span.or-dot')));
       tell.addEventListener('click', () => { s.noteBack = { text: draftBack(s) }; renderDock(); renderMeters(currentSession()); });
       return tell;
     });
     arrange(bar.right, [s ? bar.ring : null, s || lim ? bar.bars : null, s ? bar.cost : null, bar.tell.el, ...bar.tools]);
     if (bar.bars && !bar.bars.hasAttribute('tabindex')) { bar.bars.tabIndex = 0; bar.bars.setAttribute('role', 'button'); }
-    if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; }
-    if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; }
+    if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; tintSwitch(bar.burn, on && EMBER); }
+    if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; tintSwitch(bar.keep, on && GREEN); }
     expanded();
     if (panel.open) renderPanel();
   }
@@ -1206,7 +1216,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     keyed(bar.provider, [s.sid, s.provider, s.state === 'ended' ? 'off' : s.state === 'running' ? 'run' : 'ok', p?.label, p?.version].join('|'), () => providerChip(s));
     if (!holds(bar.model)) keyed(bar.model, [s.sid, s.model, off, JSON.stringify(modelOptions(s.provider))].join('|'), () => modelSelect(s));
     if (!holds(bar.effort)) keyed(bar.effort, [s.sid, s.model, s.effort, off, JSON.stringify(modelOptions(s.provider).find((o) => o.id === s.model)?.efforts || null)].join('|'), () => effortSelect(s));
-    keyed(bar.modes, [s.sid, s.mode, off, s.provider, (p?.modes || MODES).join()].join('|'), () => modeSwitch(s));
+    markModes(keyed(bar.modes, [s.sid, off, s.provider, (p?.modes || MODES).join()].join('|'), () => modeSwitch(s)), s.mode);
     keyed(bar.persona, 'persona', personaSlider);   // built once: its own input keeps it current
     arrange(bar.row2, [bar.name.el, bar.folder.el, bar.provider.el, bar.model.el, bar.effort.el, bar.modes.el, bar.persona.el]);
   }
@@ -1297,19 +1307,19 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // KEEP GOING (0.3.11): the switch. On, the engine on this computer speaks
     // for the person to this conversation — when the plan's limit lifts, when
     // nothing has been asked for a while, after a restart — see toggleKeep.
-    const keep = h('button.cv-iconbtn.cv-keep', { type: 'button', title: KEEP_TITLE.off, 'aria-pressed': 'false' }, icon('loop'));
+    const keep = h('button.cv-iconbtn.cv-glyphbtn.cv-keep', { type: 'button', title: KEEP_TITLE.off, 'aria-pressed': 'false' }, glyph('loop'));
     keep.addEventListener('click', () => toggleKeep());
     // BURN (0.3.16): the switch for ~/orion/bin/burn, at the top of kode; only this button sets it
-    const burnBtn = h('button.cv-iconbtn.cv-burn', { type: 'button', title: 'Burn: off', 'aria-pressed': 'false', hidden: true }, icon('flame'));
+    const burnBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-burn', { type: 'button', title: 'Burn: off', 'aria-pressed': 'false', hidden: true }, glyph('flame'));
     burnBtn.addEventListener('click', () => toggleBurn());
-    const keys = h('button.cv-iconbtn', { type: 'button', title: 'Coding tools and keys' }, icon('key'));
+    const keys = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Coding tools and keys' }, glyph('key'));
     keys.addEventListener('click', () => toggleDrawer('providers'));
-    const plug = h('button.cv-iconbtn', { type: 'button', title: 'Connectors' }, icon('plug'));
+    const plug = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Connectors' }, glyph('plug'));
     plug.addEventListener('click', () => toggleDrawer('connectors'));
     // THE AGENT PANEL (0.3.18): every live agent on this computer and what it is working on
-    const agentsBtn = h('button.cv-iconbtn.cv-agentsbtn', { type: 'button', title: 'Agents: every live session and agent on this computer' }, icon('agents'));
+    const agentsBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-agentsbtn', { type: 'button', title: 'Agents: every live session and agent on this computer' }, glyph('agents'));
     agentsBtn.addEventListener('click', () => toggleDrawer('agents'));
-    const act = h('button.cv-iconbtn', { type: 'button', title: 'What y3kode did on this computer' }, icon('activity'));
+    const act = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'What y3kode did on this computer' }, glyph('activity'));
     act.addEventListener('click', () => toggleDrawer('activity'));
     right.append(burnBtn, keep, agentsBtn, plug, act, keys);
     return right;
@@ -1892,24 +1902,53 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   // PERSONALITY: how much of the presence is in what the coder says (voice.js).
   // Five ranks, remembered on this device; it applies to the next message.
+  // ALONG THE RAINBOW, IN UNIMAT (Colin, 29 Nov 2026: "same for the purple personality slider -- except for that one,
+  // let's make it a gradient instead, so purple can stay on the orion end, and off can be red -- follow the rainbow,
+  // adding more stops if you wish"): the range keeps every bit of its behaviour (a drag, the arrows, its name), unseen
+  // over a track poured in the rainbow (render/unimat.js RAINBOW) and a bead that wears the colour of where it sits.
+  // Where nothing pours, the same rainbow is drawn and the bead in its colour.
   function personaSlider() {
     const name = h('span.cv-persona-name', RANK_NAMES[getRank()]);
     const input = h('input.cv-persona-range', { type: 'range', min: '1', max: '5', step: '1', value: String(getRank()), 'aria-label': 'Personality' });
-    const wrap = h('label.cv-persona', { title: RANK_LINES[getRank()] }, h('span.cv-persona-label', 'Personality'), input, name);
-    input.addEventListener('input', () => { const r = setRank(input.value); name.textContent = RANK_NAMES[r]; wrap.title = RANK_LINES[r]; });
+    const bead = h('span.cv-persona-bead', { 'aria-hidden': 'true', dataset: { pour: 'bead' } });
+    const rail = h('span.cv-persona-rail', h('span.cv-persona-track', { 'aria-hidden': 'true', dataset: { pour: 'rainbow' } }), input, bead);
+    const wrap = h('label.cv-persona', { title: RANK_LINES[getRank()] }, h('span.cv-persona-label', 'Personality'), rail, name);
+    const place = () => {
+      const t = (Number(input.value) - 1) / 4, c = rainbowAt(t);
+      rail.style.setProperty?.('--persona-t', String(t));
+      rail.style.setProperty?.('--persona-c', rgb(c));
+      bead.dataset.tint = c.join(',');
+      poured.get(bead)?.setTint?.(c);
+    };
+    input.addEventListener('input', () => { const r = setRank(input.value); name.textContent = RANK_NAMES[r]; wrap.title = RANK_LINES[r]; place(); });
+    place();
     return wrap;
   }
 
+  // THE MODES, AS TINTED UNIMAT (Colin, 29 Nov 2026: "i like the colors, but lets make the buttons unimat, the same
+  // style as the red/yellow/green exit/minimize/expand buttons when you open a thought tab"): each mode a pill of the
+  // material in its colour under its word (render/unimat.js modePour, MODE_TINT), the one chosen lit, the rest standing
+  // back. Built once for the conversation and marked in place (markModes), so the pills are poured once and a change of
+  // mode is the light moving, not four new pours.
   function modeSwitch(s) {
     const wrap = h('div.cv-modes', { role: 'radiogroup', 'aria-label': 'What it may do on its own', title: 'Shift+Tab to cycle' });
     const offered = S.providers.find((p) => p.id === s.provider)?.modes || MODES;
     for (const m of MODES) {
       const can = offered.includes(m);
-      const b = h('button.cv-mode.m-' + m + (s.mode === m ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(s.mode === m), title: can ? MODE_INFO[m].hint : `Not available with ${AGENT_NAME[s.provider] || s.provider}`, disabled: !can || s.state === 'ended' || !!viewingSid }, MODE_INFO[m].label);
+      const b = h('button.cv-mode.m-' + m, { type: 'button', role: 'radio', 'aria-checked': 'false', title: can ? MODE_INFO[m].hint : `Not available with ${AGENT_NAME[s.provider] || s.provider}`, disabled: !can || s.state === 'ended' || !!viewingSid },
+        modePour(m), h('span.cv-modeword', MODE_INFO[m].label));
       b.addEventListener('click', () => setMode(s, m));
       wrap.appendChild(b);
     }
+    markModes(wrap, s.mode);
     return wrap;
+  }
+  function markModes(wrap, mode) {
+    for (const b of wrap?.children || []) {
+      const on = b.classList.contains('m-' + mode);
+      b.classList.toggle('on', on);
+      if (b.getAttribute('aria-checked') !== String(on)) b.setAttribute('aria-checked', String(on));
+    }
   }
 
   async function setMode(s, m) {
@@ -2307,6 +2346,38 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   let attachments = [];
   let attachVer = 0;            // bumped whenever attachments change
   let dockUi = null;
+  // THE ROOM IN UNIMAT (render/unimat.js; Colin, 29 Nov 2026: "let's give them all a unimat upgrade"). Every host
+  // marked data-pour is poured once it is on the page, by the house's own mount (window.Y3K.liquid.pour: the rails',
+  // the chat bar's and the world bar's glyphs are poured by it). Its drawing stands in until the pour lands, and stays
+  // where there is no liquid (no WebGL2; the tests' page). A pour is let go as soon as its host has left the page, and
+  // every one as the room closes. A host poured lights its button (.lit), which then drops the look it stood in with.
+  const poured = new Map();     // host -> the mount's handle
+  function pourIn(el) {
+    for (const [g, hd] of poured) if (!g.isConnected) { try { hd.destroy(); } catch { /* gone */ } poured.delete(g); }
+    const pour = globalThis.window?.Y3K?.liquid?.pour;
+    if (!el || !pour || !globalThis.document?.body?.classList.contains('merc-sdf')) return;
+    for (const g of el.querySelectorAll('[data-pour]:not(.mercury)')) {
+      if (poured.has(g) || !g.isConnected) continue;
+      const cfg = recipeFor(g);   // render/unimat.js: its recipe, its colour, its drawing
+      if (!cfg) continue;
+      g.classList.add('mercury');
+      let hd = null;
+      try { hd = pour(g, { ...cfg, visibleWhen: () => !!root }); } catch { hd = null; }
+      if (!hd) { g.classList.remove('mercury'); continue; }
+      poured.set(g, hd);
+      g.closest('button, label')?.classList.add('lit');
+    }
+  }
+  // a switch that is on wears its colour on its glyph (burn's ember, keep going's green); off, the material untinted
+  function tintSwitch(btn, colour) {
+    const g = btn?.firstElementChild;   // its glyph's host
+    if (!g?.dataset?.pour) return;
+    const want = colour ? colour.join(',') : '';
+    if ((g.dataset.tint || '') === want) return;
+    if (want) g.dataset.tint = want; else delete g.dataset.tint;
+    poured.get(g)?.setTint?.(colour || [1, 1, 1]);
+  }
+  function letGoPours() { for (const hd of poured.values()) { try { hd.destroy(); } catch { /* gone */ } } poured.clear(); }
   // Chromium 123+ grows a textarea with its text in CSS (field-sizing), with no
   // measuring at all; elsewhere fit() measures, and only when the text changes.
   const FIELD_SIZING = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
@@ -2330,11 +2401,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     const pick = h('input', { type: 'file', multiple: true, hidden: true });
     pick.addEventListener('change', () => { for (const f of pick.files) addAny(f); pick.value = ''; });
-    const clip = h('button.cv-iconbtn', { type: 'button', title: 'Attach a file' }, icon('clip'));
+    // the clip, the microphone and send are glyphs poured in unimat (render/unimat.js; pourIn): send holds its stop
+    // too, and shows the one its kind says (.stop), so a turn's start and end pour nothing anew
+    const clip = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'Attach a file' }, glyph('clip'));
     clip.addEventListener('click', () => pick.click());
-    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, icon('mic'));
+    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, glyph('mic'));
     micBtn.addEventListener('click', (e) => toggleMic(e.shiftKey));
-    const act = h('button.cv-send', { type: 'button' });
+    const act = h('button.cv-send', { type: 'button' }, glyph('send'), glyph('stop'));
     act.addEventListener('click', () => {
       const s = currentSession();
       if (!s) return;
@@ -2606,9 +2679,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ta.value = plan.draft;
     ta.addEventListener('input', () => { plan.draft = ta.value; });
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); planSend(); } });
-    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, icon('mic'));
+    const micBtn = h('button.cv-iconbtn.cv-mic', { type: 'button', title: 'Speak — click and talk; shift-click for hands-free', 'aria-pressed': 'false' }, glyph('mic'));
     micBtn.addEventListener('click', (e) => toggleMic(e.shiftKey, planTarget()));
-    const sendBtn = h('button.cv-send', { type: 'button', title: `Say it to ${name} (Enter)` }, icon('send'));
+    const sendBtn = h('button.cv-send', { type: 'button', title: `Say it to ${name} (Enter)` }, glyph('send'));
     sendBtn.addEventListener('click', () => planSend());
     const canHear = !!link?.dictate && (link.canDictate?.() !== false);
     const box = h('div.cv-composer.to-orion.cv-plancomposer', canHear ? micBtn : null, ta, sendBtn);
@@ -2715,10 +2788,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     put(d.clip, 'disabled', ended && !goesOn);
     const kind = running && !toOrion ? 'stop' : 'send';
     if (d.act.dataset.kind !== kind) {
+      const was = d.act.dataset.kind;
       d.act.dataset.kind = kind;
       d.act.classList.toggle('stop', kind === 'stop');
       d.act.title = kind === 'stop' ? 'Stop (Esc)' : 'Send (Enter)';
-      swap(d.act, icon(kind));
+      // the glyph it turns to pours into being, as the old icon popped in
+      if (was) poured.get(d.act.querySelector('.g-' + kind))?.pour?.();
     }
     put(d.act, 'disabled', kind === 'send' && ended && !toOrion && !goesOn);
     // the microphone: lit while it listens, marked while it is hands-free,
@@ -2734,6 +2809,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     else if (mic.speaking && micHere) put(d.ta, 'placeholder', 'Reading the reply aloud — Esc or the microphone to stop');
     if (shortcuts.open && (ended || slash.items.length)) { shortcuts.open = false; shortcuts.el?.remove(); }
     arrange(d.box, [slash.items.length ? slash.wrap : shortcuts.open ? shortcuts.el : null, d.orbit, who, d.clip, d.pick, canHear ? d.mic : null, d.ta, d.act]);   // the menu's wrap, its list inside
+    pourIn(d.box);
 
     keyed(d.foot, ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,
       () => (ended ? endedBar(s) : h('div.cv-hint', h('span.cv-modehint.m-' + (s.mode || 'ask'), MODE_INFO[s.mode]?.long || ''), h('span.muted', ' · shift+tab to change · ? for shortcuts'))));
@@ -2856,10 +2932,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return { id: '', name: label || modelName(cur) };
   }
 
+  // (the maker's own mark, poured in unimat: render/unimat.js markGlyph; the presence's orb turns in for it, pressed)
   function whoButton(s, model, id) {
     const maker = makerOf(s.provider, id);
     const b = h('button.cv-who.mk-' + maker, { type: 'button', 'aria-pressed': 'false' },
-      h('span.cv-whoface', { 'aria-hidden': 'true' }, h('span.cv-whomark', makerMark(maker)), h('span.cv-whoorb')),
+      h('span.cv-whoface', { 'aria-hidden': 'true' }, markGlyph(maker), h('span.cv-whoorb')),
       h('span.cv-whoname', model));
     b.addEventListener('click', () => {
       if (!companion() && talkTo !== 'orion') { toast('Sign in to y3k to talk to your presence here'); return; }
@@ -3929,6 +4006,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     homeSig = sig;
     homeFor = ui.homeEl;
     swap(ui.homeEl, homeScreen(down));
+    pourIn(ui.homeEl);   // the planning card's microphone and send
     // "Continue in …" answers Enter — unless the person is typing somewhere.
     const cont = ui.homeEl.querySelector('.ob-continue');
     if (cont && !document.activeElement?.closest?.('input, textarea, select, [contenteditable]')) cont.focus({ preventScroll: true });
