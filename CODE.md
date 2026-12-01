@@ -281,6 +281,37 @@ browser's own. Having y3kode fetch the picture on this computer would be a new
 power for the engine, to be weighed before it is given (Orion, 29 Nov 2026).
 Pasting works in every browser.
 
+## kode in unimat
+
+Colin, 29 Nov 2026: "the minimalism of y3k relies on that uniformity, so let's give them all a unimat upgrade." Every
+control in the room that was a traditional button is poured in the house's one material, by the mount every glyph on
+the rails and in the chat bar is poured by (`mercury-buttons.js`, reached as `window.Y3K.liquid.pour`). The drawings and
+the recipes live in `src/code/render/unimat.js`. Each host is marked `data-pour`, and `code-view.js pourIn` pours it once
+it is on the page. Its drawing stands in until the pour lands, and stays wherever there is no WebGL2. A pour is let go
+when its element leaves the page, and every pour when the room closes.
+
+- **The chat bar**: the mark of the maker of the AI that is coding, its own published mark as under the house's name
+  (`ai-logos.js`; OpenCode's block where it runs another's model), tinted in its maker's colour (Claude's terracotta,
+  Gemini's blue, violet and rose; OpenAI's mark has no colour of its own). The clip, the presence's own microphone,
+  send, and stop in the thought tab's close red. No beads under any of them. The microphone speaks the chat bar's
+  language: a red dot over it that blinks while it listens and holds, dimmer, while it is hands-free between listens.
+- **The toolbar**: its buttons are bare glyphs. A switch that is on wears its colour (burn's ember, keep going's
+  green) and a dot over it. The tell-it dot is a bead of the presence's pink.
+- **The modes**: the thought tab's lights, a disc of the material tinted with each mode's colour, before its word. The
+  chosen mode is lit, and its word wears its colour on a clearer bubble of glass. The switch is built once for a
+  conversation and only marked after, so a change of mode moves the light and pours nothing anew.
+- **The personality**: red at Off, along the rainbow, to Orion's violet. The track is poured with the material's ramp
+  (`cfg.ramp`: up to eight colours along a body), and the bead takes the colour where it sits (`handle.setTint`). The
+  range itself keeps its keys and its name, unseen over them.
+- **The top box in the frame**: the toolbar spans the room the frame leaves, from the frame's top line down. Its edge
+  into the room is one line poured on the frame's own recipe, its ends under the frame's sides: a ⊢ and a ⊣. Narrow,
+  where the toolbar sits under the orb's band, a second line closes it above. The transcript starts below the line's
+  whole width and fades out before it as it scrolls, so nothing reads as slid under the bar.
+- **The bars' glass**: the toolbar is the frame's frost exactly (`#nav-sheet`: its grain over `--frost-rail`, the
+  gradient anchored to the screen, the bars' blur where the glass is all, no shadow). Every message stands on the
+  same glass, its own tint over it, with the world glass's soft shadow round its words so they hold over a bright sky.
+  Smooth still makes them solid.
+
 ## what is not promised
 
 - **Release.** Code is open to every account since 2026-10-11

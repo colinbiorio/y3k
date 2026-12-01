@@ -263,7 +263,27 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-11-29** (evening, latest) — **kode's model picker: the newest of each family first, every model a click
+- **2026-12-01** (latest) — **kode in unimat: the chat bar, the toolbar, the modes and the personality poured in the
+  house's one material; the top box merged into the frame; the room on the bars' glass** (`src/code/render/unimat.js`,
+  new; `src/code/code-view.js`, `src/mercury-buttons.js`, `src/mercury-mount.js`, `styles.css`;
+  `test/code-client.test.mjs`, 149). Colin, 29 Nov: "the y3k kode chat bar still has some non-unimat features -- the
+  model logo, the file clip, the mic button, and the send button are all traditional buttons, but the minimalism of y3k
+  relies on that uniformity, so let's give them all a unimat upgrade". **The chat bar**: the maker's own mark (as under
+  the house's name, `ai-logos.js`) in its maker's colour (Claude's terracotta, Gemini's own gradient), the clip, the
+  presence's own microphone (its red dot while it listens) and send are glyphs poured as the rails' are, with no beads.
+  Stop is a square in the thought tab's close red. **The toolbar's buttons** are bare glyphs too, a switch that is on
+  wearing its colour (burn's ember, keep going's green) and a dot, the tell-it dot a bead of the presence's pink. **The
+  modes** are the thought tab's tinted lights: a disc of the material in each mode's colour before its word, the chosen
+  one lit, its word in its colour on a clearer bubble of glass (pills the width of each word were tried first and went
+  muddy). **The personality** runs along the rainbow, red at Off to Orion's violet: a track poured with the material's
+  new ramp (a colour that changes along a body) and a bead that takes the colour where it sits. **The top box** spans
+  the room from the frame's top line, and its edge into the room is one line poured as the frame is, meeting its sides
+  in a ⊢ and a ⊣ (narrow, a second line over it). The transcript starts below that line and fades out before it as it
+  scrolls. **The toolbar and every message** stand on the bars' own glass (the frame's frost, its gradient anchored to
+  the screen; measured, the box 39 against the bars' 54 before, 49 now), each message's tint kept and a soft shadow
+  round its words. Before and after, at a laptop's size and a phone's, were looked at by eye. [`CODE.md`](CODE.md) "kode
+  in unimat".
+- **2026-11-29** (evening) — **kode's model picker: the newest of each family first, every model a click
   away** (`src/models.js`, `src/glass-select.js`, `src/code/code-view.js`, `styles.css`; `scripts/kode-picker-smoke.mjs`,
   new; `test/models.test.mjs`, 16 checks; `test/code-client.test.mjs`, 149). Colin: "when any model is selected, the
   first click on the model dropdown should only list the top model tiers -- a second click or 'more models' option

@@ -118,10 +118,15 @@ export function glassSelect(sel, { describe = null, other = null, brief = null }
     const r = btn.getBoundingClientRect();
     const w = Math.max(r.width, 230);
     pop.style.minWidth = w + 'px';
-    // by the width it is drawn at (its lines can make it wider than its least), so a narrow screen keeps it whole
-    const drawn = Math.max(w, pop.getBoundingClientRect?.().width || 0);
+    // by the width it is drawn at (its lines can make it wider than its least), so a narrow screen keeps it whole. Its
+    // layout width, not its box on screen: it enters scaled to 0.985 (cx-in), and measured mid-entrance it came out
+    // 1.5% narrow and ended 4 px inside the margin (seen at a phone's size, 1 Dec 2026)
+    const across = () => pop.offsetWidth || pop.getBoundingClientRect?.().width || 0;
+    const drawn = Math.max(w, across());
     const left = Math.max(8, Math.min(r.left, window.innerWidth - drawn - 8));
     pop.style.left = left + 'px';
+    // and once more where it now stands: a list measured squeezed can widen once placed
+    if (left + across() > window.innerWidth - 8) pop.style.left = Math.max(8, window.innerWidth - across() - 8) + 'px';
     const below = window.innerHeight - r.bottom - 12;
     // the whole of a long list keeps to a reading height, and scrolls
     const cap = brief && !short ? Math.max(160, Math.min(560, window.innerHeight * 0.7)) : Infinity;
