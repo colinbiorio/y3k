@@ -2560,7 +2560,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function buildDock() {
     const ta = h('textarea.cv-input', { rows: 1, 'aria-label': 'Message', spellcheck: true });
     ta.value = draft;
-    ta.addEventListener('input', () => { draft = ta.value; recall.i = -1; fit(); updateSlash(); });
+    ta.addEventListener('input', () => { draft = ta.value; recall.i = -1; fit(); updateSlash(); showFollow(); });
     ta.addEventListener('keydown', (e) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       // "?" in an empty box: the keys, as in Claude Code; any other key puts them away and does what it does
@@ -2588,12 +2588,26 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (!s) return;
       if (act.dataset.kind === 'stop') interrupt(s); else send(s, ta);
     });
+    // FOLLOW UP (slice 5; Colin, 1 Dec 2026: "a follow up button instead of only interrupt would be nice"): while the
+    // coder works and there is something in the box, beside stop, a way to say it without stopping. It is what Enter
+    // does then: the line goes to the coder now, which takes it when its turn ends (Claude Code's own queue).
+    const follow = h('button.cv-iconbtn.cv-glyphbtn.cv-follow', { type: 'button', hidden: true,
+      title: 'Follow up (Enter): this goes when its turn ends, without stopping it' }, glyph('follow'));
+    follow.addEventListener('click', () => { const s = currentSession(); if (s) send(s, ta); });
     // the running orbit: a layer turned by transform (see .cv-orbit)
     const orbit = h('i.cv-orbit', { 'aria-hidden': 'true' });
-    const d = { ta, pick, clip, mic: micBtn, act, orbit, box: h('div.cv-composer'), strip: h('div.cv-strip'),
+    const d = { ta, pick, clip, mic: micBtn, act, follow, orbit, box: h('div.cv-composer'), strip: h('div.cv-strip'),
       work: slot(), todos: slot(), agents: slot(), card: slot(), to: slot(), chips: slot(), foot: slot() };
     if (draft && !FIELD_SIZING) requestAnimationFrame(fit);
     return d;
+  }
+
+  // follow up: only while it works, and only with something to say (each keystroke asks, as the box changes)
+  function showFollow() {
+    const d = dockUi;
+    if (!d?.follow) return;
+    const want = d.act.dataset.kind === 'stop' && (!!draft.trim() || attachments.length > 0);
+    if (d.follow.hidden === want) d.follow.hidden = !want;
   }
 
   function fit() {
@@ -2971,6 +2985,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (was) poured.get(d.act.querySelector('.g-' + kind))?.pour?.();
     }
     put(d.act, 'disabled', kind === 'send' && ended && !toOrion && !goesOn);
+    showFollow();
     // the microphone: lit while it listens, marked while it is hands-free,
     // and absent where the browser cannot hear at all
     const canHear = !!link?.dictate && (link.canDictate?.() !== false);
@@ -2983,7 +2998,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (mic.on && micHere) put(d.ta, 'placeholder', mic.loop ? `Listening — hands-free, to ${toOrion ? comp.name : AGENT_NAME[s.provider] || 'the coder'}…` : 'Listening…');
     else if (mic.speaking && micHere) put(d.ta, 'placeholder', 'Reading the reply aloud — Esc or the microphone to stop');
     if (shortcuts.open && (ended || slash.items.length)) { shortcuts.open = false; shortcuts.el?.remove(); }
-    arrange(d.box, [slash.items.length ? slash.wrap : shortcuts.open ? shortcuts.el : null, d.orbit, who, d.clip, d.pick, canHear ? d.mic : null, d.ta, d.act]);   // the menu's wrap, its list inside
+    arrange(d.box, [slash.items.length ? slash.wrap : shortcuts.open ? shortcuts.el : null, d.orbit, who, d.clip, d.pick, canHear ? d.mic : null, d.ta, d.follow, d.act]);   // the menu's wrap, its list inside
     pourIn(d.box);
 
     keyed(d.foot, ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,

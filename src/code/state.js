@@ -402,6 +402,8 @@ export function apply(S, e, { replay = false } = {}) {
       s.usage.turns++;
       for (const it of s.byKey.values()) if (it.kind === 'assistant' && closeReply(it)) touch(it);
       s.openReply.clear();
+      // what was followed up while it ran goes now: no longer waiting
+      if (s.queued?.length) { for (const it of s.queued) { it.queued = false; touch(it); } s.queued = []; }
       if (e.status !== 'success') {
         const n = item('turn-end', { status: e.status, error: e.error || null, auth: !!e.auth, at: e.t || null });
         s.items.push(n); touch(n);
@@ -421,6 +423,9 @@ export function apply(S, e, { replay = false } = {}) {
     case 'message.user': {
       // (`auto`: a line the switch sent on the person's behalf — drawn as its own, keep.mjs)
       const it = item('user', { text: e.text, images: e.images || 0, withNote: !!e.withNote, auto: e.auto || null, at: e.t || null });
+      // FOLLOWED UP (slice 5): said while a turn is running, it waits for that turn's end (Claude Code's own queue),
+      // and is drawn as waiting until then
+      if (s.state === 'running' || s.state === 'waiting') { it.queued = true; (s.queued ||= []).push(it); }
       s.items.push(it); touch(it);
       break;
     }

@@ -6573,6 +6573,13 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 /* send holds its stop: the one its kind says is shown (code-view.js renderDock) */
 .cv-send > .cv-g { width: 30px; height: 30px; }
 .cv-send > .g-stop, .cv-send.stop > .g-send { display: none; }
+/* FOLLOW UP (slice 5): beside stop while the coder works and the box has words, poured as send is; a line said then is
+   drawn waiting, a little apart, until the turn it waits for ends */
+:is(.cv-pane, .cv-composer) .cv-follow { width: 38px; height: 38px; flex: none; }
+:is(.cv-pane, .cv-composer) .cv-follow > .cv-g { width: 26px; height: 26px; }
+:is(.cv-pane, .cv-composer) .cv-follow[hidden] { display: none; }
+.it.us.queued { opacity: 0.72; }
+.us-note.us-queued { font-style: italic; }
 .cv-send.stop > .g-stop { display: grid; }
 
 /* THE MODES AS TINTED UNIMAT: before each mode's word, a light of the material in its colour (render/unimat.js

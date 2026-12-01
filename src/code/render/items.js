@@ -493,8 +493,9 @@ export function updateItem(it, el, ctx) {
 
 export function renderItem(it, ctx) {
   switch (it.kind) {
-    case 'user': return h('div.it.us' + (it.auto ? '.auto' : ''),
+    case 'user': return h('div.it.us' + (it.auto ? '.auto' : '') + (it.queued ? '.queued' : ''),
       it.auto ? h('div.us-note', 'keep going, on its own') : it.withNote ? h('div.us-note', 'with a note from ' + (ctx.companionName || 'your companion')) : null,
+      it.queued ? h('div.us-note.us-queued', 'follows up: it goes when this turn ends') : null,
       h('div.us-text', it.text), it.images ? h('div.us-img.muted', `${it.images} image${it.images === 1 ? '' : 's'}`) : null, backButton(ctx, it), stamp(it, 'us-at'));
     case 'assistant': return assistant(it, ctx);
     case 'orion': return h('div.it.or.or-' + it.who,

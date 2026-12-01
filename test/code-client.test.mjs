@@ -1723,6 +1723,51 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  // FOLLOW UP (slice 5; Colin, 1 Dec 2026: "a follow up button instead of only interrupt would be nice")
+  await ok('the view: while the coder works and the box has words, follow up sits beside stop and says them without stopping; the line is drawn waiting until the turn ends (slice 5)', async () => {
+    const asked = bridge();
+    try {
+      const cv = await viewWith('follow', {});
+      cv.open();
+      await settle(10);
+      const sid = 'fu1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/fu1', mode: 'ask' });
+      cv._feed({ sid, type: 'session.state', state: 'idle' });
+      tick(); await settle(); tick();
+      const follow = () => $('button.cv-follow');
+      const act = () => $('button.cv-send');
+      assert.ok(follow() && follow().hidden, 'follow up while nothing runs');
+      assert.equal(follow().querySelector('span.cv-g').dataset.pour, 'follow', 'follow up is not poured');
+      cv._feed({ sid, type: 'turn.started' });
+      cv._feed({ sid, type: 'session.state', state: 'running' });
+      tick();
+      assert.equal(act().dataset.kind, 'stop');
+      assert.ok(follow().hidden, 'follow up with nothing in the box');
+      const ta = $('textarea.cv-input');
+      ta.value = 'and then add the tests';
+      ta.dispatch('input');
+      tick();
+      assert.ok(!follow().hidden, 'no follow up beside stop with words in the box');
+      assert.match(follow().title, /goes when its turn ends, without stopping it/);
+      follow().click();
+      await settle(); tick();
+      assert.deepEqual(asked('session.send').map((o) => o.text), ['and then add the tests']);
+      assert.equal(asked('session.interrupt').length, 0, 'following up stopped the coder');
+      // the engine says it as the person's line, while the turn still runs: drawn waiting until that turn ends
+      cv._feed({ sid, type: 'message.user', text: 'and then add the tests', images: 0 });
+      tick();
+      const bubble = () => [...$$('div.it.us')].find((u) => u.querySelector('div.us-text').textContent === 'and then add the tests');
+      assert.ok(bubble().classList.contains('queued'));
+      assert.match(bubble().textContent, /follows up: it goes when this turn ends/);
+      cv._feed({ sid, type: 'turn.ended', status: 'success' });
+      tick();
+      assert.ok(!bubble().classList.contains('queued'), 'still waiting after its turn came');
+      cv.close();
+    } finally {
+      delete window.y3kCode;
+    }
+  });
+
   // THEN COME BACK (2026-11-27). Colin signed Claude Code in, in a terminal, came back, and the folder screen went on
   // telling him to: "Check again" was below the fold. Coming back to the page is the signal now (lookAgain). And a
   // start turned away for the sign-in says the command that works, whatever the engine names (src/code/sign-in.js).
