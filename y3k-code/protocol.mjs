@@ -36,6 +36,8 @@ export const EVENTS = [
   'usage.turn', 'usage.context', 'usage.limits', 'usage.cost',
   // settings
   'mode.changed', 'model.changed', 'effort.changed', 'mcp.status',
+  // rapid (Claude Code's fast mode) and ultracode, as the coder reports them (0.3.25)
+  'fast.changed', 'ultracode.changed',
   // the folder
   'files.changed', 'git.status', 'compact',
   // the coder moving the orb (orb.mjs): the page moves it and answers orb.done
@@ -87,6 +89,9 @@ export const COMMANDS = {
   'agents.list': {},
   'session.setModel': { sid: S(64), model: S(120) },
   'session.setEffort': { sid: S(64), effort: S(20) },
+  // rapid and ultracode (0.3.25): each the person's own switch
+  'session.setFast': { sid: S(64), on: B(true) },
+  'session.setUltracode': { sid: S(64), on: B(true) },
   'session.contextUsage': { sid: S(64) },
   'session.limits': { sid: S(64) },
   'session.list': { cwd: S(4096, false) },

@@ -27,6 +27,18 @@
 // turn leaves the file; `auth status` reads it.
 // With CLAUDE_CONFIG_DIR set it keeps transcripts there as the real CLI does,
 // and a --resume of an id it has no transcript of fails the real CLI's way.
+// RAPID (0.3.25), as Claude Code 2.1.332 says it: fast mode is off until the
+// session opts in (sdk_opt_in_required), and apply_flag_settings { fastMode }
+// turns it on from the next turn; every result and init carries
+// fast_mode_state. FAKE_CLAUDE_FAST=refused: usage credits are off
+// (extra_usage_disabled); =nocredits: they ran out, so each turn goes on at
+// standard speed and says so (a `notification`) while the state stays on.
+// ULTRACODE, as Claude Code answers it: apply_flag_settings always "succeeds",
+// and get_settings → applied says what took. FAKE_CLAUDE_ULTRA=unavailable:
+// asked for and not in effect; =absent: a Claude Code without the word.
+// FAKE_CLAUDE_CREDITS=on|off: get_usage carries usage credits, on or spent.
+// "run the workflow" launches a workflow (two agents), with the events and the
+// order Claude Code 2.1.312 gave kode's engine on 2026-11-13.
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -116,7 +128,19 @@ const RESULT = ev.findIndex((e) => e.type === 'result');
 const CTX = ev.find((e) => e.type === 'control_response' && e.response.request_id === 'ctx-1').response.response;
 const USAGE = ev.find((e) => e.type === 'control_response' && e.response.request_id === 'usage-1').response.response;
 
-const out = (obj) => process.stdout.write(JSON.stringify(obj) + '\n');
+const flags = {};   // what apply_flag_settings has asked for, this process
+const FAST = process.env.FAKE_CLAUDE_FAST || '';
+const fastState = () => (!flags.fastMode ? { fast_mode_state: 'off', fast_mode_disabled_reason: 'sdk_opt_in_required' }
+  : FAST === 'refused' ? { fast_mode_state: 'off', fast_mode_disabled_reason: 'extra_usage_disabled' } : { fast_mode_state: 'on' });
+const out = (obj) => {
+  // every result and init says where fast mode stands; out of credits, a turn's
+  // notice comes before its result
+  if (obj && (obj.type === 'result' || (obj.type === 'system' && obj.subtype === 'init'))) {
+    if (obj.type === 'result' && flags.fastMode && FAST === 'nocredits') process.stdout.write(JSON.stringify({ type: 'system', subtype: 'notification', text: 'Fast mode disabled · Out of usage credits', session_id: sessionId }) + '\n');
+    obj = { ...obj, ...fastState() };
+  }
+  process.stdout.write(JSON.stringify(obj) + '\n');
+};
 const ok = (request_id, response = {}) => out({ type: 'control_response', response: { subtype: 'success', request_id, response } });
 let mode = args.includes('--permission-mode') ? args[args.indexOf('--permission-mode') + 1] : 'default';
 let turns = 0;
@@ -157,6 +181,7 @@ async function turn(text) {
   }
   if (turns > 1 && /plan it/.test(text)) return rich();
   if (turns > 1 && /send it off/.test(text)) return background();
+  if (turns > 1 && /run the workflow/.test(text)) return workflow();
   if (turns > 1 && /slow/.test(text)) {
     const id = `msg_fake_${turns}`;
     out({ type: 'stream_event', event: { type: 'message_start', message: { id, model: 'claude-haiku-4-5-20251001' } }, parent_tool_use_id: null });
@@ -265,6 +290,50 @@ async function background() {
   out({ ...ev[RESULT] });
 }
 
+// A turn that launches a workflow, as Claude Code 2.1.312 does it under
+// kode's engine (every event here is that run's, 2026-11-13, shortened): the
+// launch answers at once and the TURN ENDS while the workflow works on behind
+// it; its progress says the phases and each agent; when it is done the level
+// list empties and the CLI begins a turn of its own to tell the main agent.
+async function workflow() {
+  const P = (parent) => ({ parent_tool_use_id: parent, session_id: sessionId });
+  const T = { task_id: 'w3miuksde', run_id: '0mwepl3fr-aa66b79a' };
+  const what = 'Plumbing test: two agents each reply with the single word pong';
+  const agentAt = (i, state, extra = {}) => ({ type: 'workflow_agent', index: i, label: `pong-${i}`, phaseIndex: 1, phaseTitle: 'Ping', agentId: i === 1 ? 'ab37139d807e82180' : 'a556322f981666904', model: 'claude-haiku-5-5', state, startedAt: 1794558146002, queuedAt: 1794558145999, attempt: 1, promptPreview: 'Reply with the single word pong.', promptFramed: true, lastProgressAt: 1794558147410, ...extra });
+  const done = { tokens: 22259, toolCalls: 0, durationMs: 1407, resultPreview: 'pong' };
+  const progress = (i, usage, agents) => out({ type: 'system', subtype: 'task_progress', ...T, tool_use_id: 'toolu_wf', description: `Ping: pong-${i}`, usage, last_tool_name: `pong-${i}`, summary: what,
+    workflow_progress: [{ type: 'workflow_phase', index: 1, title: 'Ping' }, ...agents], session_id: sessionId });
+  out({ type: 'assistant', message: { id: 'msg_wf_1', content: [{ type: 'tool_use', id: 'toolu_wf', name: 'Workflow', input: { script: "export const meta = { name: 'plumbing-pong', description: '" + what + "', phases: [{ title: 'Ping' }] }\nphase('Ping')\nreturn await parallel([1, 2].map(i => () => agent('Reply with the single word pong.', { label: `pong-${i}`, phase: 'Ping' })))\n", description: what } }] }, ...P(null) });
+  out({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ ...T, task_type: 'local_workflow', description: what }], session_id: sessionId });
+  out({ type: 'system', subtype: 'task_started', ...T, tool_use_id: 'toolu_wf', description: what, task_type: 'local_workflow', workflow_name: 'plumbing-pong', prompt: 'export const meta = {…}', session_id: sessionId });
+  out({ type: 'user', message: { role: 'user', content: [{ tool_use_id: 'toolu_wf', type: 'tool_result', content: 'Workflow launched in background. Task ID: w3miuksde\nSummary: ' + what + '\nRun ID: wf_f6253f60-2c5\n\nYou will be notified when it completes.' }] }, ...P(null),
+    tool_use_result: { status: 'async_launched', taskId: 'w3miuksde', taskType: 'local_workflow', workflowName: 'plumbing-pong', runId: 'wf_f6253f60-2c5', summary: what } });
+  progress(1, { total_tokens: 0, tool_uses: 0, duration_ms: 62 }, [agentAt(1, 'start'), { type: 'workflow_agent', index: 2, label: 'pong-2', phaseIndex: 1, phaseTitle: 'Ping', model: 'claude-haiku-5-5', state: 'start', queuedAt: 1794558145999, promptPreview: 'Reply with the single word pong.', lastProgressAt: 1794558145999 }]);
+  out({ type: 'assistant', message: { id: 'msg_wf_2', content: [{ type: 'text', text: 'The workflow is running in the background with two agents, and I\'ll be notified when it completes.' }] }, ...P(null) });
+  out({ ...ev[RESULT] });
+  progress(1, { total_tokens: 22259, tool_uses: 0, duration_ms: 1460 }, [agentAt(1, 'done', done), agentAt(2, 'start')]);
+  const gate = process.env.FAKE_CLAUDE_GATE;
+  if (gate) while (!existsSync(gate)) await new Promise((r) => setTimeout(r, 15));
+  progress(2, { total_tokens: 44521, tool_uses: 0, duration_ms: 2909 }, [agentAt(1, 'done', done), agentAt(2, 'done', { ...done, tokens: 22262, durationMs: 1795 })]);
+  out({ type: 'system', subtype: 'task_updated', ...T, patch: { status: 'completed', end_time: 1794558150638 }, session_id: sessionId });
+  out({ type: 'system', subtype: 'task_notification', ...T, tool_use_id: 'toolu_wf', status: 'completed', output_file: '/tmp/w3miuksde.output', summary: 'Dynamic workflow "' + what + '" completed', usage: { total_tokens: 44521, tool_uses: 0, duration_ms: 4655 }, session_id: sessionId });
+  out({ type: 'system', subtype: 'background_tasks_changed', tasks: [], session_id: sessionId });
+  out({ ...ev.find((e) => e.type === 'system' && e.subtype === 'init'), permissionMode: mode });
+  out({ type: 'assistant', message: { id: 'msg_wf_3', content: [{ type: 'text', text: 'done' }] }, ...P(null) });
+  out({ ...ev[RESULT] });
+}
+
+// usage credits as get_usage says them (the shape Claude Code 2.1.332 answers with)
+function credits() {
+  const c = process.env.FAKE_CLAUDE_CREDITS;
+  if (c !== 'on' && c !== 'off') return { extra_usage: null };
+  const on = c === 'on';
+  return {
+    extra_usage: { is_enabled: on, monthly_limit: 4000, used_credits: on ? 1250 : 0, utilization: on ? 31 : 0, currency: 'USD', disabled_reason: on ? null : 'out_of_credits', decimal_places: 2 },
+    spend: { used: { amount_minor: on ? 1250 : 0, currency: 'USD', exponent: 2 }, limit: { amount_minor: 4000, currency: 'USD', exponent: 2 }, percent: on ? 31 : 0, enabled: on, disabled_reason: on ? null : 'out_of_credits', can_purchase_credits: false, can_toggle: false },
+  };
+}
+
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let m;
@@ -281,7 +350,14 @@ rl.on('line', (line) => {
     switch (r.subtype) {
       // (FAKE_CLAUDE_MODELS: the list a real Claude Code offers, as JSON in its own shape, for a picker to be seen with)
       case 'initialize': return ok(m.request_id, { models: process.env.FAKE_CLAUDE_MODELS ? JSON.parse(process.env.FAKE_CLAUDE_MODELS)
-        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'] }], account: { subscriptionType: 'max' } });
+        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], account: { subscriptionType: 'max' }, ...fastState() });
+      case 'apply_flag_settings': Object.assign(flags, r.settings || {}); return ok(m.request_id);
+      case 'get_settings': {
+        const U = process.env.FAKE_CLAUDE_ULTRA || '';
+        const asked = flags.ultracode === true;
+        return ok(m.request_id, { applied: { model: 'claude-haiku-4-5-20251001', effort: flags.effortLevel || null, advisor: null,
+          ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) } });
+      }
       case 'get_context_usage': return ok(m.request_id, CTX);
       // The recording was made where plan limits were not offered
       // (rate_limits_available: false); a Max plan's answer carries them —
@@ -293,7 +369,8 @@ rl.on('line', (line) => {
           // window by the server's label, and windows under internal code names
           rate_limits: { five_hour: { utilization: 13, resets_at: at(2.3) }, seven_day: { utilization: 93, resets_at: at(17.5) },
             model_scoped: [{ display_name: 'Fable', utilization: 100, resets_at: at(17.5) }],
-            iguana_necktie: { utilization: 0, resets_at: at(33 * 24) }, seven_day_omelette: { utilization: 4, resets_at: at(17.5) }, extra_usage: null } });
+            iguana_necktie: { utilization: 0, resets_at: at(33 * 24) }, seven_day_omelette: { utilization: 4, resets_at: at(17.5) },
+            ...credits() } });
       }
       case 'set_permission_mode':
         mode = r.mode;

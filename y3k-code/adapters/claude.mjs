@@ -43,6 +43,8 @@ export const CAPS = Object.freeze({
   modes: ['ask', 'plan', 'acceptEdits', 'auto'], permissionPrompts: true, questions: true, planApproval: true,
   todos: true, subagents: true, diffs: true, contextUsage: true, limits: true, cost: true, mcpLive: true,
   resume: true, fork: true, models: true, effort: true, images: true, rewind: true,
+  // rapid (Claude Code's fast mode) and ultracode, 0.3.25: each switched by the person only
+  fast: true, ultracode: true,
 });
 
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -136,7 +138,9 @@ export const turnApiMs = (total, before) => (total >= before ? total - before : 
 
 // A task of the CLI's, as the page names it: a subagent, a shell left running
 // in the background, or something newer the page calls a task.
-const TASK_KINDS = { local_agent: 'agent', remote_agent: 'agent', local_bash: 'shell' };
+// (0.3.25: a workflow, as ultracode runs one, is its own kind: many agents in
+// phases, run by a script Claude wrote, working on behind the turn)
+const TASK_KINDS = { local_agent: 'agent', remote_agent: 'agent', local_bash: 'shell', local_workflow: 'workflow' };
 export const taskKind = (t) => TASK_KINDS[t] || (t ? 'task' : 'agent');
 // How far a task has come, as Claude Code counts it under each one: tokens,
 // tool uses, time. Only the numbers it gave.
@@ -204,11 +208,26 @@ export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resu
 // environment would silently win over it and bill that key instead, so it is
 // removed. A key they chose here: that key, from the engine's store. Never
 // another provider's key.
-export function claudeEnv(base, { auth, apiKey } = {}) {
+//
+// HOW MANY AGENTS A WORKFLOW RUNS AT ONCE (0.3.25, from the parked slider of
+// 13 Nov). Claude Code's own ceiling is sixteen, whatever the computer, and
+// sixteen agents each running tools of their own is more than a small one
+// carries: so half its gigabytes, never under two. Four on 8 GB, eight on 16,
+// Claude Code's own sixteen from 32 up. A number the person set themselves (the
+// variable, in their own environment) stays theirs.
+export const WORKFLOW_AGENTS_ENV = 'CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS';
+export function workflowAgents(totalBytes) {
+  const gb = Math.round(Number(totalBytes) / 2 ** 30);
+  if (!Number.isFinite(gb) || gb <= 0) return 16;   // not known: Claude Code's own
+  return Math.min(16, Math.max(2, Math.floor(gb / 2)));
+}
+export function claudeEnv(base, { auth, apiKey, totalMem = null } = {}) {
   const OTHER = /^(OPENAI_API_KEY|CODEX_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENROUTER_API_KEY|DEEPSEEK_API_KEY|MOONSHOT_API_KEY|XAI_API_KEY|MISTRAL_API_KEY|GROQ_API_KEY|DASHSCOPE_API_KEY|ZHIPU_API_KEY)$/;
   const drop = auth === 'subscription' ? ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] : [];
   const env = childEnv(base, { drop, dropPattern: OTHER });
   if (auth !== 'subscription' && apiKey) env.ANTHROPIC_API_KEY = apiKey;
+  const agents = totalMem ? workflowAgents(totalMem) : 16;
+  if (agents < 16 && !env[WORKFLOW_AGENTS_ENV]) env[WORKFLOW_AGENTS_ENV] = String(agents);
   return env;
 }
 
@@ -285,6 +304,23 @@ export function planWindows(rl) {
   return rows;
 }
 
+// USAGE CREDITS, AS get_usage SAYS THEM (0.3.25). What carries a Claude plan
+// past its limits, and what rapid is paid from: on or off, why off, and this
+// month's spend and cap. Read only: they are turned on, capped and bought on the
+// person's own page (claude.ai/settings/usage), never from here. Amounts come as
+// minor units with their exponent (`spend`), or as cents (`extra_usage`).
+export function creditsOf(rl) {
+  const x = rl && typeof rl.extra_usage === 'object' ? rl.extra_usage : null;
+  const sp = rl && typeof rl.spend === 'object' ? rl.spend : null;
+  if (!x && !sp) return null;
+  const on = typeof x?.is_enabled === 'boolean' ? x.is_enabled : typeof sp?.enabled === 'boolean' ? sp.enabled : null;
+  const why = String(x?.disabled_reason || sp?.disabled_reason || '').replace(/[^\w-]/g, '').slice(0, 40) || null;
+  const money = (m) => (m && Number.isFinite(m.amount_minor) ? m.amount_minor / 10 ** (Number.isFinite(m.exponent) ? m.exponent : 2) : null);
+  const cents = (v) => (Number.isFinite(v) ? v / 100 : null);
+  const currency = String(sp?.limit?.currency || sp?.used?.currency || x?.currency || 'USD').replace(/[^A-Z]/g, '').slice(0, 3) || 'USD';
+  return { on, why: on === false ? why : null, used: money(sp?.used) ?? cents(x?.used_credits), cap: money(sp?.limit) ?? cents(x?.monthly_limit), currency };
+}
+
 export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, configDir, opts = {} }) {
   if (opts.resumeId && !isSessionId(opts.resumeId)) throw new Error('bad session id');
   const sessionId = opts.fork || !opts.resumeId ? randomUUID() : opts.resumeId;
@@ -316,6 +352,27 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     limits().catch(() => { /* the bars keep their last numbers */ });
   };
   const signedOut = () => { if (signedOutSaid) return; signedOutSaid = true; emit({ type: 'notice', level: 'error', code: 'signed-out', text: SIGNED_OUT_TEXT }); };
+  // RAPID AND ULTRACODE (0.3.25; Colin, 29 Nov 2026: "you can't select ultracode
+  // or rapid mode -- those would be great"). Each is the person's to switch, and
+  // each is said as Claude Code reports it, never as the wish. Rapid is Claude
+  // Code's fast mode: `asked` is what was asked of it (apply_flag_settings), and
+  // `state` and `why` are its own fast_mode_state and fast_mode_disabled_reason,
+  // from its initialize answer, its init and every result (on, off, cooldown).
+  // Out of usage credits it goes on at standard speed and says so once a turn
+  // (a `notification`); that turn did not run fast, whatever its result says.
+  // Ultracode is read back from get_settings' `applied` after each ask.
+  const fast = { asked: false, state: null, why: null };
+  let fastTurnRefused = false;      // this turn: "out of usage credits", so it ran at standard speed
+  const ultra = { on: false, requested: false, available: null };
+  const fastSaid = () => emit({ type: 'fast.changed', asked: fast.asked, state: fast.state, why: fast.why });
+  function fastFrom(e) {
+    if (!e || typeof e.fast_mode_state !== 'string') return;
+    const state = e.fast_mode_state.slice(0, 20);
+    const why = typeof e.fast_mode_disabled_reason === 'string' ? e.fast_mode_disabled_reason.replace(/[^\w-]/g, '').slice(0, 60) || null : null;
+    if (state === fast.state && why === fast.why) return;
+    fast.state = state; fast.why = why;
+    fastSaid();
+  }
   let files = [];                  // temp files to remove at the end
   const changed = new Set();
   const agentsSeen = new Set();    // subagent ids already announced
@@ -426,6 +483,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       case 'init':
         mode = fromClaude(e.permissionMode) || mode;
         model = e.model || model;
+        fastFrom(e);
         emit({ type: 'session.ready', providerSessionId: e.session_id || sessionId, tools: e.tools || [], mcp: e.mcp_servers || [], model: e.model, mode, cwd: e.cwd, version: e.claude_code_version, auth: e.apiKeySource || null });
         emit({ type: 'mcp.status', servers: (e.mcp_servers || []).map((s) => ({ name: s.name, status: s.status, source: s.source || null })) });
         // a turn the CLI began itself, to tell the main agent a background
@@ -435,6 +493,16 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       case 'status':
         if (e.permissionMode) { const m = fromClaude(e.permissionMode) || mode; if (m !== mode) { mode = m; emit({ type: 'mode.changed', mode }); } }
         return;
+      // Claude Code's own notices on the stream: "Fast mode disabled · Out of
+      // usage credits" (once a turn while rapid is asked for and the credits are
+      // spent: the turn goes on at standard speed and is not billed), and others
+      case 'notification': {
+        const text = String(e.text || e.message || e.notification || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300);
+        if (!text) return;
+        if (/usage credits/i.test(text) && /fast/i.test(text)) fastTurnRefused = true;
+        emit({ type: 'notice', level: 'info', code: /fast/i.test(text) ? 'fast' : 'notification', text });
+        return;
+      }
       case 'compact_boundary':
         emit({ type: 'compact', trigger: e.compact_metadata?.trigger || null, preTokens: e.compact_metadata?.pre_tokens || null });
         return;
@@ -614,7 +682,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     const apiTotal = e.duration_api_ms | 0;
     const apiMs = turnApiMs(apiTotal, apiMsSoFar);
     apiMsSoFar = apiTotal;
-    emit({ type: 'usage.turn', inputTokens: u.input_tokens | 0, outputTokens: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0, costUsd: e.total_cost_usd ?? null, durationMs: e.duration_ms | 0, apiMs, model: mu ? mu[0] : model });
+    // a turn ran fast when Claude Code says rapid was on at its end and no
+    // notice said the credits had run out under it (then it was standard speed)
+    // (on, however it came to be on: what ran fast was billed fast)
+    if (fastTurnRefused) fastFrom({ fast_mode_state: 'off', fast_mode_disabled_reason: 'out_of_credits' });
+    else fastFrom(e);
+    const ranFast = !fastTurnRefused && fast.state === 'on';
+    fastTurnRefused = false;
+    emit({ type: 'usage.turn', inputTokens: u.input_tokens | 0, outputTokens: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0, costUsd: e.total_cost_usd ?? null, durationMs: e.duration_ms | 0, apiMs, model: mu ? mu[0] : model, ...(ranFast ? { fast: true } : {}) });
     if (e.total_cost_usd != null) emit({ type: 'usage.cost', totalUsd: e.total_cost_usd, apiEquivalent: true });
     const status = e.is_error ? (e.terminal_reason === 'aborted' || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
     const auth = !!e.is_error && AUTH_FAIL.test(String(e.result || ''));
@@ -633,7 +708,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     const uw = info.unifiedWindows || {};
     for (const [kind, w] of Object.entries(uw)) windows.push({ kind, utilization: w.utilization, resetsAt: w.resetsAt ? w.resetsAt * 1000 : null });
     if (!windows.length && info.rateLimitType) windows.push({ kind: info.rateLimitType, utilization: info.utilization ?? null, resetsAt: info.resetsAt ? info.resetsAt * 1000 : null });
-    emit({ type: 'usage.limits', provider: 'claude', status: info.status || null, windows });
+    // (0.3.25) a refusal of a plan whose included usage is spent says whether
+    // usage credits would carry it (`credits_required`), and a warning whether
+    // they are on (`overageEnabled`); the room says so, with the person's page
+    const credits = info.errorCode === 'credits_required' ? { on: false, why: 'credits_required', required: true }
+      : typeof info.overageEnabled === 'boolean' ? { on: info.overageEnabled } : null;
+    emit({ type: 'usage.limits', provider: 'claude', status: info.status || null, windows, ...(credits ? { credits } : {}) });
   }
 
   function onControlRequest(e) {
@@ -723,7 +803,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       });
     };
     const initialize = () => control({ subtype: 'initialize' }, 20000).then((r) => {
-      if (r.ok && r.response?.models) emit({ type: 'provider.status', provider: 'claude', models: r.response.models.map((m) => ({ id: m.value, label: m.displayName, description: m.description, efforts: m.supportedEffortLevels || [], autoMode: !!m.supportsAutoMode, resolved: m.resolvedModel || '' })), account: r.response.account ? { type: r.response.account.subscriptionType || null } : null,
+      if (r.ok) fastFrom(r.response);
+      if (r.ok && r.response?.models) emit({ type: 'provider.status', provider: 'claude', models: r.response.models.map((m) => ({ id: m.value, label: m.displayName, description: m.description, efforts: m.supportedEffortLevels || [], autoMode: !!m.supportsAutoMode, resolved: m.resolvedModel || '', ...(m.supportsFastMode ? { fast: true } : {}) })), account: r.response.account ? { type: r.response.account.subscriptionType || null } : null,
         // THE SLASH COMMANDS this Claude Code has here — its built-ins, the
         // person's own commands and skills, the project's — for the composer's
         // "/" menu. Names and lines only; sending one is sending its text, as
@@ -733,7 +814,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     launch();
     emit({ type: 'session.started', provider: 'claude', cwd, model, effort, mode, providerSessionId: sessionId, resumeOf: opts.resumeId || null, forkOf: opts.fork ? opts.resumeId : null, title: opts.title || null });
     setState('idle');
-    initialize().then(() => freshLimits());
+    initialize().then(() => { freshLimits(); readUltra().catch(() => {}); });
     limitsTimer = setInterval(freshLimits, opts.limitsEveryMs || 3 * 60 * 1000);
     limitsTimer.unref?.();
     return { providerSessionId: sessionId };
@@ -760,7 +841,11 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     audit?.write('session.ended', { sid, reason, exitCode, ...(lost ? { lost: true } : {}) });
   }
 
-  function send({ text, attachments = [] }) {
+  // `human`: a line the person typed (or chose to send) in kode, stamped as such
+  // (origin: human, 0.3.25), so Claude Code takes the word "ultracode" in it as
+  // the person's own opt-in to a workflow. Keep going's lines are not stamped:
+  // nothing the switch says can ask for one.
+  function send({ text, attachments = [], human = false }) {
     if (ended) return { ok: false, error: 'This session has ended.' };
     const content = [];
     for (const a of attachments || []) {
@@ -773,7 +858,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     toldWhileIdle = false;   // this message's turn is the next to start, not one of the CLI's own
     emit({ type: 'turn.started', turnId: turnNo });
     setState('running');
-    return write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null }) ? { ok: true } : { ok: false, error: 'The session is not running.' };
+    return write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, ...(human ? { origin: { kind: 'human' } } : {}) }) ? { ok: true } : { ok: false, error: 'The session is not running.' };
   }
 
   async function interrupt() {
@@ -803,6 +888,42 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     const r = await control({ subtype: 'set_model', model: mdl || 'default' });
     if (r.ok) { model = mdl; emit({ type: 'model.changed', model: mdl }); }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
+  }
+
+  // RAPID: asked of Claude Code for this session (apply_flag_settings, from its
+  // next turn), never saved as the person's default, and said back as asked.
+  // Whether it took is Claude Code's to say, on that turn's result.
+  async function setFast(on) {
+    const r = await control({ subtype: 'apply_flag_settings', settings: { fastMode: !!on } });
+    audit?.write('fast.set', { sid, on: !!on, ok: r.ok });
+    if (!r.ok) return { ok: false, error: r.error };
+    fast.asked = !!on;
+    fastSaid();
+    return { ok: true, asked: fast.asked, state: fast.state, why: fast.why };
+  }
+  // ULTRACODE (from the parked slider of 13 Nov, confirmed on Claude Code
+  // 2.1.332): asking always "succeeds"; what is in effect is read back
+  // (get_settings → applied). A model or plan without it leaves it asked for and
+  // not on; a Claude Code that does not know the word answers no
+  // `applied.ultracode` at all.
+  async function readUltra() {
+    const g = await control({ subtype: 'get_settings' });
+    const a = g.ok ? g.response?.applied : null;
+    if (!a || typeof a.ultracode !== 'boolean') return null;
+    const next = { on: a.ultracode, requested: !!a.ultracodeRequested, available: a.ultracodeAvailable !== false };
+    if (next.on !== ultra.on || next.requested !== ultra.requested || next.available !== ultra.available) {
+      Object.assign(ultra, next);
+      emit({ type: 'ultracode.changed', ...ultra });
+    }
+    return next;
+  }
+  async function setUltracode(on) {
+    const r = await control({ subtype: 'apply_flag_settings', settings: { ultracode: !!on } });
+    if (!r.ok) { audit?.write('ultracode.set', { sid, on: !!on, ok: false }); return { ok: false, error: r.error }; }
+    const a = await readUltra();
+    audit?.write('ultracode.set', { sid, on: !!on, ok: true, took: a ? a.on : null });
+    if (!a) return { ok: false, code: 'no-ultracode', error: 'This Claude Code has no ultracode yet: run claude update in Terminal.' };
+    return { ok: true, ...a };
   }
 
   async function setEffort(eff) {
@@ -863,7 +984,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       // every window was at 1% or less drew a fresh plan at 1% as 100% full, and keep going read it as spent
       // (a second reader, 2026-11-08). If a CLI ever sends fractions this reads low, the safer way to be wrong.
       const windows = rows.map((w) => ({ kind: w.kind, ...(w.label ? { label: w.label } : {}), utilization: Math.min(1, w.utilization / 100), resetsAt: w.resetsAt ? Date.parse(w.resetsAt) : null }));
-      emit({ type: 'usage.limits', provider: 'claude', status: null, windows });
+      const credits = creditsOf(r.response?.rate_limits);
+      emit({ type: 'usage.limits', provider: 'claude', status: null, windows, ...(credits ? { credits } : {}) });
     }
     return { ok: r.ok };
   }
@@ -880,7 +1002,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up,
     get state() { return state; }, get providerSessionId() { return sessionId; },
   };
