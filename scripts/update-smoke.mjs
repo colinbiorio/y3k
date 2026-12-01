@@ -91,7 +91,7 @@ const kids = [];
 function companion(dir) {
   const c = spawn(process.execPath, [join(dir, 'bin', 'y3k-code.mjs'), '--dev', '--origin', SITE, '--site', SITE, '--port', String(port), '--no-open'], {
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, Y3K_CODE_HOME: home, FAKE_CLAUDE_LOG: LOG, PATH: `${bin}:${process.env.PATH}`, ANTHROPIC_API_KEY: '', Y3K_CODE_HANDED_OVER: '' },
+    env: { ...process.env, Y3K_CODE_HOME: home, FAKE_CLAUDE_LOG: LOG, PATH: `${bin}:${process.env.PATH}`, ANTHROPIC_API_KEY: '', Y3K_CODE_HANDED_OVER: '', Y3K_CODE_RELAY: '' },   // (never the relay of a y3kode this runs under)
   });
   c.out = '';
   c.stdout.on('data', (d) => { c.out += d; });

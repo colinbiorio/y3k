@@ -229,7 +229,10 @@ const port = await free();
 const kids = [];
 const startOld = () => {
   const c = spawn(process.execPath, [join(old, 'bin', 'y3k-code.mjs'), '--dev', '--origin', SITE, '--site', SITE, '--port', String(port), '--no-open'],
-    { env: { ...process.env, Y3K_CODE_HOME: home, Y3K_CODE_HANDED_OVER: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    // (and no relay of the y3kode this test may be running under: a session in kode inherits Y3K_CODE_RELAY from the
+    // person's own engine, and the old companion here would write its next version into THAT engine's relay.json and
+    // leave with RELAY_CODE instead of starting it; found 1 Dec 2026, relay.test.mjs clears it too)
+    { env: { ...process.env, Y3K_CODE_HOME: home, Y3K_CODE_HANDED_OVER: '', Y3K_CODE_RELAY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
   c.out = '';
   c.stdout.on('data', (d) => { c.out += d; });
   c.stderr.on('data', (d) => { c.out += d; });
