@@ -5856,8 +5856,9 @@ body.in-code .home-panel-head { display: none; }
    there: a dark base so the words hold against a bright sky, the real frost
    only at the top tier, solid in smooth. */
 .cv-pane { background: none; }
-html[data-glass="all"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { background-color: rgba(14, 16, 22, 0.56) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }
+/* (30 Nov 2026: the bubbles are in the bars' glass now, with the bars' own blur: the block "kode IN UNIMAT", below) */
+html[data-glass="all"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) {
+  -webkit-backdrop-filter: blur(26px) saturate(1.3); backdrop-filter: blur(26px) saturate(1.3); }
 html[data-gfx="smooth"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { background-color: #13161d !important; }
 
 /* WHAT YOU AGREE TO BY PRESSING THE BUTTON (src/consent.js; Colin, 2026-10-25):
@@ -5988,8 +5989,8 @@ body.kode-chat .cv-pane { bottom: max(var(--hole-b), var(--kode-room-bottom, 0px
 .cv-list > .it, .cv-list > .cv-older { max-width: calc(50% - var(--cv-gap) / 2); }
 .cv-list > .it:not(.us), .cv-list > .cv-older { align-self: flex-start; transform-origin: 100% 50%; }
 .cv-list > .it.us { align-self: flex-end; transform-origin: 0% 50%; }
-.code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { background-color: rgba(14, 16, 22, 0.74) !important;   /* under every tint's own gradient */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 34px -18px rgba(0, 0, 0, 0.8); }
+/* (each one's ground is the bars' glass now, its tint over it: the block "kode IN UNIMAT", below; it was a dark base,
+   rgba(14, 16, 22, 0.74), under every tint) */
 .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl)::after { background: var(--metal-line); opacity: 0.5; }
 .code-root .it.sys { align-self: flex-start; }
 .code-root .it.enter { animation: cv-pop 0.32s var(--lg-ease); }
@@ -6636,3 +6637,24 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-pane > .cv-main { margin-top: 3px; }
 .cv-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); }
 .cv-list { padding-top: 24px; }
+
+/* THE BARS' GLASS (Colin, 29 Nov 2026: "the black background for the kode info box -- should match the outer style of
+   the navigation bars. match the kode message backgrounds to the outer style as well"). The bars are one pane of frost
+   (#nav-sheet: --frost-grain over --frost-rail, blurred 26px and saturated 1.3 where the glass is all) whose gradient
+   runs down the whole screen, with no shadow. The toolbar is now that glass exactly: its gradient anchored to the
+   screen as the bars' is (it ran down its own 88 px, darker at its foot), and no heavy shadow under it (measured, before:
+   the box 39 against the bars' 54). Each message stands on the same glass, its own tint kept over it, and wears the
+   world glass's soft shadow round its words (--wg-ink) so they hold over a bright sky; its silver hairline stays. */
+.cv-bar { background-attachment: fixed, fixed; box-shadow: none; }
+.code-root .cv-list > .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { box-shadow: none; text-shadow: var(--wg-ink);
+  background: var(--cv-tint, linear-gradient(transparent, transparent)), var(--frost-grain, none), var(--frost-rail); background-blend-mode: normal, overlay, normal; }
+.code-root .cv-list > .it.us { --cv-tint: linear-gradient(165deg, rgba(143, 184, 255, 0.1), rgba(143, 184, 255, 0.02) 60%); }
+.code-root .cv-list > .it.or, .code-root .cv-list > .it.tl.orbcall { --cv-tint: linear-gradient(165deg, rgba(255, 158, 207, 0.13), rgba(143, 123, 255, 0.06)); }
+.code-root .cv-list > .it.tl.tk-bash { --cv-tint: linear-gradient(180deg, rgba(255, 207, 110, 0.07), transparent 70%); }
+.code-root .cv-list > .it.tl:is(.tk-edit, .tk-write) { --cv-tint: linear-gradient(180deg, rgba(201, 162, 255, 0.08), transparent 70%); }
+.code-root .cv-list > .it.tl.tk-web { --cv-tint: linear-gradient(180deg, rgba(143, 184, 255, 0.08), transparent 70%); }
+.code-root .cv-list > .it.tl.tk-mcp { --cv-tint: linear-gradient(180deg, rgba(127, 227, 210, 0.07), transparent 70%); }
+.code-root .cv-list > .it.tl.tk-task { --cv-tint: linear-gradient(180deg, rgba(255, 158, 207, 0.07), transparent 70%); }
+.code-root .cv-list > .it:is(.pm, .qs) { --cv-tint: linear-gradient(180deg, rgba(255, 189, 46, 0.11), rgba(255, 189, 46, 0.025)); }
+.code-root .cv-list > .it.pl { --cv-tint: linear-gradient(180deg, rgba(143, 184, 255, 0.12), rgba(143, 184, 255, 0.025)); }
+.code-root .cv-list > .it:is(.pm, .qs, .pl).done { --cv-tint: linear-gradient(transparent, transparent); }
