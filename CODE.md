@@ -220,6 +220,21 @@ the screen says so before the person agrees. A session that is mid-turn is not
 gone back from; it is stopped first. A session that continues another
 ("Continue it", or gone back) is drawn with that conversation above it.
 
+## signing a tool in
+
+Each tool is signed in by its own command, typed in the person's terminal
+(line 3): `claude auth login`, `codex login`, `gemini`, `opencode auth login`.
+Plain `claude` is not it: for a sign-in that has lapsed it opens Claude Code's
+ordinary prompt and asks nothing (Colin, 27 Nov 2026; y3kode 0.3.24). The page
+keeps one table of them (`src/code/sign-in.js`), held equal to the engine's
+(`y3k-code/providers.mjs`) by test, and names the working command whatever an
+older engine says. While a tool the room would start with waits on its setup,
+coming back to the page is the signal: shown again, or its window brought to
+the front, it asks y3kode to look again (at most once in three seconds, and
+twice more a little later), so the step and the refusal over it go by
+themselves once the person has signed in. "Check again" stays for anyone who
+wants to press it.
+
 ## the model picker
 
 The first click on the toolbar's model shows only the newest model of each
