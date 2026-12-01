@@ -174,8 +174,10 @@ async function turn(text) {
   const limitTurns = Number(process.env.FAKE_CLAUDE_LIMIT_TURNS) || 0;
   if (turns > 1 && turns <= 1 + limitTurns) {
     const resetsAt = Math.floor((Date.now() + (Number(process.env.FAKE_CLAUDE_LIMIT_RESET_MS) || 1500)) / 1000);
+    // (FAKE_CLAUDE_CREDITS=off: the refusal of a plan whose included usage is spent, credits off, as 2.1.181 and later say it)
     out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', utilization: 1, resetsAt,
-      unifiedWindows: { five_hour: { utilization: 1, resetsAt }, seven_day: { utilization: 0.4, resetsAt: resetsAt + 86400 } } }, session_id: sessionId });
+      unifiedWindows: { five_hour: { utilization: 1, resetsAt }, seven_day: { utilization: 0.4, resetsAt: resetsAt + 86400 } },
+      ...(process.env.FAKE_CLAUDE_CREDITS === 'off' ? { errorCode: 'credits_required', canUserPurchaseCredits: false, hasChargeableSavedPaymentMethod: false } : {}) }, session_id: sessionId });
     out({ type: 'result', subtype: 'success', is_error: true, result: `You've hit your usage limit. It resets at ${new Date(resetsAt * 1000).toISOString()}.`, session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 300 });
     return;
   }
