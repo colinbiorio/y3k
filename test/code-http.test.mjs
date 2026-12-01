@@ -576,7 +576,8 @@ await ok('signing in needs no switch; a key is the person\'s choice, and clearin
   const on = run(['signin', 'on']);
   assert.equal(on.status, 0, on.stderr);
   assert.match(on.stdout, /always uses each coding tool's own sign-in on this computer/);
-  assert.match(on.stdout, /Claude Code\s+sign in with `claude`\n\s+Codex\s+sign in with `codex login`\n\s+Gemini CLI\s+sign in with `gemini`\n\s+OpenCode\s+sign in with `opencode auth login`/);
+  // (0.3.24: `claude auth login`, which opens the sign-in page in every state; plain `claude` asks nothing of a lapsed one)
+  assert.match(on.stdout, /Claude Code\s+sign in with `claude auth login`\n\s+Codex\s+sign in with `codex login`\n\s+Gemini CLI\s+sign in with `gemini`\n\s+OpenCode\s+sign in with `opencode auth login`/);
   assert.ok(!('signIn' in cfg()), 'the old switch writes nothing');
   assert.match(run(['status']).stdout, /Signing in: each tool's own sign-in\n/);
   // THE DOCTOR'S OWN REPORT, not this machine's. Detection deliberately looks
