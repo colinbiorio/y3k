@@ -94,7 +94,7 @@ try {
     store.setConfig({ signIn: true });
     store.setFolder(repo, { trusted: true, trustedAt: Date.now(), lastUsed: Date.now(), name: repo.split('/').pop(), isGit: true });
     const engine = createEngine({ store, consent: fixedConsent(true), bins: { claude: FAKE }, door: () => null,
-      env: { ...process.env, FAKE_CLAUDE_LOG: join(tmp, name + '.log'), CLAUDE_CONFIG_DIR: join(tmp, 'claude-' + name), FAKE_CLAUDE_MODELS: JSON.stringify(OFFERED), ...env } });
+      env: { ...process.env, FAKE_CLAUDE_LOG: join(tmp, name + '.log'), CLAUDE_CONFIG_DIR: join(tmp, 'claude-' + name), FAKE_CLAUDE_MODELS: JSON.stringify(OFFERED), FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2', ...env } });
     const heard = [];
     const handle = engine.handle.bind(engine);
     engine.handle = (o, meta) => { heard.push(o); return handle(o, meta); };

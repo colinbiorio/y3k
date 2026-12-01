@@ -135,6 +135,9 @@ const fastState = () => (!flags.fastMode ? { fast_mode_state: 'off', fast_mode_d
 const out = (obj) => {
   // every result and init says where fast mode stands; out of credits, a turn's
   // notice comes before its result
+  // (FAKE_CLAUDE_INIT_MODEL: the model its init says the session is on, as the real one says the model it runs;
+  // the recording's is Haiku 4.5)
+  if (obj && obj.type === 'system' && obj.subtype === 'init' && process.env.FAKE_CLAUDE_INIT_MODEL) obj = { ...obj, model: process.env.FAKE_CLAUDE_INIT_MODEL };
   if (obj && (obj.type === 'result' || (obj.type === 'system' && obj.subtype === 'init'))) {
     if (obj.type === 'result' && flags.fastMode && FAST === 'nocredits') process.stdout.write(JSON.stringify({ type: 'system', subtype: 'notification', text: 'Fast mode disabled · Out of usage credits', session_id: sessionId }) + '\n');
     obj = { ...obj, ...fastState() };
