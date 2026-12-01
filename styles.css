@@ -4742,7 +4742,16 @@ body.in-code .home-panel-head { display: none; }
 .mt-fill { stroke: #9be8a0; transition: stroke-dasharray 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .mt-ctx.warm .mt-fill { stroke: #ffbd2e; } .mt-ctx.hot .mt-fill { stroke: #ff5147; }
 .mt-limits { display: flex; flex-direction: column; gap: 3px; }
-.mt-lim { display: grid; grid-template-columns: 20px 46px 30px; align-items: center; gap: 5px; font-size: 0.66rem; color: #8b93a1; font-variant-numeric: tabular-nums; }
+.mt-lim { display: grid; grid-template-columns: 20px 46px 30px auto; align-items: center; gap: 5px; font-size: 0.66rem; color: #8b93a1; font-variant-numeric: tabular-nums; }
+/* WHEN IT RESETS, SAID PLAINLY (slice 4): each window's time beside it, a full one as when it is back, and the plan's
+   own usage page one press away (render/meters.js resetText, fullWindows; code-view.js renderMeters) */
+.mt-reset { color: #737b89; font-size: 0.62rem; white-space: nowrap; }
+.mt-back { display: inline-flex; flex-direction: column; gap: 2px; font-size: 0.7rem; color: #ff8a7d; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mt-usage { font-size: 0.72rem; color: #a8afbb; text-decoration: none; white-space: nowrap; border-bottom: 1px dotted rgba(168, 175, 187, 0.55); }
+.mt-usage:hover, .mt-usage:focus-visible { color: #e6ebf2; border-bottom-color: rgba(230, 235, 242, 0.8); }
+.mt-arrow { margin-left: 2px; font-size: 0.66rem; }
+.it.sys.cv-limitline { display: block; max-width: 640px; line-height: 1.45; text-align: left; }
+.cv-limitline .cv-usagelink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .mt-bar { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .mt-barfill { display: block; height: 100%; border-radius: 4px; background: #9be8a0; transition: width 0.6s ease; }
 .mt-lim.warm .mt-barfill { background: #ffbd2e; } .mt-lim.hot .mt-barfill { background: #ff5147; }
@@ -6602,6 +6611,17 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-bar .cv-glyphbtn:is(.cv-keep, .cv-burn).on::after { opacity: 1; }
 .cv-bar .cv-glyphbtn.cv-keep.on > .cv-g { color: #87eb9c; }
 .cv-bar .cv-glyphbtn.cv-burn.on > .cv-g { color: #ffb366; }
+/* RAPID AND ULTRACODE (slice 4): lit in their own colours while on, as keep going and burn are (rapid's electric sky,
+   ultracode's violet); a switch that cannot be pressed on now (an older y3kode, a model without it, usage credits off)
+   is drawn faint, its title saying why */
+.cv-bar .cv-glyphbtn:is(.cv-rapid, .cv-ultra)::after { content: ''; position: absolute; top: 0; left: 50%; width: 6px; height: 6px; margin-left: -3px;
+  border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.cv-bar .cv-glyphbtn.cv-rapid::after { background: #8fdbff; box-shadow: 0 0 8px rgba(143, 219, 255, 0.85); }
+.cv-bar .cv-glyphbtn.cv-ultra::after { background: #bd99ff; box-shadow: 0 0 8px rgba(189, 153, 255, 0.85); }
+.cv-bar .cv-glyphbtn:is(.cv-rapid, .cv-ultra).on::after { opacity: 1; }
+.cv-bar .cv-glyphbtn.cv-rapid.on > .cv-g { color: #8fdbff; }
+.cv-bar .cv-glyphbtn.cv-ultra.on > .cv-g { color: #bd99ff; }
+.cv-bar .cv-glyphbtn.unavail > .cv-g { opacity: 0.42; }
 .cv-bar .cv-glyphbtn > .cv-g.g-tell { width: 20px; height: 20px; }
 .cv-g.mercury > .or-dot { display: none; }
 

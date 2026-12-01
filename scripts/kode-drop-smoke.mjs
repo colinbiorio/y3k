@@ -315,8 +315,10 @@ try {
   const six = heard.find((o) => o.cmd === 'session.send');
   const put = heard.filter((o) => o.cmd === 'files.put');
   console.log(`    sent: ${six ? `${(six.attachments || []).length} as pictures in the message, ${put.length} saved in the folder` : 'nothing'}; text: ${JSON.stringify(six?.text || '').slice(0, 300)}`);
-  check('all six go to the coder: four in the message, the rest saved in the folder and named in it',
-    !!six && (six.attachments || []).length + put.length === 6 && (six.attachments || []).length <= 4 && put.every((p) => six.text.includes(p.name.replace(/\.png$/, ''))), JSON.stringify({ inline: six?.attachments?.length, put: put.map((p) => p.name) }));
+  // (y3kode 0.3.25 takes a hundred in one message, within its door: all six go in the message itself; past the
+  // hundred, or the door's budget, the rest are saved in the folder and named, test/kode-drop.test.mjs splitPictures)
+  check('all six go to the coder, in the message itself (y3kode 0.3.25 takes a hundred), none left behind',
+    !!six && (six.attachments || []).length === 6 && put.length === 0, JSON.stringify({ inline: six?.attachments?.length, put: put.map((p) => p.name) }));
   check('the composer is empty once they are sent', await until(() => page.evaluate(() => !document.querySelector('.code-root .cv-dock .cv-att')), 8000));
   await until(() => page.evaluate(() => !document.querySelector('.cv-working')), 15000);
 

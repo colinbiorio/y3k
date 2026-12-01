@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { platform, homedir } from 'node:os';
+import { platform, homedir, totalmem } from 'node:os';
 import { PROTOCOL, MODES, validateCommand } from './protocol.mjs';
 import { createBus, createCoalescer, COALESCED } from './bus.mjs';
 import { createAudit } from './audit.mjs';
@@ -35,7 +35,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.24';   // 0.3.24: the sign-in step names a command that works when a sign-in has lapsed — `claude auth login`, where plain `claude` opens an ordinary prompt and asks for nothing (providers.mjs; every sentence about signing Claude Code in is made from that one line)   // 0.3.23: a lapsed sign-in is called that — Claude Code's new words for it ("OAuth session expired and could not be refreshed") are known, a thought that fails in words nobody knows asks `claude auth status` before it is called a refusal, and a turn that comes back signed out tells the catalog at once   // 0.3.22: the reader's second list (a shell line read to its close; a renamed second opinion stays one; a thought that threw is over; conflicts listed; burn's switch written whole, and its rest when there is nothing to do)   // 0.3.21: a second reader's ten (shell.run asks about what runs; previews read only inside the folder; refusals as the disk spells them; live once while starting; keep going keeps a stop, waits on a question)   // 0.3.20: the relay — an update no longer leaves the old version waiting behind it (update.mjs RELAY_CODE)   // 0.3.19: burn coverage — minutes covered and gaps, from the watchdog's heartbeat   // 0.3.18: agents.list — the agent panel: every live Claude Code session and subagent on this computer, and what each is doing   // 0.3.17: burn.status carries the turn's live feed, drawn as a strip in kode   // 0.3.16: the burn switch — burn.set / burn.status, the switch for ~/orion/bin/burn, set only from kode   // 0.3.15: a spent model is not the end of a turn — "You've reached your Fable limit" is the plan's limit, and the next model thinks (brain.mjs MODEL_FALLBACK)   // 0.3.14: files.put — a file the person drops in the room, saved for the coder in the conversation's folder (.y3k/attachments)   // 0.3.13: 0.3.13: the conversation's name — session.rename; a name the person gave is carried by every resume, revival and going back, and is the coder's own session name (-n)   // 0.3.12: 0.3.12: a conversation is live once — a resume of one that is live answers the live session (`already`); the door closes every connection when the engine leaves (http.mjs)   // 0.3.11: keep going — the switch in the room (keep.mjs)   // 0.2: brain.complete — your presence thinking on your own sign-in
+export const VERSION = '0.3.25';   // 0.3.25: more of what Claude Code offers, each the person's to switch: rapid (its fast mode, billed to usage credits; session.setFast) and ultracode (session.setUltracode, read back), both off before keep going's own lines; the person's lines stamped as typed by a person; a workflow its own kind, four agents at once on 8 GB; usage credits and a refusal's credits in usage.limits; 100 pictures a message; the coder reminded of the orb   // 0.3.24: the sign-in step names a command that works when a sign-in has lapsed — `claude auth login`, where plain `claude` opens an ordinary prompt and asks for nothing (providers.mjs; every sentence about signing Claude Code in is made from that one line)   // 0.3.23: a lapsed sign-in is called that — Claude Code's new words for it ("OAuth session expired and could not be refreshed") are known, a thought that fails in words nobody knows asks `claude auth status` before it is called a refusal, and a turn that comes back signed out tells the catalog at once   // 0.3.22: the reader's second list (a shell line read to its close; a renamed second opinion stays one; a thought that threw is over; conflicts listed; burn's switch written whole, and its rest when there is nothing to do)   // 0.3.21: a second reader's ten (shell.run asks about what runs; previews read only inside the folder; refusals as the disk spells them; live once while starting; keep going keeps a stop, waits on a question)   // 0.3.20: the relay — an update no longer leaves the old version waiting behind it (update.mjs RELAY_CODE)   // 0.3.19: burn coverage — minutes covered and gaps, from the watchdog's heartbeat   // 0.3.18: agents.list — the agent panel: every live Claude Code session and subagent on this computer, and what each is doing   // 0.3.17: burn.status carries the turn's live feed, drawn as a strip in kode   // 0.3.16: the burn switch — burn.set / burn.status, the switch for ~/orion/bin/burn, set only from kode   // 0.3.15: a spent model is not the end of a turn — "You've reached your Fable limit" is the plan's limit, and the next model thinks (brain.mjs MODEL_FALLBACK)   // 0.3.14: files.put — a file the person drops in the room, saved for the coder in the conversation's folder (.y3k/attachments)   // 0.3.13: 0.3.13: the conversation's name — session.rename; a name the person gave is carried by every resume, revival and going back, and is the coder's own session name (-n)   // 0.3.12: 0.3.12: a conversation is live once — a resume of one that is live answers the live session (`already`); the door closes every connection when the engine leaves (http.mjs)   // 0.3.11: keep going — the switch in the room (keep.mjs)   // 0.2: brain.complete — your presence thinking on your own sign-in
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -45,7 +45,20 @@ export const VERSION = '0.3.24';   // 0.3.24: the sign-in step names a command t
                                   // 0.3.10: shell.run — the page's `!`, a line in the trusted folder's own shell
                                   // 0.3.9: a resume of a conversation Claude Code has no transcript of is refused before anything is spawned (code 'lost'); a crash that says so marks the index row, and session.list carries `lost` (adapters/claude.mjs hasTranscript)
 const MAX_SESSIONS = 4;
-const MAX_IMAGES = 4;
+// REMIND THE CODER ABOUT THE ORB (0.3.25; Colin, 1 Dec 2026: "i don't see it
+// touching colors, shape, size very much ... let's just remind the coder about
+// the orb, because at the end of the day, that's one of the biggest parts of
+// y3k"). The orb's server tells a new conversation (orb.mjs); a conversation
+// already going keeps the instructions it began with until it is compacted, so
+// this line goes with the person's message, unseen in the room, on the first
+// line and after any turn in which the orb did not move.
+export const ORB_REMINDER = '\n\n(y3k: the orb beside this chat is your body here, and how the person sees the work going. Move it as you work with the orb tool: a mood as you start, colour, form and size as it goes, glitch when something breaks.)';
+// 100 a message (0.3.25; it was 4): the Messages API takes 600 images in a
+// request, 100 on a model with a 200k context window, and the conversation's
+// earlier pictures count toward the request too, so 100 is safe on every model
+// Claude Code offers. The page sends at most what fits this engine's 32MB door
+// in one message, shrunk to the 2,576px the models read, and the rest as files.
+const MAX_IMAGES = 100;
 const MAX_IMAGE_B64 = 7_000_000;
 const NOTE_MAX = 1200;
 
@@ -105,7 +118,7 @@ export function handoffBlock(h) {
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {} } = {}) {
+export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, totalMem = totalmem() } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -115,7 +128,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   const emit = (ev) => bus.emit(ev);
   // The orb, for the coder (orb.mjs): every session's client gets the tool. A
   // move goes to whatever screens are listening; with none, the coder is told.
-  const orb = createOrb({ emit, hasPage: () => bus.subscribers > 0, version: VERSION, now });
+  // (each move is noted against its session: a coder that let a turn go by
+  // without moving it is reminded with the next line, ORB_REMINDER below)
+  const orb = createOrb({ emit: (ev) => { if (ev?.type === 'orb.move' && ev.sid) { const s = sessions.get(ev.sid); if (s) s.orbMoved = true; } emit(ev); }, hasPage: () => bus.subscribers > 0, version: VERSION, now });
   const withOrb = (m, sid) => {
     const base = door();
     return base ? { ...m, mcpServers: { ...(m?.mcpServers || {}), [ORB_SERVER]: orb.server(sid, base) } } : m;
@@ -457,11 +472,13 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const s = { sid, provider, cwd: t.real, handoff: handoffBlock(handoff), title: title || null, named, started: now(), mode: chosen, sentFirst: false, resumeId: resumeId || null, fork: !!fork, auth: auth.method,
       prior: isSid(resumeOf) ? resumeOf : null, priorCut: Number.isInteger(priorCut) && priorCut >= 0 ? priorCut : null };
     s.emit = sessionEmitter(s);
+    // (the orb's tool is handed to the coder only where the engine has a door for it: only then is it reminded of it)
+    s.hasOrb = !!door();
     // the coder's own name for it (Claude Code's -n): the person's name for the conversation, else the folder
     const name = `y3k: ${named ? title : t.rec.name || t.real.split(/[\\/]/).pop()}`;
     s.adapter = A.createAdapter({
       sid, cwd: t.real, emit: s.emit, audit, bin: d.bin, tmpDir: store.tmpDir, configDir: store.dir,
-      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider) }),
+      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem }),
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
       // the person's connectors, and y3k's own: the orb
       opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(store.mcp(), sid),
@@ -513,13 +530,46 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     return null;
   }
 
+  // RAPID AND ULTRACODE UNDER KEEP GOING (0.3.25; Orion, 1 Dec 2026). Each is
+  // the person's own choice, made in the room while they are there. Before a
+  // line keep going says for them, rapid is switched off (it is billed to their
+  // usage credits, and nothing may spend while they are away; it comes back
+  // only when they turn it on again) and ultracode is held off (no workflow
+  // runs while they are away; their own next line puts back what they chose).
+  // Each is said in the room when it happens.
+  async function holdForKeep(s) {
+    const a = s.adapter;
+    if (s.fastAsked && typeof a?.setFast === 'function') {
+      await Promise.resolve(a.setFast(false)).catch(() => null);
+      s.fastAsked = false;
+      s.emit({ type: 'notice', level: 'info', code: 'fast-off', text: 'Rapid is off: keep going runs at standard speed, so nothing it does is billed to your usage credits. Turn rapid on again when you are back.' });
+      audit.write('fast.set', { sid: s.sid, on: false, by: 'keep' });
+    }
+    if (s.ultraChoice && !s.ultraHeld && typeof a?.setUltracode === 'function') {
+      await Promise.resolve(a.setUltracode(false)).catch(() => null);
+      s.ultraHeld = true;
+      s.emit({ type: 'notice', level: 'info', code: 'ultracode-held', text: 'Ultracode is off while keep going speaks for you, so no workflow runs while you are away. Your next message turns it back on.' });
+      audit.write('ultracode.set', { sid: s.sid, on: false, by: 'keep' });
+    }
+  }
+  async function giveBack(s) {
+    s.ultraHeld = false;
+    if (s.ultraChoice && typeof s.adapter?.setUltracode === 'function') await Promise.resolve(s.adapter.setUltracode(true)).catch(() => null);
+  }
+
   // The presence's note rides with the FIRST message only — the person has
   // read it by then, and may have changed it or left it out.
-  function send(s, text, attachments, handoff, auto = null) {
+  async function send(s, text, attachments, handoff, auto = null) {
+    if (auto) await holdForKeep(s);
+    else if (s.ultraHeld) await giveBack(s);
     const first = !s.sentFirst;
     s.sentFirst = true;
     if (first && handoff) s.handoff = handoffBlock(handoff);
-    const full = first && s.handoff ? s.handoff + text : text;
+    // the orb, remembered: on the first line, and after any turn in which it
+    // did not move (ORB_REMINDER); never shown in the room, which shows `text`
+    const remind = s.hasOrb && !s.orbMoved;
+    s.orbMoved = false;
+    const full = (first && s.handoff ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
     if (first && !s.title) {
       s.title = text.split('\n')[0].slice(0, 60);
       indexWrite({ sid: s.sid, title: s.title });
@@ -532,7 +582,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // its own in the room, never as the person's)
     s.emit({ type: 'message.user', text, images: imgs, withNote: first && !!s.handoff, ...(auto ? { auto } : {}) });
     audit.write('session.send', { sid: s.sid, chars: text.length, images: imgs, withNote: first && !!s.handoff, ...(auto ? { auto } : {}) });
-    return s.adapter.send({ text: full, attachments });
+    return s.adapter.send({ text: full, attachments, human: !auto });
   }
 
   // Where a session's conversation stood when it last said: its newest anchor
@@ -808,6 +858,28 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     'session.setMode': async ({ sid, mode }) => { if (!MODES.includes(mode)) return { ok: false, error: 'Unknown mode.' }; const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.setMode(mode); },
     'session.setModel': async ({ sid, model }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.setModel(model); },
     'session.setEffort': async ({ sid, effort }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.setEffort(effort); },
+    // RAPID (0.3.25): Claude Code's fast mode for this conversation, from its next
+    // turn. The person's alone to switch (the page asks them first: it is billed
+    // to their usage credits); never restored by itself, and off before any line
+    // keep going says (holdForKeep).
+    'session.setFast': async ({ sid, on }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, error };
+      if (typeof s.adapter.setFast !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code has rapid mode.' };
+      const r = await s.adapter.setFast(!!on);
+      if (r?.ok) s.fastAsked = !!on;
+      return r;
+    },
+    // ULTRACODE (0.3.25): Claude Code plans each substantive task as a workflow
+    // of many agents. The person's choice, held off while keep going speaks.
+    'session.setUltracode': async ({ sid, on }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, error };
+      if (typeof s.adapter.setUltracode !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code has ultracode.' };
+      const r = await s.adapter.setUltracode(!!on);
+      if (r?.ok) { s.ultraChoice = !!on; s.ultraHeld = false; }
+      return r;
+    },
     'session.contextUsage': async ({ sid }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.contextUsage(); },
     'session.limits': async ({ sid }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.limits(); },
     'session.list': async ({ cwd }) => {
@@ -968,6 +1040,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       update: updater.able,
       // the switch (keep.mjs): on, which conversation, what it waits for
       keep: keeper.status(),
+      // how many agents a workflow runs at once on this computer (0.3.25: the ultracode sheet says it)
+      workflowAgents: claude.workflowAgents(totalMem),
       // the burn switch (burn.mjs, 0.3.16): set only from kode's button
       burn: burn.status(),
       sessions: [...sessions.values()].map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),

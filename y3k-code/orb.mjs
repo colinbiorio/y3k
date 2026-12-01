@@ -46,7 +46,8 @@ export const TOOL = {
   description:
     'Move the orb: the living sphere of light beside this chat in y3k (yearthreethousand), the face the person sees while you work. ' +
     'Use it to show how the work is going and to express yourself — a mood as you start something, a colour or a form when something lands, ' +
-    'glitch when something breaks, anything playful the person asks for. It never touches the computer or the code.\n\n' +
+    'glitch when something breaks, anything playful the person asks for. It is your body in y3k: the person watches it as much as your words, ' +
+    'so move it as you work, every turn, with colour, form and size as well as mood. It never touches the computer or the code.\n\n' +
     'Write it in y3k\'s kommand words: key/value pairs joined by slashes, in any order; case and spaces do not matter.\n' +
     `  color/<colour>        one or several: color/red, color/red,blue (${WORDS.colors.join(', ')}, …)\n` +
     `  color/<palette>       a whole palette: ${WORDS.palettes.join(', ')}\n` +
@@ -126,7 +127,10 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: ORB_SERVER, title: 'y3k', version },
-          instructions: 'y3k\'s orb is the face the person sees beside this chat. Move it with the orb tool to show how the work is going.',
+          // (0.3.25, Colin: "i don't see it touching colors, shape, size very
+          // much ... let's just remind the coder about the orb, because at the
+          // end of the day, that's one of the biggest parts of y3k")
+          instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks. At least once a turn.',
         });
       }
       case 'ping': return note ? null : result(id, {});

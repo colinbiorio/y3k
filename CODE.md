@@ -208,6 +208,15 @@ code never leaves the machine whichever voice is chosen. With the browser's
 voice nothing leaves it at all; with a service voice the prose goes through
 the site to that service, and is not kept.
 
+The orb is the coder's body here, and it is reminded of that (y3kode 0.3.25;
+Colin, 1 Dec 2026: "let's just remind the coder about the orb, because at the
+end of the day, that's one of the biggest parts of y3k"). The orb's server tells
+a new conversation to move it as it works, every turn, with colour, form and
+size as well as mood. A conversation already going keeps the instructions it
+began with until it is compacted, so a short line goes with the person's
+message as well, on the first line and after any turn in which the orb did not
+move. The room never shows it: it shows what the person typed.
+
 The coder's own memory is the person's own: the engine runs their coding tool
 with their normal configuration (CLAUDE.md, its memory, their connectors).
 
@@ -269,16 +278,22 @@ never delivered the drop. `scripts/kode-drop-smoke.mjs` drags real files in
 Chromium in each state.)
 
 There is no count (Colin, 29 Nov 2026: "there should not be a limit at all").
-Every y3kode so far takes four pictures in one message, so the first four go in
-it as pictures and the rest are saved in the conversation's folder
-(`.y3k/attachments/`, which keeps itself out of git) and named in the message for
-the coder to open; any other file goes the same way. The sizes stay: a picture
-past Anthropic's 5 MB of base64, or of a kind not every coder reads, is redrawn to
-fit; a file is at most 10 MB. Downstream limits remain that the room cannot lift.
-The Messages API takes at most 600 images in a request (100 on a 200k-context
-model). Past 20 images in one request, every image must keep under a smaller size,
-and Claude Code then asks for /compact. Every turn resends the conversation's
-images, so a conversation that gathers many large pictures meets those first.
+y3kode 0.3.25 takes a hundred pictures in one message (an older one takes four).
+The page puts as many in the message as fit a 24 MB budget under the engine's
+32 MB door; once one does not fit, it and the rest are saved in the
+conversation's folder (`.y3k/attachments/`, which keeps itself out of git) and
+named in the message for the coder to open, in order. Any other file goes the
+same way. The sizes stay: a picture past Anthropic's 5 MB of base64, or of a kind
+not every coder reads, is redrawn to fit, and a file is at most 10 MB. Every
+picture is also drawn at no more than 2,576 px on its long edge, the most Claude
+4.7 and later read (the vision docs, 1 Dec 2026), so nothing the model sees is
+lost. Downstream limits remain that the room cannot lift. The Messages API takes
+at most 600 images in a request (100 on a model with a 200k context), and the
+conversation's earlier pictures count too, which is why a message takes a
+hundred. Past 20 images in one request every image must keep under a smaller
+size (3,000 px is safe), and Claude Code then asks for /compact. Every turn
+resends the conversation's images, so a conversation that gathers many large
+pictures meets those first.
 
 What a browser hands the page, as far as could be found (29 Nov 2026): a file
 from the Finder or the Desktop is `Files` everywhere. Safari takes a macOS file
@@ -326,6 +341,54 @@ when its element leaves the page, and every pour when the room closes.
   gradient anchored to the screen, the bars' blur where the glass is all, no shadow). Every message stands on the
   same glass, its own tint over it, with the world glass's soft shadow round its words so they hold over a bright sky.
   Smooth still makes them solid.
+
+## more of what the coding tools offer
+
+Colin, 29 Nov 2026: "there's a couple other options that are available from the
+big ai providers that aren't available in y3k ... like you can't reset your limit
+in y3k, you can't select ultracode or rapid mode -- those would be great, with our
+own y3k twist on the visual presentation". y3kode 0.3.25 and the page, for Claude
+Code; each switch is on the toolbar as a glyph poured in the material, lit in its
+own colour while it is on, and said as Claude Code reports it, never as the wish.
+
+- **Rapid** is Claude Code's fast mode: the same model, up to 2.5 times faster,
+  on Fable 5.2, Opus 5.5 and Opus 5. On a Claude plan it is paid for **only from
+  usage credits**, never from the plan, even while the plan has usage left:
+  $8 and $40 per million tokens in and out on Opus 5.5, $16 and $80 on Fable 5.2
+  (1 Dec 2026). The first rapid turn pays for the whole conversation again. So
+  only the person switches it on, through a sheet that says this, with the price
+  for the model on screen, asked every time. It is never restored by itself, and
+  the engine switches it off before any line keep going says, so nothing is billed
+  while they are away. The engine asks Claude Code for it from the next turn
+  (`session.setFast`, `apply_flag_settings`). What took is Claude Code's own
+  `fast_mode_state` and its reason, said as `fast.changed`: on, cooling down
+  after its own rate limit, or unavailable. Where usage credits are off, the glyph
+  is faint and says "unavailable: usage credits are off", and its sheet opens the
+  person's own usage page and does nothing else. A turn out of credits runs at
+  standard speed and says so, and is not counted fast. Once a rapid turn has run,
+  the cost chip says billed.
+- **Ultracode** has Claude plan each substantial task as a workflow: a script that
+  runs many agents at once. It spends the plan's limits several times faster,
+  since every agent starts with about 22,000 tokens of its own. Its sheet says so,
+  and it may be allowed always. The engine asks for it and reads back what took
+  (`session.setUltracode`, `get_settings`), holds it off before keep going's own
+  lines, and gives it back with the person's next line. A workflow is a card of
+  its own kind. On this computer a workflow runs at most half its gigabytes of
+  agents at once (four on 8 GB; the person's own
+  `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` stays theirs). The person's lines
+  are stamped as typed by a person (`origin: human`), so the word "ultracode" in a
+  message is their opt-in to one workflow; keep going's are not.
+- **The plan's limit** cannot be reset, from here or anywhere. Each window's reset
+  time is beside it, and a window that is full is said as when it is back ("Fable:
+  back Thu 3:00 PM"). "usage ↗" opens the person's own claude.ai/settings/usage,
+  where usage credits are turned on, capped and bought. A refusal by the limit is
+  a line in the room with its reset and that page, said once, in place of Claude
+  Code's raw words. y3k reads usage credits (`get_usage`) and never turns them on,
+  caps or buys them.
+- **Effort** was already here (the toolbar's "thinking:" and `/thinking`). The
+  other tools: Codex has its own fast and ultrafast tiers (app-server
+  `serviceTier`), not wired yet because Codex could not be tested here. Gemini CLI
+  and OpenCode have no fast mode and no workflows to switch.
 
 ## what is not promised
 

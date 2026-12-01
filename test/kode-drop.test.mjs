@@ -17,7 +17,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dropTarget, dropState, hasFiles, fitsAsIs, KODE_KINDS, KODE_B64_MAX, INLINE_IMAGES, splitPictures } from '../src/kode-drop.js';
+import { dropTarget, dropState, hasFiles, fitsAsIs, KODE_KINDS, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, INLINE_BUDGET, MANY_ENGINE, KODE_SIDE, splitPictures } from '../src/kode-drop.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -113,21 +113,36 @@ await ok('under Anthropic\'s 5MB of base64, which is under what the engine takes
   const engine = read('y3k-code/engine.mjs');
   const max = Number(/const MAX_IMAGE_B64 = ([\d_]+);/.exec(engine)[1].replace(/_/g, ''));
   assert.ok(KODE_B64_MAX <= max, `${KODE_B64_MAX} > the engine's ${max}`);
-  // the engine takes four pictures in one message: the page puts no more than that in it (the rest are saved)
-  const four = Number(/const MAX_IMAGES = (\d+);/.exec(engine)[1]);
-  assert.equal(INLINE_IMAGES, four, 'the message carries more pictures than y3kode takes in one');
-  // and four of the largest fit the engine's door with room to spare
+  // the engine (0.3.25) takes a hundred pictures in one message: the page puts no more than that in it (the rest are
+  // saved), and four in one for an engine before it
+  const hundred = Number(/const MAX_IMAGES = (\d+);/.exec(engine)[1]);
+  assert.equal(INLINE_MAX, hundred, 'the message carries more pictures than y3kode takes in one');
+  assert.equal(INLINE_IMAGES, 4, 'an older y3kode takes four');
+  assert.equal(MANY_ENGINE, JSON.parse(read('y3k-code/package.json')).version, 'the hundred is said for another version than the engine that takes them');
+  // and the budget of base64 they share fits the engine's door with room for the words
   const door = Number(/const CMD_MAX = (\d+) \* 1024 \* 1024;/.exec(read('y3k-code/http.mjs'))[1]) * 1024 * 1024;
+  assert.ok(INLINE_BUDGET < door * 0.8, 'the pictures crowd the engine\'s 32MB door');
   assert.ok(INLINE_IMAGES * KODE_B64_MAX < door * 0.7, 'four pictures crowd the engine\'s 32MB door');
+  // the long edge they are drawn at is the most the models read (Claude 4.7 and later), under the many-picture size
+  assert.equal(KODE_SIDE, 2576);
+  assert.ok(KODE_SIDE <= 3000, 'past the size the API takes when a request holds more than twenty pictures');
 });
-await ok('no count: the first four of a message go in it, the rest in order after (splitPictures)', () => {
-  const p = (n) => Array.from({ length: n }, (_, i) => ({ name: `p${i + 1}` }));
+await ok('no count: as many of a message as the engine takes and its door holds go in it, the rest in order after (splitPictures)', () => {
+  const p = (n, size = 10) => Array.from({ length: n }, (_, i) => ({ name: `p${i + 1}`, data: 'x'.repeat(size) }));
   for (const n of [0, 1, 4, 5, 9, 40]) {
     const { inline, saved } = splitPictures(p(n));
-    assert.equal(inline.length, Math.min(n, 4));
+    assert.equal(inline.length, Math.min(n, 4), 'an older engine\'s four');
     assert.equal(saved.length, Math.max(0, n - 4));
     assert.deepEqual([...inline, ...saved].map((x) => x.name), p(n).map((x) => x.name), 'the order is lost');
   }
+  for (const n of [5, 100, 101, 140]) {
+    const { inline, saved } = splitPictures(p(n), { max: INLINE_MAX });
+    assert.deepEqual([inline.length, saved.length], [Math.min(n, 100), Math.max(0, n - 100)], String(n));
+  }
+  // the budget: once a picture does not fit what is left of it, it and every one after are files, in order
+  const sized = [3, 3, 5, 1].map((n, i) => ({ name: `s${i + 1}`, data: 'x'.repeat(n) }));
+  const cut = splitPictures(sized, { max: INLINE_MAX, budget: 8 });
+  assert.deepEqual([cut.inline.map((x) => x.name), cut.saved.map((x) => x.name)], [['s1', 's2'], ['s3', 's4']], 'a later small one jumped the queue');
   assert.deepEqual(splitPictures(null), { inline: [], saved: [] });
 });
 
@@ -597,12 +612,13 @@ await ok('code-view.js: kode\'s listeners live with the room, take what dropTarg
   assert.match(view, /function addAny\(file\) \{\n\s+if \(\/\^image\\\/\/\.test\(file\.type \|\| ''\)\) return addImage\(file\);/, 'a picture is not a picture any more');
   assert.ok(!/\bfetch\(|\/api\/|link\.talk|link\.sendBack/.test(take), 'a dropped picture goes somewhere besides the composer');
   assert.match(view, /const r = await cmd\(\{ cmd: 'session\.send', sid: s\.sid, text: said \|\| '\(image\)', handoff, attachments: pics\.length \? pics\.map\(\(a\) => \(\{ type: 'image', mediaType: a\.mediaType, data: a\.data \}\)\) : undefined \}\);/);
-  assert.match(view, /const \{ inline: pics, saved \} = splitPictures\(images\(\)\);/, 'the message carries every picture itself again, past what y3kode takes');
+  assert.match(view, /const \{ inline: pics, saved \} = splitPictures\(images\(\), \{ max: versionAtLeast\(hello\?\.version, MANY_ENGINE\) \? INLINE_MAX : INLINE_IMAGES \}\);/, 'the message carries every picture itself again, past what y3kode takes');
 });
 await ok('a picture that does not fit is redrawn to fit, not turned away; and none is counted: no cap on pictures or files (29 Nov)', () => {
   const add = view.slice(view.indexOf('  async function addImage(file) {'), view.indexOf('  // ANY FILE JOINS THE NEXT MESSAGE TOO'));
-  assert.match(add, /if \(!fitsAsIs\(file\)\) \{/);
-  assert.match(add, /pic = await shrinkPicture\(file, \{ side: 1568, maxBytes: Math\.floor\(\(KODE_B64_MAX \* 3\) \/ 4\) \}\);/);
+  // (slice 4: and one past the long edge the models read is drawn at it)
+  assert.match(add, /if \(!fitsAsIs\(file\) \|\| \(px && Math\.max\(px\.w, px\.h\) > KODE_SIDE\)\) \{/);
+  assert.match(add, /pic = await shrinkPicture\(file, \{ side: KODE_SIDE, maxBytes: Math\.floor\(\(KODE_B64_MAX \* 3\) \/ 4\) \}\);/);
   assert.match(add, /mediaType: pic\.type/);
   assert.ok(!/file\.size > 5 \* 1024 \* 1024/.test(add), 'the old 5MB-of-file refusal is back');
   const file = view.slice(view.indexOf('  function addFile(file) {'), view.indexOf('  const sizeText ='));
