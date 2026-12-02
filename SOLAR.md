@@ -1412,7 +1412,19 @@ point; with them it is 0.02 brighter.
   Sun is not on, seen from the north: the B ring dark, the C ring and the Cassini division lit by the light come through.
 - **Fetched.** With the switch off: nothing of the sky's. With it on, as played: the sky's modules (one more:
   `ringmaps.js`) and no map. Narrowed on Saturn: its map, and nothing for the rings.
-FRAMES_AND_SMOKES
+- **Frames** (whole frames, no part's own timer; vsync off; 2,940 x 1,912; on mains power, the Mac kept awake). Three
+  trees: before the second slice (3cc7821), main as this slice branched from it (3b17595: the second slice and after),
+  and this one; at night on 2 December 2026, toward Saturn at 10:30 UTC and toward Jupiter at 15:00 UTC (its four moons'
+  points beside it); three passes, in both orders. The Mac's own drift is larger than anything measured: whichever tree
+  ran first after a pause drew about 12 ms frames toward Saturn and the later ones about 17 (a fanless M2 warming), in
+  either order. In the same state, as played: toward Saturn 16.6 ms on this branch, 17.3 on main, 16.7 before the
+  second slice; toward Jupiter 27.6, 27.5 and 27.0; cool, before and after the second slice, 12.3 and 12.0 toward
+  Saturn, 21.5 and 21.7 toward Jupiter. **The moons' placing and their five points (the second slice's owed numbers)
+  cost nothing measurable**: within 0.6 ms, the sign changing between passes. Nothing of the rings is drawn as played.
+  Through a view two hundred times narrower on Saturn (33 pixels, its rings drawn with 16 looks a pixel), drawn and not
+  drawn in turn in one session: 16.4 and 16.5 ms (main's globe without rings: 16.3 and 17.1), within the same noise.
+- **The five GPU smokes** (island, build, light, ship, fight; the switch off, as played; this branch on main with the
+  rocks' collision, #198): 15, 39, 23, 39 and 35 checks, all as before, no errors.
 
 ### What is approximated in the third slice
 
