@@ -21,5 +21,41 @@
   "credit": "USGS Astrogeology (MESSENGER MDIS colour mosaic 665 m v3: 1000, 750 and 430 nm as R, G, B)",
   "false_colour": true,
   "gaps": true
+ },
+ "Saturn": {
+  "path": "saturn-zonal.tif",
+  "linear": true,
+  "credit": "NASA/JPL/Space Science Institute (Cassini): zonal bands read from the natural-colour mosaics PIA06193 (6 Oct 2004, the south) and PIA17474 (10 Oct 2013, the north); scripts/solar/saturn-bands.py",
+  "sat_gamma": 1.0
+ },
+ "Pluto": {
+  "path": "pluto-nh.tif",
+  "linear": true,
+  "gaps": true,
+  "credit": "NASA/JHUAPL/SwRI (New Horizons), PDS4 nh_derived v4.0: LORRI Bond albedo map nh_pluto_bond.img for brightness, MVIC colour mosaic nh_pluto_color_mosaic.img (Red 625, Blue 475 nm) for colour; scripts/solar/pluto-nh.py"
+ },
+ "Charon": {
+  "path": "charon-nh.tif",
+  "linear": true,
+  "gaps": true,
+  "credit": "NASA/JHUAPL/SwRI (New Horizons), PDS4 nh_derived v4.0: LORRI Bond albedo map nh_charon_bond.img for brightness, MVIC colour mosaic nh_charon_color_mosaic.img (Red 625, Blue 475 nm) for colour; scripts/solar/pluto-nh.py"
+ },
+ "Mimas": {
+  "path": "PIA14926.tif",
+  "linear": true,
+  "contrast_max": 1.35,
+  "credit": "NASA/JPL/Space Science Institute (Cassini), Photojournal PIA14926 (Map of Mimas, June 2012; Voyager fills Cassini's gaps); Herschel at 1.4 S 111.8 W checked"
+ },
+ "Tethys": {
+  "path": "PIA14931-quarter.png",
+  "linear": true,
+  "contrast_max": 1.35,
+  "credit": "NASA/JPL/Space Science Institute (Cassini), Photojournal PIA14931 (Map of Tethys, June 2012; box-averaged to 2880x1440); Odysseus at 32.8 N 128.9 W checked"
+ },
+ "Dione": {
+  "path": "PIA12814-eighth.png",
+  "linear": true,
+  "contrast_max": 1.35,
+  "credit": "NASA/JPL/Space Science Institute (Cassini), Photojournal PIA12814 (Map of Dione, October 2010; Voyager fills Cassini's gaps; the JPEG decoded at one eighth, 2880x1440); the trailing hemisphere's bright cliffs centred near 270 W"
  }
 }

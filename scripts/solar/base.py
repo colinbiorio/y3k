@@ -25,7 +25,10 @@ The downloads are not in the repository (SOLAR.md names each and its credit): th
 in FILES below; and, through the overrides (a json naming a file for a body, each path taken from the folder given
 after it), the maps that replace them: Cassini's map of Jupiter (PIA07782) and of Enceladus (PIA12564), the USGS
 mosaics of Rhea and of Mercury (MESSENGER MDIS colour, 665 m, reduced first to 2048 x 1024 by base-reduce.py: it is
-798 MB). Needs numpy and Pillow, and tifffile for the mosaics.
+798 MB); Cassini's maps of Mimas (PIA14926), Tethys (PIA14931, box-averaged to 2880 x 1440 first) and Dione (PIA12814,
+its JPEG decoded at an eighth); Saturn's bands read from Cassini's two natural-colour portraits (PIA06193, PIA17474:
+saturn-bands.py); Pluto's and Charon's from New Horizons' derived maps (pluto-nh.py). Needs numpy and Pillow, and
+tifffile for the mosaics.
 """
 import json, os, sys
 import numpy as np
@@ -47,11 +50,14 @@ BODIES = {
     'Mars': (0.17, 0xffd9ab), 'Phobos': (0.07, None), 'Deimos': (0.08, None),
     'Jupiter': (0.538, 0xfff8eb), 'Io': (0.62, None), 'Europa': (0.68, None), 'Ganymede': (0.44, None), 'Callisto': (0.19, None),
     'Saturn': (0.499, 0xffe8cf), 'Mimas': (0.6, None), 'Enceladus': (1.0, None), 'Tethys': (0.8, None), 'Dione': (0.7, None),
-    'Rhea': (0.7, None), 'Titan': (0.22, None), 'Iapetus': (0.05, None),
+    'Rhea': (0.7, None), 'Titan': (0.22, 0xffefc3), 'Iapetus': (0.05, None),
     'Miranda': (0.32, None), 'Ariel': (0.39, None), 'Umbriel': (0.21, None), 'Titania': (0.27, None), 'Oberon': (0.23, None),
     'Neptune': (0.442, 0xc5e8ff), 'Triton': (0.72, None), 'Pluto': (0.52, None), 'Charon': (0.42, None),
 }
 IAPETUS_TRAILING = 0.5
+# Titan's colour (1 Dec 2026): E. Karkoschka's full-disk albedo spectrum (Icarus 111, 174, 1994; PDS Atmospheres node,
+# infraredtitan.txt) through Gaussians at Mallama's band centres (623/137, 551/88, 460/94 nm): 0.2544, 0.2189, 0.1392;
+# V 0.219 against bodies.js's 0.22. In visible light Titan's haze hides its surface: a plain disc is honest.
 # the NASA 3D Resources file for each body, and what kind of map it is
 FILES = {
     'Mercury': None,   # not in NASA 3D: the USGS colour mosaic, through the overrides
@@ -176,7 +182,7 @@ for name, fn in FILES.items():
         # (for the giants the stretch is not even: their zones are near white and their belts tan, so a cell's distance
         # from white goes as its distance to the power SAT_GAMMA, the faint tints fading faster than the strong)
         c = rgb / np.maximum(Y[..., None], 1e-6); wht = np.ones(3)
-        gam = SAT_GAMMA.get(name, 1.0)
+        gam = OVR.get(name, {}).get('sat_gamma', SAT_GAMMA.get(name, 1.0))   # an honest true-colour map: 1
         dn = np.linalg.norm(c - wht, axis=2, keepdims=True)
         d = (c - wht) * np.maximum(dn, 1e-9) ** (gam - 1)
         dbar = np.array([np.mean([disc_mean(Y * d[..., ch], LAT, LON, l) for l in lons_c]) for ch in range(3)]) / np.mean([disc_mean(Y, LAT, LON, l) for l in lons_c])
@@ -188,10 +194,7 @@ for name, fn in FILES.items():
         rgb = rgb * g
         k = round(a, 3)
         note['colour'] = f'measured (Mallama et al. 2017, via bodies.js): the map\'s mean colour set to it, saturation from white x{k} (power {gam}), channel gains {np.round(g, 3).tolist()}'
-    elif name == 'Titan':
-        tc = lin(np.array([0.79, 0.60, 0.33])); tc = tc / (tc @ np.array([0.2126, 0.7152, 0.0722]))
-        rgb = Y[..., None] * tc
-        note['colour'] = 'PLACEHOLDER (T-III): pale orange-brown, sRGB 0.79, 0.60, 0.33 by eye from Cassini true-colour views; the map is one flat orange; owed: Titan\'s albedo spectrum (Karkoschka)'
+        if name == 'Titan': note['colour'] = note['colour'].replace('Mallama et al. 2017, via bodies.js', 'Karkoschka 1994 full-disk albedo spectrum through Mallama\'s three bands, 0xffefc3; a plain disc: the haze hides the surface in visible light')
     else:
         note['colour'] = 'unmeasured in bodies.js: grey (the map is grey)' if name in GREY else 'unmeasured in bodies.js: the map\'s own (T-III)'
     Y = rgb @ np.array([0.2126, 0.7152, 0.0722])

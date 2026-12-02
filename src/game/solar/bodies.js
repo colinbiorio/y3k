@@ -23,7 +23,8 @@
 // color     0xRRGGBB, the planet's own colour under sunlight taken as white: the geometric albedos of A. Mallama,
 //           B. Krobusek and H. Pavlov (Icarus 282, 19, 2017, table 7) at 623, 551 and about 460 nm as red, green
 //           and blue, the largest set to one, in sRGB's encoding. Only the eight planets have been measured this
-//           way: null for the rest, owed. Brightness is the albedo's job, not the colour's.
+//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands):
+//           null for the rest, owed. Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are owed.
 // rings     NASA's ring fact sheets: inner and outer radius in km from the planet's centre (the same number twice
@@ -305,7 +306,7 @@ export const BODIES = {
     rotation: 15.9454475764886,
     pole: { ra: [39.4827, 0, 0], dec: [83.4279, 0, 0], w: [186.5855, 22.5769768, 0], terms: [] },
     albedo: 0.22,
-    color: null,
+    color: 0xffefc3,
   },
   iapetus: {
     name: 'Iapetus',

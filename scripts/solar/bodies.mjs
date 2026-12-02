@@ -31,7 +31,11 @@ const ALBEDO = { mercury: [0.142, 0.068], venus: [0.689, 0.77], earth: [0.434, 0
 // Johnson B (445 nm) and Sloan g' (477 nm). The colour is these three as red, green and blue, the largest set
 // to one, in sRGB's encoding: the planet's own colour under sunlight taken as white. Brightness is the albedo's job.
 const BANDS = { mercury: [0.169, 0.142, (0.105 + 0.130) / 2], venus: [0.712, 0.689, (0.658 + 0.664) / 2], earth: [0.388, 0.434, (0.512 + 0.497) / 2], mars: [0.245, 0.170, (0.088 + 0.111) / 2],
-  jupiter: [0.575, 0.538, (0.443 + 0.509) / 2], saturn: [0.618, 0.499, (0.339 + 0.436) / 2], uranus: [0.355, 0.488, (0.561 + 0.559) / 2], neptune: [0.307, 0.442, (0.562 + 0.533) / 2] };
+  jupiter: [0.575, 0.538, (0.443 + 0.509) / 2], saturn: [0.618, 0.499, (0.339 + 0.436) / 2], uranus: [0.355, 0.488, (0.561 + 0.559) / 2], neptune: [0.307, 0.442, (0.562 + 0.533) / 2],
+  // Titan (added 1 December 2026), the one moon measured so far: E. Karkoschka's full-disc albedo spectrum (Icarus 111,
+  // 174, 1994; the PDS Atmospheres node's copy) through Gaussian bands at the three centres above (623, 551 and 460 nm;
+  // 137, 88 and 94 nm wide): 0.2544, 0.2189 and 0.1392. Its V, 0.219, is the fact sheet's 0.22 above
+  titan: [0.2544, 0.2189, 0.1392] };
 const srgb = (x) => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055));
 const colour = (b) => { const m = Math.max(...b); return '0x' + b.map((x) => srgb(x / m).toString(16).padStart(2, '0')).join(''); };
 // Atmospheres: NASA planetary fact sheets. pressure in Pa at the surface (for the giants the 1 bar level, where
@@ -123,7 +127,8 @@ const head = `// bodies.js — WHAT EACH BODY IS: its pull, its size, how it tur
 // color     0xRRGGBB, the planet's own colour under sunlight taken as white: the geometric albedos of A. Mallama,
 //           B. Krobusek and H. Pavlov (Icarus 282, 19, 2017, table 7) at 623, 551 and about 460 nm as red, green
 //           and blue, the largest set to one, in sRGB's encoding. Only the eight planets have been measured this
-//           way: null for the rest, owed. Brightness is the albedo's job, not the colour's.
+//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands):
+//           null for the rest, owed. Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are owed.
 // rings     NASA's ring fact sheets: inner and outer radius in km from the planet's centre (the same number twice
