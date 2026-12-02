@@ -1340,10 +1340,9 @@ Named so that nothing unmeasured is taken for done:
 - **Ceres**, and with it the asteroid belt, the comets and the Kuiper belt. A fit of the same kind as the
   moons' left Ceres 36" (70,000 km) off with forty terms: Jupiter pulls it about too richly for a small theory.
   It is not shipped. It wants a proper treatment (step 6).
-- **Colours** for everything but the eight planets and Titan, whose colours are computed from three measured
-  albedos. The Moon's and the moons' will come from their real maps when each world is made.
+- **Colours** for everything but the eight planets, Titan and Jupiter's four great moons, whose colours are computed
+  from three measured albedos. The Moon's and the moons' will come from their real maps when each world is made.
 - **Magnitudes** of the moons and dwarf planets; Mars' markings.
-- **Atmospheres** of Titan and Triton (not on NASA's fact sheets; not typed from memory).
 - **Haumea's ring; Eris' and Makemake's rotation; the dwarfs' moons.** (Haumea's shape and turn: Ortiz et al. 2017.)
 - **The stars past the eye's reach.** The catalogue's 9,096 are drawn (step 2's second part); a point layer of
   Tycho-2 or Gaia for a telescope's view, and the stars' names, are owed.
@@ -1366,6 +1365,7 @@ not in the repository; the fixtures and the fits are.
 | albedo, air, rings | NASA's planetary, satellite and ring fact sheets (D. R. Williams, NSSDCA); JPL SSD "Planetary Physical Parameters" for Eris, Haumea, Makemake | copied into `scripts/solar/bodies.mjs`, each beside its source |
 | the planets' colours | A. Mallama, B. Krobusek and H. Pavlov, Icarus 282, 19 (2017), table 7 | the geometric albedos at 623, 551 and about 460 nm as red, green and blue, the largest set to one, in sRGB's encoding: the planet under sunlight taken as white |
 | Jupiter's four moons' colours (`bodies.js`, since 1 Dec 2026) | L. C. Mayorga et al., "Reflected light observations of the Galilean satellites from Cassini", AJ 160, 238 (2020; arXiv 2009.05467), tables 2 and 5 | the geometric albedos f(0) in Cassini ISS's VIO 420, GRN 568 and RED 647 nm filters, carried to 623, 551 and 460 nm in the logarithm of the albedo (Io 0.655, 0.580, 0.401; Europa 0.668, 0.648, 0.581; Ganymede 0.432, 0.421, 0.385; Callisto 0.183, 0.178, 0.157), the largest set to one, in sRGB's encoding |
+| Titan's and Triton's atmospheres (`bodies.js`, since 2 Dec 2026) | M. Fulchignoni et al., "In situ measurements of the physical characteristics of Titan's environment", Nature 438, 785 (2005) (the Huygens probe at the surface: 1,467 ± 1 hPa, 93.65 ± 0.25 K); Voyager 2's radio occultation of Triton (1989: 14 ± 1 microbar, about 38 K; the same again in 2022); X. Zhang, "Atmospheres of Solar System Moons and Pluto" (arXiv 2410.04595), table 1, for the gases | as published; the scale heights reckoned, R T / (mu g), from those temperatures and each body's own gravity (21.0 and 14.5 km) |
 | magnitudes | A. Mallama and J. L. Hilton, Astronomy and Computing 25, 10 (2018), equations 2 to 17 | as published |
 | the clock | IERS leap seconds as the IANA time zone database lists them; F. Espenak and J. Meeus, "Polynomial expressions for Delta T" (NASA eclipse web site) | as published |
 | the Earth's turning | precession IAU 1976 (Lieske), nutation IAU 1980 (the 18 terms above 0.005"), sidereal time IAU 1982; refraction by Saemundsson's formula: as J. Meeus gives them in Astronomical Algorithms | typed from the standard tables, and held by the comparison with Horizons rather than by a second reading |

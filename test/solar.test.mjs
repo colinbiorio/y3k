@@ -409,7 +409,11 @@ ok('the table of bodies: each has its pull, its size, its parent; what is not me
   const ring = (n) => BODIES.saturn.rings.find((r) => r.name === n);
   assert.equal(ring('B').outer, ring('Cassini division').inner); assert.equal(ring('Cassini division').outer, ring('A').inner); assert.equal(ring('A').outer, 136780);
   assert.deepEqual(BODIES.earth.atmosphere, { pressure: 101400, scaleHeight: 8.5, temperature: 288, gas: 'N2 78.08%, O2 20.95%' });
-  assert.ok(!BODIES.moon.atmosphere && !BODIES.titan.atmosphere, 'Titan\'s air is owed, not invented');
+  assert.ok(!BODIES.moon.atmosphere, 'the Moon has no air');
+  assert.deepEqual(BODIES.titan.atmosphere, { pressure: 146700, scaleHeight: 21, temperature: 93.65, gas: 'N2 95%, CH4 <5%' }, 'Titan\'s air as the Huygens probe met it (Fulchignoni et al. 2005)');
+  assert.deepEqual(BODIES.triton.atmosphere, { pressure: 1.4, scaleHeight: 14.5, temperature: 38, gas: 'N2 99%, CH4 0.02%, CO 0.01%' }, 'Triton\'s as Voyager 2 measured it');
+  // each scale height is R T / (mu g) from its own temperature and the body's own gravity, within 1%
+  for (const [id, mu] of [['titan', 27.41], ['triton', 28.01]]) { const b = BODIES[id], g = (b.gm / (b.radii[0] * b.radii[0])) * 1000, H = (8.314 * b.atmosphere.temperature) / ((mu / 1000) * g) / 1000; assert.ok(Math.abs(b.atmosphere.scaleHeight / H - 1) < 0.01, id + '\'s scale height from its temperature and its gravity: ' + H.toFixed(2)); }
   for (const id of Object.keys(ORBITS)) assert.ok(ORDER.includes(id), id + ' has an orbit and is in the order');
 });
 
