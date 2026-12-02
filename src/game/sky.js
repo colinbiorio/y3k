@@ -591,8 +591,9 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
 
   // ---- the planets, their moons and the dwarfs as globes (solar/globes.js): for each, a square of sky that is drawn only
   // while the body is seen more than a pixel or two across. Its map, if it has one, is asked for when it is large enough
-  // to show it, once. `fade`: how much of a planet is still its point (its point's light, and its veil, go out as the
-  // sphere comes in; a moon or a dwarf has no point yet)
+  // to show it, once. `fade`: how much of a body is still its point (a planet's point's light, and its veil, go out as
+  // the sphere comes in, and so do the five moons' points, daylight.js MOON_POINTS; the other moons and the dwarfs have
+  // no point)
   const globes = createGlobes(GLOBES, { lat, lon }), globeGeo = new THREE.PlaneGeometry(2, 2), planetFade = new Float32Array(NP).fill(1), moonFade = new Float32Array(NM).fill(1);
   const v3u = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
   const globeLook = () => ({ uGMap: { value: black }, uGMean: v3u(), uGMapIn: { value: 0 }, uGRhoMax: { value: 1 }, uGTexel: { value: 1 }, uGMid: v3u(1), uGA1: v3u(0, 1), uGA2: v3u(0, 0, 1), uGNum: v3u(1), uGDist: { value: 1e6 }, uGSquash: v3u(1, 1, 1), uGSun: v3u(0, 0, 1), uGMinnaert: { value: 0 } });

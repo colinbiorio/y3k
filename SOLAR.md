@@ -1105,13 +1105,14 @@ is within what Mars itself does).
 
 ## The solar system's base layer, its second slice: every other body as a globe (1 December 2026)
 
-The first slice was the machinery and three planets. This one is every other body of `bodies.js` but the Sun, the
-Earth and the Moon: the four other planets, the moons, Pluto and the far dwarfs, 28 more, 31 globes in all. **Behind the
-same switch** (`?sky=true`); without it nothing has changed and none of its files is fetched. With it, as played from the
-beach, no globe is drawn and no map is fetched: the largest moon as seen from the island is a hundredth of a pixel. The Moon keeps its own file (`moon.js`); the Earth's face from space belongs to the Earth layer that comes
-next in Colin's order, not here; the Sun's disc from elsewhere than the island, and Saturn's rings, are the third slice.
-The one new thing a player can see without narrowing the view is five new points: Jupiter's four large moons and Titan,
-shown by the eye's thresholds as the night's points are (beside a planet of magnitude -2, close against its glare).
+The first slice was the machinery and three planets. This one is every other body of `bodies.js` but the Sun, the Earth
+and the Moon: the four other planets, the moons, Pluto and the far dwarfs, 28 more, 31 globes in all. **Behind the same
+switch** (`?sky=true`); without it nothing has changed and none of its files is fetched. With it, as played from the
+beach, no globe is drawn and no map is fetched: the largest moon as seen from the island is a hundredth of a pixel. The
+Moon keeps its own file (`moon.js`); the Earth's face from space belongs to the Earth layer that comes next in Colin's
+order, not here; the Sun's disc from elsewhere than the island, and Saturn's rings, are the third slice. The one new
+thing a player can see without narrowing the view is five new points: Jupiter's four large moons and Titan, shown by
+the eye's thresholds as the night's points are (beside a planet of magnitude -2, close against its glare).
 
 | file | what changed |
 |---|---|
