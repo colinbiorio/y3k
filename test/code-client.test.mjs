@@ -1703,7 +1703,9 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(lines.length, 1, 'a refusal said twice');
       // (both full windows: the 5-hour one refused now, and Fable's own week, known from the reading before)
       const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      assert.match(lines[0].textContent, new RegExp(`^Your plan's limit is reached: the 5-hour limit is back at ${esc(resetText(soon))}; the Fable limit is back ${esc(resetText(later))}\\.? Nobody can reset it early, from here or anywhere\\. Usage credits carry work past it; they are off now`));
+      // "back at 4:30 PM" today, "back Wed 12:12 AM" past midnight (two hours from now, run after ten at night)
+      const at = (t) => (/^\d/.test(t) ? 'at ' : '') + esc(t);
+      assert.match(lines[0].textContent, new RegExp(`^Your plan's limit is reached: the 5-hour limit is back ${at(resetText(soon))}; the Fable limit is back ${esc(resetText(later))}\\.? Nobody can reset it early, from here or anywhere\\. Usage credits carry work past it; they are off now`));
       assert.equal(lines[0].querySelector('a.cv-usagelink').href, 'https://claude.ai/settings/usage');
       assert.ok(!/You've hit your usage limit/.test($('div.cv-list').textContent), 'Claude Code\'s raw words said again');
       assert.match($('div.cv-list').textContent, /Not sent: your plan's limit is reached \(see above\)\./);

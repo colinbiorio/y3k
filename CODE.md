@@ -351,6 +351,11 @@ when its element leaves the page, and every pour when the room closes.
   room's, under the toolbar's line and between the rails. It is the same size as before. Measured on 1 Dec 2026 it had
   sat at the window's centre, 44px above the middle of the room that can be seen, and a folded rail moved the room
   while the orb stayed. Now it follows (`--cv-bar-b`, `body.reframe`).
+- **The laptop arrives with the rail** (slice 6, the intro; Colin, 1 Dec 2026: "kode is loaded late -- after all the
+  other glyphs are rendered"): an account comes in through the intro (`src/intro.js`), the site's health is asked
+  beside the presence instead of after it, the laptop is shown or hidden with the room under the intro's black, and
+  the intro opens only once its glyph has drawn itself in the liquid with every other (`mercury-buttons.js
+  whenPoured`). A pairing link or `#code` still opens the room straight away, under the intro.
 - **The bars' glass**: the toolbar is the frame's frost exactly (`#nav-sheet`: its grain over `--frost-rail`, the
   gradient anchored to the screen, the bars' blur where the glass is all, no shadow). Every message stands on the
   same glass, its own tint over it, with the world glass's soft shadow round its words so they hold over a bright sky.
