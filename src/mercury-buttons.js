@@ -260,7 +260,7 @@ precision highp float;
 in vec2 vUv; out vec4 frag;
 
 uniform int   uShape;        // 0 plus · 1 bars · 2 broadcast · 3 bubble · 4 ring · 5 blobs · 6 texture SDF
-uniform sampler2D uSDF;      // raster→SDF shapes
+uniform highp sampler2D uSDF; // raster→SDF shapes (highp: a precise bake is half floats)
 uniform float uTime, uSeed, uFlow, uVisc;
 uniform int   uOctaves;      // fbm octaves (degrades before resolution)
 uniform vec4  uTrail[${TRAIL_N}];   // xy pos (shape space) · z age 0..1 · w valid
@@ -292,6 +292,7 @@ uniform float uReduced;      // 1 = beauty frame
 uniform vec2  uMouse;        // cursor in shape space (far offscreen when away)
 uniform float uHover;        // eased hover 0..1 (drives the blob morph)
 uniform float uSweep;        // hover-enter shine sweep progress 0..1 (1 = idle)
+uniform float uSweepK;       // 0: the hover glint, fading as it goes. > 0: a slow shine's strength, rising and setting
 uniform float uRangeX;       // shape-space half-width (EXTENT for square tiles)
 uniform vec4  uBulge;        // rail edge only: ellipse rx, ry, how far it sits
                              //   back behind the rect's right edge, and the
@@ -317,6 +318,7 @@ uniform float uSlab;         // 1 on a spin3D mark: shaded as the solid plaque e
 uniform float uSlabH;        // the plaque's half-thickness while it turns (0.10 unless a mark asks for more)
 uniform float uBevel;        // curvature boost: 1 = standard dome, >1 = beadier,
                              // bubblier metal (the medallion runs ~1.5)
+uniform float uRound;        // 0: the dome. > 0: a ROUND profile this deep (cfg.round, the intro's mark)
 uniform float uFloor;        // environment floor luminance. A body of metal wants a
                              // dark floor (0.10) — the tube look. A BORDER at
                              // hairline width cannot: its inner face "looks at the
@@ -830,6 +832,16 @@ void main(){
 
   float h = sqrt(clamp(-d/dome, 0.0, 1.0));
   float hp = (d > -dome) ? -1.0/(2.0*dome*max(h,0.06)) : 0.0;   // dh/dd
+  // A ROUND PROFILE (cfg.round; the intro's mark, drawn ~4x a glyph's size). The dome is a parabola 0.55 deep: on a
+  // stroke ~0.1 across it is still climbing at the stroke's middle, so the two sides meet in a crease along the
+  // medial axis, a pixel's dotted line on a glyph and a ridge down every letter at this size. A quarter circle of
+  // about the stroke's half-width is steep at the edge and level on top: a tube, then a polished face, no crease.
+  // Its slope is held under ~1/(0.3 uRound) at the very edge, where a vertical wall would mirror only the horizon.
+  if (uRound > 0.0) {
+    float t = clamp(-d/uRound, 0.0, 1.0);
+    h = sqrt(max(t*(2.0 - t), 0.0));
+    hp = (d > -uRound) ? -(1.0 - t)/(uRound*max(h, 0.3)) : 0.0;
+  }
   // CURVATURE IS THE GLASS'S ONLY SOURCE OF FORM, so it is coupled to the axis.
   //
   // Measured: with uBevel 1, n.z ranges only 0.966..0.996 across a whole glyph —
@@ -991,6 +1003,11 @@ void main(){
   vec3 L2 = normalize(vec3(0.55, -0.30, 0.78));
   float hN    = sqrt(clamp((-d + uPx) / dome, 0.0, 1.0));
   float hpN   = -1.0 / (2.0 * dome * max(hN, 0.06));
+  if (uRound > 0.0) {   // a round profile's own slope one pixel in (A ROUND PROFILE, above): the dome's here left its
+    float tN = clamp((-d + uPx) / uRound, 0.0, 1.0);   // speculars unlimited, a dotted bright line inside every edge
+    hN = sqrt(max(tN * (2.0 - tN), 0.0));
+    hpN = -(1.0 - tN) / (uRound * max(hN, 0.3));
+  }
 
   float swing = abs(length(gd * hpN * 0.026 * bevL) - length(gh));
   float sharp = 1.0 / (1.0 + ${SPEC_BL.toFixed(1)} * swing);
@@ -1018,7 +1035,8 @@ void main(){
   silver += shA * uBand * exp(-b1*b1) * h;
   if (uSweep < 0.999) {
     float b2 = (sAx - mix(-1.7, 1.7, uSweep)) * 3.0;
-    silver += 0.55 * exp(-b2*b2) * (1.0 - uSweep) * h;
+    float sweepEnv = uSweepK > 0.0 ? uSweepK * sin(3.14159 * uSweep) : (1.0 - uSweep);
+    silver += 0.55 * exp(-b2*b2) * sweepEnv * h;
   }
 
   // sparse micro-speckle (impurities) drifting slowly with the flow
@@ -1274,7 +1292,7 @@ function yieldTask() {
 
 // alpha (W*H, 0..255) → the R8 SDF bytes, in slices. Returns the CPU time it
 // actually spent (not the wall time it took), for the ?perf HUD.
-async function encodeSDF(alpha, W, H, rangeY) {
+async function encodeSDF(alpha, W, H, rangeY, precise = false) {
   const P = W + 2, n = P * (H + 2);
   const [ox, oy, ix, iy] = edtGrids(n);
   ox.fill(EDT_FAR); oy.fill(EDT_FAR); ix.fill(EDT_FAR); iy.fill(EDT_FAR);
@@ -1301,7 +1319,8 @@ async function encodeSDF(alpha, W, H, rangeY) {
   // independent of bake resolution / devicePixelRatio. Math.fround stands where
   // the old Float32Array stores stood.
   const pxPerUnit = H / (2 * rangeY);   // match the range the shader samples with
-  const px = new Uint8Array(W * H);
+  // A PRECISE BAKE (cfg.bakeH, the intro's mark) keeps the same 0..1 value unrounded, for a half-float texture
+  const px = precise ? new Float32Array(W * H) : new Uint8Array(W * H);
   const f = Math.fround;
   for (let y = 0, k = 0; y < H; y++) {
     let i = (y + 1) * P + 1;
@@ -1311,9 +1330,34 @@ async function encodeSDF(alpha, W, H, rangeY) {
       // subpixel: the binarized transform lands on the grid, so nudge the edge by
       // the pixel's own coverage — this is what stops thin marks reading blocky
       const cov = alpha[k] / 255 - 0.5;
-      px[k] = Math.max(0, Math.min(255, 127.5 + ((f(dIn - dOut) - cov) / pxPerUnit / SDF_RANGE) * 127.5));
+      const v = (f(dIn - dOut) - cov) / pxPerUnit / SDF_RANGE;
+      px[k] = precise ? Math.max(0, Math.min(1, 0.5 + v * 0.5)) : Math.max(0, Math.min(255, 127.5 + v * 127.5));
     }
     if (over()) await rest();
+  }
+  // ...and smoothed by a 5-tap binomial each way, SMOOTH_PASSES times (sigma ~2.4 texels): the transform of a
+  // binarized raster ripples along every edge it staircased (periods of one to a few texels, longest on the shallow
+  // diagonals), a ripple too small to see in a glyph's outline and a hatching across every stroke in the chrome of a
+  // mark this large. A straight ramp blurs to itself, so the edges stay where they are; only the corners round, by a
+  // few thousandths of the mark's height.
+  if (precise) {
+    const tmp = new Float32Array(W * H);
+    // along x (stride 1, n = W per line) or along y (stride W, n = H per line); the ends clamp
+    const pass = async (src, dst, stride, n, lines, step) => {
+      for (let l = 0; l < lines; l++) {
+        const o = l * step;
+        for (let j = 0; j < n; j++) {
+          const a = o + Math.max(0, j - 2) * stride, b = o + Math.max(0, j - 1) * stride, c = o + j * stride;
+          const d = o + Math.min(n - 1, j + 1) * stride, e = o + Math.min(n - 1, j + 2) * stride;
+          dst[c] = (src[a] + 4 * src[b] + 6 * src[c] + 4 * src[d] + src[e]) / 16;
+        }
+        if (over()) await rest();
+      }
+    };
+    for (let k = 0; k < SMOOTH_PASSES; k++) {
+      await pass(px, tmp, 1, W, H, W);
+      await pass(tmp, px, W, H, W, 1);
+    }
   }
   ms += performance.now() - t0;
   return { px, ms };
@@ -1436,6 +1480,10 @@ function bakeHeightFor(outH, full) {
   if (full && !COARSE) return BAKE_H;
   return Math.min(BAKE_H, Math.max(128, Math.round(outH * 1.4)));
 }
+// cfg.bakeH's ceiling: a 1024-square bake is 4 MB of floats kept (a precise bake, encodeSDF) and ~4x a full glyph
+// bake's work, once per device
+const BAKE_H_MAX = 1024;
+const SMOOTH_PASSES = 6;   // a precise bake's binomial passes each way (variance adds: sigma = sqrt(6) texels)
 function bakeKeyFor(src, ratio, bakeH, rangeY) {
   // the source svg may be showing as a placeholder (see mount) — its inline
   // placement style is not part of the art
@@ -1450,7 +1498,7 @@ function bakeKeyFor(src, ratio, bakeH, rangeY) {
   // rangeY belongs in the key: it sets how far the mark is inset in the
   // texture, so two mounts of the same art at different ranges are NOT the
   // same bake and must not share one.
-  return id + '||' + (src.thicken ?? '') + '|' + ratio.toFixed(3) + '|' + bakeH + '|' + rangeY.toFixed(3) + (src.spanX ? '|' + src.spanX.toFixed(4) : '');
+  return id + '||' + (src.thicken ?? '') + '|' + ratio.toFixed(3) + '|' + bakeH + '|' + rangeY.toFixed(3) + (src.spanX ? '|' + src.spanX.toFixed(4) : '') + (src.precise ? '|f' : '');
 }
 
 // Two mounts can ask for the SAME bake: the wordmark and the login logo are the
@@ -1486,9 +1534,15 @@ function uploadSDF(gl, { W, H, px }) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); // canvas rows are top-first
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);       // a row is W bytes, not a multiple of 4
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, H, 0, gl.RED, gl.UNSIGNED_BYTE, px);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  if (px instanceof Float32Array) {
+    // A PRECISE BAKE (cfg.bakeH, the intro's mark): half floats, still filtered (R16F filters in WebGL2 with no
+    // extension). Eight bits of distance stepped the normal of every pixel on a mark drawn that large.
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, W, H, 0, gl.RED, gl.FLOAT, px);
+  } else {
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);       // a row is W bytes, not a multiple of 4
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, H, 0, gl.RED, gl.UNSIGNED_BYTE, px);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  }
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -1504,13 +1558,14 @@ async function bakeBytes(source, H, ratio, rangeY, visible) {
   const W = Math.round(H * ratio);
   const alpha = await rasterize(source, W, H, rangeY);
   await yieldTask();   // the hash is its own task (~2ms for the wordmark's 560k texels)
-  const id = 'v' + BAKE_VERSION + '|' + W + 'x' + H + '|' + rangeY.toFixed(3) + '|' + hashMask(alpha);
+  // a precise bake (cfg.bakeH) is its own entry: the same art, kept as floats
+  const id = 'v' + BAKE_VERSION + '|' + W + 'x' + H + '|' + rangeY.toFixed(3) + (source.precise ? '|f' + SMOOTH_PASSES : '') + '|' + hashMask(alpha);
   const hit = await sdfStore.get(id);
-  if (hit && hit.px instanceof Uint8Array && hit.px.length === W * H) {
+  if (hit && hit.px instanceof (source.precise ? Float32Array : Uint8Array) && hit.px.length === W * H) {
     if (typeof window !== 'undefined') window.__mercBakeHits = (window.__mercBakeHits || 0) + 1;
     return { W, H, px: hit.px };
   }
-  const { px, ms } = await queueBake(() => encodeSDF(alpha, W, H, rangeY), visible);
+  const { px, ms } = await queueBake(() => encodeSDF(alpha, W, H, rangeY, !!source.precise), visible);
   // Boot cost, for the ?perf HUD: CPU time actually spent, summed over slices.
   if (typeof window !== 'undefined') {
     window.__mercBakePx = (window.__mercBakePx || 0) + W * H;
@@ -1779,9 +1834,9 @@ function setupGL(gl, tile) {
   const U = {};
   for (const name of ['uShape', 'uSDF', 'uTime', 'uSeed', 'uFlow', 'uVisc', 'uOctaves',
     'uTrail', 'uDrops', 'uClump', 'uCore', 'uWobble', 'uFocus', 'uReduced',
-    'uMouse', 'uHover', 'uSweep', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee',
+    'uMouse', 'uHover', 'uSweep', 'uSweepK', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee',
 
-    'uTrailN', 'uDropN', 'uHollow', 'uBand', 'uRim', 'uRadius', 'uStill', 'uFloor', 'uSpin', 'uSlab', 'uSlabH', 'uBevel',
+    'uTrailN', 'uDropN', 'uHollow', 'uBand', 'uRim', 'uRadius', 'uStill', 'uFloor', 'uSpin', 'uSlab', 'uSlabH', 'uBevel', 'uRound',
 
 
     'uMat', 'uTrans', 'uTide', 'uTideN', 'uLean', 'uTint', 'uRamp', 'uRampN']) {
@@ -1999,6 +2054,7 @@ function startLoop() {
     // off it, with no second guard to hold in sync.
     const grav = b.trans > 0;
     gl.uniform1f(r.U.uBevel, grav ? b.bevel * BEVEL_GAIN() : b.bevel);
+    gl.uniform1f(r.U.uRound, b.round);
     gl.uniform1f(r.U.uRadius, b.radius);
     gl.uniform1f(r.U.uStill, b.still);
     // The body's OWN flow clock (see THE FLOW CLOCK below), wrapped at ~70min:
@@ -2021,8 +2077,10 @@ function startLoop() {
     gl.uniform2f(r.U.uMouse, b.mouse.x, b.mouse.y);
     gl.uniform1f(r.U.uHover, b.hover);
     // eased sweep progress; 1 = finished/hidden
-    const sw = b.sweepStart ? Math.min(1, (now - b.sweepStart) / SWEEP_MS) : 1;
-    gl.uniform1f(r.U.uSweep, 1 - Math.pow(1 - sw, 3));
+    // (a slow shine, handle.shine({ ms }), travels at an even pace: the hover glint eases out)
+    const sw = b.sweepStart ? Math.min(1, (now - b.sweepStart) / (b.sweepMs || SWEEP_MS)) : 1;
+    gl.uniform1f(r.U.uSweep, b.sweepMs ? sw : 1 - Math.pow(1 - sw, 3));
+    gl.uniform1f(r.U.uSweepK, b.sweepMs ? b.sweepK : 0);
     // An idle body has no trail and no droplets, and the shader breaks out of
     // both loops on the COUNT before it reads a single element — so the 168
     // floats go up only when there is something in them.
@@ -2172,7 +2230,7 @@ function startLoop() {
           || now - b.resizeT < 400
           // the hover-enter glint runs its whole course: a border that froze
           // mid-sweep kept a stripe of light across it until the next touch
-          || (b.sweepStart > 0 && now - b.sweepStart < SWEEP_MS);
+          || (b.sweepStart > 0 && now - b.sweepStart < (b.sweepMs || SWEEP_MS));
         // THE FLOW CLOCK. Each body's uTime is its own, and it runs whenever the
         // liquid flows — always, by default; only while TOUCHED when the tier
         // holds the liquid still. So a still glyph wakes under the cursor from
@@ -2266,6 +2324,7 @@ function startLoop() {
     r.fc = (r.fc || 0) + 1;
     const t0 = performance.now();
     pass(now, dt, flowMs, false);
+    if (POURED.length) settlePoured();   // someone is waiting on every glyph (whenPoured, below)
     // 60fps floor: degrade noise octaves before resolution. A tier that PINS
     // the octaves (smooth: 1) outranks this governor, which then stands aside:
     // it measures CPU submission time and cannot see the GPU anyway.
@@ -2324,6 +2383,31 @@ function startLoop() {
 // the very frame they first paint.
 
 export function renderNow() { if (R && R.renderNow) R.renderNow(); }
+
+// EVERY GLYPH POURED (the intro, src/intro.js; Colin, 1 Dec 2026: "don't display the screen until unimat glyphs are
+// ready to be displayed"). Resolves once no body that would be on screen still owes its first drawing in the liquid:
+// a raster glyph owes it until its bake has landed (till then its own svg stands in: the plain glyph he saw at every
+// sign-in) and it has been drawn. Asked after each frame's blits, so it answers in the very frame the last one lands.
+// A body nobody can see owes nothing: display:none (kode's laptop before the site says it may show), a gate that keeps
+// it off (visibleWhen), a sheet scrolled away. With no liquid at all there is nothing to wait for.
+const POURED = [];
+function owes(b) {
+  if (b.painted || !b.el.isConnected) return false;
+  if (b.cfg.visibleWhen && !b.cfg.visibleWhen()) return false;
+  if (b.trackEl && (!b.trackEl.clientWidth || !b.trackEl.clientHeight)) return false;
+  // one layout read, and only for the few still owing (the loop's own skips, read the same way)
+  const rr = (b.out.isConnected ? b.out : b.el).getBoundingClientRect();
+  if (!rr.width || !rr.height) return false;
+  return !(rr.bottom < -80 || rr.top > innerHeight + 80 || rr.right < -80 || rr.left > innerWidth + 80);
+}
+function settlePoured() {
+  for (const b of R.buttons) if (owes(b)) return;
+  for (const res of POURED.splice(0)) res(true);
+}
+export function whenPoured() {
+  if (!R || !R.buttons.size || R.gl.isContextLost()) return Promise.resolve(true);
+  return new Promise((res) => POURED.push(res));
+}
 
 // ---------------------------------------------------------------------------
 // LIVE TUNING. The axis is a uniform, so moving it costs one repaint and no
@@ -2592,6 +2676,12 @@ export function mount(el, config = {}) {
                                 //   rendering unseen.
     fullBake: false,            // raster marks with hairlines (the cursive, the
                                 //   univispira): keep the full BAKE_H on desktop
+    round: 0,                   // > 0: a round profile this deep instead of the dome (uRound)
+    bakeH: 0,                   // a bake height of its own, past BAKE_H (up to BAKE_H_MAX):
+                                //   only for a mark drawn far larger than any glyph (the
+                                //   intro's, src/intro.js), whose canvas is ~1000px tall. A
+                                //   512 bake magnified 3.7x there faceted every stroke into
+                                //   rungs (each texel cell its own flat gradient)
 
     // THE UNIMAT AXIS, per mount. null = follow the global UNIMAT knob;
     // a number pins this one body (which is what __merc.only writes).
@@ -2699,7 +2789,7 @@ export function mount(el, config = {}) {
     rangeX, rangeY, bulge: cfg.bulge || [0, 0, 0, 0], vpW: out.width, vpH: out.height, frameT: 0.08, rect: null, resizeT: 0, stagger: mountSeq++,
     frameVec: cfg.shape === 'bubblewide' ? [aspect - 0.85, 0] : [0, 0],
 
-    hollow: 0, band: cfg.band, rim: cfg.rim, floor: cfg.envFloor, bevel: cfg.bevel, radius: 0, vis: true, still: cfg.still ? 1 : 0, slab: cfg.spin3D ? 1 : 0, slabH: cfg.slabDepth || 0.10,
+    hollow: 0, band: cfg.band, rim: cfg.rim, floor: cfg.envFloor, bevel: cfg.bevel, round: cfg.round > 0 ? cfg.round : 0, radius: 0, vis: true, still: cfg.still ? 1 : 0, slab: cfg.spin3D ? 1 : 0, slabH: cfg.slabDepth || 0.10,
 
     matOverride: cfg.material, trans: cfg.trans,
     tint: Array.isArray(cfg.tint) ? cfg.tint : [1, 1, 1],
@@ -2867,8 +2957,9 @@ export function mount(el, config = {}) {
         }
       }
       while (this.trail.length && now - this.trail[0].t > cfg.healMs) this.trail.shift();
-      // droplet physics runs whenever droplets exist (keeps interrupts sane)
-      if (this.drops.length) {
+      // droplet physics runs whenever droplets exist (keeps interrupts sane);
+      // a FORM's one drop is moved by the form itself, on its clock (below)
+      if (this.drops.length && this.state !== 'form') {
         const since = (now - this.dropT) / 1000;
         const reforming = this.state !== 'pop';
         const k = reforming ? 8 + 30 * Math.min(1, since) : 0;
@@ -2897,6 +2988,24 @@ export function mount(el, config = {}) {
       } else if (this.state === 'reform') {
         this.core = Math.min(1, this.core + dt * 2.6);
         if (now - this.stateT > REFORM_MS && !this.drops.length) { this.state = 'settle'; this.stateT = now; }
+      } else if (this.state === 'form') {
+        // THE FORM (handle.form): a drop gathers out of the air above the mark and falls, and the moment it lands the
+        // letters begin to condense out of the metal around it while the drop gives itself to them. On the clock, not
+        // the frame: a busy frame loses a picture, never the shape's time. The letters show between core ~0.84 (the
+        // first beads, at the thickest joins) and 1 (the finest ends), so the ramp starts just under that.
+        const s = Math.min(1, (now - this.stateT) / this.formMs);
+        const d = this.drops[0];
+        if (d) {
+          const u = Math.min(1, s / 0.28);
+          d.y = this.formY * (1 - u * u);                       // falling, faster as it goes
+          const grow = Math.min(1, s / 0.12);                   // gathering as it starts to fall
+          const g = Math.min(1, Math.max(0, (s - 0.3) / 0.5));  // landed: it pours itself into the letters
+          d.r = this.formR * grow * (2 - grow) * (1 - g * g * (3 - 2 * g));
+          if (s > 0.3 && d.r < 0.01) this.drops = [];
+        }
+        const v = Math.max(0, (s - 0.25) / 0.75);
+        this.core = 0.8 + 0.2 * (1 - (1 - v) * (1 - v));
+        if (s >= 1) { this.drops = []; this.core = 1; this.state = 'settle'; this.stateT = now; }
       } else if (this.state === 'settle') {
         const s = Math.min(1, (now - this.stateT) / 420);
         this.wobble = (1 - s) * 0.8;
@@ -2949,15 +3058,17 @@ export function mount(el, config = {}) {
     // in a spinRoom canvas the margin is not the same on both axes: the mark
     // spans aspect/rangeX of the bake's width, not its height's share
     if (room) src.spanX = aspect / rangeX;
+    if (cfg.bakeH > 0) src.precise = true;   // a mark drawn that large is baked as floats too (uploadSDF)
     b.bakeRatio = rangeX / rangeY;   // unchanged by `fit`: both scale together
-    b.bakeH = bakeHeightFor(out.height, cfg.fullBake);
+    b.bakeH = cfg.bakeH > 0 ? Math.min(BAKE_H_MAX, Math.round(cfg.bakeH)) : bakeHeightFor(out.height, cfg.fullBake);
     // the bake queue serves a glyph that is on screen first
     const visible = () => el.isConnected && el.offsetWidth > 0;
     const e = bakeEntry(src, b.bakeH, b.bakeRatio, b.rangeY, visible);
     b.bakeKey = e.key;   // kept: a context restore re-uploads this entry's bytes
-    e.ready
-      .then(() => { b.tex = texFor(e); })
-      .catch((err) => { console.warn('[mercury] SDF bake failed', err); b.shapeId = SHAPES.plus; });
+    // kept too: handle.baked() answers with it (true once the art can be drawn, false if its bake failed)
+    b.baked = e.ready
+      .then(() => { b.tex = texFor(e); return true; })
+      .catch((err) => { console.warn('[mercury] SDF bake failed', err); b.shapeId = SHAPES.plus; return false; });
     // THE STAND-IN. body.merc-sdf hides every .mercury glyph's own svg at once,
     // but a cold bake takes a moment, and until it lands the button was simply
     // blank. So the glyph's own svg stands in (see showPlaceholder) — only for
@@ -2999,7 +3110,7 @@ export function mount(el, config = {}) {
       // slashed across geometry the pointer never touched
       if (lastPt && !lastPt.break) b.trail.push({ break: true, t: performance.now() });
     } else {
-      if (!b.hoverTarget) b.sweepStart = performance.now(); // hover-enter: fire the glint sweep
+      if (!b.hoverTarget) { b.sweepMs = 0; b.sweepStart = performance.now(); } // hover-enter: fire the glint sweep
       b.hoverTarget = 1;
       const pt = toLocal(e);
       b.mouse = pt; // the hover morph gathers around this point
@@ -3069,7 +3180,7 @@ export function mount(el, config = {}) {
       && e.clientY >= rect.top && e.clientY <= rect.bottom;
     if (inside && b.isRing && (b.shapeId === SHAPES.frame || b.shapeId === SHAPES.line)) inside = nearBand(e, rect);
     if (!inside) { b.hoverTarget = 0; return; }
-    if (!b.hoverTarget) b.sweepStart = performance.now(); // the glint crosses once
+    if (!b.hoverTarget) { b.sweepMs = 0; b.sweepStart = performance.now(); } // the glint crosses once
     b.hoverTarget = 0.6;
     const m = toLocal(e); // the soft swell gathers here
     if (m.x !== b.mouse.x || m.y !== b.mouse.y) b.mouseMoved = true;
@@ -3184,6 +3295,34 @@ export function mount(el, config = {}) {
         b.drawn = false;              // a still mark must repaint for its own entrance
       };
       if (delay > 0) setTimeout(start, delay); else start();
+      return this;
+    },
+    // FORM IT, SLOWLY (the intro's mark, src/intro.js): pour's sister, for a mark seen alone on black. pour's drop
+    // merges home and is gone a beat before the eroded letters reach the surface, which on a stage of its own reads
+    // as the drop vanishing and the mark popping in. Here the drop falls in from above the mark and stays until the
+    // letters have condensed out of the metal around it, all on the clock (step's 'form'), then the same settle.
+    form({ ms = 900 } = {}) {
+      b.formMs = Math.max(200, ms);
+      b.formY = 1.3; b.formR = 0.19;   // above the letters' top (they span |y| < 1), inside the canvas (EXTENT)
+      b.core = 0.8;
+      b.octx.clearRect(0, 0, b.out.width, b.out.height);   // nothing it drew before is seen again
+      b.drops = [{ x: 0, y: b.formY, vx: 0, vy: 0, r: b.formR }];
+      b.dropT = performance.now();
+      b.state = 'form'; b.stateT = b.dropT;
+      b.drawn = false;
+      return this;
+    },
+    // READY TO BE SEEN (the intro waits on its own mark with this before it pours it): true once the art's bake has
+    // landed and can be drawn, false if the bake failed; at once for a shape that is drawn, not baked.
+    baked() { return b.baked || Promise.resolve(true); },
+    // THE SHINE, ONCE: the hover-enter glint (uSweep) crossing the metal, asked for without a pointer; with `ms`, one
+    // slow highlight travelling across at an even pace, rising and setting, `k` times as bright as the glint at its
+    // height (the intro's, while its mark holds).
+    shine({ ms = 0, k = 1.4 } = {}) {
+      b.sweepMs = ms > 0 ? ms : 0;
+      b.sweepK = Math.max(0, Number(k) || 0);
+      b.sweepStart = performance.now();
+      b.drawn = false;                  // a still mark must repaint for it
       return this;
     },
     destroy() {

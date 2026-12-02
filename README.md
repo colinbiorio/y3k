@@ -263,7 +263,26 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (night; latest) — **kode: a glow where the dots were, follow up, the frame's joins curved, the orb at
+- **2026-12-01** (late night; latest) — **The intro: a signed-in arrival comes in through the y3k mark, formed in chrome
+  inside a ring of the whole spectrum, and nothing of the room shows until every glyph in it is poured** (`src/intro.js`,
+  `src/y3k-mark.png`, `index.html`, `styles.css`, `src/main.js`, `src/boot-gfx.js`, `src/mercury-buttons.js`;
+  `test/intro.test.mjs` (16), `scripts/intro-smoke.mjs` (27)). Colin, 1 Dec: "can we create a really smooth unimat y3k
+  into logo for signed in users? getting a lil bored of seeing the glitch screen -- time for something satisfying ...
+  just remember we're silver, and if we go colors, we go the whole spectrum. and when you log in, i notice there's a
+  moment where the glyphs load in but without their unimat, and kode is loaded late ... don't display the screen until
+  unimat glyphs are ready to be displayed". **What it replaced**: the orb's greeting flare (a white burst over the
+  room), the rails' own svgs standing in while their bakes landed, and kode's laptop arriving a second after the rest.
+  **The intro**: from black (on a browser someone has signed in on, the black and the ring are in the first paint) the
+  room is made underneath first; then a drop of chrome gathers, falls and pours itself into the y3k mark as its letters
+  condense, a ring of the whole hue circle glows round it, one slow highlight crosses it as it holds, and the mark goes
+  into the orb's heart as the ring opens like a portal and the black thins away. **The gate**: it opens when the mark
+  has been held, the room has settled (the presence, its home, and kode's answer: the site's health is asked beside the
+  presence now), every glyph on screen has drawn itself in the liquid (`whenPoured`) and the fonts are in; a ceiling of
+  6.5 s of visible time opens it whatever is owed. Less motion (the OS, Settings, Smooth) keeps the gate and drops the
+  movement; a guest keeps the flare. **The liquid**, for a mark ~4x a glyph's size: a precise bake (half floats at about
+  its canvas's own size, smoothed: the 8-bit 512 bake banded and faceted every stroke), a round profile (no crease down
+  the letters), the metal end of the unimat axis, `form()` and a slow `shine()`. [`CODE.md`](CODE.md) "kode in unimat".
+- **2026-12-01** (night) — **kode: a glow where the dots were, follow up, the frame's joins curved, the orb at
   the room's centre** (`styles.css`, `src/code/code-view.js`, `state.js`, `render/items.js`, `render/unimat.js`,
   `src/mercury-buttons.js`, `src/body.js`; `test/code-client.test.mjs` (155), `chrome`). Colin, 1 Dec: "a follow up
   button instead of only interrupt would be nice, the edges of the intersection are 90 deg instead of curving, flowing

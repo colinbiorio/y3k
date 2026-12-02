@@ -60,4 +60,10 @@
     // Nothing here may stop the page: without it, gfx.js sets the same three
     // attributes a moment later, under the curtain.
   }
+  // A BROWSER SOMEONE HAS SIGNED IN ON (main.js markBeen), said before the first
+  // paint too: the intro's ring of light is in that paint (styles.css, THE INTRO),
+  // so a returning account meets it at once instead of black while the page's
+  // modules load. Wrong only for someone who has since signed out, who sees the
+  // ring fade with the curtain onto the card.
+  try { if (get('y3k.been') === '1') root.setAttribute('data-been', '1'); } catch (e) { /* the intro starts on black */ }
 })();

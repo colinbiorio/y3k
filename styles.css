@@ -678,6 +678,87 @@ body:not(.surfacing):not(.entered) .login-card > *:not(.login-logo-wrap) { anima
   body:not(.surfacing):not(.entered) .login-card > *:not(.login-logo-wrap) { animation-play-state: running; }
 }
 
+/* --- THE INTRO, FOR A SIGNED-IN ARRIVAL (src/intro.js) ----------------------
+   Above the curtain and everything else, black, until every glyph under it is
+   poured (Colin, 1 Dec 2026: "don't display the screen until unimat glyphs are
+   ready to be displayed"). Laid out from the first paint but hidden, so the
+   mark's bake is served as a glyph on screen. The mark is the liquid's own
+   canvas; its picture is only the source, shown itself where there is no liquid
+   or when the bake did not land in time (.intro-plain). The colour is light, not
+   paint: "we're silver, and if we go colors, we go the whole spectrum", so a
+   ring of the whole hue circle glows behind the metal, turning slowly, softened
+   by its mask rather than a live blur. Opacity and transform only: the
+   compositor carries every move while the page is still busy being made.
+   IN THE FIRST PAINT on a browser someone has signed in on (html[data-been],
+   src/boot-gfx.js): the black and the ring are there before a script has run,
+   so there is no dead black while the modules load; for a guest after all, they
+   fade with the curtain onto the card. */
+#intro {
+  position: fixed; inset: 0; z-index: 9999;
+  display: grid; place-items: center;
+  visibility: hidden; pointer-events: none; opacity: 0;
+  transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+  --intro-h: clamp(170px, 40vmin, 440px); --intro-dx: 0px; --intro-dy: 0px;
+}
+#intro[hidden] { display: none; }
+#intro > * { grid-area: 1 / 1; }
+body.intro #intro, :root[data-been] body.entering #intro { visibility: visible; opacity: 1; transition: none; }
+body.intro #intro { pointer-events: auto; }
+.intro-black { position: absolute; inset: 0; background: #000; }
+/* over the card it replaces, the black rises; from the curtain it is simply there */
+body.intro-in .intro-black { animation: intro-black 320ms ease both; }
+@keyframes intro-black { from { opacity: 0; } }
+.intro-mark { position: relative; width: calc(var(--intro-h) * 0.5254); height: var(--intro-h); opacity: 0; }
+.intro-mark > img { display: block; width: 100%; height: 100%; }
+body.merc-sdf .intro-mark > img { visibility: hidden; }
+body.intro-plain .intro-mark > img { visibility: visible; }
+/* the liquid forms itself out of a drop; the picture, where it stands in, fades */
+body.intro-lit .intro-mark { opacity: 1; }
+body.intro-plain .intro-mark { transition: opacity 0.6s ease; }
+/* THE RING: the halo carries the hand-over's move, its <i> the bloom, the <i>'s two layers the light. The bloom is an
+   animation, not a transition, so it plays from the first paint too; the same animation carries on unbroken when the
+   door says who this is and the intro takes over (body.intro). The ring's bright line is 47% of the window's short
+   side across (never closer to the letters than at 1.23x the mark): it sits at 70.2% of the halo's radius (the mask
+   below), hence the division. Set here, not by the script, so the first paint's ring is already its size. */
+.intro-halo { position: relative; width: calc(max(47vmin, var(--intro-h) * 1.23) / 0.702); aspect-ratio: 1; }
+.intro-halo > i { position: absolute; inset: 0; opacity: 0; }
+.intro-halo > i::before, .intro-halo > i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+:root[data-been] #intro .intro-halo > i, body.intro .intro-halo > i { animation: intro-bloom 1.8s cubic-bezier(0.2, 0.6, 0.2, 1) 0.12s both; }
+/* over a card, after the black has risen */
+body.intro-in .intro-halo > i { animation-delay: 0.4s; }
+@keyframes intro-bloom { from { opacity: 0; transform: scale(0.72); } to { opacity: 0.72; transform: scale(1); } }
+/* the whole hue circle, red round to red: a fine bright line of it with a soft breath of light either side */
+.intro-halo > i::before {
+  background: conic-gradient(from 200deg, hsl(0 95% 64%), hsl(38 98% 62%), hsl(62 98% 60%), hsl(130 90% 60%),
+    hsl(178 95% 58%), hsl(212 96% 66%), hsl(262 95% 72%), hsl(306 92% 68%), hsl(360 95% 64%));
+  -webkit-mask: radial-gradient(closest-side, transparent 56%, rgba(0, 0, 0, 0.16) 64%, rgba(0, 0, 0, 0.75) 69.4%, #000 70.2%,
+    rgba(0, 0, 0, 0.75) 71%, rgba(0, 0, 0, 0.16) 76.5%, transparent 88%);
+          mask: radial-gradient(closest-side, transparent 56%, rgba(0, 0, 0, 0.16) 64%, rgba(0, 0, 0, 0.75) 69.4%, #000 70.2%,
+    rgba(0, 0, 0, 0.75) 71%, rgba(0, 0, 0, 0.16) 76.5%, transparent 88%);
+  animation: intro-turn 18s linear infinite;
+}
+/* and a little silver light behind the metal, so the mark stands in a space, not on a sheet */
+.intro-halo > i::after { background: radial-gradient(closest-side, rgba(214, 222, 236, 0.10), rgba(214, 222, 236, 0.03) 42%, transparent 64%); }
+@keyframes intro-turn { to { transform: rotate(1turn); } }
+/* THE HAND-OVER: the mark into the orb's heart (--intro-dx/dy: where body.orbPx says the orb is), the ring opening
+   out from there, and the black thinning away under both */
+body.intro-out #intro { pointer-events: none; }
+body.intro-out .intro-black { opacity: 0; transition: opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1) 0.14s; }
+body.intro-out .intro-mark {
+  opacity: 0; transform: translate(var(--intro-dx), var(--intro-dy)) scale(0.14);
+  transition: transform 0.75s cubic-bezier(0.55, 0, 0.25, 1), opacity 0.75s cubic-bezier(0.8, 0, 0.9, 0.5);
+}
+body.intro-out .intro-halo {
+  opacity: 0; transform: translate(var(--intro-dx), var(--intro-dy)) scale(1.65);
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.48s cubic-bezier(0.2, 0.4, 0.4, 1);
+}
+/* less motion: the same gate, no movement; the ring is simply there, the mark and the black fade where they stand */
+:root[data-motion="less"] #intro .intro-halo > i { animation: none; opacity: 0.72; }
+:root[data-motion="less"] .intro-mark { transition: opacity 0.4s ease; }
+:root[data-motion="less"] body.intro-out .intro-mark,
+:root[data-motion="less"] body.intro-out .intro-halo { transform: none; transition: opacity 0.4s ease; }
+:root[data-motion="less"] body.intro-out .intro-black { transition: opacity 0.4s ease; }
+
 .login-logo { height: 116px; width: auto; max-width: 100%; opacity: 0.95; margin: 0 0 -10px; }
 /* What this place is, under the wordmark: quiet, centred, a short measure. */
 .login-what {
@@ -4528,6 +4609,7 @@ body.viewing .world-tools { display: none; }
    (The Code block honours this attribute on its own.) */
 :root[data-motion="less"] .login-aura,
 :root[data-motion="less"] .login-enter,
+:root[data-motion="less"] .intro-halo > i::before,
 :root[data-motion="less"] .disc-dot,
 :root[data-motion="less"] #broadcast.live .bc-live,
 :root[data-motion="less"] #chat-camera.active::after,

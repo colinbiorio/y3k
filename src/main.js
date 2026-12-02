@@ -34,6 +34,7 @@ import { createWindows } from './windows.js';
 import { initMercury } from './mercury.js';
 import { initMercuryGL } from './mercury-gl.js';
 import { mountAppMercury, pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
+import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
 import { scrubTags, beatSplitter, parseKommand } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
@@ -347,32 +348,49 @@ enterApp.now = function enterAppNow() {
   // in): every guest's page knocked on those routes every fifteen seconds for
   // as long as they stayed, a 401 each time (a guest scout, 5 Nov 2026).
   if (account) remoteEye.start();
-  // The orb flares to greet you, then eases back to calm as the card clears.
-  body.setMood('excited');
-  body.setAudioLevel(1);
-  body.setSpeaking(true);
-  // The flare eases off, then the platform opens: the LOBBY of presences, not
+  // AN ACCOUNT COMES IN THROUGH THE INTRO (src/intro.js; Colin, 1 Dec 2026: "getting a lil bored of seeing the glitch
+  // screen"): black, the y3k mark poured, and the room made underneath until every glyph in it is poured, kode's
+  // laptop with them. Already playing when the door came straight from black (THE ENTRANCE, below). A guest's orb
+  // still flares to greet them, then eases back to calm as the card clears.
+  const veil = account ? intro.play() : null;
+  if (veil) window.__intro = veil.report;   // what the gate waited on, for the probes and the smokes
+  else { body.setMood('excited'); body.setAudioLevel(1); body.setSpeaking(true); }
+  // kode's answer is asked for now, beside the presence, not after it: the laptop is decided with the room
+  const health = fetch('/api/health').then((r) => r.json());
+  health.catch(() => {});   // revealCode reads the refusal; nothing else waits on it
+  // The flare eases off (a guest's), then the platform opens: the LOBBY of presences, not
   // a single room. A presence's opening moment fires when its host steps in.
-  setTimeout(async () => {
+  const made = (async () => {
+    // under the intro nothing of the room changes until its black is whole (over a card it rises first)
+    if (veil) await veil.black;
+    else await new Promise((r) => setTimeout(r, 1000));
     body.setSpeaking(false); body.setAudioLevel(0); body.setMood('calm');
     await loadMyPresence(); // your one presence — the home orb becomes it
     showHome();
-    revealCode();
+    const coded = revealCode(health);
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
     showThinking();         // and what is thinking, under the house's name
     if (!account) greetGuest(); // a guest lands next to something alive, if anything is
     // …and an account whose presence has nothing to think with is offered
-    // one, once its own sign-in has had a moment to answer (checkOwnBrain)
-    else setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500);
-  }, 1000);
+    // one, once its own sign-in has had a moment to answer (checkOwnBrain),
+    // counted from when the room is seen
+    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
+    await coded;
+  })();
+  veil?.until(made);
   loginEl.classList.add('gone');           // card zooms through + blurs away; the light blooms
-  document.body.classList.remove('gated'); // app chrome fades in
-  // in-home lands NOW, not when showHome() runs at +1s — in that gap the room
-  // chrome (hud-top, "orion | calm") was un-gated and not yet in-home, so the
-  // OLD screen faded in for a second and then faded back out on every login.
-  document.body.classList.add('in-home');
-  setTimeout(() => { loginEl.style.display = 'none'; }, 1300);
+  const inside = () => {
+    document.body.classList.remove('gated'); // app chrome fades in
+    // in-home lands NOW, not when showHome() runs at +1s — in that gap the room
+    // chrome (hud-top, "orion | calm") was un-gated and not yet in-home, so the
+    // OLD screen faded in for a second and then faded back out on every login.
+    document.body.classList.add('in-home');
+  };
+  // under the intro, behind its black (the rails un-gated under a black still rising showed through it, plain);
+  // and the card goes then too: nothing of it is seen, and its marks owe no pour
+  if (veil) veil.black.then(() => { inside(); loginEl.style.display = 'none'; });
+  else { inside(); setTimeout(() => { loginEl.style.display = 'none'; }, 1300); }
 };
 
 function showLoginError(msg) { if (loginErr) { loginErr.textContent = msg || ''; loginErr.hidden = !msg; } }
@@ -470,6 +488,18 @@ $('login-travel')?.addEventListener('click', () => openTravel()); // the three p
   }
 })();
 
+// THE INTRO, FOR A SIGNED-IN ARRIVAL (src/intro.js): the black, the y3k mark poured, the gate that opens when the room
+// under it is whole. Its mark is the liquid's (none without WebGL2: then its picture), its gate the liquid's own word
+// that every glyph on screen is poured (mercury-buttons.js whenPoured), and it hands over into the orb where the orb is.
+const intro = createIntro({
+  el: $('intro'),
+  pour: sdfMercury ? (el, cfg) => liquid.pour(el, cfg) : null,
+  poured: () => (sdfMercury && merc.whenPoured ? merc.whenPoured() : Promise.resolve(true)),
+  orb: () => body.orbPx?.(),
+});
+// A browser someone has signed in on is most likely someone again: its mark bakes while the door asks who this is.
+if (hasBeen()) intro.prepare();
+
 
 // THE ENTRANCE.
 //
@@ -511,8 +541,12 @@ $('login-travel')?.addEventListener('click', () => openTravel()); // the three p
 
   if (who) {
     // REMEMBERED. The card is never shown at all — not shown and dismissed,
-    // which is what the flash was. Straight from black into the room.
+    // which is what the flash was. Straight from black into the intro, whose
+    // black is the curtain's (an account still owing the terms meets their card
+    // first, and the intro after it, over the card).
     account = who;
+    if (!needsTerms()) intro.play({ fromBlack: true });
+    else intro.dismiss();
     document.body.classList.add('entered');
     done();
     enterApp();
@@ -527,6 +561,7 @@ $('login-travel')?.addEventListener('click', () => openTravel()); // the three p
   // NOT REMEMBERED. The wordmark pours itself into being out of a droplet, and
   // the rest of the card surfaces behind it a beat later — late enough that the
   // mark is legible first, early enough that it reads as one movement.
+  intro.dismiss();   // the ring a returning browser's first paint showed fades with the curtain
   done();   // curtain lifts on black + the poured wordmark, nothing else yet
   const wrap = document.querySelector('.login-logo-wrap');
   if (wrap && wrap.__merc && wrap.__merc.pour
@@ -1564,11 +1599,13 @@ $('nav-settings').addEventListener('click', () => settings.open());
 // on the rail — and not on a touch-only device outside the desktop app (there
 // is no engine to pair on a phone). Code is private: it cannot open while you
 // are live, and you cannot go live from inside it (onBroadcastClick).
-async function revealCode() {
+// `asked`: the site's health, already asked for (enterApp.now asks beside the presence, so the laptop is decided
+// with the room, under the intro, and never arrives after the rest of the rail).
+async function revealCode(asked = fetch('/api/health').then((r) => r.json())) {
   const btn = $('nav-code');
   if (!btn) return;
   let rollout = 'off';
-  try { rollout = (await fetch('/api/health').then((r) => r.json())).code || 'off'; } catch { /* stays hidden */ }
+  try { rollout = (await asked)?.code || 'off'; } catch { /* stays hidden */ }
   const allowed = rollout === 'all' || (rollout === 'founder' && !!account?.founder);
   btn.hidden = !allowed || (matchMedia('(pointer: coarse)').matches && !hasDesktopBridge());
   fitRailBulge();
