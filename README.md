@@ -263,7 +263,25 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (late night; latest) — **The intro: a signed-in arrival comes in through the y3k mark, formed in chrome
+- **2026-12-01** (midnight; latest) — **The solar system's base layer, its second slice: every other body as a globe,
+  behind the switch** (`src/game/solar/globes.js`, `globemaps.js`, `bodies.js`, `maps/` (21 new); `src/game/sky.js`;
+  `scripts/solar/base.py`, `base-overrides.json`, `bodies.mjs`, `globe-maps.py`, `saturn-bands.py` and `pluto-nh.py`,
+  new; `test/globes.test.mjs`, 19 checks; `test/solar.test.mjs`). The four other planets, the moons, Pluto and the far
+  dwarfs: 31 globes in all, each at its true place, size, shape and spin, lit by the Sun with its own law, from the
+  moment a narrower view or a nearer eye grows it past a pixel and a half. 24 wear a map (6.31 MB, each fetched only at
+  five pixels): Saturn's bands read from Cassini's own natural-colour portraits; Cassini's maps of Mimas, Enceladus,
+  Tethys and Dione; Rhea's USGS mosaic; Pluto and Charon from New Horizons; Triton from the USGS/LPI Voyager 2 mosaic
+  (NASA 3D Resources' Triton put Voyager's view at the wrong latitudes and was dropped); NASA 3D Resources' stopgaps,
+  said, for the rest. Seven have none and ask for none, wearing their measured albedo and colour: Venus, Titan (its
+  colour measured now, from Karkoschka's spectrum), Uranus, Neptune, Eris, Haumea, Makemake. Saturn's globe is held to
+  its own magnitude without its rings (Mallama and Hilton's Eq. 11 and 12), the moons and dwarfs to their albedo,
+  falling with phase as the Moon's light falls; Haumea is the ellipsoid of Ortiz et al. (Nature, 2017), turned as its
+  occultation showed. The moons are placed by the clockwork's own sky() only while one could be more than a point: as
+  played from the beach none is, and no map is fetched; Jupiter's four moons and Titan are points beside their planets,
+  as a small telescope shows them, by their albedo. Without the switch nothing has changed.
+  [`SOLAR.md`](SOLAR.md) "its second slice" has each map's credit and what is not true of it, what was measured and
+  what is rough (Saturn's point keeps its rings until the third slice draws them).
+- **2026-12-01** (late night) — **The intro: a signed-in arrival comes in through the y3k mark, formed in chrome
   inside a ring of the whole spectrum, and nothing of the room shows until every glyph in it is poured** (`src/intro.js`,
   `src/y3k-mark.png`, `index.html`, `styles.css`, `src/main.js`, `src/boot-gfx.js`, `src/mercury-buttons.js`;
   `test/intro.test.mjs` (16), `scripts/intro-smoke.mjs` (27)). Colin, 1 Dec: "can we create a really smooth unimat y3k

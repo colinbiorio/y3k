@@ -10,8 +10,9 @@
 // `sky`, `direct` and `level` (and `toward()`) are the Sun's alone, as they were for the first part: what the day's
 // tests measure. What the picture is lit by is in `fill` (the whole sky on level ground), `key` (the brightest light
 // that comes straight) and `ground` (everything on level ground), and `towardAll()` is the whole sky along a look.
-import { sky as skyOf, horizonMatrix } from './ephemeris.js';
-import { BODIES } from './bodies.js';
+import { sky as skyOf, horizonMatrix, position } from './ephemeris.js';
+import { BODIES, AU } from './bodies.js';
+import { globeMagnitude } from './globes.js';
 import { sunIlluminance, sunThrough, skyIrradiance, skyRay, luminance, meter, keyFor, skyHold, EYE } from './air.js';
 import { createNight, magLux, bvColour, planetColour, MOON_BV } from './night.js';
 
@@ -22,6 +23,10 @@ const GROUND = 0.18;                          // how much of the light the land 
 const READS = new Array(15).fill(0), WEIGHTS = new Array(15).fill(1);
 const rung = (km) => (km < 0.05 ? 0.002 : km < 0.2 ? 0.1 : km < 0.6 ? 0.35 : km < 1.5 ? 1 : km < 4 ? 2.5 : km < 10 ? 6 : km < 30 ? 18 : 50);
 export const PLANETS = Object.freeze(['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
+// the moons a small telescope shows as points beside their planets (Jupiter's four, Titan): placed with the planets, twice
+// a second, each with its light by its albedo (globes.js globeMagnitude: the planets' magnitude law has none for them).
+// They are never the key light and light nothing: they are points to see, and their spheres' places as they come in
+export const MOON_POINTS = Object.freeze(['io', 'europa', 'ganymede', 'callisto', 'titan']);
 // how often the slower parts are worked out again, in seconds of the world's clock: the planets, the night's glow (its
 // Milky Way and zodiacal light turn a quarter of a degree a minute), and the stars' own light on the ground
 const EVERY = Object.freeze({ planets: 0.5, glow: 5, stars: 60 });
@@ -29,7 +34,7 @@ const EVERY = Object.freeze({ planets: 0.5, glow: 5, stars: 60 });
 export const MATTERS = 1e-3;
 
 export function createDaylight({ lat, lon, stars = null }) {
-  const seen = {}, opts = { ids: ['sun', 'moon'], height: 0 }, seenP = {}, optsP = { ids: PLANETS, height: 0 };
+  const seen = {}, opts = { ids: ['sun', 'moon'], height: 0 }, seenP = {}, optsP = { ids: [...PLANETS, ...MOON_POINTS], height: 0 };
   const kept = new Map(), ray = [0, 0, 0, 1, 1, 1], d = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], night = createNight({ lat, lon, stars });
   const moonCol = bvColour(MOON_BV, [0, 0, 0]);
   const light = () => ({ id: '', alt: 0, az: 0, lifted: 0, radius: 0, dir: [0, 1, 0], trueDir: [0, 1, 0], lux: 0, colour: [1, 1, 1], magnitude: NaN, distance: 0, lightTime: 0, direct: [0, 0, 0] });
@@ -47,6 +52,7 @@ export function createDaylight({ lat, lon, stars = null }) {
     // zenith's (degrees), and its sky's light on level ground
     moon: { ...light(), id: 'moon', phase: 0, phaseAngle: 0, limb: 0, zenith: 0, sky: [0, 0, 0] },
     planets: PLANETS.map((id) => ({ ...light(), id, colour: planetColour(id, [0, 0, 0]), j2000: [1, 0, 0] })),      // and where each is on the J2000 equator, as seen
+    moons: MOON_POINTS.map((id) => ({ ...light(), id, colour: planetColour(id, [0, 0, 0]), j2000: [1, 0, 0] })),       // the same for the moons seen as points
     night: night.state,                        // the night's own glow (night.js): on level ground, its mean, the Sun's ecliptic longitude
     fill: [0, 0, 0],                           // the whole sky's light on level ground: the Sun's sky, the Moon's, the night's own glow and the stars
     key: null,                                 // the light that comes straight and gives the most: the Sun, the Moon, or a planet (one of the records above)
@@ -75,7 +81,7 @@ export function createDaylight({ lat, lon, stars = null }) {
     sunThrough(km, r.up, Math.max(rec.radius, 1e-4), rec.direct);
     for (let c = 0; c < 3; c += 1) { rec.colour[c] = colour[c]; rec.direct[c] *= lux * colour[c]; }
   }
-  const WHITE = [1, 1, 1], HZ = new Array(9);
+  const WHITE = [1, 1, 1], HZ = new Array(9), HP = [0, 0, 0];
   let planetsAt = NaN, glowAt = NaN, starsAt = NaN;
   return {
     light: L,
@@ -109,6 +115,12 @@ export function createDaylight({ lat, lon, stars = null }) {
         for (const rec of L.planets) {
           const q = P[rec.id]; place(rec, q, km, Number.isFinite(q.magnitude) ? magLux(q.magnitude) : 0, rec.colour);
           // its seen direction before the air lifted it, back onto the J2000 equator (the horizon matrix's rows are east, north, up there)
+          const e = rec.trueDir[0], n = -rec.trueDir[2], u = rec.trueDir[1];
+          for (let c = 0; c < 3; c += 1) rec.j2000[c] = HZ[c] * e + HZ[3 + c] * n + HZ[6 + c] * u;
+        }
+        for (const rec of L.moons) {
+          const q = P[rec.id], h = position(rec.id, ms - 1000 * q.lightTime, HP), r = Math.hypot(h[0], h[1], h[2]);
+          place(rec, q, km, magLux(globeMagnitude(rec.id, r / AU, q.distance / AU, q.phaseAngle)), rec.colour);
           const e = rec.trueDir[0], n = -rec.trueDir[2], u = rec.trueDir[1];
           for (let c = 0; c < 3; c += 1) rec.j2000[c] = HZ[c] * e + HZ[3 + c] * n + HZ[6 + c] * u;
         }

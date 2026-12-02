@@ -27,18 +27,26 @@
 // is the clockwork's magnitude at every phase (A. Mallama and J. L. Hilton, Astronomy and Computing 25, 10, 2018): it
 // carries the surface's own scattering, an airless body's opposition surge and roughness, a cloud deck's forward throw.
 // Jupiter's k is CHOSEN (T-II): 1, Lambert's. Its measured exponents, by latitude and colour (I. Mendikoa et al., A&A
-// 607, A72, 2017, tables B1 to B8, which use the law in this form), have not been read, and are owed.
+// 607, A72, 2017, tables B1 to B8, which use the law in this form), have not been read, and are owed. Every other cloud
+// deck (Venus, Saturn, Uranus, Neptune, Titan's haze) is given the same k, CHOSEN the same way (globemaps.js says so).
+//
+// SINCE THE SECOND SLICE every body of bodies.js but the Sun, the Earth and the Moon is here: the moons, Pluto and the
+// far dwarfs too. Those the magnitude law of the planets does not cover are held to their albedo (globeMagnitude, below),
+// and those daylight.js does not place (it places the seven planets) are placed here by the clockwork's own sky(), only
+// while they could be more than a point. A body without a map (Venus' cloud tops, Uranus, Titan's haze, the three far
+// dwarfs no one has seen as more than a point) wears its measured albedo and colour, and asks for no file.
 import { GLOBE_MAPS, GLOBE_PHI_STEP } from './globemaps.js';
-import { orientation, magnitudeOf, refraction, OBLIQUITY, AU, BODIES } from './ephemeris.js';
+import { orientation, knowsRotation, magnitudeOf, refraction, sky as skyOf, horizonMatrix, OBLIQUITY, AU, BODIES } from './ephemeris.js';
 import { magLux } from './night.js';
-import { luminance, shown, sunIlluminance, EYE } from './air.js';
+import { luminance, shown, sunIlluminance, sunThrough, EYE } from './air.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const smooth01 = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-// the bodies that have a face so far (the rest are still points: night.js)
+// the bodies drawn as globes (the Sun, the Earth and the Moon are drawn otherwise), and those of them that have a map
 export const GLOBES = Object.freeze(Object.keys(GLOBE_MAPS));
+export const MAPPED = Object.freeze(GLOBES.filter((id) => !!GLOBE_MAPS[id].file));
 export const MINNAERT = 'minnaert';
 
 // ------------------------------------------------------------------------------------------- the law
@@ -56,9 +64,37 @@ export function shade(id, mu0, mu) {
 // L for a place of albedo rho (one colour) under E lux at the phase angle alpha (degrees)
 export const globeLuminance = (id, E, rho, alpha, mu0, mu) => E * rho * phi(id, alpha) * shade(id, mu0, mu) / Math.PI;
 // the Sun's light at a body r km from it (lux, on a plane facing it), and the body's whole light at an eye d km from
-// it by the clockwork's magnitude (lux above any air): what the drawn disc's light is held to
+// it by the magnitude below (lux above any air): what the drawn disc's light is held to
 export const sunAt = (r) => sunIlluminance(r);
-export const lawLux = (id, r, d, alpha) => magLux(magnitudeOf(id, r / AU, d / AU, alpha));
+export const lawLux = (id, r, d, alpha) => magLux(globeMagnitude(id, r / AU, d / AU, alpha));
+
+// THE MAGNITUDE A GLOBE'S WHOLE DISC IS HELD TO (r its distance from the Sun and d from the eye, au; a the phase angle,
+// degrees):
+//   the planets   the clockwork's own: A. Mallama and J. L. Hilton, Astronomy and Computing 25, 10 (2018), as sky() has it
+//   Saturn        ITS GLOBE ALONE, its rings being the next slice: the same paper's Eq. 11 to 6 degrees of phase,
+//                   V = 5 log10(r d) - 8.95 - 3.7e-4 a + 6.16e-4 a^2,
+//                 and its Eq. 12 past it (to 150 degrees, from Pioneer's phase curve),
+//                   V = 5 log10(r d) - 8.94 + 2.446e-4 a + 2.672e-4 a^2 - 1.505e-6 a^3 + 4.767e-9 a^4.
+//                 sky()'s Saturn, which its point shows, is the paper's Eq. 10 within 6.5 degrees: the globe and its rings
+//   the rest      the moons, Pluto and the dwarfs, for which the paper has no equation (sky()'s NaN): THE BODY'S GEOMETRIC
+//                 ALBEDO p AT FULL PHASE (bodies.js; Iapetus, two-faced, the mean of its two), over the cross-section of
+//                 the sphere of its volume, falling with phase as the Moon's light falls (the clockwork's own lunar law):
+//                   V = -26.74 - 2.5 log10(p (R / au)^2) + 5 log10(r d) + m(a) - m(0),  R = (a b c)^(1/3), m the Moon's
+//                 SAID, NOT MEASURED: each moon's own phase curve and opposition surge are its own (the icy moons' surge is
+//                 far steeper than the Moon's), and a light curve that turns with the face (Pluto's, Iapetus') comes from
+//                 the map alone
+export const fullAlbedo = (id) => { const b = BODIES[id]; return b.albedoTrailing ? (b.albedo + b.albedoTrailing) / 2 : b.albedo; };
+export const volumeRadius = (id) => { const r = BODIES[id].radii; return Math.cbrt(r[0] * r[1] * r[2]); };
+export function globeMagnitude(id, r, d, a) {
+  if (id === 'saturn') {
+    const base = 5 * Math.log10(r * d);
+    return a <= 6 ? base - 8.95 + a * (-3.7e-4 + a * 6.16e-4) : base - 8.94 + a * (2.446e-4 + a * (2.672e-4 + a * (-1.505e-6 + a * 4.767e-9)));
+  }
+  const v = magnitudeOf(id, r, d, a);
+  if (Number.isFinite(v)) return v;
+  const R = volumeRadius(id) / AU;
+  return -26.74 - 2.5 * Math.log10(fullAlbedo(id) * R * R) + 5 * Math.log10(r * d) + magnitudeOf('moon', 1, 1, a) - magnitudeOf('moon', 1, 1, 0);
+}
 
 // ------------------------------------------------------------------------------------------- a point, a disc, a sphere
 // HOW A BODY IS DRAWN BY HOW LARGE IT IS SEEN (its equatorial diameter, in pixels):
@@ -143,9 +179,9 @@ export const linearShare = (X) => smooth01(LOOK.linear[0], LOOK.linear[1], X);
 export const faceScale = (id, X, curve = EYE.curve) => { const b = GLOBE_MAPS[id].bright * X; return b > 1e-9 ? shown(b, curve) / b : 1; };
 
 // ------------------------------------------------------------------------------------------- over the island, at an instant
-// createGlobes(): at(when, L, hz, pixel) with daylight.js's light record L (its planets' places, twice a second; the
-// Sun's), the horizon's matrix of this instant (ephemeris.js horizonMatrix) and a pixel's width (radians) fills, for each
-// body of GLOBES:
+// createGlobes(ids, { lat, lon }): at(when, L, hz, pixel) with daylight.js's light record L (its planets' places, twice a
+// second; the Sun's), the horizon's matrix of this instant (ephemeris.js horizonMatrix) and a pixel's width (radians)
+// fills, for each body of GLOBES:
 //   pixels, share   how large it is seen (its equatorial diameter in pixels) and how much of it is the sphere (0: a point)
 // and, for those whose share is over 0 (nothing more is worked out for a point):
 //   seen, dir       toward where it is seen (the air's lift in it) and where it is (world frame: x east, y up, z south),
@@ -154,28 +190,69 @@ export const faceScale = (id, X, curve = EYE.curve) => { const b = GLOBE_MAPS[id
 //   view            globeView's numbers, in the body's axes as it was turned when the light now arriving left it
 //   sun             toward the Sun from the body, in its own axes; sunLux its light there; alpha the phase angle seen
 //   phi, sunK       PHI there, and sunLux PHI / pi: the law's whole factor in front of rho f
-//   litMean         the lit part's mean luminance above the air (cd/m2): the clockwork's light over its solid angle
+//   lux             its globe's whole light at the eye above the air (lux): the clockwork's for a planet, Saturn's globe
+//                   alone, a moon's by its albedo (globeMagnitude)
+//   litMean         the lit part's mean luminance above the air (cd/m2): that light over its solid angle
 //   through         what the air lets through of it along its line
 //   subLon, subLat  the place under the eye (degrees), from this frame: a check on the clockwork's own
-export function createGlobes(ids = GLOBES) {
-  const CE = Math.cos(OBLIQUITY), SE = Math.sin(OBLIQUITY), Q = [0, 0, 0, 1], S = [0, 0, 0], tb = [0, 0, 0], rb = [0, 0, 0], ub = [0, 0, 0];
-  const list = ids.map((id) => ({ id, at: -1, pixels: 0, share: 0, up: false, seen: [0, 1, 0], dir: [0, 1, 0], e1: [1, 0, 0], e2: [0, 1, 0], frame: new Float64Array(9), view: globeView(id, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1e9), sun: [0, 0, 1],
-    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0 }));
+// A body daylight.js does not place (a moon, Pluto, a far dwarf) is placed by the clockwork's own sky() for (lat, lon),
+// twice a second as the planets are, and only while it could be more than a point: its size is judged first from its
+// planet's distance (a moon is never more than a few thousandths of it nearer or farther), or from its own last place
+// (Pluto, Charon and the far dwarfs, placed again each minute while they are points: they move a few kilometres in
+// a hundred million). A body with no rotation adopted (Eris, Haumea, Makemake: no map, one albedo) is turned by the
+// J2000 ecliptic's own axes; nothing of it shows which way it is turned.
+const PLACE = Object.freeze({ every: 0.5, far: 60, margin: 0.8 });
+export function createGlobes(ids = GLOBES, where = null) {
+  const CE = Math.cos(OBLIQUITY), SE = Math.sin(OBLIQUITY), Q = [0, 0, 0, 1], S = [0, 0, 0], tb = [0, 0, 0], rb = [0, 0, 0], ub = [0, 0, 0], T3 = [0, 0, 0];
+  const list = ids.map((id) => ({ id, at: -1, parent: -1, pixels: 0, share: 0, up: false, seen: [0, 1, 0], dir: [0, 1, 0], e1: [1, 0, 0], e2: [0, 1, 0], frame: new Float64Array(9), view: globeView(id, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1e9), sun: [0, 0, 1],
+    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0, own: null }));
   const toBody = (m, w, out) => { for (let k = 0; k < 3; k += 1) out[k] = m[3 * k] * w[0] + m[3 * k + 1] * w[1] + m[3 * k + 2] * w[2]; return out; };
+  // the bodies placed here: sky()'s records (the same objects each call), and what is kept of each (shaped as daylight's)
+  const recs = {}, opts = { ids: [], height: 0 }, HZ = new Array(9), want = [];
+  const placed = (g) => g.own || (g.own = { id: g.id, when: NaN, distance: 0, lightTime: 0, j2000: [1, 0, 0], up: 0, radius: 0 });
+  function place(ms, L) {
+    if (!where || !want.length) return;
+    opts.ids = want; opts.height = 1000 * L.height;
+    skyOf(where.lat, where.lon, ms, recs, opts); horizonMatrix(where.lat, where.lon, ms, HZ);
+    for (const g of list) {
+      const r = g.own && recs[g.id]; if (!r || !want.includes(g.id)) continue;
+      const o = g.own; o.when = ms; o.distance = r.distance; o.lightTime = r.lightTime; o.up = r.up; o.radius = r.diameter / 2;
+      // its seen direction before the air lifted it, back onto the J2000 equator (as daylight.js does for the planets)
+      const t = (r.alt - r.lifted) * D2R, z = r.az * D2R, ct = Math.cos(t), e = ct * Math.sin(z), n = ct * Math.cos(z), u = Math.sin(t);
+      for (let c = 0; c < 3; c += 1) o.j2000[c] = HZ[c] * e + HZ[3 + c] * n + HZ[6 + c] * u;
+    }
+  }
   function at(when, L, hz, pixel) {
     const ms = +when;
+    // who must be placed now: a body not among daylight's planets that could be more than a point and was last placed
+    // more than half a second ago (or, while it is a point, a minute ago, if nothing else says how far it is)
+    want.length = 0;
     for (const g of list) {
-      if (g.at < 0) for (let i = 0; i < L.planets.length; i += 1) if (L.planets[i].id === g.id) g.at = i;      // its place in daylight's list
-      const p = L.planets[g.at]; if (!p) { g.share = 0; g.pixels = 0; continue; }
-      g.distance = p.distance; g.lux = p.lux;
+      if (g.at === -1) {
+        g.at = L.planets.findIndex((p) => p.id === g.id);
+        if (g.at < 0) { g.at = -2; g.parent = L.planets.findIndex((p) => p.id === BODIES[g.id].parent); placed(g); }
+      }
+      if (g.at >= 0) continue;
+      const o = g.own, far = g.parent >= 0 ? L.planets[g.parent].distance : o.distance, age = Math.abs(ms - o.when) / 1000;
+      const guess = far > 0 ? 2 * BODIES[g.id].radii[0] / far / pixel : Infinity;
+      g.pixels = Number.isFinite(guess) ? guess : 0;
+      if (!(age < PLACE.every) && guess > PLACE.margin * GROW.disc[0]) want.push(g.id);
+      else if (!(age < PLACE.far) && g.parent < 0) want.push(g.id);
+    }
+    place(ms, L);
+    for (const g of list) {
+      const p = g.at >= 0 ? L.planets[g.at] : g.own;
+      if (!p || !(p.distance > 0)) { g.share = 0; if (g.at >= 0) g.pixels = 0; continue; }      // (a body not placed keeps the size it was judged at)
+      g.distance = p.distance;
       g.pixels = 2 * Math.asin(Math.min(1, BODIES[g.id].radii[0] / p.distance)) / pixel; g.share = sphereShare(g.pixels);
+      if (g.at < 0 && Math.abs(ms - p.when) > 1000 * PLACE.every * 1.5) g.share = 0;      // not placed lately: it is a point (and is not drawn)
       if (!(g.share > 0)) continue;
       // where it is, and where it is seen: its apparent place on the J2000 equator through this frame's horizon, lifted
       const j = p.j2000, E = hz[0] * j[0] + hz[1] * j[1] + hz[2] * j[2], N = hz[3] * j[0] + hz[4] * j[1] + hz[5] * j[2], U = hz[6] * j[0] + hz[7] * j[1] + hz[8] * j[2];
       const h = Math.hypot(E, N) || 1, alt = Math.asin(clamp(U, -1, 1)) * R2D, seen = (alt + refraction(alt) * L.refraction) * D2R, cs = Math.cos(seen);
       g.dir[0] = E; g.dir[1] = U; g.dir[2] = -N; g.seen[0] = cs * E / h; g.seen[1] = Math.sin(seen); g.seen[2] = -cs * N / h;
       // the body's axes: the IAU's rotation when the light left (ecliptic of J2000), onto the J2000 equator, onto the horizon
-      orientation(g.id, ms - 1000 * (p.lightTime || 0), Q);
+      if (knowsRotation(g.id)) orientation(g.id, ms - 1000 * (p.lightTime || 0), Q); else { Q[0] = Q[1] = Q[2] = 0; Q[3] = 1; }
       const [x, y, z, w] = Q, R = [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
       for (let k = 0; k < 3; k += 1) {
         const ex = R[k], ey = R[3 + k], ez = R[6 + k], qx = ex, qy = CE * ey - SE * ez, qz = SE * ey + CE * ez;
@@ -196,8 +273,13 @@ export function createGlobes(ids = GLOBES) {
       g.alpha = Math.acos(clamp(-(g.sun[0] * tb[0] + g.sun[1] * tb[1] + g.sun[2] * tb[2]), -1, 1)) * R2D;
       g.phi = phi(g.id, g.alpha); g.sunK = g.sunLux * g.phi / Math.PI;
       g.subLat = Math.asin(clamp(-tb[2], -1, 1)) * R2D; g.subLon = ((Math.atan2(-tb[1], -tb[0]) * R2D) + 360) % 360;
+      // its globe's light: a planet's as its point has it (the clockwork's), but Saturn's globe alone, and a body placed
+      // here by its albedo; what the air lets through along its line
+      g.lux = g.at >= 0 && g.id !== 'saturn' ? p.lux : lawLux(g.id, r, p.distance, g.alpha);
+      if (g.at >= 0) g.through = p.lux > 0 ? luminance(p.direct) / p.lux : 0;
+      else g.through = luminance(sunThrough(L.height, Math.sin(seen), Math.max(p.radius, 1e-4), T3));
       const rad = g.view.limb, lit = Math.max((1 + Math.cos(g.alpha * D2R)) / 2, 1e-3);
-      g.litMean = p.lux / (Math.PI * rad * rad * lit); g.through = p.lux > 0 ? luminance(p.direct) / p.lux : 0;
+      g.litMean = g.lux / (Math.PI * rad * rad * lit);
     }
     return list;
   }

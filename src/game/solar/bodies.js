@@ -6,24 +6,26 @@
 // radii     km, the three semi-axes (toward the planet or along the equator, across, and the pole): NAIF's
 //           pck00011.tpc, which carries the IAU Working Group on Cartographic Coordinates and Rotational Elements'
 //           2015 report (B. A. Archinal et al., Celestial Mechanics and Dynamical Astronomy 130, 22, 2018). The
-//           giants' are at the 1 bar level. Eris, Haumea, Makemake: JPL's mean radius, as a sphere; Haumea is in
-//           truth a long ellipsoid, and that shape is owed.
+//           giants' are at the 1 bar level. Eris, Makemake: JPL's mean radius, as a sphere. Haumea: the triaxial
+//           ellipsoid of J. L. Ortiz et al. (Nature 550, 219, 2017), from a stellar occultation and its light curve.
 // pole      the IAU model of the same report, from the same kernel, in degrees: the north pole's right ascension
 //           ra = ra[0] + ra[1] T + ra[2] T^2 and declination (ICRF), the prime meridian's angle
 //           w = w[0] + w[1] d + w[2] d^2, with T Julian centuries and d days of TDB from J2000; then for each
 //           six numbers of terms (angle at J2000, its rate per century, its square term; coefficients for ra,
 //           dec, w): ra += c sin(angle), dec += c cos(angle), w += c sin(angle). The Earth's is the IAU's
 //           approximation, kept for the record: ephemeris.js turns the Earth by precession, nutation and sidereal
-//           time. null where the IAU has adopted none.
+//           time. Haumea's is Ortiz et al.'s ring pole, its spin period and the turn its occultation showed (its
+//           longest axis toward the Earth): not the IAU's, which has adopted none. null where none is known.
 // rotation  sidereal days for one turn, 360 / w[1]; negative when the body turns backwards about its IAU north
 //           pole. For the giants this is the rotation of the magnetic field (System III).
 // albedo    geometric, visual; bond where it is known. NASA's planetary and satellite fact sheets (D. R. Williams,
-//           NSSDCA, Goddard); the three outer dwarfs from JPL's table. Iapetus has two faces: albedo is the
+//           NSSDCA, Goddard); Eris and Makemake from JPL's table, Haumea Ortiz et al.'s. Iapetus has two faces: albedo is the
 //           leading one, albedoTrailing the other.
 // color     0xRRGGBB, the planet's own colour under sunlight taken as white: the geometric albedos of A. Mallama,
 //           B. Krobusek and H. Pavlov (Icarus 282, 19, 2017, table 7) at 623, 551 and about 460 nm as red, green
 //           and blue, the largest set to one, in sRGB's encoding. Only the eight planets have been measured this
-//           way: null for the rest, owed. Brightness is the albedo's job, not the colour's.
+//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands):
+//           null for the rest, owed. Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are owed.
 // rings     NASA's ring fact sheets: inner and outer radius in km from the planet's centre (the same number twice
@@ -305,7 +307,7 @@ export const BODIES = {
     rotation: 15.9454475764886,
     pole: { ra: [39.4827, 0, 0], dec: [83.4279, 0, 0], w: [186.5855, 22.5769768, 0], terms: [] },
     albedo: 0.22,
-    color: null,
+    color: 0xffefc3,
   },
   iapetus: {
     name: 'Iapetus',
@@ -486,10 +488,10 @@ export const BODIES = {
     kind: 'dwarf',
     parent: 'sun',
     gm: 267.372458,
-    radii: [715, 715, 715],
-    rotation: 0.1631,
-    pole: null,
-    albedo: 0.72,
+    radii: [1161, 852, 513],
+    rotation: 0.163139208333333,
+    pole: { ra: [285.1, 0, 0], dec: [-10.6, 0, 0], w: [267.15, 2206.70434580283, 0], terms: [] },
+    albedo: 0.51,
     color: null,
   },
   makemake: {

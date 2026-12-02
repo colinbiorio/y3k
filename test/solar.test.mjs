@@ -396,7 +396,7 @@ ok('the table of bodies: each has its pull, its size, its parent; what is not me
     const b = BODIES[id]; assert.ok(b.gm > 0 && b.radii.length === 3 && b.radii.every((r) => r > 0), id);
     assert.ok(id === 'sun' ? b.parent === null : ORDER.includes(b.parent), id + ' has a parent that is here');
     if (b.kind === 'moon') assert.ok(ORDER.indexOf(b.parent) < ORDER.indexOf(id), 'a moon comes after its planet');
-    assert.ok(b.kind === 'planet' ? typeof b.color === 'number' : b.color === null, id + ': a colour only where three albedos were measured');
+    assert.ok(b.kind === 'planet' || id === 'titan' ? typeof b.color === 'number' : b.color === null, id + ': a colour only where three albedos were measured (the planets, and Titan from its spectrum)');
     if (id !== 'sun') assert.ok(b.albedo > 0 && b.albedo <= 1, id + ' albedo');
   }
   near(BODIES.earth.rotation, 0.99726963, 1e-7, 'the Earth turns once in a sidereal day'); assert.ok(BODIES.venus.rotation < 0 && BODIES.uranus.rotation < 0 && BODIES.triton.rotation < 0, 'three turn backwards');

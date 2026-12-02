@@ -41,7 +41,7 @@ import { AIR, LUT, AIR_GLSL, SUN, GLARE, EYE, CURVES, luminance, transmittance, 
 import { createDaylight, GROUND, MATTERS } from './solar/daylight.js';
 import { NIGHT_GLSL, NIGHT_EYE_GLSL, SCAT_N, glowScatter, zodiacalGrid, ZL_GRID, starField, yearsOf, aberration, starPlace } from './solar/night.js';
 import { MOON_GLSL, MOON_MAPS, MARCH, LOOK as MOON_LOOK, EARTH_COLOUR, createMoonFace, marchGrowth, adaptedLight, linearShare, faceScale } from './solar/moon.js';
-import { GLOBE_GLSL, GLOBE_MAPS, GROW, MAP_IN, MINNAERT, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux } from './solar/globes.js';
+import { GLOBE_GLSL, GLOBE_MAPS, GLOBES, GROW, MAP_IN, MINNAERT, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux } from './solar/globes.js';
 import { horizonMatrix, position, BODIES } from './solar/ephemeris.js';
 import { STARS, STAR_FIELDS } from './solar/stars.js';
 import { when } from './solar/clock.js';
@@ -576,9 +576,9 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   const fog = new THREE.Fog(0x000000, 1e9, 2e9);
 
   // ---- the stars and the planets: one set of points, the planets last (put where the clockwork sees them, twice a second)
-  const NS = STARS.length / STAR_FIELDS, NP = day.light.planets.length;
+  const NS = STARS.length / STAR_FIELDS, NP = day.light.planets.length, NM = day.light.moons.length;      // the stars, the planets, the moons seen as points
   let field = starField(STARS, yearsOf(when()), STAR_FIELDS);
-  const starGeo = new THREE.BufferGeometry(), pos = new Float32Array(3 * (NS + NP)), lux = new Float32Array(NS + NP), col = new Float32Array(3 * (NS + NP)), kind = new Float32Array(NS + NP);
+  const starGeo = new THREE.BufferGeometry(), pos = new Float32Array(3 * (NS + NP + NM)), lux = new Float32Array(NS + NP + NM), col = new Float32Array(3 * (NS + NP + NM)), kind = new Float32Array(NS + NP + NM);
   pos.set(field.dir); lux.set(field.lux); col.set(field.col); kind.fill(1, NS);
   starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); starGeo.setAttribute('aLux', new THREE.BufferAttribute(lux, 1)); starGeo.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); starGeo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
   const STAR_U = { ...common, ...NIGHT, ...LOOK, ...BRIGHT_U, ...EYE_U, ...TRUE_U, uJ2W: { value: new THREE.Matrix3() }, uAb: { value: new THREE.Vector3() }, uTime: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) }, uDip: { value: 0 },
@@ -589,10 +589,12 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   // the brightest stars, whose veils the sky draws with the planets': those under V 1.5
   const brightStars = []; for (let i = 0; i < NS; i += 1) if (STARS[i * STAR_FIELDS + 5] < 1.5) brightStars.push(i);
 
-  // ---- the planets as globes (solar/globes.js): for each body that has a face, a square of sky that is drawn only while
-  // the body is seen more than a pixel or two across. Its map is asked for when it is large enough to show one, once.
-  // `fade`: how much of the body is still its point (its point's light, and its veil, go out as the sphere comes in)
-  const globes = createGlobes(), globeGeo = new THREE.PlaneGeometry(2, 2), planetFade = new Float32Array(NP).fill(1);
+  // ---- the planets, their moons and the dwarfs as globes (solar/globes.js): for each, a square of sky that is drawn only
+  // while the body is seen more than a pixel or two across. Its map, if it has one, is asked for when it is large enough
+  // to show it, once. `fade`: how much of a body is still its point (a planet's point's light, and its veil, go out as
+  // the sphere comes in, and so do the five moons' points, daylight.js MOON_POINTS; the other moons and the dwarfs have
+  // no point)
+  const globes = createGlobes(GLOBES, { lat, lon }), globeGeo = new THREE.PlaneGeometry(2, 2), planetFade = new Float32Array(NP).fill(1), moonFade = new Float32Array(NM).fill(1);
   const v3u = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
   const globeLook = () => ({ uGMap: { value: black }, uGMean: v3u(), uGMapIn: { value: 0 }, uGRhoMax: { value: 1 }, uGTexel: { value: 1 }, uGMid: v3u(1), uGA1: v3u(0, 1), uGA2: v3u(0, 0, 1), uGNum: v3u(1), uGDist: { value: 1e6 }, uGSquash: v3u(1, 1, 1), uGSun: v3u(0, 0, 1), uGMinnaert: { value: 0 } });
   const lookInto = (u, id, V, sun) => {
@@ -606,12 +608,12 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     const material = new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLOBE_VERT, fragmentShader: GLOBE_FRAG, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, toneMapped: false });
     ADOPTED.add(material);
     const mesh = new THREE.Mesh(globeGeo, material); mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.visible = false;
-    return { id: g.id, g, u, material, mesh, i: day.light.planets.findIndex((p) => p.id === g.id), map: 'none', tex: null, mapIn: 0, fade: 1, X: 0, gain: 1, show: 1, lin: 0 };
+    return { id: g.id, g, u, material, mesh, i: day.light.planets.findIndex((p) => p.id === g.id), mi: day.light.moons.findIndex((m) => m.id === g.id), map: 'none', tex: null, mapIn: 0, fade: 1, X: 0, gain: 1, show: 1, lin: 0 };
   });
   // a body's map, asked for once (src/game/solar/maps/): read as sRGB so that the GPU filters it in light, with its
   // smaller levels (a disc of a few pixels is its mean, and the detail comes as it grows)
   function askMap(G) {
-    if (G.map !== 'none') return;
+    if (G.map !== 'none' || !GLOBE_MAPS[G.id].file) return;      // (a body with no map wears its albedo and colour)
     G.map = 'fetching';
     moonLoader.load(new URL('./solar/' + GLOBE_MAPS[G.id].file, import.meta.url).href, (bitmap) => {
       if (G.map === 'gone') { bitmap.close?.(); return; }
@@ -707,7 +709,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       // drawn while it is more than a point, over the sea's edge and in the picture (a telescope on Jupiter asks for no map of Mars)
       const on = g.share > 0 && g.seen[1] > dip && g.seen[0] * fw.x + g.seen[1] * fw.y + g.seen[2] * fw.z > Math.cos(Math.min(Math.PI, wide + g.view.limb));
       if (Math.abs(fade - G.fade) > 1e-4) { G.fade = fade; faded = true; }
-      if (G.i >= 0) planetFade[G.i] = G.fade;
+      if (G.i >= 0) planetFade[G.i] = G.fade; else if (G.mi >= 0) moonFade[G.mi] = G.fade;
       G.mesh.visible = on && api.debug.globes;
       if (G.map === 'drawn' && G.mapIn < 1) G.mapIn = Math.min(1, G.mapIn + (dt || 1) / MAP_IN);
       if (!on) continue;
@@ -716,14 +718,16 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       u.uGPad.value = 1 + 4 / g.pixels;                             // two pixels past the limb, in the limb's own units
       u.uGCut.value.set(L.moon.alt > -2 ? 2 * Math.sin(L.moon.radius * D2R / 2) : -1, g.distance > L.sunDistance ? 2 * Math.sin(L.radius * D2R / 2) : -1);
       lookInto(u, g.id, g.view, g.sun);
-      u.uGMapIn.value = G.mapIn; u.uGTexel.value = 2 * Math.PI * BODIES[g.id].radii[0] / GLOBE_MAPS[g.id].w / (pixel * g.distance);
+      u.uGMapIn.value = G.mapIn; u.uGTexel.value = GLOBE_MAPS[g.id].file ? 2 * Math.PI * BODIES[g.id].radii[0] / GLOBE_MAPS[g.id].w / (pixel * g.distance) : 1;
+      // the farther drawn first, so a moon in front of its planet is seen on it and one behind is hidden by it
+      G.mesh.renderOrder = -8 - Math.min(0.9, g.distance / 2e10);
       // its lit face's mean brightness through the air, over the adapted level's own scene value k, as the eye sees it
       const xs = exposure * g.through * g.litMean, X = globeAdapted(xs, k);
       G.X = X; G.gain = xs > 0 ? X / xs : 1; G.show = globeScale(g.id, X, api.curve); G.lin = globeLinear(X);
       u.uGSunK.value = g.sunK * exposure; u.uGGain.value = G.gain; u.uGShow.value = G.show; u.uGLin.value = G.lin; u.uGShare.value = g.share;
     }
     // each body's point gives way to its sphere by the same share
-    if (faded) { for (const G of GLOBE) if (G.i >= 0) lux[NS + G.i] = L.planets[G.i].lux * G.fade; starGeo.attributes.aLux.needsUpdate = true; }
+    if (faded) { for (const G of GLOBE) if (G.i >= 0) lux[NS + G.i] = L.planets[G.i].lux * G.fade; else if (G.mi >= 0) lux[NS + NP + G.mi] = L.moons[G.mi].lux * G.fade; starGeo.attributes.aLux.needsUpdate = true; }
   }
 
   function update({ camera, t, key, fill, sea = null, scene, indoor = 1 }) {
@@ -804,6 +808,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     // points' veils: the planets and the brightest stars that are up, the key's own left out
     if (planetsAt !== day.planetsAt) {
       L.planets.forEach((p, i) => { pos.set(p.j2000, 3 * (NS + i)); lux[NS + i] = p.lux; col.set(p.colour, 3 * (NS + i)); });
+      L.moons.forEach((m, i) => { pos.set(m.j2000, 3 * (NS + NP + i)); lux[NS + NP + i] = m.lux * moonFade[i]; col.set(m.colour, 3 * (NS + NP + i)); });
       starGeo.attributes.position.needsUpdate = starGeo.attributes.aLux.needsUpdate = starGeo.attributes.aCol.needsUpdate = true;
       planetsAt = day.planetsAt;
       // (each where it is seen, the air's lift and the eye's motion in it, as its point is drawn: a point's own veil is
@@ -931,13 +936,13 @@ void main() {
       if (!(r > 0)) r = Math.hypot(...position(id, when()));
     } else {
       // as the island sees it now: the same numbers its square of sky is drawn from (worked out here whatever its size)
-      probeGlobes = probeGlobes || createGlobes(); horizonMatrix(lat, lon, day.light.when, HZ);
+      probeGlobes = probeGlobes || createGlobes(GLOBES, { lat, lon }); horizonMatrix(lat, lon, day.light.when, HZ);
       const g = probeGlobes.at(day.light.when, day.light, HZ, 1e-12).find((x) => x.id === id);
       V = g.view; sun = g.sun; a = g.alpha; d = g.distance; r = Math.sqrt(day.light.lux / g.sunLux) * day.light.sunDistance; sub = [g.subLat, g.subLon];
     }
     const u = globeProbe.u, half = 1 / fill, pixel = 2 * half * V.tan / h, E = sunAt(r), sunK = E * globePhi(id, a) / Math.PI;
     lookInto(u, id, V, sun); u.uGMap.value = G.tex || black; u.uGMapIn.value = map && G.tex ? 1 : 0;
-    u.uGTexel.value = 2 * Math.PI * BODIES[id].radii[0] / GLOBE_MAPS[id].w / (pixel * V.km); u.uHalf.value.set(half * w / h, half);
+    u.uGTexel.value = GLOBE_MAPS[id].file ? 2 * Math.PI * BODIES[id].radii[0] / GLOBE_MAPS[id].w / (pixel * V.km) : 1; u.uHalf.value.set(half * w / h, half);
     run(globeProbe.m, globeProbe.rt); renderer.readRenderTargetPixels(globeProbe.rt, 0, 0, w, h, globeProbe.px);
     const p = globeProbe.px; let sum = 0, top = 0, cover = 0, across = 0, down = 0;
     for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
