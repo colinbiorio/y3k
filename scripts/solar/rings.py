@@ -302,21 +302,28 @@ beta = np.where(rows[:, 1] * rows[:, 2] > 0, np.sqrt(np.abs(rows[:, 1] * rows[:,
 # K over PHI at each geometry, exactly; and a smooth law through them, weighted by how much the rings show
 kap_i = (rows[:, 6] - rows[:, 4]) / np.maximum(rows[:, 5], 1e-12)
 open_ = beta > 3
+# THE TILT: the rings brighten as they open more than a single-scattering slab says (their multiple scattering and their
+# crowded particles' shadows: the "tilt effect"); K may grow as sqrt(mu mu0) to a power t, read from the fit (0: none)
+TILT = (0.02, 0.6, 0.3)
+TILTS = [float(x) for x in os.environ.get('RING_TILTS', '0,0.1,0.2,0.3,0.4,0.5,0.6').split(',')]
 print(f'Earth geometries: {len(rows)} (phase {rows[:, 3].min():.2f} to {rows[:, 3].max():.2f}); with the rings open past 3 degrees, {open_.sum()}')
 # K(alpha) = K0 (1 + A exp(-alpha / w)) (1 - b alpha): the opposition surge and a slope, fitted in magnitudes over the open ones
 from itertools import product
 best = None
-for A_, w_, b_ in product(np.arange(0.0, 1.21, 0.05), [0.2, 0.3, 0.4, 0.45, 0.5, 0.6, 0.8, 1.0], np.arange(0.0, 0.081, 0.004)):
-    shape = (1 + A_ * np.exp(-rows[:, 3] / w_)) * (1 - b_ * rows[:, 3]) * np.array([1 / phi_of(a) for a in rows[:, 3]])
+MU_E = np.sqrt(np.abs(np.sin(rows[:, 1] * D2R) * np.sin(rows[:, 2] * D2R)))
+tilt_of = lambda mu_e, t: (np.clip(mu_e, TILT[0], TILT[1]) / TILT[2]) ** t
+inv_phi = np.array([1 / phi_of(a) for a in rows[:, 3]])
+for A_, w_, b_, t_ in product(np.arange(0.0, 1.21, 0.05), [0.2, 0.3, 0.4, 0.45, 0.5, 0.6, 0.8, 1.0], np.arange(0.0, 0.081, 0.004), TILTS):
+    shape = (1 + A_ * np.exp(-rows[:, 3] / w_)) * (1 - b_ * rows[:, 3]) * inv_phi * tilt_of(MU_E, t_)
     m = open_
     # for this shape, the best K0 by least squares in flux, then the residual in magnitudes
     K0 = ((rows[m, 6] - rows[m, 4]) * rows[m, 5] * shape[m]).sum() / ((rows[m, 5] * shape[m]) ** 2).sum()
     res = -2.5 * np.log10((rows[:, 4] + K0 * shape * rows[:, 5]) / rows[:, 6])
     score = np.sqrt(np.mean(res[m] ** 2))
-    if best is None or score < best[0]: best = (score, K0, A_, w_, b_, res)
-score, K0, A_S, W_S, B_S, res = best
+    if best is None or score < best[0]: best = (score, K0, A_, w_, b_, t_, res)
+score, K0, A_S, W_S, B_S, T_S, res = best
 Kfit = lambda a: K0 * (1 + A_S * np.exp(-a / W_S)) * (1 - B_S * a)
-print(f'K(alpha) = {K0:.4f} (1 + {A_S:.2f} exp(-alpha / {W_S})) (1 - {B_S:.3f} alpha): rms {score:.4f} mag over the open; '
+print(f'K(alpha) = {K0:.4f} (1 + {A_S:.2f} exp(-alpha / {W_S})) (1 - {B_S:.3f} alpha), times (sqrt(mu mu0) / {TILT[2]})^{T_S:.2f}: rms {score:.4f} mag over the open; '
       f'K(0) {Kfit(0):.3f}, K(6.5) {Kfit(6.5):.3f}')
 for lo_b, hi_b in [(0, 1), (1, 3), (3, 6), (6, 10), (10, 15), (15, 20), (20, 24), (24, 28)]:
     m = (beta >= lo_b) & (beta < hi_b)
@@ -326,7 +333,8 @@ if unlit.any(): print(f'  the Earth on the face the Sun is not on: n {unlit.sum(
 
 # ------------------------------------------------------------------------------------------------- 7. past 6.5 degrees
 A_END = 6.5
-N_POW = math.log(K_PIC / Kfit(A_END)) / math.log((180 - ALPHA_PIC) / (180 - A_END))
+TILT_PIC = float(tilt_of(math.sqrt(MU * MU0), T_S))      # the picture's own opening, under the same tilt
+N_POW = math.log(K_PIC / TILT_PIC / Kfit(A_END)) / math.log((180 - ALPHA_PIC) / (180 - A_END))
 print(f'past {A_END} degrees: K falls as (pi - alpha)^n through K({A_END}) {Kfit(A_END):.3f} and the picture\'s K({ALPHA_PIC:.1f}) {K_PIC:.3f}: n = {N_POW:.2f}')
 def K_of(a):
     return Kfit(a) if a <= A_END else Kfit(A_END) * ((180 - a) / (180 - A_END)) ** N_POW
@@ -345,7 +353,7 @@ RM = {
     'inner': R0, 'outer': R1, 'texels': N_TEX, 'wpScale': WPS, 'a': A_KM,
     'strip': base64.b64encode(by.tobytes()).decode('ascii'),
     'kappa': {'near': near_t, 'nearStep': NEAR_STEP, 'far': far_t, 'farStep': FAR_STEP},
-    'K': {'K0': round(float(K0), 5), 'surge': round(float(A_S), 3), 'width': W_S, 'slope': round(float(B_S), 4), 'end': A_END, 'n': round(N_POW, 3), 'picture': round(K_PIC, 4), 'alphaPicture': round(ALPHA_PIC, 2)},
+    'K': {'K0': round(float(K0), 5), 'surge': round(float(A_S), 3), 'width': W_S, 'slope': round(float(B_S), 4), 'tilt': round(float(T_S), 2), 'tiltRange': list(TILT), 'end': A_END, 'n': round(N_POW, 3), 'picture': round(K_PIC, 4), 'alphaPicture': round(ALPHA_PIC, 2)},
     'fit': check,
     'credit': 'NASA/JPL: Voyager 2 PPS, the occultation of delta Scorpii, 26 August 1981 (PDS Ring-Moon Systems Node, volume VG_2801, EASYDATA/KM010/PS1P01.TAB); NASA/JPL/Space Science Institute: Cassini\'s natural-colour portrait PIA06193 (6 October 2004)',
     'note': ('one cut through the rings at one longitude: no spokes, no wakes, no A ring asymmetry; the D, E and G rings are not drawn; '
