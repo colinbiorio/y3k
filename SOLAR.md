@@ -1395,7 +1395,7 @@ point; with them it is 0.02 brighter.
   looks a pixel, with the eye and the Sun at the Earth's own latitudes and phase of 19 dates from 1996 to 2032. The
   light is summed over the pixels' solid angles and set against the clockwork's Eq. 10: from -0.024 to +0.002 mag at
   every date but the 2009 crossing (-0.059, the Earth on the face the Sun is not on, where Eq. 10's beta is 0). On
-  2 December 2026 it is -0.023 (the globe alone: +0.068 fainter than the point, as the second slice had it). The CPU's
+  2 December 2026 it is -0.023 (the globe alone stood 0.07 fainter than the point, as the second slice measured). The CPU's
   sums above (the globe's six degree bands) and these (its map) agree to about 0.013 mag.
 - **Small, where the point gives way to it.** The same Saturn drawn across 2.5, 3, 3.5 and 4 pixels (the sphere comes in
   from 1.5 to 4) gives the light of the 1024-pixel drawing within 0.013 mag. At 8 to 16 pixels it is up to 0.021 mag
