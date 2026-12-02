@@ -331,14 +331,21 @@ ok('the second slice: every body but the Sun, the Earth and the Moon is a globe;
   for (const id of Gl.MAPPED) if (/NASA 3D Resources/.test(GLOBE_MAPS[id].credit) && id !== 'mars') assert.ok(/STOPGAP/.test(GLOBE_MAPS[id].note), id + ' is said to be a stopgap');
   // colours: where one is measured (bodies.js) the globe wears it exactly; where not, grey, or its map's own (said)
   const c = (id) => GLOBE_MAPS[id].rhoMean, lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  for (const id of ['venus', 'uranus', 'titan']) { const h = BODIES[id].color, t = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(lin); near(c(id)[0] / c(id)[1], t[0] / t[1], 2e-3, id + ': its measured colour'); near(c(id)[2] / c(id)[1], t[2] / t[1], 2e-3); }
+  for (const id of ['venus', 'uranus', 'titan', 'eris', 'haumea', 'makemake']) { const h = BODIES[id].color, t = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(lin); near(c(id)[0] / c(id)[1], t[0] / t[1], 2e-3, id + ': its measured colour'); near(c(id)[2] / c(id)[1], t[2] / t[1], 2e-3); }
   assert.ok(c('titan')[0] > c('titan')[1] && c('titan')[1] > 1.4 * c('titan')[2], 'Titan orange');
   assert.ok(c('uranus')[2] > 1.4 * c('uranus')[0] && c('neptune')[2] > 1.4 * c('neptune')[0], 'Uranus and Neptune blue');
   assert.ok(c('saturn')[0] > 1.4 * c('saturn')[2], 'Saturn butterscotch');
   // Jupiter's four, measured by Cassini (Mayorga et al. 2020, bodies.js): their maps wear it, within what their JPEG shifts
   for (const id of ['io', 'europa', 'ganymede', 'callisto']) { const h = BODIES[id].color, t = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(lin); near(c(id)[0] / c(id)[1], t[0] / t[1], 0.015, id + ': its measured colour, red over green'); near(c(id)[2] / c(id)[1], t[2] / t[1], 0.015, id + ': its measured colour, blue over green'); }
   assert.ok(c('io')[0] > c('io')[1] && c('io')[1] > 1.3 * c('io')[2], 'Io yellow (pale, as measured: green 1.45 times blue)');
-  for (const id of ['eris', 'haumea', 'makemake', 'triton', 'rhea']) near(c(id)[0], c(id)[2], 1e-4, id + ': grey, its colour owed');
+  // Saturn's five mid-sized moons, measured by Cassini VIMS (Filacchione et al. 2022, bodies.js): their grey maps take it
+  // whole, but a tint of 1-2% on white is under one step of the JPEG's colour (at quality 92 its colour's mean is kept in
+  // steps of about 3 levels), and the encoding rounds the faintest away (Mimas' and Dione's come out white, Enceladus'
+  // half): held to 3%, VIMS' own wiggle from band to band, no finer than they were measured
+  for (const id of ['mimas', 'enceladus', 'tethys', 'dione', 'rhea']) { const h = BODIES[id].color, t = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(lin); near(c(id)[0] / c(id)[1], t[0] / t[1], 0.03, id + ': its measured colour, red over green'); near(c(id)[2] / c(id)[1], t[2] / t[1], 0.03, id + ': its measured colour, blue over green'); }
+  near(c('rhea')[2] / c('rhea')[1], 0.973, 0.006, 'Rhea\'s warmth, the largest of the five tints, survives the JPEG');
+  assert.ok(c('makemake')[2] < 0.86 * c('makemake')[1] && c('haumea')[2] > c('haumea')[0], 'Makemake reddish, Haumea a little blue');
+  for (const id of ['phobos', 'deimos', 'iapetus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'triton']) near(c(id)[0], c(id)[2], 1e-4, id + ': grey, its colour owed');
   // known places stand where the maps' layout says: Iapetus' leading face dark and its trailing bright (Cassini Regio on
   // the leading); Pluto's heart (Sputnik Planitia) bright and Cthulhu dark; Charon's north (Mordor Macula) darker than its
   // middle; Saturn's bright equatorial zone over the latitudes on either side
@@ -721,6 +728,15 @@ ok('SOLAR.md and the README say what the third slice built, with the rings\' cre
   for (const t of ['FRAMES_AND_SMOKES', 'SMOKES_LINE']) assert.ok(!md.includes(t), 'every number in: ' + t);
   assert.match(readme, /- \*\*2026-12-02\*\* \([^)]*\) — \*\*The solar system's base layer, its third slice: Saturn's rings/, 'its line');
   assert.ok(readme.indexOf('its third slice: Saturn\'s rings') < readme.indexOf('its second slice: every other body'), 'newest first');
+});
+
+ok('SOLAR.md and the README say where the twelve measured moons\' and dwarfs\' colours come from, and which are still owed', () => {
+  const md = read('SOLAR.md'), readme = read('README.md');
+  assert.match(md, /## The colours of twelve moons and dwarfs \(2 December 2026\)/);
+  for (const part of ['Icarus 375, 114803', 'Alvarez-Candal', 'ApJ 639, 1238', 'ApJ 752, 5', 'scripts/solar/colours.py', 'Mayorga', 'byte for byte', '**Still grey, owed**']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
+  for (const id of ['mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'eris', 'haumea', 'makemake']) assert.ok(md.includes('0x' + BODIES[id].color.toString(16).padStart(6, '0')), id + ': its colour in SOLAR.md');
+  assert.match(readme, /- \*\*2026-12-02\*\* \([^)]*\) — \*\*Eight more bodies in their measured colours/, 'its line');
+  assert.ok(readme.indexOf('Eight more bodies in their measured colours') < readme.indexOf('its third slice: Saturn\'s rings'), 'newest first');
 });
 
 console.log('\n  what was measured (SOLAR.md keeps these):');

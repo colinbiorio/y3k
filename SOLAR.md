@@ -1194,11 +1194,11 @@ read: said in its row, and in the map's own numbers (`globemaps.js`).
 | Ganymede | 1440 x 720, 341 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Ganymede): NASA/JPL/USGS | a STOPGAP: made grey, then given Ganymede's MEASURED colour whole (0xfffcf2); its longitudes not checked |
 | Callisto | 1440 x 720, 410 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Callisto): NASA/JPL/USGS | a STOPGAP: made grey, then given Callisto's MEASURED colour whole (0xfffcef); a blurred white band where the picture's maker filled a gap; its longitudes not checked |
 | Saturn | 2048 x 1024, 84 KB | NASA/JPL/Space Science Institute: Cassini's natural-colour portraits PIA06193 (6 October 2004) and PIA17474 (10 October 2013), their bands read with JPL Horizons' geometry (scripts/solar/saturn-bands.py) | zonal, from two epochs: the south as in October 2004, the north as in October 2013 (its hemispheres change colour with its seasons; December 2026, just past the 2025 equinox, is a third state: T-III); the hexagon is rings of colour at its latitudes, the 2011 storm's wave a bright line at 42 N; south of 86 S the last latitude seen; Minnaert's k chosen 1 (the portraits' own fits gave 1.10 and 0.85); its own light is its globe's alone (Eq. 11 and 12): its rings are drawn with it (ringmaps.js), and the two together held to Eq. 10 |
-| Mimas | 2048 x 1024, 313 KB | NASA/JPL/Space Science Institute: Cassini's map of Mimas, PIA14926 (June 2012; Voyager fills Cassini's gaps) | a mosaic of photographs with their shading baked in: its contrast eased toward the mean (x0.30), so it keeps the shapes, not the albedo's own pattern (T-II); grey (its colour is owed); longitudes checked on Herschel (1.4 S, 111.8 W) |
-| Enceladus | 2048 x 1024, 403 KB | NASA/JPL/Space Science Institute: Cassini's map of Enceladus, PIA12564 (February 2010) | a mosaic of photographs with their shading baked in: its contrast eased toward the mean (x0.28), so it keeps the shapes, not the albedo's own pattern (T-II); grey |
-| Tethys | 2048 x 1024, 481 KB | NASA/JPL/Space Science Institute: Cassini's map of Tethys, PIA14931 (June 2012) | box-averaged to 2880 x 1440 first; its photographs' shading eased toward the mean (x0.33): the shapes, not the albedo's own pattern (T-II); grey; longitudes checked on Odysseus (32.8 N, 128.9 W) |
-| Dione | 2048 x 1024, 432 KB | NASA/JPL/Space Science Institute: Cassini's map of Dione, PIA12814 (October 2010; Voyager fills Cassini's gaps) | decoded at an eighth (2880 x 1440); its photographs' shading eased toward the mean (x0.26): the shapes, not the albedo's own pattern (T-II); grey; the trailing hemisphere's bright cliffs stand near 270 W, as they should |
-| Rhea | 2048 x 1024, 564 KB | USGS Astrogeology Science Center: Rhea Cassini-Voyager Global Mosaic 417m (NASA/JPL/Space Science Institute; Voyager) | complete, no fill; its brightness evened out image by image in the mosaicking (USGS's mosaics keep shapes more than albedo: T-II); grey (its colour is owed) |
+| Mimas | 2048 x 1024, 314 KB | NASA/JPL/Space Science Institute: Cassini's map of Mimas, PIA14926 (June 2012; Voyager fills Cassini's gaps) | a mosaic of photographs with their shading baked in: its contrast eased toward the mean (x0.30), so it keeps the shapes, not the albedo's own pattern (T-II); white, as Cassini VIMS measured its disc (0xfeffff: G. Filacchione et al., Icarus 375, 114803, 2022, through bodies.js); longitudes checked on Herschel (1.4 S, 111.8 W) |
+| Enceladus | 2048 x 1024, 404 KB | NASA/JPL/Space Science Institute: Cassini's map of Enceladus, PIA12564 (February 2010) | a mosaic of photographs with their shading baked in: its contrast eased toward the mean (x0.28), so it keeps the shapes, not the albedo's own pattern (T-II); white with the least tinge of blue, as Cassini VIMS measured its disc (0xfdffff: G. Filacchione et al., Icarus 375, 114803, 2022, through bodies.js) |
+| Tethys | 2048 x 1024, 482 KB | NASA/JPL/Space Science Institute: Cassini's map of Tethys, PIA14931 (June 2012) | box-averaged to 2880 x 1440 first; its photographs' shading eased toward the mean (x0.33): the shapes, not the albedo's own pattern (T-II); white, as Cassini VIMS measured its disc (0xfffffd: G. Filacchione et al., Icarus 375, 114803, 2022, through bodies.js); the tint is the whole disc's, given to every cell: the trailing hemisphere's redder stain is not in it; longitudes checked on Odysseus (32.8 N, 128.9 W) |
+| Dione | 2048 x 1024, 432 KB | NASA/JPL/Space Science Institute: Cassini's map of Dione, PIA12814 (October 2010; Voyager fills Cassini's gaps) | decoded at an eighth (2880 x 1440); its photographs' shading eased toward the mean (x0.26): the shapes, not the albedo's own pattern (T-II); white, as Cassini VIMS measured its disc (0xfefffc: G. Filacchione et al., Icarus 375, 114803, 2022, through bodies.js); the tint is the whole disc's, given to every cell: the trailing hemisphere's redder stain is not in it; the trailing hemisphere's bright cliffs stand near 270 W, as they should |
+| Rhea | 2048 x 1024, 564 KB | USGS Astrogeology Science Center: Rhea Cassini-Voyager Global Mosaic 417m (NASA/JPL/Space Science Institute; Voyager) | complete, no fill; its brightness evened out image by image in the mosaicking (USGS's mosaics keep shapes more than albedo: T-II); white with the least warmth, as Cassini VIMS measured its disc (0xfffefb: G. Filacchione et al., Icarus 375, 114803, 2022, through bodies.js); the tint is the whole disc's, given to every cell: the trailing hemisphere's redder stain is not in it |
 | Titan | none | none: no map (in visible light Titan's haze hides its surface); its albedo from NASA's satellite fact sheet and its colour from E. Karkoschka's full-disc spectrum (Icarus 111, 174, 1994), through bodies.js | a plain disc of its measured albedo and colour; Minnaert's k chosen 1 for its haze (T-II); the haze's north-south difference and its detached layer are not in it |
 | Iapetus | 1440 x 720, 112 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Saturn - Iapetus): NASA/JPL/USGS | a STOPGAP that keeps its two faces: stretched so its leading face gives 0.05 and its trailing 0.5 (bodies.js), held to the mean of the two; grey (Cassini Regio's red-brown is owed); where Cassini Regio stands (centred on 90 W) not yet checked |
 | Uranus | none | none: no map (Uranus is near featureless to the eye); its albedo from NASA's planetary fact sheet and its colour from Mallama, Krobusek and Pavlov (2017), through bodies.js | a plain disc of its measured albedo and colour; Minnaert's k chosen 1 (T-II); its faint bands and its brighter pole are not in it (the clockwork's magnitude carries the pole's light) |
@@ -1211,9 +1211,9 @@ read: said in its row, and in the map's own numbers (`globemaps.js`).
 | Triton | 2048 x 1024, 167 KB | USGS Astrogeology Science Center and the Lunar and Planetary Institute (P. Schenk): Triton Voyager 2 Global Color Mosaic 600m, PIA18668 (2014) | Voyager 2 saw the southern hemisphere in its summer, the pole in daylight: the north never seen (39%) filled smoothly from the seen part and said; brightness only, grey (Voyager's filter colours are not Triton's: its colour is owed); its photographs' shading eased toward the mean (x0.50, as the Cassini maps'); box-averaged from 14138 x 7069 first (base-reduce.py). NASA 3D Resources' map of Triton, the first stopgap, put that view between 80 N and 15 S and was dropped |
 | Pluto | 2048 x 1024, 176 KB | NASA/JHUAPL/SwRI: New Horizons' derived maps (PDS4 nh_derived v4.0): the LORRI Bond albedo map for brightness, the MVIC colour mosaic's Red and Blue bands for colour (scripts/solar/pluto-nh.py) | the south New Horizons never saw (34%, in its winter night in 2015) filled smoothly and said; the Bond albedo's pattern stands for the visible one's (T-II); colour from two bands, green between them; the seams between the encounter's and the approach's images are in the data |
 | Charon | 2048 x 1024, 117 KB | NASA/JHUAPL/SwRI: New Horizons' derived maps of Charon (PDS4 nh_derived v4.0): the LORRI Bond albedo map for brightness, the MVIC colour mosaic's Red and Blue bands for colour (scripts/solar/pluto-nh.py) | the south never seen (36%) filled smoothly and said; the Bond albedo's pattern stands for the visible one's (T-II); neutral grey but for Mordor Macula's red cap, from two bands |
-| Eris | none | none: no map (never seen as more than a point); its albedo from JPL's Planetary Physical Parameters, through bodies.js | a grey sphere of its albedo (its colour is owed); no rotation is adopted for it, so it is turned by the J2000 ecliptic's own axes, which nothing on it shows |
-| Haumea | none | none: no map (never seen as more than a point); its shape, spin, turn and albedo from J. L. Ortiz et al., Nature 550, 219 (2017), through bodies.js | a grey ellipsoid of its albedo (its colour is owed), its three semi-axes as the occultation of 21 January 2017 and its light curve give them, turned about the pole of its ring (their Solution 1) with the phase that occultation showed, its longest axis toward the Earth, which the period's uncertainty turns by about ten degrees a decade; its ring is the next slice |
-| Makemake | none | none: no map (never seen as more than a point); its albedo from JPL's Planetary Physical Parameters, through bodies.js | a grey sphere of its albedo (its colour, reddish, is owed); no rotation is adopted for it |
+| Eris | none | none: no map (never seen as more than a point); its albedo from JPL's Planetary Physical Parameters and its colour from its B-V and V-R (A. Alvarez-Candal et al., MNRAS 2020, X-Shooter), through bodies.js | a sphere of its albedo in its measured colour, a pale cream (0xfffcf1: B-V 0.782, V-R 0.393 less the Sun's); no rotation is adopted for it, so it is turned by the J2000 ecliptic's own axes, which nothing on it shows |
+| Haumea | none | none: no map (never seen as more than a point); its shape, spin, turn and albedo from J. L. Ortiz et al., Nature 550, 219 (2017), and its colour from D. L. Rabinowitz et al., ApJ 639, 1238 (2006), through bodies.js | an ellipsoid of its albedo in its measured colour, white with a breath of blue (0xfcfdff: B-V 0.626, V-R 0.343 less the Sun's), its three semi-axes as the occultation of 21 January 2017 and its light curve give them, turned about the pole of its ring (their Solution 1) with the phase that occultation showed, its longest axis toward the Earth, which the period's uncertainty turns by about ten degrees a decade; its ring is the next slice |
+| Makemake | none | none: no map (never seen as more than a point); its albedo from JPL's Planetary Physical Parameters and its colour from its B-V and V-R (A. Alvarez-Candal et al., MNRAS 2020, X-Shooter), through bodies.js | a sphere of its albedo in its measured colour, the reddest of the dwarfs here (0xfff9e7: B-V 0.868, V-R 0.449 less the Sun's: its blue 16% under its green); no rotation is adopted for it |
 
 **Looked at, and dropped**: NASA 3D Resources' Triton (its seen part a lens between 80 N and 15 S that touches no
 edge, its south polar cap near the equator: a plate carree of a south seen in summer must run along the lower edge),
@@ -1280,7 +1280,8 @@ times: those are owed on mains power):
 - **The moons' phase curves are the Moon's** (said, not measured: the icy moons' opposition surge is far steeper), and a
   light curve that turns with the face (Iapetus' two magnitudes, Pluto's third of one) comes from the map alone.
 - **The stopgaps** keep shape more than albedo, and grey stands where a colour is owed (Phobos, Deimos, Iapetus'
-  Cassini Regio, the Uranian moons, Triton, Eris, Haumea, Makemake; Jupiter's four have theirs, measured, since 1 December). Their longitudes are
+  two faces, the Uranian moons, Triton; Jupiter's four have theirs, measured, since 1 December, and Saturn's five
+  mid-sized moons and the three far dwarfs since 2 December: "The colours of twelve moons and dwarfs", below). Their longitudes are
   checked on Mimas (Herschel), Tethys (Odysseus), Dione (its bright cliffs), Pluto (Sputnik Planitia) and Charon
   (Mordor Macula); not on the NASA 3D Resources maps.
 - **Cassini's maps of Mimas, Enceladus, Tethys and Dione, and Triton's**, are photographs with their shading baked in,
@@ -1455,6 +1456,65 @@ point; with them it is 0.02 brighter.
 - **Moons' shadows** on Saturn and its rings, and the rings' and the globe's on the moons: one more look along the
   Sun's way, as here.
 
+## The colours of twelve moons and dwarfs (2 December 2026)
+
+Seventeen bodies wore grey where a colour was owed. Twelve now wear what was measured (Jupiter's four since 1
+December), each worked out by `scripts/solar/colours.py` from the numbers copied into it from the papers, in the
+convention the planets' colours set: geometric albedos in A. Mallama's three bands, Sloan r' (623 nm) as red, Johnson V
+(551 nm) as green, the mean of B and g' (about 460 nm) as blue. To the eye these are points too faint to show a colour
+(night vision): what they change is what a narrowed view will show.
+
+**Saturn's five mid-sized moons**: Cassini VIMS (G. Filacchione et al., Icarus 375, 114803, 2022; arXiv 2111.15541),
+tables 2-6: each moon's equigonal albedo at zero phase (the opposition surge left out), fitted to every pixel VIMS saw
+of it, every 50 nm; through Gaussians at the three bands, as Titan's spectrum was.
+
+| | red / green | blue / green | colour |
+|---|---|---|---|
+| Mimas | 0.995 | 1.002 | 0xfeffff |
+| Enceladus | 0.982 | 1.003 | 0xfdffff |
+| Tethys | 1.002 | 0.982 | 0xfffffd |
+| Dione | 0.989 | 0.978 | 0xfefffc |
+| Rhea | 1.010 | 0.973 | 0xfffefb |
+
+White to within VIMS' own wiggle of about 3% from one band to the next: their grey was nearly right, and is now
+measured. Enceladus is the bluest and Rhea the warmest, as the paper finds; all five darken below 450 nm (the red slope
+from 0.35 to 0.55 um that the papers speak of lies mostly under the blue band). Each map is grey and takes the colour
+whole, so the redder stain on the trailing hemispheres of Tethys, Dione and Rhea ("dark and red-colored material ...
+associated with the implantation of cold plasma particles", the paper) is not drawn: said in each note. And a tint of
+1-2% on white is under one step of the JPEG's colour (at quality 92 a block's mean colour is kept in steps of about 3
+levels): the encoding keeps Rhea's (blue over green 0.977 against 0.973) and Tethys' in part, and rounds Mimas', Dione's
+and half of Enceladus' away, so those globes come out white. That is inside VIMS' own 3%, and the test holds them to
+it; a body's tint carried apart from its map (a gain per body in `globemaps.js`, the map left grey) would keep the
+faintest exactly, and is owed with the next change to the globes' shader.
+
+**The far dwarfs**: B-V and V-R less the Sun's (I. Ramirez et al., ApJ 752, 5, 2012: 0.653 and 0.356, their
+model-free values) give the albedo in B and in R over V; carried to the three bands in the logarithm of the albedo (B at
+445 nm, V 551, R 658), as Jupiter's four were from Cassini's filters.
+
+| | B-V | V-R | red / green | blue / green | colour | measured by |
+|---|---|---|---|---|---|---|
+| Makemake | 0.868 | 0.449 | 1.059 | 0.844 | 0xfff9e7 | A. Alvarez-Candal et al., MNRAS 2020 (X-Shooter's spectrum through the filters; MBOSS's averages 0.84, 0.48) |
+| Eris | 0.782 | 0.393 | 1.023 | 0.903 | 0xfffcf1 | the same (MBOSS 0.78, 0.39) |
+| Haumea | 0.626 | 0.343 | 0.992 | 1.022 | 0xfcfdff | D. L. Rabinowitz et al., ApJ 639, 1238 (2006), table 3 |
+
+Makemake is the reddest of them, its blue 16% under its green; Eris is the pale cream of Europa (often called grey:
+its B is measured redder than the Sun's); Haumea is a little blue ("a lightly enhanced reflectance at blue
+wavelengths", Rabinowitz et al.). They have no maps: each globe wears its colour exactly.
+
+**Jupiter's four** come out of the same script from L. C. Mayorga et al.'s table 5 as published (their 1 December
+numbers had been rounded into a comment): 0xfff2cd, 0xfffcf0, 0xfffcf2, 0xfffcef, as before.
+
+**`bodies.mjs` makes `bodies.js` again.** The Galilean colours (1 December) and Titan's and Triton's air (2 December)
+had been written into `bodies.js` by hand, so running its generator would have taken them out. They are in its tables
+now, and `node scripts/solar/bodies.mjs` gives the committed file byte for byte. Likewise `base.py`, run again over
+every body, gives every other map byte for byte: only the five moons' pictures changed.
+
+**Still grey, owed** (each note says so): Phobos and Deimos; Iapetus' two faces (the leading face's red-brown wants a
+spectrum at zero phase: VIMS' slopes for it are given as ranges over phase, G. Filacchione et al., Icarus 2012, and
+A. R. Hendrix et al.'s disc-integrated albedos, Icarus 300, 103, 2018, are behind a paywall, their open copy at INAF
+down for maintenance on 2 December); the five Uranian moons (E. Karkoschka's HST photometry, Icarus 2001, was not
+reachable); Triton.
+
 ## What the tests cannot check, and what is rough
 
 - **The Earth's real rotation.** The clock is UTC. UT1 - UTC (under 0.9 s) is not known ahead and is not in the
@@ -1487,8 +1547,10 @@ Named so that nothing unmeasured is taken for done:
 - **Ceres**, and with it the asteroid belt, the comets and the Kuiper belt. A fit of the same kind as the
   moons' left Ceres 36" (70,000 km) off with forty terms: Jupiter pulls it about too richly for a small theory.
   It is not shipped. It wants a proper treatment (step 6).
-- **Colours** for everything but the eight planets, Titan and Jupiter's four great moons, whose colours are computed
-  from three measured albedos. The Moon's and the moons' will come from their real maps when each world is made.
+- **Colours** for Phobos, Deimos, Iapetus' two faces, the five Uranian moons and Triton (grey until then). The eight
+  planets, Titan, Jupiter's four, Saturn's five mid-sized moons and the three far dwarfs are computed from measured
+  albedos ("The colours of twelve moons and dwarfs"). The colour within a face (a hemisphere's stain, a crater's ray)
+  will come from real colour maps when each world is made.
 - **Magnitudes** of the moons and dwarf planets; Mars' markings.
 - **Haumea's ring, Uranus' and Neptune's (Saturn's are the base layer's third slice); Eris' and Makemake's rotation; the dwarfs' moons.** (Haumea's shape and turn: Ortiz et al. 2017.)
 - **The stars past the eye's reach.** The catalogue's 9,096 are drawn (step 2's second part); a point layer of
