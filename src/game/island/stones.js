@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import { ROCKS, MODELS, ROUND, FOOT, rocksIn, wrackIn, placeOf, clearOfPalms, farOf } from './rocks.js';
 import { SEA_EDGE_GLSL } from './water.js';
-import { loadArrays } from './terrain.js';
+import { loadArrays, CASCADES } from './terrain.js';
 
 // each way of drawing: its square (m), how far out its squares are planted, the most of each model's each level drawn
 export const STONES = {
@@ -50,12 +50,24 @@ export const STONES = {
   // a square is asked only for the rocks long enough to be drawn from where the eye is: all of them within the first
   // distance (m), then those at least each length (rocks.js farOf)
   classes: [[130, 0], [175, 0.52], [250, 0.7], [350, 1.0], [1e9, 1.4]],
+  // A ROCK'S CARD: from where it is some seventy-five pixels high (`from` lengths: its fifth level's distance, `low`; or
+  // its sixth's, `last`, fifty) to where it becomes a speck (`speck` lengths), a rock is one square facing the eye (on the
+  // fuller path), the scan's own picture
+  // seen from the three of its views nearest the eye's, baked when the scans come (bakeCards): its colour, its shape's
+  // normal, its depth. Each scan has n x n views over the whole sphere of directions, px pixels a side, `pad` of them
+  // empty round each; the card comes in over `in` of its first distance past it (the level before it drawn under it) and
+  // goes over `out` of its last past it (the speck drawn behind it), each as a dissolve, so neither the rock nor its speck
+  // shows before its own distance. Its fifth level still casts its shadow (it is drawn into the shadow maps alone). `on`:
+  // a probe's switch.
+  card: { on: true, from: 26, n: 10, px: 56, pad: 3, in: 0.12, out: 0.12 },
   force: -1,                  // a probe's switch: every rock drawn at this level (-1: as its distance calls for)
   again: 2.5,                 // m the eye may move before each rock's level is worked out again
   budget: 3,                  // ms a frame, at most, for planting
   moss: [0.034, 0.052, 0.016],
 };
 const WRACK = new Set(['stick', 'log', 'shell', 'coral']);
+// the rocks' scans, in their pictures' layers' order (a card's atlas has a column of views for each)
+const CARDED = ['slab', 'chunk', 'shard', 'boulder', 'cobble'], CARD_SCANS = CARDED.length;
 // WET ROCK: how much of its colour it keeps soaked (the ground's sand keeps as much: terrain.js WET); how far over the
 // swash's reach it is wet at the least and the most of a wandering line (m): `hand` in the lagoon's shelter, `spray` on a
 // shore open to the swell; its film's roughness (drying, and with the swash on it now); the foam's collar at its foot (m
@@ -112,6 +124,45 @@ function speckOf(min, max, salt, angular) {
   return g;
 }
 
+// ---- the cards' views: an octahedron's map of the sphere of directions round a scan (y its own up), cut into n x n
+// cells, each the scan seen along that cell's middle direction; the frame a view is drawn in (its right and up)
+const CARD_GLSL = `
+vec2 cardOct( vec3 v ) {
+  v /= abs( v.x ) + abs( v.y ) + abs( v.z );
+  return v.y >= 0.0 ? v.xz : ( 1.0 - abs( v.zx ) ) * vec2( v.x >= 0.0 ? 1.0 : -1.0, v.z >= 0.0 ? 1.0 : -1.0 );
+}
+vec3 cardDir( vec2 o ) {
+  vec3 v = vec3( o.x, 1.0 - abs( o.x ) - abs( o.y ), o.y );
+  if ( v.y < 0.0 ) v.xz = ( 1.0 - abs( v.zx ) ) * vec2( v.x >= 0.0 ? 1.0 : -1.0, v.z >= 0.0 ? 1.0 : -1.0 );
+  return normalize( v );
+}
+void cardFrame( vec3 d, out vec3 r, out vec3 u ) { vec3 up = abs( d.y ) < 0.99 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ); r = normalize( cross( up, d ) ); u = cross( d, r ); }`;
+// THE BAKE: a scan's whole level drawn flat into its cell from its cell's direction (its colour as the rock's own
+// picture gives it, kept as its square root so its darks keep their steps in eight bits; its shape's normal in its own
+// space, as two numbers (the octahedron's map); its own occlusion; how far in front of its middle each pixel's surface is)
+const BAKE_VERT = `
+uniform vec3 uC; uniform float uR; uniform vec2 uO;
+out vec2 vUv; out float vS;
+${CARD_GLSL}
+void main() {
+  vec3 d = cardDir( uO ), r, u; cardFrame( d, r, u );
+  vec3 p = position - uC;
+  vUv = uv; vS = dot( p, d ) / uR;
+  gl_Position = vec4( dot( p, r ) / uR, dot( p, u ) / uR, - vS, 1.0 );
+}`;
+const BAKE_FRAG = `
+precision highp float;
+uniform mediump sampler2DArray uCol; uniform mediump sampler2DArray uSurf; uniform float uLayer;
+in vec2 vUv; in float vS;
+${CARD_GLSL}
+layout( location = 0 ) out vec4 oA;
+layout( location = 1 ) out vec4 oB;
+void main() {
+  vec3 c = texture( uCol, vec3( vUv, uLayer ) ).rgb; vec4 n = texture( uSurf, vec3( vUv, uLayer ) );
+  oA = vec4( sqrt( max( c, vec3( 0.0 ) ) ), 1.0 );
+  oB = vec4( cardOct( n.rgb * 2.0 - 1.0 ) * 0.5 + 0.5, n.a, vS * 0.5 + 0.5 );
+}`;
+
 // ---- the shaders' own lines (a MeshStandardMaterial's, with the island's adoption (terrain.js) and the sky's over them)
 const VERT_PARS = `
 attribute vec4 aRock;      // its picture's layer, its shade, its leaning toward rust, its length (m)
@@ -119,6 +170,13 @@ attribute vec4 aFoot;      // the ground's colour at its foot; then the moss on 
 varying vec3 vRockW; varying vec4 vRock; varying vec4 vFoot; varying vec2 vRockUv;
 #ifndef ROCK_FAR
 varying vec3 vRockN0; varying vec3 vRockN1; varying vec3 vRockN2;
+#endif
+#ifdef ROCK_CARD
+uniform vec4 uCardBall[ ${CARD_SCANS} ];    // each scan's ball: its middle (its own metres) and radius, with the cells' margin
+uniform vec4 uCardFade;                    // the card comes in from uCardFade.x to .y lengths off, and goes from .z to .w
+varying vec3 vCardP; varying vec3 vCardE; varying vec3 vCardV; varying vec4 vCardBall;   // in the scan's own space: this point of the card, the eye, toward the eye; the ball
+varying vec2 vCardQ0; varying vec2 vCardQ1; varying vec2 vCardQ2; varying vec3 vCardCX; varying vec3 vCardCY; varying vec4 vCardW;   // the three views: the place in each one's cell, the cells; their weights, and how much of the card is drawn
+${CARD_GLSL}
 #endif`;
 // (a direction in the model's own space goes to the world by the instance's matrix made right for normals: each column
 // over its own length squared, so a stretched rock's normals are still square to it)
@@ -127,9 +185,44 @@ vRock = aRock; vFoot = aFoot;
 #ifndef ROCK_SPECK
 vRockUv = uv;
 #endif
+#ifdef ROCK_CARD
+{
+  // the card: a square facing the eye round the rock's ball, at the ball's front (so the ground in front of the rock
+  // hides it as it should, and the rock hides what is behind it); what of the scan is under the ground is cut away by
+  // the fragment
+  mat4 im = modelMatrix * instanceMatrix; mat3 rm = mat3( im ); vec4 ball = uCardBall[ int( aRock.x + 0.5 ) ];
+  float big = max( length( rm[ 0 ] ), max( length( rm[ 1 ] ), length( rm[ 2 ] ) ) ), Rw = ball.w * big;
+  vec3 mid = ( im * vec4( ball.xyz, 1.0 ) ).xyz, toEye = normalize( cameraPosition - mid );
+  vec3 right = vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] ), up = vec3( viewMatrix[ 0 ][ 1 ], viewMatrix[ 1 ][ 1 ], viewMatrix[ 2 ][ 1 ] );
+  vRockW = mid + ( right * position.x + up * position.y ) * Rw + toEye * Rw;
+  mat3 inv = inverse( rm ); vec3 t = im[ 3 ].xyz;
+  vCardP = inv * ( vRockW - t ); vCardE = inv * ( cameraPosition - t ); vCardV = normalize( vCardE - ball.xyz ); vCardBall = ball;
+  vRockN0 = rm[ 0 ] / dot( rm[ 0 ], rm[ 0 ] ); vRockN1 = rm[ 1 ] / dot( rm[ 1 ], rm[ 1 ] ); vRockN2 = rm[ 2 ] / dot( rm[ 2 ], rm[ 2 ] );
+  // the three views round the eye's own direction (the octahedron's grid: the triangle of cells it falls in, and its
+  // place in it); each view's point under this corner of the card (the eye's line through it, met with that view's plane)
+  float N = ${num(STONES.card.n)};
+  vec2 g = ( cardOct( vCardV ) * 0.5 + 0.5 ) * N - 0.5, b = floor( g ), f = g - b;
+  vec2 c0, c1, c2; vec3 w;
+  if ( f.x + f.y <= 1.0 ) { c0 = b; c1 = b + vec2( 1.0, 0.0 ); c2 = b + vec2( 0.0, 1.0 ); w = vec3( 1.0 - f.x - f.y, f.x, f.y ); }
+  else { c0 = b + vec2( 1.0 ); c1 = b + vec2( 0.0, 1.0 ); c2 = b + vec2( 1.0, 0.0 ); w = vec3( f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y ); }
+  vec3 ray = vCardP - vCardE; vec2 cells[ 3 ]; cells[ 0 ] = clamp( c0, 0.0, N - 1.0 ); cells[ 1 ] = clamp( c1, 0.0, N - 1.0 ); cells[ 2 ] = clamp( c2, 0.0, N - 1.0 );
+  vec2 at[ 3 ];
+  for ( int k = 0; k < 3; k ++ ) {
+    vec3 d = cardDir( ( cells[ k ] + 0.5 ) / N * 2.0 - 1.0 ), r, u; cardFrame( d, r, u );
+    float dn = dot( ray, d ); vec3 X = vCardE + ray * ( dot( ball.xyz - vCardE, d ) / ( abs( dn ) > 1.0e-6 ? dn : 1.0e-6 ) ) - ball.xyz;
+    at[ k ] = vec2( dot( X, r ), dot( X, u ) ) / ball.w * 0.5 + 0.5;
+  }
+  vCardQ0 = at[ 0 ]; vCardQ1 = at[ 1 ]; vCardQ2 = at[ 2 ];
+  vCardCX = vec3( cells[ 0 ].x, cells[ 1 ].x, cells[ 2 ].x ) + aRock.x * N; vCardCY = vec3( cells[ 0 ].y, cells[ 1 ].y, cells[ 2 ].y );
+  // how much of it is drawn (the hand-overs, by its distance in its own lengths: in from the level before, out to the speck)
+  float L = length( mid - cameraPosition ) / max( aRock.w, 1.0e-3 );
+  vCardW = vec4( w, clamp( ( L - uCardFade.x ) / ( uCardFade.y - uCardFade.x ), 0.0, 1.0 ) * clamp( ( uCardFade.w - L ) / ( uCardFade.w - uCardFade.z ), 0.0, 1.0 ) );
+}
+#else
 vRockW = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
 #ifndef ROCK_FAR
 { mat3 rm = mat3( instanceMatrix ); vRockN0 = rm[ 0 ] / dot( rm[ 0 ], rm[ 0 ] ); vRockN1 = rm[ 1 ] / dot( rm[ 1 ], rm[ 1 ] ); vRockN2 = rm[ 2 ] / dot( rm[ 2 ], rm[ 2 ] ); }
+#endif
 #endif`;
 const FRAG_PARS = `
 uniform mediump sampler2DArray uRockCol;
@@ -145,6 +238,47 @@ varying vec3 vRockW; varying vec4 vRock; varying vec4 vFoot; varying vec2 vRockU
 varying vec3 vRockN0; varying vec3 vRockN1; varying vec3 vRockN2;
 #endif
 float rockRough; float rockOcc; float rockSky; vec3 rockNw;
+#ifdef ROCK_CARD
+uniform sampler2D uCardA; uniform sampler2D uCardB;      // the atlas of every scan's views (bakeCards): colour and cover; normal and depth
+uniform mat4 projectionMatrix;
+varying vec3 vCardP; varying vec3 vCardE; varying vec3 vCardV; varying vec4 vCardBall;
+varying vec2 vCardQ0; varying vec2 vCardQ1; varying vec2 vCardQ2; varying vec3 vCardCX; varying vec3 vCardCY; varying vec4 vCardW;
+vec3 rockCardN; vec3 rockCardVP; float rockCardO;
+${CARD_GLSL}
+// the card read: each view's colour, cover, normal, occlusion and depth (a view whose own cell this pixel falls outside
+// shows nothing here), weighted by how near its view is and by its cover (a view that does not show the rock at this
+// pixel does not darken it); a pixel no view covers enough is not drawn, nor one the hand-over leaves out (a dither by
+// the screen's own place, so the card comes in and goes out as a dissolve)
+vec4 cardAt( vec2 q, float cx, float cy, float lod, sampler2D t ) {
+  return textureLod( t, vec2( ( cx + clamp( q.x, 0.0, 1.0 ) ) / ${num(STONES.card.n * CARD_SCANS)}, ( cy + clamp( q.y, 0.0, 1.0 ) ) / ${num(STONES.card.n)} ), lod );
+}
+float cardIn( vec2 q ) { return step( 0.0, q.x ) * step( q.x, 1.0 ) * step( 0.0, q.y ) * step( q.y, 1.0 ); }
+vec3 rockCard( out vec3 w, out float cov ) {
+  float lod = clamp( log2( max( length( dFdx( vCardQ0 ) ), length( dFdy( vCardQ0 ) ) ) * ${num(STONES.card.px)} ), 0.0, 1.5 );
+  vec4 a0 = cardAt( vCardQ0, vCardCX.x, vCardCY.x, lod, uCardA ), a1 = cardAt( vCardQ1, vCardCX.y, vCardCY.y, lod, uCardA ), a2 = cardAt( vCardQ2, vCardCX.z, vCardCY.z, lod, uCardA );
+  float w0 = vCardW.x * a0.a * cardIn( vCardQ0 ), w1 = vCardW.y * a1.a * cardIn( vCardQ1 ), w2 = vCardW.z * a2.a * cardIn( vCardQ2 ); cov = w0 + w1 + w2;
+  if ( cov < 0.5 || fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= vCardW.w ) discard;
+  vec4 b0 = cardAt( vCardQ0, vCardCX.x, vCardCY.x, lod, uCardB ), b1 = cardAt( vCardQ1, vCardCX.y, vCardCY.y, lod, uCardB ), b2 = cardAt( vCardQ2, vCardCX.z, vCardCY.z, lod, uCardB );
+  // (round the silhouette the views' smaller levels mix the rock with the empty texels beside it: each read is taken back
+  // to the rock's own by its cover)
+  a0.rgb /= max( a0.a, 1.0e-3 ); a1.rgb /= max( a1.a, 1.0e-3 ); a2.rgb /= max( a2.a, 1.0e-3 ); b0 /= max( a0.a, 1.0e-3 ); b1 /= max( a1.a, 1.0e-3 ); b2 /= max( a2.a, 1.0e-3 );
+  vec3 c = ( a0.rgb * a0.rgb * w0 + a1.rgb * a1.rgb * w1 + a2.rgb * a2.rgb * w2 ) / cov;
+  rockCardN = normalize( cardDir( b0.xy * 2.0 - 1.0 ) * w0 + cardDir( b1.xy * 2.0 - 1.0 ) * w1 + cardDir( b2.xy * 2.0 - 1.0 ) * w2 );
+  vec2 od = ( b0.zw * w0 + b1.zw * w1 + b2.zw * w2 ) / cov; rockCardO = od.x;
+  vec4 nb = vec4( 0.0, 0.0, 0.0, od.y );
+  // (the eye's line through this pixel in the scan's own space; the surface where it is as far in front of the ball's
+  // middle, toward the eye, as the views say; that point in the world, a line keeping its lengths' ratios; and its own
+  // depth, so a rock nestled in front of this one, or the ground, is in front of it where it is, not where the card is)
+  vec3 ray = vCardP - vCardE; float rl = length( ray ); ray /= rl;
+  float t = ( ( nb.a * 2.0 - 1.0 ) * vCardBall.w - dot( vCardE - vCardBall.xyz, vCardV ) ) / min( dot( ray, vCardV ), -1.0e-3 );
+  w = cameraPosition + ( vRockW - cameraPosition ) * ( t / rl );
+  // (its depth a thirtieth of its length nearer the eye: where it comes in over the level before it, the same surface
+  // twice, it is the card that shows where it is drawn)
+  vec4 clip = projectionMatrix * viewMatrix * vec4( w + normalize( cameraPosition - w ) * 0.03 * vRock.w, 1.0 );
+  gl_FragDepth = clip.z / clip.w * 0.5 + 0.5;
+  return c;
+}
+#endif
 // the pixel's height over the ground under it, once the ground is read (below): the island's key light (terrain.js
 // isleLand) takes it rather than reading the ground's four heights again
 float rockOver = -1.0e9;
@@ -175,11 +309,22 @@ const FRAG_BODY = `
 }
 #else
 {
+  #ifdef ROCK_CARD
+  // A CARD (a rock some twenty-five to seventy-five pixels high): the scan as seen from the three of its baked views
+  // nearest the eye's (bakeCards, below), blended; where none of them shows the rock, nothing; its colour, its shape's
+  // normal and how far in front of its middle the rock's surface is along the eye's line, which gives the point it is
+  vec3 rkW; float rkCov;
+  vec3 alb = rockCard( rkW, rkCov ) * vRock.y;
+  #else
+  vec3 rkW = vRockW;
   vec3 rkAt = vec3( vRockUv, vRock.x );
   vec3 alb = texture( uRockCol, rkAt ).rgb * vRock.y;
+  #endif
   alb = mix( alb, dot( alb, vec3( 0.3333 ) ) * vec3( 1.2, 0.97, 0.8 ), vRock.z );           // some a little rustier: weathered, oxidised
-  float rkSize = vRock.w, rkDist = length( vRockW - cameraPosition );
-  #if defined( ROCK_FAR ) || defined( ROCK_NO_SHAPE )
+  float rkSize = vRock.w, rkDist = length( rkW - cameraPosition );
+  #if defined( ROCK_CARD )
+  rockNw = normalize( vRockN0 * rockCardN.x + vRockN1 * rockCardN.y + vRockN2 * rockCardN.z ); rockOcc = rockCardO;
+  #elif defined( ROCK_FAR ) || defined( ROCK_NO_SHAPE )
   rockNw = inverseTransformDirection( normalize( vNormal ), viewMatrix ); rockOcc = 1.0;
   #else
   vec4 rkS = texture( uRockSurf, rkAt ); vec3 rkO = rkS.rgb * 2.0 - 1.0;
@@ -190,15 +335,15 @@ const FRAG_BODY = `
   {
     // THE GRAIN, within a few metres: the land's scanned basalt read from the two sides the pixel faces most (as the land
     // reads its own steep rock), its shape laid over the rock's and its hollows darkened
-    vec3 dpx = dFdx( vRockW ), dpy = dFdy( vRockW ); float dk = 1.0 - smoothstep( ${num(STONES.grain - 8)}, ${num(STONES.grain)}, rkDist );
+    vec3 dpx = dFdx( rkW ), dpy = dFdy( rkW ); float dk = 1.0 - smoothstep( ${num(STONES.grain - 8)}, ${num(STONES.grain)}, rkDist );
     if ( dk > 0.0 ) {
       float side = clamp( 0.45 * rkSize, 0.45, 1.5 ); vec3 a = abs( rockNw );
       int ma = a.x > a.y && a.x > a.z ? 0 : a.y > a.z ? 1 : 2;
       float am = ma == 0 ? a.x : ma == 1 ? a.y : a.z, ae = ma == 0 ? max( a.y, a.z ) : ma == 1 ? max( a.x, a.z ) : max( a.x, a.y );
       int me = ma == 0 ? ( a.y >= a.z ? 1 : 2 ) : ma == 1 ? ( a.x >= a.z ? 0 : 2 ) : ( a.x >= a.y ? 0 : 1 );
       vec2 w = clamp( ( vec2( am, ae ) - 0.5773 ) / ( 1.0 - 0.5773 ), 0.0, 1.0 ); w = w * w * w * w; w.x = max( w.x, 1.0e-4 ); w /= w.x + w.y;
-      vec4 g1 = textureGrad( uRockGrain, vec3( ( ma == 0 ? vRockW.zy : ma == 1 ? vRockW.xz : vRockW.xy ) / side, 4.0 ), ( ma == 0 ? dpx.zy : ma == 1 ? dpx.xz : dpx.xy ) / side, ( ma == 0 ? dpy.zy : ma == 1 ? dpy.xz : dpy.xy ) / side ), g2 = g1;
-      if ( w.y > 0.01 ) g2 = textureGrad( uRockGrain, vec3( ( me == 0 ? vRockW.zy : me == 1 ? vRockW.xz : vRockW.xy ) / side, 4.0 ), ( me == 0 ? dpx.zy : me == 1 ? dpx.xz : dpx.xy ) / side, ( me == 0 ? dpy.zy : me == 1 ? dpy.xz : dpy.xy ) / side );
+      vec4 g1 = textureGrad( uRockGrain, vec3( ( ma == 0 ? rkW.zy : ma == 1 ? rkW.xz : rkW.xy ) / side, 4.0 ), ( ma == 0 ? dpx.zy : ma == 1 ? dpx.xz : dpx.xy ) / side, ( ma == 0 ? dpy.zy : ma == 1 ? dpy.xz : dpy.xy ) / side ), g2 = g1;
+      if ( w.y > 0.01 ) g2 = textureGrad( uRockGrain, vec3( ( me == 0 ? rkW.zy : me == 1 ? rkW.xz : rkW.xy ) / side, 4.0 ), ( me == 0 ? dpx.zy : me == 1 ? dpx.xz : dpx.xy ) / side, ( me == 0 ? dpy.zy : me == 1 ? dpy.xz : dpy.xy ) / side );
       vec2 t1 = g1.xy * 2.0 - 1.0, t2 = g2.xy * 2.0 - 1.0;
       vec3 p1 = ma == 0 ? vec3( 0.0, t1.y, t1.x ) : ma == 1 ? vec3( t1.x, 0.0, t1.y ) : vec3( t1.x, t1.y, 0.0 ), p2 = me == 0 ? vec3( 0.0, t2.y, t2.x ) : me == 1 ? vec3( t2.x, 0.0, t2.y ) : vec3( t2.x, t2.y, 0.0 );
       float hollow = g1.a * w.x + g2.a * w.y;
@@ -209,9 +354,9 @@ const FRAG_BODY = `
   #endif
   // THE GROUND UNDER THIS PIXEL (the grid's own triangle, as the land is drawn): how far the pixel is from it, square to
   // it (on a slope the ground is nearer than the height over it says), and which way it rises
-  vec2 rkG = ( vRockW.xz - uIsleGrid.xy ) / uIsleGrid.z, rkC = clamp( floor( rkG ), vec2( 0.0 ), uIsleN - 2.0 ), rkF = rkG - rkC; ivec2 rkI = ivec2( rkC );
+  vec2 rkG = ( rkW.xz - uIsleGrid.xy ) / uIsleGrid.z, rkC = clamp( floor( rkG ), vec2( 0.0 ), uIsleN - 2.0 ), rkF = rkG - rkC; ivec2 rkI = ivec2( rkC );
   #ifdef ROCK_NO_FOOT
-  float h00 = vRockW.y - 9.0, h10 = h00, h01 = h00, h11 = h00;
+  float h00 = rkW.y - 9.0, h10 = h00, h01 = h00, h11 = h00;
   #else
   float h00 = texelFetch( uIsleHt, rkI, 0 ).r, h10 = texelFetch( uIsleHt, rkI + ivec2( 1, 0 ), 0 ).r, h01 = texelFetch( uIsleHt, rkI + ivec2( 0, 1 ), 0 ).r, h11 = texelFetch( uIsleHt, rkI + ivec2( 1, 1 ), 0 ).r;
   #endif
@@ -219,10 +364,10 @@ const FRAG_BODY = `
   vec2 rkRise = ( rkLow ? vec2( h10 - h00, h01 - h00 ) : vec2( h11 - h01, h11 - h10 ) ) / uIsleGrid.z;
   float rkGnd = rkLow ? h00 + ( h10 - h00 ) * rkF.x + ( h01 - h00 ) * rkF.y : h11 + ( h01 - h11 ) * ( 1.0 - rkF.x ) + ( h10 - h11 ) * ( 1.0 - rkF.y );
   #if ! defined( ROCK_NO_FOOT ) && ! defined( ROCK_NO_OVER )
-  rockOver = vRockW.y - rkGnd;
+  rockOver = rkW.y - rkGnd;
   #endif
-  float rkOver = ( vRockW.y - rkGnd ) / sqrt( 1.0 + dot( rkRise, rkRise ) );
-  float rkN = gn( vRockW.xz * 2.3 + vRockW.y * 1.7 ), rkN2 = gn( vRockW.xz * 9.0 + vRockW.y * 7.0 );
+  float rkOver = ( rkW.y - rkGnd ) / sqrt( 1.0 + dot( rkRise, rkRise ) );
+  float rkN = gn( rkW.xz * 2.3 + rkW.y * 1.7 ), rkN2 = gn( rkW.xz * 9.0 + rkW.y * 7.0 );
   // the land's own shape in its colour, as in the ground's (a gully sees less sky and is damper and darker than a ridge)
   rockSky = mix( 1.0, texture2D( uRockSky, ( rkG + 0.5 ) / uIsleN ).r, uIsleGrid.w );
   alb *= mix( 1.0, 0.78 + 0.3 * rockSky, uIsleGrid.w );
@@ -244,22 +389,22 @@ const FRAG_BODY = `
   // (worked out only as high as the sea can wet a rock, and the swash's own run only as high as it reaches: the rest of a
   // boulder shore pays nothing for it)
   #ifndef ROCK_NO_SEA
-  if ( vRockW.y < ${num(WET.top)} ) {
-    vec4 sm = seaMapAt( vRockW.xz ); float reach = seaReach( sm ), open = smoothstep( -420.0, -90.0, sm.x );
+  if ( rkW.y < ${num(WET.top)} ) {
+    vec4 sm = seaMapAt( rkW.xz ); float reach = seaReach( sm ), open = smoothstep( -420.0, -90.0, sm.x );
     float line = reach + mix( ${num(WET.hand)}, ${num(WET.spray)}, open ) * ( 0.5 + rkN ) + 0.12 * open * ( rkN2 - 0.5 );
-    float wet = smoothstep( line + mix( 0.1, 0.45, open ), line - 0.05, vRockW.y ), now = smoothstep( reach + 0.05, reach - 0.1, vRockW.y );
+    float wet = smoothstep( line + mix( 0.1, 0.45, open ), line - 0.05, rkW.y ), now = smoothstep( reach + 0.05, reach - 0.1, rkW.y );
     alb *= mix( 1.0, ${num(WET.dark)}, wet ); alb = mix( alb, alb * alb / max( dot( alb, vec3( 0.333 ) ), 1.0e-4 ), wet * 0.3 );
-    #ifndef ROCK_FAR
-    if ( vRockW.y < reach + 0.12 ) {
+    #if ! defined( ROCK_FAR ) && ! defined( ROCK_CARD )
+    if ( rkW.y < reach + 0.12 ) {
       // THE FOAM AT ITS FOOT, on a shore the swell reaches: where the swash's film stands round it (the land draws the
       // film, terrain.js) or the sea's own sheet does, the water breaks on it: a thin, ragged collar of lace a few
       // fingers high on its sides (not on what faces up), drifting, whitest as the swash runs up and at the film's front
-      float rise, sw = seaSwash( vRockW.xz, sm, rise ), lap = max( rkGnd, 0.02 ), film = sw - rkGnd;
-      now = max( now, step( vRockW.y, sw + 0.01 ) );
+      float rise, sw = seaSwash( rkW.xz, sm, rise ), lap = max( rkGnd, 0.02 ), film = sw - rkGnd;
+      now = max( now, step( rkW.y, sw + 0.01 ) );
       float on = step( 0.0, film ) * smoothstep( -700.0, -60.0, sm.x ) * ( 0.25 + 0.6 * rise ) * ( 0.5 + 0.5 * smoothstep( 0.21, 0.0, film ) );
-      float up = ( vRockW.y - lap ) / ( ${num(WET.collar[0])} + ${num(WET.collar[1])} * rkN );
+      float up = ( rkW.y - lap ) / ( ${num(WET.collar[0])} + ${num(WET.collar[1])} * rkN );
       if ( on > 0.0 && up > -0.5 && up < 1.0 ) {
-        float lace = gn( vRockW.xz * 14.0 + vRockW.y * 11.0 + 0.5 * uSeaClock.x );
+        float lace = gn( rkW.xz * 14.0 + rkW.y * 11.0 + 0.5 * uSeaClock.x );
         float collar = 0.85 * on * ( 1.0 - smoothstep( 0.2, 1.0, up ) ) * smoothstep( 0.4, 0.6, 0.75 * lace + 0.2 * ( 1.0 - up ) ) * ( 1.0 - smoothstep( 0.45, 0.8, rockNw.y ) );
         alb = mix( alb, vec3( ${num(WET.foam)} ), collar ); rockRough = mix( rockRough, 0.9, collar ); wet *= 1.0 - collar;
       }
@@ -269,11 +414,17 @@ const FRAG_BODY = `
   }
   #endif
   diffuseColor.rgb = alb * uRockLook.y;
+  #ifdef ROCK_CARD
+  rockCardVP = - ( viewMatrix * vec4( rkW, 1.0 ) ).xyz;
+  #endif
 }
 #endif`;
 const FRAG_NORMAL = `
 #ifndef ROCK_FAR
 normal = normalize( ( viewMatrix * vec4( rockNw, 0.0 ) ).xyz );
+#endif
+#ifdef ROCK_CARD
+#define vViewPosition rockCardVP
 #endif`;
 // the sky's share at its place (the land round it: terrain.js) and its own occlusion, on what the sky and the wrapped sky give
 const FRAG_AO = `
@@ -284,9 +435,9 @@ reflectedLight.indirectDiffuse *= ambientOcclusion;
   reflectedLight.indirectSpecular *= computeSpecularOcclusion( dotNV, ambientOcclusion, material.roughness );
 #endif`;
 
-function stoneMaterial({ far = false, grain = false, speck = false, uniforms, env }) {
+function stoneMaterial({ far = false, grain = false, speck = false, card = false, uniforms, env }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, envMapIntensity: env });
-  m.defines = { ...(far ? { ROCK_FAR: '' } : {}), ...(grain ? { ROCK_GRAIN: '' } : {}), ...(speck ? { ROCK_SPECK: '' } : {}) };
+  m.defines = { ...(far ? { ROCK_FAR: '' } : {}), ...(grain ? { ROCK_GRAIN: '' } : {}), ...(speck ? { ROCK_SPECK: '' } : {}), ...(card ? { ROCK_CARD: '' } : {}) };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
@@ -303,8 +454,9 @@ function stoneMaterial({ far = false, grain = false, speck = false, uniforms, en
       // part under the mean water is drawn as seen through it, and the sea is not drawn over it; a rock is simply stood
       // in the sea, whose own surface closes over what is under it)
       .replace('#include <opaque_fragment>', THREE.ShaderChunk.opaque_fragment);
+    if (card) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4( vRockW, 1.0 );\ngl_Position = projectionMatrix * mvPosition;');
   };
-  m.customProgramCacheKey = () => `stone|${far ? 1 : 0}|${grain ? 1 : 0}|${speck ? 1 : 0}`;
+  m.customProgramCacheKey = () => `stone|${far ? 1 : 0}|${grain ? 1 : 0}|${speck ? 1 : 0}|${card ? 1 : 0}`;
   return m;
 }
 
@@ -321,6 +473,11 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
   // (four materials: a rock's first three levels within the grain's reach; its third past that, its fourth, and the
   // beach's things; its last two; a speck)
   const mats = { near: stoneMaterial({ grain: !lite, uniforms, env }), small: stoneMaterial({ uniforms, env }), light: stoneMaterial({ far: true, uniforms, env }), speck: stoneMaterial({ far: true, speck: true, uniforms, env }) };
+  // (the cards' own: on the fuller path; their atlas made when the scans and their pictures have come)
+  const CD = STONES.card, cardU = { uCardA: { value: null }, uCardB: { value: null }, uCardBall: { value: CARDED.map(() => new THREE.Vector4(0, 0, 0, 1)) },
+    uCardFade: { value: new THREE.Vector4(CD.from, CD.from * (1 + CD.in), STONES.speck, STONES.speck * (1 + CD.out)) } };
+  if (!lite) mats.card = stoneMaterial({ card: true, uniforms: { ...uniforms, ...cardU }, env });
+  let atlas = null, cardKey = '';                      // the cards' atlas (a render target of two pictures), once baked
   const geos = [], state = { models: 'fetching', maps: 'fetching', planted: 0, shown: [0, 0, 0, 0, 0, 0, 0, 0], squares: 0, ms: 0 };
   // a rock's eight ways of being drawn, nearest first, and the level of its scan each takes (the last: a speck, no scan's)
   const LOD_OF = [0, 1, 2, 2, 3, 4, 5, 6], MAT_OF = [mats.near, mats.near, mats.near, mats.small, mats.small, mats.light, mats.light, mats.speck];
@@ -344,6 +501,19 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
       return m;
     });
   }
+  // ---- each rock scan's card: an instanced square (the fuller path only), drawn after the rocks' levels (it may leave a
+  // pixel out, which a tiled GPU must shade before it can know) and before the land; it casts into no shadow map
+  const cards = {};
+  if (!lite) for (const name of CARDED) {
+    const n = STONES.rocks.most[5] + STONES.rocks.most[6], g = new THREE.BufferGeometry(); geos.push(g);
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    for (const [k, size] of [['aRock', 4], ['aFoot', 4]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
+    const m = new THREE.InstancedMesh(g, mats.card, n);
+    m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = `${name}-card`; m.userData.isleTwin = true; m.renderOrder = -0.5;
+    group.add(m); cards[name] = m;
+  }
   look.adoptAll(group);                                // the island's light and shadows on them from their first drawing
   for (const m of Object.values(mats)) m.stencilWrite = false;        // (and the sea drawn over them where it covers them)
   let models = null, gone = false;
@@ -365,6 +535,42 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
     for (const t of [c, s]) { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; }
     uniforms.uRockCol.value = c; uniforms.uRockSurf.value = s; state.maps = 'drawn'; moved = true;
   }, (e) => { state.maps = 'failed'; console.error('[island] the rocks\' maps could not be fetched', e); });
+
+  // ---- THE CARDS' ATLAS, baked once the scans and their pictures have come: for each rock scan, its first level drawn
+  // flat into each of its n x n cells (the octahedron's map of directions: CARD_GLSL) from that cell's direction, its
+  // ball (the box's) filling the cell less its margin; two pictures at once (colour and cover; normal and depth), then
+  // their smaller levels made once (a card a few dozen pixels high reads one or two levels down)
+  function bakeCards() {
+    if (atlas || !mats.card || !models || state.maps !== 'drawn') return;
+    const t0 = performance.now(), N = CD.n, P = CD.px, W = CARD_SCANS * N * P, H = N * P;
+    const rt = new THREE.WebGLMultipleRenderTargets(W, H, 2, { depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+    const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BAKE_VERT, fragmentShader: BAKE_FRAG,
+      uniforms: { uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uO: { value: new THREE.Vector2() }, uCol: uniforms.uRockCol, uSurf: uniforms.uRockSurf, uLayer: { value: 0 } } });
+    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(), mesh = new THREE.Mesh(undefined, mat); mesh.frustumCulled = false; sc.add(mesh);
+    const was = renderer.getRenderTarget(), clr = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
+    renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
+    rt.viewport.set(0, 0, W, H); rt.scissorTest = false; renderer.setRenderTarget(rt); renderer.clear(true, true, false);
+    CARDED.forEach((name, s) => {
+      const md = models[name], L = md.lods[0], g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(L.pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(L.uv, 2, true)); g.setIndex(new THREE.BufferAttribute(L.idx, 1));
+      mesh.geometry = g;
+      const C = new THREE.Vector3(...md.min).add(new THREE.Vector3(...md.max)).multiplyScalar(0.5), R = new THREE.Vector3(...md.max).sub(new THREE.Vector3(...md.min)).length() / 2 * (P / (P - 2 * CD.pad));
+      mat.uniforms.uC.value.copy(C); mat.uniforms.uR.value = R; mat.uniforms.uLayer.value = md.layer;
+      cardU.uCardBall.value[md.layer].set(C.x, C.y, C.z, R);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        rt.viewport.set((s * N + i) * P, j * P, P, P); rt.scissor.set((s * N + i) * P, j * P, P, P); rt.scissorTest = true; renderer.setRenderTarget(rt);
+        mat.uniforms.uO.value.set(((i + 0.5) / N) * 2 - 1, ((j + 0.5) / N) * 2 - 1);
+        renderer.render(sc, cam);
+      }
+      g.dispose();
+    });
+    // (its smaller levels, once: a last drawing of nothing with them asked for)
+    for (const t of rt.texture) t.generateMipmaps = true;
+    rt.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(rt); mesh.visible = false; renderer.render(sc, cam);
+    rt.scissorTest = false; renderer.setRenderTarget(was); renderer.setClearColor(clr, alpha); renderer.autoClear = auto; mat.dispose();
+    atlas = rt; cardU.uCardA.value = rt.texture[0]; cardU.uCardB.value = rt.texture[1];
+    state.cards = { ms: +(performance.now() - t0).toFixed(1), size: [W, H] }; moved = true;
+  }
 
   // ---- the squares: each one's rocks as numbers (its largest first), planted nearest the eye first
   const kinds = [
@@ -403,10 +609,21 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
     return did;
   }
   // ---- which rock is drawn at which level, from where the eye is
-  const picks = {};                                    // name -> [each level's [square, k, d] list]
+  const picks = {}, cardPicks = {};                    // name -> [each level's [square, k, d] list]; each scan's cards'
   for (const name of MODELS) picks[name] = sets[name].map(() => []);
+  for (const name of CARDED) cardPicks[name] = [];
+  let carding = false;                                 // whether the cards draw the far levels now (and the fifth casts alone)
   function choose(ex, ey, ez, built) {
     for (const name of MODELS) for (const l of picks[name]) l.length = 0;
+    for (const name of CARDED) cardPicks[name].length = 0;
+    const cardsOn = !!(atlas && CD.on && STONES.force < 0), mg = STONES.again, F = CD.from, lvlIn = F <= STONES.low ? 4 : 5;
+    cardU.uCardFade.value.set(F, F * (1 + CD.in), STONES.speck, STONES.speck * (1 + CD.out));
+    const casting = cardsOn && lvlIn === 4;
+    if (casting !== carding) {
+      // (where the cards draw the fifth level's distances, it is drawn into the shadow maps alone; the sixth, not at all)
+      carding = casting;
+      for (const name of CARDED) { const m5 = sets[name][5]; if (m5) { if (casting) m5.layers.set(CASCADES.layer); else { m5.layers.set(0); m5.layers.enable(CASCADES.layer); } } }
+    }
     for (const K of kinds) {
       const T = K.C.tile, wrack = K.far === 0, order = [];
       for (const sq of K.squares.values()) { if (!sq.n) continue; const dx = Math.max(sq.i * T - ex, 0, ex - (sq.i + 1) * T), dz = Math.max(sq.j * T - ez, 0, ez - (sq.j + 1) * T); order.push([Math.hypot(dx, dz), sq]); }
@@ -423,11 +640,23 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
             while (li >= 0 && li < 3 && !sets[MODELS[sq.model[k]]][li]) li += 1;       // (the lighter path draws no rock at its first two levels and reads no grain)
           }
           if (li < 0 || (li < 6 && built && built(x, z))) continue;
+          if (cardsOn && li > 3 && cardPicks[MODELS[sq.model[k]]]) {
+            // from `from` lengths a rock is its card: in over the card's first stretch (the level before it drawn under
+            // it), out over its last (the speck drawn behind it), each list a step of the eye's own past its band; where
+            // the cards draw the fifth level's distances, it is drawn into the shadow maps alone
+            const L = d / s, m = mg / s, inside = built && built(x, z);
+            if (L < F) { if (!(inside && li < 6)) P[li].push(sq, k, d); }
+            else if (L < F * (1 + CD.in) + m && !inside) P[lvlIn].push(sq, k, d);
+            if (lvlIn === 4 && L >= STONES.low && L < STONES.last && !inside) P[5].push(sq, k, d);
+            if (L >= F - m && L < STONES.speck * (1 + CD.out) + m && !(inside && L < STONES.last)) cardPicks[MODELS[sq.model[k]]].push(sq, k, d);
+            if (L >= STONES.speck - m) P[7].push(sq, k, d);
+            continue;
+          }
           P[li].push(sq, k, d);
         }
       }
     }
-    state.shown = [0, 0, 0, 0, 0, 0, 0, 0];
+    state.shown = [0, 0, 0, 0, 0, 0, 0, 0]; state.cardsShown = 0;
     for (const name of MODELS) sets[name].forEach((m, li) => {
       if (!m) return;
       const P = picks[name][li], cap = m.instanceMatrix.count, far = !WRACK.has(name) && li >= 6;
@@ -446,12 +675,22 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
       m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aRock.needsUpdate = true; m.geometry.attributes.aFoot.needsUpdate = true;
       if (dist) m.userData.isleNear = { x: ex, z: ez, d: dist, tall: 6 };
     });
+    // the cards: as far as each can hold (their nearest first: the squares come nearest first)
+    for (const name of CARDED) {
+      const m = cards[name]; if (!m) continue;
+      const P = cardPicks[name], n = Math.min(P.length / 3, m.instanceMatrix.count), im = m.instanceMatrix.array, ar = m.geometry.attributes.aRock.array, af = m.geometry.attributes.aFoot.array, layer = sets[name][0]?.userData.layer ?? 0;
+      for (let o = 0; o < n; o++) { const sq = P[3 * o], k = P[3 * o + 1]; im.set(sq.mat.subarray(k * 16, k * 16 + 16), o * 16); ar.set(sq.rock.subarray(k * 4, k * 4 + 4), o * 4); ar[o * 4] = layer; af.set(sq.foot.subarray(k * 4, k * 4 + 4), o * 4); }
+      m.count = cardsOn ? n : 0; state.cardsShown = (state.cardsShown || 0) + m.count;
+      m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aRock.needsUpdate = true; m.geometry.attributes.aFoot.needsUpdate = true;
+    }
   }
   let at = null, moved = true, sites = '', tick = 0, coming = false;
   return {
     group, sets,
     frame(camera, built = null, now = '') {
       const e = camera.position, t0 = performance.now();
+      if (!atlas && mats.card && models && state.maps === 'drawn') bakeCards();         // (once, the frame after the scans and their pictures have come)
+      const ck = `${CD.on}|${CD.from}|${STONES.force}`; if (ck !== cardKey) { cardKey = ck; moved = true; }   // (a probe's switch: the levels chosen again)
       // (while squares are still coming, the levels are worked out every sixth frame, and once more when the last is in)
       if (plantNear(e.x, e.z)) { coming = true; if (tick++ % 6 === 0) moved = true; } else if (coming) { coming = false; tick = 0; moved = true; }
       if (now !== sites) { sites = now; moved = true; }
@@ -461,6 +700,6 @@ export function createStones(scene, { renderer, lite = false, ground, field, loo
     // a probe's numbers: what has come, how many rocks are planted, how many are drawn at each level, the triangles of one frame's
     read: () => ({ ...state, ms: +state.ms.toFixed(3), triangles: MODELS.reduce((a, name) => a + sets[name].reduce((b, m) => b + (m ? m.count * (m.userData.tris || 0) : 0), 0), 0),
       drawn: Object.fromEntries(MODELS.map((name) => [name, sets[name].map((m) => (m ? m.count : 0))])) }),
-    dispose() { gone = true; scene.remove(group); for (const g of geos) g.dispose(); for (const m of Object.values(mats)) m.dispose(); col0.dispose(); surf0.dispose(); },
+    dispose() { gone = true; scene.remove(group); for (const g of geos) g.dispose(); for (const m of Object.values(mats)) m.dispose(); col0.dispose(); surf0.dispose(); atlas?.dispose(); },
   };
 }
