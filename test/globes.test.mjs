@@ -298,6 +298,183 @@ ok('the eye looking at a planet, as at the Moon: the cube root over the adapted 
   measured.push(`the faces' mean luminance above the air on 28 November 2026 (the clockwork's light over the lit disc's solid angle): Jupiter ${jl} cd/m2, Mars ${ml}; Mercury on 28 November at 17:50 UTC ${Math.round(at('2026-11-28T17:50:00Z').list.find((g) => g.id === 'mercury').litMean)}; each full disc's brightest tenth over its mean, as its law draws it (the eye's anchor): ${IDS.map((id) => `${NAME[id]} ${GLOBE_MAPS[id].bright.toFixed(2)}`).join(', ')}`);
 });
 
+// ================================================================================================= THE SECOND SLICE
+// Every other body of bodies.js (SOLAR.md "The solar system's base layer, its second slice"): the moons, Pluto and the far
+// dwarfs, and the planets with no map. Their numbers are SOLAR.md's second slice's (measured2).
+const NOMAP = ['venus', 'titan', 'uranus', 'neptune', 'eris', 'haumea', 'makemake'];
+const clampU = (x) => (x < -1 ? -1 : x > 1 ? 1 : x);
+const cell2 = (id, lat, lon) => { const B = fx.bodies[id]; return B.rho[Math.floor((lat + 90) / B.cell)][Math.min(360 / B.cell - 1, Math.floor((lon + 180) / B.cell))] * fx.scale; };
+const row2 = (id, lat) => { const B = fx.bodies[id], r = B.rho[Math.floor((lat + 90) / B.cell)]; return r.reduce((x, y) => x + y, 0) / r.length * fx.scale; };
+ok('the second slice: every body but the Sun, the Earth and the Moon is a globe; 24 have a map, the files globemaps.js describes, each fetched only when near; 7 have none and ask for none; each wears its measured albedo, and its colour where one is measured', () => {
+  assert.deepEqual(Gl.GLOBES, ORDER.filter((id) => !['sun', 'earth', 'moon'].includes(id)), 'every body of bodies.js but the Sun, the Earth and the Moon, in its order');
+  assert.deepEqual(ALL.filter((id) => !GLOBE_MAPS[id].file), NOMAP, 'these have no map');
+  assert.deepEqual(Gl.MAPPED, ALL.filter((id) => !NOMAP.includes(id)));
+  let total = 0, largest = ['', 0];
+  for (const id of ALL) {
+    const m = GLOBE_MAPS[id], B = fx.bodies[id];
+    if (m.file) {
+      const buf = readFileSync(join(ROOT, 'src/game/solar', m.file)), sha = createHash('sha256').update(buf).digest('hex');
+      assert.equal(sha, m.sha256, id + ': the file is the one globemaps.js describes'); assert.equal(sha, B.sha256, id + ': and the one the fixture was read from');
+      assert.equal(buf.length, m.bytes); assert.equal(m.w, 2 * m.h, 'a whole sphere'); assert.ok(m.w <= 2048 && m.h <= 1024); assert.equal(m.file, `maps/${id}.jpg`); assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8, 'a JPEG');
+      assert.equal(B.RHO_MAX, m.RHO_MAX); assert.equal(B.rho.length, 180 / B.cell); assert.equal(B.rho[0].length, 360 / B.cell);
+      total += m.bytes; if (m.bytes > largest[1]) largest = [id, m.bytes];
+    } else {
+      assert.equal(m.bytes, 0); assert.equal(m.sha256, null); near(B.uniform, luminance(m.rhoMean), 1e-4, id);
+      assert.ok(/^none: no map/.test(m.credit), id + ': its credit says it has no map');
+    }
+    within(luminance(m.rhoMean) / Gl.fullAlbedo(id), 0.9, 1.1, id + ': the mean albedo over the geometric');
+    assert.ok(m.credit.length > 30 && m.note.length > 30, id + ': its source and what is not true of it are said');
+  }
+  assert.deepEqual(readdirSync(join(ROOT, 'src/game/solar/maps')).sort(), Gl.MAPPED.map((id) => id + '.jpg').sort(), 'the folder holds these maps and nothing else');
+  assert.ok(total < 6.5e6, 'the maps together under 6.5 MB: ' + total);
+  // the stopgaps say so: every map that is NASA 3D Resources' (but Mars', eased and said in the first slice)
+  for (const id of Gl.MAPPED) if (/NASA 3D Resources/.test(GLOBE_MAPS[id].credit) && id !== 'mars') assert.ok(/STOPGAP/.test(GLOBE_MAPS[id].note), id + ' is said to be a stopgap');
+  // colours: where one is measured (bodies.js) the globe wears it exactly; where not, grey, or its map's own (said)
+  const c = (id) => GLOBE_MAPS[id].rhoMean, lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  for (const id of ['venus', 'uranus', 'titan']) { const h = BODIES[id].color, t = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(lin); near(c(id)[0] / c(id)[1], t[0] / t[1], 2e-3, id + ': its measured colour'); near(c(id)[2] / c(id)[1], t[2] / t[1], 2e-3); }
+  assert.ok(c('titan')[0] > c('titan')[1] && c('titan')[1] > 1.4 * c('titan')[2], 'Titan orange');
+  assert.ok(c('uranus')[2] > 1.4 * c('uranus')[0] && c('neptune')[2] > 1.4 * c('neptune')[0], 'Uranus and Neptune blue');
+  assert.ok(c('saturn')[0] > 1.4 * c('saturn')[2], 'Saturn butterscotch');
+  assert.ok(c('io')[0] > c('io')[1] && c('io')[1] > 2 * c('io')[2], 'Io yellow');
+  for (const id of ['eris', 'haumea', 'makemake', 'triton', 'europa', 'rhea']) near(c(id)[0], c(id)[2], 1e-4, id + ': grey, its colour owed');
+  // known places stand where the maps' layout says: Iapetus' leading face dark and its trailing bright (Cassini Regio on
+  // the leading); Pluto's heart (Sputnik Planitia) bright and Cthulhu dark; Charon's north (Mordor Macula) darker than its
+  // middle; Saturn's bright equatorial zone over the latitudes on either side
+  const lead = cell2('iapetus', 0, -90), trail = cell2('iapetus', 0, 90), sputnik = cell2('pluto', 20, 175), cthulhu = cell2('pluto', -5, 80);
+  assert.ok(trail > 8 * lead, `Iapetus' trailing face over its leading: ${trail} ${lead}`);
+  assert.ok(sputnik > 3 * cthulhu, `Sputnik Planitia over Cthulhu: ${sputnik} ${cthulhu}`);
+  assert.ok(row2('charon', 85) < 0.6 * row2('charon', 0), 'Mordor Macula darker than Charon\'s middle');
+  assert.ok(row2('saturn', 3) > 1.05 * row2('saturn', 20) && row2('saturn', 3) > 1.05 * row2('saturn', -20), 'Saturn\'s equatorial zone');
+  measured2.push(`the maps: ${Gl.MAPPED.length} of the ${ALL.length} bodies have one, ${(total / 1e6).toFixed(2)} MB together (the largest ${name(largest[0])}'s, ${(largest[1] / 1024).toFixed(0)} KB; Saturn's ${(GLOBE_MAPS.saturn.bytes / 1024).toFixed(0)} KB), each fetched only when its body is ${Gl.GROW.map} pixels across; ${NOMAP.length} have none and ask for none: ${NOMAP.map(name).join(', ')}; Iapetus' leading face ${lead.toFixed(3)} and trailing ${trail.toFixed(3)}, Pluto's Sputnik Planitia ${sputnik.toFixed(2)} and Cthulhu ${cthulhu.toFixed(2)}, Charon's middle ${row2('charon', 0).toFixed(2)} and Mordor Macula ${row2('charon', 85).toFixed(2)}, Saturn's equatorial zone ${row2('saturn', 3).toFixed(3)} between ${row2('saturn', 20).toFixed(3)} (20 N) and ${row2('saturn', -20).toFixed(3)} (20 S)`);
+});
+
+ok('the second slice\'s law: Saturn\'s globe alone by Mallama and Hilton\'s Eq. 11 and 12; the moons and dwarfs by their albedo at full phase, falling as the Moon\'s light falls; PHI fitted to each and held where its equation ends', () => {
+  // Saturn's globe: the paper's numbers (Astronomy and Computing 25, 10, 2018, section 3.6), typed here from it
+  const eq11 = (a) => -8.95 - 3.7e-4 * a + 6.16e-4 * a * a, eq12 = (a) => -8.94 + 2.446e-4 * a + 2.672e-4 * a * a - 1.505e-6 * a ** 3 + 4.767e-9 * a ** 4;
+  for (const a of [0, 2, 5.5]) near(Gl.globeMagnitude('saturn', 1, 1, a), eq11(a), 1e-12, 'Eq. 11 at ' + a);
+  for (const a of [7, 30, 90, 149]) near(Gl.globeMagnitude('saturn', 1, 1, a), eq12(a), 1e-12, 'Eq. 12 at ' + a);
+  near(eq11(6), eq12(6), 0.002, 'the two meet at 6 degrees');
+  near(Gl.globeMagnitude('saturn', 9.5, 8.6, 3), eq11(3) + 5 * Math.log10(9.5 * 8.6), 1e-12, 'at its distances');
+  assert.ok(magnitudeOf('saturn', 9.5, 8.6, 0.5, -7, -5) < Gl.globeMagnitude('saturn', 9.5, 8.6, 0.5) - 0.1, 'its point keeps the rings (Eq. 10): brighter while they are open, near opposition most');
+  for (const id of ['mercury', 'venus', 'mars', 'jupiter', 'uranus', 'neptune']) for (const a of [0, 40, 100]) near(Gl.globeMagnitude(id, 2, 3, a), magnitudeOf(id, 2, 3, a), 1e-12, id + ': the clockwork\'s own');
+  // the rest: the geometric albedo at full phase on the sphere of their volume, falling as the Moon's light falls
+  const moonLaw = (a) => magnitudeOf('moon', 1, 1, a) - magnitudeOf('moon', 1, 1, 0);
+  near(moonLaw(20), 0.026 * 20 + 4e-9 * 20 ** 4, 1e-12);
+  near(Gl.fullAlbedo('iapetus'), (0.05 + 0.5) / 2, 1e-12, 'Iapetus is held to the mean of its two faces');
+  const odd = ['phobos', 'deimos', 'iapetus', 'haumea'];
+  for (const id of REST) {
+    const m = GLOBE_MAPS[id]; assert.equal(m.phi.length, 91);
+    near(Gl.phi(id, 180), Gl.phi(id, m.held), 1e-12, id + ': held past where its equation ends');
+    if (Number.isFinite(magnitudeOf(id, 1, 1, 0))) continue;
+    const R = Gl.volumeRadius(id) / AU;
+    for (const a of [0, 30, 90]) near(Gl.globeMagnitude(id, 2, 3, a), -26.74 - 2.5 * Math.log10(Gl.fullAlbedo(id) * R * R) + 5 * Math.log10(6) + moonLaw(a), 1e-12, id);
+    assert.equal(m.held, 160, id + ': held at the Moon\'s own 160');
+    // its full disc at full phase is its albedo's: PHI there near 1, as base.py put the map on the same albedo; more for a
+    // body far from a sphere seen along its equator (Phobos, Deimos) and for Iapetus against the mean of its faces
+    within(Gl.phi(id, 0), odd.includes(id) ? 1.05 : 0.97, odd.includes(id) ? 1.25 : 1.03, id + ': PHI at full');
+  }
+  // the airless fall steeply with phase, as the Moon; the cloud decks the paper measured do not
+  assert.deepEqual(REST.filter((id) => GLOBE_MAPS[id].law === Gl.MINNAERT), ['venus', 'saturn', 'titan', 'uranus', 'neptune'], 'the cloud decks: Minnaert');
+  for (const id of ['venus', 'saturn', 'titan', 'uranus', 'neptune']) assert.equal(GLOBE_MAPS[id].k, 1, id + ': k chosen 1, as Jupiter\'s');
+  for (const id of REST) if (GLOBE_MAPS[id].law !== Gl.MINNAERT) assert.ok(Gl.phi(id, 90) < 0.3, id); else if (id !== 'titan') assert.ok(Gl.phi(id, 90) > 0.7, id);
+  assert.deepEqual(['venus', 'saturn', 'uranus', 'neptune'].map((id) => GLOBE_MAPS[id].held), [179, 150, 154, 133], 'where the paper ends each');
+  measured2.push(`the phase functions (PHI at 0, 45, 90 degrees, and where each is held): ${['venus', 'saturn', 'uranus', 'neptune', 'titan', 'io', 'europa', 'phobos', 'iapetus', 'pluto'].map((id) => `${name(id)} ${[0, 45, 90].map((a) => Gl.phi(id, a).toFixed(3)).join(', ')} (${GLOBE_MAPS[id].held})`).join('; ')}`);
+});
+
+ok('the second slice: each disc\'s light under the law, over its own shape and map, is the magnitude its globe is held to at phase 0, 45 and 90 degrees (the mean of its faces within 0.01 mag); at full phase, a body held to its albedo gives that albedo\'s light', () => {
+  const rows = [];
+  for (const id of REST) {
+    for (const a of [0, 45, 90]) {
+      const law = Gl.lawLux(id, AU, AU, a), faces = [];
+      for (let lon = 0; lon < 360; lon += 30) for (const side of [1, -1]) faces.push(faceLux(id, lon, a, side));
+      const mean = -2.5 * Math.log10(faces.reduce((x, y) => x + y, 0) / faces.length / law), each = faces.map((f) => -2.5 * Math.log10(f / law));
+      near(mean, 0, 0.01, `${id} at ${a} degrees: the mean of its faces from the law (mag)`);
+      rows.push({ id, a, mean, lo: Math.min(...each), hi: Math.max(...each) });
+    }
+    if (!Number.isFinite(magnitudeOf(id, 1, 1, 0))) { const R = Gl.volumeRadius(id); near(Gl.lawLux(id, AU, AU, 0) / (sunIlluminance(AU) * Gl.fullAlbedo(id) * R * R / (AU * AU)), 1, 1e-9, id + ': p E R^2 / d^2 at full phase'); }
+  }
+  const worst = Math.max(...rows.map((r) => Math.abs(r.mean)));
+  const spread = (id) => { const r = rows.find((x) => x.id === id && x.a === 0); return `${name(id)} ${signed(r.lo, 2)} to ${signed(r.hi, 2)}`; };
+  measured2.push(`each disc's light under the law against the magnitude its globe is held to (the mean of twelve faces and both sides) at phase 0, 45 and 90 degrees: all ${REST.length} within ${worst.toFixed(4)} mag; the face turned moves it by the map's own pattern, at full phase ${['iapetus', 'deimos', 'callisto', 'pluto', 'io', 'europa', 'rhea', 'saturn'].map(spread).join(', ')}; a body with no map not at all`);
+});
+
+const GLOBES2 = Gl.createGlobes(ALL, { lat: LAT, lon: LON });
+const at2 = (t, pixel = 1e-12) => { const ms = Date.parse(t), L = DAY.at(ms, 2); horizonMatrix(LAT, LON, ms, HZ); return { ms, L, list: GLOBES2.at(ms, L, HZ, pixel), sky: sky(LAT, LON, ms, {}, { ids: ['sun', ...ALL], height: 2 }) }; };
+ok('the second slice: each body\'s size and place are the clockwork\'s and its face is turned by the IAU\'s rotation, the moons and the dwarfs placed by sky() itself', () => {
+  const worst = { size: 0, sub: 0, axis: 0, phase: 0, limb: 0, flat: 0, place: 0 }, n = { tri: 0, round: 0 };
+  for (const t of INSTANTS.slice(0, 5)) {
+    const A = at2(t);
+    for (const g of A.list) {
+      if (IDS.includes(g.id)) continue;
+      const s = A.sky[g.id], V = g.view, R = BODIES[g.id].radii;
+      assert.equal(g.share, 1, g.id + ' is a sphere through so narrow a view');
+      const { most, least } = extremes(V), drawn = 2 * Math.atan(most * V.tan) * R2D;
+      if (R[0] === R[1]) {
+        n.round += 1; worst.size = Math.max(worst.size, Math.abs(drawn / s.diameter - 1));
+        const B = (Number.isFinite(s.subLat) ? s.subLat : 0) * D2R, want = Math.sqrt((R[2] * Math.cos(B)) ** 2 + (R[0] * Math.sin(B)) ** 2) / R[0];
+        if (Math.abs(least / most - want) > worst.flat) { worst.flat = Math.abs(least / most - want); worst.flatId = g.id; }
+      } else { n.tri += 1; assert.ok(drawn <= s.diameter * (1 + 1e-9) && drawn >= s.diameter * R[2] / R[0] * (1 - 1e-9), g.id + ': a triaxial body is seen no wider than its longest axis, no narrower than its shortest'); }
+      // where it is drawn, against where sky() sees it (the same air's lift); and the phase
+      worst.place = Math.max(worst.place, Math.acos(clampU(dot([s.east, s.up, -s.north], g.seen))) * R2D * 3600);
+      worst.phase = Math.max(worst.phase, Math.abs(g.alpha - s.phaseAngle));
+      if (!Number.isFinite(s.subLat)) continue;      // no rotation adopted (Eris, Haumea, Makemake)
+      worst.sub = Math.max(worst.sub, Math.abs(wrap180(g.subLon - s.subLon)), Math.abs(g.subLat - s.subLat));
+      worst.axis = Math.max(worst.axis, Math.abs(wrap180(fromUp([g.frame[6], g.frame[7], g.frame[8]], g.dir) - (s.axis - s.zenith))));
+      const S = [0, 1, 2].map((k) => A.L.trueSun[k] * A.L.sunDistance - g.dir[k] * g.distance);
+      if (s.phaseAngle > 3) worst.limb = Math.max(worst.limb, Math.abs(wrap180(fromUp(S, g.dir) - (s.limb - s.zenith))));
+    }
+  }
+  assert.ok(worst.size < 1e-6, 'the drawn size against sky(): ' + worst.size); assert.ok(worst.flat < 1e-5, 'the flattening as seen (the search for the limb\'s narrowest is good to a few millionths): ' + worst.flat + ' ' + worst.flatId);
+  assert.ok(worst.place < 0.5, 'the place, arcseconds from sky()\'s: ' + worst.place);
+  assert.ok(worst.sub < 0.05, 'the place under the eye: ' + worst.sub); assert.ok(worst.axis < 0.01 && worst.limb < 0.01, `the north pole ${worst.axis}, the bright limb ${worst.limb}`);
+  assert.ok(worst.phase < 0.01, 'the phase angle: ' + worst.phase);
+  measured2.push(`size, place and turn at 5 instants from 1999 to 2030, the ${REST.length} bodies: the drawn limb within ${worst.size.toExponential(0)} of sky()'s diameter for the ${n.round / 5} round ones (the ${n.tri / 5} triaxial ones never wider than their longest axis nor narrower than their shortest), the flattening as seen within ${worst.flat.toExponential(0)}, the place within ${worst.place.toFixed(3)} arcseconds of sky()'s, the place under the eye within ${worst.sub.toFixed(3)} degrees, the north pole's angle within ${worst.axis.toFixed(4)}, the bright limb's ${worst.limb.toFixed(4)}, the phase angle ${worst.phase.toFixed(4)}`);
+});
+
+ok('the second slice: as played from the beach no moon is placed at all (only the far ones, once a minute, to know how far they are), and every one is a point; through a view narrowed on a planet its moons are placed only once they could be more than one', () => {
+  const G3 = Gl.createGlobes(ALL, { lat: LAT, lon: LON }), pixel = 2 * Math.tan(27.5 * D2R) / 1912, t0 = Date.parse('2026-12-02T03:00:00Z');
+  const step = (dt, px) => { const ms = t0 + dt * 1000, L = DAY.at(ms, 2); horizonMatrix(LAT, LON, ms, HZ); G3.at(ms, L, HZ, px); return G3.list; };
+  const placed = (since) => G3.list.filter((g) => g.own && g.own.when >= since).map((g) => g.id);
+  let list = step(0, pixel);
+  assert.deepEqual(placed(t0), ['pluto', 'charon', 'eris', 'haumea', 'makemake'], 'as played, only the far ones, to know how far they are');
+  for (const g of list) assert.equal(g.share, 0, g.id + ' is a point as played');
+  list = step(1, pixel); assert.deepEqual(placed(t0 + 1000), [], 'a second later, none');
+  list = step(61, pixel); assert.deepEqual(placed(t0 + 61000), ['pluto', 'charon', 'eris', 'haumea', 'makemake'], 'a minute later the far ones again');
+  // the most any moon or dwarf is seen across as played: its nearest in two centuries (as the first slice's planets)
+  const most = Math.max(...REST.filter((id) => BODIES[id].kind !== 'planet').map((id) => G3.list.find((g) => g.id === id).pixels));
+  assert.ok(most > 0.005 && most < 0.05, 'the largest a moon is seen as played, judged by its planet\'s distance (Ganymede): ' + most);
+  // through a view four hundred times narrower on Jupiter: its four large moons (and Titan, as large) could be more than a point
+  list = step(62, pixel / 400);
+  const now = placed(t0 + 62000), sizes = Object.fromEntries(list.filter((g) => g.own).map((g) => [g.id, g.pixels]));
+  for (const id of ['io', 'europa', 'ganymede', 'callisto', 'titan']) assert.ok(now.includes(id) && sizes[id] > 1.5, id + ' placed at 400 times: ' + sizes[id]);
+  for (const id of ['phobos', 'deimos', 'mimas', 'miranda', 'ariel']) assert.ok(!now.includes(id), id + ' is not placed: still far under a pixel');
+  const gan = list.find((g) => g.id === 'ganymede');
+  assert.ok(gan.share > 0.9, 'Ganymede is a sphere at 400 times');
+  measured2.push(`as played from the beach (a pixel ${(pixel * R2D * 60).toFixed(2)} arcminutes) on 2 December 2026 the moons and dwarfs are at most ${most.toFixed(3)} pixels across and none is placed but Pluto, Charon, Eris, Haumea and Makemake, once a minute; through a view four hundred times narrower Io is ${sizes.io.toFixed(1)} pixels, Europa ${sizes.europa.toFixed(1)}, Ganymede ${sizes.ganymede.toFixed(1)} (${(100 * gan.share).toFixed(0)}% sphere), Callisto ${sizes.callisto.toFixed(1)} and Titan ${sizes.titan.toFixed(1)}, and only these are placed`);
+});
+
+ok('the second slice, at real instants from the island: each disc\'s light against the magnitude its globe is held to, with the face, the phase and the distances as they are; Saturn\'s globe, and its point with the rings', () => {
+  const rows = [];
+  for (const t of ['2026-12-02T03:00:00Z', '2027-06-15T18:00:00Z']) {
+    const A = at2(t);
+    for (const g of A.list) {
+      if (IDS.includes(g.id)) continue;
+      const P = Gl.overPlace(Number.isFinite(g.subLat) ? g.subLat : 0, g.subLon), r = Math.sqrt(A.L.lux / g.sunLux) * A.L.sunDistance;
+      const lux = discLux(g.id, P.eye, g.sun, r, g.distance, g.alpha), d = -2.5 * Math.log10(lux / Gl.lawLux(g.id, r, g.distance, g.alpha));
+      const want = ['venus', 'uranus', 'neptune'].includes(g.id) ? magLux(A.sky[g.id].magnitude) : Gl.lawLux(g.id, r, g.distance, g.alpha);
+      near(g.lux, want, 1e-6 * g.lux, g.id + ': the light it is shown by (a planet\'s point\'s, Saturn\'s globe alone, the rest by their albedo)');
+      rows.push({ id: g.id, t, d, lat: g.subLat });
+    }
+  }
+  for (const r of rows) { const m = GLOBE_MAPS[r.id], span = Math.max(Math.abs(m.turn[0]), Math.abs(m.turn[1])); assert.ok(Math.abs(r.d) < span + 0.15, `${r.id} at ${r.t}: ${r.d.toFixed(3)} mag (its faces turn by ${span})`); }
+  const one = (id) => rows.find((x) => x.id === id && x.t === '2026-12-02T03:00:00Z');
+  const S = at2('2026-12-02T03:00:00Z'), sat = S.list.find((g) => g.id === 'saturn'), ss = S.sky.saturn;
+  const rings = -2.5 * Math.log10(magLux(ss.magnitude) / sat.lux);
+  assert.ok(rings < 0 && rings > -0.5, 'the rings, open a few degrees, make its point the brighter: ' + rings);
+  const w = rows.map((r) => Math.abs(r.d)), worstId = rows[w.indexOf(Math.max(...w))];
+  measured2.push(`the same at two real instants from the island (2 December 2026 and 15 June 2027): every face as it is turned, within its own map's turning of the law (the farthest, ${name(worstId.id)} ${signed(worstId.d)} mag at ${worstId.t.slice(0, 10)}); on 2 December 2026 at 03:00 UTC Saturn is ${(ss.diameter * 3600).toFixed(2)} arcsec across from ${ss.subLat.toFixed(1)} degrees of its latitude at phase ${ss.phaseAngle.toFixed(1)}, its globe ${signed(one('saturn').d)} mag from Eq. 11, and its point, with the rings (Eq. 10), ${signed(rings, 2)} mag brighter than the globe alone: what the sphere gives up as it comes in, until the rings come`);
+});
+
 // ------------------------------------------------------------------------------------------------- how it is written
 ok('the GPU reads the same numbers: the chunk is written from the constants, sky.js draws with it, and a map is fetched only when its body is near', () => {
   const g = Gl.GLOBE_GLSL;
@@ -333,7 +510,7 @@ ok('no page and no three in the globes\' numbers; they ask no clock; only sky.js
 });
 
 // `node test/globes.test.mjs --measured` prints only the lines measured so far, for writing them into SOLAR.md
-if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); process.exit(0); }
+if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); console.log('--- the second slice'); for (const line of measured2) console.log(line); process.exit(0); }
 
 ok('SOLAR.md and the README say what was built, with each map\'s credit, in the numbers these checks just measured', () => {
   const md = read('SOLAR.md'), readme = read('README.md');

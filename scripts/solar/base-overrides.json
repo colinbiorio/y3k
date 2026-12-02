@@ -57,5 +57,12 @@
   "linear": true,
   "contrast_max": 1.35,
   "credit": "NASA/JPL/Space Science Institute (Cassini), Photojournal PIA12814 (Map of Dione, October 2010; Voyager fills Cassini's gaps; the JPEG decoded at one eighth, 2880x1440); the trailing hemisphere's bright cliffs centred near 270 W"
+ },
+ "Triton": {
+  "path": "triton-2048.tif",
+  "linear": true,
+  "gaps": true,
+  "contrast_max": 1.35,
+  "credit": "USGS Astrogeology / LPI (P. Schenk), Triton Voyager 2 global colour mosaic 600 m (PIA18668, 2014; box-averaged to 2048x1024); registered: the south polar cap reaches the pole; brightness only (its colours are Voyager's filters)"
  }
 }

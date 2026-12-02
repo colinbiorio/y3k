@@ -235,13 +235,14 @@ export function createGlobes(ids = GLOBES, where = null) {
       if (g.at >= 0) continue;
       const o = g.own, far = g.parent >= 0 ? L.planets[g.parent].distance : o.distance, age = Math.abs(ms - o.when) / 1000;
       const guess = far > 0 ? 2 * BODIES[g.id].radii[0] / far / pixel : Infinity;
+      g.pixels = Number.isFinite(guess) ? guess : 0;
       if (!(age < PLACE.every) && guess > PLACE.margin * GROW.disc[0]) want.push(g.id);
       else if (!(age < PLACE.far) && g.parent < 0) want.push(g.id);
     }
     place(ms, L);
     for (const g of list) {
       const p = g.at >= 0 ? L.planets[g.at] : g.own;
-      if (!p || !(p.distance > 0)) { g.share = 0; g.pixels = 0; continue; }
+      if (!p || !(p.distance > 0)) { g.share = 0; if (g.at >= 0) g.pixels = 0; continue; }      // (a body not placed keeps the size it was judged at)
       g.distance = p.distance;
       g.pixels = 2 * Math.asin(Math.min(1, BODIES[g.id].radii[0] / p.distance)) / pixel; g.share = sphereShare(g.pixels);
       if (g.at < 0 && Math.abs(ms - p.when) > 1000 * PLACE.every * 1.5) g.share = 0;      // not placed lately: it is a point (and is not drawn)

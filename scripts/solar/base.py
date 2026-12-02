@@ -27,8 +27,9 @@ after it), the maps that replace them: Cassini's map of Jupiter (PIA07782) and o
 mosaics of Rhea and of Mercury (MESSENGER MDIS colour, 665 m, reduced first to 2048 x 1024 by base-reduce.py: it is
 798 MB); Cassini's maps of Mimas (PIA14926), Tethys (PIA14931, box-averaged to 2880 x 1440 first) and Dione (PIA12814,
 its JPEG decoded at an eighth); Saturn's bands read from Cassini's two natural-colour portraits (PIA06193, PIA17474:
-saturn-bands.py); Pluto's and Charon's from New Horizons' derived maps (pluto-nh.py). Needs numpy and Pillow, and
-tifffile for the mosaics.
+saturn-bands.py); Pluto's and Charon's from New Horizons' derived maps (pluto-nh.py); Triton's from the USGS/LPI
+Voyager 2 global colour mosaic (600 m, 300 MB, box-averaged band by band to 2048 x 1024 first, as base-reduce.py does).
+Needs numpy and Pillow, and tifffile for the mosaics.
 """
 import json, os, sys
 import numpy as np
@@ -74,7 +75,7 @@ BLACK_GAPS = {'Triton', 'Miranda', 'Ariel', 'Umbriel', 'Titania', 'Oberon'}   # 
 EASE = {'Mars': 0.33}   # T-II: the NASA 3D Mars map's contrast is three times Mars' own in V (its faces turned by 0.34 mag, Mars by ~0.1)
 SAT_GAMMA = {'Saturn': 1.6}   # T-II by eye against Cassini's true-colour views: zones white, belts tan
 GREY = {'Phobos', 'Deimos', 'Europa', 'Ganymede', 'Callisto', 'Mimas', 'Enceladus', 'Tethys', 'Dione', 'Rhea', 'Iapetus',
-        'Miranda', 'Ariel', 'Umbriel', 'Titania', 'Oberon'}
+        'Miranda', 'Ariel', 'Umbriel', 'Titania', 'Oberon', 'Triton'}   # Triton: Voyager's colour mosaic is filter-false (green): grey until measured
 
 def load_override(o, W=2048):
     """A mission mosaic (USGS GeoTIFF, 8 or 16 bit, one band or three): block-averaged to W x W/2 in its own (linear)

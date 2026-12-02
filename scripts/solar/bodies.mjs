@@ -25,7 +25,8 @@ const LIST = [['sun', 10, 'star', null], ['mercury', 199, 'planet', 'sun'], ['ve
 // (Jovian, Saturnian, Uranian, Neptunian, Mars, Pluto). Eris, Haumea, Makemake: JPL SSD "Planetary Physical Parameters".
 const ALBEDO = { mercury: [0.142, 0.068], venus: [0.689, 0.77], earth: [0.434, 0.294], moon: [0.12, 0.11], mars: [0.170, 0.250], jupiter: [0.538, 0.343], saturn: [0.499, 0.342], uranus: [0.488, 0.300], neptune: [0.442, 0.290], pluto: [0.52, 0.72],
   phobos: [0.07], deimos: [0.08], io: [0.62], europa: [0.68], ganymede: [0.44], callisto: [0.19], mimas: [0.6], enceladus: [1.0], tethys: [0.8], dione: [0.7], rhea: [0.7], titan: [0.22], iapetus: [0.05, null, 0.5],
-  miranda: [0.32], ariel: [0.39], umbriel: [0.21], titania: [0.27], oberon: [0.23], triton: [0.72], charon: [0.42], eris: [0.84], haumea: [0.72], makemake: [0.81] };
+  miranda: [0.32], ariel: [0.39], umbriel: [0.21], titania: [0.27], oberon: [0.23], triton: [0.72], charon: [0.42], eris: [0.84], haumea: [0.51], makemake: [0.81] };
+// (Haumea's 0.51 +- 0.02 is Ortiz et al. 2017's, which goes with their larger shape below; JPL's 0.72 went with 715 km)
 // Geometric albedos in three bands: A. Mallama, B. Krobusek and H. Pavlov, "Comprehensive wide-band magnitudes and
 // albedos for the planets", Icarus 282, 19 (2017), table 7: Sloan r' (623 nm), Johnson V (551 nm), and the mean of
 // Johnson B (445 nm) and Sloan g' (477 nm). The colour is these three as red, green and blue, the largest set
@@ -58,7 +59,16 @@ const GAPS = { saturn: [['Encke', 133410], ['Keeler', 136487]] };
 // Eris, Haumea, Makemake are not in the kernels: JPL SSD "Planetary Physical Parameters" (equatorial and mean
 // radius km, mass 1e18 kg, rotation days), with G = 6.67430e-20 km^3 kg^-1 s^-2.
 const G = 6.67430e-20;
-const OUTER = { eris: { radii: [1200, 1200, 1200], mass: 16600e18, rotation: 1.079 }, haumea: { radii: [715, 715, 715], mass: 4006e18, rotation: 0.1631 }, makemake: { radii: [714, 714, 714], mass: 3100e18, rotation: 0.937 } };
+// Haumea's shape, spin and turn are not JPL's (a sphere of 715 km): J. L. Ortiz et al., "The size, shape, density and
+// ring of the dwarf planet Haumea from a stellar occultation", Nature 550, 219 (2017), from the occultation of
+// 21 January 2017 and the light curve: a triaxial ellipsoid of semi-axes 1161 +- 30, 852 +- 4 and 513 +- 16 km, spinning
+// in 3.915341 +- 0.000005 h (their ref. 16) about the pole of its ring and of Hi'iaka's orbit, J2000 RA 285.1 +- 0.5 and
+// Dec -10.6 +- 1.2 degrees (their Solution 1). HAUMEA_W0 sets the turn: at the occultation, about 03:09 UT, Haumea was at
+// its faintest, its longest axis (a, longitude 0 here) toward the Earth (their Methods), so the light that left it
+// then has the Earth over longitude 0 (the occultation's own geometry: sky() from the Wendelstein observatory). The period's
+// uncertainty turns that phase by about ten degrees a decade: T-II for the face, not for the pole.
+const HAUMEA_W0 = 267.15;
+const OUTER = { eris: { radii: [1200, 1200, 1200], mass: 16600e18, rotation: 1.079 }, haumea: { radii: [1161, 852, 513], mass: 4006e18, rotation: 3.915341 / 24, pole: { ra: [285.1, 0, 0], dec: [-10.6, 0, 0], w: [HAUMEA_W0, 360 / (3.915341 / 24), 0], terms: [] } }, makemake: { radii: [714, 714, 714], mass: 3100e18, rotation: 0.937 } };
 
 const num = (x) => String(Number(x.toPrecision(15)));
 const arr = (a) => '[' + a.map((x) => (Array.isArray(x) ? arr(x) : x === null || x === undefined ? 'null' : typeof x === 'string' ? JSON.stringify(x) : num(x))).join(', ') + ']';
@@ -88,7 +98,7 @@ for (const [id, code, kind, parent] of LIST) {
     f.push(`pole: { ra: ${arr(pad(ra))}, dec: ${arr(pad(dec))}, w: ${arr(pad(w))}, terms: ${arr(terms)} }`);
   } else {
     const o = OUTER[id];
-    f.push(`gm: ${num(o.mass * G)}`, `radii: ${arr(o.radii)}`, `rotation: ${num(o.rotation)}`, 'pole: null');
+    f.push(`gm: ${num(o.mass * G)}`, `radii: ${arr(o.radii)}`, `rotation: ${num(o.rotation)}`, o.pole ? `pole: { ra: ${arr(o.pole.ra)}, dec: ${arr(o.pole.dec)}, w: ${arr(o.pole.w)}, terms: [] }` : 'pole: null');
   }
   const al = ALBEDO[id];
   if (al) { f.push(`albedo: ${al[0]}`); if (al[1] != null) f.push(`bond: ${al[1]}`); if (al[2] != null) f.push(`albedoTrailing: ${al[2]}`); }
@@ -110,19 +120,20 @@ const head = `// bodies.js — WHAT EACH BODY IS: its pull, its size, how it tur
 // radii     km, the three semi-axes (toward the planet or along the equator, across, and the pole): NAIF's
 //           pck00011.tpc, which carries the IAU Working Group on Cartographic Coordinates and Rotational Elements'
 //           2015 report (B. A. Archinal et al., Celestial Mechanics and Dynamical Astronomy 130, 22, 2018). The
-//           giants' are at the 1 bar level. Eris, Haumea, Makemake: JPL's mean radius, as a sphere; Haumea is in
-//           truth a long ellipsoid, and that shape is owed.
+//           giants' are at the 1 bar level. Eris, Makemake: JPL's mean radius, as a sphere. Haumea: the triaxial
+//           ellipsoid of J. L. Ortiz et al. (Nature 550, 219, 2017), from a stellar occultation and its light curve.
 // pole      the IAU model of the same report, from the same kernel, in degrees: the north pole's right ascension
 //           ra = ra[0] + ra[1] T + ra[2] T^2 and declination (ICRF), the prime meridian's angle
 //           w = w[0] + w[1] d + w[2] d^2, with T Julian centuries and d days of TDB from J2000; then for each
 //           six numbers of terms (angle at J2000, its rate per century, its square term; coefficients for ra,
 //           dec, w): ra += c sin(angle), dec += c cos(angle), w += c sin(angle). The Earth's is the IAU's
 //           approximation, kept for the record: ephemeris.js turns the Earth by precession, nutation and sidereal
-//           time. null where the IAU has adopted none.
+//           time. Haumea's is Ortiz et al.'s ring pole, its spin period and the turn its occultation showed (its
+//           longest axis toward the Earth): not the IAU's, which has adopted none. null where none is known.
 // rotation  sidereal days for one turn, 360 / w[1]; negative when the body turns backwards about its IAU north
 //           pole. For the giants this is the rotation of the magnetic field (System III).
 // albedo    geometric, visual; bond where it is known. NASA's planetary and satellite fact sheets (D. R. Williams,
-//           NSSDCA, Goddard); the three outer dwarfs from JPL's table. Iapetus has two faces: albedo is the
+//           NSSDCA, Goddard); Eris and Makemake from JPL's table, Haumea Ortiz et al.'s. Iapetus has two faces: albedo is the
 //           leading one, albedoTrailing the other.
 // color     0xRRGGBB, the planet's own colour under sunlight taken as white: the geometric albedos of A. Mallama,
 //           B. Krobusek and H. Pavlov (Icarus 282, 19, 2017, table 7) at 623, 551 and about 460 nm as red, green

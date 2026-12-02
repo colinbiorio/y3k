@@ -102,10 +102,14 @@ BODIES = {
     'umbriel': {'name': 'Umbriel', 'law': LS, 'k': 0.0, 'held': 160, 'cell': 6, 'credit': N3D.format('Uranus - Umbriel'), 'note': VOYAGER.format(59)},
     'titania': {'name': 'Titania', 'law': LS, 'k': 0.0, 'held': 160, 'cell': 6, 'credit': N3D.format('Uranus - Titania'), 'note': VOYAGER.format(62)},
     'oberon': {'name': 'Oberon', 'law': LS, 'k': 0.0, 'held': 160, 'cell': 6, 'credit': N3D.format('Uranus - Oberon'), 'note': VOYAGER.format(61)},
-    'neptune': {'name': 'Neptune', 'law': MIN, 'k': 1.0, 'held': 133, 'cell': 6, 'credit': N3D.format('Neptune'),
-                'note': 'a STOPGAP: a picture whose streaks look partly painted, put on Neptune\'s measured albedo and colour (its colour\'s distance from white x0.44 of the picture\'s); Minnaert\'s k chosen 1 (T-II); its longitudes mean nothing (its clouds drift)'},
-    'triton': {'name': 'Triton', 'law': LS, 'k': 0.0, 'held': 160, 'cell': 6, 'credit': N3D.format('Neptune - Triton'),
-               'note': 'a STOPGAP from Voyager 2: 80% never seen, given the seen part\'s mean and said; its own colour as the picture has it (unmeasured: T-III); its longitudes not checked'},
+    # Neptune has no map: NASA 3D Resources' picture of it is a swirl texture over the whole planet, where Voyager 2 saw a
+    # near-uniform blue disc with a few bright streaks and one dark spot (Orion, looking at it, 1 December 2026)
+    'neptune': {'name': 'Neptune', 'file': False, 'law': MIN, 'k': 1.0, 'held': 133, 'cell': 6,
+                'credit': 'none: no map (NASA 3D Resources\' picture of Neptune is a swirl texture over the whole planet); its albedo from NASA\'s planetary fact sheet and its colour from Mallama, Krobusek and Pavlov (2017), through bodies.js',
+                'note': 'a plain disc of its measured albedo and colour, as Voyager 2 saw it to the eye: near-uniform blue; its few bright streaks and its dark spot are not in it; Minnaert\'s k chosen 1 (T-II)'},
+    'triton': {'name': 'Triton', 'law': LS, 'k': 0.0, 'held': 160, 'cell': 6,
+               'credit': 'USGS Astrogeology Science Center and the Lunar and Planetary Institute (P. Schenk): Triton Voyager 2 Global Color Mosaic 600m, PIA18668 (2014)',
+               'note': 'Voyager 2 saw the southern hemisphere in its summer, the pole in daylight: the north never seen (39%) filled smoothly from the seen part and said; brightness only, grey (Voyager\'s filter colours are not Triton\'s: its colour is owed); its photographs\' shading eased toward the mean (x0.35 at most, as the Cassini maps\'); box-averaged from 14138 x 7069 first. (NASA 3D Resources\' map of Triton, the first stopgap, puts that view between 80 N and 15 S and was dropped)'},
     'pluto': {'name': 'Pluto', 'law': LS, 'k': 0.0, 'held': 160, 'cell': 6,
               'credit': 'NASA/JHUAPL/SwRI: New Horizons\' derived maps (PDS4 nh_derived v4.0): the LORRI Bond albedo map for brightness, the MVIC colour mosaic\'s Red and Blue bands for colour (scripts/solar/pluto-nh.py)',
               'note': 'the south New Horizons never saw (34%, in its winter night in 2015) filled smoothly and said; the Bond albedo\'s pattern stands for the visible one\'s (T-II); colour from two bands, green between them; the seams between the encounter\'s and the approach\'s images are in the data'},
