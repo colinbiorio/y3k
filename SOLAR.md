@@ -1193,7 +1193,7 @@ read: said in its row, and in the map's own numbers (`globemaps.js`).
 | Europa | 1440 x 720, 260 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Europa): NASA/JPL/USGS | a STOPGAP: made grey and contrasty, then given Europa's MEASURED colour whole (0xfffcf0); its red-brown lineae are not in a grey picture (owed: a map that keeps colour); its longitudes not checked |
 | Ganymede | 1440 x 720, 341 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Ganymede): NASA/JPL/USGS | a STOPGAP: made grey, then given Ganymede's MEASURED colour whole (0xfffcf2); its longitudes not checked |
 | Callisto | 1440 x 720, 410 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Callisto): NASA/JPL/USGS | a STOPGAP: made grey, then given Callisto's MEASURED colour whole (0xfffcef); a blurred white band where the picture's maker filled a gap; its longitudes not checked |
-| Saturn | 2048 x 1024, 84 KB | NASA/JPL/Space Science Institute: Cassini's natural-colour portraits PIA06193 (6 October 2004) and PIA17474 (10 October 2013), their bands read with JPL Horizons' geometry (scripts/solar/saturn-bands.py) | zonal, from two epochs: the south as in October 2004, the north as in October 2013 (its hemispheres change colour with its seasons; December 2026, just past the 2025 equinox, is a third state: T-III); the hexagon is rings of colour at its latitudes, the 2011 storm's wave a bright line at 42 N; south of 86 S the last latitude seen; Minnaert's k chosen 1 (the portraits' own fits gave 1.10 and 0.85); drawn without its rings (the next slice), so its light is its globe's alone |
+| Saturn | 2048 x 1024, 84 KB | NASA/JPL/Space Science Institute: Cassini's natural-colour portraits PIA06193 (6 October 2004) and PIA17474 (10 October 2013), their bands read with JPL Horizons' geometry (scripts/solar/saturn-bands.py) | zonal, from two epochs: the south as in October 2004, the north as in October 2013 (its hemispheres change colour with its seasons; December 2026, just past the 2025 equinox, is a third state: T-III); the hexagon is rings of colour at its latitudes, the 2011 storm's wave a bright line at 42 N; south of 86 S the last latitude seen; Minnaert's k chosen 1 (the portraits' own fits gave 1.10 and 0.85); its own light is its globe's alone (Eq. 11 and 12): its rings are drawn with it (ringmaps.js), and the two together held to Eq. 10 |
 | Mimas | 2048 x 1024, 313 KB | NASA/JPL/Space Science Institute: Cassini's map of Mimas, PIA14926 (June 2012; Voyager fills Cassini's gaps) | a mosaic of photographs with their shading baked in: its contrast eased toward the mean (x0.30), so it keeps the shapes, not the albedo's own pattern (T-II); grey (its colour is owed); longitudes checked on Herschel (1.4 S, 111.8 W) |
 | Enceladus | 2048 x 1024, 403 KB | NASA/JPL/Space Science Institute: Cassini's map of Enceladus, PIA12564 (February 2010) | a mosaic of photographs with their shading baked in: its contrast eased toward the mean (x0.28), so it keeps the shapes, not the albedo's own pattern (T-II); grey |
 | Tethys | 2048 x 1024, 481 KB | NASA/JPL/Space Science Institute: Cassini's map of Tethys, PIA14931 (June 2012) | box-averaged to 2880 x 1440 first; its photographs' shading eased toward the mean (x0.33): the shapes, not the albedo's own pattern (T-II); grey; longitudes checked on Odysseus (32.8 N, 128.9 W) |
@@ -1272,7 +1272,7 @@ times: those are owed on mains power):
 - **Saturn's step**: its point shows the globe and its rings (Eq. 10), its sphere the globe alone (Eq. 11). As the
   sphere comes in the total falls by the rings' share: 0.07 mag on 2 December 2026, with the rings open six degrees and
   the phase five; more when the rings open wider (about a magnitude at opposition with the rings open 27 degrees).
-  **Rough until the third slice**, which draws the rings.
+  **Rough until the third slice**, which draws the rings. (Ended by the third slice: the sphere wears its rings, and the whole is held to Eq. 10.)
 - **Only five moons are points** (Jupiter's four and Titan): Saturn's others, the Uranian moons, Triton, Mars' two,
   Charon and the dwarfs are drawn only from a pixel and a half, and not at all before. A moon's point has no veil.
 - **No eclipses and no shadows**: a moon in its planet's shadow stays lit; a moon's shadow does not fall on its planet;
@@ -1307,6 +1307,141 @@ times: those are owed on mains power):
   moons; the USGS's Galilean mosaics).
 - **Shadows and eclipses**: a planet's shadow on its moons, a moon's on its planet: one look along the Sun's way, as the
   rings' will be.
+
+## The solar system's base layer, its third slice: Saturn's rings (2 December 2026)
+
+Saturn wears its rings: a lit, translucent annulus in its equatorial plane, seen at its true opening, its structure
+Voyager 2's and its light Cassini's, casting its shadow on the globe and taking the globe's. **Behind the same switch**
+(`?sky=true`); without it nothing has changed. With it, as played from the beach, Saturn is a point (0.17 pixels) and
+nothing of this is drawn; the rings' numbers come with the sky's modules (`ringmaps.js`) and no file is fetched for
+them. This ends the second slice's step. Saturn's point keeps Mallama and Hilton's Eq. 10, the globe and its rings,
+and its sphere now shows the same light: on 2 December 2026 the sphere without its rings was 0.07 mag fainter than the
+point; with them it is 0.02 brighter.
+
+| file | what changed |
+|---|---|
+| `solar/ringmaps.js` | GENERATED by `scripts/solar/rings.py`: the strip (2048 texels from 72,000 to 142,500 km: the particles' w P in three colours and exp(-tau), a byte each), the rings' phase law K(alpha) over the globe's PHI, the fit's residuals, the credits |
+| `solar/globes.js` | the rings as numbers: `RINGED`, the strip read as the GPU reads it, its smaller levels made to keep the light (`ringLevels`), the slab, the phase law, the tilt, where a look crosses the ring plane (`ringCross`); `createGlobes` gives Saturn its rings' factor, the Sun's size there and how far its square must reach; `RING_GLSL`, the same for the GPU |
+| `solar/globemaps.js`, `scripts/solar/globe-maps.py` | Saturn's note says its rings are drawn now (nothing else changed) |
+| `../sky.js` | Saturn's square of sky holds its rings: each pixel takes 1 to 16 looks (more the smaller Saturn is), in a rook's pattern, and is drawn premultiplied, the rings translucent to what is behind them; the GPU probe (`globeOnGpu`) draws them too |
+| `scripts/solar/rings.py` | makes `ringmaps.js` from Voyager's file, Cassini's picture and `saturn-bands.py`'s camera |
+
+### The method
+
+- **The structure**: Voyager 2's photopolarimeter watching delta Scorpii pass behind the rings on 26 August 1981
+  (0.264 micron): **the PDS Ring-Moon Systems Node, volume VG_2801**, `EASYDATA/KM010/PS1P01.TAB`, the NORMAL optical
+  depth every 10 km from 72,000 to 142,500 km; the 155 samples below the noise, all in the B ring's core, taken as
+  opaque (tau 5). In the game, 2048 texels of 34.4 km: the Cassini division, the Encke gap (325 km), the B ring's and
+  the A ring's edges are kept; the Keeler gap (42 km) and the F ring's narrow core are smeared.
+- **The lit face**: **Cassini's natural-colour portrait PIA06193** (6 October 2004; NASA/JPL/Space Science Institute),
+  through the true camera `saturn-bands.py` fitted on the globe (JPL Horizons' geometry: the eye 15.02 degrees south of
+  the ring plane, the Sun 23.74 south, phase 72.6). Each pixel's ray meets the ring plane at a radius, and pixels where
+  the planet stands in front, shows through from behind, or shades the rings are left out (1,193,657 kept). Medians in
+  20 km bins. The two sources, 23 years and two spacecraft apart, put every edge at the same radius (Orion's
+  `ring_colour.py` and `slab.py`, 1 and 2 December, ported into `rings.py`).
+- **The particles' w P**, read through a single-scattering slab, for the face the Sun is on and the other one:
+  `I/F = w P(alpha) mu0 / (4 (mu + mu0)) (1 - exp(-tau (1/mu + 1/mu0)))` and
+  `I/F = w P(alpha) mu0 / (4 (mu - mu0)) (exp(-tau / mu) - exp(-tau / mu0))`. The picture's light over the first, with
+  Voyager's tau blurred to the picture's 50 km, gives w P(72.6) by radius, relative to the B ring's median: the C ring
+  0.31, the A ring 0.57, the Cassini division 0.75. Where the rings are thin (tau under 0.3), the picture's own scattered
+  light from the B ring is divided by a small depth and stands up in spikes, so there the region's median is used.
+  The colour comes from the same picture: the B ring is the reddest, the A ring less so, the C ring and the Cassini
+  division neutral to bluish.
+- **The absolute scale**, from the globe in the same picture: the picture's light over the game's own globe there (its
+  map, PHI(72.6) from Eq. 12, its law), over the visible lit disc. The B ring's w P(72.6) comes out 1.24, its I/F
+  there 0.19. The two laws differ (Minnaert's k is 1 in the game and 1.10 in the picture's fit), which moves this by
+  about 5% either way between the disc's middle and its edge (T-II).
+- **The whole light, and the rings' phase law** (the fit in `rings.py`). w P(alpha) = K(alpha) wP_rel(r): one phase
+  function for every radius (T-II). Saturn's whole light is the globe as the second slice set it, dimmed where the
+  rings stand in front (exp(-tau / mu)) and where their shadow falls (exp(-tau / mu0)), plus the rings (their lit face,
+  or the face the Sun is not on), dimmed where the globe hides or shades them. It is summed over the globe's surface and
+  the ring plane at the Earth's own geometries, asked of the clockwork every ten days from 1996 to 2033 (1,352: two
+  closings and two openings). K is then fitted so that the whole is **Mallama and Hilton's Eq. 10**, whose sin(beta)
+  terms are the rings. It comes out K = 4.92 (1 + 0.30 exp(-alpha / 0.5)) (1 - 0.036 alpha): the rings' opposition surge,
+  6.39 at opposition and 3.77 at 6.5 degrees. It is multiplied by (sqrt(mu mu0) / 0.3)^0.10, because the rings brighten
+  as they open more than one scattering says (the "tilt effect"; the power was read from the fit, out of 0 to 0.6 tried).
+  Past 6.5 degrees, where Eq. 10 ends, K falls as (180 - alpha)^n through K(6.5) and the picture's own w P at 72.6:
+  n = 2.32, read from those two, not chosen (T-II). On the GPU the rings' factor is K over the globe's PHI, applied on
+  top of the globe's own.
+- **The shadows**. The rings' on the globe: the line from a place on the globe toward the Sun crosses the ring plane
+  at a radius, and the light that reaches the place is exp(-tau / mu0). The globe's on the rings: the line from a piece
+  of ring toward the Sun meets the globe (in the squashed axes, where the globe is a unit sphere). Its penumbra is the
+  Sun's own size from Saturn (0.028 degrees across its radius), widened by a look's share of the pixel. With the Sun
+  low over the rings the globe's shadow runs right across them.
+- **A pixel's looks.** A ring seen nearly edge on is a line under a pixel thick, so each pixel of Saturn's square takes
+  16 looks while Saturn is under 48 pixels across, 4 under 400 and 1 beyond. They are set in a rook's pattern, each
+  look at a height of its own. Each look reads the strip at the level its share of the pixel spans. The strip's smaller
+  levels are made in `globes.js`, not by the GPU: each keeps the mean light at the slant 1/mu + 1/mu0 the rings are
+  seen and lit at, and is remade when that slant moves by a tenth (from the Earth, over weeks). The light of a plain
+  mean of w P and exp(-tau) is not the mean of the light.
+- **Drawing.** Saturn's square reaches its rings (2.36 equatorial radii, more from near). It is drawn premultiplied:
+  it adds the pixel's light, its looks summed and shown once, and keeps of what is behind it (a star, a farther moon)
+  what the rings let through.
+
+### What was measured
+
+`node test/globes.test.mjs` measures and prints these (no GPU), and fails if a line here stops being true.
+
+- The strip: 2048 texels of 34.4 km from 72,000 to 142,500 km; by ring (the normal optical depth, then w P relative to the B ring's median, red over blue): the C ring 0.09, 0.31, 0.98; the B ring 1.67, 1.00, 1.42; the Cassini division 0.09, 0.75, 0.97; the A ring 0.47, 0.57, 1.25; the Encke gap lets through 98%
+- The rings' phase law: K(alpha) = 4.9157 (1 + 0.3 exp(-alpha / 0.5)) (1 - 0.036 alpha) to 6.5 degrees (K the B ring's w P: 6.39 at opposition, 3.77 at 6.5), times (sqrt(mu mu0) / 0.3)^0.1; past 6.5 as (180 - alpha)^2.324 through Cassini's own w P of 1.2438 at 72.61 degrees (2.10 at 45, 0.82 at 90); against Eq. 10 at 1352 Earth geometries from 1996 to 2033, rms 0.016 mag where the rings are open past 3 degrees
+- The rings in the picture: from far off over -12.9 degrees their outer edge stands 2.3644 limbs out along the equator and 0.5279 across it (2.3644 and 0.5279: 142,500 km over Saturn's 60,268, and that times sin B); a crossing from 2.6 to 22,000 radii out is on the look within 1e-9 of its radius
+- Saturn's whole light under the law, the globe and the rings with their shadows, against Eq. 10 (mag; one look a cell, the globe's six degree bands) at 12 Earth geometries: 1999-11-06 (open 20.0, phase 0.3) +0.008; 2002-12-17 (open 26.6, phase 0.1) -0.011; 2005-01-13 (open 22.9, phase 0.1) +0.003; 2009-09-04 (open 0.0, phase 1.2) -0.057; 2013-04-28 (open 18.2, phase 0.3) +0.007; 2017-06-15 (open 26.7, phase 0.1) -0.010; 2022-08-14 (open 13.8, phase 0.1) +0.003; 2025-09-21 (open 1.9, phase 0.3) -0.018; 2026-12-02 (open 7.2, phase 5.3) -0.021; 2027-06-15 (open 12.5, phase 5.3) +0.009; 2027-10-18 (open 13.0, phase 0.3) +0.013; 2032-01-15 (open 26.6, phase 3.8) -0.013; the globe alone, as the second slice drew it, stood +0.068 from it (the fainter) on 2 December 2026 and +0.859 on 17 December 2002
+- The strip's smaller levels keep the rings' light at the slant seen (within 2% at every level at slants 4.4 and 16, where plain means of w P and exp(-tau) give 109% of it at the smallest)
+- The rings' numbers: ringmaps.js, 14.4 KB, one more of the sky's modules (fetched with them behind the switch, not before); no map is fetched for the rings
+
+**On the GPU** (the M2's own chip, headless Chromium on Metal; not in `npm test`; on mains power, 2 December):
+
+- **Saturn's whole light, read back.** The probe's chunk draws Saturn and its rings 1024 by 1024 from 1 au, two by two
+  looks a pixel, with the eye and the Sun at the Earth's own latitudes and phase of 19 dates from 1996 to 2032. The
+  light is summed over the pixels' solid angles and set against the clockwork's Eq. 10: from -0.024 to +0.002 mag at
+  every date but the 2009 crossing (-0.059, the Earth on the face the Sun is not on, where Eq. 10's beta is 0). On
+  2 December 2026 it is -0.023 (the globe alone: +0.068 fainter than the point, as the second slice had it). The CPU's
+  sums above (the globe's six degree bands) and these (its map) agree to about 0.013 mag.
+- **Small, where the point gives way to it.** The same Saturn drawn across 2.5, 3, 3.5 and 4 pixels (the sphere comes in
+  from 1.5 to 4) gives the light of the 1024-pixel drawing within 0.013 mag. At 8 to 16 pixels it is up to 0.021 mag
+  brighter, because the strip's smaller levels, made for the slant the rings are seen at, let a little too much of the
+  globe through. At 1.5 and 2 pixels it is 0.06 to 0.10 fainter, where the sphere is 0 and 10% of what is drawn.
+- **The pictures** (kept outside the repository). From the island on 2 December 2026 at 10:30 UTC (21:30 there, the
+  rings open 6.1 degrees to us and the Sun 8.6 south of them, phase 5.3), the view narrowed: a point as played, its
+  sphere coming in at ten times, at forty (6.6 pixels) a disc with its rings as a tilted line, and at two hundred to
+  eight hundred times (133 pixels) the rings round the globe as the island sees them, the rings' shadow a dark line where
+  they cross it and the globe's shadow a gap behind its limb. At the 2027 opposition (18 October 13:00 UTC, the rings
+  open 12.9 degrees, phase 0.3) the B ring cream-white, the A ring greyer, the Cassini division a fine dark line, the C
+  ring the dusky "crepe" ring inside. From a probe camera 20 radii out: as the Earth sees it, open as in 2032, and the
+  globe's shadow right across the rings at 45 and 90 degrees of phase with the Sun 8.6 degrees over them. The face the
+  Sun is not on, seen from the north: the B ring dark, the C ring and the Cassini division lit by the light come through.
+- **Fetched.** With the switch off: nothing of the sky's. With it on, as played: the sky's modules (one more:
+  `ringmaps.js`) and no map. Narrowed on Saturn: its map, and nothing for the rings.
+FRAMES_AND_SMOKES
+
+### What is approximated in the third slice
+
+- **One cut through the rings, at one longitude** (Voyager's): no spokes, no wakes, no A ring asymmetry; no D, E or G
+  ring; the F ring's core smeared over its texel; the Keeler gap lost.
+- **One phase function for every radius**, its scale and its fall set by Saturn's whole light at the Earth's phases,
+  and past 6.5 degrees by a power law through one picture. The C ring's and the Cassini division's own phase curves,
+  and the forward throw of the dusty rings at high phase, are not in it (T-II).
+- **One scattering.** The B ring's multiple scattering is carried by K and the tilt term at the Earth's geometries.
+  Seen from elsewhere (a probe at 45 or 90 degrees, the face the Sun is not on) the rings are the slab's alone (T-II).
+- **Below 3 degrees of opening the paper's two equations disagree.** Eq. 10 at beta = 0 is 0.036 mag fainter than the
+  paper's own globe-only Eq. 11 at opposition, and 0.17 fainter at 6 degrees of phase (its 0.026 mag a degree is not
+  Eq. 11's). The globe stays Eq. 11 and the rings can only add light, so there the whole is brighter than Eq. 10: on
+  average by 0.08 mag under 1 degree of opening, 0.06 from 1 to 3 and 0.04 from 3 to 6 (1996-2033), and by 0.057 at the
+  2009 crossing. Past 6 degrees every Earth geometry is within 0.026 mag (rms 0.016 past 3).
+- **The scale at 72.6 degrees** is good to about 5% (the two laws' difference), and so is the power past 6.5; the C
+  ring's dim hue is T-II.
+- **No light between the rings and the globe**: no ringshine on the globe's night side, no globe-shine on the rings.
+- **A small Saturn** (8 to 16 pixels) is up to 0.02 mag brighter than the same drawn large (above).
+- **Uranus', Neptune's and Haumea's rings** are owed.
+
+### What the next slices need from here
+
+- **The Sun's disc** from elsewhere than the island (the brief's next): `globeView()` takes any eye.
+- **Other rings**: a table like `ringmaps.js` for each, and `RINGED` takes them. The crossing reads x and y as the
+  equatorial radius (Saturn's, Uranus' and Neptune's are round). Haumea's are not, so its ring wants the squash undone
+  first.
+- **Moons' shadows** on Saturn and its rings, and the rings' and the globe's on the moons: one more look along the
+  Sun's way, as here.
 
 ## What the tests cannot check, and what is rough
 
@@ -1343,7 +1478,7 @@ Named so that nothing unmeasured is taken for done:
 - **Colours** for everything but the eight planets, Titan and Jupiter's four great moons, whose colours are computed
   from three measured albedos. The Moon's and the moons' will come from their real maps when each world is made.
 - **Magnitudes** of the moons and dwarf planets; Mars' markings.
-- **Haumea's ring; Eris' and Makemake's rotation; the dwarfs' moons.** (Haumea's shape and turn: Ortiz et al. 2017.)
+- **Haumea's ring, Uranus' and Neptune's (Saturn's are the base layer's third slice); Eris' and Makemake's rotation; the dwarfs' moons.** (Haumea's shape and turn: Ortiz et al. 2017.)
 - **The stars past the eye's reach.** The catalogue's 9,096 are drawn (step 2's second part); a point layer of
   Tycho-2 or Gaia for a telescope's view, and the stars' names, are owed.
 - **UT1.** A short table of UT1 - UTC for recent years would take the last 11" out of the sky for the present.
