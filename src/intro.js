@@ -11,7 +11,8 @@
 //
 // ONE MOVEMENT, FROM BLACK. The room is made under the black first (the presence, its home, kode's answer), so the
 // main thread is quiet when the metal moves. Then a drop of the house's silver falls and pours the y3k mark
-// (y3k-mark.png: the tab's own icon, cropped to its letters) out of itself; the whole spectrum blooms behind it as a
+// (src/y3k-mark.png, beside this file: the tab's own icon.png cropped to its letters with a tenth of their height
+// for margin, 279x531, its alpha the liquid's source) out of itself; the whole spectrum blooms behind it as a
 // slow ring of light; a shine crosses the metal once it settles. When the room is whole the mark goes into the orb's
 // heart, the ring opens out from there, and the black thins away: the first thing seen of the room is the room, every
 // glyph in the liquid, the laptop with them, the orb at rest.
@@ -23,7 +24,7 @@
 // the Smooth tier: data-motion="less") keeps the gate and drops the movement: the mark is simply there, then the black
 // fades.
 
-// y3k-mark.png's own width / height (test/intro.test.mjs reads the file's header against this)
+// src/y3k-mark.png's own width / height (test/intro.test.mjs reads the file's header against this)
 export const MARK_ASPECT = 279 / 531;
 
 // ms. in: the black rising over the card it replaces (not from black). room: how long the mark waits for the room to

@@ -242,10 +242,10 @@ await ok('the sizes: a ring about half the short side, the mark bold in it, neve
 });
 
 await ok('the mark is the tab\'s own icon, cropped, and its proportions are the file\'s', () => {
-  const png = readFileSync(join(ROOT, 'y3k-mark.png'));
+  const png = readFileSync(join(ROOT, 'src', 'y3k-mark.png'));
   assert.equal(png.toString('ascii', 12, 16), 'IHDR');
   const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
-  assert.equal(MARK_ASPECT, w / h, 'MARK_ASPECT is not y3k-mark.png\'s');
+  assert.equal(MARK_ASPECT, w / h, 'MARK_ASPECT is not src/y3k-mark.png\'s');
 });
 
 console.log('\nthe page\'s side of the gate:');
@@ -256,7 +256,7 @@ await ok('the markup: the intro above the curtain, aria-hidden, its mark the cro
   assert.ok(curtain > 0 && intro > curtain && intro < html.indexOf('<div id="stage">'), 'the intro is not right after the curtain');
   const block = html.slice(intro, html.indexOf('<div id="stage">'));
   for (const c of ['intro-black', 'intro-halo', 'intro-mark']) assert.ok(block.includes(`class="${c}"`), c);
-  assert.match(block, /<img src="y3k-mark\.png" alt="" \/>/);
+  assert.match(block, /<img src="src\/y3k-mark\.png" alt="" \/>/);
 });
 
 await ok('the stylesheet: above the curtain, the whole spectrum, the first paint, less motion', () => {
