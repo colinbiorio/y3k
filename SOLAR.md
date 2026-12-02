@@ -1243,12 +1243,19 @@ times: those are owed on mains power):
   0.90204, 0.97707, 0.98292, 0.95494); Haumea seen along its long axis 0.734 wide (852 over 1161).
 - **Fetched.** With the switch off: nothing of the sky's. With it on, as played on 2 December 2026: the sky's modules
   (the same files as before) and no map; every body a point.
+- **The five GPU smokes** (island, build, light, ship, fight; the switch off, as played): 15, 39, 23, 39 and 35 checks,
+  all as before, no errors (on battery).
 - **Saturn from the island**, 2 December 2026 at 10:30 UTC (21:30 on the island, the Sun 23 degrees down, no Moon),
   52.8 degrees up, the view narrowed: a point as played (0.17 pixels), 1.7 pixels at ten times (its sphere just coming
   in, in its veil), its map asked for and in at forty (6.6 pixels), and at two hundred, four hundred and eight hundred
   times (133 pixels) a pale butterscotch globe flattened by its own radii, banded, darkened to its limb and tilted as the
   island sees it, with no rings (the third slice). Titan stands beside it from four hundred times (2.8 pixels, half
   sphere; 5.7 at eight hundred); Rhea and Iapetus begin to come in at eight hundred. Only Saturn's map was fetched.
+- **Jupiter and its moons from the island**, 2 December 2026 at 15:00 UTC (22 degrees up, the Sun 31 down, a crescent
+  Moon low in the east): a point as played, its moons lost in its glare a pixel or two from it; at ten times its sphere
+  in its veil; at forty (14 pixels, its map in) and a hundred its moons faint points one and a half to two and a half
+  arcminutes out, as the eye's thresholds show a fifth-magnitude star; at three hundred times (105 pixels, belts and
+  zones) its moons small spheres coming in (Io 2.7 pixels, Ganymede 3.9). Only Jupiter's map was fetched.
 - **The pictures** (kept outside the repository). A contact sheet: every body from 3.88 of its radii, north up, the
   Sun to the right, at phase 0, 45 and 90 degrees, drawn by the chunk the sky draws with, one white a body: Phobos and
   Deimos as their ellipsoids, Io yellow, Saturn's faint bands, Iapetus' two faces, the Uranian moons' filled north,
