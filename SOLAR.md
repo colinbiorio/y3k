@@ -408,7 +408,13 @@ Where it departs from the reference, and why:
   is for a point and is not defined under 0.1 degrees: nearer the Sun's middle than its limb the veil is held at
   its value at the limb (held at 0.1 degrees, it rose 17.5 times inside the disc and showed through a dark
   glass as a bright spot a fifth of a degree across in the disc's middle; as played the disc is past white either
-  way).
+  way). **The veil is the eye's, so it is measured at the angles the eye sees** (since 2 December 2026): a view
+  narrowed from the eye's own 55 degrees is a magnification M = tan(27.5 deg) / tan(fov / 2) (never under 1: the view's
+  widening at speed is the game's, not a lens), and what stands t degrees from a light in the sky stands M t from it at
+  the eye; the light's held disc, a point's held tenth of a degree and how far each veil reaches are all reckoned there
+  (`air.js magnification`, `sky.js uAirMag`). Before, a veil kept its size in the sky: at ten times a point's held
+  tenth of a degree was a lavender disc 70 pixels across round a planet of two (Saturn and Jupiter in the second
+  slice's narrowed views); now the glare round a point keeps the size it has as played.
 - **The sea** under the true sky reads the sky itself where each ripple throws the eye's line. (Its mirror of
   the Sun and the Moon is the fourth part's.)
 
@@ -1247,13 +1253,13 @@ times: those are owed on mains power):
   all as before, no errors (on battery).
 - **Saturn from the island**, 2 December 2026 at 10:30 UTC (21:30 on the island, the Sun 23 degrees down, no Moon),
   52.8 degrees up, the view narrowed: a point as played (0.17 pixels), 1.7 pixels at ten times (its sphere just coming
-  in, in its veil), its map asked for and in at forty (6.6 pixels), and at two hundred, four hundred and eight hundred
+  in, the eye's glare round it), its map asked for and in at forty (6.6 pixels), and at two hundred, four hundred and eight hundred
   times (133 pixels) a pale butterscotch globe flattened by its own radii, banded, darkened to its limb and tilted as the
   island sees it, with no rings (the third slice). Titan stands beside it from four hundred times (2.8 pixels, half
   sphere; 5.7 at eight hundred); Rhea and Iapetus begin to come in at eight hundred. Only Saturn's map was fetched.
 - **Jupiter and its moons from the island**, 2 December 2026 at 15:00 UTC (22 degrees up, the Sun 31 down, a crescent
   Moon low in the east): a point as played, its moons lost in its glare a pixel or two from it; at ten times its sphere
-  in its veil; at forty (14 pixels, its map in) and a hundred its moons faint points one and a half to two and a half
+  coming in, the eye's glare round it; at forty (14 pixels, its map in) and a hundred its moons faint points one and a half to two and a half
   arcminutes out, as the eye's thresholds show a fifth-magnitude star; at three hundred times (105 pixels, belts and
   zones) its moons small spheres coming in (Io 2.7 pixels, Ganymede 3.9). Only Jupiter's map was fetched.
 - **The pictures** (kept outside the repository). A contact sheet: every body from 3.88 of its radii, north up, the
