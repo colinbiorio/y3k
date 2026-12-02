@@ -8,7 +8,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROCKS, MODELS, DIMS, LONGEST, ROUND, FOOT, fit, farOf, reachOf, rockField, fieldAt, rocksIn, wrackIn, placeOf, blocksNear, clearOfPalms } from '../src/game/island/rocks.js';
+import { ROCKS, MODELS, DIMS, LONGEST, ROUND, FOOT, fit, farOf, reachOf, rockField, fieldAt, rocksIn, wrackIn, placeOf, blocksNear, clearOfPalms, blockCells, solveBlocks } from '../src/game/island/rocks.js';
 import { palmsNear } from '../src/game/island/life.js';
 import { parseHead, heightsOf, createGround, HEAD } from '../src/game/island/ground.js';
 import { SHAPE } from '../src/game/island/lordhowe-shape.js';
@@ -17,6 +17,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(ROOT, f), 'utf8');
 let passed = 0;
 const ok = (name, fn) => { fn(); passed += 1; console.log('  ✓ ' + name); };
+const near1 = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg || ''} got ${a}, wanted ${b} ± ${eps}`);
 const bytes = new Uint8Array(readFileSync(join(ROOT, 'src/game/island/lordhowe.bin')));
 const head = parseHead(bytes), ground = createGround(head, heightsOf(head, inflateSync(bytes.subarray(HEAD))));
 const F = rockField(ground, SHAPE), a = ground.hts.main, W = F.w, H = F.h, S = F.S;
@@ -236,6 +237,34 @@ ok('the shaders\' numbers are the module\'s: the swash\'s reach, the open shore,
   assert.ok(FOAM.most < 0.7 && FOAM.web[0] < FOAM.web[1] && FOAM.web[1] < 0.8 && FOAM.veil < 1 && FOAM.outer < 1 && FOAM.near < FOAM.far);
   assert.match(water, /seaBroke = m\.x < 0\.0 \? 1\.0 : smoothstep\( 1\.0, 2\.2, br \);/); assert.match(terrain, /wIn = mix\( wIn, min\( body \+ edge, \$\{num\(FOAM\.most\)\} \), laceNear \);/);
   console.log(`    the lagoon's beach slopes ${steep(-252, -1296).toFixed(3)}, the boulder shore under Lidgbird ${steep(-315.5, 2404).toFixed(2)}; the front's lace fades from ${FRONT.slope} to ${(3 * FRONT.slope).toFixed(2)}`);
+});
+
+ok('a body meets the rocks it sees: the blocks cached by cell are blocksNear\'s, it is kept out of them and can stand on them', () => {
+  // the densest shore found (2,520, 840: 47 blocks within 6 m)
+  const X = 2520, Z = 840, cells = blockCells(F, ground), near = blocksNear(F, ground, X, Z), key = (b) => b.x.toFixed(3) + ',' + b.z.toFixed(3);
+  assert.ok(near.length >= 30, 'a boulder shore: ' + near.length);
+  // every block within reach of a body's step (3 m) of the point is in its cell's list, and the list holds no other kind
+  const mine = new Set(cells(X, Z).map(key));
+  for (const b of near) if (Math.hypot(b.x - X, b.z - Z) < 3) assert.ok(mine.has(key(b)), 'in the cell: ' + key(b));
+  for (const b of cells(X, Z)) assert.ok(b.r >= 0.34 * ROCKS.solid - 1e-9 && b.h > 0, 'a block, not a pebble');
+  // the cache: a second step in the same cell reads the list found once
+  const t0 = performance.now(); for (let i = 0; i < 2000; i++) cells(X + (i % 9) * 0.3, Z + (i % 7) * 0.3); const per = (performance.now() - t0) / 2000;
+  assert.ok(per < 0.02, 'a cached step reads its cell in ' + per.toFixed(4) + ' ms');
+  // the greatest block there: walked into, the body ends outside it; come down onto from above, it stands on its top
+  const big = cells(X, Z).slice().sort((a, b) => b.r - a.r)[0], rad = 0.3, tall = 1.7, step = 0.35, top = big.y + big.h;
+  const into = solveBlocks([big], big.x + 0.5 * big.r, big.z, big.y, big.y, rad, tall, step);
+  near1(Math.hypot(into.x - big.x, into.z - big.z), big.r + rad, 1e-9, 'pushed to its side, the short way');
+  assert.equal(into.floor, -Infinity, 'not stood on from beside it');
+  const onto = solveBlocks([big], big.x + 0.2 * big.r, big.z, top - 0.05, top + 0.4, rad, tall, step);
+  assert.equal(onto.floor, top, 'stood on from above');
+  near1(onto.x, big.x + 0.2 * big.r, 1e-12, 'and not pushed');
+  // a block lower than a step is stepped onto, not walked into
+  const low = { x: 0, z: 0, y: -0.1, h: 0.3, r: 0.5 }, up = solveBlocks([low], 0.1, 0, 0, 0, rad, tall, step);
+  near1(up.floor, 0.2, 1e-12, 'stepped onto'); near1(up.x, 0.1, 1e-12);
+  // the world asks it in its step (world.js), and the island gives it the cached cells (view.js)
+  assert.match(read('src/game/world.js'), /solveBlocks\(w\.built \? near\.filter\(\(b\) => !w\.built\(b\.x, b\.z\)\) : near, s\.p\[0\], s\.p\[2\], s\.p\[1\], \(s\.was \|\| s\.p\)\[1\], BODY\.rad, BODY\.tall, STEP_UP\)/);
+  assert.match(read('src/game/view.js'), /K\.worlds\.island\.blocks = \(x, z\) => \(K\.island\.ground\.rocks \? \(blocks \|\|= blockCells\(K\.island\.ground\.rocks, K\.island\.ground\)\)\(x, z\) : NO_BLOCKS\)/);
+  console.log(`    at the densest shore ${near.length} blocks within 6 m; a cached step ${(per * 1000).toFixed(1)} microseconds (blocksNear itself about 0.4 ms); the greatest block there ${(2 * big.r / 0.34 / 2).toFixed(2)} m, ${big.h.toFixed(2)} m tall`);
 });
 
 console.log(`\n${passed} checks passed.`);

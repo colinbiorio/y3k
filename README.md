@@ -263,7 +263,12 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-02** (latest) — **Titan's and Triton's air.** Owed in `bodies.js` since the clockwork (not on NASA's
+- **2026-12-02** (latest) — **A body meets the rocks it sees.** On the island a body walked through every rock;
+  now `rocks.js` keeps the blocks a body meets by 4 m cells (`blockCells`: 0.9 m and over, as drawn) and `solveBlocks`
+  stands it on one it comes down onto, or puts it out of one the short way (world.js's step, after the palms'
+  trunks). At the densest boulder shore, walked at its greatest block: on main 0.03 m from its middle, now 0.994 m
+  off (its radius and the body's), sliding round it. `test/rocks.test.mjs`; GAME.md's rough list.
+- **2026-12-02** — **Titan's and Triton's air.** Owed in `bodies.js` since the clockwork (not on NASA's
   fact sheets): Titan's as the Huygens probe met its surface (1,467 hPa, 93.65 K; Fulchignoni et al. 2005), Triton's
   as Voyager 2 measured it (14 microbar, 38 K), their gases from X. Zhang's review (arXiv 2410.04595), their scale
   heights (21.0 and 14.5 km) reckoned from those temperatures and each moon's own gravity; a check holds them to it.

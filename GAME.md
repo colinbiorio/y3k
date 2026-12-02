@@ -218,8 +218,15 @@ ledges and seams from 300 m.
 
 **What is rough:**
 
-- **A body walks through a rock.** `blocksNear` (the rocks of 0.9 m and over that would be in a body's way) is made
-  and checked, and nothing asks it yet.
+- ~~A body walks through a rock.~~ **Done 2 December 2026:** a body meets the rocks it sees. `blockCells` keeps each
+  4 m cell's blocks (the rocks of 0.9 m and over, not ledges, and none where stones.js draws none: a great talus block
+  in a palm, a rock under a building), found once (0.4 ms where the shore is densest; a step then reads its cell in a
+  tenth of a microsecond); `solveBlocks` stands the body on a block whose top it comes down onto, or within a step of,
+  and otherwise puts it out of the block the short way, as `solids.js` does a building's walls (world.js, after the
+  palms' trunks). Walked at the greatest block of the densest shore (2,516, 841: 0.69 m round, 0.71 m tall) from 3.5 m
+  for three seconds: on main the body passed through it (0.03 m from its middle); now it keeps 0.994 m off, its radius
+  and the body's, and slides round it. A block is an upright cylinder of a third of its length, not its scan's shape;
+  a body is never under one.
 - **A rock under water is not seen.** The sea's sheet draws its own floor, so what of a rock is under the sheet is gone
   and the rock ends at the water; and the swash's film on the land runs through a rock, not round it: no splash, no
   wake.
