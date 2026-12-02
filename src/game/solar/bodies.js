@@ -24,8 +24,11 @@
 // color     0xRRGGBB, the planet's own colour under sunlight taken as white: the geometric albedos of A. Mallama,
 //           B. Krobusek and H. Pavlov (Icarus 282, 19, 2017, table 7) at 623, 551 and about 460 nm as red, green
 //           and blue, the largest set to one, in sRGB's encoding. Only the eight planets have been measured this
-//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands):
-//           null for the rest, owed. Brightness is the albedo's job, not the colour's.
+//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands),
+//           and Jupiter's four great moons (Cassini's full-disc photometry, L. C. Mayorga et al., AJ 160, 238, 2020,
+//           table 5: the geometric albedos in its VIO 420, GRN 568 and RED 647 nm filters, carried to the same three
+//           bands in the logarithm of the albedo): null for the rest, owed. Brightness is the albedo's job, not the
+//           colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are owed.
 // rings     NASA's ring fact sheets: inner and outer radius in km from the planet's centre (the same number twice
@@ -173,7 +176,7 @@ export const BODIES = {
     rotation: 1.76913779975412,
     pole: { ra: [268.05, -0.009, 0], dec: [64.5, 0.003, 0], w: [200.39, 203.4889538, 0], terms: [283.9, 4850.7, 0, 0.094, 0.04, -0.085, 355.8, 1191.3, 0, 0.024, 0.011, -0.022] },
     albedo: 0.62,
-    color: null,
+    color: 0xfff2cd,
   },
   europa: {
     name: 'Europa',
@@ -185,7 +188,7 @@ export const BODIES = {
     rotation: 3.551181079177,
     pole: { ra: [268.08, -0.009, 0], dec: [64.51, 0.003, 0], w: [36.022, 101.3747235, 0], terms: [355.8, 1191.3, 0, 1.086, 0.468, -0.98, 119.9, 262.1, 0, 0.06, 0.026, -0.054, 229.8, 64.3, 0, 0.015, 0.007, -0.014, 352.25, 2382.6, 0, 0.009, 0.002, -0.008] },
     albedo: 0.68,
-    color: null,
+    color: 0xfffcf0,
   },
   ganymede: {
     name: 'Ganymede',
@@ -197,7 +200,7 @@ export const BODIES = {
     rotation: 7.15455311954703,
     pole: { ra: [268.2, -0.009, 0], dec: [64.57, 0.003, 0], w: [44.064, 50.3176081, 0], terms: [355.8, 1191.3, 0, -0.037, -0.016, 0.033, 119.9, 262.1, 0, 0.431, 0.186, -0.389, 229.8, 64.3, 0, 0.091, 0.039, -0.082] },
     albedo: 0.44,
-    color: null,
+    color: 0xfffcf2,
   },
   callisto: {
     name: 'Callisto',
@@ -209,7 +212,7 @@ export const BODIES = {
     rotation: 16.6890179748373,
     pole: { ra: [268.72, -0.009, 0], dec: [64.83, 0.003, 0], w: [259.51, 21.5710715, 0], terms: [119.9, 262.1, 0, -0.068, -0.029, 0.061, 229.8, 64.3, 0, 0.59, 0.254, -0.533, 113.35, 6070, 0, 0.01, -0.004, -0.009] },
     albedo: 0.19,
-    color: null,
+    color: 0xfffcef,
   },
   saturn: {
     name: 'Saturn',
