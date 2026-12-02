@@ -39,10 +39,10 @@
 import * as THREE from 'three';
 import { AIR, LUT, AIR_GLSL, SUN, GLARE, EYE, CURVES, luminance, transmittance, transmittanceLUT, multiScatteringLUT, exposureFor, adapt, shownColour, veil, magnification } from './solar/air.js';
 import { createDaylight, GROUND, MATTERS } from './solar/daylight.js';
-import { NIGHT_GLSL, NIGHT_EYE_GLSL, SCAT_N, glowScatter, zodiacalGrid, ZL_GRID, starField, yearsOf, aberration, starPlace } from './solar/night.js';
+import { NIGHT_GLSL, NIGHT_EYE_GLSL, SCAT_N, glowScatter, zodiacalGrid, ZL_GRID, starField, yearsOf, aberration, starPlace, magLux } from './solar/night.js';
 import { MOON_GLSL, MOON_MAPS, MARCH, LOOK as MOON_LOOK, EARTH_COLOUR, createMoonFace, marchGrowth, adaptedLight, linearShare, faceScale } from './solar/moon.js';
-import { GLOBE_GLSL, GLOBE_MAPS, GLOBES, GROW, MAP_IN, MINNAERT, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux } from './solar/globes.js';
-import { horizonMatrix, position, BODIES } from './solar/ephemeris.js';
+import { GLOBE_GLSL, RING_GLSL, GLOBE_MAPS, GLOBES, GROW, MAP_IN, MINNAERT, RINGED, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux, ringStrip, ringKappa } from './solar/globes.js';
+import { horizonMatrix, position, magnitudeOf, AU, BODIES } from './solar/ephemeris.js';
 import { STARS, STAR_FIELDS } from './solar/stars.js';
 import { when } from './solar/clock.js';
 
@@ -461,11 +461,28 @@ const GLOBE_FRAG = `
 uniform float uAirCurve; uniform float uAirExp; uniform float uAirAdapt;
 ${SHOW_GLSL}
 ${GLOBE_GLSL}
+${RING_GLSL}
 uniform float uGSunK; uniform float uGGain; uniform float uGShow; uniform float uGLin; uniform float uGShare;
 uniform vec3 uSun; uniform vec3 uMoonDir; uniform vec2 uGCut;     // where the Moon and the Sun are seen; how wide each is (its chord) where it stands in front of the body (-1: it does not)
+uniform float uRingOn; uniform float uRingSub;                    // a ringed body (Saturn); how many looks a side its pixels take
 varying vec2 vP; varying vec3 vD; varying vec3 vSky; varying vec3 vFrame; varying vec3 vThrough;
 vec3 keepHue(vec3 c) { float Y = min(dot(c, N_LUMA), 1.0), top = max(c.r, max(c.g, c.b)); return top > 1.0 ? mix(c, vec3(Y), clamp((top - 1.0) / max(top - Y, 1.0e-6), 0.0, 1.0)) : c; }
+vec3 screenOf(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 void main() {
+  // A RINGED BODY: its globe and its rings in one square, the rings translucent. The pixel's light is summed over its looks
+  // and shown once; what is behind (a star, a moon farther off) shows through by what the rings let pass, so the square is
+  // drawn premultiplied: what it adds, as the screen holds it, and how much of what is there it keeps
+  if (uRingOn > 0.5) {
+    vec4 R = ringedPixel(vP, uRingSub);
+    vec3 d = normalize(vD);
+    if (length(d - uMoonDir) < uGCut.x || length(d - uSun) < uGCut.y) discard;
+    float keep = clamp(R.a, 0.0, 1.0);
+    if (keep > 0.9999) discard;
+    vec3 Ls = R.rgb * vThrough * (uGSunK * uGGain);
+    vec3 on = keepHue(airShow(vSky + (1.0 - uGLin) * Ls) + uGLin * uGShow * Ls + vFrame), off = keepHue(airShow(vSky) + vFrame);
+    gl_FragColor = vec4((screenOf(on) - keep * screenOf(off)) * uGShare, (1.0 - keep) * uGShare);
+    return;
+  }
   float b2; vec3 lit = globeLight(vP, b2);
   // the limb's own pixel is shared with the sky by how much of it the body covers; the whole by how much of the body
   // is the sphere yet (globes.js GROW: its point goes out by the same share)
@@ -598,7 +615,18 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   // no point)
   const globes = createGlobes(GLOBES, { lat, lon }), globeGeo = new THREE.PlaneGeometry(2, 2), planetFade = new Float32Array(NP).fill(1), moonFade = new Float32Array(NM).fill(1);
   const v3u = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
-  const globeLook = () => ({ uGMap: { value: black }, uGMean: v3u(), uGMapIn: { value: 0 }, uGRhoMax: { value: 1 }, uGTexel: { value: 1 }, uGMid: v3u(1), uGA1: v3u(0, 1), uGA2: v3u(0, 0, 1), uGNum: v3u(1), uGDist: { value: 1e6 }, uGSquash: v3u(1, 1, 1), uGSun: v3u(0, 0, 1), uGMinnaert: { value: 0 } });
+  const globeLook = () => ({ uGMap: { value: black }, uGMean: v3u(), uGMapIn: { value: 0 }, uGRhoMax: { value: 1 }, uGTexel: { value: 1 }, uGMid: v3u(1), uGA1: v3u(0, 1), uGA2: v3u(0, 0, 1), uGNum: v3u(1), uGDist: { value: 1e6 }, uGSquash: v3u(1, 1, 1), uGSun: v3u(0, 0, 1), uGMinnaert: { value: 0 },
+    uRing: { value: black }, uRingK: { value: 0 }, uRingSunR: { value: 0.0005 } });
+  // the rings' strip (ringmaps.js) as a texture: 2048 texels by radius, with its smaller levels; made when a ringed body is
+  // first drawn (its numbers came with the sky's modules; nothing is fetched for it)
+  let ringTex = null;
+  const ringTexture = () => {
+    if (ringTex) return ringTex;
+    const S = ringStrip(), t = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; ringTex = t;
+    return t;
+  };
   const lookInto = (u, id, V, sun) => {
     const M = GLOBE_MAPS[id];
     u.uGMid.value.set(V.mid[0], V.mid[1], V.mid[2]); u.uGA1.value.set(V.a1[0], V.a1[1], V.a1[2]); u.uGA2.value.set(V.a2[0], V.a2[1], V.a2[2]); u.uGNum.value.set(V.num[0], V.num[1], V.num[2]);
@@ -606,8 +634,11 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     u.uGMean.value.set(M.rhoMean[0], M.rhoMean[1], M.rhoMean[2]); u.uGRhoMax.value = M.RHO_MAX; u.uGMinnaert.value = M.law === MINNAERT ? M.k : 0;
   };
   const GLOBE = globes.list.map((g) => {
-    const u = { ...common, ...NIGHT, ...LOOK, ...BRIGHT_U, ...EYE_U, ...TRUE_U, ...globeLook(), uGDir: v3u(0, 1), uGE1: v3u(1), uGE2: v3u(0, 0, -1), uGPad: { value: 1 }, uGCut: { value: new THREE.Vector2(-1, -1) }, uGSunK: { value: 0 }, uGGain: { value: 1 }, uGShow: { value: 1 }, uGLin: { value: 0 }, uGShare: { value: 0 } };
+    const ringed = RINGED.includes(g.id);
+    const u = { ...common, ...NIGHT, ...LOOK, ...BRIGHT_U, ...EYE_U, ...TRUE_U, ...globeLook(), uGDir: v3u(0, 1), uGE1: v3u(1), uGE2: v3u(0, 0, -1), uGPad: { value: 1 }, uGCut: { value: new THREE.Vector2(-1, -1) }, uGSunK: { value: 0 }, uGGain: { value: 1 }, uGShow: { value: 1 }, uGLin: { value: 0 }, uGShare: { value: 0 }, uRingOn: { value: ringed ? 1 : 0 }, uRingSub: { value: 1 } };
     const material = new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLOBE_VERT, fragmentShader: GLOBE_FRAG, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, toneMapped: false });
+    // a ringed body's square is drawn premultiplied (its fragment says what it adds and how much of what is behind it keeps)
+    if (ringed) Object.assign(material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
     ADOPTED.add(material);
     const mesh = new THREE.Mesh(globeGeo, material); mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.visible = false;
     return { id: g.id, g, u, material, mesh, i: day.light.planets.findIndex((p) => p.id === g.id), mi: day.light.moons.findIndex((m) => m.id === g.id), map: 'none', tex: null, mapIn: 0, fade: 1, X: 0, gain: 1, show: 1, lin: 0 };
@@ -717,7 +748,13 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       if (!on) continue;
       if (g.pixels >= GROW.map) askMap(G);
       u.uGDir.value.set(g.seen[0], g.seen[1], g.seen[2]); u.uGE1.value.set(g.e1[0], g.e1[1], g.e1[2]); u.uGE2.value.set(g.e2[0], g.e2[1], g.e2[2]);
-      u.uGPad.value = 1 + 4 / g.pixels;                             // two pixels past the limb, in the limb's own units
+      u.uGPad.value = (u.uRingOn.value > 0 ? g.pad : 1) + 4 / g.pixels;      // two pixels past the limb (or the rings), in the limb's own units
+      if (u.uRingOn.value > 0) {
+        // the rings: their factor on the globe's own at this phase, the Sun's size there, the strip; a small body's pixels
+        // take more looks (four a side under 48 pixels across, two under 400), so its rings' light is summed whole
+        u.uRing.value = ringTexture(); u.uRingK.value = g.ringK; u.uRingSunR.value = g.sunR;
+        u.uRingSub.value = g.pixels < 48 ? 4 : g.pixels < 400 ? 2 : 1;
+      }
       u.uGCut.value.set(L.moon.alt > -2 ? 2 * Math.sin(L.moon.radius * D2R / 2) : -1, g.distance > L.sunDistance ? 2 * Math.sin(L.radius * D2R / 2) : -1);
       lookInto(u, g.id, g.view, g.sun);
       u.uGMapIn.value = G.mapIn; u.uGTexel.value = GLOBE_MAPS[g.id].file ? 2 * Math.PI * BODIES[g.id].radii[0] / GLOBE_MAPS[g.id].w / (pixel * g.distance) : 1;
@@ -918,13 +955,18 @@ void main() {
   // (`side` -1: to its left), `sunKm` from the Sun (its distance now, if not given). `fill`: the body's equatorial
   // diameter over the picture's height. What comes back: the sums, and `px`, each pixel's rho f (three colours, and how
   // much of the pixel the body covers): times `sunK` it is cd/m2. Ask for the map first (askGlobeMap) to have it in.
+  // A ringed body (Saturn) is drawn with its rings unless `rings` is false: `looks` looks a side each pixel (as its square of
+  // sky takes them), `sun` (a unit vector in the body's axes) puts the Sun where it is asked instead of `alpha` round to
+  // the picture's side; what comes back has the rings' light in `lux` and, for an eye near the ring plane's own geometry
+  // from the Earth, Saturn's whole light by the clockwork (Eq. 10) as `law10`
   let globeProbe = null, probeGlobes = null;
-  function globeOnGpu(id, { w = 512, h = w, over = null, km = 0, alpha = 0, side = 1, sunKm = 0, fill = 0.9, map = true } = {}) {
+  function globeOnGpu(id, { w = 512, h = w, over = null, km = 0, alpha = 0, side = 1, sunKm = 0, fill = 0.9, map = true, rings = true, looks = 2, sun: sunAsked = null } = {}) {
     const G = GLOBE.find((x) => x.id === id); if (!G) return null;
+    const ringed = rings && RINGED.includes(id);
     if (!globeProbe || globeProbe.w !== w || globeProbe.h !== h) {
-      globeProbe?.rt.dispose(); globeProbe?.m.dispose();
+      globeProbe?.rt.dispose(); globeProbe?.m.dispose(); globeProbe?.mr.dispose();
       const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
-      const u = { ...globeLook(), uSize: { value: new THREE.Vector2(w, h) }, uHalf: { value: new THREE.Vector2(1, 1) } };
+      const u = { ...globeLook(), uSize: { value: new THREE.Vector2(w, h) }, uHalf: { value: new THREE.Vector2(1, 1) }, uSub: { value: 2 } };
       const m = pass(`${GLOBE_GLSL}
 uniform vec2 uSize; uniform vec2 uHalf;
 void main() {
@@ -932,11 +974,19 @@ void main() {
   float b = sqrt(b2), on = clamp((1.0 - b) / max(fwidth(b), 1.0e-6) + 0.5, 0.0, 1.0);
   gl_FragColor = vec4(lit * on, on);
 }`, u);
-      globeProbe = { rt, u, m, px: new Float32Array(w * h * 4), w, h };
+      const mr = pass(`${GLOBE_GLSL}
+${RING_GLSL}
+uniform vec2 uSize; uniform vec2 uHalf; uniform float uSub;
+void main() {
+  vec4 R = ringedPixel((gl_FragCoord.xy / uSize * 2.0 - 1.0) * uHalf, uSub);
+  gl_FragColor = vec4(R.rgb, 1.0 - R.a);
+}`, u);
+      globeProbe = { rt, u, m, mr, px: new Float32Array(w * h * 4), w, h };
     }
     let V, sun, a = alpha, d = km, r = sunKm, sub = over;
     if (over) {
       const P = overPlace(over[0], over[1]); V = globeView(id, P.toward, P.right, P.up, km, {}); sun = sunAtPhase(P, alpha, side);
+      if (sunAsked) { const n = Math.hypot(...sunAsked); sun = sunAsked.map((x) => x / n); a = Math.acos(Math.max(-1, Math.min(1, P.eye[0] * sun[0] + P.eye[1] * sun[1] + P.eye[2] * sun[2]))) / D2R; }
       if (!(r > 0)) r = Math.hypot(...position(id, when()));
     } else {
       // as the island sees it now: the same numbers its square of sky is drawn from (worked out here whatever its size)
@@ -947,7 +997,8 @@ void main() {
     const u = globeProbe.u, half = 1 / fill, pixel = 2 * half * V.tan / h, E = sunAt(r), sunK = E * globePhi(id, a) / Math.PI;
     lookInto(u, id, V, sun); u.uGMap.value = G.tex || black; u.uGMapIn.value = map && G.tex ? 1 : 0;
     u.uGTexel.value = GLOBE_MAPS[id].file ? 2 * Math.PI * BODIES[id].radii[0] / GLOBE_MAPS[id].w / (pixel * V.km) : 1; u.uHalf.value.set(half * w / h, half);
-    run(globeProbe.m, globeProbe.rt); renderer.readRenderTargetPixels(globeProbe.rt, 0, 0, w, h, globeProbe.px);
+    if (ringed) { u.uRing.value = ringTexture(); u.uRingK.value = ringKappa(a); u.uRingSunR.value = Math.asin(Math.min(1, BODIES.sun.radii[0] / r)); u.uSub.value = looks; }
+    run(ringed ? globeProbe.mr : globeProbe.m, globeProbe.rt); renderer.readRenderTargetPixels(globeProbe.rt, 0, 0, w, h, globeProbe.px);
     const p = globeProbe.px; let sum = 0, top = 0, cover = 0, across = 0, down = 0;
     for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
       const q = 4 * (j * w + i), y = 0.2126 * p[q] + 0.7152 * p[q + 1] + 0.0722 * p[q + 2], x = ((i + 0.5) / w * 2 - 1) * half * w / h * V.tan, z = ((j + 0.5) / h * 2 - 1) * half * V.tan;
@@ -955,8 +1006,12 @@ void main() {
       if (j === (h >> 1)) across += p[q + 3]; if (i === (w >> 1)) down += p[q + 3];
     }
     const lux = sum * pixel * pixel * sunK, law = lawLux(id, r, d, a);
+    // Saturn's whole light by the clockwork (Mallama and Hilton's Eq. 10, the globe and its rings: to 6.5 degrees of phase),
+    // the eye's and the Sun's latitudes on the body from this look
+    const eye = [0, 1, 2].map((k) => -V.mid[k] / V.squash[k]), eyeLat = Math.asin(eye[2] / Math.hypot(...eye)) / D2R, sunLat = Math.asin(Math.max(-1, Math.min(1, sun[2]))) / D2R;
+    const law10 = id === 'saturn' ? magLux(magnitudeOf('saturn', r / AU, d / AU, a, eyeLat, sunLat)) : NaN;
     // how wide and how high the body is drawn (radians, at the picture's middle: the pixels it covers along the two lines through it)
-    return { id, w, h, lux, law, dmag: -2.5 * Math.log10(lux / law), alpha: a, km: d, sunKm: r, sunLux: E, phi: globePhi(id, a), sunK, top: top * sunK, sub, across: across * pixel, down: down * pixel, limb: V.limb, tan: V.tan, pixel, map: G.map, mapIn: u.uGMapIn.value, px: p };
+    return { id, w, h, lux, law, dmag: -2.5 * Math.log10(lux / law), law10, dmag10: -2.5 * Math.log10(lux / law10), rings: ringed, eyeLat, sunLat, alpha: a, km: d, sunKm: r, sunLux: E, phi: globePhi(id, a), sunK, top: top * sunK, sub, across: across * pixel, down: down * pixel, limb: V.limb, tan: V.tan, pixel, map: G.map, mapIn: u.uGMapIn.value, px: p };
   }
   const api = {
     dome, fog, day, state, update, peek, cost, nightOnGpu, moonOnGpu, globeOnGpu, askGlobeMap: (id) => { const G = GLOBE.find((x) => x.id === id); if (G) askMap(G); return G ? G.map : null; }, tables: { sky: [SW, SH], air: [AN, AW], made },
@@ -992,7 +1047,7 @@ void main() {
       for (const t of [moonTex.albedo, moonTex.relief]) { t?.image?.close?.(); t?.dispose(); }
       moonProbe?.rt.dispose(); moonProbe?.m.dispose();
       for (const G of GLOBE) { G.mesh.removeFromParent(); G.material.dispose(); G.tex?.image?.close?.(); G.tex?.dispose(); G.map = 'gone'; }
-      globeGeo.dispose(); globeProbe?.rt.dispose(); globeProbe?.m.dispose();
+      globeGeo.dispose(); globeProbe?.rt.dispose(); globeProbe?.m.dispose(); globeProbe?.mr.dispose(); ringTex?.dispose();
     },
   };
   return api;
