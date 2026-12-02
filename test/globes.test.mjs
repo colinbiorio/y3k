@@ -18,7 +18,7 @@
 //
 // The numbers these checks measure are printed at the end, and are the lines in SOLAR.md.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -26,6 +26,7 @@ import * as Gl from '../src/game/solar/globes.js';
 import { GLOBE_MAPS, GLOBE_PHI_STEP } from '../src/game/solar/globemaps.js';
 import { createDaylight } from '../src/game/solar/daylight.js';
 import { sky, horizonMatrix, magnitudeOf, AU, BODIES } from '../src/game/solar/ephemeris.js';
+import { ORDER } from '../src/game/solar/bodies.js';
 import { luminance, sunIlluminance, shown } from '../src/game/solar/air.js';
 import { magLux } from '../src/game/solar/night.js';
 
@@ -39,19 +40,21 @@ const D2R = Math.PI / 180, R2D = 180 / Math.PI, LAT = -31.5503, LON = 159.0761; 
 const measured = [];
 const wrap180 = (a) => ((a % 360) + 540) % 360 - 180;
 const fx = JSON.parse(read('test/fixtures/solar/globes.json'));
+// the first slice's three (SOLAR.md's first slice keeps their lines), and since the second every other body: the moons,
+// the planets with no map and the dwarfs (SOLAR.md's second slice keeps theirs)
 const IDS = ['mercury', 'mars', 'jupiter'], NAME = { mercury: 'Mercury', mars: 'Mars', jupiter: 'Jupiter' };
+const ALL = Gl.GLOBES, REST = ALL.filter((id) => !IDS.includes(id)), name = (id) => BODIES[id].name, measured2 = [];
 const signed = (x, n = 3) => (x >= 0 ? '+' : '') + x.toFixed(n);
 
 // ------------------------------------------------------------------------------------------------- the maps
 ok('the three maps are the files globemaps.js describes and the fixture was read from: whole spheres, 2048 x 1024 or smaller, 1.2 MB together', () => {
-  assert.deepEqual(Gl.GLOBES, IDS, 'the bodies that have a face in this slice');
   let total = 0;
   for (const id of IDS) {
     const m = GLOBE_MAPS[id], buf = readFileSync(join(ROOT, 'src/game/solar', m.file)), sha = createHash('sha256').update(buf).digest('hex');
     assert.equal(sha, m.sha256, id + ': the file is the one globemaps.js describes'); assert.equal(sha, fx.bodies[id].sha256, id + ': and the one the fixture was read from');
     assert.equal(buf.length, m.bytes); assert.equal(m.w, 2 * m.h, 'a whole sphere, plate carree'); assert.ok(m.w <= 2048 && m.h <= 1024, 'no larger than 2048 x 1024');
     assert.equal(m.file, `maps/${id}.jpg`); assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8, 'a JPEG');
-    assert.equal(fx.bodies[id].RHO_MAX, m.RHO_MAX); assert.equal(fx.bodies[id].rho.length, 180 / fx.cell); assert.equal(fx.bodies[id].rho[0].length, 360 / fx.cell);
+    assert.equal(fx.bodies[id].RHO_MAX, m.RHO_MAX); assert.equal(fx.bodies[id].cell, 3); assert.equal(fx.bodies[id].rho.length, 180 / 3); assert.equal(fx.bodies[id].rho[0].length, 360 / 3);
     total += m.bytes;
     // the whole globe's mean albedo is near the body's geometric albedo (bodies.js), and its colour is its own
     within(luminance(m.rhoMean) / BODIES[id].albedo, 0.9, 1.1, id + ': the mean albedo over the geometric');
@@ -65,12 +68,12 @@ ok('the three maps are the files globemaps.js describes and the fixture was read
   // known places stand where the maps' layout says (column 0 at longitude -180, east to the right): Mars' Syrtis Major
   // dark and Tharsis bright (about 1 to 1.8, as in V: the map's own contrast was three times that, and was eased), its
   // northern cap white; Mercury's rayed crater Kuiper bright; Jupiter's equatorial zone bright between two dark belts
-  const cell = (id, lat, lon) => fx.bodies[id].rho[Math.floor((lat + 90) / fx.cell)][Math.floor((lon + 180) / fx.cell)] * fx.scale;
+  const cell = (id, lat, lon) => { const B = fx.bodies[id]; return B.rho[Math.floor((lat + 90) / B.cell)][Math.floor((lon + 180) / B.cell)] * fx.scale; };
   within(cell('mars', 0, -112) / cell('mars', 8.4, 69.5), 1.5, 2.1, 'Tharsis over Syrtis Major');
   within(cell('mars', -42.4, 70.5) / cell('mars', 8.4, 69.5), 1.4, 2.1, 'Hellas over Syrtis Major');
   assert.ok(cell('mars', 88, 0) > 2.5 * cell('mars', 0, -112), 'the northern cap is ice');
   assert.ok(cell('mercury', -11.35, -31.2) > 1.2 * cell('mercury', -11.35, -45), 'Kuiper and its rays');
-  const row = (id, lat) => fx.bodies[id].rho[Math.floor((lat + 90) / fx.cell)].reduce((s, x) => s + x, 0) / (360 / fx.cell) * fx.scale;
+  const row = (id, lat) => { const B = fx.bodies[id]; return B.rho[Math.floor((lat + 90) / B.cell)].reduce((s, x) => s + x, 0) / (360 / B.cell) * fx.scale; };
   assert.ok(row('jupiter', -4) > 1.8 * row('jupiter', 12) && row('jupiter', -4) > 1.8 * row('jupiter', -13), 'the equatorial zone over the two equatorial belts');
   measured.push(`the maps: ${IDS.map((id) => `${NAME[id]} ${GLOBE_MAPS[id].w} x ${GLOBE_MAPS[id].h} (${(GLOBE_MAPS[id].bytes / 1024).toFixed(0)} KB)`).join(', ')}, ${(total / 1e6).toFixed(2)} MB together; each globe's mean albedo (red, green, blue): ${IDS.map((id) => `${NAME[id]} ${GLOBE_MAPS[id].rhoMean.map((x) => x.toFixed(3)).join(', ')}`).join('; ')}; Mars' Syrtis Major ${cell('mars', 8.4, 69.5).toFixed(3)} and Tharsis ${cell('mars', 0, -112).toFixed(3)}, Jupiter's equatorial zone ${row('jupiter', -4).toFixed(2)} between belts of ${row('jupiter', 12).toFixed(2)} and ${row('jupiter', -13).toFixed(2)}`);
 });
@@ -146,7 +149,7 @@ ok('a look meets the body\'s true shape: a sphere\'s limb at its tangent from an
 });
 
 // ------------------------------------------------------------------------------------------------- the face, turned
-const DAY = createDaylight({ lat: LAT, lon: LON, stars: null }), GLOBES = Gl.createGlobes(), HZ = new Array(9);
+const DAY = createDaylight({ lat: LAT, lon: LON, stars: null }), GLOBES = Gl.createGlobes(IDS), HZ = new Array(9);
 // a direction's angle on the sky round a body, from "up", anticlockwise, as sky() gives position angles' differences
 function fromUp(v, m) {
   const proj = (a) => { const k = dot(a, m), p = [a[0] - k * m[0], a[1] - k * m[1], a[2] - k * m[2]], n = Math.hypot(...p); return p.map((x) => x / n); };
@@ -195,13 +198,14 @@ ok('each body\'s size is the clockwork\'s, and its face is turned by the IAU\'s 
 // ------------------------------------------------------------------------------------------------- the light
 // each body's surface in the fixture's cells, each cut 2 by 2 (as the generator fitted it): for every point its outward
 // normal, its area (km2) and its albedo
+// (each body's own cell: 3 degrees for the first three, 6 for the rest; a body with no map has one albedo all over)
 const SURF = {};
-for (const id of IDS) {
-  const [a, b, c] = BODIES[id].radii, G = fx.bodies[id].rho, nl = G.length, nm = G[0].length, S = fx.sub, n = [], dA = [], rho = [], st = fx.cell / S * D2R;
+for (const id of ALL) {
+  const [a, b, c] = BODIES[id].radii, B = fx.bodies[id], cell = B.cell, G = B.rho, nl = 180 / cell, nm = 360 / cell, S = fx.sub, n = [], dA = [], rho = [], st = cell / S * D2R;
   for (let j = 0; j < nl * S; j += 1) for (let i = 0; i < nm * S; i += 1) {
-    const la = (-90 + (j + 0.5) * fx.cell / S) * D2R, lo = (-180 + (i + 0.5) * fx.cell / S) * D2R, d = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+    const la = (-90 + (j + 0.5) * cell / S) * D2R, lo = (-180 + (i + 0.5) * cell / S) * D2R, d = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
     const r = 1 / Math.hypot(d[0] / a, d[1] / b, d[2] / c), g = [d[0] * r / (a * a), d[1] * r / (b * b), d[2] * r / (c * c)], gl = Math.hypot(...g), nn = g.map((x) => x / gl);
-    n.push(nn); dA.push(r * r * Math.cos(la) * st * st / dot(nn, d)); rho.push(G[Math.floor(j / S)][Math.floor(i / S)] * fx.scale);
+    n.push(nn); dA.push(r * r * Math.cos(la) * st * st / dot(nn, d)); rho.push(G ? G[Math.floor(j / S)][Math.floor(i / S)] * fx.scale : B.uniform);
   }
   SURF[id] = { n, dA, rho };
 }
