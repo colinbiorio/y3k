@@ -414,7 +414,9 @@ vec3 isleTan( vec4 s ) { vec2 xy = s.xy * 2.0 - 1.0; return vec3( xy, sqrt( max(
 void isleRead( int axis, float layer, float side, mat2 R, vec3 dpx, vec3 dpy, vec3 n0, out vec4 col, out vec4 srf, out vec3 nw ) {
   vec2 uv = axis == 0 ? isleW.zy : axis == 1 ? isleW.xz : isleW.xy, gx = axis == 0 ? dpx.zy : axis == 1 ? dpx.xz : dpx.xy, gy = axis == 0 ? dpy.zy : axis == 1 ? dpy.xz : dpy.xy;
   if ( side > 9.0 ) uv += isleWarp;                                          // every large-scale read, drawn aside (no grid from afar)
+  #if ! defined( ISLE_NO_STEEP ) && ! defined( ISLE_NO_FLOWS ) && ! defined( ISLE_NO_CLIFF ) && ! defined( ISLE_WATER )
   if ( axis != 1 && side < 40.0 ) uv += isleFlowOff;                         // a wall's rock, each flow its own stretch of the scan
+  #endif
   vec3 at = vec3( R * uv / side, layer ); gx = R * gx / side; gy = R * gy / side;
   col = textureGrad( uIsleCol, at, gx, gy );
   if ( isleFar && side < 40.0 ) { srf = vec4( 0.5, 0.5, 0.8, 0.9 ); nw = n0; return; }
@@ -460,7 +462,11 @@ void isleLayer( int i, float dist, vec3 dpx, vec3 dpy, vec3 n0, bool steep, out 
   if ( far > 0.001 ) isleTwo( layer, P.y, I2, steep, dpx, dpy, n0, c2, s2, n2 );
   col = mix( c1, c2, far ); srf = mix( s1, s2, far ); nw = normalize( mix( n1, n2, far ) );
   #ifndef ISLE_NO_FACE
+  #ifdef ISLE_NO_CLIFF
+  float k = i == ${ROCK} ? 0.85 * smoothstep( 60.0, 400.0, dist ) : 0.0;
+  #else
   float k = i == ${CLIFF} ? 0.3 + 0.7 * smoothstep( 40.0, 300.0, dist ) : i == ${ROCK} ? 0.85 * smoothstep( 60.0, 400.0, dist ) : 0.0;
+  #endif
   if ( k > 0.001 ) {
     // read once, its coordinates drawn slowly aside by the island's own slow noise (up to 12 m over a few hundred), so
     // its 50 m tiles never line up into a grid. Its colour is not the basalt's (the scan is pale rock under lichen): the
@@ -475,6 +481,7 @@ void isleLayer( int i, float dist, vec3 dpx, vec3 dpy, vec3 n0, bool steep, out 
     col = vec4( mix( col.rgb, macro, k ), mix( col.a, cf.a, k * 0.5 ) ); srf = mix( srf, sf, k ); nw = normalize( mix( nw, nf, k ) );
   }
   // the cliffs' vertical streaks (water and weather down a basalt wall), across the face's own horizontal
+  #ifndef ISLE_NO_CLIFF
   if ( i == ${CLIFF} ) {
     vec2 along = normalize( vec2( -n0.z, n0.x ) + 1.0e-4 );
     float st = gn( vec2( dot( isleW.xz, along ) * 0.33, isleW.y * 0.022 ) ) * 0.7 + gn( vec2( dot( isleW.xz, along ) * 1.1 + 9.0, isleW.y * 0.06 ) ) * 0.3;
@@ -501,6 +508,7 @@ void isleLayer( int i, float dist, vec3 dpx, vec3 dpy, vec3 n0, bool steep, out 
     }
     #endif
   }
+  #endif
   #endif`}
 }
 // the forest's canopy, where the palms are not drawn, until the plants come (the brief's third part brings the trees
@@ -545,8 +553,12 @@ float isleBeach = 2.9 + 0.9 * ( isleCtl.a - 0.5 ) + 0.3 * ( isleE2 - 0.5 );
 // (each class's own band is narrow, a few metres on the ground: the two surfaces' heights shape the edge within it)
 // (the island's slopes are forested up to the foot of its cliffs: the 30 m data's slopes past 0.9, 42 degrees, are walls
 // it has smoothed; life.js plants no palm past 0.8, so the floor between 0.8 and 0.9 is forest floor without palms)
+#ifdef ISLE_NO_CLIFF
+float wCliff = 0.0;
+#else
 float wCliff = smoothstep( 1.06, 1.14, isleSlope + 0.12 * ( isleE2 - 0.5 ) );
-#if ! defined( ISLE_NO_STEEP ) && ! defined( ISLE_NO_FLOWS )
+#endif
+#if ! defined( ISLE_NO_STEEP ) && ! defined( ISLE_NO_FLOWS ) && ! defined( ISLE_NO_CLIFF )
 // (a wall's flows lie nearly level: their feet wander a few metres along it, by the island's own slow noise)
 if ( wCliff > 0.0 ) isleFlows( isleH + 7.0 * ( isleCtl.g - 0.5 ) + 2.5 * ( isleCtl.r - 0.5 ) );
 #endif

@@ -64,7 +64,7 @@ function seaRings() {
 
 // One grid as a mesh: the cells any corner of which is above `deepest`, as the two triangles ground.js stands on. What
 // each point is made of is worked out per pixel by terrain.js (life.js's cover(), the scans), not carried here.
-function gridMesh(a, w, h, x0, z0, S, deepest, level = 0) {
+function gridMesh(a, w, h, x0, z0, S, deepest, level = 0, wall = 0) {
   const keep = new Int32Array(w * h).fill(-1), pos = [], nor = [], idx = [];
   const H = (i, j) => a[Math.max(0, Math.min(h - 1, j)) * w + Math.max(0, Math.min(w - 1, i))];
   const vert = (i, j) => {
@@ -87,13 +87,15 @@ function gridMesh(a, w, h, x0, z0, S, deepest, level = 0) {
   g.computeBoundingSphere();
   if (!level) return g;
   // (`level`: its triangles parted into those whose three corners all face up past it, and the rest: two meshes of the
-  // same points)
-  const lv = [], st = [];
-  for (let t = 0; t < idx.length; t += 3) { const p = idx[t], q = idx[t + 1], r = idx[t + 2]; (nor[3 * p + 1] >= level && nor[3 * q + 1] >= level && nor[3 * r + 1] >= level ? lv : st).push(p, q, r); }
+  // same points; `wall`, the rest parted again, into those whose three corners all face up past it (no cliff can be
+  // drawn on them) and the walls)
+  const lv = [], md = [], st = [], least = (t) => Math.min(nor[3 * idx[t] + 1], nor[3 * idx[t + 1] + 1], nor[3 * idx[t + 2] + 1]);
+  for (let t = 0; t < idx.length; t += 3) { const m = least(t); (m >= level ? lv : wall && m >= wall ? md : st).push(idx[t], idx[t + 1], idx[t + 2]); }
+  const part = (list) => { const pg = new THREE.BufferGeometry(); pg.setAttribute('position', g.attributes.position); pg.setAttribute('normal', g.attributes.normal);
+    pg.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(list, 1) : new THREE.Uint16BufferAttribute(list, 1)); pg.boundingSphere = g.boundingSphere.clone(); return pg; };
+  const lg = part(lv), mg = wall ? part(md) : null;
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(st, 1) : new THREE.Uint16BufferAttribute(st, 1));
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', g.attributes.position); lg.setAttribute('normal', g.attributes.normal);
-  lg.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(lv, 1) : new THREE.Uint16BufferAttribute(lv, 1)); lg.boundingSphere = g.boundingSphere.clone();
-  return { level: lg, steep: g };
+  return { level: lg, mid: mg, steep: g };
 }
 
 const FLATS = 5;                          // levellings drawn at once (one building of each kind stands at a time)
@@ -103,6 +105,11 @@ const FLATS = 5;                          // levellings drawn at once (one build
 // is the same; the shader that draws most of the land is smaller, and the GPU keeps more of its pixels in hand at once
 // (0.5 to 1 ms a frame at 2940 x 1912: GAME.md, the island's frame time)
 const LEVEL = 0.83;
+// and of the rest, those whose three corners all face within 45 degrees of straight up can never be cliff (terrain.js: a
+// cliff from a slope of 1.06 less its edge's jitter, 0.06): they are drawn with the land's material made without the
+// cliffs, their streaks and the walls' lava flows (ISLE_NO_CLIFF). The picture is the same; the shader that draws the
+// slopes under the walls (the talus, the forest's steepest) is smaller (GAME.md, the island's frame time)
+const CLIFFLESS = 0.7072;
 const SHORE_CELL = -1.5;                  // m: the land's cells reach this far under the mean water (the swash's floor, the sheet's edge)
 export function createIsland({ renderer, lite = false, light = 'pale', ground, shape, sky = null }) {
   const scene = new THREE.Scene(), head = ground.head, S = head.spacing, geos = [], mats = [], texs = [];
@@ -160,6 +167,10 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
   levelMat.defines = { ISLE_NO_STEEP: '', ISLE_NO_FACE: '' };
   const levelCutMat = look.land(new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: air ? 1 : 0.35 }), cut); mats.push(levelCutMat);
   levelCutMat.defines = { ISLE_NO_STEEP: '', ISLE_NO_FACE: '', FLATS_CUT: '' };
+  const midMat = look.land(new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: air ? 1 : 0.35 }), cut); mats.push(midMat);
+  midMat.defines = { ISLE_NO_CLIFF: '' };
+  const midCutMat = look.land(new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: air ? 1 : 0.35 }), cut); mats.push(midCutMat);
+  midCutMat.defines = { ISLE_NO_CLIFF: '', FLATS_CUT: '' };
   // the levelled ground's own material: the land's, without the cut, a little toward the eye where the two meet
   const flatMat = look.flat(new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: air ? 1 : 0.35, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); mats.push(flatMat);
   const flatMeshes = new Map();
@@ -206,15 +217,18 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     flatU.uFlatN.value = list.length;
     land.material = list.length ? landCutMat : landMat;
     if (landLevel) landLevel.material = list.length ? levelCutMat : levelMat;
+    if (landMid) landMid.material = list.length ? midCutMat : midMat;
   }
   // (only the cells that stand above the water or meet it: the sea's own drawing shows the floor under it. Drawn after
   // what stands on it, so the GPU skips what those hide, and before the sea, so the sea's sheet is skipped under the land)
   // (the land as two meshes, its level triangles and the rest; on the lighter path, which reads neither sides nor the
   // large face, one)
-  const landParts = gridMesh(ground.hts.main, head.w, head.h, head.x0, head.z0, S, SHORE_CELL, lite ? 0 : LEVEL), landGeo = lite ? landParts : landParts.steep; geos.push(landGeo);
+  const landParts = gridMesh(ground.hts.main, head.w, head.h, head.x0, head.z0, S, SHORE_CELL, lite ? 0 : LEVEL, lite ? 0 : CLIFFLESS), landGeo = lite ? landParts : landParts.steep; geos.push(landGeo);
   const land = new THREE.Mesh(landGeo, landMat); land.userData.isleLand = true; land.receiveShadow = true; land.renderOrder = 1; scene.add(land);
   const landLevel = lite ? null : new THREE.Mesh(landParts.level, levelMat);
   if (landLevel) { geos.push(landParts.level); landLevel.userData.isleLand = true; landLevel.receiveShadow = true; landLevel.renderOrder = 1; scene.add(landLevel); }
+  const landMid = lite ? null : new THREE.Mesh(landParts.mid, midMat);
+  if (landMid) { geos.push(landParts.mid); landMid.userData.isleLand = true; landMid.receiveShadow = true; landMid.renderOrder = 1; scene.add(landMid); }
   const pyrGeo = gridMesh(ground.hts.pyramid, head.pw, head.ph, head.px0, head.pz0, S, SHORE_CELL); geos.push(pyrGeo);
   const pyramid = new THREE.Mesh(pyrGeo, landMat); pyramid.userData.isleLand = true; pyramid.receiveShadow = true; pyramid.renderOrder = 1; scene.add(pyramid);
 
