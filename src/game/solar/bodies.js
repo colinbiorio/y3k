@@ -27,8 +27,11 @@
 //           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands),
 //           and Jupiter's four great moons (Cassini's full-disc photometry, L. C. Mayorga et al., AJ 160, 238, 2020,
 //           table 5: the geometric albedos in its VIO 420, GRN 568 and RED 647 nm filters, carried to the same three
-//           bands in the logarithm of the albedo): null for the rest, owed. Brightness is the albedo's job, not the
-//           colour's.
+//           bands in the logarithm of the albedo), and Saturn's five mid-sized moons (Cassini VIMS' albedo spectra at
+//           zero phase, G. Filacchione et al., Icarus 375, 114803, 2022, through the same three bands), and Eris,
+//           Haumea and Makemake (their B-V and V-R less the Sun's, carried to the same three bands:
+//           scripts/solar/colours.py): null for the rest, owed (Phobos, Deimos, Iapetus' two faces, the five Uranian
+//           moons, Triton). Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are not on them: Titan's as the
 //           Huygens probe met its surface (M. Fulchignoni et al., Nature 438, 785, 2005: 1,467 hPa, 93.65 K),
@@ -254,7 +257,7 @@ export const BODIES = {
     rotation: 0.942421810174755,
     pole: { ra: [40.66, -0.036, 0], dec: [83.52, -0.004, 0], w: [333.46, 381.994555, 0], terms: [177.4, -36505.5, 0, 13.56, -1.53, -13.48, 316.45, 506.2, 0, 0, 0, -44.85] },
     albedo: 0.6,
-    color: null,
+    color: 0xfeffff,
   },
   enceladus: {
     name: 'Enceladus',
@@ -266,7 +269,7 @@ export const BODIES = {
     rotation: 1.37021808371228,
     pole: { ra: [40.66, -0.036, 0], dec: [83.52, -0.004, 0], w: [6.32, 262.7318996, 0], terms: [] },
     albedo: 1,
-    color: null,
+    color: 0xfdffff,
   },
   tethys: {
     name: 'Tethys',
@@ -278,7 +281,7 @@ export const BODIES = {
     rotation: 1.88780256077114,
     pole: { ra: [40.66, -0.036, 0], dec: [83.52, -0.004, 0], w: [8.95, 190.6979085, 0], terms: [300, -7225.9, 0, 9.66, -1.09, -9.6, 316.45, 506.2, 0, 0, 0, 2.23] },
     albedo: 0.8,
-    color: null,
+    color: 0xfffffd,
   },
   dione: {
     name: 'Dione',
@@ -290,7 +293,7 @@ export const BODIES = {
     rotation: 2.73691555255273,
     pole: { ra: [40.66, -0.036, 0], dec: [83.52, -0.004, 0], w: [357.6, 131.5349316, 0], terms: [] },
     albedo: 0.7,
-    color: null,
+    color: 0xfefffc,
   },
   rhea: {
     name: 'Rhea',
@@ -302,7 +305,7 @@ export const BODIES = {
     rotation: 4.51750262345808,
     pole: { ra: [40.38, -0.036, 0], dec: [83.55, -0.004, 0], w: [235.16, 79.6900478, 0], terms: [345.2, -1016.3, 0, 3.1, -0.35, -3.08] },
     albedo: 0.7,
-    color: null,
+    color: 0xfffefb,
   },
   titan: {
     name: 'Titan',
@@ -490,7 +493,7 @@ export const BODIES = {
     rotation: 1.079,
     pole: null,
     albedo: 0.84,
-    color: null,
+    color: 0xfffcf1,
   },
   haumea: {
     name: 'Haumea',
@@ -501,7 +504,7 @@ export const BODIES = {
     rotation: 0.163139208333333,
     pole: { ra: [285.1, 0, 0], dec: [-10.6, 0, 0], w: [267.15, 2206.70434580283, 0], terms: [] },
     albedo: 0.51,
-    color: null,
+    color: 0xfcfdff,
   },
   makemake: {
     name: 'Makemake',
@@ -512,7 +515,7 @@ export const BODIES = {
     rotation: 0.937,
     pole: null,
     albedo: 0.81,
-    color: null,
+    color: 0xfff9e7,
   },
 };
 // every body that has an ephemeris, the Sun first, each moon after its planet

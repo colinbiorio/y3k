@@ -50,8 +50,8 @@ BODIES = {
     'Mercury': (0.142, 0xffecd9),
     'Mars': (0.17, 0xffd9ab), 'Phobos': (0.07, None), 'Deimos': (0.08, None),
     'Jupiter': (0.538, 0xfff8eb), 'Io': (0.62, 0xfff2cd), 'Europa': (0.68, 0xfffcf0), 'Ganymede': (0.44, 0xfffcf2), 'Callisto': (0.19, 0xfffcef),
-    'Saturn': (0.499, 0xffe8cf), 'Mimas': (0.6, None), 'Enceladus': (1.0, None), 'Tethys': (0.8, None), 'Dione': (0.7, None),
-    'Rhea': (0.7, None), 'Titan': (0.22, 0xffefc3), 'Iapetus': (0.05, None),
+    'Saturn': (0.499, 0xffe8cf), 'Mimas': (0.6, 0xfeffff), 'Enceladus': (1.0, 0xfdffff), 'Tethys': (0.8, 0xfffffd), 'Dione': (0.7, 0xfefffc),
+    'Rhea': (0.7, 0xfffefb), 'Titan': (0.22, 0xffefc3), 'Iapetus': (0.05, None),
     'Miranda': (0.32, None), 'Ariel': (0.39, None), 'Umbriel': (0.21, None), 'Titania': (0.27, None), 'Oberon': (0.23, None),
     'Neptune': (0.442, 0xc5e8ff), 'Triton': (0.72, None), 'Pluto': (0.52, None), 'Charon': (0.42, None),
 }
@@ -60,6 +60,11 @@ BODIES = {
 # 623/551/460 in the logarithm of the albedo: Io 0.655/0.580/0.401, Europa 0.668/0.648/0.581, Ganymede
 # 0.432/0.421/0.385, Callisto 0.183/0.178/0.157. Paler than the familiar (enhanced) pictures: as measured.
 GALILEAN = {'Io', 'Europa', 'Ganymede', 'Callisto'}
+# Saturn's five mid-sized moons' colours (2 Dec 2026): Cassini VIMS, G. Filacchione et al., Icarus 375, 114803 (2022;
+# arXiv 2111.15541), tables 2-6: each one's equigonal albedo spectrum at zero phase, through Gaussians at Mallama's three
+# bands (scripts/solar/colours.py): Mimas 0xfeffff, Enceladus 0xfdffff, Tethys 0xfffffd, Dione 0xfefffc, Rhea 0xfffefb.
+# White to within VIMS' own 3% from band to band: their grey maps take these whole.
+VIMS = {'Mimas', 'Enceladus', 'Tethys', 'Dione', 'Rhea'}
 IAPETUS_TRAILING = 0.5
 # Titan's colour (1 Dec 2026): E. Karkoschka's full-disk albedo spectrum (Icarus 111, 174, 1994; PDS Atmospheres node,
 # infraredtitan.txt) through Gaussians at Mallama's band centres (623/137, 551/88, 460/94 nm): 0.2544, 0.2189, 0.1392;
@@ -201,6 +206,7 @@ for name, fn in FILES.items():
         k = round(a, 3)
         note['colour'] = f'measured (Mallama et al. 2017, via bodies.js): the map\'s mean colour set to it, saturation from white x{k} (power {gam}), channel gains {np.round(g, 3).tolist()}'
         if name in GALILEAN: note['colour'] = note['colour'].replace('Mallama et al. 2017, via bodies.js', 'Cassini ISS full-disk photometry, Mayorga et al. 2020, carried to 623/551/460 nm')
+        if name in VIMS: note['colour'] = note['colour'].replace('Mallama et al. 2017, via bodies.js', 'Cassini VIMS albedo spectrum at zero phase, Filacchione et al. 2022, through Mallama\'s three bands')
         if name == 'Titan': note['colour'] = note['colour'].replace('Mallama et al. 2017, via bodies.js', 'Karkoschka 1994 full-disk albedo spectrum through Mallama\'s three bands, 0xffefc3; a plain disc: the haze hides the surface in visible light')
     else:
         note['colour'] = 'unmeasured in bodies.js: grey (the map is grey)' if name in GREY else 'unmeasured in bodies.js: the map\'s own (T-III)'

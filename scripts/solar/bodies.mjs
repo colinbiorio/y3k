@@ -33,16 +33,37 @@ const ALBEDO = { mercury: [0.142, 0.068], venus: [0.689, 0.77], earth: [0.434, 0
 // to one, in sRGB's encoding: the planet's own colour under sunlight taken as white. Brightness is the albedo's job.
 const BANDS = { mercury: [0.169, 0.142, (0.105 + 0.130) / 2], venus: [0.712, 0.689, (0.658 + 0.664) / 2], earth: [0.388, 0.434, (0.512 + 0.497) / 2], mars: [0.245, 0.170, (0.088 + 0.111) / 2],
   jupiter: [0.575, 0.538, (0.443 + 0.509) / 2], saturn: [0.618, 0.499, (0.339 + 0.436) / 2], uranus: [0.355, 0.488, (0.561 + 0.559) / 2], neptune: [0.307, 0.442, (0.562 + 0.533) / 2],
-  // Titan (added 1 December 2026), the one moon measured so far: E. Karkoschka's full-disc albedo spectrum (Icarus 111,
-  // 174, 1994; the PDS Atmospheres node's copy) through Gaussian bands at the three centres above (623, 551 and 460 nm;
-  // 137, 88 and 94 nm wide): 0.2544, 0.2189 and 0.1392. Its V, 0.219, is the fact sheet's 0.22 above
-  titan: [0.2544, 0.2189, 0.1392] };
+  // Titan (added 1 December 2026): E. Karkoschka's full-disc albedo spectrum (Icarus 111, 174, 1994; the PDS
+  // Atmospheres node's copy) through Gaussian bands at the three centres above (623, 551 and 460 nm; 137, 88 and 94 nm
+  // wide): 0.2544, 0.2189 and 0.1392. Its V, 0.219, is the fact sheet's 0.22 above
+  titan: [0.2544, 0.2189, 0.1392],
+  // Jupiter's four great moons (1 December 2026; written into bodies.js by hand then, carried here 2 December so this
+  // file makes it again): Cassini ISS full-disc photometry, L. C. Mayorga et al., AJ 160, 238 (2020; arXiv 2009.05467),
+  // table 5's geometric albedos in the VIO 420, GRN 568 and RED 647 nm filters, carried to 623, 551 and 460 nm in the
+  // logarithm of the albedo by scripts/solar/colours.py
+  io: [0.65506, 0.58013, 0.40137], europa: [0.66815, 0.64755, 0.58102], ganymede: [0.43189, 0.42112, 0.38456], callisto: [0.18275, 0.17833, 0.15741],
+  // Saturn's five mid-sized moons and three dwarfs (2 December 2026), worked out by scripts/solar/colours.py (its
+  // header says how): the moons from Cassini VIMS' equigonal albedo spectra at zero phase (G. Filacchione et al.,
+  // Icarus 375, 114803, 2022, tables 2-6) through the same Gaussian bands; the dwarfs from their B-V and V-R less the
+  // Sun's (I. Ramirez et al., ApJ 752, 5, 2012), carried to the three centres in the logarithm of the albedo: Makemake
+  // and Eris A. Alvarez-Candal et al. (MNRAS 2020, X-Shooter: 0.868, 0.449 and 0.782, 0.393), Haumea D. L. Rabinowitz
+  // et al. (ApJ 639, 1238, 2006: 0.626, 0.343). Saturn's moons are white to within VIMS' own 3% wiggle from band to
+  // band (Enceladus the bluest, Rhea the warmest, as published); Eris is Europa's pale cream; Makemake is the reddest
+  // of them, its blue 16% under its green; Haumea a little blue. The dwarfs' are relative (their albedo is above)
+  mimas: [0.64551, 0.64866, 0.65020], enceladus: [0.87686, 0.89249, 0.89481], tethys: [0.74620, 0.74447, 0.73080],
+  dione: [0.63990, 0.64706, 0.63250], rhea: [0.60562, 0.59979, 0.58342],
+  makemake: [1.05933, 1, 0.84366], eris: [1.02320, 1, 0.90303], haumea: [0.99198, 1, 1.02158] };
 const srgb = (x) => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055));
 const colour = (b) => { const m = Math.max(...b); return '0x' + b.map((x) => srgb(x / m).toString(16).padStart(2, '0')).join(''); };
 // Atmospheres: NASA planetary fact sheets. pressure in Pa at the surface (for the giants the 1 bar level, where
 // their radii are measured), scale height in km, temperature in K there, the main gases by volume.
 const AIR = { venus: [9.2e6, 15.9, 737, 'CO2 96.5%, N2 3.5%'], earth: [101400, 8.5, 288, 'N2 78.08%, O2 20.95%'], mars: [636, 11.0, 214, 'CO2 95.1%, N2 2.59%'],
-  jupiter: [1e5, 27, 165, 'H2 89.8%, He 10.2%'], saturn: [1e5, 59.5, 134, 'H2 96.3%, He 3.25%'], uranus: [1e5, 27.7, 76, 'H2 82.5%, He 15.2%'], neptune: [1e5, 19.7, 72, 'H2 80.0%, He 19.0%'], pluto: [1.3, 18, null, 'N2 99%, CH4 0.5%'] };
+  jupiter: [1e5, 27, 165, 'H2 89.8%, He 10.2%'], saturn: [1e5, 59.5, 134, 'H2 96.3%, He 3.25%'], uranus: [1e5, 27.7, 76, 'H2 82.5%, He 15.2%'], neptune: [1e5, 19.7, 72, 'H2 80.0%, He 19.0%'], pluto: [1.3, 18, null, 'N2 99%, CH4 0.5%'],
+  // Titan's and Triton's (2 December 2026; written into bodies.js by hand then, carried here so this file makes it
+  // again): not on the fact sheets. Titan's as the Huygens probe met its surface (M. Fulchignoni et al., Nature 438,
+  // 785, 2005), Triton's as Voyager 2 measured it in 1989; their gases from X. Zhang's review (arXiv 2410.04595,
+  // table 1); their scale heights R T / (mu g) from those temperatures and the body's own gravity
+  titan: [146700, 21, 93.65, 'N2 95%, CH4 <5%'], triton: [1.4, 14.5, 38, 'N2 99%, CH4 0.02%, CO 0.01%'] };
 // Rings: NASA ring fact sheets (Saturnian 2022, Jupiter 2015, Uranus, Neptunian). Radii in km from the planet's
 // centre; depth is the optical depth (one number or a range), albedo where the sheet gives one, width in km for
 // the narrow ones, which are given by their one radius.
@@ -138,10 +159,20 @@ const head = `// bodies.js — WHAT EACH BODY IS: its pull, its size, how it tur
 // color     0xRRGGBB, the planet's own colour under sunlight taken as white: the geometric albedos of A. Mallama,
 //           B. Krobusek and H. Pavlov (Icarus 282, 19, 2017, table 7) at 623, 551 and about 460 nm as red, green
 //           and blue, the largest set to one, in sRGB's encoding. Only the eight planets have been measured this
-//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands):
-//           null for the rest, owed. Brightness is the albedo's job, not the colour's.
+//           way, and Titan (E. Karkoschka's full-disc spectrum, Icarus 111, 174, 1994, through the same three bands),
+//           and Jupiter's four great moons (Cassini's full-disc photometry, L. C. Mayorga et al., AJ 160, 238, 2020,
+//           table 5: the geometric albedos in its VIO 420, GRN 568 and RED 647 nm filters, carried to the same three
+//           bands in the logarithm of the albedo), and Saturn's five mid-sized moons (Cassini VIMS' albedo spectra at
+//           zero phase, G. Filacchione et al., Icarus 375, 114803, 2022, through the same three bands), and Eris,
+//           Haumea and Makemake (their B-V and V-R less the Sun's, carried to the same three bands:
+//           scripts/solar/colours.py): null for the rest, owed (Phobos, Deimos, Iapetus' two faces, the five Uranian
+//           moons, Triton). Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
-//           km, temperature in K, the main gases by volume. Titan's and Triton's are owed.
+//           km, temperature in K, the main gases by volume. Titan's and Triton's are not on them: Titan's as the
+//           Huygens probe met its surface (M. Fulchignoni et al., Nature 438, 785, 2005: 1,467 hPa, 93.65 K),
+//           Triton's as Voyager 2 measured it in 1989 (14 microbar, 38 K; found the same again in 2022), their gases
+//           from X. Zhang's review of the moons' atmospheres (arXiv 2410.04595, table 1), and their scale heights
+//           reckoned, R T / (mu g), from those temperatures and the body's own gravity.
 // rings     NASA's ring fact sheets: inner and outer radius in km from the planet's centre (the same number twice
 //           for a narrow ring, with its width in km), optical depth (a number or a range), albedo where given.
 //
