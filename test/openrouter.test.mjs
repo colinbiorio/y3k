@@ -418,7 +418,8 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /invite: result\?\.invite \|\| null, nobrain: !!result\?\.nobrain \};/);
   // the conversation column is as it was: nothing to take back
   assert.ok(!/dropLast/.test(main) && !/dropLast/.test(read('src/history.js')));
-  assert.match(main, /else setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\)\) showWake\(\); \}, 2500\);/, 'an account coming home to nothing is not offered it');
+  // (2.5 s after the room is seen: an account comes in through the intro, src/intro.js, and the card waits for it)
+  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
   // taken only after whoever came in has claimed the browser: a key left for someone else is forgotten first
   const door = main.slice(main.indexOf('enterApp.now = function enterAppNow()'));
   assert.ok(door.indexOf('claimBrowser(account);') < door.indexOf('wakeFlow.take({ any: true });'), 'the key is taken before the door forgets what is not theirs');
