@@ -134,6 +134,7 @@ await ok('a bake that fails or never lands: the picture itself, never black for 
   await until(() => p.classes.has('intro-lit'));
   assert.ok(p.classes.has('intro-plain'));
   assert.ok(!p.calls.some(([c]) => c === 'form'));
+  assert.ok(p.calls.some(([c]) => c === 'destroy'), 'the liquid (fallen back to a plus) is left to draw over the picture');
   const q = page();
   q.intro.play({ fromBlack: true });   // its bake never answers
   await until(() => q.classes.has('intro-lit'), 1000);

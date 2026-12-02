@@ -58,11 +58,10 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
   const sleep = (ms) => new Promise((r) => win.setTimeout(r, ms));
 
   // THE MARK, MOUNTED AHEAD: main.js prepares it at boot on a browser someone has signed in on, so its bake runs while
-  // the door asks who this is; otherwise play() mounts it. It draws only while the intro is on (visibleWhen).
+  // the door asks who this is; otherwise play() mounts it. It draws only from the moment it forms (visibleWhen).
   function prepare() {
     if (handle || !host || !img || !pour) return handle;
-    // on a screen of 1x pixels the liquid's atlas (about the screen's height) holds this mark at 2x only up to ~300 px,
-    // and at 1x its finest highlights alias into dotted lines; Retina screens draw it at their own pixels, any size
+    // on a screen of 1x pixels it is drawn at 2x, and smaller (markSize: the atlas); a Retina screen draws it at its own
     const dense = (win.devicePixelRatio || 1) >= 2;
     const size = markSize(win.innerWidth, win.innerHeight, dense);
     el.style.setProperty('--intro-h', size + 'px');
@@ -156,7 +155,14 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
         report.quiet = (await capped(quiet(T.quiet))) === true;
         (handle.form ? handle.form({ ms: T.form }) : handle.pour());
         win.setTimeout(() => { handle?.shine?.({ ms: T.sweep }); }, T.shine);
-      } else if (ok !== true || !handle) { b.add('intro-plain'); report.plain = true; }
+      } else if (ok !== true || !handle) {
+        // the picture stands in: the liquid lets go, so a bake landing late (or failed, and fallen back to the plain
+        // plus every raster glyph falls back to) never draws over it
+        handle?.destroy?.();
+        handle = null;
+        b.add('intro-plain');
+        report.plain = true;
+      }
       b.add('intro-lit');
       report.pour = Math.round(clock() - t0);
       report.why = await Promise.race([ceiling, (async () => {
@@ -185,6 +191,8 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
       // nothing here may leave anyone on black
       console.warn('[intro]', err);
       if (el) el.hidden = true;
+      handle?.destroy?.();
+      handle = null;
       b.remove('intro', 'intro-in', 'intro-lit', 'intro-plain', 'intro-out');
       report.why = report.why || 'error';
       open(report);
