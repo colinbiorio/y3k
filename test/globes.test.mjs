@@ -532,8 +532,166 @@ ok('no page and no three in the globes\' numbers; they ask no clock; only sky.js
   assert.ok(!/\/Users\/|\.scratch/.test(read('scripts/solar/base.py') + read('scripts/solar/base-overrides.json') + read('scripts/solar/globe-maps.py')), 'no path of one machine in them');
 });
 
+// ================================================================================================= THE THIRD SLICE
+// Saturn's rings (SOLAR.md "The solar system's base layer, its third slice"): ringmaps.js (made by scripts/solar/rings.py),
+// globes.js's ring numbers and RING_GLSL, sky.js's square of sky that holds them. Their numbers are measured3's.
+import { RING_MAPS } from '../src/game/solar/ringmaps.js';
+const measured3 = [];
+const A_KM = BODIES.saturn.radii[0];
+// the strip's medians over a span of radii (km): w P relative per colour, and tau
+function span(lo, hi) {
+  const S = Gl.ringStrip(), w = [], t = [];
+  for (let i = 0; i < S.n; i += 1) { const r = RING_MAPS.inner + (i + 0.5) * (RING_MAPS.outer - RING_MAPS.inner) / S.n; if (r >= lo && r <= hi) { w.push([S.wp[3 * i], S.wp[3 * i + 1], S.wp[3 * i + 2]]); t.push(S.T[i] > 0 ? -Math.log(S.T[i]) : 6); } }
+  const med = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+  return { tau: med(t), wp: [0, 1, 2].map((c) => med(w.map((v) => v[c]))), lum: med(w.map((v) => luminance(v))) };
+}
+ok('the third slice: the rings\' strip is Voyager\'s optical depth and Cassini\'s lit face, by radius: the C ring thin and neutral, the B ring opaque and reddest, the Cassini division, the A ring, the Encke gap, every edge where it is', () => {
+  const S = Gl.ringStrip();
+  assert.equal(S.n, 2048); assert.equal(S.bytes.length, 4 * 2048); assert.equal(RING_MAPS.inner, 72000); assert.equal(RING_MAPS.outer, 142500); assert.equal(RING_MAPS.a, A_KM);
+  assert.deepEqual([...Gl.RINGED], ['saturn']);
+  const C = span(75000, 91500), B = span(92500, 117000), CD = span(118000, 122000), A = span(122500, 133000), out = Gl.ringSample(138500), inside = Gl.ringSample(73000);
+  within(C.tau, 0.05, 0.12, 'the C ring\'s tau'); within(B.tau, 1.2, 2.5, 'the B ring\'s tau'); within(CD.tau, 0.05, 0.2, 'the Cassini division\'s'); within(A.tau, 0.4, 0.7, 'the A ring\'s');
+  within(B.lum, 0.9, 1.1, 'the B ring\'s w P is the scale'); within(C.lum, 0.25, 0.4, 'the C ring\'s particles a third as bright'); within(A.lum, 0.5, 0.7, 'the A ring\'s');
+  assert.ok(B.wp[0] / B.wp[2] > 1.25, 'the B ring the reddest: ' + B.wp); assert.ok(C.wp[0] / C.wp[2] < 1.05 && CD.wp[0] / CD.wp[2] < 1.05, 'the C ring and the Cassini division neutral to bluish');
+  assert.ok(out.T > 0.98 && inside.T > 0.97, 'beyond the A ring and inside the C ring, nearly clear');
+  assert.ok(Gl.ringSample(133590).T > 0.9 && Gl.ringSample(133000).T < 0.7, 'the Encke gap, 325 km wide at 133,590 km');
+  // the edges: where the depth steps (the B ring's outer edge at 117,500 km, the A ring's at 136,780: Voyager's and Cassini's)
+  assert.ok(Gl.ringSample(117500).T < 0.6 && Gl.ringSample(117600).T > 0.95, 'the B ring ends between 117,500 and 117,600 km');
+  assert.ok(Gl.ringSample(136700).T < 0.7 && Gl.ringSample(136900).T > 0.95, 'the A ring at 136,780');
+  assert.ok(Gl.ringSample(71000).T === 1 && Gl.ringSample(143000).T === 1, 'outside the strip, no ring');
+  assert.ok(/VG_2801/.test(RING_MAPS.credit) && /PIA06193/.test(RING_MAPS.credit), 'Voyager\'s volume and Cassini\'s picture credited');
+  measured3.push(`the strip: 2048 texels of ${((RING_MAPS.outer - RING_MAPS.inner) / 2048).toFixed(1)} km from 72,000 to 142,500 km; by ring (the normal optical depth, then w P relative to the B ring's median, red over blue): the C ring ${C.tau.toFixed(2)}, ${C.lum.toFixed(2)}, ${(C.wp[0] / C.wp[2]).toFixed(2)}; the B ring ${B.tau.toFixed(2)}, ${B.lum.toFixed(2)}, ${(B.wp[0] / B.wp[2]).toFixed(2)}; the Cassini division ${CD.tau.toFixed(2)}, ${CD.lum.toFixed(2)}, ${(CD.wp[0] / CD.wp[2]).toFixed(2)}; the A ring ${A.tau.toFixed(2)}, ${A.lum.toFixed(2)}, ${(A.wp[0] / A.wp[2]).toFixed(2)}; the Encke gap lets through ${(100 * Gl.ringSample(133590).T).toFixed(0)}%`);
+});
+
+ok('the third slice: the rings\' phase law, K(alpha) over the globe\'s PHI: a surge to opposition, read from Eq. 10 to 6.5 degrees, then a power law through Cassini\'s own scale at 72.6; the tilt read from the fit', () => {
+  const K = RING_MAPS.K, k = (a) => Gl.ringKappa(a) * Gl.phi('saturn', a);
+  near(Gl.ringKappa(8), RING_MAPS.kappa.far[4], 1e-12, 'the two tables meet at 8 degrees'); near(Gl.ringKappa(7.99), Gl.ringKappa(8.01), 2e-3);
+  assert.ok(k(0) > k(1) && k(1) > k(6.5) && k(6.5) > k(45) && k(45) > k(90) && k(90) > k(150), 'falling with phase');
+  near(Gl.ringKappa(180), 0, 1e-9, 'nothing straight back to the Sun');
+  near(k(K.alphaPicture) * Math.pow(Math.min(Math.max(Math.sqrt(0.259 * 0.403), K.tiltRange[0]), K.tiltRange[1]) / K.tiltRange[2], K.tilt), K.picture, 0.02, 'through the picture\'s own w P at 72.6 degrees');
+  within(K.n, 1.5, 4, 'the power past 6.5 degrees'); within(K.tilt, 0, 0.6, 'the tilt\'s power');
+  near(Gl.ringTilt(0.3, 0.3), 1, 1e-12); assert.ok(Gl.ringTilt(0.45, 0.45) >= Gl.ringTilt(0.1, 0.1));
+  // the slab: lit, a thick layer at mu = mu0 gives w P / 8, a thin one w P tau / (4 mu) (each particle seen once); unlit, an opaque one nothing
+  near(Gl.ringSlab(0, 0.4, 0.4, true), 1 / 8, 1e-12); near(Gl.ringSlab(Math.exp(-1e-4), 0.5, 0.5, true), 1e-4 / (4 * 0.5), 1e-8);
+  near(Gl.ringSlab(0, 0.4, 0.3, false), 0, 1e-12); assert.ok(Gl.ringSlab(Math.exp(-0.1), 0.4, 0.3, false) > 0.5 * Gl.ringSlab(Math.exp(-0.1), 0.4, 0.3, true), 'a thin ring nearly as bright from either side');
+  near(Gl.ringSlab(Math.exp(-0.2), 0.4, 0.4 + 1e-7, false), Gl.ringSlab(Math.exp(-0.2), 0.4, 0.4, false), 1e-6, 'the unlit face where mu = mu0');
+  measured3.push(`the rings' phase law: K(alpha) = ${K.K0} (1 + ${K.surge} exp(-alpha / ${K.width})) (1 - ${K.slope} alpha) to 6.5 degrees (K the B ring's w P: ${k(0).toFixed(2)} at opposition, ${k(6.5).toFixed(2)} at 6.5), times (sqrt(mu mu0) / ${K.tiltRange[2]})^${K.tilt}; past 6.5 as (180 - alpha)^${K.n} through Cassini's own w P of ${K.picture} at ${K.alphaPicture} degrees (${k(45).toFixed(2)} at 45, ${k(90).toFixed(2)} at 90); against Eq. 10 at ${RING_MAPS.fit.n} Earth geometries from 1996 to 2033, rms ${RING_MAPS.fit.rms} mag where the rings are open past 3 degrees`);
+});
+
+// the look's place on the ellipsoid itself (equatorial radii), from globeHit's direction
+const onSurface = (place) => { const R = BODIES.saturn.radii, k = 1 / Math.hypot(place[0], place[1], place[2] * R[0] / R[2]); return place.map((v) => v * k); };
+ok('the third slice: a look crosses the ring plane where it does: on the look, in the plane, from far off and from beside Saturn; the rings\' outer edge is seen where it is; the square reaches it', () => {
+  const rc = {}, h = {};
+  for (const [D, lat] of [[22000, -6.1], [20, -20], [3.0, 12], [2.6, -40]]) {
+    const P = Gl.overPlace(lat, 30), V = Gl.globeView('saturn', P.toward, P.right, P.up, D * A_KM), sun = [0, 0, -1];
+    for (const [x, y] of [[0.3, 0.1], [-1.9, -0.2], [2.2, 0.05], [0.05, -0.9]]) {
+      Gl.ringCross(V, x, y, sun, rc);
+      // the crossing, worked straight: the eye D radii out, the look's direction, where z = 0
+      const eye = P.eye.map((v) => v * D), look = [0, 1, 2].map((q) => P.toward[q] + (x * P.right[q] + y * P.up[q]) * V.tan), s = -eye[2] / look[2];
+      const X = eye[0] + s * look[0], Y = eye[1] + s * look[1];
+      if (s > 0) { near(rc.x, X, 1e-9 * Math.max(1, D), `the crossing from ${D} radii`); near(rc.y, Y, 1e-9 * Math.max(1, D)); assert.ok(rc.ahead); }
+      else assert.ok(!rc.ahead, 'a crossing behind the eye is not taken');
+      near(rc.mu, Math.abs(look[2]) / Math.hypot(...look), 1e-9, 'the look\'s cosine from the plane\'s normal');
+    }
+  }
+  // from far off over latitude B, the outer edge's ellipse: R1 / a along the equator, R1 / a |sin B| across it (limb units)
+  const B = -12.9, P = Gl.overPlace(B, 0), V = Gl.globeView('saturn', P.toward, P.right, P.up, 1.3e9);
+  const edge = (ang) => { let lo = 0, hi = 3; for (let i = 0; i < 50; i += 1) { const m = (lo + hi) / 2; Gl.ringCross(V, m * Math.cos(ang), m * Math.sin(ang), [0, 0, -1], rc); if (rc.r < Gl.RING.out) lo = m; else hi = m; } return (lo + hi) / 2; };
+  near(edge(0), Gl.RING.out, 1e-6, 'along the equator'); near(edge(Math.PI / 2), Gl.RING.out * Math.abs(Math.sin(B * D2R)), 2e-4 * Gl.RING.out, 'across it');
+  near(Gl.ringPad(1e9), Gl.RING.out, 1e-9, 'the square reaches the rings from far off'); assert.ok(Gl.ringPad(3) > Gl.RING.out * 1.2, 'and farther in its own units from near');
+  measured3.push(`the rings in the picture: from far off over ${B} degrees their outer edge stands ${edge(0).toFixed(4)} limbs out along the equator and ${edge(Math.PI / 2).toFixed(4)} across it (${Gl.RING.out.toFixed(4)} and ${(Gl.RING.out * Math.abs(Math.sin(B * D2R))).toFixed(4)}: 142,500 km over Saturn's 60,268, and that times sin B); a crossing from 2.6 to 22,000 radii out is on the look within 1e-9 of its radius`);
+});
+
+// Saturn's whole light, as the GPU's ringedLook draws it (one look a cell; the globe's albedo the fixture's six degree bands),
+// over the globe's alone from over its equator at the same phase: its magnitude against Eq. 11's
+const zonal = (lat) => { const B = fx.bodies.saturn, j = Math.min(B.rho.length - 1, Math.max(0, Math.floor((lat + 90) / B.cell))); return B.rho[j].reduce((x, y) => x + y, 0) / B.rho[j].length * fx.scale; };
+function wholeLight(Be, Bs, alpha, rings = true, n = 760) {
+  const b = Be * D2R, bs = Bs * D2R, cd = clampU((Math.cos(alpha * D2R) - Math.sin(b) * Math.sin(bs)) / (Math.cos(b) * Math.cos(bs))), dl = Math.acos(cd);
+  const sun = [Math.cos(bs) * Math.cos(dl), Math.cos(bs) * Math.sin(dl), Math.sin(bs)], P = Gl.overPlace(Be, 0), V = Gl.globeView('saturn', P.toward, P.right, P.up, 1.3e9);
+  const kap = Gl.ringKappa(alpha), m0 = Math.max(Math.abs(sun[2]), 1e-4), S = V.squash, D = [sun[0] * S[0], sun[1] * S[1], sun[2] * S[2]], aD = dot(D, D), sunR = Math.asin(695700 / (9.5 * AU));
+  const h = {}, rc = {}, smp = { wp: [0, 0, 0], T: 1 }, X = 2.42, Y = 1.12, dx = 2 * X / n, ny = Math.round(n * Y / X);
+  let sum = 0;
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < n; i += 1) {
+    const x = -X + (i + 0.5) * dx, y = -Y + (j + 0.5) * dx, b2 = Gl.globeHit(V, x, y, h);
+    let G = 0, front = false;
+    if (b2 < 1) {
+      const mu = dot(h.normal, h.eye), mu0 = dot(h.normal, sun), at = onSurface(h.place);
+      if (mu0 > 0 && mu > 0) {
+        G = zonal(h.lat) * Gl.shade('saturn', mu0, mu);
+        if (rings && at[2] * sun[2] < 0) { const u = -at[2] / sun[2]; G *= Math.pow(Gl.ringSample(Math.hypot(at[0] + u * sun[0], at[1] + u * sun[1]) * A_KM, smp).T, 1 / m0); }
+      }
+      front = at[2] * V.mid[2] > 0;
+    }
+    let ringL = 0, Tv = 1;
+    if (rings) {
+      Gl.ringCross(V, x, y, sun, rc);
+      if (rc.ahead) {
+        Gl.ringSample(rc.r * A_KM, smp);
+        if (smp.T < 0.9999) {
+          const bD = rc.x * D[0] + rc.y * D[1], hh = Math.sqrt(Math.max(0, rc.r * rc.r - bD * bD / aD)), along = -bD / Math.sqrt(aD);
+          const t = along > 0 ? clamp01(((hh - 1) / (sunR * along + dx * 0.5) + 1) / 2) : 1, lit = t * t * (3 - 2 * t);
+          ringL = kap * luminance(smp.wp) * Gl.ringTilt(rc.mu, m0) * Gl.ringSlab(smp.T, rc.mu, m0, rc.lit) * lit;
+          Tv = Math.pow(smp.T, 1 / rc.mu);
+        }
+      }
+    }
+    sum += b2 < 1 ? (front ? ringL + Tv * G : G) : ringL;
+  }
+  return sum * dx * dx;
+}
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const eq11 = (a) => (a <= 6 ? -8.95 + a * (-3.7e-4 + a * 6.16e-4) : -8.94 + a * (2.446e-4 + a * (2.672e-4 + a * (-1.505e-6 + a * 4.767e-9))));
+const DATES = ['1999-11-06', '2002-12-17', '2005-01-13', '2009-09-04', '2013-04-28', '2017-06-15', '2022-08-14', '2025-09-21', '2026-12-02T10:30:00Z', '2027-06-15', '2027-10-18', '2032-01-15'];
+ok('the third slice: Saturn\'s whole light, its globe and its rings with their shadows, is Mallama and Hilton\'s Eq. 10 at the Earth\'s own geometries: within 0.035 mag where the rings are open past 3 degrees, and never brighter by more than 0.09 near the crossings, where Eq. 10 itself falls below the paper\'s globe alone', () => {
+  const rows = [];
+  for (const d of DATES) {
+    const t = Date.parse(d.length > 10 ? d : d + 'T12:00:00Z'), s = sky(0, 0, t, {}, { ids: ['saturn'], refraction: false }).saturn;
+    const B = s.subLat, Bs = s.sunLat, a = s.phaseAngle, beta = B * Bs > 0 ? Math.sqrt(B * Bs) : 0;
+    const whole = wholeLight(B, Bs, a), alone = wholeLight(0, 0, a, false);
+    const v = eq11(a) - 2.5 * Math.log10(whole / alone), v10 = magnitudeOf('saturn', 1, 1, a, B, Bs), dm = v - v10;
+    rows.push({ d: d.slice(0, 10), B, Bs, a, beta, dm, globe: eq11(a) - 2.5 * Math.log10(wholeLight(B, Bs, a, false) / alone) - v10 });
+    if (beta > 3) assert.ok(Math.abs(dm) < 0.035, `${d}: the whole light ${dm.toFixed(4)} mag from Eq. 10 (open ${beta.toFixed(1)} degrees)`);
+    else assert.ok(dm < 0.01 && dm > -0.09, `${d}: ${dm.toFixed(4)} near the crossing`);
+  }
+  // the step the second slice left: the globe alone against the point (Eq. 10) on 2 December 2026, and now the whole
+  const now = rows.find((r) => r.d === '2026-12-02'), wide = rows.find((r) => r.d === '2002-12-17');
+  assert.ok(now.globe > 0.05 && Math.abs(now.dm) < 0.035, 'on 2 December 2026 the globe alone was the fainter by ' + now.globe.toFixed(3));
+  assert.ok(wide.globe > 0.7 && Math.abs(wide.dm) < 0.035, 'with the rings open 26.6 degrees, by ' + wide.globe.toFixed(3));
+  measured3.push(`Saturn's whole light under the law, the globe and the rings with their shadows, against Eq. 10 (mag; one look a cell, the globe's six degree bands) at ${rows.length} Earth geometries: ${rows.map((r) => `${r.d} (open ${r.beta.toFixed(1)}, phase ${r.a.toFixed(1)}) ${signed(r.dm)}`).join('; ')}; the globe alone, as the second slice drew it, stood ${signed(now.globe)} from it (the fainter) on 2 December 2026 and ${signed(wide.globe)} on 17 December 2002`);
+});
+
+ok('the third slice: the strip\'s smaller levels keep the rings\' light at the slant they are seen at, which plain means do not', () => {
+  const S = Gl.ringStrip();
+  for (const m of [4.4, 16]) {
+    const L = Gl.ringLevels(m), light = (lv) => { let s = 0; for (let i = 0; i < lv.width; i += 1) { const T = lv.data[4 * i + 3] / 255, w = luminance([0, 1, 2].map((c) => lv.data[4 * i + c] / 255 * RING_MAPS.wpScale)); s += w * (1 - T ** m) * (S.n / lv.width); } return s; };
+    const top = light(L[0]);
+    for (const lv of L.slice(1)) near(light(lv) / top, 1, 0.02, `the level of ${lv.width} at the slant ${m}`);
+    // plain means, as the GPU would make them, against it at the smallest level
+    let w = 0, T = 0; for (let i = 0; i < S.n; i += 1) { w += luminance([S.wp[3 * i], S.wp[3 * i + 1], S.wp[3 * i + 2]]) / S.n; T += S.T[i] / S.n; }
+    if (m === 16) { const plain = w * (1 - T ** m) * S.n / top; assert.ok(Math.abs(plain - 1) > 0.05, 'plain means do not keep it: ' + plain); measured3.push(`the strip's smaller levels keep the rings' light at the slant seen (within 2% at every level at slants 4.4 and 16, where plain means of w P and exp(-tau) give ${(100 * plain).toFixed(0)}% of it at the smallest)`); }
+  }
+});
+
+ok('the third slice: the GPU draws the rings from the same numbers: the chunk written from the constants, Saturn\'s square premultiplied and wide enough, the strip a texture with globes.js\'s levels; nothing fetched for it', () => {
+  const g = Gl.RING_GLSL;
+  assert.ok(!/NaN|undefined|Infinity/.test(g), 'no number failed to print');
+  for (const fn of ['ringAt', 'ringSlab', 'ringedLook', 'ringRadii', 'ringedPixel']) assert.ok(new RegExp(`\\b(vec2|vec3|vec4|float) ${fn}\\(`).test(g), fn);
+  assert.ok(Gl.GLOBE_GLSL.includes('vec3 globeLightAt(') && Gl.GLOBE_GLSL.includes('vec3 globeLight(vec2 p, out float b2) { vec3 Pq; return globeLightAt(p, b2, Pq); }'), 'the globe\'s light as before, its place handed on');
+  const s = read('src/game/sky.js');
+  assert.match(s, /\$\{GLOBE_GLSL\}\n\$\{RING_GLSL\}/, 'the globe\'s fragment reads the rings\' chunk');
+  assert.match(s, /if \(ringed\) Object\.assign\(material, \{ blending: THREE\.CustomBlending, blendSrc: THREE\.OneFactor, blendDst: THREE\.OneMinusSrcAlphaFactor/, 'Saturn\'s square premultiplied');
+  assert.match(s, /u\.uGPad\.value = \(u\.uRingOn\.value > 0 \? g\.pad : 1\) \+ 4 \/ g\.pixels;/, 'and wide enough to hold the rings');
+  assert.match(s, /ringTex\.mipmaps = levels;/, 'the strip\'s levels globes.js\'s');
+  assert.ok(!/import\b/.test(read('src/game/solar/ringmaps.js').replace(/^\s*\/\/.*$/gm, '')), 'ringmaps.js imports nothing');
+  assert.ok(!/Date\.now\(|Math\.random\(|document\.|window\./.test(read('src/game/solar/ringmaps.js')), 'and asks no clock, no page');
+  assert.ok(read('scripts/solar/rings.py').length > 2000 && !/\/Users\/|\.scratch/.test(read('scripts/solar/rings.py')), 'the rings can be made again, by scripts/solar/rings.py');
+  // the rings' numbers are with the sky's modules (globes.js imports them): no file is fetched for the rings
+  assert.match(read('src/game/solar/globes.js'), /import \{ RING_MAPS \} from '\.\/ringmaps\.js';/);
+  measured3.push(`the rings' numbers: ringmaps.js, ${(read('src/game/solar/ringmaps.js').length / 1024).toFixed(1)} KB, one more of the sky's modules (fetched with them behind the switch, not before); no map is fetched for the rings`);
+});
+
 // `node test/globes.test.mjs --measured` prints only the lines measured so far, for writing them into SOLAR.md
-if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); console.log('--- the second slice'); for (const line of measured2) console.log(line); process.exit(0); }
+if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); console.log('--- the second slice'); for (const line of measured2) console.log(line); console.log('--- the third slice'); for (const line of measured3) console.log(line); process.exit(0); }
 
 ok('SOLAR.md and the README say what was built, with each map\'s credit, in the numbers these checks just measured', () => {
   const md = read('SOLAR.md'), readme = read('README.md');
@@ -553,6 +711,16 @@ ok('SOLAR.md and the README say what the second slice built, with every map\'s c
   for (const line of measured2) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);
   assert.match(readme, /- \*\*2026-12-0[12]\*\* \([^)]*\) — \*\*The solar system's base layer, its second slice: every other body as a globe/, 'its line');
   assert.ok(readme.indexOf('its second slice: every other body') < readme.indexOf('its first slice: the planets as globes'), 'newest first');
+});
+
+ok('SOLAR.md and the README say what the third slice built, with the rings\' credits, in the numbers these checks just measured', () => {
+  const md = read('SOLAR.md'), readme = read('README.md');
+  assert.match(md, /## The solar system's base layer, its third slice: Saturn's rings \(2 December 2026\)/);
+  for (const part of ['VG_2801', 'PIA06193', 'rings.py', 'ringmaps.js', 'Eq. 10', 'single-scattering slab', 'tilt effect', '### What is approximated in the third slice', '### What the next slices need from here', 'the paper\'s two equations disagree']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
+  for (const line of measured3) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);
+  for (const t of ['FRAMES_AND_SMOKES', 'SMOKES_LINE']) assert.ok(!md.includes(t), 'every number in: ' + t);
+  assert.match(readme, /- \*\*2026-12-02\*\* \([^)]*\) — \*\*The solar system's base layer, its third slice: Saturn's rings/, 'its line');
+  assert.ok(readme.indexOf('its third slice: Saturn\'s rings') < readme.indexOf('its second slice: every other body'), 'newest first');
 });
 
 console.log('\n  what was measured (SOLAR.md keeps these):');

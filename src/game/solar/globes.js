@@ -35,7 +35,19 @@
 // and those daylight.js does not place (it places the seven planets) are placed here by the clockwork's own sky(), only
 // while they could be more than a point. A body without a map (Venus' cloud tops, Uranus, Titan's haze, the three far
 // dwarfs no one has seen as more than a point) wears its measured albedo and colour, and asks for no file.
+//
+// SINCE THE THIRD SLICE Saturn wears its rings (ringmaps.js, made by scripts/solar/rings.py): a lit, translucent annulus
+// in its equatorial plane, its structure Voyager 2's occultation of delta Scorpii (the normal optical depth tau every 10 km,
+// here in 2048 texels of 34 km) and its particles' light read from Cassini's lit face, a single-scattering slab:
+//     I/F = w P(alpha) mu0 / (4 (mu + mu0)) (1 - exp(-tau (1/mu + 1/mu0)))          the face the Sun is on
+//     I/F = w P(alpha) mu0 / (4 (mu - mu0)) (exp(-tau / mu) - exp(-tau / mu0))       the other face (light come through)
+// mu and mu0 the cosines of the look and of the Sun's way from the ring plane's normal. w P(alpha) = K(alpha) wP_rel(r):
+// one phase function for every radius (T-II), K set so that the whole of Saturn, its globe as the second slice set it
+// (dimmed where the rings stand in front of it, exp(-tau / mu), and where their shadow falls, exp(-tau / mu0)) and its
+// rings (dimmed where the globe hides them or shades them), is as bright as Mallama and Hilton's Eq. 10 at the Earth's
+// own geometries: the equation's sin(beta) terms ARE the rings. Its point and its sphere then show one light.
 import { GLOBE_MAPS, GLOBE_PHI_STEP } from './globemaps.js';
+import { RING_MAPS } from './ringmaps.js';
 import { orientation, knowsRotation, magnitudeOf, refraction, sky as skyOf, horizonMatrix, OBLIQUITY, AU, BODIES } from './ephemeris.js';
 import { magLux } from './night.js';
 import { luminance, shown, sunIlluminance, sunThrough, EYE } from './air.js';
@@ -94,6 +106,93 @@ export function globeMagnitude(id, r, d, a) {
   if (Number.isFinite(v)) return v;
   const R = volumeRadius(id) / AU;
   return -26.74 - 2.5 * Math.log10(fullAlbedo(id) * R * R) + 5 * Math.log10(r * d) + magnitudeOf('moon', 1, 1, a) - magnitudeOf('moon', 1, 1, 0);
+}
+
+// ------------------------------------------------------------------------------------------- the rings (Saturn's)
+// RINGED: the bodies drawn with rings. The strip (ringmaps.js), decoded once: per texel w P relative to the B ring's median
+// in three colours, and exp(-tau) at normal incidence; ringSample() reads it as the GPU does at its finest level (between
+// texel centres; outside the strip, no ring).
+export const RINGED = Object.freeze(['saturn']);
+const RM = RING_MAPS, RING_IN = RM.inner / RM.a, RING_OUT = RM.outer / RM.a;
+export const RING = Object.freeze({ inner: RM.inner, outer: RM.outer, texels: RM.texels, wpScale: RM.wpScale, a: RM.a, in: RING_IN, out: RING_OUT, tilt: RM.K.tilt, tiltRange: Object.freeze([...RM.K.tiltRange]) });
+let STRIP = null;
+// THE STRIP'S SMALLER LEVELS (what a pixel that spans many texels reads) are made here, not by the GPU: the light of a
+// plain mean of w P and of exp(-tau) is not the mean of the light where a bright opaque ring lies beside a clear one (for
+// the whole strip seen at a slant of 16, 9% too much), nor is what it lets through. Each level keeps instead, over the texels it stands for, the mean of exp(-tau)^m and of w P (1 - exp(-tau)^m) at
+// the slant m = 1/mu + 1/mu0 the rings are seen and lit at (ringSlant; remade when it moves by a tenth): so a small
+// Saturn's rings give the light the large one's do (measured, SOLAR.md).
+export const ringSlant = (mu, mu0) => clamp(1 / Math.max(mu, 1e-3) + 1 / Math.max(mu0, 1e-3), 2, 400);
+export function ringLevels(m) {
+  const S = ringStrip();
+  if (S.m && Math.abs(S.m / m - 1) < 0.1) return S.levels;
+  const n = S.n, levels = [{ data: S.bytes, width: n, height: 1 }];
+  let A = Float64Array.from(S.T, (t) => t ** m), Bl = Float64Array.from(S.wp, (w, k) => w * (1 - A[Math.floor(k / 3)])), W = Float64Array.from(S.wp);
+  for (let k = n >> 1; k >= 1; k >>= 1) {
+    const a = new Float64Array(k), b = new Float64Array(3 * k), w = new Float64Array(3 * k), data = new Uint8Array(4 * k);
+    for (let i = 0; i < k; i += 1) {
+      a[i] = (A[2 * i] + A[2 * i + 1]) / 2;
+      for (let c = 0; c < 3; c += 1) {
+        b[3 * i + c] = (Bl[6 * i + c] + Bl[6 * i + 3 + c]) / 2; w[3 * i + c] = (W[6 * i + c] + W[6 * i + 3 + c]) / 2;
+        const e = 1 - a[i], v = e > 1e-4 ? b[3 * i + c] / e : w[3 * i + c];
+        data[4 * i + c] = Math.round(clamp(v / RM.wpScale, 0, 1) * 255);
+      }
+      data[4 * i + 3] = Math.round(clamp(a[i] ** (1 / m), 0, 1) * 255);
+    }
+    levels.push({ data, width: k, height: 1 }); A = a; Bl = b; W = w;
+  }
+  S.m = m; S.levels = levels;
+  return levels;
+}
+export function ringStrip() {
+  if (STRIP) return STRIP;
+  const s = atob(RM.strip), n = RM.texels, bytes = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i += 1) bytes[i] = s.charCodeAt(i);
+  const wp = new Float64Array(3 * n), T = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) { for (let c = 0; c < 3; c += 1) wp[3 * i + c] = bytes[4 * i + c] / 255 * RM.wpScale; T[i] = bytes[4 * i + 3] / 255; }
+  STRIP = { bytes, wp, T, n, m: 0, levels: null };
+  return STRIP;
+}
+export function ringSample(rKm, out = { wp: [0, 0, 0], T: 1 }) {
+  const S = ringStrip(), u = (rKm - RM.inner) / (RM.outer - RM.inner);
+  if (!(u > 0 && u < 1)) { out.wp[0] = out.wp[1] = out.wp[2] = 0; out.T = 1; return out; }
+  const x = u * S.n - 0.5, i0 = clamp(Math.floor(x), 0, S.n - 1), i1 = clamp(i0 + 1, 0, S.n - 1), f = clamp(x - Math.floor(x), 0, 1);
+  for (let c = 0; c < 3; c += 1) out.wp[c] = S.wp[3 * i0 + c] * (1 - f) + S.wp[3 * i1 + c] * f;
+  out.T = S.T[i0] * (1 - f) + S.T[i1] * f;
+  return out;
+}
+// K(alpha) over the globe's PHI(alpha): the rings' factor on the globe's own (sunK), every quarter degree to 8, then every two
+export function ringKappa(alpha) {
+  const k = RM.kappa, a = clamp(alpha, 0, 180);
+  const t = a < (k.near.length - 1) * k.nearStep ? k.near : k.far, step = t === k.near ? k.nearStep : k.farStep;
+  const x = a / step, i = Math.min(t.length - 2, Math.floor(x)), f = x - i;
+  return t[i] * (1 - f) + t[i + 1] * f;
+}
+// how far from a ringed body's middle its rings can be seen, in units of the limb's tangent, for an eye D equatorial radii
+// away (the sphere that holds the rings' outer edge, seen from there)
+export const ringPad = (D) => (D > RING_OUT * 1.0001 ? RING_OUT * Math.sqrt(D * D - 1) / Math.sqrt(D * D - RING_OUT * RING_OUT) : 64);
+// the tilt: the rings brighten as they open more than one scattering says (their "tilt effect"), sqrt(mu mu0) to a power the fit read
+export const ringTilt = (mu, mu0) => Math.pow(clamp(Math.sqrt(mu * mu0), RING.tiltRange[0], RING.tiltRange[1]) / RING.tiltRange[2], RING.tilt);
+// the slab: I/F over w P, for a layer of normal transmission T seen at mu and lit at mu0, on the face the Sun is on (lit) or the other
+export function ringSlab(T, mu, mu0, lit) {
+  if (!(mu > 0 && mu0 > 0)) return 0;
+  const e = (m) => (T > 0 ? Math.pow(T, 1 / m) : 0);
+  if (lit) return mu0 / (4 * (mu + mu0)) * (1 - (T > 0 ? Math.pow(T, 1 / mu + 1 / mu0) : 0));
+  if (Math.abs(mu - mu0) > 1e-6) return mu0 / (4 * (mu - mu0)) * (e(mu) - e(mu0));
+  const tau = T > 0 ? -Math.log(T) : 50; return tau / (4 * mu0) * Math.exp(-tau / mu0);
+}
+// where the look p (globeView's numbers) crosses the ring plane: its radius (equatorial radii), whether it is ahead of the eye,
+// the look's cosine from the plane's normal, and whether the face seen is the one the Sun is on. In doubles, as the GPU does:
+// R = dist (mid_z q - q_z mid) / (mid_z + q_z), never the difference of two nearly equal points
+export function ringCross(V, x, y, sun, out = {}) {
+  const den = V.num[0] + x * V.num[1] + y * V.num[2], q = [0, 1, 2].map((k) => (x * V.a1[k] + y * V.a2[k]) / den), m = V.mid, S = V.squash;
+  const dz = m[2] + q[2], k = V.dist / dz;
+  out.ahead = V.dist * m[2] / dz > 0;
+  out.x = k * (m[2] * q[0] - q[2] * m[0]); out.y = k * (m[2] * q[1] - q[2] * m[1]); out.r = Math.hypot(out.x, out.y);
+  const u = [(m[0] + q[0]) / S[0], (m[1] + q[1]) / S[1], (m[2] + q[2]) / S[2]];
+  out.mu = Math.abs(u[2]) / Math.hypot(u[0], u[1], u[2]); out.mu0 = Math.abs(sun[2]);
+  out.lit = -m[2] * sun[2] > 0;                                   // the eye (at -dist mid) on the Sun's side of the plane
+  out.q = q;
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------- a point, a disc, a sphere
@@ -205,7 +304,7 @@ const PLACE = Object.freeze({ every: 0.5, far: 60, margin: 0.8 });
 export function createGlobes(ids = GLOBES, where = null) {
   const CE = Math.cos(OBLIQUITY), SE = Math.sin(OBLIQUITY), Q = [0, 0, 0, 1], S = [0, 0, 0], tb = [0, 0, 0], rb = [0, 0, 0], ub = [0, 0, 0], T3 = [0, 0, 0];
   const list = ids.map((id) => ({ id, at: -1, parent: -1, pixels: 0, share: 0, up: false, seen: [0, 1, 0], dir: [0, 1, 0], e1: [1, 0, 0], e2: [0, 1, 0], frame: new Float64Array(9), view: globeView(id, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1e9), sun: [0, 0, 1],
-    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0, own: null }));
+    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0, own: null, ringK: 0, sunR: 0, pad: 1, slant: 8 }));
   const toBody = (m, w, out) => { for (let k = 0; k < 3; k += 1) out[k] = m[3 * k] * w[0] + m[3 * k + 1] * w[1] + m[3 * k + 2] * w[2]; return out; };
   // the bodies placed here: sky()'s records (the same objects each call), and what is kept of each (shaped as daylight's)
   const recs = {}, opts = { ids: [], height: 0 }, HZ = new Array(9), want = [];
@@ -272,6 +371,9 @@ export function createGlobes(ids = GLOBES, where = null) {
       g.sunLux = L.lux * (L.sunDistance / r) ** 2;
       g.alpha = Math.acos(clamp(-(g.sun[0] * tb[0] + g.sun[1] * tb[1] + g.sun[2] * tb[2]), -1, 1)) * R2D;
       g.phi = phi(g.id, g.alpha); g.sunK = g.sunLux * g.phi / Math.PI;
+      // a ringed body: the rings' factor on the globe's own at this phase, the Sun's angular radius there (the globe's
+      // shadow's penumbra on the rings), and how far past the limb its square must reach to hold the rings (limb units)
+      if (RINGED.includes(g.id)) { g.ringK = ringKappa(g.alpha); g.sunR = Math.asin(Math.min(1, BODIES.sun.radii[0] / r)); g.pad = ringPad(g.view.km / BODIES[g.id].radii[0]); g.slant = ringSlant(Math.abs(tb[2]), Math.abs(g.sun[2])); }
       g.subLat = Math.asin(clamp(-tb[2], -1, 1)) * R2D; g.subLon = ((Math.atan2(-tb[1], -tb[0]) * R2D) + 360) % 360;
       // its globe's light: a planet's as its point has it (the clockwork's), but Saturn's globe alone, and a body placed
       // here by its albedo; what the air lets through along its line
@@ -320,11 +422,12 @@ float globeShade(float mu0, float mu) {
   return uGMinnaert > 0.0 ? (uGMinnaert + 0.5) * pow(mu0, uGMinnaert) * pow(mu, uGMinnaert - 1.0) : 2.0 * mu0 / (mu0 + mu);
 }
 // the body's light along the look p, per unit of (the Sun's light there times PHI over pi): rho f. b2 as globePass gives
-// it; a look that passes just outside (the limb's own pixel) is given the limb's light, for the caller's soft edge
-vec3 globeLight(vec2 p, out float b2) {
+// it; a look that passes just outside (the limb's own pixel) is given the limb's light, for the caller's soft edge. Pq:
+// the place met, on the unit sphere in the squashed axes (the rings' shadow is asked there)
+vec3 globeLightAt(vec2 p, out float b2, out vec3 Pq) {
   vec3 q; float c2; b2 = globePass(p, q, c2);
   float s = sqrt(max(0.0, 1.0 - b2)), c = sqrt(c2);
-  vec3 Pq = q * (c * (uGDist * c - s)) - uGMid * (uGDist * (1.0 - c2) + c * s);       // on the unit sphere, squashed
+  Pq = q * (c * (uGDist * c - s)) - uGMid * (uGDist * (1.0 - c2) + c * s);       // on the unit sphere, squashed
   vec3 n = normalize(Pq * uGSquash), P = normalize(Pq / uGSquash), v = -normalize((uGMid + q) / uGSquash);
   float mu = max(dot(n, v), 1.0e-3), mu0 = dot(n, uGSun);
   // how much of the surface the pixel covers (as it is foreshortened toward the limb): which level of the map to read
@@ -332,5 +435,99 @@ vec3 globeLight(vec2 p, out float b2) {
   if (uGMapIn > 0.0) rho = mix(rho, textureLod(uGMap, globeUV(P), max(0.0, -log2(uGTexel * sqrt(max(mu, 0.02))))).rgb * uGRhoMax, uGMapIn);
   return rho * globeShade(mu0, mu);
 }
+vec3 globeLight(vec2 p, out float b2) { vec3 Pq; return globeLightAt(p, b2, Pq); }
 `;
-export { GLOBE_MAPS, GLOBE_PHI_STEP };
+
+// RING_GLSL: a ringed body's look (after GLOBE_GLSL): its globe as globeLight draws it, dimmed by the rings in front of it and
+// by their shadow, and its rings, lit by the slab, dimmed where the globe hides or shades them. sky.js sets the uniforms
+// (createGlobes' ringK, sunR) and draws the strip (ringmaps.js) as uRing. Saturn's x and y axes are its equatorial
+// radius, so the ring plane z = 0 is the same in the squashed axes and in the true ones.
+export const RING_GLSL = `
+uniform sampler2D uRing;          // the strip: w P relative over wpScale (red, green, blue) and exp(-tau) (alpha), by radius
+uniform float uRingK;             // K(alpha) over PHI(alpha): the rings' factor on the globe's own
+uniform float uRingSunR;          // the Sun's angular radius from the body (radians): the penumbra of the globe's shadow
+const float RING_IN = ${f(RING_IN)}, RING_SPAN = ${f(RING_OUT - RING_IN)}, RING_WPS = ${f(RM.wpScale)}, RING_TEX = ${f(RM.texels)};
+const vec3 RING_TILT = vec3(${f(RM.K.tiltRange[0])}, ${f(RM.K.tiltRange[1])}, ${f(RM.K.tiltRange[2])}); const float RING_TILT_P = ${f(RM.K.tilt)};
+// the strip at radius r (equatorial radii) at a level of detail; outside it, no ring
+vec4 ringAt(float r, float lod) {
+  float u = (r - RING_IN) / RING_SPAN;
+  if (u <= 0.0 || u >= 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
+  vec4 s = textureLod(uRing, vec2(u, 0.5), lod);
+  return vec4(s.rgb * RING_WPS, s.a);
+}
+float ringPow(float T, float m) { return exp2(log2(max(T, 1.0e-30)) * m); }
+// the slab's I/F over w P (globes.js ringSlab)
+float ringSlab(float T, float mu, float mu0, bool lit) {
+  if (lit) return mu0 / (4.0 * (mu + mu0)) * (1.0 - ringPow(T, 1.0 / mu + 1.0 / mu0));
+  if (abs(mu - mu0) > 1.0e-4) return mu0 / (4.0 * (mu - mu0)) * (ringPow(T, 1.0 / mu) - ringPow(T, 1.0 / mu0));
+  float tau = -log(max(T, 1.0e-30)); return tau / (4.0 * mu0) * exp(-tau / mu0);
+}
+// a look p: its light per unit of the Sun's light there times PHI over pi (rgb), and how much of what is behind shows
+// through (a). fw: the soft edge of the globe's limb (in b); lodR, lodS: the strip's levels for the rings seen and for
+// their shadow on the globe; soft: the globe's shadow's edge on the rings, in radii, past its penumbra
+vec4 ringedLook(vec2 p, float fw, float lodR, float lodS, float soft) {
+  float b2; vec3 Pq; vec3 G = globeLightAt(p, b2, Pq);
+  float on = clamp((1.0 - sqrt(b2)) / max(fw, 1.0e-6) + 0.5, 0.0, 1.0);
+  vec3 q = (p.x * uGA1 + p.y * uGA2) / (uGNum.x + p.x * uGNum.y + p.y * uGNum.z);
+  float mu0 = max(abs(uGSun.z), 1.0e-4);
+  // the rings' shadow on the globe: the line from the place met toward the Sun, where it crosses the ring plane
+  vec3 P = Pq / uGSquash;
+  if (P.z * uGSun.z < 0.0) { float u = -P.z / uGSun.z; G *= ringPow(ringAt(length(P.xy + u * uGSun.xy), lodS).a, 1.0 / mu0); }
+  // the ring plane along the look: where it is crossed, and whether ahead of the eye
+  float dz = uGMid.z + q.z;
+  vec3 ringL = vec3(0.0); float Tv = 1.0; bool front = false;
+  if (abs(dz) > 1.0e-12 && uGDist * uGMid.z / dz > 0.0) {
+    vec2 R = uGDist * (uGMid.z * q.xy - q.z * uGMid.xy) / dz;
+    vec4 s = ringAt(length(R), lodR);
+    if (s.a < 0.9999) {
+      vec3 u3 = (uGMid + q) / uGSquash; float mu = max(abs(u3.z) / length(u3), 1.0e-4);
+      bool lit = -uGMid.z * uGSun.z > 0.0;
+      // the globe's shadow on the rings: does the line from here toward the Sun meet the globe? (its penumbra, the Sun's own
+      // size at that distance, and a pixel's)
+      vec3 D = uGSun * uGSquash; float a = dot(D, D), bD = dot(R, D.xy), h = sqrt(max(0.0, dot(R, R) - bD * bD / a)), along = -bD / sqrt(a);
+      float sunlit = along > 0.0 ? smoothstep(-1.0, 1.0, (h - 1.0) / (uRingSunR * along + soft)) : 1.0;
+      float tilt = pow(clamp(sqrt(mu * mu0), RING_TILT.x, RING_TILT.y) / RING_TILT.z, RING_TILT_P);
+      ringL = s.rgb * (uRingK * tilt * ringSlab(s.a, mu, mu0, lit) * sunlit);
+      Tv = ringPow(s.a, 1.0 / mu);
+      // on the globe's face, is the crossing before the place met (the rings in front) or past it (hidden)?
+      front = Pq.z * uGMid.z > 0.0;
+    }
+  }
+  vec3 onGlobe = front ? ringL + Tv * G : G;
+  return vec4(on * onGlobe + (1.0 - on) * ringL, (1.0 - on) * Tv);
+}
+// the radii this pixel's levels are read by, at the look p: where the look crosses the ring plane (or -1), where the line
+// from the place it meets on the globe toward the Sun crosses it (or -1), and the look's pass b (globePass)
+vec3 ringRadii(vec2 p) {
+  vec3 q; float c2; float b2 = globePass(p, q, c2);
+  float dz = uGMid.z + q.z, rc = -1.0, rs = -1.0;
+  if (abs(dz) > 1.0e-12 && uGDist * uGMid.z / dz > 0.0) rc = length(uGDist * (uGMid.z * q.xy - q.z * uGMid.xy) / dz);
+  if (b2 < 1.0) {
+    float s = sqrt(1.0 - b2), c = sqrt(c2);
+    vec3 P = (q * (c * (uGDist * c - s)) - uGMid * (uGDist * (1.0 - c2) + c * s)) / uGSquash;
+    if (P.z * uGSun.z < 0.0) rs = length(P.xy - P.z / uGSun.z * uGSun.xy);
+  }
+  return vec3(rc, rs, sqrt(b2));
+}
+// a pixel of a ringed body: nSub by nSub looks across it (1, 2 or 4: a small body's rings are a few pixels, and their
+// light must still be summed whole), each read at the level of the strip a look's share of the pixel spans
+vec4 ringedPixel(vec2 p, float nSub) {
+  vec3 c = ringRadii(p);
+  float tx = RING_SPAN / RING_TEX, fr = fwidth(c.x), fs = fwidth(c.y), fb = fwidth(c.z);
+  float lodR = log2(max(1.0, fr / (nSub * tx))), lodS = log2(max(1.0, fs / (nSub * tx)));
+  vec2 dx = dFdx(p), dy = dFdy(p);
+  vec4 acc = vec4(0.0);
+  for (int j = 0; j < 4; j++) {
+    if (float(j) >= nSub) break;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= nSub) break;
+      // a rook's pattern: every look at a height and a width of its own, so a ring seen nearly edge on, a line under a
+      // pixel thick, is crossed by nSub^2 rows of looks and not nSub
+      vec2 o = vec2(float(i) + (float(j) + 0.5) / nSub, float(j) + (float(i) + 0.5) / nSub) / nSub - 0.5;
+      acc += ringedLook(p + o.x * dx + o.y * dy, fb / nSub, lodR, lodS, fr / nSub);
+    }
+  }
+  return acc / (nSub * nSub);
+}
+`;
+export { GLOBE_MAPS, GLOBE_PHI_STEP, RING_MAPS };
