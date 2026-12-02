@@ -55,6 +55,14 @@ const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 export const farOf = (s) => s * Math.min(ROCKS.far, ROCKS.farSmall * Math.min(1, Math.max(0.3, (s - 0.2) / 0.5)));
 // how high the swash reaches over the mean water where the sea's map says a point is (water.js seaReach, the same numbers)
 export const reachOf = (sd) => 0.08 + (0.34 - 0.08) * sm(-700, -60, sd);
+// THE WALLS' LAVA FLOWS, as numbers (terrain.js FLOWS draws them): a flow's foot every `every` m of height, each moved by up
+// to `shift` of that either way by life.js's hash; for each k from `first`, `count` of them: the foot of the flow nearest
+// k * every, the next one's foot, and the flow's own two numbers, as a 32-bit GPU works them out (the shader once made
+// them in every pixel of a wall, five hashes; now it reads them)
+export function flowFeet({ every, shift, first, count }) {
+  const f32 = Math.fround, h = (i, j) => f32(f32(hash(i, j) * 4294967296) / 4294967296), foot = (k) => f32(every * f32(k + f32(shift * f32(h(k, 71) - 0.5))));
+  return Array.from({ length: count }, (_, n) => { const k = first + n; return [foot(k), foot(k + 1), h(k, 73), h(k, 79)]; });
+}
 
 // THE FIELD: Uint8 grids over the island's own (w x h, 16 m): `talus` (0..255: how thick the fallen rock lies), `great`
 // (how great the wall above is), `shore` (how rocky the shore is), and `sd`, the sea's own map's first number (m outside

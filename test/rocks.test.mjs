@@ -8,8 +8,8 @@ import { readFileSync, statSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROCKS, MODELS, DIMS, LONGEST, ROUND, FOOT, fit, farOf, reachOf, rockField, fieldAt, rocksIn, wrackIn, placeOf, blocksNear, clearOfPalms, blockCells, solveBlocks } from '../src/game/island/rocks.js';
-import { palmsNear } from '../src/game/island/life.js';
+import { ROCKS, MODELS, DIMS, LONGEST, ROUND, FOOT, fit, farOf, reachOf, rockField, fieldAt, rocksIn, wrackIn, placeOf, blocksNear, clearOfPalms, blockCells, solveBlocks, flowFeet } from '../src/game/island/rocks.js';
+import { palmsNear, hash } from '../src/game/island/life.js';
 import { parseHead, heightsOf, createGround, HEAD } from '../src/game/island/ground.js';
 import { SHAPE } from '../src/game/island/lordhowe-shape.js';
 
@@ -265,6 +265,24 @@ ok('a body meets the rocks it sees: the blocks cached by cell are blocksNear\'s,
   assert.match(read('src/game/world.js'), /solveBlocks\(w\.built \? near\.filter\(\(b\) => !w\.built\(b\.x, b\.z\)\) : near, s\.p\[0\], s\.p\[2\], s\.p\[1\], \(s\.was \|\| s\.p\)\[1\], BODY\.rad, BODY\.tall, STEP_UP\)/);
   assert.match(read('src/game/view.js'), /K\.worlds\.island\.blocks = \(x, z\) => \(K\.island\.ground\.rocks \? \(blocks \|\|= blockCells\(K\.island\.ground\.rocks, K\.island\.ground\)\)\(x, z\) : NO_BLOCKS\)/);
   console.log(`    at the densest shore ${near.length} blocks within 6 m; a cached step ${(per * 1000).toFixed(1)} microseconds (blocksNear itself about 0.4 ms); the greatest block there ${(2 * big.r / 0.34 / 2).toFixed(2)} m, ${big.h.toFixed(2)} m tall`);
+});
+
+ok('the walls\' lava flows: the shader\'s table (flowFeet) gives every height the flow the five hashes it once worked out in every pixel gave, to a hundredth of a millimetre; the table reaches past the island\'s highest wall', () => {
+  const terrain = read('src/game/island/terrain.js'), FL = constOf(terrain, 'FLOWS'), T = flowFeet(FL), f32 = Math.fround;
+  // the shader as it was (six of life.js's hashes as the GPU makes them: 32 bits to a 32-bit float), in 32-bit floats
+  const h = (i, j) => f32(f32(hash(i, j) * 4294967296) / 4294967296), B = FL.every, foot = (k) => f32(B * f32(k + f32(FL.shift * f32(h(k, 71) - 0.5))));
+  const was = (y) => { const k0 = Math.floor(y / B), yb = foot(k0), yc = foot(k0 + 1); let lo, hi, id;
+    if (yc <= y) { lo = yc; hi = foot(k0 + 2); id = k0 + 1; } else if (yb <= y) { lo = yb; hi = yc; id = k0; } else { lo = foot(k0 - 1); hi = yb; id = k0 - 1; }
+    return [lo, hi, h(id, 73), h(id, 79)]; };
+  // the shader now: the row at its stretch of height, then the flow's own row
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const now = (y) => { const k0 = Math.floor(y / B) - FL.first; let t = T[clamp(k0, 1, FL.count - 2)]; t = T[clamp(y >= t[1] ? k0 + 1 : y >= t[0] ? k0 : k0 - 1, 0, FL.count - 1)]; return t; };
+  let worst = 0;
+  for (let y = -60; y <= 900; y += 0.013) { const a = was(y), b = now(y); for (let c = 0; c < 4; c++) worst = Math.max(worst, Math.abs(a[c] - b[c])); assert.ok(b[0] <= y && y < b[1] + 1e-4, `the flow at ${y} holds it: ${b}`); }
+  assert.ok(worst < 1e-5, `the largest difference ${worst}`);
+  const top = a.reduce((m, v) => Math.max(m, v), -1e9) + 7 * 0.5 + 2.5 * 0.5;      // the highest point, and the flows' wander up the wall
+  assert.ok((FL.first + FL.count - 2) * B > top + B, `the table reaches ${(FL.first + FL.count - 2) * B} m: the island's top ${top.toFixed(0)}`);
+  assert.ok(FL.first * B < -B * 2, 'and below the sea');
 });
 
 console.log(`\n${passed} checks passed.`);

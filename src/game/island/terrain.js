@@ -40,6 +40,7 @@
 import * as THREE from 'three';
 import { SEA, SEA_OPTICS_GLSL } from './sea.js';
 import { SEA_WAVES_GLSL, SEA_SURFACE_GLSL } from './water.js';
+import { flowFeet } from './rocks.js';
 
 const num = (x) => { const t = Number(x).toPrecision(8); return /[.e]/.test(t) ? t : t + '.0'; };
 
@@ -69,7 +70,8 @@ export const SKYSHARE = { ways: 16, steps: 18, first: 12, grow: 1.32 };
 export const CONTROL = { per: 2, lite: 1 };
 // the walls' lava flows: a flow's foot every `every` m of height, each moved by up to `shift` of that either way together
 // (so a flow is 1 - shift to 1 + shift of it thick: 2.2 to 19.8 m)
-export const FLOWS = { every: 11, shift: 0.8 };
+// (its numbers, worked out once for the shader: from k = first, count of them, past a kilometre of height: rocks.js flowFeet)
+export const FLOWS = { every: 11, shift: 0.8, first: -8, count: 96 };
 // the swash's front on the land: the lace at the film's edge lies where the film is thinner than `deep` (m); on ground
 // steeper than `slope` it fades, and from three times that there is none (there it would be a wire along the shore)
 export const FRONT = { deep: 0.035, slope: 0.15 };
@@ -390,20 +392,18 @@ vec4 isleFlow = vec4( 0.0 );       // and where the pixel is in it: its share up
 // own shade, with a seam where one lies on the next (some on a red band of baked soil), ledges at their tops where plants
 // hold, and columns in the thick ones. The flows' feet are every FLOWS.x m with each moved up or down by up to
 // FLOWS.y of that (so one is 0.2 to 1.8 of it thick), and lie nearly level, wandering a few metres along the wall.
+#if ! defined( ISLE_NO_STEEP ) && ! defined( ISLE_NO_FLOWS ) && ! defined( ISLE_NO_CLIFF ) && ! defined( ISLE_WATER )
+uniform vec4 uIsleFlowT[ ${FLOWS.count} ];   // each flow's foot, the next one's foot, its own two numbers (rocks.js flowFeet)
 void isleFlows( float y ) {
-  float B = ${num(FLOWS.every)}, k0 = floor( y / B );
-  // (the two feet that can lie in the pixel's own stretch of height first; then the one above or the one below, as the
-  // pixel's place asks: three hashes, not four)
-  int ki = int( k0 );
-  float yb = B * ( k0 + ${num(FLOWS.shift)} * ( lhHash( ki, 71 ) - 0.5 ) ), yc = B * ( k0 + 1.0 + ${num(FLOWS.shift)} * ( lhHash( ki + 1, 71 ) - 0.5 ) );
-  float lo, hi, id;
-  if ( yc <= y ) { lo = yc; hi = B * ( k0 + 2.0 + ${num(FLOWS.shift)} * ( lhHash( ki + 2, 71 ) - 0.5 ) ); id = k0 + 1.0; }
-  else if ( yb <= y ) { lo = yb; hi = yc; id = k0; }
-  else { lo = B * ( k0 - 1.0 + ${num(FLOWS.shift)} * ( lhHash( ki - 1, 71 ) - 0.5 ) ); hi = yb; id = k0 - 1.0; }
-  float h1 = lhHash( int( id ), 73 ), h2 = lhHash( int( id ), 79 );
-  isleFlow = vec4( ( y - lo ) / ( hi - lo ), hi - lo, h1, h2 );
-  isleFlowOff = vec2( h1 * 37.0, h2 * 13.0 + lo * 0.37 );
+  // (the flow whose foot is nearest below the pixel's height: the one of the two at its own stretch of height, or the one
+  // above or below them, as the pixel's place asks; each flow's numbers from the table)
+  int k0 = int( floor( y / ${num(FLOWS.every)} ) ) + ${-FLOWS.first};
+  vec4 t = uIsleFlowT[ clamp( k0, 1, ${FLOWS.count - 2} ) ];
+  t = uIsleFlowT[ clamp( y >= t.y ? k0 + 1 : y >= t.x ? k0 : k0 - 1, 0, ${FLOWS.count - 1} ) ];
+  isleFlow = vec4( ( y - t.x ) / ( t.y - t.x ), t.y - t.x, t.z, t.w );
+  isleFlowOff = vec2( t.z * 37.0, t.w * 13.0 + t.x * 0.37 );
 }
+#endif
 float isleFaceMix;                 // a slow noise over the island (the canopy's colour by region)
 vec2 isleWarp;                     // how far the large-scale face is drawn aside here (m)
 vec3 isleTan( vec4 s ) { vec2 xy = s.xy * 2.0 - 1.0; return vec3( xy, sqrt( max( 0.0, 1.0 - dot( xy, xy ) ) ) ); }
@@ -1100,7 +1100,7 @@ export function createGroundLook({ renderer, lite = false, phone = false, ground
   const [col0, surf0] = standIns(); disposables.push(col0, surf0);
   const uniforms = { uIsleCol: { value: col0 }, uIsleSurf: { value: surf0 }, uIsleSky: { value: skyRT ? skyRT.texture : null }, uIsleCtl: { value: ctlRT.texture },
     uIsleLayer: { value: LAYERS.map((_, i) => new THREE.Vector4(FINE[i], COARSE[i], WET[i], RISE[i])) }, uIsleMean: { value: MEAN.map((m) => new THREE.Vector3(...m)) }, uIsleFloor: { value: FLOOR },
-    uIsleLook: { value: new THREE.Vector4(0, 1, per, skyRT && rocks ? 1 : 0) }, uIsleBody: { value: new THREE.Vector3(1e6, 0, 1e6) }, uIsleForest: { value: new THREE.Vector4(1e9, 1e9, 2e9, 0) }, ...(water ? water.uniforms : {}) };
+    uIsleLook: { value: new THREE.Vector4(0, 1, per, skyRT && rocks ? 1 : 0) }, uIsleBody: { value: new THREE.Vector3(1e6, 0, 1e6) }, uIsleForest: { value: new THREE.Vector4(1e9, 1e9, 2e9, 0) }, uIsleFlowT: { value: flowFeet(FLOWS).map((v) => new THREE.Vector4(...v)) }, ...(water ? water.uniforms : {}) };
   const which = lite || phone ? 'lite' : 'full';
   let mapsState = 'fetching', mapsAt = 0, fade = 0;
   const t0 = performance.now();
