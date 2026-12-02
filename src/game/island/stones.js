@@ -218,7 +218,7 @@ const FRAG_BODY = `
   bool rkLow = rkF.x + rkF.y <= 1.0;
   vec2 rkRise = ( rkLow ? vec2( h10 - h00, h01 - h00 ) : vec2( h11 - h01, h11 - h10 ) ) / uIsleGrid.z;
   float rkGnd = rkLow ? h00 + ( h10 - h00 ) * rkF.x + ( h01 - h00 ) * rkF.y : h11 + ( h01 - h11 ) * ( 1.0 - rkF.x ) + ( h10 - h11 ) * ( 1.0 - rkF.y );
-  #ifndef ROCK_NO_FOOT
+  #if ! defined( ROCK_NO_FOOT ) && ! defined( ROCK_NO_OVER )
   rockOver = vRockW.y - rkGnd;
   #endif
   float rkOver = ( vRockW.y - rkGnd ) / sqrt( 1.0 + dot( rkRise, rkRise ) );
