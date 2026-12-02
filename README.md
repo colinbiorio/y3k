@@ -266,7 +266,7 @@ build. Read the one for the part you are touching.
 - **2026-12-01** (midnight; latest) — **The solar system's base layer, its second slice: every other body as a globe,
   behind the switch** (`src/game/solar/globes.js`, `globemaps.js`, `bodies.js`, `maps/` (21 new); `src/game/sky.js`;
   `scripts/solar/base.py`, `base-overrides.json`, `bodies.mjs`, `globe-maps.py`, `saturn-bands.py` and `pluto-nh.py`,
-  new; `test/globes.test.mjs`, 17 checks; `test/solar.test.mjs`). The four other planets, the moons, Pluto and the far
+  new; `test/globes.test.mjs`, 18 checks; `test/solar.test.mjs`). The four other planets, the moons, Pluto and the far
   dwarfs: 31 globes in all, each at its true place, size, shape and spin, lit by the Sun with its own law, from the
   moment a narrower view or a nearer eye grows it past a pixel and a half. 24 wear a map (6.31 MB, each fetched only at
   five pixels): Saturn's bands read from Cassini's own natural-colour portraits; Cassini's maps of Mimas, Enceladus,
