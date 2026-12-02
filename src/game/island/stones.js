@@ -145,6 +145,11 @@ varying vec3 vRockW; varying vec4 vRock; varying vec4 vFoot; varying vec2 vRockU
 varying vec3 vRockN0; varying vec3 vRockN1; varying vec3 vRockN2;
 #endif
 float rockRough; float rockOcc; float rockSky; vec3 rockNw;
+// the pixel's height over the ground under it, once the ground is read (below): the island's key light (terrain.js
+// isleLand) takes it rather than reading the ground's four heights again
+float rockOver = -1.0e9;
+#undef ISLE_OVER
+#define ISLE_OVER rockOver
 float gh( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float gn( vec2 p ) { vec2 i = floor( p ), f = fract( p ), u = f * f * ( 3.0 - 2.0 * f ); return mix( mix( gh( i ), gh( i + vec2( 1, 0 ) ), u.x ), mix( gh( i + vec2( 0, 1 ) ), gh( i + vec2( 1, 1 ) ), u.x ), u.y ); }
 ${SEA_EDGE_GLSL}`;
@@ -213,6 +218,9 @@ const FRAG_BODY = `
   bool rkLow = rkF.x + rkF.y <= 1.0;
   vec2 rkRise = ( rkLow ? vec2( h10 - h00, h01 - h00 ) : vec2( h11 - h01, h11 - h10 ) ) / uIsleGrid.z;
   float rkGnd = rkLow ? h00 + ( h10 - h00 ) * rkF.x + ( h01 - h00 ) * rkF.y : h11 + ( h01 - h11 ) * ( 1.0 - rkF.x ) + ( h10 - h11 ) * ( 1.0 - rkF.y );
+  #ifndef ROCK_NO_FOOT
+  rockOver = vRockW.y - rkGnd;
+  #endif
   float rkOver = ( vRockW.y - rkGnd ) / sqrt( 1.0 + dot( rkRise, rkRise ) );
   float rkN = gn( vRockW.xz * 2.3 + vRockW.y * 1.7 ), rkN2 = gn( vRockW.xz * 9.0 + vRockW.y * 7.0 );
   // the land's own shape in its colour, as in the ground's (a gully sees less sky and is damper and darker than a ridge)
