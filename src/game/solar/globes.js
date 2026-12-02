@@ -116,9 +116,9 @@ export const RINGED = Object.freeze(['saturn']);
 const RM = RING_MAPS, RING_IN = RM.inner / RM.a, RING_OUT = RM.outer / RM.a;
 export const RING = Object.freeze({ inner: RM.inner, outer: RM.outer, texels: RM.texels, wpScale: RM.wpScale, a: RM.a, in: RING_IN, out: RING_OUT, tilt: RM.K.tilt, tiltRange: Object.freeze([...RM.K.tiltRange]) });
 let STRIP = null;
-// THE STRIP'S SMALLER LEVELS (what a pixel that spans many texels reads) are made here, not by the GPU: a plain mean of
-// w P and of exp(-tau) loses light where a bright opaque ring lies beside a clear one (their means make a dim, half-clear
-// ring). Each level keeps instead, over the texels it stands for, the mean of exp(-tau)^m and of w P (1 - exp(-tau)^m) at
+// THE STRIP'S SMALLER LEVELS (what a pixel that spans many texels reads) are made here, not by the GPU: the light of a
+// plain mean of w P and of exp(-tau) is not the mean of the light where a bright opaque ring lies beside a clear one (for
+// the whole strip seen at a slant of 16, 9% too much), nor is what it lets through. Each level keeps instead, over the texels it stands for, the mean of exp(-tau)^m and of w P (1 - exp(-tau)^m) at
 // the slant m = 1/mu + 1/mu0 the rings are seen and lit at (ringSlant; remade when it moves by a tenth): so a small
 // Saturn's rings give the light the large one's do (measured, SOLAR.md).
 export const ringSlant = (mu, mu0) => clamp(1 / Math.max(mu, 1e-3) + 1 / Math.max(mu0, 1e-3), 2, 400);
