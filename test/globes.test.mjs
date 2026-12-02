@@ -24,8 +24,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import * as Gl from '../src/game/solar/globes.js';
 import { GLOBE_MAPS, GLOBE_PHI_STEP } from '../src/game/solar/globemaps.js';
-import { createDaylight } from '../src/game/solar/daylight.js';
-import { sky, horizonMatrix, magnitudeOf, AU, BODIES } from '../src/game/solar/ephemeris.js';
+import { createDaylight, MOON_POINTS } from '../src/game/solar/daylight.js';
+import { sky, horizonMatrix, magnitudeOf, position, AU, BODIES } from '../src/game/solar/ephemeris.js';
 import { ORDER } from '../src/game/solar/bodies.js';
 import { luminance, sunIlluminance, shown } from '../src/game/solar/air.js';
 import { magLux } from '../src/game/solar/night.js';
@@ -451,6 +451,27 @@ ok('the second slice: as played from the beach no moon is placed at all (only th
   const gan = list.find((g) => g.id === 'ganymede');
   assert.ok(gan.share > 0.9, 'Ganymede is a sphere at 400 times');
   measured2.push(`as played from the beach (a pixel ${(pixel * R2D * 60).toFixed(2)} arcminutes) on 2 December 2026 the moons and dwarfs are at most ${most.toFixed(3)} pixels across and none is placed but Pluto, Charon, Eris, Haumea and Makemake, once a minute; through a view four hundred times narrower Io is ${sizes.io.toFixed(1)} pixels, Europa ${sizes.europa.toFixed(1)}, Ganymede ${sizes.ganymede.toFixed(1)} (${(100 * gan.share).toFixed(0)}% sphere), Callisto ${sizes.callisto.toFixed(1)} and Titan ${sizes.titan.toFixed(1)}, and only these are placed`);
+});
+
+ok('the second slice: Jupiter\'s four moons and Titan are points, as a small telescope shows them, placed with the planets twice a second and shown by their albedo; each point goes out as its sphere comes in; none is ever the key light', () => {
+  assert.deepEqual([...MOON_POINTS], ['io', 'europa', 'ganymede', 'callisto', 'titan']);
+  const D = createDaylight({ lat: LAT, lon: LON, stars: null }), t = Date.UTC(2026, 11, 2, 15, 0), L = D.at(t, 2), S = sky(LAT, LON, t, {}, { ids: ['jupiter', ...MOON_POINTS], height: 2 });
+  assert.equal(L.planets.length, 7, 'the planets are the seven still');
+  const V = {};
+  for (const m of L.moons) {
+    const s = S[m.id], h = position(m.id, t - 1000 * s.lightTime), r = Math.hypot(...h);
+    near(m.lux, magLux(Gl.globeMagnitude(m.id, r / AU, s.distance / AU, s.phaseAngle)), 1e-9 * m.lux, m.id + ': its light by its albedo');
+    near(Math.hypot(...m.j2000), 1, 1e-12); near(m.alt, s.alt, 1e-9, m.id + ': where sky() sees it');
+    V[m.id] = -2.5 * Math.log10(m.lux / magLux(0));
+    assert.notEqual(L.key.id, m.id);
+  }
+  within(V.ganymede, 4.4, 5.6, 'Ganymede, the brightest'); within(V.titan, 7.8, 8.8, 'Titan');
+  const sep = (id) => Math.acos(clampU(S[id].east * S.jupiter.east + S[id].north * S.jupiter.north + S[id].up * S.jupiter.up)) * R2D * 60;
+  const s = read('src/game/sky.js');
+  assert.match(s, /pos = new Float32Array\(3 \* \(NS \+ NP \+ NM\)\)/, 'the points: the stars, the planets, the moons');
+  assert.match(s, /L\.moons\.forEach\(\(m, i\) => \{ pos\.set\(m\.j2000, 3 \* \(NS \+ NP \+ i\)\); lux\[NS \+ NP \+ i\] = m\.lux \* moonFade\[i\];/, 'placed as the planets are, and gone as their spheres come in');
+  assert.match(s, /else if \(G\.mi >= 0\) lux\[NS \+ NP \+ G\.mi\] = L\.moons\[G\.mi\]\.lux \* G\.fade;/);
+  measured2.push(`the moons seen as points: on 2 December 2026 at 15:00 UTC, Jupiter 22 degrees up over the island, Io V ${V.io.toFixed(2)}, Europa ${V.europa.toFixed(2)}, Ganymede ${V.ganymede.toFixed(2)} and Callisto ${V.callisto.toFixed(2)}, ${['io', 'europa', 'ganymede', 'callisto'].map((id) => sep(id).toFixed(1)).join(', ')} arcminutes from Jupiter; Titan ${V.titan.toFixed(2)}`);
 });
 
 ok('the second slice, at real instants from the island: each disc\'s light against the magnitude its globe is held to, with the face, the phase and the distances as they are; Saturn\'s globe, and its point with the rings', () => {

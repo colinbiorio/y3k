@@ -576,9 +576,9 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   const fog = new THREE.Fog(0x000000, 1e9, 2e9);
 
   // ---- the stars and the planets: one set of points, the planets last (put where the clockwork sees them, twice a second)
-  const NS = STARS.length / STAR_FIELDS, NP = day.light.planets.length;
+  const NS = STARS.length / STAR_FIELDS, NP = day.light.planets.length, NM = day.light.moons.length;      // the stars, the planets, the moons seen as points
   let field = starField(STARS, yearsOf(when()), STAR_FIELDS);
-  const starGeo = new THREE.BufferGeometry(), pos = new Float32Array(3 * (NS + NP)), lux = new Float32Array(NS + NP), col = new Float32Array(3 * (NS + NP)), kind = new Float32Array(NS + NP);
+  const starGeo = new THREE.BufferGeometry(), pos = new Float32Array(3 * (NS + NP + NM)), lux = new Float32Array(NS + NP + NM), col = new Float32Array(3 * (NS + NP + NM)), kind = new Float32Array(NS + NP + NM);
   pos.set(field.dir); lux.set(field.lux); col.set(field.col); kind.fill(1, NS);
   starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); starGeo.setAttribute('aLux', new THREE.BufferAttribute(lux, 1)); starGeo.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); starGeo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
   const STAR_U = { ...common, ...NIGHT, ...LOOK, ...BRIGHT_U, ...EYE_U, ...TRUE_U, uJ2W: { value: new THREE.Matrix3() }, uAb: { value: new THREE.Vector3() }, uTime: { value: 0 }, uView: { value: new THREE.Vector2(1, 1) }, uDip: { value: 0 },
@@ -593,7 +593,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   // while the body is seen more than a pixel or two across. Its map, if it has one, is asked for when it is large enough
   // to show it, once. `fade`: how much of a planet is still its point (its point's light, and its veil, go out as the
   // sphere comes in; a moon or a dwarf has no point yet)
-  const globes = createGlobes(GLOBES, { lat, lon }), globeGeo = new THREE.PlaneGeometry(2, 2), planetFade = new Float32Array(NP).fill(1);
+  const globes = createGlobes(GLOBES, { lat, lon }), globeGeo = new THREE.PlaneGeometry(2, 2), planetFade = new Float32Array(NP).fill(1), moonFade = new Float32Array(NM).fill(1);
   const v3u = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
   const globeLook = () => ({ uGMap: { value: black }, uGMean: v3u(), uGMapIn: { value: 0 }, uGRhoMax: { value: 1 }, uGTexel: { value: 1 }, uGMid: v3u(1), uGA1: v3u(0, 1), uGA2: v3u(0, 0, 1), uGNum: v3u(1), uGDist: { value: 1e6 }, uGSquash: v3u(1, 1, 1), uGSun: v3u(0, 0, 1), uGMinnaert: { value: 0 } });
   const lookInto = (u, id, V, sun) => {
@@ -607,7 +607,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     const material = new THREE.ShaderMaterial({ uniforms: u, vertexShader: GLOBE_VERT, fragmentShader: GLOBE_FRAG, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false, toneMapped: false });
     ADOPTED.add(material);
     const mesh = new THREE.Mesh(globeGeo, material); mesh.frustumCulled = false; mesh.renderOrder = -8; mesh.visible = false;
-    return { id: g.id, g, u, material, mesh, i: day.light.planets.findIndex((p) => p.id === g.id), map: 'none', tex: null, mapIn: 0, fade: 1, X: 0, gain: 1, show: 1, lin: 0 };
+    return { id: g.id, g, u, material, mesh, i: day.light.planets.findIndex((p) => p.id === g.id), mi: day.light.moons.findIndex((m) => m.id === g.id), map: 'none', tex: null, mapIn: 0, fade: 1, X: 0, gain: 1, show: 1, lin: 0 };
   });
   // a body's map, asked for once (src/game/solar/maps/): read as sRGB so that the GPU filters it in light, with its
   // smaller levels (a disc of a few pixels is its mean, and the detail comes as it grows)
@@ -708,7 +708,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       // drawn while it is more than a point, over the sea's edge and in the picture (a telescope on Jupiter asks for no map of Mars)
       const on = g.share > 0 && g.seen[1] > dip && g.seen[0] * fw.x + g.seen[1] * fw.y + g.seen[2] * fw.z > Math.cos(Math.min(Math.PI, wide + g.view.limb));
       if (Math.abs(fade - G.fade) > 1e-4) { G.fade = fade; faded = true; }
-      if (G.i >= 0) planetFade[G.i] = G.fade;
+      if (G.i >= 0) planetFade[G.i] = G.fade; else if (G.mi >= 0) moonFade[G.mi] = G.fade;
       G.mesh.visible = on && api.debug.globes;
       if (G.map === 'drawn' && G.mapIn < 1) G.mapIn = Math.min(1, G.mapIn + (dt || 1) / MAP_IN);
       if (!on) continue;
@@ -726,7 +726,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       u.uGSunK.value = g.sunK * exposure; u.uGGain.value = G.gain; u.uGShow.value = G.show; u.uGLin.value = G.lin; u.uGShare.value = g.share;
     }
     // each body's point gives way to its sphere by the same share
-    if (faded) { for (const G of GLOBE) if (G.i >= 0) lux[NS + G.i] = L.planets[G.i].lux * G.fade; starGeo.attributes.aLux.needsUpdate = true; }
+    if (faded) { for (const G of GLOBE) if (G.i >= 0) lux[NS + G.i] = L.planets[G.i].lux * G.fade; else if (G.mi >= 0) lux[NS + NP + G.mi] = L.moons[G.mi].lux * G.fade; starGeo.attributes.aLux.needsUpdate = true; }
   }
 
   function update({ camera, t, key, fill, sea = null, scene, indoor = 1 }) {
@@ -807,6 +807,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     // points' veils: the planets and the brightest stars that are up, the key's own left out
     if (planetsAt !== day.planetsAt) {
       L.planets.forEach((p, i) => { pos.set(p.j2000, 3 * (NS + i)); lux[NS + i] = p.lux; col.set(p.colour, 3 * (NS + i)); });
+      L.moons.forEach((m, i) => { pos.set(m.j2000, 3 * (NS + NP + i)); lux[NS + NP + i] = m.lux * moonFade[i]; col.set(m.colour, 3 * (NS + NP + i)); });
       starGeo.attributes.position.needsUpdate = starGeo.attributes.aLux.needsUpdate = starGeo.attributes.aCol.needsUpdate = true;
       planetsAt = day.planetsAt;
       // (each where it is seen, the air's lift and the eye's motion in it, as its point is drawn: a point's own veil is
