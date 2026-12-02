@@ -1221,8 +1221,30 @@ replaced by none.
 **On the GPU** (the M2's own chip, headless Chromium on Metal; not in `npm test`; on battery, 1 December, so no frame
 times: those are owed on mains power):
 
+- **Each disc's light, read back.** The chunk the sky draws with, drawing each of the 28 at 256 by 256 with nothing
+  between it and the eye, from 1 au at twelve faces and both sides, its light summed over the pixels' solid angles and
+  set against the magnitude its globe is held to: the mean of the faces within 0.0049 mag of it at phase 0, 45 and 90
+  degrees for every body (the median 0.0022 at full, 0.0013 at 45, 0.0011 at 90; the farthest Haumea at full, an
+  ellipsoid twice as long as it is high, against 6 degree cells). As the island sees them on 2 December 2026 at 03:00
+  UTC, the true face, phase and distance, each within its own map's turning: Venus -0.0002, Saturn -0.003, Titan
+  -0.0002, Neptune -0.003, Uranus -0.037 (from 74 degrees of its latitude its flattened disc is rounder, and so larger,
+  than from its equator, where its PHI was fitted), Pluto -0.16 and Charon +0.19 (from 60 north: Pluto's bright north and Charon's dark red
+  cap toward us), Haumea -0.27 (its long axis turned toward us).
+- **Its size, in the picture.** The drawn width across the equator over the limb: 1.00002 for every round body at 256
+  pixels; the height through the poles: Saturn 0.902, Uranus 0.97706, Neptune 0.98293, Iapetus 0.95497 (the radii say
+  0.90204, 0.97707, 0.98292, 0.95494); Haumea seen along its long axis 0.734 wide (852 over 1161).
+- **Fetched.** With the switch off: nothing of the sky's. With it on, as played on 2 December 2026: the sky's modules
+  (the same files as before) and no map; every body a point.
+- **Saturn from the island**, 2 December 2026 at 10:30 UTC (21:30 on the island, the Sun 23 degrees down, no Moon),
+  52.8 degrees up, the view narrowed: a point as played (0.17 pixels), 1.7 pixels at ten times (its sphere just coming
+  in, in its veil), its map asked for and in at forty (6.6 pixels), and at two hundred, four hundred and eight hundred
+  times (133 pixels) a pale butterscotch globe flattened by its own radii, banded, darkened to its limb and tilted as the
+  island sees it, with no rings (the third slice). Titan stands beside it from four hundred times (2.8 pixels, half
+  sphere; 5.7 at eight hundred); Rhea and Iapetus begin to come in at eight hundred. Only Saturn's map was fetched.
 - **The pictures** (kept outside the repository). A contact sheet: every body from 3.88 of its radii, north up, the
-  Sun to the right, at phase 0, 45 and 90 degrees, drawn by the chunk the sky draws with, one white a body.
+  Sun to the right, at phase 0, 45 and 90 degrees, drawn by the chunk the sky draws with, one white a body: Phobos and
+  Deimos as their ellipsoids, Io yellow, Saturn's faint bands, Iapetus' two faces, the Uranian moons' filled north,
+  Triton's south polar cap, Pluto's heart, Charon's red cap, Haumea twice as long as it is high.
 
 ### What is approximated in the second slice
 

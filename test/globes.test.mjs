@@ -522,6 +522,16 @@ ok('SOLAR.md and the README say what was built, with each map\'s credit, in the 
   assert.ok(readme.indexOf('the planets as globes') < readme.indexOf('Lord Howe Island\'s rocks, and what the sea leaves'), 'newest first');
 });
 
+ok('SOLAR.md and the README say what the second slice built, with every map\'s credit, in the numbers these checks just measured', () => {
+  const md = read('SOLAR.md'), readme = read('README.md');
+  assert.match(md, /## The solar system's base layer, its second slice: every other body as a globe \(1 December 2026\)/);
+  for (const part of ['Eq. 11', 'Eq. 12', 'Ortiz', 'PIA18668', 'PIA06193', 'PIA17474', 'nh_derived', 'STOPGAP', 'saturn-bands.py', 'pluto-nh.py', '### What is approximated in the second slice', 'Saturn\'s step', '**Rough until the third slice**']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
+  for (const id of ALL) assert.ok(md.includes(GLOBE_MAPS[id].credit), 'SOLAR.md credits the map (or says there is none) of ' + id);
+  for (const line of measured2) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);
+  assert.match(readme, /- \*\*2026-12-0[12]\*\* \([^)]*\) — \*\*The solar system's base layer, its second slice: every other body as a globe/, 'its line');
+  assert.ok(readme.indexOf('its second slice: every other body') < readme.indexOf('its first slice: the planets as globes'), 'newest first');
+});
+
 console.log('\n  what was measured (SOLAR.md keeps these):');
 for (const line of measured) console.log('    ' + line);
 console.log(`\n${passed} checks passed.`);
