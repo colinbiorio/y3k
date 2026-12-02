@@ -553,7 +553,8 @@ float isleBeach = 2.9 + 0.9 * ( isleCtl.a - 0.5 ) + 0.3 * ( isleE2 - 0.5 );
 // (each class's own band is narrow, a few metres on the ground: the two surfaces' heights shape the edge within it)
 // (the island's slopes are forested up to the foot of its cliffs: the 30 m data's slopes past 0.9, 42 degrees, are walls
 // it has smoothed; life.js plants no palm past 0.8, so the floor between 0.8 and 0.9 is forest floor without palms)
-#ifdef ISLE_NO_CLIFF
+// (none where none can be: the land's level triangles and its cliffless ones, island.js)
+#if defined( ISLE_NO_CLIFF ) || defined( ISLE_NO_STEEP )
 float wCliff = 0.0;
 #else
 float wCliff = smoothstep( 1.06, 1.14, isleSlope + 0.12 * ( isleE2 - 0.5 ) );
@@ -562,10 +563,14 @@ float wCliff = smoothstep( 1.06, 1.14, isleSlope + 0.12 * ( isleE2 - 0.5 ) );
 // (a wall's flows lie nearly level: their feet wander a few metres along it, by the island's own slow noise)
 if ( wCliff > 0.0 ) isleFlows( isleH + 7.0 * ( isleCtl.g - 0.5 ) + 2.5 * ( isleCtl.r - 0.5 ) );
 #endif
+#ifdef ISLE_NO_STEEP
+float wRockS = 0.0;                // (the level triangles: never steep rock, so none of the talus's either)
+#else
 float wRockS = smoothstep( 0.88, 0.97, isleSlope + 0.1 * ( isleCtl.a - 0.5 ) );
 // (under a wall, where its talus lies (rocks.js's field), the band of bare weathered rock at its foot is broken up: litter
 // and soil lodge among the fallen blocks, in patches a few metres across)
 if ( wRockS > 0.0 ) wRockS *= 1.0 - min( 1.0, 1.7 * isleSkyRd.b * uIsleLook.w ) * smoothstep( 0.3, 0.52, gn( isleW.xz * 0.21 + 11.0 ) * 0.7 + isleE2 * 0.3 );
+#endif
 float wSand = smoothstep( isleBeach + 0.22, isleBeach - 0.22, isleH ) * ( 1.0 - smoothstep( 0.4, 0.5, isleSlope ) );
 float wShore = smoothstep( isleBeach + 0.9, isleBeach - 0.2, isleH ) * smoothstep( 0.42, 0.52, isleSlope );
 // a boulder shore (rocks.js's field, where the mountains and the headlands meet the open sea): its ground is the shore's

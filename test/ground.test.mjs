@@ -111,6 +111,9 @@ ok('the land\'s level triangles can never take what their build leaves out: no s
   assert.match(terrain, /float k = i == \$\{CLIFF\} \? [^:]+ : i == \$\{ROCK\} \? [^:]+ : 0\.0;/);
   assert.match(island, /levelMat\.defines = \{ ISLE_NO_STEEP: '', ISLE_NO_FACE: '' \};/);
   assert.match(island, /levelCutMat\.defines = \{ ISLE_NO_STEEP: '', ISLE_NO_FACE: '', FLATS_CUT: '' \};/);
+  // and that build takes neither weight at all (they are nothing there), nor the talus's breaking of the rock
+  assert.match(terrain, /#if defined\( ISLE_NO_CLIFF \) \|\| defined\( ISLE_NO_STEEP \)\nfloat wCliff = 0\.0;\n#else/);
+  assert.match(terrain, /#ifdef ISLE_NO_STEEP\nfloat wRockS = 0\.0;[^\n]*\n#else\nfloat wRockS = smoothstep/);
 });
 
 ok('the land\'s cliffless triangles can never take a cliff: none of its streaks, flows or face (island.js CLIFFLESS against terrain.js\'s own threshold, the edge\'s jitter and all)', () => {
@@ -119,7 +122,7 @@ ok('the land\'s cliffless triangles can never take a cliff: none of its streaks,
   const cliff = terrain.match(/float wCliff = smoothstep\( ([\d.]+), [\d.]+, isleSlope \+ ([\d.]+) \* \( isleE2 - 0\.5 \) \);/);
   assert.ok(slope < +cliff[1] - +cliff[2] / 2, `cliffs from ${+cliff[1] - +cliff[2] / 2}: ${slope.toFixed(5)}`);
   // its build: no cliff's weight, no flows, no cliff's share of the large face; the rest as the steep land's
-  assert.match(terrain, /#ifdef ISLE_NO_CLIFF\nfloat wCliff = 0\.0;\n#else/);
+  assert.match(terrain, /#if defined\( ISLE_NO_CLIFF \) \|\| defined\( ISLE_NO_STEEP \)\nfloat wCliff = 0\.0;\n#else/);
   assert.match(terrain, /#ifdef ISLE_NO_CLIFF\n  float k = i == \$\{ROCK\} \? [^:]+ : 0\.0;\n  #else/);
   assert.match(island, /midMat\.defines = \{ ISLE_NO_CLIFF: '' \};/);
   assert.match(island, /midCutMat\.defines = \{ ISLE_NO_CLIFF: '', FLATS_CUT: '' \};/);
