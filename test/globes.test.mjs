@@ -335,8 +335,10 @@ ok('the second slice: every body but the Sun, the Earth and the Moon is a globe;
   assert.ok(c('titan')[0] > c('titan')[1] && c('titan')[1] > 1.4 * c('titan')[2], 'Titan orange');
   assert.ok(c('uranus')[2] > 1.4 * c('uranus')[0] && c('neptune')[2] > 1.4 * c('neptune')[0], 'Uranus and Neptune blue');
   assert.ok(c('saturn')[0] > 1.4 * c('saturn')[2], 'Saturn butterscotch');
-  assert.ok(c('io')[0] > c('io')[1] && c('io')[1] > 2 * c('io')[2], 'Io yellow');
-  for (const id of ['eris', 'haumea', 'makemake', 'triton', 'europa', 'rhea']) near(c(id)[0], c(id)[2], 1e-4, id + ': grey, its colour owed');
+  // Jupiter's four, measured by Cassini (Mayorga et al. 2020, bodies.js): their maps wear it, within what their JPEG shifts
+  for (const id of ['io', 'europa', 'ganymede', 'callisto']) { const h = BODIES[id].color, t = [(h >> 16) & 255, (h >> 8) & 255, h & 255].map(lin); near(c(id)[0] / c(id)[1], t[0] / t[1], 0.015, id + ': its measured colour, red over green'); near(c(id)[2] / c(id)[1], t[2] / t[1], 0.015, id + ': its measured colour, blue over green'); }
+  assert.ok(c('io')[0] > c('io')[1] && c('io')[1] > 1.3 * c('io')[2], 'Io yellow (pale, as measured: green 1.45 times blue)');
+  for (const id of ['eris', 'haumea', 'makemake', 'triton', 'rhea']) near(c(id)[0], c(id)[2], 1e-4, id + ': grey, its colour owed');
   // known places stand where the maps' layout says: Iapetus' leading face dark and its trailing bright (Cassini Regio on
   // the leading); Pluto's heart (Sputnik Planitia) bright and Cthulhu dark; Charon's north (Mordor Macula) darker than its
   // middle; Saturn's bright equatorial zone over the latitudes on either side

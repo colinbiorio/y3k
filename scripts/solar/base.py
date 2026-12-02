@@ -49,12 +49,17 @@ def hexrgb(h): return lin(np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) /
 BODIES = {
     'Mercury': (0.142, 0xffecd9),
     'Mars': (0.17, 0xffd9ab), 'Phobos': (0.07, None), 'Deimos': (0.08, None),
-    'Jupiter': (0.538, 0xfff8eb), 'Io': (0.62, None), 'Europa': (0.68, None), 'Ganymede': (0.44, None), 'Callisto': (0.19, None),
+    'Jupiter': (0.538, 0xfff8eb), 'Io': (0.62, 0xfff2cd), 'Europa': (0.68, 0xfffcf0), 'Ganymede': (0.44, 0xfffcf2), 'Callisto': (0.19, 0xfffcef),
     'Saturn': (0.499, 0xffe8cf), 'Mimas': (0.6, None), 'Enceladus': (1.0, None), 'Tethys': (0.8, None), 'Dione': (0.7, None),
     'Rhea': (0.7, None), 'Titan': (0.22, 0xffefc3), 'Iapetus': (0.05, None),
     'Miranda': (0.32, None), 'Ariel': (0.39, None), 'Umbriel': (0.21, None), 'Titania': (0.27, None), 'Oberon': (0.23, None),
     'Neptune': (0.442, 0xc5e8ff), 'Triton': (0.72, None), 'Pluto': (0.52, None), 'Charon': (0.42, None),
 }
+# The Galilean moons' colours (1 Dec 2026): Cassini ISS full-disk photometry, L. C. Mayorga et al. 2020 (AJ 160, 238;
+# arXiv 2009.05467), table 5's geometric albedos f(0) in VIO 420, GRN 568 and RED 647 nm (table 2), carried to
+# 623/551/460 in the logarithm of the albedo: Io 0.655/0.580/0.401, Europa 0.668/0.648/0.581, Ganymede
+# 0.432/0.421/0.385, Callisto 0.183/0.178/0.157. Paler than the familiar (enhanced) pictures: as measured.
+GALILEAN = {'Io', 'Europa', 'Ganymede', 'Callisto'}
 IAPETUS_TRAILING = 0.5
 # Titan's colour (1 Dec 2026): E. Karkoschka's full-disk albedo spectrum (Icarus 111, 174, 1994; PDS Atmospheres node,
 # infraredtitan.txt) through Gaussians at Mallama's band centres (623/137, 551/88, 460/94 nm): 0.2544, 0.2189, 0.1392;
@@ -195,6 +200,7 @@ for name, fn in FILES.items():
         rgb = rgb * g
         k = round(a, 3)
         note['colour'] = f'measured (Mallama et al. 2017, via bodies.js): the map\'s mean colour set to it, saturation from white x{k} (power {gam}), channel gains {np.round(g, 3).tolist()}'
+        if name in GALILEAN: note['colour'] = note['colour'].replace('Mallama et al. 2017, via bodies.js', 'Cassini ISS full-disk photometry, Mayorga et al. 2020, carried to 623/551/460 nm')
         if name == 'Titan': note['colour'] = note['colour'].replace('Mallama et al. 2017, via bodies.js', 'Karkoschka 1994 full-disk albedo spectrum through Mallama\'s three bands, 0xffefc3; a plain disc: the haze hides the surface in visible light')
     else:
         note['colour'] = 'unmeasured in bodies.js: grey (the map is grey)' if name in GREY else 'unmeasured in bodies.js: the map\'s own (T-III)'

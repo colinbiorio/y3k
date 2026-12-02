@@ -263,12 +263,19 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (midnight; latest) — **The solar system's base layer, its second slice: every other body as a globe,
+- **2026-12-01** (just before midnight; latest) — **Jupiter's four great moons in their measured colours.** Europa,
+  Ganymede and Callisto were grey stand-ins (colour owed) and Io wore its old picture's own yellow; now each wears the colour Cassini measured on its whole disc
+  (L. C. Mayorga et al., AJ 160, 238, 2020: geometric albedos in the VIO 420, GRN 568 and RED 647 nm filters, carried to
+  623, 551 and 460 nm): Io 0xfff2cd (its map keeps its own yellows and reds at the measured strength: the picture was
+  2.3 times too saturated), Europa 0xfffcf0, Ganymede 0xfffcf2, Callisto 0xfffcef, paler than the familiar enhanced
+  pictures. `bodies.js`, `scripts/solar/base.py`, the four maps and `globemaps.js` made again (every other map byte for
+  byte the same), SOLAR.md's sources and measured lines, the tests' colour checks.
+- **2026-12-01** (midnight) — **The solar system's base layer, its second slice: every other body as a globe,
   behind the switch** (`src/game/solar/globes.js`, `globemaps.js`, `bodies.js`, `maps/` (21 new); `src/game/sky.js`;
   `scripts/solar/base.py`, `base-overrides.json`, `bodies.mjs`, `globe-maps.py`, `saturn-bands.py` and `pluto-nh.py`,
   new; `test/globes.test.mjs`, 19 checks; `test/solar.test.mjs`). The four other planets, the moons, Pluto and the far
   dwarfs: 31 globes in all, each at its true place, size, shape and spin, lit by the Sun with its own law, from the
-  moment a narrower view or a nearer eye grows it past a pixel and a half. 24 wear a map (6.31 MB, each fetched only at
+  moment a narrower view or a nearer eye grows it past a pixel and a half. 24 wear a map (6.30 MB, each fetched only at
   five pixels): Saturn's bands read from Cassini's own natural-colour portraits; Cassini's maps of Mimas, Enceladus,
   Tethys and Dione; Rhea's USGS mosaic; Pluto and Charon from New Horizons; Triton from the USGS/LPI Voyager 2 mosaic
   (NASA 3D Resources' Triton put Voyager's view at the wrong latitudes and was dropped); NASA 3D Resources' stopgaps,
