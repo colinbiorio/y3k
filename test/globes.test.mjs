@@ -713,6 +713,16 @@ ok('SOLAR.md and the README say what the second slice built, with every map\'s c
   assert.ok(readme.indexOf('its second slice: every other body') < readme.indexOf('its first slice: the planets as globes'), 'newest first');
 });
 
+ok('SOLAR.md and the README say what the third slice built, with the rings\' credits, in the numbers these checks just measured', () => {
+  const md = read('SOLAR.md'), readme = read('README.md');
+  assert.match(md, /## The solar system's base layer, its third slice: Saturn's rings \(2 December 2026\)/);
+  for (const part of ['VG_2801', 'PIA06193', 'rings.py', 'ringmaps.js', 'Eq. 10', 'single-scattering slab', 'tilt effect', '### What is approximated in the third slice', '### What the next slices need from here', 'the paper\'s two equations disagree']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
+  for (const line of measured3) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);
+  assert.ok(!md.includes('FRAMES_AND_SMOKES'), 'every number in');
+  assert.match(readme, /- \*\*2026-12-02\*\* \([^)]*\) — \*\*The solar system's base layer, its third slice: Saturn's rings/, 'its line');
+  assert.ok(readme.indexOf('its third slice: Saturn\'s rings') < readme.indexOf('its second slice: every other body'), 'newest first');
+});
+
 console.log('\n  what was measured (SOLAR.md keeps these):');
 for (const line of measured) console.log('    ' + line);
 console.log(`\n${passed} checks passed.`);
