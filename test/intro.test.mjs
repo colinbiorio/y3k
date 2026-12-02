@@ -212,9 +212,11 @@ await ok('less motion keeps the gate and drops the movement', async () => {
 
 await ok('not an intro after all: the first paint\'s ring is dismissed, unless an intro starts first', async () => {
   const p = page();
+  p.intro.prepare();
   p.intro.dismiss();
   await sleep(760);
   assert.equal(p.el.hidden, true);
+  assert.ok(p.calls.some(([c]) => c === 'destroy'), 'a dismissed intro keeps its mark in the liquid');
   const q = page({ times: { ...T, ceiling: 3000 } });   // an intro still playing when the dismissal would have hidden it
   q.intro.dismiss();
   q.intro.play();

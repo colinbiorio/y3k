@@ -193,12 +193,18 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
   }
 
   // NOT AN INTRO AFTER ALL (a guest at the door, or an account the terms card stops first): the ring the first paint
-  // showed (html[data-been]) fades with the curtain, and then the whole thing leaves the layout, so its turning ring
-  // costs nothing for the rest of the visit. play() brings it back.
+  // showed (html[data-been]) fades with the curtain, and then the whole thing leaves the layout and its mark lets go of
+  // the liquid, so neither costs anything for the rest of the visit. play() brings both back.
   let dismissing = 0;
   function dismiss() {
     if (run || dismissing || !el) return;
-    dismissing = win.setTimeout(() => { dismissing = 0; if (!run) el.hidden = true; }, 700);
+    dismissing = win.setTimeout(() => {
+      dismissing = 0;
+      if (run) return;
+      el.hidden = true;
+      handle?.destroy?.();
+      handle = null;
+    }, 700);
   }
 
   return { prepare, play, dismiss, get playing() { return !!run; } };
