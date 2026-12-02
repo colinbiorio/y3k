@@ -307,6 +307,25 @@ ok('the eye: a bright scene is drawn bright and a dark one dark (Krawczyk\'s key
   measured.push(`noon on the beach, as played: the scene reads ${fig(scene)} cd/m2 and is given the scene value ${A.keyFor(scene).toFixed(2)} (exposure ${sig(e)} per cd/m2); the sky to the south is shown at sRGB ${high.join(', ')} 20° up and ${low.join(', ')} at 3°; sand that gives back 40% of the light at ${(sand * 100).toFixed(0)}% of white, a white sheet at ${(sheet * 100).toFixed(0)}%; half-way to a brighter scene in ${up.toFixed(2)} s, to a darker in ${down.toFixed(2)} s`);
 });
 
+ok('the veil is the eye\'s: a narrowed view is a magnification, and the veil, the held disc and the reach are measured at the eye', () => {
+  near(A.magnification(A.EYE_FOV), 1, 1e-12, 'the eye\'s own field');
+  near(A.magnification(5.9599), 10, 1e-3, 'ten times');
+  near(A.magnification(0.14913), 400, 0.1, 'four hundred times');
+  for (const fov of [60, 67, 90, 96]) assert.equal(A.magnification(fov), 1, 'the view\'s widening at speed is no lens: ' + fov);
+  const view = readFileSync(join(ROOT, 'src/game/view.js'), 'utf8'), src = readFileSync(join(ROOT, 'src/game/sky.js'), 'utf8');
+  assert.match(view, new RegExp('const FOV = ' + A.EYE_FOV + ';'), 'the eye\'s field is the view\'s own');
+  assert.match(src, /airVeilAt\(uAirMag \* degrees\(2\.0 \* asin\(min\(1\.0, 0\.5 \* length\(d - sun\)\)\)\), uAirHeld\)/, 'the key light\'s veil at the eye');
+  assert.match(src, /airVeilAt\(uAirMag \* degrees\(2\.0 \* asin\(min\(1\.0, 0\.5 \* gap\)\)\), /, 'the points\' veils at the eye');
+  assert.match(src, /SHARED\.uAirHeld\.value = Math\.max\(K\.radius \* mag, POINT_HELD\)/, 'the light\'s disc magnified, a point\'s held tenth at the eye');
+  assert.match(src, /reach\(luminance\(GLARE_U\.value\.toArray\(v3\)\), least, SHARED\.uAirHeld\.value\) \/ mag\)/, 'the key veil\'s reach back in the sky');
+  assert.match(src, /reach\(b\[3\] \* exposure, least, POINT_HELD\) \/ SHARED\.uAirMag\.value\)/, 'each point\'s reach back in the sky');
+  // what it changes: at ten times (a 5.96 degree view, 1912 pixels tall), a place a tenth of a degree from a point in the
+  // sky, 32 pixels from it, was lit by the veil's held peak; it is now lit by the veil a degree out at the eye
+  const tenX = A.magnification(5.9599), px = 0.1 / (5.9599 / 1912);
+  near(px, 32.1, 0.1, 'a tenth of a degree is 32 pixels at ten times on a 1912-pixel-tall view');
+  const was = A.veil(0.1), now = A.veil(0.1 * tenX);
+  assert.ok(was / now > 30, 'there it is now ' + (was / now).toFixed(0) + ' times fainter than the held peak it had');
+});
 ok('the eye\'s own veil round the Sun (the CIE\'s disability glare) falls off as it should', () => {
   near(A.veil(1), 10 + (5 + 0.05) * (1 + (30 / 62.5) ** 4) + 0.00125, 1e-9);
   // the equation is for a point: inside the Sun's disc it is held at its value at the limb (not at 0.1 degrees, where

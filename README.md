@@ -263,7 +263,12 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-01** (just before midnight; latest) — **Jupiter's four great moons in their measured colours.** Europa,
+- **2026-12-02** (latest) — **The eye's veil at the eye's own angles.** The glare round a bright light (the CIE's
+  disability glare) is the eye's, so through a view narrowed from the eye's 55 degrees it is now reckoned at the
+  angles the eye sees (`air.js magnification`: M = tan(27.5 deg) / tan(fov / 2), never under 1; `sky.js uAirMag`):
+  the light's held disc, a point's held tenth of a degree and each veil's reach. Before, at ten times, a planet two
+  pixels across sat in a lavender disc 70 pixels wide. As played (55 degrees) nothing changes.
+- **2026-12-01** (just before midnight) — **Jupiter's four great moons in their measured colours.** Europa,
   Ganymede and Callisto were grey stand-ins (colour owed) and Io wore its old picture's own yellow; now each wears the colour Cassini measured on its whole disc
   (L. C. Mayorga et al., AJ 160, 238, 2020: geometric albedos in the VIO 420, GRN 568 and RED 647 nm filters, carried to
   623, 551 and 460 nm): Io 0xfff2cd (its map keeps its own yellows and reds at the measured strength: the picture was

@@ -387,6 +387,13 @@ export function meter(samples, weights = null) { let s = 0, n = 0, i = 0; for (c
 // radius in degrees) the veil is held at its value at the limb. Held at 0.1 degrees instead, it rose 17.5 times inside
 // the disc and drew a bright spot a fifth of a degree across in the disc's middle, seen through a dark glass.
 export const GLARE = Object.freeze({ age: 30, pigment: 0.5, held: 0.2666 });
+// THE VEIL IS THE EYE'S, so it goes by the angles the eye sees. A view narrowed from the eye's own field (view.js FOV,
+// 55 degrees tall) is a magnification, M = tan(27.5 deg) / tan(fov / 2): what stands t degrees from a light in the sky
+// stands M t from it at the eye, and the veil, the light's held disc and how far the veil reaches are all measured
+// there. Before this a veil kept its size in the sky, so at ten times a point's held tenth of a degree was a disc 70
+// pixels wide round a planet of two. The view's widening at speed is the game's, not a lens: M is never under 1.
+export const EYE_FOV = 55;
+export const magnification = (fov) => Math.max(1, Math.tan((EYE_FOV * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360));
 export function veil(deg) { const t = Math.max(deg, GLARE.held), k = 1 + (GLARE.age / 62.5) ** 4; return 10 / (t * t * t) + (5 / (t * t) + 0.1 * GLARE.pigment / t) * k + 0.0025 * GLARE.pigment; }
 
 // ------------------------------------------------------------------------------------------- the same, for the GPU

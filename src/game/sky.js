@@ -37,7 +37,7 @@
 // sky from noon to midnight runs through ten powers of ten, so each table holds its light over that light's own sky
 // on level ground (or the whole sky's) at that moment, a number near 1 at any hour, and the reader multiplies it back.
 import * as THREE from 'three';
-import { AIR, LUT, AIR_GLSL, SUN, GLARE, EYE, CURVES, luminance, transmittance, transmittanceLUT, multiScatteringLUT, exposureFor, adapt, shownColour, veil } from './solar/air.js';
+import { AIR, LUT, AIR_GLSL, SUN, GLARE, EYE, CURVES, luminance, transmittance, transmittanceLUT, multiScatteringLUT, exposureFor, adapt, shownColour, veil, magnification } from './solar/air.js';
 import { createDaylight, GROUND, MATTERS } from './solar/daylight.js';
 import { NIGHT_GLSL, NIGHT_EYE_GLSL, SCAT_N, glowScatter, zodiacalGrid, ZL_GRID, starField, yearsOf, aberration, starPlace } from './solar/night.js';
 import { MOON_GLSL, MOON_MAPS, MARCH, LOOK as MOON_LOOK, EARTH_COLOUR, createMoonFace, marchGrowth, adaptedLight, linearShare, faceScale } from './solar/moon.js';
@@ -50,6 +50,7 @@ const D2R = Math.PI / 180;
 const f = (x) => { const s = Number(x).toPrecision(9); return /[.e]/.test(s) ? s : s + '.0'; };
 // a point's veil is the CIE's equation from where it is defined (0.1 degrees) out: a point has no disc to hold it in
 const POINT_HELD = 0.1;
+// the veil is the eye's: measured at the angles the eye sees (air.js magnification)
 // …so its veil is at its most there (luminance per lux at the eye: the dome's airVeilAt at POINT_HELD)
 const POINT_PEAK = (() => { const t = POINT_HELD, k = 1 + (GLARE.age / 62.5) ** 4; return 10 / (t * t * t) + (5 / (t * t) + 0.1 * GLARE.pigment / t) * k + 0.0025 * GLARE.pigment; })();
 // how far out a veil is worth drawing: the angle (degrees, at most 60) where a light of `glare` (lux times the
@@ -71,7 +72,8 @@ const SHARED = {
   uAirGain: { value: 0 },                                           // the whole sky's light on level ground (lux) times the exposure: what brings the air's table to the picture's
   uAirSun: { value: new THREE.Vector3(0, 1, 0) },                   // toward the Sun as seen
   uAirKey: { value: new THREE.Vector3(0, 1, 0) },                   // toward the key light as seen (the Sun by day; the Moon, or a planet): the veil's middle
-  uAirHeld: { value: GLARE.held },                                  // degrees: the veil is held at its value there, inside that light's disc
+  uAirHeld: { value: GLARE.held },                                  // degrees at the eye: the veil is held at its value there, inside that light's disc
+  uAirMag: { value: 1 },                                            // the view's magnification (magnification()): a sky angle times this is the eye's
   uAirReach: { value: 0.5 },                                        // the cosine of how far from it its veil is drawn: 60 degrees, or where it falls under a two-hundredth of the sky's light
   uAirGlare: { value: new THREE.Vector3() },                        // its light at the eye (lux in three colours) times the exposure, by how much of it is in sight
   uAirEnv: { value: 1 },                                            // the same, for the wrapped sky (1 where no true sky is drawn)
@@ -116,12 +118,12 @@ vec3 airUnshow(vec3 c) {
 // the eye's veil round a light: luminance per lux at the eye, by the angle from it (air.js veil(), the CIE's equation),
 // held inside the light's own disc (uAirHeld degrees)
 const VEIL_GLSL = `
-uniform float uAirHeld; uniform float uAirReach; uniform float uAirVeilK; uniform float uAirVeilS; uniform float uAirVeilW;
+uniform float uAirHeld; uniform float uAirReach; uniform float uAirVeilK; uniform float uAirVeilS; uniform float uAirVeilW; uniform float uAirMag;
 float airVeilAt(float t, float held) { t = max(t, held); return (10.0 / (t * t * t) + (5.0 / (t * t) + ${f(0.1 * GLARE.pigment)} / t) * ${f(1 + (GLARE.age / 62.5) ** 4)} + ${f(0.0025 * GLARE.pigment)}) * (1.0 - smoothstep(40.0, 60.0, t)); }
 // the veil as light (what dims a star near the light)
 vec3 airVeilLight(vec3 d, vec3 sun, vec3 glare) {
   if (dot(d, sun) < uAirReach) return vec3(0.0);                      // past where it can be seen (60 degrees for the Sun)
-  return glare * airVeilAt(degrees(2.0 * asin(min(1.0, 0.5 * length(d - sun)))), uAirHeld);
+  return glare * airVeilAt(uAirMag * degrees(2.0 * asin(min(1.0, 0.5 * length(d - sun)))), uAirHeld);
 }
 // as the eye sees it, in two parts. The Sun's veil, and a planet's, are part of the scene and go through the curve with
 // it (airVeil). The Moon's (when it is the key) is seen as the Moon is (moon.js LOOK): its light over the adapted level
@@ -171,7 +173,7 @@ function adopt(material) {
     before.call(this, shader, renderer);
     let fs = shader.fragmentShader;
     if (fs.includes('#include <fog_fragment>') && fs.includes('#include <fog_pars_fragment>')) {
-      Object.assign(shader.uniforms, { uAirAP: SHARED.uAirAP, uAirPx: SHARED.uAirPx, uAirProj: SHARED.uAirProj, uAirCam: SHARED.uAirCam, uAirGain: SHARED.uAirGain, uAirKey: SHARED.uAirKey, uAirHeld: SHARED.uAirHeld, uAirReach: SHARED.uAirReach, uAirVeilK: SHARED.uAirVeilK, uAirVeilS: SHARED.uAirVeilS, uAirVeilW: SHARED.uAirVeilW, uAirGlare: SHARED.uAirGlare, uAirCurve: SHARED.uAirCurve, uAirExp: SHARED.uAirExp, uAirAdapt: SHARED.uAirAdapt });
+      Object.assign(shader.uniforms, { uAirAP: SHARED.uAirAP, uAirPx: SHARED.uAirPx, uAirProj: SHARED.uAirProj, uAirCam: SHARED.uAirCam, uAirGain: SHARED.uAirGain, uAirKey: SHARED.uAirKey, uAirHeld: SHARED.uAirHeld, uAirMag: SHARED.uAirMag, uAirReach: SHARED.uAirReach, uAirVeilK: SHARED.uAirVeilK, uAirVeilS: SHARED.uAirVeilS, uAirVeilW: SHARED.uAirVeilW, uAirGlare: SHARED.uAirGlare, uAirCurve: SHARED.uAirCurve, uAirExp: SHARED.uAirExp, uAirAdapt: SHARED.uAirAdapt });
       fs = fs.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + AIR_PARS);
       if (fs.includes('#include <colorspace_fragment>')) fs = fs.replace('#include <fog_fragment>', '').replace('#include <colorspace_fragment>', airFog(kind) + '\n#include <colorspace_fragment>');
       else fs = fs.replace('#include <fog_fragment>', 'gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.0), vec3(2.2));' + airFog(kind) + '\ngl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.0), vec3(1.0 / 2.2));');
@@ -277,7 +279,7 @@ vec3 pointVeils(vec3 d, bool self) {
     if (float(i) >= uBrightN) break;
     vec4 b = uBright[i]; float gap = length(d - b.xyz);
     if (gap > uBrightReach[i] || (self && gap < 8.7e-4)) continue;     // past where it falls under a two-hundredth of the sky's light; or its own (within a twentieth of a degree)
-    v += b.w * airVeilAt(degrees(2.0 * asin(min(1.0, 0.5 * gap))), ${f(POINT_HELD)});
+    v += b.w * airVeilAt(uAirMag * degrees(2.0 * asin(min(1.0, 0.5 * gap))), ${f(POINT_HELD)});
   }
   return vec3(v);
 }`;
@@ -551,7 +553,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   const SKYGAIN = { value: 0 }, MOONGAIN = { value: 0 }, NIGHTGAIN = { value: 0 }, GLARE_U = { value: new THREE.Vector3() };
   const LOOK = { uSkyView: { value: skyRT.texture }, uMoonView: { value: moonRT.texture }, uSkySize: { value: new THREE.Vector2(SW, SH) }, uH: { value: 0.002 }, uSun: SHARED.uAirSun, uMoonDir: { value: new THREE.Vector3(0, -1, 0) } };
   const BRIGHT_U = { uBright: { value: Array.from({ length: BRIGHT }, () => new THREE.Vector4()) }, uBrightReach: { value: new Array(BRIGHT).fill(0) }, uBrightN: { value: 0 } };
-  const EYE_U = { uAirCurve: SHARED.uAirCurve, uAirExp: SHARED.uAirExp, uAirAdapt: SHARED.uAirAdapt, uAirHeld: SHARED.uAirHeld, uAirReach: SHARED.uAirReach, uAirVeilK: SHARED.uAirVeilK, uAirVeilS: SHARED.uAirVeilS, uAirVeilW: SHARED.uAirVeilW, uAirKey: SHARED.uAirKey };
+  const EYE_U = { uAirCurve: SHARED.uAirCurve, uAirExp: SHARED.uAirExp, uAirAdapt: SHARED.uAirAdapt, uAirHeld: SHARED.uAirHeld, uAirMag: SHARED.uAirMag, uAirReach: SHARED.uAirReach, uAirVeilK: SHARED.uAirVeilK, uAirVeilS: SHARED.uAirVeilS, uAirVeilW: SHARED.uAirVeilW, uAirKey: SHARED.uAirKey };
   const TRUE_U = { uGain: SKYGAIN, uMoonGain: MOONGAIN, uNightGain: NIGHTGAIN, uGlare: GLARE_U };
   const U = {
     sky: { ...common, uH: { value: 0.002 }, uSunUp: { value: 1 }, uSize: { value: new THREE.Vector2(SW, SH) }, uSteps: { value: size.STEPS }, uNorm: { value: 1 } },
@@ -762,11 +764,13 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     sight += (want - sight) * (dt ? 1 - Math.exp(-dt / 0.12) : 1);
     const keyAt = L.planets.indexOf(K), glare = exposure * sight * (api.debug.glare ? 1 : 0) * (keyAt >= 0 ? planetFade[keyAt] : 1);      // (a planet's veil is its point's: globes.js GROW)
     GLARE_U.value.set(K.direct[0] * glare, K.direct[1] * glare, K.direct[2] * glare);
-    SHARED.uAirGlare.value.copy(GLARE_U.value); SHARED.uAirKey.value.set(K.dir[0], K.dir[1], K.dir[2]); SHARED.uAirHeld.value = Math.max(K.radius, POINT_HELD);
+    SHARED.uAirGlare.value.copy(GLARE_U.value); SHARED.uAirKey.value.set(K.dir[0], K.dir[1], K.dir[2]);
+    // at the eye: a narrowed view magnifies the light's disc, and the veil keeps the eye's own size (EYE_FOV)
+    const mag = magnification(camera.fov); SHARED.uAirMag.value = mag; SHARED.uAirHeld.value = Math.max(K.radius * mag, POINT_HELD);
     // each veil is drawn out to where it falls under a two-hundredth of the sky's own brightness as shown (at night
     // half of one of the screen's 255 steps; the Sun's, by day, still reaches the 60 degrees it always did)
     const least = 5e-3 * exposure * adapted;
-    SHARED.uAirReach.value = Math.cos(reach(luminance(GLARE_U.value.toArray(v3)), least, SHARED.uAirHeld.value) * D2R);
+    SHARED.uAirReach.value = Math.cos((reach(luminance(GLARE_U.value.toArray(v3)), least, SHARED.uAirHeld.value) / mag) * D2R);   // reach() is at the eye; the cut is in the sky
     // the tables: the sky as seen when its light or the eye's height has moved; the air to the land every frame
     LOOK.uH.value = U.sky.uH.value = U.moon.uH.value = L.height;
     if (moved(skyAt, L.alt, L.height, 0.01) && (SKYGAIN.value > 1e-6 || !skyAt)) { U.sky.uSunUp.value = s[1]; U.sky.uNorm.value = 1 / per; run(mSky, skyRT); skyAt = { alt: L.alt, h: L.height, per }; }
@@ -829,7 +833,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     // 2940 x 1912 looking at the horizon, by day, for veils of a ten-thousandth of the sky's light)
     let nb = 0; while (nb < brightList.length && brightList[nb][3] * exposure * POINT_PEAK > least) nb += 1;
     BRIGHT_U.uBrightN.value = api.debug.veils ? nb : 0;
-    for (let i = 0; i < nb; i += 1) { const b = brightList[i]; BRIGHT_U.uBright.value[i].set(b[0], b[1], b[2], b[3] * exposure * (b[4] >= 0 ? planetFade[b[4]] : 1)); BRIGHT_U.uBrightReach.value[i] = 2 * Math.sin(reach(b[3] * exposure, least, POINT_HELD) * D2R / 2); }
+    for (let i = 0; i < nb; i += 1) { const b = brightList[i]; BRIGHT_U.uBright.value[i].set(b[0], b[1], b[2], b[3] * exposure * (b[4] >= 0 ? planetFade[b[4]] : 1)); BRIGHT_U.uBrightReach.value[i] = 2 * Math.sin((reach(b[3] * exposure, least, POINT_HELD) / SHARED.uAirMag.value) * D2R / 2); }
     // the lights: the key is the brightest light that comes straight, through the air; the fill is half of the whole
     // sky's light on level ground (the other half comes by the wrapped sky), and from below, what the ground gives back
     const d0 = K.direct[0] * exposure, d1 = K.direct[1] * exposure, d2 = K.direct[2] * exposure, top = Math.max(d0, d1, d2, 1e-9);
