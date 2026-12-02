@@ -66,6 +66,8 @@ import { createLightArt } from './light.js';
 import { createIsland } from './island/island.js';
 import { loadIsland, createGround } from './island/ground.js';
 import { trunksNear } from './island/life.js';
+import { blockCells } from './island/rocks.js';
+const NO_BLOCKS = Object.freeze([]);
 import { SHAPE } from './island/lordhowe-shape.js';
 
 const PITCH = [-1.25, 1.2];             // how far down and up the eye may look
@@ -519,6 +521,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         const { head, hts } = await loadIsland(ISLAND_URL);
         K.island = { ground: createGround(head, hts) }; K.worlds.island.ground = K.island.ground;
         K.worlds.island.trunks = (x, z) => trunksNear(K.island.ground, x, z);
+        // the rocks in a body's way: the island's rock field is made with the island (island.js: ground.rocks); until
+        // then there are none
+        let blocks = null;
+        K.worlds.island.blocks = (x, z) => (K.island.ground.rocks ? (blocks ||= blockCells(K.island.ground.rocks, K.island.ground))(x, z) : NO_BLOCKS);
       }
       // the true sky's own files are read only where the address asks for it; if they cannot be, the island keeps the sky it had
       if (name === 'island' && TRUE_SKY && !SKY) { try { SKY = await import('./sky.js'); } catch (e) { console.error('[island] the true sky could not be fetched', e); } }

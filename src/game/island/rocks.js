@@ -278,10 +278,54 @@ export function placeOf(r, out = new Float32Array(16), o = 0) {
 export function blocksNear(F, ground, x, z) {
   const out = [];
   for (const r of rocksIn(F, ground, x - 9, z - 9, x + 9, z + 9)) {
-    if (r.size < ROCKS.solid || r.kind === 'ledge' || Math.hypot(r.x - x, r.z - z) > 6) continue;
-    out.push({ x: r.x, z: r.z, y: r.y - r.sink * r.tall, h: r.tall, r: 0.34 * r.size });
+    if (!isBlock(ground, r) || Math.hypot(r.x - x, r.z - z) > 6) continue;
+    out.push(blockOf(r));
   }
   return out;
+}
+// a rock a body meets: ROCKS.solid and over, not a ledge, and drawn (stones.js draws no great talus block where a palm's
+// trunk stands, so a body meets none there either)
+const isBlock = (ground, r) => r.size >= ROCKS.solid && r.kind !== 'ledge' && !(r.size >= 1.2 && r.kind === 'talus' && !clearOfPalms(ground, r));
+const blockOf = (r) => ({ x: r.x, z: r.z, y: r.y - r.sink * r.tall, h: r.tall, r: 0.34 * r.size });
+// THE BLOCKS A BODY MEETS, cached by 4 m cells: the rocks never move, so each cell's are found once and a body's step
+// reads its own cell's list (blocksNear itself is 0.4 ms at the densest shore, too much for every body every frame).
+// rocksIn gives the FAMILIES whose cells lie in a rectangle, a family's smaller ones round its great one: so a cell
+// asks 9 m round itself, as blocksNear asks round its point, and finds every block that blocksNear would for any point
+// in the cell. A few hundred cells are kept, the oldest let go.
+export function blockCells(F, ground, cell = 4, margin = 9, keep = 256) {
+  const cache = new Map();
+  return (x, z) => {
+    const i = Math.floor(x / cell), j = Math.floor(z / cell), key = i * 1000003 + j;
+    let list = cache.get(key);
+    if (!list) {
+      list = [];
+      for (const r of rocksIn(F, ground, i * cell - margin, j * cell - margin, (i + 1) * cell + margin, (j + 1) * cell + margin)) if (isBlock(ground, r)) list.push(blockOf(r));
+      if (cache.size >= keep) cache.delete(cache.keys().next().value);
+      cache.set(key, list);
+    }
+    return list;
+  };
+}
+// A BODY AGAINST THE BLOCKS (an upright cylinder: radius rad, height tall, feet at y, at wasY a step ago; a block an
+// upright cylinder from y to y + h, radius r): one whose top was under the feet, or no more than a step above them, is
+// stood on where the body's middle is over it; else the body is pushed out of it, the short way across the ground (as
+// solids.js does a building's walls). Answers where the body may be and the highest top under it.
+export function solveBlocks(blocks, x, z, y, wasY, rad, tall, stepUp) {
+  let floor = -Infinity;
+  for (let pass = 0; pass < 2; pass++) {
+    let moved = false;
+    for (const b of blocks) {
+      const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), min = rad + b.r;
+      if (d >= min) continue;
+      const top = b.y + b.h;
+      if (top <= Math.max(y, wasY) + stepUp + 1e-6) { if (pass === 0 && d < b.r) floor = Math.max(floor, top); continue; }
+      if (y + tall <= b.y) continue;                                       // under it (a body is never under a rock: said)
+      if (d > 1e-6) { x = b.x + (dx / d) * min; z = b.z + (dz / d) * min; } else x = b.x + min;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return { x, z, floor };
 }
 // no block where a palm's trunk stands (stones.js asks it of the near ones only: the palms within a block's own length)
 export function clearOfPalms(ground, r) {

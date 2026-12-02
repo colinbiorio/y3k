@@ -29,6 +29,7 @@ import * as TO from './tower.js';
 import * as HA from './hall.js';
 import { levelFor, platformFor, platformBoxes, onPlatform, grown, toLocal as padLocal, toWorld as padWorld, GROW } from './plinth.js';
 import { solveBoxes, inBox, rayBox } from './solids.js';
+import { solveBlocks } from './island/rocks.js';
 import { shipBoxes, toShip, fromShip, KIND as SHIP } from './ships.js';
 
 export const BODY = { rad: 0.3, tall: 1.7 };          // a body, to a wall: an upright cylinder
@@ -70,6 +71,7 @@ export function createWorld() {
     ships: [],                          // the ships put here (ships.js), flown or let be
     ground: null,                       // the island's ground (island/ground.js), or none: the void's still water
     trunks: null,                       // the palms' trunks near a point (island/life.js), or none
+    blocks: null,                       // the rocks in a body's way near a point (island/rocks.js blockCells), or none
     // Where a building of a kind would go (in front of the body, or `at` { x, z, yaw }: a blueprint's place), and whether
     // it may: 'up'; 'blocked' by another (another of its own kind comes down instead); 'steep' where the ground would come
     // up through it behind or fall away under it, with what may be done about it: the ground levelled (`level`), or a
@@ -150,6 +152,14 @@ export function createWorld() {
           if (w.built(t.x, t.z)) continue;                                                    // no palm grows where a building stands
           const dx = s.p[0] - t.x, dz = s.p[2] - t.z, d = Math.hypot(dx, dz), min = BODY.rad + TRUNK;
           if (d < min && s.p[1] < t.y + t.h && d > 1e-6) { s.p[0] = t.x + (dx / d) * min; s.p[2] = t.z + (dz / d) * min; }
+        }
+        // the rocks round it (rocks.js: a metre long and over, as drawn): stood on from above, else out of them the short way
+        if (w.blocks) {
+          const near = w.blocks(s.p[0], s.p[2]);
+          if (near.length) {
+            const r = solveBlocks(w.built ? near.filter((b) => !w.built(b.x, b.z)) : near, s.p[0], s.p[2], s.p[1], (s.was || s.p)[1], BODY.rad, BODY.tall, STEP_UP);
+            s.p[0] = r.x; s.p[2] = r.z; floor = Math.max(floor, r.floor);
+          }
         }
       } else { s.depth = 0; s.swim = false; }
       // a platform under a building (plinth.js): its slab and its steps, stood on and walked into
