@@ -263,7 +263,11 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-02** (latest) — **The eye's veil at the eye's own angles.** The glare round a bright light (the CIE's
+- **2026-12-02** (latest) — **Titan's and Triton's air.** Owed in `bodies.js` since the clockwork (not on NASA's
+  fact sheets): Titan's as the Huygens probe met its surface (1,467 hPa, 93.65 K; Fulchignoni et al. 2005), Triton's
+  as Voyager 2 measured it (14 microbar, 38 K), their gases from X. Zhang's review (arXiv 2410.04595), their scale
+  heights (21.0 and 14.5 km) reckoned from those temperatures and each moon's own gravity; a check holds them to it.
+- **2026-12-02** — **The eye's veil at the eye's own angles.** The glare round a bright light (the CIE's
   disability glare) is the eye's, so through a view narrowed from the eye's 55 degrees it is now reckoned at the
   angles the eye sees (`air.js magnification`: M = tan(27.5 deg) / tan(fov / 2), never under 1; `sky.js uAirMag`):
   the light's held disc, a point's held tenth of a degree and each veil's reach. Before, at ten times, a planet two

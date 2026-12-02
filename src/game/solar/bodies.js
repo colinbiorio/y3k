@@ -30,7 +30,11 @@
 //           bands in the logarithm of the albedo): null for the rest, owed. Brightness is the albedo's job, not the
 //           colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
-//           km, temperature in K, the main gases by volume. Titan's and Triton's are owed.
+//           km, temperature in K, the main gases by volume. Titan's and Triton's are not on them: Titan's as the
+//           Huygens probe met its surface (M. Fulchignoni et al., Nature 438, 785, 2005: 1,467 hPa, 93.65 K),
+//           Triton's as Voyager 2 measured it in 1989 (14 microbar, 38 K; found the same again in 2022), their gases
+//           from X. Zhang's review of the moons' atmospheres (arXiv 2410.04595, table 1), and their scale heights
+//           reckoned, R T / (mu g), from those temperatures and the body's own gravity.
 // rings     NASA's ring fact sheets: inner and outer radius in km from the planet's centre (the same number twice
 //           for a narrow ring, with its width in km), optical depth (a number or a range), albedo where given.
 //
@@ -311,6 +315,7 @@ export const BODIES = {
     pole: { ra: [39.4827, 0, 0], dec: [83.4279, 0, 0], w: [186.5855, 22.5769768, 0], terms: [] },
     albedo: 0.22,
     color: 0xffefc3,
+    atmosphere: { pressure: 146700, scaleHeight: 21, temperature: 93.65, gas: 'N2 95%, CH4 <5%' },
   },
   iapetus: {
     name: 'Iapetus',
@@ -447,6 +452,7 @@ export const BODIES = {
     pole: { ra: [299.36, 0, 0], dec: [41.17, 0, 0], w: [296.53, -61.2572637, 0], terms: [177.85, 52.316, 0, -32.35, 22.55, 22.25, 355.7, 104.632, 0, -6.28, 2.1, 6.73, 533.55, 156.948, 0, -2.08, 0.55, 2.05, 711.4, 209.264, 0, -0.74, 0.16, 0.74, 889.25, 261.58, 0, -0.28, 0.05, 0.28, 1067.1, 313.896, 0, -0.11, 0.02, 0.11, 1244.95, 366.212, 0, -0.07, 0.01, 0.05, 1422.8, 418.528, 0, -0.02, 0, 0.02, 1600.65, 470.844, 0, -0.01, 0, 0.01] },
     albedo: 0.72,
     color: null,
+    atmosphere: { pressure: 1.4, scaleHeight: 14.5, temperature: 38, gas: 'N2 99%, CH4 0.02%, CO 0.01%' },
   },
   pluto: {
     name: 'Pluto',
