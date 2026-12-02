@@ -116,13 +116,40 @@ export const RINGED = Object.freeze(['saturn']);
 const RM = RING_MAPS, RING_IN = RM.inner / RM.a, RING_OUT = RM.outer / RM.a;
 export const RING = Object.freeze({ inner: RM.inner, outer: RM.outer, texels: RM.texels, wpScale: RM.wpScale, a: RM.a, in: RING_IN, out: RING_OUT, tilt: RM.K.tilt, tiltRange: Object.freeze([...RM.K.tiltRange]) });
 let STRIP = null;
+// THE STRIP'S SMALLER LEVELS (what a pixel that spans many texels reads) are made here, not by the GPU: a plain mean of
+// w P and of exp(-tau) loses light where a bright opaque ring lies beside a clear one (their means make a dim, half-clear
+// ring). Each level keeps instead, over the texels it stands for, the mean of exp(-tau)^m and of w P (1 - exp(-tau)^m) at
+// the slant m = 1/mu + 1/mu0 the rings are seen and lit at (ringSlant; remade when it moves by a tenth): so a small
+// Saturn's rings give the light the large one's do (measured, SOLAR.md).
+export const ringSlant = (mu, mu0) => clamp(1 / Math.max(mu, 1e-3) + 1 / Math.max(mu0, 1e-3), 2, 400);
+export function ringLevels(m) {
+  const S = ringStrip();
+  if (S.m && Math.abs(S.m / m - 1) < 0.1) return S.levels;
+  const n = S.n, levels = [{ data: S.bytes, width: n, height: 1 }];
+  let A = Float64Array.from(S.T, (t) => t ** m), Bl = Float64Array.from(S.wp, (w, k) => w * (1 - A[Math.floor(k / 3)])), W = Float64Array.from(S.wp);
+  for (let k = n >> 1; k >= 1; k >>= 1) {
+    const a = new Float64Array(k), b = new Float64Array(3 * k), w = new Float64Array(3 * k), data = new Uint8Array(4 * k);
+    for (let i = 0; i < k; i += 1) {
+      a[i] = (A[2 * i] + A[2 * i + 1]) / 2;
+      for (let c = 0; c < 3; c += 1) {
+        b[3 * i + c] = (Bl[6 * i + c] + Bl[6 * i + 3 + c]) / 2; w[3 * i + c] = (W[6 * i + c] + W[6 * i + 3 + c]) / 2;
+        const e = 1 - a[i], v = e > 1e-4 ? b[3 * i + c] / e : w[3 * i + c];
+        data[4 * i + c] = Math.round(clamp(v / RM.wpScale, 0, 1) * 255);
+      }
+      data[4 * i + 3] = Math.round(clamp(a[i] ** (1 / m), 0, 1) * 255);
+    }
+    levels.push({ data, width: k, height: 1 }); A = a; Bl = b; W = w;
+  }
+  S.m = m; S.levels = levels;
+  return levels;
+}
 export function ringStrip() {
   if (STRIP) return STRIP;
   const s = atob(RM.strip), n = RM.texels, bytes = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i += 1) bytes[i] = s.charCodeAt(i);
   const wp = new Float64Array(3 * n), T = new Float64Array(n);
   for (let i = 0; i < n; i += 1) { for (let c = 0; c < 3; c += 1) wp[3 * i + c] = bytes[4 * i + c] / 255 * RM.wpScale; T[i] = bytes[4 * i + 3] / 255; }
-  STRIP = { bytes, wp, T, n };
+  STRIP = { bytes, wp, T, n, m: 0, levels: null };
   return STRIP;
 }
 export function ringSample(rKm, out = { wp: [0, 0, 0], T: 1 }) {
@@ -277,7 +304,7 @@ const PLACE = Object.freeze({ every: 0.5, far: 60, margin: 0.8 });
 export function createGlobes(ids = GLOBES, where = null) {
   const CE = Math.cos(OBLIQUITY), SE = Math.sin(OBLIQUITY), Q = [0, 0, 0, 1], S = [0, 0, 0], tb = [0, 0, 0], rb = [0, 0, 0], ub = [0, 0, 0], T3 = [0, 0, 0];
   const list = ids.map((id) => ({ id, at: -1, parent: -1, pixels: 0, share: 0, up: false, seen: [0, 1, 0], dir: [0, 1, 0], e1: [1, 0, 0], e2: [0, 1, 0], frame: new Float64Array(9), view: globeView(id, [1, 0, 0], [0, 1, 0], [0, 0, 1], 1e9), sun: [0, 0, 1],
-    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0, own: null, ringK: 0, sunR: 0, pad: 1 }));
+    sunLux: 0, alpha: 0, phi: 1, sunK: 0, litMean: 0, through: 0, lux: 0, distance: 0, subLon: 0, subLat: 0, own: null, ringK: 0, sunR: 0, pad: 1, slant: 8 }));
   const toBody = (m, w, out) => { for (let k = 0; k < 3; k += 1) out[k] = m[3 * k] * w[0] + m[3 * k + 1] * w[1] + m[3 * k + 2] * w[2]; return out; };
   // the bodies placed here: sky()'s records (the same objects each call), and what is kept of each (shaped as daylight's)
   const recs = {}, opts = { ids: [], height: 0 }, HZ = new Array(9), want = [];
@@ -346,7 +373,7 @@ export function createGlobes(ids = GLOBES, where = null) {
       g.phi = phi(g.id, g.alpha); g.sunK = g.sunLux * g.phi / Math.PI;
       // a ringed body: the rings' factor on the globe's own at this phase, the Sun's angular radius there (the globe's
       // shadow's penumbra on the rings), and how far past the limb its square must reach to hold the rings (limb units)
-      if (RINGED.includes(g.id)) { g.ringK = ringKappa(g.alpha); g.sunR = Math.asin(Math.min(1, BODIES.sun.radii[0] / r)); g.pad = ringPad(g.view.km / BODIES[g.id].radii[0]); }
+      if (RINGED.includes(g.id)) { g.ringK = ringKappa(g.alpha); g.sunR = Math.asin(Math.min(1, BODIES.sun.radii[0] / r)); g.pad = ringPad(g.view.km / BODIES[g.id].radii[0]); g.slant = ringSlant(Math.abs(tb[2]), Math.abs(g.sun[2])); }
       g.subLat = Math.asin(clamp(-tb[2], -1, 1)) * R2D; g.subLon = ((Math.atan2(-tb[1], -tb[0]) * R2D) + 360) % 360;
       // its globe's light: a planet's as its point has it (the clockwork's), but Saturn's globe alone, and a body placed
       // here by its albedo; what the air lets through along its line
@@ -494,7 +521,9 @@ vec4 ringedPixel(vec2 p, float nSub) {
     if (float(j) >= nSub) break;
     for (int i = 0; i < 4; i++) {
       if (float(i) >= nSub) break;
-      vec2 o = (vec2(float(i), float(j)) + 0.5) / nSub - 0.5;
+      // a rook's pattern: every look at a height and a width of its own, so a ring seen nearly edge on, a line under a
+      // pixel thick, is crossed by nSub^2 rows of looks and not nSub
+      vec2 o = vec2(float(i) + (float(j) + 0.5) / nSub, float(j) + (float(i) + 0.5) / nSub) / nSub - 0.5;
       acc += ringedLook(p + o.x * dx + o.y * dy, fb / nSub, lodR, lodS, fr / nSub);
     }
   }

@@ -41,7 +41,7 @@ import { AIR, LUT, AIR_GLSL, SUN, GLARE, EYE, CURVES, luminance, transmittance, 
 import { createDaylight, GROUND, MATTERS } from './solar/daylight.js';
 import { NIGHT_GLSL, NIGHT_EYE_GLSL, SCAT_N, glowScatter, zodiacalGrid, ZL_GRID, starField, yearsOf, aberration, starPlace, magLux } from './solar/night.js';
 import { MOON_GLSL, MOON_MAPS, MARCH, LOOK as MOON_LOOK, EARTH_COLOUR, createMoonFace, marchGrowth, adaptedLight, linearShare, faceScale } from './solar/moon.js';
-import { GLOBE_GLSL, RING_GLSL, GLOBE_MAPS, GLOBES, GROW, MAP_IN, MINNAERT, RINGED, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux, ringStrip, ringKappa } from './solar/globes.js';
+import { GLOBE_GLSL, RING_GLSL, GLOBE_MAPS, GLOBES, GROW, MAP_IN, MINNAERT, RINGED, createGlobes, globeView, overPlace, sunAtPhase, adaptedLight as globeAdapted, linearShare as globeLinear, faceScale as globeScale, phi as globePhi, sunAt, lawLux, ringStrip, ringKappa, ringLevels, ringSlant } from './solar/globes.js';
 import { horizonMatrix, position, magnitudeOf, AU, BODIES } from './solar/ephemeris.js';
 import { STARS, STAR_FIELDS } from './solar/stars.js';
 import { when } from './solar/clock.js';
@@ -619,13 +619,20 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     uRing: { value: black }, uRingK: { value: 0 }, uRingSunR: { value: 0.0005 } });
   // the rings' strip (ringmaps.js) as a texture: 2048 texels by radius, with its smaller levels; made when a ringed body is
   // first drawn (its numbers came with the sky's modules; nothing is fetched for it)
+  // Its smaller levels are globes.js's (each keeps the rings' light at the slant they are seen and lit at), remade when
+  // that slant moves by a tenth (from the Earth, over weeks)
   let ringTex = null;
-  const ringTexture = () => {
-    if (ringTex) return ringTex;
-    const S = ringStrip(), t = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
-    t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; ringTex = t;
-    return t;
+  const ringTexture = (m) => {
+    const levels = ringLevels(m);
+    if (ringTex && ringTex.mipmaps === levels) return ringTex;
+    const S = ringStrip();
+    if (!ringTex) {
+      ringTex = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+      ringTex.colorSpace = THREE.NoColorSpace; ringTex.generateMipmaps = false; ringTex.minFilter = THREE.LinearMipmapLinearFilter; ringTex.magFilter = THREE.LinearFilter;
+      ringTex.wrapS = ringTex.wrapT = THREE.ClampToEdgeWrapping;
+    }
+    ringTex.mipmaps = levels; ringTex.needsUpdate = true;
+    return ringTex;
   };
   const lookInto = (u, id, V, sun) => {
     const M = GLOBE_MAPS[id];
@@ -752,7 +759,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
       if (u.uRingOn.value > 0) {
         // the rings: their factor on the globe's own at this phase, the Sun's size there, the strip; a small body's pixels
         // take more looks (four a side under 48 pixels across, two under 400), so its rings' light is summed whole
-        u.uRing.value = ringTexture(); u.uRingK.value = g.ringK; u.uRingSunR.value = g.sunR;
+        u.uRing.value = ringTexture(g.slant); u.uRingK.value = g.ringK; u.uRingSunR.value = g.sunR;
         u.uRingSub.value = g.pixels < 48 ? 4 : g.pixels < 400 ? 2 : 1;
       }
       u.uGCut.value.set(L.moon.alt > -2 ? 2 * Math.sin(L.moon.radius * D2R / 2) : -1, g.distance > L.sunDistance ? 2 * Math.sin(L.radius * D2R / 2) : -1);
@@ -997,7 +1004,7 @@ void main() {
     const u = globeProbe.u, half = 1 / fill, pixel = 2 * half * V.tan / h, E = sunAt(r), sunK = E * globePhi(id, a) / Math.PI;
     lookInto(u, id, V, sun); u.uGMap.value = G.tex || black; u.uGMapIn.value = map && G.tex ? 1 : 0;
     u.uGTexel.value = GLOBE_MAPS[id].file ? 2 * Math.PI * BODIES[id].radii[0] / GLOBE_MAPS[id].w / (pixel * V.km) : 1; u.uHalf.value.set(half * w / h, half);
-    if (ringed) { u.uRing.value = ringTexture(); u.uRingK.value = ringKappa(a); u.uRingSunR.value = Math.asin(Math.min(1, BODIES.sun.radii[0] / r)); u.uSub.value = looks; }
+    if (ringed) { const eye = [0, 1, 2].map((k) => -V.mid[k] / V.squash[k]); u.uRing.value = ringTexture(ringSlant(Math.abs(eye[2]) / Math.hypot(...eye), Math.abs(sun[2]))); u.uRingK.value = ringKappa(a); u.uRingSunR.value = Math.asin(Math.min(1, BODIES.sun.radii[0] / r)); u.uSub.value = looks; }
     run(ringed ? globeProbe.mr : globeProbe.m, globeProbe.rt); renderer.readRenderTargetPixels(globeProbe.rt, 0, 0, w, h, globeProbe.px);
     const p = globeProbe.px; let sum = 0, top = 0, cover = 0, across = 0, down = 0;
     for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
