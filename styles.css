@@ -698,7 +698,7 @@ body:not(.surfacing):not(.entered) .login-card > *:not(.login-logo-wrap) { anima
   display: grid; place-items: center;
   visibility: hidden; pointer-events: none; opacity: 0;
   transition: opacity 0.5s ease, visibility 0s linear 0.5s;
-  --intro-h: 340px; --intro-dx: 0px; --intro-dy: 0px;
+  --intro-h: clamp(170px, 40vmin, 440px); --intro-dx: 0px; --intro-dy: 0px;
 }
 #intro[hidden] { display: none; }
 #intro > * { grid-area: 1 / 1; }
@@ -717,8 +717,10 @@ body.intro-lit .intro-mark { opacity: 1; }
 body.intro-plain .intro-mark { transition: opacity 0.6s ease; }
 /* THE RING: the halo carries the hand-over's move, its <i> the bloom, the <i>'s two layers the light. The bloom is an
    animation, not a transition, so it plays from the first paint too; the same animation carries on unbroken when the
-   door says who this is and the intro takes over (body.intro). About half the window's short side across. */
-.intro-halo { position: relative; width: calc(var(--intro-h) * 1.75); aspect-ratio: 1; }
+   door says who this is and the intro takes over (body.intro). The ring's bright line is 47% of the window's short
+   side across (never closer to the letters than at 1.23x the mark): it sits at 70.2% of the halo's radius (the mask
+   below), hence the division. Set here, not by the script, so the first paint's ring is already its size. */
+.intro-halo { position: relative; width: calc(max(47vmin, var(--intro-h) * 1.23) / 0.702); aspect-ratio: 1; }
 .intro-halo > i { position: absolute; inset: 0; opacity: 0; }
 .intro-halo > i::before, .intro-halo > i::after { content: ''; position: absolute; inset: 0; border-radius: 50%; }
 :root[data-been] #intro .intro-halo > i, body.intro .intro-halo > i { animation: intro-bloom 1.8s cubic-bezier(0.2, 0.6, 0.2, 1) 0.12s both; }
@@ -741,14 +743,14 @@ body.intro-in .intro-halo > i { animation-delay: 0.4s; }
 /* THE HAND-OVER: the mark into the orb's heart (--intro-dx/dy: where body.orbPx says the orb is), the ring opening
    out from there, and the black thinning away under both */
 body.intro-out #intro { pointer-events: none; }
-body.intro-out .intro-black { opacity: 0; transition: opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1) 0.1s; }
+body.intro-out .intro-black { opacity: 0; transition: opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1) 0.14s; }
 body.intro-out .intro-mark {
   opacity: 0; transform: translate(var(--intro-dx), var(--intro-dy)) scale(0.14);
   transition: transform 0.75s cubic-bezier(0.55, 0, 0.25, 1), opacity 0.75s cubic-bezier(0.8, 0, 0.9, 0.5);
 }
 body.intro-out .intro-halo {
   opacity: 0; transform: translate(var(--intro-dx), var(--intro-dy)) scale(1.65);
-  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.5s cubic-bezier(0.3, 0, 0.6, 1);
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.48s cubic-bezier(0.2, 0.4, 0.4, 1);
 }
 /* less motion: the same gate, no movement; the ring is simply there, the mark and the black fade where they stand */
 :root[data-motion="less"] #intro .intro-halo > i { animation: none; opacity: 0.72; }

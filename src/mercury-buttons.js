@@ -292,6 +292,7 @@ uniform float uReduced;      // 1 = beauty frame
 uniform vec2  uMouse;        // cursor in shape space (far offscreen when away)
 uniform float uHover;        // eased hover 0..1 (drives the blob morph)
 uniform float uSweep;        // hover-enter shine sweep progress 0..1 (1 = idle)
+uniform float uSweepK;       // 0: the hover glint, fading as it goes. > 0: a slow shine's strength, rising and setting
 uniform float uRangeX;       // shape-space half-width (EXTENT for square tiles)
 uniform vec4  uBulge;        // rail edge only: ellipse rx, ry, how far it sits
                              //   back behind the rect's right edge, and the
@@ -835,10 +836,11 @@ void main(){
   // stroke ~0.1 across it is still climbing at the stroke's middle, so the two sides meet in a crease along the
   // medial axis, a pixel's dotted line on a glyph and a ridge down every letter at this size. A quarter circle of
   // about the stroke's half-width is steep at the edge and level on top: a tube, then a polished face, no crease.
+  // Its slope is held under ~1/(0.3 uRound) at the very edge, where a vertical wall would mirror only the horizon.
   if (uRound > 0.0) {
     float t = clamp(-d/uRound, 0.0, 1.0);
     h = sqrt(max(t*(2.0 - t), 0.0));
-    hp = (d > -uRound) ? -(1.0 - t)/(uRound*max(h, 0.06)) : 0.0;
+    hp = (d > -uRound) ? -(1.0 - t)/(uRound*max(h, 0.3)) : 0.0;
   }
   // CURVATURE IS THE GLASS'S ONLY SOURCE OF FORM, so it is coupled to the axis.
   //
@@ -1001,6 +1003,11 @@ void main(){
   vec3 L2 = normalize(vec3(0.55, -0.30, 0.78));
   float hN    = sqrt(clamp((-d + uPx) / dome, 0.0, 1.0));
   float hpN   = -1.0 / (2.0 * dome * max(hN, 0.06));
+  if (uRound > 0.0) {   // a round profile's own slope one pixel in (A ROUND PROFILE, above): the dome's here left its
+    float tN = clamp((-d + uPx) / uRound, 0.0, 1.0);   // speculars unlimited, a dotted bright line inside every edge
+    hN = sqrt(max(tN * (2.0 - tN), 0.0));
+    hpN = -(1.0 - tN) / (uRound * max(hN, 0.3));
+  }
 
   float swing = abs(length(gd * hpN * 0.026 * bevL) - length(gh));
   float sharp = 1.0 / (1.0 + ${SPEC_BL.toFixed(1)} * swing);
@@ -1028,7 +1035,8 @@ void main(){
   silver += shA * uBand * exp(-b1*b1) * h;
   if (uSweep < 0.999) {
     float b2 = (sAx - mix(-1.7, 1.7, uSweep)) * 3.0;
-    silver += 0.55 * exp(-b2*b2) * (1.0 - uSweep) * h;
+    float sweepEnv = uSweepK > 0.0 ? uSweepK * sin(3.14159 * uSweep) : (1.0 - uSweep);
+    silver += 0.55 * exp(-b2*b2) * sweepEnv * h;
   }
 
   // sparse micro-speckle (impurities) drifting slowly with the flow
@@ -1826,7 +1834,7 @@ function setupGL(gl, tile) {
   const U = {};
   for (const name of ['uShape', 'uSDF', 'uTime', 'uSeed', 'uFlow', 'uVisc', 'uOctaves',
     'uTrail', 'uDrops', 'uClump', 'uCore', 'uWobble', 'uFocus', 'uReduced',
-    'uMouse', 'uHover', 'uSweep', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee',
+    'uMouse', 'uHover', 'uSweep', 'uSweepK', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee',
 
     'uTrailN', 'uDropN', 'uHollow', 'uBand', 'uRim', 'uRadius', 'uStill', 'uFloor', 'uSpin', 'uSlab', 'uSlabH', 'uBevel', 'uRound',
 
@@ -2072,6 +2080,7 @@ function startLoop() {
     // (a slow shine, handle.shine({ ms }), travels at an even pace: the hover glint eases out)
     const sw = b.sweepStart ? Math.min(1, (now - b.sweepStart) / (b.sweepMs || SWEEP_MS)) : 1;
     gl.uniform1f(r.U.uSweep, b.sweepMs ? sw : 1 - Math.pow(1 - sw, 3));
+    gl.uniform1f(r.U.uSweepK, b.sweepMs ? b.sweepK : 0);
     // An idle body has no trail and no droplets, and the shader breaks out of
     // both loops on the COUNT before it reads a single element — so the 168
     // floats go up only when there is something in them.
@@ -3307,9 +3316,11 @@ export function mount(el, config = {}) {
     // landed and can be drawn, false if the bake failed; at once for a shape that is drawn, not baked.
     baked() { return b.baked || Promise.resolve(true); },
     // THE SHINE, ONCE: the hover-enter glint (uSweep) crossing the metal, asked for without a pointer; with `ms`, one
-    // slow highlight travelling across at an even pace (the intro's, while its mark holds).
-    shine({ ms = 0 } = {}) {
+    // slow highlight travelling across at an even pace, rising and setting, `k` times as bright as the glint at its
+    // height (the intro's, while its mark holds).
+    shine({ ms = 0, k = 1.4 } = {}) {
       b.sweepMs = ms > 0 ? ms : 0;
+      b.sweepK = Math.max(0, Number(k) || 0);
       b.sweepStart = performance.now();
       b.drawn = false;                  // a still mark must repaint for it
       return this;

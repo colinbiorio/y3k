@@ -36,12 +36,15 @@ export const MARK_ASPECT = 279 / 531;
 export const TIMES = Object.freeze({ in: 320, room: 1500, quiet: 900, bake: 1800, form: 800, shine: 700, sweep: 1250,
   min: 1950, minLess: 450, ceiling: 6500, out: 950, outLess: 450 });
 
-// The mark's height (its picture's, letters and margin): 40% of the window's short side, so the ring around it
-// (styles.css, 1.23x the mark) is about half of it; never smaller than a phone can hold or larger than a desk needs.
-// The letters are 83% of it.
-export const markSize = (w, h) => {
+// THE SIZES, from the window's short side. The mark's height (its picture's, letters and margin; the letters are 83%
+// of it): 40% of it, never smaller than a phone can hold or larger than a desk needs. On a screen of 1x pixels, 29%:
+// the liquid's atlas is about the screen's height and holds the mark's canvas (1.7x the mark, square) at 2x only up
+// to there, and at 1x its finest highlights alias into dotted lines (Retina screens draw it at their own pixels, any
+// size). The ring is the stylesheet's own (47vmin across, never closer to the letters than at 1.23x the mark), so it
+// is the same size in the first paint, before this has run.
+export const markSize = (w, h, dense = true) => {
   const short = Math.min(Number(w) || 1280, Number(h) || 800);
-  return Math.round(Math.max(170, Math.min(440, short * 0.4)));
+  return Math.round(dense ? Math.max(170, Math.min(440, short * 0.4)) : Math.max(150, Math.min(440, short * 0.29)));
 };
 
 export function createIntro({ el, pour = null, poured = () => Promise.resolve(true), orb = () => null,
@@ -57,7 +60,10 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
   // the door asks who this is; otherwise play() mounts it. It draws only while the intro is on (visibleWhen).
   function prepare() {
     if (handle || !host || !img || !pour) return handle;
-    const size = markSize(win.innerWidth, win.innerHeight);
+    // on a screen of 1x pixels the liquid's atlas (about the screen's height) holds this mark at 2x only up to ~300 px,
+    // and at 1x its finest highlights alias into dotted lines; Retina screens draw it at their own pixels, any size
+    const dense = (win.devicePixelRatio || 1) >= 2;
+    const size = markSize(win.innerWidth, win.innerHeight, dense);
     el.style.setProperty('--intro-h', size + 'px');
     handle = pour(host, {
       imageEl: img, aspect: MARK_ASPECT, size, thicken: 1.5,
@@ -69,7 +75,7 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
       // smoothed: mercury-buttons.js encodeSDF), where the glyphs' 8-bit 512 faceted and banded every stroke; on a
       // Retina screen it draws at the screen's own pixels (ss 2 there would make a canvas twice the bake again); one
       // size for every window, so a device bakes it once
-      ss: (win.devicePixelRatio || 1) >= 2 ? 1 : 2, bakeH: 1024,
+      ss: dense ? 1 : 2, bakeH: 1024,
       interactive: false, seed: 30.3,
       // drawn only from the moment it forms (intro-lit): a frame drawn earlier, unseen, would show for a frame
       visibleWhen: () => cls().contains('intro-lit'),
