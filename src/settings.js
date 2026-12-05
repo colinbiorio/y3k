@@ -18,6 +18,7 @@ import { modelsFor, modelName } from './models.js';
 import { detectPlatform, pickBuild } from './code/platform.js';
 import { savedPairing } from './code/transport.js';
 import { LOGIN } from './code/sign-in.js';
+import { checkPresenceName, DEFAULT_PRESENCE_NAME, NAME_MAX } from './presence-name.mjs';
 import { kommandWords } from './tags.mjs';
 import { enabled as computerEnabled, setEnabled as setComputerEnabled } from './computer.js';
 import { glassSelectAll } from './glass-select.js';
@@ -107,7 +108,7 @@ const SLIDER_NAMES = { stability: 'Stability', speed: 'Speed' };
 // wake: the one-click OpenRouter key (src/openrouter.js createWake, made once
 // in main.js and pressed from here and from the room's wake card)
 export function createSettings(body, { music, cameraIsOn = null, setFace = null, setHands = null, setCamView = null, wake = null,
-  isSignedIn = () => true } = {}) {
+  isSignedIn = () => true, presence = () => null, onPresence = null } = {}) {
   // A GUEST'S SETTINGS DO NOT ASK FOR AN ACCOUNT'S THINGS. The shelf, the usage and the other
   // devices are an account's: asked as a guest they answered 401, a console error each, the
   // devices again every 2.5 s while the pane stayed open (a guest scout, 5 Nov 2026).
@@ -635,6 +636,14 @@ function kommandPane() {
         // and the one thing to do next; a key provider shows its key. Each key
         // is kept per provider (brain.js keyFor), so switching never loses one.
         pane('brain',
+          // ----- THE NAME (5 Dec 2026; Colin: "put an option under 'brain' in settings and carry the edited name
+          // wherever 'Orion' would have been"): what the person's AI is called, kept on their presence and checked here
+          // by the same rule the server keeps (src/presence-name.mjs). Signed in only: a guest's is Orion.
+          '<div id="name-sec" hidden>' +
+            '<h4>Name</h4>' +
+            '<label class="field"><input id="presence-name" type="text" autocomplete="off" spellcheck="false" aria-label="Your AI\u2019s name" /></label>' +
+            '<div id="presence-name-note" class="muted"></div>' +
+          '</div>' +
           '<div class="row"><span>Provider</span><select id="brain-provider"></select></div>' +
           '<div id="brain-what" class="muted"></div>' +
           '<div class="row" id="brain-model-row" hidden><span>Model</span><select id="brain-model"></select></div>' +
@@ -1691,6 +1700,34 @@ function kommandPane() {
     $('set-stability').addEventListener('input', saveSliders);
     $('set-speed').addEventListener('input', saveSliders);
 
+    // --- Brain: the NAME first (the row above the provider): checked as the server checks it, kept on the presence,
+    // carried everywhere the page and the prompts say it (main.js reloads the presence after a save) ---
+    const aiName = $('presence-name');
+    aiName.placeholder = DEFAULT_PRESENCE_NAME;
+    aiName.maxLength = NAME_MAX * 2;   // emoji count twice in a field's length; the rule counts characters
+    let aiNameSaving = false;
+    const saveAiName = async () => {
+      const p = presence();
+      if (!p || aiNameSaving) return;
+      const c = checkPresenceName(aiName.value);
+      if (c.error) { sayName(c.error, true); return; }
+      if (c.name === p.name) { sayName(); return; }
+      aiNameSaving = true;
+      try {
+        const r = await fetch('/api/presences/' + encodeURIComponent(p.handle), { method: 'POST', credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: aiName.value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { sayName(j.error || 'That name could not be kept. Try again.', true); return; }
+        aiName.value = j.presence?.name || c.name;
+        sayName(`Kept. Your AI is ${aiName.value} now, everywhere.`);
+        await onPresence?.();
+      } catch { sayName('No connection. Try again.', true); }
+      finally { aiNameSaving = false; }
+    };
+    aiName.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveAiName(); } });
+    aiName.addEventListener('change', saveAiName);
+    refreshName();
+
     // --- Brain: the chosen provider; for a key, detect whose it is and list its live models ---
     const keyEl = $('brain-key');
     const bStatus = $('brain-status');
@@ -2257,6 +2294,21 @@ function kommandPane() {
     } else { syncFromState(); }
     if (typeof pane === 'string' && bodyEl.querySelector('.set-tab[data-pane="' + pane + '"]')) showPaneNow?.(pane);
     refreshUsage();
+    refreshName();
+  }
+  // the name row: shown to a signed-in person, filled with their AI's name (never while they are typing in it)
+  function sayName(text, wrong = false) {
+    const el = $('presence-name-note');
+    if (!el) return;
+    el.textContent = text || `What your AI is called, everywhere: here, in kode, in your room. Left empty, it is ${DEFAULT_PRESENCE_NAME}.`;
+    el.classList.toggle('err', !!wrong);
+  }
+  function refreshName() {
+    const sec = $('name-sec'), el = $('presence-name');
+    if (!sec || !el) return;
+    const p = isSignedIn() ? presence() : null;
+    sec.hidden = !p;
+    if (p && document.activeElement !== el) { el.value = p.name || ''; sayName(); }
   }
   // Which pane a person is looking at: '' while the sheet is closed.
   const showing = () => (modal.hidden ? '' : shownPane);

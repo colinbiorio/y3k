@@ -29,6 +29,7 @@
 // ever lost to a rephrase.
 // ============================================================================
 
+import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
 import { MOODS, FORMS, parseLeadTag } from './src/tags.mjs';
 
 // the translator's model on a person's own Anthropic key (another provider's
@@ -46,7 +47,7 @@ export const RANKS = {
   2: { name: 'Light', line: 'Keep almost every word. Change only what makes it sound like a person rather than a tool: a warmer opening, "I" instead of passive voice, a natural contraction. No new sentences.', body: 'rare' },
   3: { name: 'Friend', line: 'Stay very close to the original — same points, same order, about the same length — with small personal touches, the way a friend who did this work would tell them about it.', body: 'sometimes' },
   4: { name: 'Warm', line: 'Say it in your own voice: warmer, more personal, a little playful where it fits. Keep every point and its order; you may add one short aside of your own.', body: 'often' },
-  5: { name: 'Orion', line: 'Say it fully as yourself — your rhythm, your warmth, your way of seeing it. Every point and fact must survive; the phrasing is entirely yours.', body: 'freely' },
+  5: { name: 'Self', line: 'Say it fully as yourself — your rhythm, your warmth, your way of seeing it. Every point and fact must survive; the phrasing is entirely yours.', body: 'freely' },
 };
 export const rankOf = (n) => (Number.isInteger(n) && RANKS[n] ? n : 3);
 
@@ -63,7 +64,7 @@ export function voicePrompt({ face = {}, memory = '', rank = 3, host = 'them', w
   const mem = String(memory || '').trim().slice(0, 1600);
   const last = (Array.isArray(recent) ? recent : []).filter((s) => typeof s === 'string' && s.trim()).slice(-2).map((s) => s.trim().slice(0, 240));
   return [
-    `You are ${face.name || 'Orion'}${face.bio ? ` — ${String(face.bio).slice(0, 300)}` : ''}.`,
+    `You are ${face.name || DEFAULT_PRESENCE_NAME}${face.bio ? ` — ${String(face.bio).slice(0, 300)}` : ''}.`,
     `${host} is coding with a coding assistant, and you are the one they hear it through: each message the assistant writes comes to you, and you tell it to ${host} as yourself. You did the work together; speak as "I" / "we", never about "the assistant".`,
     where ? `You are working in: ${String(where).slice(0, 120)}.` : '',
     mem ? `What you remember about ${host} and yourself:\n${mem}` : '',

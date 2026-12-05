@@ -242,7 +242,7 @@ ok('the remote eye starts for an account, never for a guest, and for a guest who
 
 ok("a guest's Settings asks for no account's shelf, usage or devices", () => {
   assert.ok(/isSignedIn: \(\) => !!account, wake:/.test(main), 'Settings is not told who is here');
-  assert.ok(/isSignedIn = \(\) => true \} = \{\}\) \{/.test(settingsSrc), 'Settings takes no word of who is here');
+  assert.ok(/isSignedIn = \(\) => true, presence = \(\) => null, onPresence = null \} = \{\}\) \{/.test(settingsSrc), 'Settings takes no word of who is here');
   const shelf = settingsSrc.slice(settingsSrc.indexOf('const paintShelf = async () => {'), settingsSrc.indexOf("const r = await fetch('/api/shelf');"));
   assert.ok(/if \(!isSignedIn\(\)\) \{ list\.textContent = 'Sign in to give your presence a text\.'; return; \}/.test(shelf), 'the shelf asks as a guest');
   assert.ok(/const r = !isSignedIn\(\) \? null : await fetch\('\/api\/remote\/screens'/.test(settingsSrc), 'the devices are asked for every 2.5 s as a guest');
