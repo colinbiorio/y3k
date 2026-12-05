@@ -13,6 +13,7 @@ import { MODES, MODE_INFO } from './protocol.js';
 import { waitForVersion, setLiveModel } from '../own-brain.js';
 import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
+import { guessHeight } from './render/sizes.js';
 import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
@@ -42,6 +43,7 @@ const MAX_DOM_ITEMS = 400;
 // canvas reallocating). 'show earlier' adds PAGE more at a time, the same way.
 const SYNC_ITEMS = 30;
 const SLICE_MS = 8;
+const SLICE_MS_NEAR = 24;   // the same, while the reader is near the top of what is drawn (prepend)
 const PAGE = 100;
 const ENTER_LAST = 4;      // on a rebuild only the newest few rise in
 
@@ -99,6 +101,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const fresh = new Set();        // uids drawn during this flush — already current
   let shown = null;               // the session object the transcript shows
   let shownAs = null;             // ...and the viewingSid it was drawn under
+  let shownSid = null;            // ...and the conversation's id, which outlives a redraw (rebuildTranscript keeps the place)
   let lastUid = 0;              // its newest top-level item on screen
   let shownFrom = 0;              // index in shown.items of its oldest on screen
   let rebuildGen = 0;             // bumped by every rebuild: stale slices stop
@@ -932,8 +935,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // the site's own chat bar while a session is on screen (renderDock,
     // body.kode-chat); the toolbar wears the house's thin liquid ring, asked
     // for by name (mercury-mount.js liquid — nothing inside the room is ringed
-    // on its own); and a wheel over the orb, where the room takes no pointer,
-    // still scrolls the conversation (onWheel).
+    // on its own); the conversation's scroller takes the pointer over the whole
+    // room, so every wheel scrolls it natively, and a press in a gap between the
+    // bubbles is handed to the orb (orbThrough; 4 Dec 2026). A wheel over the
+    // orb outside the room still scrolls the conversation (onWheel).
     chatHost = document.querySelector('#chat .chat-menu');
     // THE TOP BOX'S BORDER IS THE FRAME'S (Colin, 29 Nov 2026: "the silver border for the top kode box merged with the
     // larger rectangular border of the navigation bars, instead of sitting inside it ... one horizontal line that forms a
@@ -949,6 +954,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (on a narrow screen the orb's band is hidden while it resizes by
     // social.showView, in the same task that moves it — body.code-shifting)
     follow();
+    ui.scroll.addEventListener('pointerdown', orbThrough);
     document.addEventListener('keydown', onKey, true);
     window.addEventListener('y3k:chat', onChat);
     window.addEventListener('y3k:code-mic', onMicAsk);     // a hand held on the composer (reach.js → main.js)
@@ -1012,8 +1018,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     workClock();                     // no room, no clock
     els.clear();
     ro?.disconnect(); ro = null;
+    capSeen?.disconnect();         // the folds watched in a room that is gone
     rebuildGen++; prepending = false;
-    shown = null; bar = null; dockUi = null;
+    shown = null; shownSid = null; bar = null; dockUi = null;
   }
 
   // Leaving fades the room out (0.2s, the same as the orb's column fades back
@@ -2193,9 +2200,50 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     let el;
     try { el = renderItem(it, ctx); } catch (err) { report(err); el = h('div.it.sys.st-error', 'A line here could not be drawn.'); }
     el.dataset.uid = String(it.uid);
+    sizeHint(el, it);
+    watchCaps(el);
     els.set(it.uid, el);
     fresh.add(it.uid);
     return el;
+  }
+
+  // EACH ITEM'S SIZE BEFORE IT IS SEEN (4 Dec 2026). An item far off screen is not laid out (styles.css,
+  // content-visibility: auto) and stands at a size given here until it comes near; the browser then remembers its
+  // real one. The size given was 160px for everything, and most items are far smaller: an orb bead is about 30px, a
+  // turn's summary a line. Climbing through history, each one shrank as it arrived and the scroll's anchoring took the
+  // difference back, so in a stretch of small items a wheel moved the reader a fifth of its distance: "almost
+  // impossible to scroll". Now: the height it had when last seen (noteHeights, before a redraw), or a guess from what
+  // it is and how long it is (guessHeight, from the heights measured by kind in a long fake conversation).
+  const seenH = new Map();          // uid -> px, what a drawn item measured; bounded
+
+  // NO SCROLLER INSIDE THE CONVERSATION (styles.css, the block of that name). A capped part of an item that holds
+  // more than its cap fades at its foot and offers the rest. Seen once it is laid out (a ResizeObserver: an item far
+  // off screen is not laid out until it comes near), never by reading the layout in a frame.
+  const CAPPED = '.df-body, .tl-out, .pl-body, .todos, .cv-shellout';
+  const capSeen = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => { for (const e of entries) foldIfLong(e.target); }) : null;
+  function watchCaps(el) { if (capSeen && el?.querySelectorAll) for (const c of el.querySelectorAll(CAPPED)) if (!c.dataset.fold) capSeen.observe(c); }
+  function foldIfLong(c) {
+    if (c.dataset.fold || !c.isConnected) return;
+    if (!(c.clientHeight > 0) || c.scrollHeight <= c.clientHeight + 4) return;
+    capSeen.unobserve(c);
+    c.dataset.fold = 'clipped';
+    const more = h('button.cv-showall', { type: 'button' }, 'show all');
+    more.addEventListener('click', () => { c.dataset.fold = 'open'; more.remove(); });
+    c.after(more);
+  }
+  function sizeHint(el, it) {
+    const px = seenH.get(it.uid) || guessHeight(it);
+    el.style.containIntrinsicSize = `auto ${px}px`;
+  }
+  function noteHeights() {
+    if (!ui) return;
+    for (const el of ui.list.children) {
+      const uid = Number(el.dataset?.uid);
+      if (!uid) continue;
+      const px = el.offsetHeight, hint = parseFloat(el.style.containIntrinsicSize?.split(' ').pop()) || 0;
+      if (px > 0 && Math.round(px) !== Math.round(hint)) seenH.set(uid, Math.round(px));   // rendered: its own size
+    }
+    if (seenH.size > 4000) { let n = seenH.size - 3000; for (const k of seenH.keys()) { seenH.delete(k); if (--n <= 0) break; } }
   }
 
   // The rise-in plays once, when an item first appears. It used to be on every
@@ -2219,6 +2267,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (el) {
       const next = updateItem(it, el, ctx);
       if (next !== el) { next.dataset.uid = String(it.uid); els.set(it.uid, next); el.replaceWith(next); }
+      watchCaps(next);
       return;
     }
     if (it.parentUid != null) {
@@ -2287,9 +2336,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       const t0 = performance.now();
       const anchor = ui.list.querySelector(':scope > .it');
       const keep = !atBottom && anchor ? anchor.getBoundingClientRect().top : null;
+      // a reader near the top is waiting for these: bigger slices then (4 Dec 2026: the climb ran into the top of
+      // what was drawn, about ten exchanges up, and waited there for eight milliseconds of history a frame)
+      const budget = !atBottom && ui.scroll.scrollTop < 2 * ui.scroll.clientHeight ? SLICE_MS_NEAR : SLICE_MS;
       const made = [];
       let i = shownFrom;
-      while (i > from && (!made.length || performance.now() - t0 < SLICE_MS)) made.push(draw(s.items[--i]));
+      while (i > from && (!made.length || performance.now() - t0 < budget)) made.push(draw(s.items[--i]));
       const frag = document.createDocumentFragment();
       for (let k = made.length - 1; k >= 0; k--) frag.appendChild(made[k]);
       ui.list.insertBefore(frag, anchor);
@@ -2319,13 +2371,23 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (a past session continued under the same sid is drawn again: it was
     // drawn read-only, without the buttons a live one has)
     if (s && s === shown && viewingSid === shownAs) { s.unread = false; renderDock(); return; }
+    // THE READER KEEPS THEIR PLACE (4 Dec 2026). A redraw of the conversation already on screen (mend after an event
+    // that threw, the earlier part of a continued conversation arriving from its file, a reconnect) cleared it, drew
+    // the newest 30 and pinned the view to the bottom: a reader up the page was thrown back down to the newest line,
+    // and the climb began again. Now the first item in view and where it stood are kept, the conversation is drawn
+    // down from just above it at once, and the view is put back where it was.
+    const same = !!s && shownSid === s.sid && shownAs === viewingSid;
+    const place = same && !atBottom ? readPlace() : null;
+    if (same) noteHeights();
     rebuildGen++;
     prepending = false;
+    capSeen?.disconnect();
     clear(ui.list);
     els.clear();
     ui.older = null;
     shown = s || null;
     shownAs = viewingSid;
+    shownSid = s ? s.sid : null;
     ui.scroll.hidden = !s;
     ui.homeEl.hidden = !!s;
     // home asks the clock too: /clear or /new can leave a working session
@@ -2334,10 +2396,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     s.unread = false;
     const items = s.items;
     const from = Math.max(0, items.length - MAX_DOM_ITEMS);
-    const sync = Math.max(from, items.length - SYNC_ITEMS);
+    let sync = Math.max(from, items.length - SYNC_ITEMS);
+    const at = place ? items.findIndex((x) => x.uid === place.uid) : -1;
+    if (at >= 0) sync = Math.max(from, Math.min(sync, at - 8));
     for (let i = sync; i < items.length; i++) {
       const el = draw(items[i]);
-      if (i >= items.length - ENTER_LAST) enter(el);
+      if (!place && i >= items.length - ENTER_LAST) enter(el);
       ui.list.appendChild(el);
     }
     fresh.clear();
@@ -2353,7 +2417,25 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     olderButton();
     if (sync > from) prepend(s, from);
     renderDock();
+    if (place && at >= 0 && putBack(place)) return;
     pin();
+  }
+  // the first item in view, and how far below the top of the view it stands (one read of the layout, once a redraw)
+  function readPlace() {
+    const top = ui.scroll.getBoundingClientRect().top;
+    for (const el of ui.list.children) {
+      if (!el.dataset?.uid) continue;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > top + 1) return { uid: Number(el.dataset.uid), offset: r.top - top };
+    }
+    return null;
+  }
+  function putBack(place) {
+    const el = els.get(place.uid);
+    if (!el) return false;
+    atBottom = false;
+    ui.scroll.scrollTop += el.getBoundingClientRect().top - ui.scroll.getBoundingClientRect().top - place.offset;
+    return true;
   }
 
   // THE CONVERSATION SO FAR. A session that continues another — "Continue it",
@@ -3474,8 +3556,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (way === 'shut') sayShut();
   }
   function onDragLeave(e) { if (!e.relatedTarget) dragLight(false); }
-  // A wheel over the orb — the stage, between the bubbles, where the room takes
-  // no pointer so the orb can be turned — still scrolls the conversation.
+  // A wheel over the orb outside the room (the stage, where the room takes no
+  // pointer) still scrolls the conversation. Inside the room the scroller takes
+  // the wheel itself, natively (styles.css, THE CONVERSATION SCROLLS NATIVELY).
   // THE ROOM ENDS ABOVE THE CHAT BAR (body.kode-chat; styles.css, THE FRESH
   // LOOK). The bar's height is its own — the composer grows with its lines, a
   // phone wraps it — so the pane's bottom is measured, not assumed: the bar's
@@ -3618,6 +3701,26 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (it.kind === 'assistant' && it.parentUid == null) parts.unshift((it.blocks || []).filter((b) => b.kind === 'text' && b.text).map((b) => b.text).join('\n\n'));
     }
     return spokenProse(parts.filter(Boolean).join('\n\n'), 500);
+  }
+  // THE ORB, THROUGH THE ROOM (4 Dec 2026; styles.css, THE CONVERSATION SCROLLS NATIVELY). The conversation takes the
+  // pointer over the whole room now, so a press in a gap between the bubbles lands on the scroller. It is the orb's
+  // still: handed to its canvas with the real pointer's id, which the canvas captures (body.js), so the moves and the
+  // release that follow go to it, a drag turns it and a tap answers as before. Not bubbled: the page's own
+  // handlers (closing the tall chat, the hand's activity) have the real press already. Not the scrollbar's strip at
+  // the right edge (a press there is the scrollbar's, overlay or not), and not a secondary button.
+  function orbThrough(e) {
+    if (!ui || e.target !== ui.scroll || e.button !== 0) return;
+    const r = ui.scroll.getBoundingClientRect();
+    if (e.clientX >= r.left + Math.min(ui.scroll.clientWidth, r.width - 16)) return;
+    const canvas = document.querySelector('#stage canvas');
+    if (!canvas) return;
+    e.preventDefault();
+    try {
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { bubbles: false, cancelable: true, composed: true,
+        pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: e.button, buttons: e.buttons,
+        clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, pressure: e.pressure,
+        width: e.width, height: e.height, tiltX: e.tiltX, tiltY: e.tiltY }));
+    } catch { /* a browser without PointerEvent: the gap is the room's, as a gap */ }
   }
   function onWheel(e) {
     if (!ui || ui.scroll.hidden || !e.deltaY) return;

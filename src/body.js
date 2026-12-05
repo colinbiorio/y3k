@@ -1871,9 +1871,10 @@ export function createBody(container) {
   // THE ORB'S SIZE, FOR THE PAGE. --orb-px on <html> is its diameter in
   // window pixels — the same disc orbPx() answers the hands with — so a layout
   // can keep clear of it (kode lays its bubbles around the orb: styles.css,
-  // THE FRESH LOOK, --cv-gap). From cached numbers, no layout read: written
-  // only when it changes by a pixel, every eighth frame.
+  // THE FRESH LOOK, --cv-gap). From cached numbers, no layout read: looked at
+  // every eighth frame, and written only when it has changed by ORB_PX_STEP.
   let orbPxSaid = 0, orbTick = 0, orbBigSaid = null;
+  const ORB_PX_STEP = 12;
   function publishOrbPx() {
     if (!(win.halfH > 0)) return;
     const el = renderer.domElement;
@@ -1890,7 +1891,11 @@ export function createBody(container) {
     // body if it is enlarged".
     const big = d > (window.innerWidth || 0) / 2;
     if (big !== orbBigSaid) { orbBigSaid = big; document.documentElement.classList.toggle('orb-big', big); }
-    if (d === orbPxSaid) return;
+    // A BREATH IS NOT A NEW SIZE (4 Dec 2026). r carries the breathing and the voice's swell, a few pixels either way many
+    // times a second, and every new --orb-px re-widths and re-wraps every bubble in kode (--cv-gap): the whole
+    // conversation reflowed under a reader's hand about seven times a second, a cost that grew with the history. Only
+    // a change of ORB_PX_STEP or more from the size last said is said: a real change of size, never a breath.
+    if (orbPxSaid && Math.abs(d - orbPxSaid) < ORB_PX_STEP) return;
     orbPxSaid = d;
     document.documentElement.style.setProperty('--orb-px', d + 'px');
   }
