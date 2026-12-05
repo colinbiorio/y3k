@@ -5183,6 +5183,20 @@ body.in-code .home-panel-head { display: none; }
 .tl-cmd code { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; color: #f0f2f6; }
 .tl-prompt { color: #4dd865; user-select: none; }
 .tl-outwrap { display: flex; flex-direction: column; gap: 4px; }
+/* NO SCROLLER INSIDE THE CONVERSATION (4 Dec 2026). A capped part of an item (a diff, a tool's output, a plan, a todo
+   list, a shell's output) scrolled up and down on its own, and a wheel or a trackpad that passed over one while
+   climbing the conversation went into it and stopped there, or latched onto it for the whole gesture: in a
+   conversation of edits every diff was a place the scroll stuck (measured: a quarter of a climb lost to one). Inside
+   the conversation they keep their caps and never scroll up and down, so a vertical wheel is always the
+   conversation's (a diff still scrolls sideways); one that holds more than its cap fades at its foot and shows all of
+   itself when asked (code-view.js foldIfLong). */
+.cv-list :is(.df-body, .tl-out, .pl-body, .todos, .cv-shellout) { overflow-y: hidden; }
+.cv-list [data-fold="clipped"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
+.cv-list [data-fold="open"] { max-height: none !important; }
+.cv-showall { display: block; margin: 4px 0 0; padding: 3px 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.07);
+  color: #cfd4dc; font: inherit; font-size: 0.78rem; cursor: pointer; }
+.cv-showall:hover, .cv-showall:focus-visible { background: rgba(255, 255, 255, 0.13); color: #fff; }
 .tl-out { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.3); font-size: 0.78rem; line-height: 1.5; color: #b9bfca;
   white-space: pre-wrap; overflow-wrap: anywhere; max-height: 520px; overflow: auto; }
 .tl-out.long { max-height: 15.5em; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
@@ -6021,10 +6035,17 @@ html[data-gfx="smooth"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { b
 body { --cv-gap: clamp(180px, calc(var(--orb-px, 40vh) + 48px), 50vw); }
 
 /* the room over the whole window, taking the pointer only where there is
-   something to press or read */
+   something to press or read, and the conversation's scroller over all of the
+   room (below: THE CONVERSATION SCROLLS NATIVELY) */
 .code-root { right: 0; }
-.code-root, .cv-pane, .cv-main, .cv-scroll, .cv-list { pointer-events: none; }
-.code-root > :not(.cv-pane), .cv-pane > :not(.cv-main), .cv-main > :not(.cv-scroll), .cv-list > * { pointer-events: auto; }
+.code-root, .cv-pane, .cv-main, .cv-list { pointer-events: none; }
+.code-root > :not(.cv-pane), .cv-pane > :not(.cv-main), .cv-main > *, .cv-list > * { pointer-events: auto; }
+/* THE CONVERSATION SCROLLS NATIVELY, WHEREVER THE HAND IS (Colin, 4 Dec 2026: "once you scroll up past like 10
+   messages, it gets almost impossible to scroll the kode conversation. let's fix that once and for good"). The scroller
+   (.cv-scroll) takes the pointer over the whole room, so every wheel and trackpad gesture scrolls on the compositor. It
+   used to take none, the bubbles alone took it, and a gesture that began in a gap or over the orb was scrolled by
+   onWheel on the main thread, the thread that also draws the orb and lays out the history as it comes in. A press in a
+   gap is still the orb's: code-view.js orbThrough hands it to the canvas, so a drag turns it and a tap answers. */
 .cv-pane { left: var(--hole-l); right: var(--hole-r); top: var(--hole-t); bottom: var(--hole-b);
   border-radius: 0; border: 0; background: none; box-shadow: none; }
 .cv-pane::after { display: none; }

@@ -263,7 +263,22 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-02** (latest) — **Eight more bodies in their measured colours.** Saturn's five mid-sized moons from
+- **2026-12-05** (latest) — **kode's conversation scrolls, all the way up.** Colin (4 Dec): "once you scroll up past
+  like 10 messages, it gets almost impossible to scroll the kode conversation. let's fix that once and for good." A long
+  fake conversation through the real page (40 turns, 400 items; `.scratch`'s probe, not in the repo) showed five causes,
+  each fixed at its root: (1) TWO SCROLL PATHS: the scroller took no pointer, so a gesture that began in a gap or over
+  the orb was scrolled by JavaScript on the main thread; now the scroller takes the pointer over the whole room and
+  scrolls natively, and a press in a gap is handed to the orb's canvas, which still turns (`code-view.js` orbThrough);
+  (2) GUESSED SIZES: every unseen item stood at 160px, and half of a long conversation is assistant lines that draw
+  nothing, an orb bead is 30px: each shrank as it arrived and the anchoring took the wheel back; now each stands at
+  its last seen height or a guess from what it is, fitted to measured heights (`src/code/render/sizes.js`, new);
+  (3) SCROLLERS INSIDE: a diff, a tool's output, a plan, a todo list or a shell's output took the wheel as it passed
+  under the cursor (a quarter of one climb lost to one diff); inside the conversation none scrolls up and down now, and
+  one that holds more than its cap fades at its foot with "show all"; (4) REDRAWS: a redraw pinned the reader to the
+  bottom; now it keeps their place, and older lines come faster while the reader is near the top; (5) THE ORB'S
+  BREATH: its size, published about seven times a second, re-wrapped every bubble; now only a change of 12px or more
+  is said (`body.js` ORB_PX_STEP). `test/kode-scroll.test.mjs` (new).
+- **2026-12-02** (14:05) — **Eight more bodies in their measured colours.** Saturn's five mid-sized moons from
   Cassini VIMS' albedo spectra at zero phase (G. Filacchione et al., Icarus 375, 114803, 2022): white within VIMS' own
   3% (Mimas 0xfeffff, Enceladus 0xfdffff the bluest, Tethys 0xfffffd, Dione 0xfefffc, Rhea 0xfffefb the warmest), so
   their grey was nearly right and is now measured; Eris (0xfffcf1, Europa's pale cream), Haumea (0xfcfdff, a little
