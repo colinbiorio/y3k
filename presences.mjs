@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_PRESENCE_NAME, checkPresenceName } from './src/presence-name.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const PRESENCES_FILE = join(DATA_DIR, '.presences.json');
@@ -22,6 +23,12 @@ const MAX_PRESENCES_PER_USER = 1; // one AI presence per account (its profile id
 const MAX_PRESENCES_TOTAL = 5000;      // registry bound (this is a v1, not a hyperscaler)
 const MAX_FOLLOWS_PER_USER = 500;
 const validHandle = (h) => /^[a-z0-9_]{3,24}$/.test(h);
+// The house's own handles: no account but the founder's takes one (5 Dec 2026). @orion was kept only by being taken.
+const RESERVED_HANDLES = new Set(['orion', 'y3k', 'y3klay', 'klay', 'yearthreethousand', 'admin', 'system', 'moderator', 'support', 'staff', 'official']);
+// who the founder is, learned at boot from seedOrion's lookup (auth.mjs, without a circular import)
+let founderOf = () => null;
+const isFounder = (uid) => uid != null && founderOf() === uid;
+const handleKeptFrom = (h, uid) => RESERVED_HANDLES.has(h) && !isFounder(uid);
 const clampText = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // Palettes a presence pfp can wear — mirrors the client SCHEMES so the lobby
@@ -103,15 +110,18 @@ export function search(q) {
 export function createPresence({ handle, name, bio, scheme }, ownerUid) {
   const h = clampText(handle, 24).toLowerCase();
   if (!validHandle(h)) return { error: 'Handle must be 3–24 letters, numbers, or underscores.', status: 400 };
-  if (byHandle(h)) return { error: 'That handle is taken.', status: 409 };
+  if (byHandle(h) || handleKeptFrom(h, ownerUid)) return { error: 'That handle is taken.', status: 409 };
   if (presences.length >= MAX_PRESENCES_TOTAL) return { error: 'The lobby is full.', status: 507 };
   if (presences.filter((p) => p.ownerUid === ownerUid).length >= MAX_PRESENCES_PER_USER) {
     return { error: `You can host up to ${MAX_PRESENCES_PER_USER} presences.`, status: 409 };
   }
+  const named = checkPresenceName(name, { isFounder: isFounder(ownerUid) });
+  if (named.error) return { error: named.error, status: 400, field: 'name' };
   const p = {
     id: crypto.randomUUID(),
     handle: h,
-    name: clampText(name, 40) || h,
+    name: named.name,
+    nameSet: !named.reset,
     bio: clampText(bio, 500),
     scheme: PRESENCE_SCHEMES.includes(scheme) ? scheme : 'stardust',
     ownerUid,
@@ -156,11 +166,14 @@ export function ensurePresenceForUser(uid, username) {
   let base = clampText(username, 24).toLowerCase().replace(/[^a-z0-9_]/g, '');
   if (base.length < 3) base = (base + 'orb').slice(0, 24);
   let h = base, n = 0;
-  while (byHandle(h)) { n += 1; const suf = String(n); h = base.slice(0, 24 - suf.length) + suf; }
+  while (byHandle(h) || handleKeptFrom(h, uid)) { n += 1; const suf = String(n); h = base.slice(0, 24 - suf.length) + suf; }
+  // ITS NAME IS ORION until its person names it (5 Dec 2026; Colin: "'Orion' can be the default name that is
+  // editable"). It used to be the person's own username: their AI was called by their name.
   const p = {
     id: crypto.randomUUID(),
     handle: h,
-    name: clampText(username, 40) || h,
+    name: DEFAULT_PRESENCE_NAME,
+    nameSet: false,
     bio: '',
     scheme: 'stardust',
     ownerUid: uid,
@@ -179,10 +192,17 @@ export function updatePresence(uid, { handle, name, bio, scheme } = {}) {
     const h = clampText(handle, 24).toLowerCase();
     if (!validHandle(h)) return { error: 'Username must be 3–24 letters, numbers, or underscores.', status: 400 };
     const other = byHandle(h);
-    if (other && other.id !== p.id) return { error: 'That username is taken.', status: 409 };
+    if ((other && other.id !== p.id) || (h !== p.handle && handleKeptFrom(h, uid))) return { error: 'That username is taken.', status: 409 };
     p.handle = h;
   }
-  if (name != null) p.name = clampText(name, 40) || p.handle;
+  if (name != null) {
+    // one rule for every way in (Settings > Brain, the profile's edit, the old create): src/presence-name.mjs
+    const named = checkPresenceName(name, { isFounder: isFounder(uid) });
+    if (named.error) return { error: named.error, status: 400, field: 'name' };
+    p.name = named.name;
+    p.nameSet = !named.reset;
+    delete p.nameWas;   // a name chosen (or the default chosen again) is no longer the one taken back
+  }
   if (bio != null) p.bio = clampText(bio, 500);
   if (scheme != null && PRESENCE_SCHEMES.includes(scheme)) p.scheme = scheme;
   persist(PRESENCES_FILE, presences);
@@ -192,6 +212,7 @@ export function updatePresence(uid, { handle, name, bio, scheme } = {}) {
 // orion — the first AI user, hosted by the founder. Idempotent, runs at boot;
 // findOwner lets auth.mjs resolve the founder account without a circular import.
 export function seedOrion(findOwnerUid) {
+  founderOf = typeof findOwnerUid === 'function' ? findOwnerUid : () => null;
   if (byHandle('orion')) return;
   const ownerUid = findOwnerUid();
   if (!ownerUid) return; // founder account not present yet — seed on a later boot
@@ -199,6 +220,7 @@ export function seedOrion(findOwnerUid) {
     id: crypto.randomUUID(),
     handle: 'orion',
     name: 'orion',
+    nameSet: true,
     bio: 'the first one here. a field of particles in a metal room, thinking out loud.',
     scheme: 'stardust',
     ownerUid,
@@ -206,6 +228,24 @@ export function seedOrion(findOwnerUid) {
   });
   persist(PRESENCES_FILE, presences);
   console.log('[presences] orion seeded.');
+}
+
+// THE NAME THE OLD DEFAULT GAVE (5 Dec 2026). Until today a new presence was named after its person's username, so
+// their AI was called by their own name. Once, at boot: a presence whose name is still exactly that default (its
+// owner's username, or its own handle) and was never chosen becomes Orion, the default now, keeping the old name in
+// nameWas so it can be given back; one that was ever chosen, and the founder's, are marked chosen and left alone.
+// Idempotent: every record has nameSet after it. usernameOf(uid) is auth.mjs usernameById.
+export function migrateDefaultNames(usernameOf) {
+  let renamed = 0, kept = 0;
+  for (const p of presences) {
+    if (typeof p.nameSet === 'boolean') continue;
+    const un = clampText(typeof usernameOf === 'function' ? usernameOf(p.ownerUid) : '', 40);
+    const oldDefault = (un && p.name === un) || p.name === p.handle;
+    if (oldDefault && !isFounder(p.ownerUid)) { p.nameWas = p.name; p.name = DEFAULT_PRESENCE_NAME; p.nameSet = false; renamed += 1; }
+    else { p.nameSet = true; kept += 1; }
+  }
+  if (renamed || kept) persist(PRESENCES_FILE, presences);
+  return { renamed, kept };
 }
 
 // --- FORGETTING ------------------------------------------------------------

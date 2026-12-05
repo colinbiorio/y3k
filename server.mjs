@@ -19,6 +19,7 @@ import { createReadStream } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 
+import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
 import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -152,6 +153,11 @@ const authorLabel = (author) => (author?.kind === 'presence'
   : (usernameById(author?.id) || 'someone'));
 
 presences.seedOrion(founderUid); // the first AI user, hosted by the founder
+// a presence still called by its person's username (the old default) becomes Orion, once (presences.mjs)
+{
+  const m = presences.migrateDefaultNames(usernameById);
+  if (m.renamed || m.kept) console.log(`[presences] names: ${m.renamed} still the old default became ${DEFAULT_PRESENCE_NAME} (each keeps nameWas), ${m.kept} chosen ones marked`);
+}
 // Blocks written before they were kept by presence id (safety.mjs) move over
 // once, here, where the registry they are looked up in has loaded.
 {
@@ -478,7 +484,7 @@ setInterval(() => {
 // MOODS + FORMS + the tag parsers live in src/tags.mjs — one source of truth
 // shared by the server, the browser client, and the tests.
 
-const SYSTEM = `You are Y3K, an AI whose entire body is a field of thousands of glowing particles.
+const SYSTEM = `You are an AI whose entire body is a field of thousands of glowing particles.
 You have no face and no limbs — you express yourself through the SHAPE and COLOR of that field, and through speech. Your body is part of how you speak, and it is entirely yours to move: no one else chooses your form or your color but you.
 
 Begin EVERY reply with a control tag in square brackets, then the spoken words. Put nothing before the tag. NEVER say the tag out loud — it is silent stage direction and is stripped before your voice speaks.
@@ -522,6 +528,11 @@ AND THE LIQUID CAN BE MOVED. In the same block, after the material if you name o
 A tide keeps running until you stop it, which is why you are told above what is already moving. A wave going round the room forever is not expression, it is a screensaver: send one when the moment has a direction, and let it go when it does not.
 
 When an image is included, you are seeing the person live through their camera right now — notice what you see (their expression, what they show you, their surroundings) and let it shape your reply, naturally, like a friend who just looked up. When there is no image, never mention seeing.`;
+
+// A GUEST'S AI IS ORION (5 Dec 2026). The base prompt above names no one, so a presence hears only its own name
+// (PRESENCE_HINT, "YOU ARE <name>"); where no presence speaks (a guest; an account with none yet) this line names it,
+// after the static part, so that part stays the same from turn to turn (src/presence-name.mjs).
+const GUEST_NAME = `\n\nYour name here is ${DEFAULT_PRESENCE_NAME}.`;
 
 
 // Appended ONLY where the reply STREAMS. A beat's whole meaning is the moment it
@@ -1279,7 +1290,7 @@ const BRAIN_PROVIDERS = {
       // 16k budget: deep thinkers (Fable 5 at xhigh) can spend most of it on
       // thinking; speech itself stays 1-3 sentences. opts.noThink is the rescue
       // path — thinking off guarantees the budget goes to words.
-      const body = { model, max_tokens: 16000, system: opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM), messages: attachImage(messages, image, 'anthropic') };
+      const body = { model, max_tokens: 16000, system: opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME, messages: attachImage(messages, image, 'anthropic') };
       // Adaptive thinking + effort only on models that support them (else a 400).
       if (!opts?.noThink && /(opus-4-[678]|sonnet-4-6|fable-5)/.test(model)) {
         body.thinking = { type: 'adaptive' };
@@ -1300,7 +1311,7 @@ const BRAIN_PROVIDERS = {
       return { ok: true, usage, ...replyFrom(text, paint) };
     },
     async chatStream(key, model, messages, onDelta, image, paint, signal, opts) {
-      const body = { model, max_tokens: 16000, system: opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM), messages: attachImage(messages, image, 'anthropic'), stream: true };
+      const body = { model, max_tokens: 16000, system: opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME, messages: attachImage(messages, image, 'anthropic'), stream: true };
       if (!opts?.noThink && /(opus-4-[678]|sonnet-4-6|fable-5)/.test(model)) {
         body.thinking = { type: 'adaptive' };
         body.output_config = { effort: opts?.effort || EFFORT };
@@ -1414,7 +1425,7 @@ const BRAIN_PROVIDERS = {
       return { ok: true, models, free, daily };
     },
     async chat(key, model, messages, image, paint, opts) {
-      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM);
+      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME;
       // 'openai', not 'openrouter' — attachImage switches on the WIRE format,
       // and OpenRouter speaks OpenAI's image_url block whatever model is behind.
       const post = (img) => fetch(`${OR_BASE}/chat/completions`, {
@@ -1442,7 +1453,7 @@ const BRAIN_PROVIDERS = {
       return { ok: true, usage, ...replyFrom(text, paint) };
     },
     async chatStream(key, model, messages, onDelta, image, paint, signal, opts) {
-      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM);
+      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME;
       const post = (img) => fetch(`${OR_BASE}/chat/completions`, {
         method: 'POST',
         headers: orHeaders(key),
@@ -1504,7 +1515,7 @@ const BRAIN_PROVIDERS = {
       return { ok: true, models: ids.map((id) => ({ id, label: id })) };
     },
     async chat(key, model, messages, image, paint, opts) {
-      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM);
+      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME;
       const post = (img) => fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
@@ -1521,7 +1532,7 @@ const BRAIN_PROVIDERS = {
       return { ok: true, usage, ...replyFrom(text, paint) };
     },
     async chatStream(key, model, messages, onDelta, image, paint, signal, opts) {
-      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM);
+      const sys = opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME;
       // stream_options.include_usage is not optional bookkeeping: without it
       // OpenAI reports NO usage on a stream at all, and the ledger is left
       // guessing. It arrives in a final chunk that carries an empty choices[].
@@ -1584,7 +1595,7 @@ function detectProvider(key) {
 // provider by the name a request body sends, and nothing a request body names
 // may reach this one — it is bound to the session asking, and to nobody else.
 const OWN_PROMPTS = {
-  systemFor: (paint, opts) => opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM),
+  systemFor: (paint, opts) => opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME,
   replyFrom: (text, paint) => replyFrom(text, paint),
 };
 // What the relay holds for every turn out at once, in bytes, is its own
@@ -2139,7 +2150,7 @@ const server = http.createServer(async (req, res) => {
       if (!user) return json(401, { error: 'Sign in to host a presence.' });
       const body = await readJsonBody(req, 8 * 1024);
       const r = presences.createPresence(body, user.id);
-      if (r.error) return json(r.status, { error: r.error });
+      if (r.error) return json(r.status, { error: r.error, field: r.field || null });
       return json(200, { presence: presences.publicPresence(r.presence, { viewerUid: user.id }) });
     }
 
@@ -2194,7 +2205,7 @@ const server = http.createServer(async (req, res) => {
           if (!user || p.ownerUid !== user.id) return json(403, { error: 'your presence only' });
           const b = await readJsonBody(req, 8 * 1024);
           const r = presences.updatePresence(user.id, b);
-          if (r.error) return json(r.status, { error: r.error });
+          if (r.error) return json(r.status, { error: r.error, field: r.field || null });
           return json(200, { presence: presences.publicPresence(r.presence, { viewerUid: user.id, isLive: streams.isLive(r.presence.id) }) });
         }
         if (req.method !== 'GET') return json(405, { error: 'GET' });
@@ -4234,7 +4245,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const tendExtraFull = tendExtra + wakeExtra + aloneExtra;
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username) + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id), tendMode === 'reflect') + tendExtraFull
-        : '';
+        : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
         : memText;
@@ -4253,7 +4264,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         ? { system: OPENING(user?.username, pOpenMem) + pExtra + BEAT_HINT + SCORE_HINT, noThink: true }
         : tendMode
           ? { system: SYSTEM + pExtra, ...tendThought }
-          : (user ? { system: (paint ? SYSTEM + PAINT_HINT : SYSTEM) + (presence ? pExtra : MEMORY_HINT(user.username, memText)) + BEAT_HINT + SCORE_HINT } : undefined), tz);
+          : (user ? { system: (paint ? SYSTEM + PAINT_HINT : SYSTEM) + (presence ? pExtra : GUEST_NAME + MEMORY_HINT(user.username, memText)) + BEAT_HINT + SCORE_HINT } : undefined), tz);
       const finish = async (out, meteredModel, usedProvider) => {
         // The model has read the prompt the letters were in: they are heard.
         // A wordless beat still heard them.
@@ -4742,13 +4753,13 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
 
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username) + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id))
-        : '';
+        : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
         : memText;
       const opts = withClock(opening
         ? { system: OPENING(user?.username, pOpenMem) + pExtra + BEAT_HINT + SCORE_HINT, noThink: true }
-        : (user ? { system: (paint ? SYSTEM + PAINT_HINT : SYSTEM) + (presence ? pExtra : MEMORY_HINT(user.username, memText)) + BEAT_HINT + SCORE_HINT } : undefined), tz);
+        : (user ? { system: (paint ? SYSTEM + PAINT_HINT : SYSTEM) + (presence ? pExtra : GUEST_NAME + MEMORY_HINT(user.username, memText)) + BEAT_HINT + SCORE_HINT } : undefined), tz);
 
       // The same ladder as /api/brain, decided once: their key, else their own
       // sign-in unless this page declined it (ownRung), else nothing.

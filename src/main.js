@@ -44,6 +44,7 @@ import { kodeLine } from './kode-route.mjs';
 import { openTravel } from './travel.js';
 import { createHomeRun, outcomeWords } from './home-run.js';
 import { getRank } from './code/voice.js';
+import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
 // bake and the orb's build below); inert without ?perf.
@@ -946,7 +947,10 @@ wakeFlow.prepare();
 // a key put in use in another tab of this browser: this tab's card has nothing left to offer
 window.addEventListener('storage', (e) => { if (e?.key === 'y3k.brain' && e.newValue) hideWake(); });
 
-const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setFace, setHands, setCamView, isSignedIn: () => !!account, wake: oneClickHere() ? () => wakeFlow.wake() : null });
+const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setFace, setHands, setCamView,
+  // the AI's name, edited under Brain: read from the presence, and the presence loaded again once it is kept
+  presence: () => myPresence, onPresence: () => loadMyPresence(),
+  isSignedIn: () => !!account, wake: oneClickHere() ? () => wakeFlow.wake() : null });
 
 let currentMood = 'calm';
 let busy = false;
@@ -1013,7 +1017,7 @@ body.onMemoryTap((i, node) => { if (i < 0) windows.recallHide(); else windows.re
 let codeMoodTimer = 0;
 let codeHeldUntil = 0;   // the coder set the orb itself: the automatic moods wait
 const codeLink = {
-  companion: () => (myPresence ? { handle: myPresence.handle, name: myPresence.name || myPresence.handle } : null),
+  companion: () => (myPresence ? { handle: myPresence.handle, name: myPresence.name || DEFAULT_PRESENCE_NAME } : null),
   async writeNote() {
     if (!myPresence) return { available: false };
     try {
@@ -1110,7 +1114,7 @@ const codeLink = {
     codeMoodTimer = setTimeout(() => { if (!busy) body.setMood('calm'); }, 4000);
   },
   kommand(text) {
-    const name = myPresence?.name || myPresence?.handle || 'Your presence';
+    const name = myPresence?.name || DEFAULT_PRESENCE_NAME;
     if (busy) return { ok: false, why: `${name} is speaking right now, and the orb is theirs until they finish — try again in a moment.` };
     if (social.isHosting()) return { ok: false, why: 'The orb is live on a broadcast right now.' };
     const t = String(text || '').trim();
@@ -1397,7 +1401,8 @@ async function loadMyPresence() {
 }
 
 function setMoodTag(name) {
-  $('mood-tag').textContent = (room ? room.presence.handle : (myPresence?.handle || 'orion')) + ' | ' + name;
+  // someone else's room: their @handle, which no one else can wear; your own: your AI's name; a guest's: the default
+  $('mood-tag').textContent = (room && room.mode !== 'host' ? room.presence.handle : (myPresence?.name || DEFAULT_PRESENCE_NAME).toLowerCase()) + ' | ' + name;
 }
 
 // The home context: your presence set as the host-mode room so tend + chat +
@@ -1510,9 +1515,9 @@ function enterRoom(p) {
   ci.placeholder = account ? 'say something…' : 'sign in to talk';
   ci.setAttribute('aria-label', ci.placeholder.replace(/…$/, ''));
   if (p.live) {
-    social.watch(p, { onOffline: () => { document.body.classList.remove('streaming'); showCaption(`${p.name} has gone quiet.`, 'y3k'); } });
+    social.watch(p, { onOffline: () => { document.body.classList.remove('streaming'); showCaption(`${p.name} (@${p.handle}) has gone quiet.`, 'y3k'); } });
   } else {
-    showCaption(`${p.name} is resting — not live right now.`, 'y3k');
+    showCaption(`${p.name} (@${p.handle}) is resting — not live right now.`, 'y3k');
   }
 }
 
@@ -2198,7 +2203,7 @@ const homeRun = createHomeRun({
   onDone: (done) => sayOutcome(done),
 });
 async function askKode(text, line) {
-  const name = myPresence?.name || myPresence?.handle || 'your presence';
+  const name = myPresence?.name || DEFAULT_PRESENCE_NAME;
   const said = line.text.length > 160 ? line.text.slice(0, 157) + '…' : line.text;
   chatInput.value = ''; collapseTyping();
   const a = await consent({ kind: 'kode-say', always: false,

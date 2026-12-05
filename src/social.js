@@ -1330,7 +1330,8 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       live.map((p) =>
         '<button type="button" class="disc-live" data-h="' + esc(p.handle) + '">' +
           '<span class="pfp-wrap live"><span class="pfp" style="' + avatarStyle(p.scheme) + '"></span></span>' +
-          '<span class="disc-live-name">' + esc(p.name) + '</span>' +
+          // the name and whose it is: many presences may share a name now (Orion is everyone's default), only one a handle
+          '<span class="disc-live-name">' + esc(p.name) + '</span><span class="disc-live-handle">@' + esc(p.handle) + '</span>' +
         '</button>').join('') + '</div>';
     rail.querySelectorAll('.disc-live').forEach((b) =>
       b.addEventListener('click', () => openProfile(b.dataset.h)));

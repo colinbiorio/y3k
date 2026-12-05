@@ -15,15 +15,21 @@
 // as busy is asked again, a few times (createVoicer, BUSY_TRIES).
 // ============================================================================
 
+import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
+
 export const RANK_KEY = 'y3k-code:personality';
-export const RANK_NAMES = { 1: 'Off', 2: 'Light', 3: 'Friend', 4: 'Warm', 5: 'Orion' };
+// The top rank is the presence itself, by the name its person gave it (5 Dec 2026; src/presence-name.mjs): rankName and
+// rankLine take that name; the tables hold the default for anything that has none.
+export const RANK_NAMES = { 1: 'Off', 2: 'Light', 3: 'Friend', 4: 'Warm', 5: DEFAULT_PRESENCE_NAME };
 export const RANK_LINES = {
   1: 'The coder\'s own words, exactly.',
   2: 'Almost word for word — just sounds like a person.',
   3: 'Close to the original, with a friend\'s touch.',
   4: 'Warmer, more personal, every point kept.',
-  5: 'Fully in Orion\'s voice — the facts untouched.',
+  5: `Fully in ${DEFAULT_PRESENCE_NAME}'s voice — the facts untouched.`,
 };
+export const rankName = (r, name) => (Number(r) === 5 ? (name || DEFAULT_PRESENCE_NAME) : RANK_NAMES[r]);
+export const rankLine = (r, name) => (Number(r) === 5 ? `Fully in ${name || DEFAULT_PRESENCE_NAME}'s voice — the facts untouched.` : RANK_LINES[r]);
 const MAX_IN = 6000;      // matches VOICE_MAX_IN on the server
 const HEAD = 1500;        // a long message: voice its opening, keep the rest as written
 

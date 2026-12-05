@@ -558,6 +558,9 @@ body.cam-on #cam-popup { opacity: 1; transform: none; pointer-events: auto; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
 /* a row's display would otherwise beat [hidden]: Brain's empty Model row showed with no key */
 .row[hidden] { display: none; }
+/* the AI's name under Brain (settings.js): what it says, and in the sheet's red when a name was not kept */
+#presence-name-note { margin: 6px 2px 2px; }
+#presence-name-note.err { color: #ff8a80; }
 .row select {
   background: #15102b;
   color: var(--ink);
@@ -1041,6 +1044,9 @@ body.panel-open.in-twenty #caption.show { padding: 10px 18px 12px; border-radius
 .disc-live-name { font-size: 0.76rem; color: var(--muted); max-width: 84px; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
 .disc-live:hover .disc-live-name { color: var(--ink); }
+/* whose it is, under the name (5 Dec 2026: names are the person's to choose, and Orion is everyone's default) */
+.disc-live-handle { display: block; font-size: 0.66rem; color: var(--muted); opacity: 0.7; max-width: 84px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
 
 .discover-filters { display: flex; gap: 8px; margin: 0 0 16px; overflow-x: auto;
   scrollbar-width: none; padding-bottom: 2px; }

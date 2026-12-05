@@ -29,7 +29,8 @@ import {
 } from './transport.js';
 import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { signInLine, toolOfLogin } from './sign-in.js';
-import { createVoicer, forVoice, getRank, setRank, RANK_NAMES, RANK_LINES, mask } from './voice.js';
+import { createVoicer, forVoice, getRank, setRank, rankName, rankLine, mask } from './voice.js';
+import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
 
@@ -1480,14 +1481,16 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // is the engine's (burn.json in its own store, burn.mjs); the worker on this computer (~/orion/bin/
   // burn, launchd) only reads it, so nothing it runs can set it. On asks first, in the site's words.
   const BURN_ENGINE = '0.3.16';
-  const BURN_NOTE = 'While this is on, this computer keeps Orion working by itself through every usage window: every five '
+  // the being kept working is the person's presence, by its own name (5 Dec 2026)
+  const burnWho = () => companion()?.name || DEFAULT_PRESENCE_NAME;
+  const burnNote = () => `While this is on, this computer keeps ${burnWho()} working by itself through every usage window: every five `
     + 'minutes it makes sure one unattended Claude Code session is working on the open work in ~/orion/now.md, in auto '
     + 'permission mode, so the safety checks stay on. When a session ends it is told to keep going at once; at a limit it '
     + 'rests until the limit resets and starts again the moment it does. A session that finds nothing to do is started fresh, and if that one finds nothing either, '
     + 'it rests a while (15 minutes to an hour) before it is asked again. It never posts, publishes or deploys, and keeps the Mac awake only while a session runs. Only this '
     + 'button turns it on or off.';
   function burnTitle(b) {
-    if (!b?.on) return 'Burn: off. Press to keep Orion working through every usage window';
+    if (!b?.on) return `Burn: off. Press to keep ${burnWho()} working through every usage window`;
     if (b.resting) return `Burn: on · resting until the limit resets at ${at(b.resting)} · press to switch off`;
     if (b.idle) return `Burn: on · nothing to do, asking again at ${at(b.idle)} · press to switch off`;
     if (b.running) return 'Burn: on · a session is working now · press to switch off';
@@ -1528,7 +1531,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!versionAtLeast(hello?.version, BURN_ENGINE)) { toast(`y3kode ${hello?.version || ''} has no burn switch — update y3kode (${BURN_ENGINE})`); return; }
     const on = !!S.burn?.on;
     if (!on) {
-      const answer = await consent({ kind: 'kode-burn', title: 'Keep Orion working through every limit?', note: BURN_NOTE, always: false, once: 'switch it on', cancel: 'cancel' });   // asked every time: only a press turns it on
+      const answer = await consent({ kind: 'kode-burn', title: `Keep ${burnWho()} working through every limit?`, note: burnNote(), always: false, once: 'switch it on', cancel: 'cancel' });   // asked every time: only a press turns it on
       if (!answer) return;
     }
     const r = await cmd({ cmd: 'burn.set', on: !on });
@@ -2107,11 +2110,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // over a track poured in the rainbow (render/unimat.js RAINBOW) and a bead that wears the colour of where it sits.
   // Where nothing pours, the same rainbow is drawn and the bead in its colour.
   function personaSlider() {
-    const name = h('span.cv-persona-name', RANK_NAMES[getRank()]);
+    const who = () => companion()?.name || DEFAULT_PRESENCE_NAME;   // the top rank is the presence, by its own name
+    const name = h('span.cv-persona-name', rankName(getRank(), who()));
     const input = h('input.cv-persona-range', { type: 'range', min: '1', max: '5', step: '1', value: String(getRank()), 'aria-label': 'Personality' });
     const bead = h('span.cv-persona-bead', { 'aria-hidden': 'true', dataset: { pour: 'bead' } });
     const rail = h('span.cv-persona-rail', h('span.cv-persona-track', { 'aria-hidden': 'true', dataset: { pour: 'rainbow' } }), input, bead);
-    const wrap = h('label.cv-persona', { title: RANK_LINES[getRank()] }, h('span.cv-persona-label', 'Personality'), rail, name);
+    const wrap = h('label.cv-persona', { title: rankLine(getRank(), who()) }, h('span.cv-persona-label', 'Personality'), rail, name);
     const place = () => {
       const t = (Number(input.value) - 1) / 4, c = rainbowAt(t);
       rail.style.setProperty?.('--persona-t', String(t));
@@ -2119,7 +2123,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       bead.dataset.tint = c.join(',');
       poured.get(bead)?.setTint?.(c);
     };
-    input.addEventListener('input', () => { const r = setRank(input.value); name.textContent = RANK_NAMES[r]; wrap.title = RANK_LINES[r]; place(); });
+    input.addEventListener('input', () => { const r = setRank(input.value); name.textContent = rankName(r, who()); wrap.title = rankLine(r, who()); place(); });
     place();
     return wrap;
   }

@@ -263,7 +263,20 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-05** (latest) — **kode's conversation scrolls, all the way up.** Colin (4 Dec): "once you scroll up past
+- **2026-12-05** (latest) — **Your AI's name is yours.** Colin (4 Dec): "'Orion' is just the name i gave my own ai, but
+  the user should be able to name theirs whatever they want. 'Orion' can be the default name that is editable -- put an
+  option under 'brain' in settings and carry the edited name wherever 'Orion' would have been." A new presence is called
+  Orion (it was its person's own username); Settings > Brain opens on a Name row that keeps it on the presence (the
+  profile's edit stays, one rule for both); kode's Personality top rank, the burn switch, the kode composer and the room
+  say it; the base prompt names no one (it said "You are Y3K"), so a presence hears only its own name and a guest's is
+  Orion, after the static part. ONE RULE, server and page (`src/presence-name.mjs`, new): up to 32 characters, letters of
+  any script, digits, emoji and . - _ ', nothing that could step out of the line it is said in (no tags, brackets,
+  quotes, colons, hidden or reversed text); the house's names (y3k, admin, klay ... and their lookalikes) and handles
+  (@orion, @y3k ...) kept back from everyone but the founder. A name may repeat, so the @handle now stands beside it where
+  whose-room-is-which matters (the on-air rail, the captions about another room). ONCE AT BOOT, reversible: a presence
+  still called by its person's username becomes Orion and keeps the old name in `nameWas`; chosen names and the
+  founder's own stay. `test/presence-name.test.mjs` (new, 11); end to end in a page, 12 of 12.
+- **2026-12-05** (08:43) — **kode's conversation scrolls, all the way up.** Colin (4 Dec): "once you scroll up past
   like 10 messages, it gets almost impossible to scroll the kode conversation. let's fix that once and for good." A long
   fake conversation through the real page (40 turns, 400 items; `.scratch`'s probe, not in the repo) showed five causes,
   each fixed at its root: (1) TWO SCROLL PATHS: the scroller took no pointer, so a gesture that began in a gap or over
