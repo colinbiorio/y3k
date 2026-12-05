@@ -704,6 +704,55 @@ const seedOldAccount = (data) => writeFileSync(join(data, '.accounts.json'), JSO
       const cancel = await s.post('/api/match/abcdef12/cancel', {}, { cookie: old });
       assert.ok(!(cancel.status === 403 && (await cancel.json()).needsTerms), 'cancelling a match is behind the door');
     });
+
+    console.log("a live room hears the presence's making, never its memory:");
+
+    // A viewer's ear on the live stream: every event as it arrives, its name and its data.
+    const ear = async (cookie) => {
+      const ac = new AbortController();
+      const heard = [];
+      const r = await fetch(`${s.base}/api/live/hostess/events`, { headers: { cookie }, signal: ac.signal });
+      (async () => {
+        const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+        try {
+          for (;;) {
+            const { value, done } = await reader.read(); if (done) break;
+            buf += dec.decode(value, { stream: true });
+            let i;
+            while ((i = buf.indexOf('\n\n')) >= 0) {
+              const blk = buf.slice(0, i); buf = buf.slice(i + 2);
+              const ev = /^event: (.+)$/m.exec(blk)?.[1]; const data = /^data: (.+)$/m.exec(blk)?.[1];
+              if (ev) { let d = null; try { d = JSON.parse(data); } catch { d = data; } heard.push({ ev, d }); }
+            }
+          }
+        } catch { /* closed */ }
+      })();
+      return { heard, close: () => ac.abort() };
+    };
+    await check('the tiers, a journal line and a recall are its person\'s alone: the room hears only that a line was kept', async () => {
+      const viewer = await ear(listener);
+      await sleep(300);
+      const pub = (b) => s.post('/api/live/hostess/publish', b, { cookie: host });
+      assert.equal((await pub({ kind: 'monologue', text: 'thinking out loud, for the room' })).status, 200);
+      assert.equal((await pub({ kind: 'memory', tier: 'long', text: 'SECRET: what I keep about my person' })).status, 200, 'an old page is not refused, only not relayed');
+      assert.equal((await pub({ kind: 'journal', count: 12, text: 'SECRET: the line I kept' })).status, 200);
+      assert.equal((await pub({ kind: 'recallshow', query: 'SECRET', lines: ['SECRET: an old line'] })).status, 200);
+      assert.equal((await pub({ kind: 'work', title: 'a poem', body: 'its draft, which the room may read' })).status, 200);
+      await sleep(500);
+      viewer.close();
+      const all = JSON.stringify(viewer.heard);
+      assert.ok(!all.includes('SECRET'), 'nothing of its memory reached the room: ' + all.slice(0, 400));
+      const kinds = viewer.heard.map((x) => x.ev);
+      assert.ok(kinds.includes('monologue') && kinds.includes('work'), 'its thoughts aloud and its work still go: ' + kinds.join(','));
+      assert.ok(!kinds.includes('memory') && !kinds.includes('recallshow'), 'no tier and no recall: ' + kinds.join(','));
+      const j = viewer.heard.find((x) => x.ev === 'journal');
+      assert.deepEqual(j?.d, { count: 12, text: null }, 'that a line was kept, and how many');
+      // and a viewer who comes in late is caught up on the same, and no more
+      const late = await ear(listener);
+      await sleep(500);
+      late.close();
+      assert.ok(!JSON.stringify(late.heard).includes('SECRET'), 'a late viewer is not caught up on its memory');
+    });
   } finally { await s.stop(); }
 }
 

@@ -1,3 +1,7 @@
+> **5 Dec 2026, answered:** a presence's memory is its person's alone (Colin, 4 Dec: "no OTHER users of the site
+> should have access to MY 'orion's' specific memories"). The live room no longer receives the journal line, a recall or
+> a tier; it is told only that a line was kept and how many there are. What follows is the audit as it was.
+
 > **Status, 12 September 2026.** Findings 1-3 and 6 below are FIXED in the same
 > commit that added this file: the no-match recall no longer broadcasts, the
 > presence is told on air what the room can read, and every false promise in

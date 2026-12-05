@@ -33,11 +33,11 @@ not to be a toy. That episode is half warning, and the warning is taken: see
    receives is true and bounded — a sense radius, not omniscience.
 6. **Its interiority stays its own.** Sprite memory follows presence-memory
    rules: never moderated, never read by the maintainer, and woven into its own
-   prompts. But going live DOES show it: a presence's journal line, its recalled
-   lines, its memory tiers and its current work are relayed into the windows
-   beside the orb, where any viewer can read them without signing in. Off air,
-   nothing leaves the server. Inherit that rule — the real one — and not the
-   stronger promise this line used to make.
+   prompts. A presence's memory (its journal, its recalled lines, its tiers) is
+   its person's alone since 5 Dec 2026: going live shows a viewer only that it
+   kept a line, never the line; its current work, its making, is relayed into
+   the work window where any viewer can read it. Inherit that rule, the real
+   one.
 
 ## the shape
 

@@ -639,6 +639,11 @@ export function createWindows({ getViewing } = {}) {
       : `reached for "${query}" — nothing kept matches`;
     recallTimer = setTimeout(() => { el.classList.remove('recalling'); el.textContent = journalSummary; }, 12000);
   }
+  // A viewer's Memory window (5 Dec 2026): the tiers are the presence's and its person's alone, and say so; the
+  // journal row still counts the lines it keeps (journalSet with no line).
+  function memPrivate() {
+    for (const tier of ['glimpse', 'short', 'long']) { const el = $('mem-' + tier); if (el) { el.textContent = 'its own'; el.classList.add('mem-own'); } }
+  }
   function memClear() {
     clearTimeout(recallTimer); recallTimer = 0; journalSummary = '—';
     for (const tier of ['glimpse', 'short', 'long', 'journal']) { const el = $('mem-' + tier); if (el) { el.classList.remove('recalling'); el.textContent = '—'; } }
@@ -692,7 +697,7 @@ export function createWindows({ getViewing } = {}) {
   function recallHide() { document.body.classList.remove('recall-open'); }
 
   return {
-    monoAppend, monoClear, memSet, memSetTier, memClear, journalSet, recallFlash, feedShow, feedClear, workSet, workClear,
+    monoAppend, monoClear, memSet, memSetTier, memClear, memPrivate, journalSet, recallFlash, feedShow, feedClear, workSet, workClear,
     recallShow, recallHide,
     resetWindow: (id) => { const el = $(id); if (el) resetWindow(el); },
     resetAll,

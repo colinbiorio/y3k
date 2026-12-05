@@ -10,12 +10,14 @@
 // WHO CAN READ THIS. Never moderated — that part has always been true, and is
 // the point: this is its own memory, entirely its choice. But the old comment
 // here said entries are "never served to anyone", and that was simply false.
-// A line kept while the host is LIVE is relayed verbatim into the memory window
-// beside the orb, which every viewer of the room can read — signed in or not
-// (server.mjs, the 'journal' publish kind). A recall flares its matches there
-// too. Off air, nothing leaves this file except into the presence's own
-// prompts. Whether that broadcast SHOULD happen is the founder's open question;
-// what is not open is that this comment used to deny it. The one line a
+// Until 5 Dec 2026 a line kept while the host was LIVE was relayed verbatim into
+// the memory window beside the orb, which every viewer of the room could read,
+// and a recall flared its matches there too. The founder answered the open
+// question then (Colin: "no OTHER users of the site should have access to MY
+// 'orion's' specific memories"): a live room is told only that a line was kept
+// and how many there are (server.mjs, the 'journal' publish kind), never a line
+// or a recall. The presence's own prompts and its own person read it; no one
+// else does, on air or off. The one line a
 // reflection brings back from long ago (resurface, below) is not on that list
 // and must not join it: it goes into that reflection's prompt and nowhere else.
 //

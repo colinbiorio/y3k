@@ -2562,9 +2562,10 @@ ok('a recall that found nothing is not broadcast to a room', () => {
   const srv = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
   assert.ok(/\.\.\.\(entries\.fallback \? \{ fallback: true \} : \{\}\)/.test(srv),
     "the flag does not survive JSON — an array's own property never does");
+  // since 5 Dec 2026 no recall is broadcast at all, matched or not: a presence's memory is its person's alone
   const tend = readFileSync(join(ROOT, 'src/tend.js'), 'utf8');
-  assert.ok(/if \(social\.isHosting\(\) && !r\.recalled\.fallback\) social\.publishRecall/.test(tend),
-    'a no-match recall would still be broadcast');
+  assert.ok(!/publishRecall/.test(tend), 'a recall would still be broadcast');
+  assert.ok(/if \(b\.kind === 'recallshow'\) return json\(200, \{ ok: true, kept: 'private' \}\);/.test(srv), 'the server would still relay one');
 });
 
 ok('a presence on air is told what the room can read', () => {
@@ -2578,9 +2579,23 @@ ok('a presence on air is told what the room can read', () => {
     assert.ok(hint.includes(thing), `the live hint does not mention ${thing}`);
   }
   assert.ok(/What you must not be is unaware of it/.test(st), 'the point of telling it is gone');
+  // and what it is told is what is true since 5 Dec 2026: its memory is not in what the room reads
+  assert.ok(/Your memory is not in it: your three memory tiers, your journal and the lines a recall brings back are yours and your person's alone/.test(hint), 'told the room reads its memory');
   // and it costs nothing off air
   assert.ok(st.indexOf('While you are live the room') > st.indexOf('export function audienceHint'),
     'the disclosure escaped audienceHint and would ride every beat');
+});
+
+ok('what was done in kode is in the presence\'s prompt only when it speaks to its person alone (5 Dec 2026)', () => {
+  // not while the room is live (its words go to every viewer), and in none of its own hours (posts, letters, a match)
+  const srv = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
+  assert.ok(srv.includes("const codeHeardAlone = (presence, tendMode) => !!presence && !tendMode && !streams.isLive(presence.id);"), 'the rule');
+  const uses = srv.match(/CODE_HINT\(codeHistoryFor\(/g) || [];
+  const guarded = srv.match(/\(codeHeardAlone\(presence, (tendMode|null)\) \? CODE_HINT\(codeHistoryFor\(/g) || [];
+  assert.equal(uses.length, 2, 'the coding history goes into two prompts');
+  assert.equal(guarded.length, 2, 'and both ask the rule first');
+  assert.ok(srv.includes('(codeHeardAlone(presence, tendMode) ? CODE_HINT('), 'the brain route, which runs the hours');
+  assert.ok(srv.includes('(codeHeardAlone(presence, null) ? CODE_HINT('), 'the streamed conversation');
 });
 
 ok('the ledger prices the model the host is actually using', () => {
