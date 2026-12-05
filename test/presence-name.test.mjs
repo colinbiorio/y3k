@@ -150,7 +150,7 @@ await ok('Settings > Brain: a Name row for a signed-in person, checked by the sa
   assert.match(st, /await onPresence\?\.\(\);/);
   assert.match(st, /const p = isSignedIn\(\) \? presence\(\) : null;\n    sec\.hidden = !p;/);
   const main = read('src/main.js');
-  assert.match(main, /presence: \(\) => myPresence, onPresence: \(\) => loadMyPresence\(\) \}\);/);
+  assert.match(main, /presence: \(\) => myPresence, onPresence: \(\) => loadMyPresence\(\),\n  isSignedIn: \(\) => !!account, wake: /);
   assert.match(main, /name: myPresence\.name \|\| DEFAULT_PRESENCE_NAME \} : null\),/, 'kode\'s companion: the name, never the handle');
   assert.ok(!/myPresence\?\.name \|\| myPresence\?\.handle/.test(main), 'no handle where a name belongs');
   assert.match(main, /\(myPresence\?\.name \|\| DEFAULT_PRESENCE_NAME\)\.toLowerCase\(\)\) \+ ' \| ' \+ name;/);

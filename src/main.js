@@ -947,9 +947,10 @@ wakeFlow.prepare();
 // a key put in use in another tab of this browser: this tab's card has nothing left to offer
 window.addEventListener('storage', (e) => { if (e?.key === 'y3k.brain' && e.newValue) hideWake(); });
 
-const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setFace, setHands, setCamView, isSignedIn: () => !!account, wake: oneClickHere() ? () => wakeFlow.wake() : null,
+const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setFace, setHands, setCamView,
   // the AI's name, edited under Brain: read from the presence, and the presence loaded again once it is kept
-  presence: () => myPresence, onPresence: () => loadMyPresence() });
+  presence: () => myPresence, onPresence: () => loadMyPresence(),
+  isSignedIn: () => !!account, wake: oneClickHere() ? () => wakeFlow.wake() : null });
 
 let currentMood = 'calm';
 let busy = false;
