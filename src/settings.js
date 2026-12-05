@@ -641,7 +641,7 @@ function kommandPane() {
           // by the same rule the server keeps (src/presence-name.mjs). Signed in only: a guest's is Orion.
           '<div id="name-sec" hidden>' +
             '<h4>Name</h4>' +
-            '<label class="field"><input id="presence-name" type="text" autocomplete="off" spellcheck="false" aria-label="Your AI\u2019s name" /></label>' +
+            '<label class="field"><input id="presence-name" type="text" autocomplete="off" spellcheck="false" aria-label="Your AI\u2019s name" placeholder="' + DEFAULT_PRESENCE_NAME + '" maxlength="' + (NAME_MAX * 2) + '" /></label>' +   // emoji count twice in a field's length; the rule counts characters
             '<div id="presence-name-note" class="muted"></div>' +
           '</div>' +
           '<div class="row"><span>Provider</span><select id="brain-provider"></select></div>' +
@@ -1703,8 +1703,6 @@ function kommandPane() {
     // --- Brain: the NAME first (the row above the provider): checked as the server checks it, kept on the presence,
     // carried everywhere the page and the prompts say it (main.js reloads the presence after a save) ---
     const aiName = $('presence-name');
-    aiName.placeholder = DEFAULT_PRESENCE_NAME;
-    aiName.maxLength = NAME_MAX * 2;   // emoji count twice in a field's length; the rule counts characters
     let aiNameSaving = false;
     const saveAiName = async () => {
       const p = presence();
