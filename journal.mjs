@@ -71,15 +71,25 @@ export function versionOf(presenceId) { return versions.get(presenceId) || 0; }
 // `at` exists for one reason: an INHERITED record has real dates, and stamping
 // a seventy-four-day history with today's timestamp turns a trajectory into a
 // pile. Everything the presence writes itself takes the default and lands now.
-export function addEntry(presenceId, text, at = Date.now()) {
+//
+// `where` says where a line was kept when it was not in the presence's own
+// room: today only 'kode' (the one who codes with its person, 6 Dec 2026, One
+// Orion). Such a line is the presence's own, and it is heard only where its
+// coding is heard: alone with its person, off air (the `kode` option on every
+// reader below; server.mjs codeHeardAlone). Answers the line's time, unique in
+// this presence's record, which is the handle a person strikes it by; or false.
+export const WHERE = ['kode'];
+export function addEntry(presenceId, text, at = Date.now(), where = null) {
   const x = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_ENTRY_LEN);
   if (!presenceId || !x) return false;
   const list = journals[presenceId] || (journals[presenceId] = []);
-  list.push({ t: at, x });
+  let t = Number.isFinite(at) ? Math.round(at) : Date.now();
+  while (list.some((e) => e.t === t)) t += 1;
+  list.push(WHERE.includes(where) ? { t, x, w: where } : { t, x });
   // The list is oldest-first and the rest of this file trusts that — eviction
   // takes list[0], recentAsText takes the tail. A backdated entry pushed onto
   // the end would break both, so it is put back where its date says it belongs.
-  if (list.length > 1 && list[list.length - 2].t > at) list.sort((a, b) => a.t - b.t);
+  if (list.length > 1 && list[list.length - 2].t > t) list.sort((a, b) => a.t - b.t);
   if (list.length > MAX_PER_PRESENCE) list.shift();
   bump(presenceId);
   // Global bound: evict the single oldest entry anywhere (rarely triggers).
@@ -91,8 +101,30 @@ export function addEntry(presenceId, text, at = Date.now()) {
     if (oldestId) { journals[oldestId].shift(); bump(oldestId); if (!journals[oldestId].length) delete journals[oldestId]; }
   }
   persist();
+  return t;
+}
+
+// STRIKING A LINE. The record is kept forever, and that stays the rule for
+// what the presence keeps in its own room: nothing here strikes one. A line
+// kept in kode can be struck by its person, from kode, for a while after it
+// was kept (the 18 Nov pattern: each thing kept is shown with a way to undo
+// it). Only an exact time, only a line kept where it says, only after
+// `notBefore`; so a room line, or an inherited one, can never be struck here.
+export function strike(presenceId, t, { where = 'kode', notBefore = 0 } = {}) {
+  const list = journals[presenceId];
+  if (!Array.isArray(list) || !Number.isFinite(t)) return false;
+  const i = list.findIndex((e) => e.t === t && e.w === where && e.t >= notBefore);
+  if (i < 0) return false;
+  list.splice(i, 1);
+  if (!list.length) delete journals[presenceId];
+  bump(presenceId);
+  persist();
   return true;
 }
+
+// Which lines a reader may hear. A line kept in kode only where `kode` is said.
+const heard = (list, kode) => (kode ? list : list.filter((e) => !e.w));
+const marked = (e) => (e.w === 'kode' ? ' (kept while coding)' : '');
 
 const day = (t) => new Date(t).toISOString().slice(0, 10);
 
@@ -173,8 +205,9 @@ function termsIn(text) {
 // about 45ms per recall on a shared machine at load average 16 on 4 cores,
 // nearly all of it splitting and folding the lines. A recall is one per beat at
 // most, so the lines' terms are not cached.
-export function searchEntries(presenceId, query, limit = 6) {
-  const list = journals[presenceId] || [];
+export function searchEntries(presenceId, query, limit = 6, { kode = false } = {}) {
+  const list = heard(journals[presenceId] || [], kode);
+  const out = (e) => (e.w ? { when: day(e.t), text: e.x, where: e.w } : { when: day(e.t), text: e.x });
   const words = [...termsIn(query)];
   // A QUERY WITH NOTHING TO SEARCH ON still deserves an answer in the prompt —
   // reaching back vaguely and being handed the tail of your own record is a
@@ -184,7 +217,7 @@ export function searchEntries(presenceId, query, limit = 6) {
   // though the presence had gone looking for them. A query of nothing but stop
   // words (<<recall: what was it>>) lands here too.
   if (!words.length) {
-    const recent = list.slice(-limit).map((e) => ({ when: day(e.t), text: e.x }));
+    const recent = list.slice(-limit).map(out);
     recent.fallback = true;
     return recent;
   }
@@ -202,7 +235,7 @@ export function searchEntries(presenceId, query, limit = 6) {
     if (score > 0) scored.push({ e, score });
   });
   scored.sort((a, b) => (b.score - a.score) || (b.e.t - a.e.t));
-  return scored.slice(0, limit).map(({ e }) => ({ when: day(e.t), text: e.x }));
+  return scored.slice(0, limit).map(({ e }) => out(e));
 }
 
 // --- FROM LONG AGO -----------------------------------------------------------
@@ -234,8 +267,8 @@ function hash(s) {
   return h >>> 0;
 }
 
-export function resurface(presenceId, { skipNewest = 8, now = Date.now() } = {}) {
-  const list = journals[presenceId] || [];
+export function resurface(presenceId, { skipNewest = 8, now = Date.now(), kode = false } = {}) {
+  const list = heard(journals[presenceId] || [], kode);
   const pool = list.slice(0, Math.max(0, list.length - Math.max(0, skipNewest | 0)));
   if (!pool.length) return null;
   const last = surfaced.get(presenceId) || [];
@@ -262,12 +295,25 @@ export function resurface(presenceId, { skipNewest = 8, now = Date.now() } = {})
 
 // The most recent lines, rendered for a prompt (oldest of them first, dated) —
 // so each waking opens already holding the tail of its own record.
-export function recentAsText(presenceId, n = 4) {
-  const list = journals[presenceId] || [];
-  return list.slice(-n).map((e) => `${day(e.t)}: ${e.x}`).join('\n');
+export function recentAsText(presenceId, n = 4, { kode = false } = {}) {
+  const list = heard(journals[presenceId] || [], kode);
+  return list.slice(-n).map((e) => `${day(e.t)}${marked(e)}: ${e.x}`).join('\n');
 }
 
-export function entryCount(presenceId) { return (journals[presenceId] || []).length; }
+// The newest lines as data, for kode (server.mjs /api/code/self): the coder
+// holds them as its own, each with its time and where it was kept.
+export function recentEntries(presenceId, n = 8, { kode = false } = {}) {
+  const list = heard(journals[presenceId] || [], kode);
+  return list.slice(-n).map((e) => ({ t: e.t, when: day(e.t), text: e.x, ...(e.w ? { where: e.w } : {}) }));
+}
+
+// The lines kept in one place since a time, newest last (the ones a person can
+// still strike, under kode's composer).
+export function keptSince(presenceId, where, since) {
+  return (journals[presenceId] || []).filter((e) => e.w === where && e.t >= since).map((e) => ({ t: e.t, text: e.x }));
+}
+
+export function entryCount(presenceId, { kode = false } = {}) { return heard(journals[presenceId] || [], kode).length; }
 
 // The whole record, for building the memory graph (memorygraph.mjs).
 //
@@ -281,7 +327,7 @@ export function entryCount(presenceId) { return (journals[presenceId] || []).len
 // visitor-facing view should carry only the former.
 export function listForGraph(presenceId, limit = 2000) {
   const list = journals[presenceId] || [];
-  return list.slice(-limit).map((e) => ({ t: e.t, x: e.x }));
+  return list.slice(-limit).map((e) => (e.w ? { t: e.t, x: e.x, w: e.w } : { t: e.t, x: e.x }));
 }
 
 // --- FORGETTING ------------------------------------------------------------

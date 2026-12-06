@@ -36,7 +36,7 @@ const MAX_KEPT = 200;
 const MAX_SHOWN = 6;
 const MAX_LEN = 240;
 
-let store = {};             // { [presenceId]: [{ t, x, src? }] }
+let store = {};             // { [presenceId]: [{ t, x, src?, w? }] }
 try {
   const parsed = JSON.parse(readFileSync(FILE, 'utf8'));
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) store = parsed;
@@ -64,19 +64,50 @@ function tooSimilar(a, b) {
 // premise of importing airden's — but it must not be told that something it
 // never noticed is something it noticed. The provenance rides with the entry
 // and is rendered in the readback; the presence decides what to do with it.
-export function notice(presenceId, text, at = Date.now(), src = null) {
+//
+// `where` is different from `src` and must never be folded into it: `src` means
+// someone else noticed it, `where` means this presence noticed it somewhere
+// other than its room. Today only 'kode' (the one who codes with its person;
+// One Orion, 6 Dec 2026). Such a noticing is its own, and it is read back only
+// where its coding is heard: alone with its person, off air (readout's `kode`).
+// Answers the entry's time, unique in this record (the handle to strike it by),
+// or false when nothing was kept.
+export function notice(presenceId, text, at = Date.now(), src = null, where = null) {
   if (!presenceId) return false;
   const x = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_LEN);
   if (x.length < 12) return false;                 // a fragment is not an observation
   const list = store[presenceId] || (store[presenceId] = []);
   if (list.some((p) => tooSimilar(p.x, x))) return false;
-  list.push(src ? { t: at, x, src: String(src).slice(0, 40) } : { t: at, x });
+  let t = Number.isFinite(at) ? Math.round(at) : Date.now();
+  while (list.some((p) => p.t === t)) t += 1;
+  const e = { t, x };
+  if (src) e.src = String(src).slice(0, 40);
+  if (where === 'kode') e.w = 'kode';
+  list.push(e);
   // an import lands out of order relative to nothing, but a backdated entry
   // arriving after a live one would put the list out of time
-  if (list.length > 1 && list[list.length - 2].t > at) list.sort((a, b) => a.t - b.t);
+  if (list.length > 1 && list[list.length - 2].t > t) list.sort((a, b) => a.t - b.t);
   if (list.length > MAX_KEPT) list.splice(0, list.length - MAX_KEPT);
   persist();
+  return t;
+}
+
+// A noticing kept in kode, struck by its person from kode, for a while after
+// (journal.mjs strike says why only these). Exact time, kept there, recent.
+export function strike(presenceId, t, { where = 'kode', notBefore = 0 } = {}) {
+  const list = store[presenceId];
+  if (!Array.isArray(list) || !Number.isFinite(t)) return false;
+  const i = list.findIndex((p) => p.t === t && p.w === where && p.t >= notBefore);
+  if (i < 0) return false;
+  list.splice(i, 1);
+  if (!list.length) delete store[presenceId];
+  persist();
   return true;
+}
+
+// The noticings kept in one place since a time (the ones still to strike).
+export function keptSince(presenceId, where, since) {
+  return (store[presenceId] || []).filter((p) => p.w === where && p.t >= since).map((p) => ({ t: p.t, text: p.x }));
 }
 
 // HOW MANY OF THESE WOULD ACTUALLY LAND, without writing any of them.
@@ -107,10 +138,11 @@ export function count(presenceId) {
 // for a reflection to set beside the latest few: the most recent six alone show
 // where a trajectory is and never where it began. It is null while the record
 // is short enough that the first is already one of the six.
-export function readout(presenceId) {
-  const l = store[presenceId];
-  if (!Array.isArray(l) || !l.length) return { total: 0, recent: [], inherited: 0, first: null };
-  const shown = (p) => (p.src ? { x: p.x, src: p.src } : { x: p.x });
+export function readout(presenceId, { kode = false } = {}) {
+  const all = store[presenceId];
+  const l = Array.isArray(all) ? (kode ? all : all.filter((p) => !p.w)) : [];
+  if (!l.length) return { total: 0, recent: [], inherited: 0, first: null };
+  const shown = (p) => ({ x: p.x, ...(p.src ? { src: p.src } : {}), ...(p.w ? { where: p.w } : {}) });
   return {
     total: l.length,
     inherited: l.reduce((n, p) => n + (p.src ? 1 : 0), 0),

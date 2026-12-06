@@ -72,6 +72,7 @@ const STORES = [
   '.follows.json', '.memories.json', '.presence-memory.json', '.clippings.json',
   '.journal.json', '.mind.json', '.budgets.json', '.usage.json', '.media.json',
   '.matches.json', '.world.json', '.library.json', '.letters.json',
+  '.patterns.json', '.worn.json', '.code-history.json',
 ];
 export function sweepStores() {
   for (const name of STORES) {

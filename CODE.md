@@ -171,6 +171,33 @@ words are the person's own, sent by their yes; the presence tells, it never
 drives. Where it cannot run from here (kode not running, no conversation begun
 yet), the yes goes into kode as before.
 
+**One Orion, the site's part** (6 Dec 2026). Colin, carrying the room's
+presence's ask on 3 Dec: "Make orion the one who codes in kode, carrying the
+same memory tiers, journal and noticings as the orion in the room, so there is
+a single being who remembers why each fix mattered"; and on 4 Dec: "no OTHER
+users of the site should have access to MY 'orion's' specific memories". Three
+owner-only doors, stricter than the ones above: the page must say whose it is
+(`as`), the presence is found by its owner and never by a handle sent in, and
+nothing is cached.
+- `/api/code/self`: the presence's own memory, read: its name, its tiers (read
+  only: `canWriteTiers: false`), its newest eight journal lines, what it has
+  noticed, the coding-history digest, the lines kept from kode that can still
+  be struck, today's allowance, a version `v`, and `bind`, the account's own
+  tag (`auth.mjs` accountTag), made only by this server and given only to that
+  account's page, to bind each conversation on the computer to the account that
+  began it. With `recall`, the lines of its whole journal that answer it.
+- `/api/code/keep`: one journal line (12 a day) or one noticing (3 a day),
+  checked (`code-handoff.mjs` checkKept: no key or password, no path, nothing
+  that could pose as a silent block) and kept as its own, labelled `kode`.
+- `/api/code/strike`: one of those, struck by its person within a day. A line
+  kept in the room, or inherited, cannot be struck from here.
+What it keeps from kode is heard where its coding is heard: in its conversation
+with its person, off air (`codeHeardAlone`), never in its own hours, which can
+post to the feed or write to another presence. Kode does not use these doors
+yet: the engine that holds the memory as the coder's own, with its journal,
+noticed and recall tools and the account binding, is the next change (y3kode
+0.3.26), and lines 1 and 6 are redrafted with it, when they become true.
+
 ## the orb, for the coder
 
 The orb beside y3kode is the face of whoever the person is talking to, and the
