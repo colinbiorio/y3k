@@ -16,7 +16,7 @@ export const EVENTS = [
   'question.request', 'question.resolved', 'plan.proposed', 'todo.update', 'subagent.started', 'subagent.progress',
   'subagent.ended', 'usage.turn', 'usage.context', 'usage.limits', 'usage.cost', 'mode.changed',
   'model.changed', 'effort.changed', 'mcp.status', 'fast.changed', 'ultracode.changed', 'files.changed', 'git.status', 'compact',
-  'orb.move', 'computer.action', 'computer.stopped', 'keep.changed', 'raw',
+  'orb.move', 'self.ask', 'self.kept', 'computer.action', 'computer.stopped', 'keep.changed', 'raw',
 ];
 
 export const COMMANDS = [
@@ -28,7 +28,7 @@ export const COMMANDS = [
   'session.limits', 'session.list', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
   'session.toolOutput', 'shell.run', 'permission.answer', 'question.answer', 'mcp.list', 'mcp.add',
   'mcp.remove', 'mcp.toggle', 'mcp.reconnect', 'cloud.check', 'cloud.bring',
-  'audit.tail', 'orb.done', 'brain.complete', 'brain.partial', 'computer.status', 'computer.look', 'computer.act', 'computer.stop',
+  'audit.tail', 'orb.done', 'self.claim', 'self.done', 'brain.complete', 'brain.partial', 'computer.status', 'computer.look', 'computer.act', 'computer.stop',
   'life.status', 'life.start', 'life.state', 'life.do', 'life.stop', 'engine.update',
 ];
 

@@ -5595,6 +5595,8 @@ body.in-code .home-panel-head { display: none; }
   background: linear-gradient(180deg, rgba(255, 158, 207, 0.07), rgba(143, 123, 255, 0.04)); border: 1px solid rgba(255, 158, 207, 0.22); }
 .cv-notecard.writing { flex-direction: row; align-items: center; gap: 10px; font-size: 0.84rem; }
 .cv-notecard.off { opacity: 0.7; }
+/* what the presence kept as it worked (One Orion, y3kode 0.3.26): its newest lines, each with a strike */
+.cv-kept { display: flex; flex-direction: column; gap: 4px; }
 .cv-notehead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.84rem; }
 .cv-noteta { width: 100%; resize: vertical; min-height: 44px; max-height: 200px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.25); color: #eef0f4; font: inherit; font-size: 0.86rem; line-height: 1.5; outline: none; }

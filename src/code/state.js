@@ -704,7 +704,15 @@ export function apply(S, e, { replay = false } = {}) {
       touch(it);
       break;
     }
-    case 'compact': { const it = item('compact', { trigger: e.trigger, preTokens: e.preTokens }); s.items.push(it); touch(it); break; }
+    case 'compact': { const it = item('compact', { trigger: e.trigger, preTokens: e.preTokens }); s.items.push(it); touch(it); s.compactedAt = e.t || Date.now(); break; }
+    // a line the presence kept as it worked here (y3kode 0.3.26): shown under the composer with a strike for a day
+    // (code-view.js keptCard); its time is the handle to strike it by
+    case 'self.kept': {
+      if (!['journal', 'noticed'].includes(e.kind) || !Number.isFinite(e.t)) break;
+      s.kept = [...(s.kept || []).filter((k) => k.t !== e.t), { kind: e.kind, t: e.t, text: String(e.text || '').slice(0, 600) }].slice(-12);
+      out.meta = true;   // the dock redraws it
+      break;
+    }
     case 'notice': case 'error': {
       const it = item('notice', { level: e.level || (e.type === 'error' ? 'error' : 'info'), text: e.text || e.error || '', code: e.code || null });
       s.items.push(it); touch(it);

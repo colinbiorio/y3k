@@ -181,6 +181,7 @@ try {
     assert.equal(again.bind, bindA, 'the same account, the same tag');
     assert.equal(again.v, d.v, 'nothing changed, the same version');
     assert.notEqual((await (await self(bo)).json()).bind, bindA, 'another account, another tag');
+    assert.deepEqual(await (await self(ada, { bindOnly: true })).json(), { bind: bindA }, 'the tag alone, and none of the memory');
   });
 
   let kept1 = null;

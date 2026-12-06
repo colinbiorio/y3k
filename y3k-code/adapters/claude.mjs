@@ -21,13 +21,13 @@
 // or --tools is ever passed, and neither is anything that skips permissions.
 
 import { randomUUID } from 'node:crypto';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve as resolvePath, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
-import { ORB_TOOL_ID } from '../orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
@@ -89,7 +89,9 @@ export function denyRules(configDir) {
   for (const d of dirs) for (const t of ['Read', 'Edit', 'Write']) rules.push(`${t}(${d}/**)`);
   // y3k's own tool, the orb (orb.mjs), is never asked about: it moves the orb
   // beside the chat and touches nothing on the computer
-  return { permissions: { deny: rules, allow: [ORB_TOOL_ID] } };
+  // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the
+  // person's own account through their own page, shown to them with a strike
+  return { permissions: { deny: rules, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] } };
 }
 
 // Values that reach the command line come from the page, so each must look like
@@ -165,7 +167,10 @@ export const taskStatus = (s) => (s === 'completed' ? 'ok' : /^(killed|stopped|c
 // asking --help cannot tell), so an extra the binary rejects at startup is
 // dropped and the session is started again without it (see start() below).
 const UNSUPPORTED = new Map();   // bin path → Set of extras it rejected
-export const OPTIONAL_FLAGS = ['--include-partial-messages', '--replay-user-messages', '--forward-subagent-text', '-n', '--effort'];
+// (--append-system-prompt-file, 0.3.26: the presence's own memory, engine.mjs selfBlock. Dropped by a Claude Code
+// that does not know it, the engine puts the memory on the first line instead: carriesSystem() says which.)
+export const OPTIONAL_FLAGS = ['--include-partial-messages', '--replay-user-messages', '--forward-subagent-text', '-n', '--effort', '--append-system-prompt-file'];
+const VALUED = new Set(['-n', '--effort', '--append-system-prompt-file']);   // an optional flag whose value goes with it
 
 // GOING BACK (resumeAt): Claude Code's own truncating resume, --resume-session-at
 // <message uuid> — the conversation up to and including that message, nothing
@@ -173,7 +178,7 @@ export const OPTIONAL_FLAGS = ['--include-partial-messages', '--replay-user-mess
 // keeps the history's message ids, so a session can go back more than once.
 // Never one of the OPTIONAL_FLAGS: dropped, it would resume the whole
 // conversation the person asked to leave behind.
-export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, skip = null } = {}) {
+export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null } = {}) {
   if (model != null && !isModel(model)) throw new Error('bad model name');
   if (resumeId != null && !isSessionId(resumeId)) throw new Error('bad session id');
   if (sessionId != null && !isSessionId(sessionId)) throw new Error('bad session id');
@@ -194,12 +199,13 @@ export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resu
   }
   if (mcpConfigPath) args.push('--mcp-config', mcpConfigPath);
   if (settingsPath) args.push('--settings', settingsPath);
+  if (systemAppendPath) args.push('--append-system-prompt-file', systemAppendPath);
   for (const a of args) if (FORBIDDEN_ARGS.some((f) => a === f || a.startsWith(f + '='))) throw new Error(`refusing to pass ${a}`);
   if (!skip || !skip.size) return args;
   const out = [];
   for (let i = 0; i < args.length; i++) {
     if (!skip.has(args[i])) { out.push(args[i]); continue; }
-    if (args[i] === '-n' || args[i] === '--effort') i++;   // its value goes with it
+    if (VALUED.has(args[i])) i++;   // its value goes with it
   }
   return out;
 }
@@ -374,6 +380,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     fastSaid();
   }
   let files = [];                  // temp files to remove at the end
+  let systemFile = null;           // the presence's memory, for --append-system-prompt-file (0.3.26)
   const changed = new Set();
   const agentsSeen = new Set();    // subagent ids already announced
   // The CLI sends each finished block as its own `assistant` event, so a block's
@@ -723,8 +730,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID) {
-        // the orb: nothing to ask (and the allow rule above usually means Claude never does)
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name)) {
+        // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
         reply(id, { behavior: 'allow', updatedInput: input });
         return;
       }
@@ -762,6 +769,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   async function start() {
     const settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir)));
     files.push(settings);
+    // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the
+    // command line and gone with the session, so the memory is never in argv, `ps` or the audit
+    systemFile = null;
+    if (opts.systemAppend) { systemFile = tempFile(tmpDir, 'self.md', opts.systemAppend); files.push(systemFile); }
     let mcpConfigPath = null;
     if (opts.mcp && Object.keys(opts.mcp.mcpServers || {}).length) {
       const m = tempFile(tmpDir, 'mcp.json', JSON.stringify(opts.mcp));
@@ -770,7 +781,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const launch = () => {
       const skip = UNSUPPORTED.get(bin) || new Set();
-      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, skip });
+      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip });
       audit?.write('session.spawn', { sid, provider: 'claude', cwd, args });
       const me = child = spawnChild(bin, args, { cwd, env });
       let stderr = '';
@@ -1001,9 +1012,17 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
+  // Its memory is in the system prompt: the file was named, and this Claude Code did not refuse the flag.
+  const carriesSystem = () => !!systemFile && !(UNSUPPORTED.get(bin)?.has('--append-system-prompt-file'));
+  // A newer memory: the same file, rewritten, which Claude Code reads again when the conversation is compacted.
+  function setSystemAppend(text) {
+    if (!systemFile || typeof text !== 'string' || !text) return false;
+    try { writeFileSync(systemFile.path, text, { mode: 0o600 }); return true; } catch { return false; }
+  }
+
   return {
     caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
-    contextUsage, limits, mcpToggle, mcpReconnect, up,
+    contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
   };
 }

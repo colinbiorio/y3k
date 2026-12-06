@@ -150,7 +150,8 @@ export async function pair(port, code, { by = null } = {}) {
 
 // --- the companion ------------------------------------------------------------
 export const RESYNC_GRACE_MS = 1200;
-export function createCompanion({ port, token, onEvent, onStatus, onReset }) {
+// `owner()`: this page's account tag (y3kode 0.3.26), so the engine sends it only its own account's conversations
+export function createCompanion({ port, token, onEvent, onStatus, onReset, owner = () => null }) {
   const auth = { authorization: `Bearer ${token}` };
   let closed = false;
   let ac = null;
@@ -181,6 +182,8 @@ export function createCompanion({ port, token, onEvent, onStatus, onReset }) {
       try {
         const q = new URLSearchParams({ after: String(seq) });
         if (epoch) q.set('epoch', epoch);
+        const o = owner();
+        if (o) q.set('owner', o);
         const r = await fetch(`${base(port)}/v1/events?${q}`, { headers: auth, signal: ac.signal, credentials: 'omit', cache: 'no-store' });
         if (r.status === 401) { setStatus('unpaired'); return; }
         if (!r.ok || !r.body) throw new Error(String(r.status));
@@ -257,6 +260,8 @@ export function createCompanion({ port, token, onEvent, onStatus, onReset }) {
 
   return {
     kind: 'companion', port, cmd, resync,
+    // the stream again, now (the page has learned whose it is): it comes back at once, saying so
+    reconnect() { if (closed || !ac) return false; resyncing = true; ac.abort(); return true; },
     // the epoch of the engine this stream hears (null until its first event)
     get epoch() { return epoch; },
     close() { closed = true; clearTimeout(resyncTimer); ac?.abort(); },

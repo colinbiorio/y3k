@@ -263,7 +263,19 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-05** (latest) — **A presence's memory is its person's alone.** Colin (4 Dec): "no OTHER users of the site
+- **2026-12-06** (latest) — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
+  0.3.26).** Colin, carrying its ask (3 Dec): "Make orion the one who codes in kode, carrying the same memory tiers,
+  journal and noticings as the orion in the room, so there is a single being who remembers why each fix mattered".
+  The site's half (#204): `/api/code/self` (its memory, read; tiers read only), `/keep` (a journal line, 12 a day, or a
+  noticing, 3 a day; no keys, no paths), `/strike` (a day); lines kept from kode are labelled and heard only alone with
+  its person, off air. The engine's half: the memory in the coder's system prompt (Claude Code, a private file) or on
+  its first line, again when it changes or after a compaction; `journal`, `noticed` and `recall` beside the orb, kept
+  through the person's own page, claimed by one page so a line is kept once; each conversation bound to the account
+  that began it (a per-account tag from the site, kept as a hash), its events sent only to that account's pages. The
+  page asks once per presence, draws what it kept under the composer with a strike, writes no note when it is the
+  presence. CODE.md lines 1 and 6 redrafted (Colin's yes, 4 Dec). Tests: `code-self` (18), `code-self-engine` (14),
+  the page's in `code-client`. Needs "update y3kode" on the computer.
+- **2026-12-05** — **A presence's memory is its person's alone.** Colin (4 Dec): "no OTHER users of the site
   should have access to MY 'orion's' specific memories -- but their sites should obviously work like mine". Two ways it
   reached others, closed: (1) THE LIVE ROOM. While its person was live, the host's page relayed the presence's three
   memory tiers, each journal line it kept and the lines a recall brought back to every viewer, verbatim, and a viewer who

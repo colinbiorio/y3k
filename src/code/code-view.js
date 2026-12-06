@@ -160,6 +160,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // 'connected', so the hold begins before the transport does.)
   function connect() {
     if (transport) return;
+    if (bindAsk === 'no' && link?.self && companion()) {
+      bindAsk = 'asking';
+      S.conn = 'connecting';
+      Promise.race([learnBind(), new Promise((r) => setTimeout(r, 3000))]).finally(() => { bindAsk = 'done'; connect(); });
+      return;
+    }
+    if (bindAsk === 'asking') return;
     let first = true;
     const hold = () => { if (!holdAll) { holdAll = []; holdTimer = setTimeout(holdOver, 15000); } };
     const handlers = {
@@ -177,7 +184,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     };
     if (hasDesktopBridge()) { hold(); transport = createDesktop(handlers); S.conn = 'connecting'; return; }
     const saved = savedPairing();
-    if (saved?.token) { hold(); transport = createCompanion({ ...saved, ...handlers }); S.conn = 'connecting'; return; }
+    if (saved?.token) { hold(); transport = createCompanion({ ...saved, ...handlers, owner: () => selfBind }); S.conn = 'connecting'; return; }
     S.conn = 'off';
   }
 
@@ -595,9 +602,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     for (const it of all) s.items.push(it);
   }
 
-  function cmd(obj) {
-    if (!transport) return Promise.resolve({ ok: false, error: 'Not connected to y3kode on this computer.', code: 'offline' });
-    return transport.cmd(obj);
+  async function cmd(obj) {
+    if (!transport) return { ok: false, error: 'Not connected to y3kode on this computer.', code: 'offline' };
+    return transport.cmd(await withSelf(obj));
   }
 
   // `late`: an event that was held (see refreshHello, loadInto). Others with
@@ -607,6 +614,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // A move of the orb is never written to a session's file, nor held.
   function onEvent(e, late = false) {
     if (e.type === 'orb.move') { moveOrb(e); return; }
+    if (e.type === 'self.ask') { answerSelf(e); return; }
     const held = e.sid ? holding.get(e.sid) : null;
     if (held) { held.push(e); return; }
     if (holdAll && (!holdFor || (e.sid && holdFor.has(e.sid)))) { holdAll.push(e); return; }
@@ -3043,8 +3051,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (ag) agentRows(ag, agents);
     const n = notes.get(s.sid);
     keyed(d.card, [s.sid, comp?.name, viewingSid, n ? `${n.state}:${n.include}:${s.items.some((i) => i.kind === 'user')}` : '', s.noteBack && !told.has(s.sid) ? 'back' : '',
-      rememberOn() || '-', s.rememberAsk ? 'ask' : '', s.remembered ? 'rem' + s.remembered.t : ''].join('|'),
-      () => noteCard(s) || noteBackCard(s) || rememberCard(s));
+      rememberOn() || '-', s.rememberAsk ? 'ask' : '', s.remembered ? 'rem' + s.remembered.t : '',
+      // One Orion: the ask, until answered; and the lines it kept that can still be struck
+      canSelf() ? `self:${selfPref() || '?'}` : '', (s.kept || []).filter((k) => !struck.has(k.t)).map((k) => k.t).join(',')].join('|'),
+      () => selfAskCard(s) || keptCard(s) || noteCard(s) || noteBackCard(s) || rememberCard(s));
     arrange(d.strip, [d.work.el, d.todos.el, d.agents.el, d.card.el]);
 
     keyed(d.chips, attachments.length ? 'a' + attachVer : null, attachChips);
@@ -3244,7 +3254,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const notesOn = () => pref('y3k-code:notes') !== 'off';
   function askForNote(sid) {
     const comp = companion();
-    if (!comp || !link?.writeNote || !notesOn()) return;
+    // the one who codes is the presence itself (One Orion): there is no one for it to write a note to
+    if (!comp || !link?.writeNote || !notesOn() || selfOn()) return;
     notes.set(sid, { state: 'writing' });
     renderDock();
     link.writeNote().then((r) => {
@@ -3310,6 +3321,109 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return h('div.cv-notecard.back',
       h('div.cv-notehead', h('span.or-dot'), h('b', `Tell ${comp.name} about it?`), h('span.muted.cv-small', ' A line for its shelf — it sees nothing else of this session.')),
       ta, h('div.cv-acts', h('label.cv-small.muted', always, ' always, without asking'), h('span.cv-grow'), skip, go));
+  }
+
+  // --- ONE ORION (y3kode 0.3.26) ------------------------------------------------------------------------------
+  // Colin, carrying the room's presence's ask, 3 Dec 2026: "Make orion the one who codes in kode, carrying the same
+  // memory tiers, journal and noticings as the orion in the room, so there is a single being who remembers why each fix
+  // mattered." Asked once for this presence: yes, and each conversation begun or picked up here carries the presence's
+  // own memory as the coder's own (the site's /api/code/self, fresh within a minute), with its journal, noticed and
+  // recall tools; what it keeps shows under the composer with a strike for a day. Its tiers are not written from here.
+  // Yes or no, every conversation begun here is bound to this account (the engine's owner: the site's tag for it, held
+  // in this page's memory only), so another account signed in on this browser later never reaches it or hears it.
+  const SELF_ENGINE = '0.3.26';
+  const PAGE_ID = 'p' + Math.random().toString(36).slice(2, 12);
+  const SELF_FRESH_MS = 60 * 1000, SELF_STALE_MS = 20 * 60 * 1000;
+  let selfBind = null, bindAsk = 'no';
+  let selfData = null, selfAt = 0;
+  const selfSent = new Map();   // sid → the memory version that session last carried
+  const selfKey = () => `y3k-code:self:${companion()?.handle || ''}`;
+  const selfPref = () => pref(selfKey());   // 'on', 'off', or not asked yet
+  const engineHasSelf = () => versionAtLeast(hello?.version, SELF_ENGINE);
+  const canSelf = () => !!companion() && !!link?.self && engineHasSelf();
+  const selfOn = () => canSelf() && selfPref() === 'on';
+  async function learnBind() {
+    if (selfBind || !link?.self || !companion()) return selfBind;
+    const r = await link.self({ bindOnly: true });
+    if (r?.bind) { selfBind = r.bind; transport?.reconnect?.(); }
+    return selfBind;
+  }
+  async function freshSelf(maxAge) {
+    if (!selfOn()) return null;
+    if (selfData && Date.now() - selfAt < maxAge) return selfData;
+    const r = await link.self({});
+    if (r?.v) { selfData = r; selfAt = Date.now(); if (r.bind) selfBind = r.bind; }
+    return selfData;
+  }
+  // What goes with a command: whose page this is, to an engine that knows (an older one refuses a field it does not
+  // know); the memory with a start or a pick-up, never a second opinion's; and with a line, a newer memory after a
+  // compaction or a while.
+  async function withSelf(obj) {
+    if (!obj || !engineHasSelf()) return obj;
+    let o = selfBind ? { ...obj, owner: selfBind } : obj;
+    if (!selfOn()) return o;
+    if ((o.cmd === 'session.start' || o.cmd === 'session.resume') && !o.aside) {
+      const me = await freshSelf(SELF_FRESH_MS);
+      if (me) o = { ...o, self: me, owner: selfBind || o.owner };
+    } else if (o.cmd === 'session.send' && o.sid) {
+      const s = S.sessions.get(o.sid);
+      const sent = selfSent.get(o.sid);
+      const due = !!s?.compactedAt && s.compactedAt > (s.selfAt || 0);
+      const me = await freshSelf(due ? 0 : SELF_STALE_MS);
+      if (me && (due || (sent && sent !== me.v))) { o = { ...o, self: me }; if (s) s.selfAt = Date.now(); }
+      if (me) selfSent.set(o.sid, me.v);
+    }
+    if (o.self && o.owner == null && selfBind) o.owner = selfBind;
+    return o;
+  }
+  // The coder keeps a line or recalls (its own tools, y3k-code/orb.mjs): every page of the account hears the ask, the
+  // first to claim it answers, so a line is kept once.
+  async function answerSelf(e) {
+    if (!selfOn() || !['journal', 'noticed', 'recall'].includes(e.op) || !e.id || !e.sid) return;
+    const c = await cmd({ cmd: 'self.claim', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID });
+    if (!c?.ok) return;
+    const done = (r) => cmd({ cmd: 'self.done', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID, ...r }).catch(() => {});
+    if (e.op === 'recall') {
+      const r = await link.self({ recall: e.text });
+      if (!r?.recalled) return done({ ok: false, why: 'the recall did not reach your memory just now' });
+      return done({ ok: true, lines: (r.recalled.entries || []).slice(0, 8).map((x) => ({ when: String(x.when || '').slice(0, 10), text: String(x.text || '').slice(0, 600), ...(x.where === 'kode' ? { where: 'kode' } : {}) })), fallback: !!r.recalled.fallback });
+    }
+    const r = await link.keep(e.op, e.text);
+    selfData = null;   // the memory moved: the next carry reads it again
+    return done(r.ok ? { ok: true, ...(r.t ? { t: r.t, text: String(r.text || '').slice(0, 600) } : {}) } : { ok: false, why: String(r.why || 'it was not kept').slice(0, 300) });
+  }
+  // Asked once for this presence, the first time a conversation is open with an engine that can.
+  function selfAskCard(s) {
+    const comp = companion();
+    if (!comp || !canSelf() || selfPref() || viewingSid) return null;
+    const tool = AGENT_NAME[s.provider] || 'the coding tool';
+    const yes = h('button.btn.btn-allow', { type: 'button' }, `Yes, ${comp.name} codes as itself`);
+    yes.addEventListener('click', () => { pref(selfKey(), 'on'); selfData = null; renderDock(); toast(`${comp.name}'s memory goes with the next conversation you begin or pick up here`); });
+    const no = h('button.btn', { type: 'button' }, 'Not now');
+    no.addEventListener('click', () => { pref(selfKey(), 'off'); renderDock(); });
+    return h('div.cv-notecard.cv-selfask',
+      h('div.cv-notehead', h('span.or-dot'), h('b', `Let ${comp.name} be the one who codes here?`)),
+      h('div.muted.cv-small', `${comp.name} codes with you as itself, with its own memory: its three tiers, its newest journal lines and what it has noticed go with each conversation to ${tool}, and so to its maker, as your room's conversations do on your own sign-in. As it works it can keep a journal line (why a fix mattered) or something it noticed about itself; each shows here with a strike for a day. It never rewrites its tiers from here, and what it keeps here it hears again only with you, off air. You can turn this off in the coding tools drawer.`),
+      h('div.cv-acts', h('span.cv-grow'), no, yes));
+  }
+  // What it kept in this conversation lately, each with a strike while it can be struck.
+  const struck = new Set();
+  function keptCard(s) {
+    const comp = companion();
+    const now = Date.now();
+    const list = (s.kept || []).filter((k) => !struck.has(k.t) && now - k.t < 24 * 3600 * 1000).slice(-3);
+    if (!comp || !list.length) return null;
+    return h('div.cv-kept', ...list.map((k) => {
+      const strike = h('button.cv-link.muted', { type: 'button', title: 'Struck from its memory, as if never kept' }, 'strike');
+      strike.addEventListener('click', async () => {
+        strike.disabled = true;
+        const r = await link.strike(k.kind, k.t);
+        if (r?.ok) { struck.add(k.t); selfData = null; renderDock(); toast(`struck from ${comp.name}'s ${k.kind === 'journal' ? 'journal' : 'noticings'}`); }
+        else { strike.disabled = false; toast('It could not be struck just now.'); }
+      });
+      const text = k.text.length > 160 ? k.text.slice(0, 159) + '…' : k.text;
+      return h('div.cv-hint.cv-remembered', h('span.or-dot'), h('span.muted.cv-small', `${comp.name} ${k.kind === 'journal' ? 'kept in its journal' : 'noticed'}: `), h('span.cv-small', text), h('span.cv-grow'), strike);
+    }));
   }
 
   // THE CODING HISTORY (Colin, 18 Nov: "an integrated memory system that carries between all parts of the website ...
@@ -4860,6 +4974,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const unpair = transport?.kind === 'companion' ? h('button.cv-link', { type: 'button' }, 'Disconnect this browser') : null;
     unpair?.addEventListener('click', async () => { await transport.revoke(); transport.close(); transport = null; S.conn = 'off'; hello = null; toggleDrawer('providers'); redrawHome(); renderChrome(); });
     const comp = companion();
+    const selfRow = comp && canSelf() ? h('div.cv-prov', h('div.cv-provhead', h('b', `${comp.name} codes as itself`), h('span.cv-grow'),
+      (() => { const on = selfPref() === 'on'; const b = h('button.cv-link', { type: 'button' }, on ? 'turn off' : 'turn on'); b.addEventListener('click', () => { pref(selfKey(), on ? 'off' : 'on'); selfData = null; renderProviders(); }); return b; })()),
+      h('div.muted.cv-small', `Its own memory (its tiers, newest journal lines and what it has noticed) goes with each conversation you begin or pick up here, to the coding tool and its maker, and it can keep a journal line or a noticing as it works, each shown with a strike for a day. Off: the coder works without it.`)) : null;
     const rememberRow = comp ? h('div.cv-prov', h('div.cv-provhead', h('b', `${comp.name} remembers your coding`), h('span.cv-grow'),
       (() => { const on = rememberOn() === 'on'; const b = h('button.cv-link', { type: 'button' }, on ? 'turn off' : 'turn on'); b.addEventListener('click', () => { pref('y3k-code:remember', on ? 'off' : 'on'); renderProviders(); }); return b; })()),
       h('div.muted.cv-small', `After each turn, one short line (what you asked, what was done, which files) goes to ${comp.name}'s memory on this site, so it knows what you have built when you talk to it anywhere here. Never the session, never the code.`)) : null;
@@ -4869,7 +4986,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       pref('y3k-code:noteback') === 'always' ? h('div.cv-small', 'Lines back are sent without asking. ', (() => { const b = h('button.cv-link', { type: 'button' }, 'ask me again'); b.addEventListener('click', () => { pref('y3k-code:noteback', 'ask'); renderProviders(); }); return b; })()) : null) : null;
     swap(ui.drawer, drawerHead('Coding tools'),
       h('div.muted.cv-small', 'Each tool runs on its own sign-in, on this computer — y3kode starts the tool you signed into and never sees the sign-in. A key, where one is needed, stays on your computer and never reaches yearthreethousand.com.'),
-      rows, notesRow, rememberRow, h('div.cv-acts', refresh, unpair), cloudBox());
+      rows, selfRow, notesRow, rememberRow, h('div.cv-acts', refresh, unpair), cloudBox());
   }
 
   return {
@@ -4898,6 +5015,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // scripts/code-smoke.mjs feeds made-up events through the same path as the
     // engine's, to watch the screen draw them
     _feed: (e) => onEvent(e),
+    _cmd: (o) => cmd(o),   // tests: a command as the page sends it (One Orion: whose it is, and the memory with it)
+    _bind: () => selfBind,
     _show: showSession,
     _forgetCatalog: () => { catalogClaude = null; },   // tests: ask the site's catalog again
   };

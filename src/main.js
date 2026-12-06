@@ -1056,6 +1056,38 @@ const codeLink = {
       return { ok: r.ok && !!d.ok };
     } catch { return { ok: false }; }
   },
+  // ONE ORION (0.3.26; server.mjs /api/code/self, /keep, /strike). The presence's own memory, read for the one who
+  // codes here (owner-only, never cached: this page says whose it is); a line it keeps as it works, or a recall,
+  // carried to its own account; one struck. `bind` is this account's own tag, which the engine binds each
+  // conversation to. None of it is kept in this page's storage, so another account signed in later cannot find it.
+  async self(o = {}) {
+    if (!myPresence || !account) return null;
+    try {
+      const r = await fetch('/api/code/self', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ as: account.id, presence: myPresence.handle, ...(o.bindOnly ? { bindOnly: true } : {}), ...(o.message ? { message: String(o.message).slice(0, 2000) } : {}), ...(o.recall ? { recall: String(o.recall).slice(0, 200) } : {}) }) });
+      const d = await r.json().catch(() => ({}));
+      if (reloaded(d)) return null;
+      return r.ok ? d : null;
+    } catch { return null; }
+  },
+  async keep(kind, text) {
+    if (!myPresence || !account) return { ok: false, why: 'no presence' };
+    try {
+      const r = await fetch('/api/code/keep', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, presence: myPresence.handle, kind, text }) });
+      const d = await r.json().catch(() => ({}));
+      if (reloaded(d)) return { ok: false, why: 'this page is for another account now' };
+      if (!r.ok) return { ok: false, why: d.error || 'it did not reach the site' };
+      return d.kept ? { ok: true, t: d.kept.t, text: d.kept.text } : { ok: true, t: null, why: d.why || null };
+    } catch { return { ok: false, why: 'the site could not be reached' }; }
+  },
+  async strike(kind, t) {
+    if (!myPresence || !account) return { ok: false };
+    try {
+      const r = await fetch('/api/code/strike', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, presence: myPresence.handle, kind, t }) });
+      const d = await r.json().catch(() => ({}));
+      return { ok: r.ok && !!d.ok };
+    } catch { return { ok: false }; }
+  },
   talk(text) {
     const t = String(text || '').trim();
     if (!t) return;

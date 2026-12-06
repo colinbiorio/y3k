@@ -308,7 +308,12 @@ export function createHttp({ engine, pairing, origins = [], desk = null, onPairC
     // with it, so a browser never pools it for its next request — which, in
     // an update's hand-over, reached the process that had left (close, below).
     res.writeHead(200, { ...baseHeaders(origin), 'content-type': 'text/event-stream; charset=utf-8', connection: 'close', 'x-accel-buffering': 'no' });
-    const write = (e) => { res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`); };
+    // WHOSE PAGE (0.3.26): a page says which account it is for (`owner`, the site's tag for it), and is sent the events of
+    // that account's conversations and of those begun before conversations had an account, never another account's.
+    // A page that says nothing is sent only those.
+    const mine = engine.ownerHash?.(url.searchParams.get('owner')) || null;
+    const theirs = (e) => { const h = e.sid ? engine.ownerOf?.(e.sid) : null; return !!h && h !== mine; };
+    const write = (e) => { if (theirs(e)) return; res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`); };
     const after = Math.max(0, parseInt(url.searchParams.get('after') || '0', 10) || 0);
     const epoch = url.searchParams.get('epoch');
     let backlog = epoch && epoch === engine.epoch ? engine.since(after) : after === 0 && !epoch ? engine.since(0) : null;
