@@ -19,9 +19,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOrb, SELF_TOOLS, SELF_TOOL_IDS } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
-import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS } from '../y3k-code/engine.mjs';
+import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
-import { createHttp } from '../y3k-code/http.mjs';
+import { createHttp, SITE_ORIGINS } from '../y3k-code/http.mjs';
 import { denyRules, buildArgs, OPTIONAL_FLAGS } from '../y3k-code/adapters/claude.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
 import { validateCommand, EVENTS } from '../y3k-code/protocol.mjs';
@@ -131,7 +131,10 @@ await ok('the commands carry it, and the page and the engine speak it alike', ()
   assert.deepEqual(validateCommand({ cmd: 'session.start', provider: 'claude', cwd: '/x', self: SELF() }), { ok: true });
   assert.deepEqual(validateCommand({ cmd: 'session.send', sid: 'a', text: 'x', self: SELF() }), { ok: true });
   assert.deepEqual(validateCommand({ cmd: 'session.resume', provider: 'claude', cwd: '/x', sid: 'a', self: SELF() }), { ok: true });
-  assert.deepEqual(validateCommand({ cmd: 'self.done', ask: 'm1', ok: true, t: 5, text: 'x', lines: [] }), { ok: true });
+  assert.deepEqual(validateCommand({ cmd: 'self.done', ask: 'm1', sid: 'a', ok: true, t: 5, text: 'x', lines: [] }), { ok: true });
+  assert.equal(validateCommand({ cmd: 'self.done', ask: 'm1', ok: true }).ok, false, 'an answer names the session that asked');
+  assert.deepEqual(validateCommand({ cmd: 'session.list', owner: 'x'.repeat(32) }), { ok: true }, 'any command may say whose page it is');
+  assert.equal(validateCommand({ cmd: 'session.list', owner: 'x'.repeat(65) }).ok, false);
   for (const e of ['self.ask', 'self.kept']) assert.ok(EVENTS.includes(e) && PAGE_EVENTS.includes(e), e);
   assert.ok(PAGE_COMMANDS.includes('self.done'));
   const args = buildArgs({ systemAppendPath: '/tmp/f-x/self.md' });
@@ -213,11 +216,11 @@ try {
     const auth = { authorization: engine.orb.server(sid, `http://127.0.0.1:${port}`).headers.Authorization };
     const keep = post(`/mcp/${sid}`, call('journal', { text: 'The binding mattered.' }, 4), auth);
     await until(() => asks.length === 1, 'the ask');
-    assert.equal((await engine.handle({ cmd: 'self.done', ask: asks[0].id, ok: true, t: 77, text: 'The binding mattered.' })).ok, true);
+    assert.equal((await engine.handle({ cmd: 'self.done', ask: asks[0].id, sid, ok: true, t: 77, text: 'The binding mattered.' })).ok, true);
     assert.match((await keep).json.result.content[0].text, /^Kept in your journal/);
     const rec = post(`/mcp/${sid}`, call('recall', { query: 'binding' }, 5), auth);
     await until(() => asks.length === 2, 'the recall');
-    await engine.handle({ cmd: 'self.done', ask: asks[1].id, ok: true, lines: [{ when: '2026-12-06', text: 'A SECRET-ISH RECALLED LINE', where: 'kode' }] });
+    await engine.handle({ cmd: 'self.done', ask: asks[1].id, sid, ok: true, lines: [{ when: '2026-12-06', text: 'A SECRET-ISH RECALLED LINE', where: 'kode' }] });
     assert.match((await rec).json.result.content[0].text, /A SECRET-ISH RECALLED LINE/);
     un();
     const events = readFileSync(join(store.sessionsDir, `${sid}.jsonl`), 'utf8');
@@ -246,6 +249,61 @@ try {
     await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'hi' });
     assert.match(await until(() => linesTo(2).includes('be kind') && linesTo(2), 'the note'), /companion-note/);
     await engine.handle({ cmd: 'session.stop', sid: r.sid });
+  });
+  console.log('\nwhose conversation:');
+
+  // two accounts signed in one after the other on the same browser and engine: each has its own tag from the site
+  const A = 'A'.repeat(20) + 'aaaaaaaaaaaa', B = 'B'.repeat(20) + 'bbbbbbbbbbbb';
+  let mineA = null;
+  await ok('a conversation begun with an account\'s tag is that account\'s: listed, reached and resumed only with it', async () => {
+    assert.equal(ownerHash('short'), null, 'a tag is a tag');
+    assert.notEqual(ownerHash(A), ownerHash(B));
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF(), owner: A });
+    assert.equal(r.ok, true, r.error);
+    mineA = r.sid;
+    assert.equal(readIndex(store).find((x) => x.sid === mineA).ownerH, ownerHash(A), 'kept as a hash');
+    assert.ok(!readFileSync(join(store.sessionsDir, 'index.jsonl'), 'utf8').includes(A), 'never the tag itself');
+    const listed = async (owner) => (await engine.handle({ cmd: 'session.list', ...(owner ? { owner } : {}) })).sessions.map((x) => x.sid);
+    assert.ok((await listed(A)).includes(mineA));
+    assert.ok(!(await listed(B)).includes(mineA), 'not to another account');
+    assert.ok(!(await listed(null)).includes(mineA), 'not to a page that says nothing');
+    assert.ok((await listed(B)).includes(sid), 'a conversation begun before accounts is still everyone\'s on this computer');
+    const no = { ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
+    for (const c of [{ cmd: 'session.send', sid: mineA, text: 'from B' }, { cmd: 'session.load', sid: mineA }, { cmd: 'session.stop', sid: mineA },
+      { cmd: 'session.fork', sid: mineA }, { cmd: 'session.rewind', sid: mineA }, { cmd: 'session.resume', provider: 'claude', cwd: repo, sid: mineA },
+      { cmd: 'self.done', ask: 'm1', sid: mineA, ok: true, t: 1 }, { cmd: 'permission.answer', sid: mineA, requestId: 'x', decision: 'allow' }]) {
+      assert.deepEqual(await engine.handle({ ...c, owner: B }), no, `${c.cmd} with another account's tag`);
+      assert.deepEqual(await engine.handle(c), no, `${c.cmd} with none`);
+    }
+    const psid = readIndex(store).find((x) => x.sid === mineA).providerSessionId;
+    assert.deepEqual(await engine.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: psid, owner: B }), no, 'nor by the coder\'s own id');
+    assert.equal((await engine.handle({ cmd: 'session.send', sid: mineA, text: 'from A', owner: A })).ok !== false, true, 'its own account reaches it');
+  });
+
+  await ok('a page is sent only its own account\'s conversations\' events', async () => {
+    const st2 = createStore(join(base, 'cfg-pair'));
+    const pairing2 = createPairing({ load: st2.tokens, save: st2.setTokens });
+    const http2 = createHttp({ engine, pairing: pairing2 });
+    const p2 = await http2.listen(0);
+    const tok = pairing2.mint({ origin: SITE_ORIGINS[0], agent: 'Chrome' });
+    const hear = (owner) => new Promise((resolve) => {
+      const got = [];
+      const req = request({ host: '127.0.0.1', port: p2, path: `/v1/events?after=0${owner ? `&owner=${owner}` : ''}`, headers: { host: `127.0.0.1:${p2}`, origin: SITE_ORIGINS[0], authorization: `Bearer ${tok}` } }, (res) => {
+        let buf = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => { buf += c; for (const m of buf.matchAll(/^data: (.*)$/gm)) { try { got.push(JSON.parse(m[1])); } catch { /* partial */ } } buf = buf.slice(buf.lastIndexOf('\n\n') + 2); });
+      });
+      req.end();
+      setTimeout(() => { req.destroy(); resolve(got); }, 600);
+    });
+    const [a, b, none] = await Promise.all([hear(A), hear(B), hear(null)]);
+    const of = (list, x) => list.filter((e) => e.sid === x).length;
+    assert.ok(of(a, mineA) > 0, 'its own account hears it');
+    assert.equal(of(b, mineA), 0, 'another account hears nothing of it');
+    assert.equal(of(none, mineA), 0, 'nor a page that says nothing');
+    assert.ok(of(b, sid) > 0, 'a conversation from before is heard as before');
+    await engine.handle({ cmd: 'session.stop', sid: mineA, owner: A });
+    await http2.close();
   });
 } finally {
   clearTimeout(watchdog);

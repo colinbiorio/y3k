@@ -50,7 +50,11 @@ export function startHost(port, { env = process.env, store = createStore(configD
   const engine = createEngine({ store, consent, env, bins, door: () => (orbPort ? `http://127.0.0.1:${orbPort}` : null), update });
   const orbServer = createOrbServer({ engine });
   orbServer.listen().then((p) => { orbPort = p; }).catch(() => { /* no orb tool, everything else as before */ });
-  engine.subscribe((event) => post({ type: 'event', event }));
+  // WHOSE WINDOW (0.3.26, as http.mjs's events): the account its page last spoke for (each command carries its tag),
+  // sent the events of that account's conversations and of those begun before conversations had an account
+  let mine = null;
+  const theirs = (e) => { const h = e?.sid ? engine.ownerOf(e.sid) : null; return !!h && h !== mine; };
+  engine.subscribe((event) => { if (!theirs(event)) post({ type: 'event', event }); });
 
   async function shutdown() {
     engine.shutdown();
@@ -65,10 +69,11 @@ export function startHost(port, { env = process.env, store = createStore(configD
     const m = msg?.data ?? msg;
     if (!m || typeof m !== 'object') return;
     if (m.type === 'cmd') {
+      if (m.cmd && typeof m.cmd === 'object' && 'owner' in m.cmd) mine = engine.ownerHash(m.cmd.owner);
       const result = await engine.handle(m.cmd, { via: 'desktop' });
       post({ type: 'reply', id: m.id, result });
     } else if (m.type === 'since') {
-      post({ type: 'reply', id: m.id, result: engine.since(Math.max(0, m.after | 0)) ?? engine.since(0) ?? [] });
+      post({ type: 'reply', id: m.id, result: (engine.since(Math.max(0, m.after | 0)) ?? engine.since(0) ?? []).filter((e) => !theirs(e)) });
     } else if (m.type === 'consent') {
       const fn = asking.get(m.id);
       asking.delete(m.id);

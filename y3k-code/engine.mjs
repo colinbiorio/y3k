@@ -5,7 +5,7 @@
 // Transports (http.mjs for the companion, the desktop's IPC host) do nothing but
 // authenticate, pass commands to `handle()` and stream `subscribe()`/`since()`.
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { platform, homedir, totalmem } from 'node:os';
@@ -122,6 +122,12 @@ export function handoffBlock(h) {
 // instruction, unable to close its own frame (every bracket in it is turned,
 // as in handoffBlock, and the frame's own are the only real ones). Its tiers are read here and rewritten only in its room.
 export const SELF_MAX_CHARS = 16000;
+// WHOSE CONVERSATION (0.3.26). The engine is paired with a browser, not an account, and two accounts can be signed in,
+// one after the other, on the same browser and engine. Colin, 4 Dec 2026: "no OTHER users of the site should have
+// access to MY 'orion's' specific memories". So a conversation begun with an account's own tag (the site makes it, and
+// gives it only to that account's page) belongs to that account: only a command carrying the same tag reaches it,
+// only that account's pages are sent its events, and it is listed only to them. Kept as a hash.
+export const ownerHash = (tag) => (typeof tag === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(tag) ? createHash('sha256').update(`kode-owner:${tag}`).digest('hex').slice(0, 24) : null);
 const turned = (s, n) => String(s ?? '').replace(/</g, '‹').replace(/>/g, '›').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 // A copy of what the page sent, bounded, with nothing in it the block does not use.
 export function cleanSelf(x) {
@@ -193,6 +199,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // Each conversation's memory, by session, in this engine's memory only (never its store): a revival, or the
   // switch's next line, picks the conversation up with what it held (0.3.26).
   const selves = new Map();   // sid → cleanSelf
+  // whose each conversation is (ownerHash), from the index and every session begun since; null for one begun before
+  const owners = new Map();
+  const ownerOf = (sid) => (typeof sid === 'string' ? owners.get(sid) || null : null);
   const withOrb = (m, sid) => {
     const base = door();
     return base ? { ...m, mcpServers: { ...(m?.mcpServers || {}), [ORB_SERVER]: orb.server(sid, base) } } : m;
@@ -275,6 +284,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   const indexFile = () => join(store.sessionsDir, 'index.jsonl');
   const eventsFile = (sid) => join(store.sessionsDir, `${sid}.jsonl`);
   function indexWrite(rec) {
+    if (rec?.ownerH) owners.set(rec.sid, rec.ownerH);
     try { appendFileSync(indexFile(), JSON.stringify(rec) + '\n', { mode: 0o600 }); } catch { /* reloading is a convenience */ }
   }
   function indexRead() {
@@ -285,7 +295,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       try { const r = JSON.parse(line); bySid.set(r.sid, { ...(bySid.get(r.sid) || {}), ...r }); } catch { /* skip */ }
     }
     return [...bySid.values()];
-  }
+  }  for (const r of indexRead()) if (r.ownerH) owners.set(r.sid, r.ownerH);
+
 
   // LOST: a conversation the coder has no transcript of — one stopped before
   // its first turn never got one, and Claude Code throws old ones away.
@@ -404,7 +415,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const row = rows.find((r) => r.sid === k.sid && r.providerSessionId && !r.lost)
       || rows.filter((r) => r.cwd === k.cwd && r.provider === k.provider && r.providerSessionId && !r.lost && !isAside(r)).sort((a, b) => (b.started || 0) - (a.started || 0))[0];
     if (!row) return { ok: false, error: 'no conversation to pick up' };
-    return startSession({ provider: row.provider, cwd: row.cwd, resumeId: row.providerSessionId, resumeOf: row.sid, self: null });
+    return startSession({ provider: row.provider, cwd: row.cwd, resumeId: row.providerSessionId, resumeOf: row.sid, self: null, ownerH: row.ownerH || null });
   }
 
   // --- your presence, on your own sign-in (brain.mjs) ---------------------------
@@ -477,7 +488,12 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     return run;
   }
 
-  async function startSessionNow({ provider, cwd, model, effort, mode, title, named, handoff, resumeId, fork, resumeOf, resumeAt, priorCut, aside, self }) {
+  async function startSessionNow({ provider, cwd, model, effort, mode, title, named, handoff, resumeId, fork, resumeOf, resumeAt, priorCut, aside, self, ownerH = null }) {
+    // another account's conversation is not continued, forked or gone back in, by its id or by the session before it
+    const theirs = (h) => h && h !== ownerH;
+    if ((isSid(resumeOf) && theirs(ownerOf(resumeOf))) || (resumeId && indexRead().some((r) => r.providerSessionId === resumeId && theirs(r.ownerH)))) {
+      return { ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
+    }
     if (!isProvider(provider)) return { ok: false, error: 'Unknown provider.' };
     const p = PROVIDERS[provider];
     const A = ADAPTERS[p.adapter];
@@ -536,6 +552,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       prior: isSid(resumeOf) ? resumeOf : null, priorCut: Number.isInteger(priorCut) && priorCut >= 0 ? priorCut : null };
     // its memory: what the page brought, else what the conversation it continues held (never a second opinion's)
     s.self = aside ? null : (cleanSelf(self) || (isSid(resumeOf) ? selves.get(resumeOf) || null : null));
+    s.ownerH = ownerH || null;
     if (s.self) {
       selves.set(sid, s.self);
       if (selves.size > 40) selves.delete(selves.keys().next().value);
@@ -585,7 +602,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     }
     // (a second opinion says so in the index: "the conversation" is never one of
     // them. It never did, so the page's "never a second opinion" had nothing to read.)
-    indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}) });
+    indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}), ...(s.ownerH ? { ownerH: s.ownerH } : {}) });
     if (isSid(resumeOf) && !fork) keeper.follow(resumeOf, sid);   // keep going keeps the conversation, under its new id
     emit({ type: 'workspace.recent', folders: recent() });
     return { ok: true, sid, providerSessionId: s.providerSessionId, mode: chosen, auth: auth.method };
@@ -867,7 +884,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       const patch = d.patch.slice(0, 2_000_000);
       return { ok: true, files: parseUnified(patch), truncated: d.patch.length > patch.length };
     },
-    'session.start': async (c) => startSession(c),
+    'session.start': async (c, ctx) => startSession({ ...c, ownerH: ctx.ownerH }),
     'session.send': async ({ sid, text, attachments, handoff, self }) => {
       const { s, error } = live(sid);
       if (error) return { ok: false, error };
@@ -975,8 +992,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     },
     'session.contextUsage': async ({ sid }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.contextUsage(); },
     'session.limits': async ({ sid }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.limits(); },
-    'session.list': async ({ cwd }) => {
-      let rows = indexRead();
+    'session.list': async ({ cwd }, ctx) => {
+      // only the conversations of the account asking, and those begun before conversations had an account
+      let rows = indexRead().filter((r) => !r.ownerH || r.ownerH === ctx.ownerH);
       // (every row pointing at an id known lost carries the mark, an older
       // engine's rows among them: the page passes them over)
       const lost = lostIds(rows);
@@ -985,17 +1003,17 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       return { ok: true, sessions: rows };
     },
     'session.load': async ({ sid }) => loadSession(sid),
-    'session.resume': async ({ provider, cwd, providerSessionId, sid, fork, self }) => {
+    'session.resume': async ({ provider, cwd, providerSessionId, sid, fork, self }, ctx) => {
       let id = providerSessionId;
       if (!id && sid) id = indexRead().find((r) => r.sid === sid)?.providerSessionId;
       const A = isProvider(provider) ? ADAPTERS[PROVIDERS[provider].adapter] : null;
       if (!id || !A || !A.isSessionId(id)) return { ok: false, error: 'Nothing to resume.' };
-      return startSession({ provider, cwd, resumeId: id, fork: !!fork, resumeOf: sid || null, self });
+      return startSession({ provider, cwd, resumeId: id, fork: !!fork, resumeOf: sid || null, self, ownerH: ctx.ownerH });
     },
-    'session.fork': async ({ sid }) => {
+    'session.fork': async ({ sid }, ctx) => {
       const r = indexRead().find((x) => x.sid === sid);
       if (!r?.providerSessionId) return { ok: false, error: 'Unknown session.' };
-      return startSession({ provider: r.provider, cwd: r.cwd, resumeId: r.providerSessionId, fork: true, resumeOf: sid });
+      return startSession({ provider: r.provider, cwd: r.cwd, resumeId: r.providerSessionId, fork: true, resumeOf: sid, ownerH: ctx.ownerH });
     },
     // GOING BACK — Claude Code's rewind, for the conversation: a new session
     // with everything up to just before one of the person's messages (`at`:
@@ -1004,7 +1022,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // the same folder. The files on the computer are not touched. The old
     // session, if it is running, is stopped once the new one is up — one
     // conversation, gone back — but never in the middle of a turn.
-    'session.rewind': async ({ sid, at, cut, model }) => {
+    'session.rewind': async ({ sid, at, cut, model }, ctx) => {
       const rec = indexRead().find((x) => x.sid === sid) || null;
       const was = sessions.get(sid) || null;
       const provider = was?.provider || rec?.provider;
@@ -1017,7 +1035,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (cut != null && !(Number.isInteger(cut) && cut >= 0)) return { ok: false, error: 'Nothing to go back to.' };
       if (was && ['running', 'waiting'].includes(was.adapter.state)) return { ok: false, error: 'It is still working — stop it first (Esc), then go back.', code: 'busy' };
       const r = await startSession({ provider, cwd, mode: was?.mode || rec?.mode, model: model || undefined, title: was?.title || rec?.title || undefined,
-        ...(at != null ? { resumeId: psid, fork: true, resumeAt: at } : {}), resumeOf: sid, priorCut: cut ?? 0 });
+        ...(at != null ? { resumeId: psid, fork: true, resumeAt: at } : {}), resumeOf: sid, priorCut: cut ?? 0, ownerH: ctx.ownerH });
       if (!r.ok) return r;
       // the old one is let go only once the new one is up: a Claude Code that
       // cannot go back (or will not start) leaves the person where they were
@@ -1046,8 +1064,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // the page's answer to a self.ask (0.3.26): kept, not kept and why, or the lines a recall found. A line kept is
     // said to the conversation (self.kept, persisted), so the room can show it with its strike after a reload too;
     // what a recall found is said to the coder alone, never kept in the conversation's file.
-    'self.done': async ({ ask, ok, t, text, why, lines, fallback }) => {
-      const r = orb.selfDone({ id: ask, ok, t, text, why, lines, fallback });
+    'self.done': async ({ ask, sid, ok, t, text, why, lines, fallback }) => {
+      const r = orb.selfDone({ id: ask, sid, ok, t, text, why, lines, fallback });
       if (r && ok && Number.isFinite(t) && r.op !== 'recall') sessions.get(r.sid)?.emit({ type: 'self.kept', kind: r.op, t, text: String(text || '').slice(0, 600) });
       return { ok: !!r };
     },
@@ -1155,7 +1173,14 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     if (!v.ok) return { ok: false, error: v.error, code: 'invalid' };
     const fn = H[obj.cmd];
     if (!fn) return { ok: false, error: `${obj.cmd} is not available yet.`, code: 'not-implemented' };
-    const { id, cmd, ...args } = obj;
+    const { id, cmd, owner, ...args } = obj;
+    // a conversation that belongs to an account is reached only with that account's tag (ownerHash, above)
+    const ownerH = ownerHash(owner);
+    for (const k of ['sid', 'resumeOf']) {
+      const h = ownerOf(args[k]);
+      if (h && h !== ownerH) return { ...(id ? { id } : {}), ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
+    }
+    ctx = { ...ctx, ownerH };
     if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done)/.test(cmd)) {
       audit.write('cmd', { cmd, via: ctx.via || null, origin: ctx.origin || null, sid: args.sid || null });
     }
@@ -1182,7 +1207,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
 
   return {
     epoch: bus.epoch, get seq() { return bus.seq; }, since: bus.since, subscribe: bus.subscribe,
-    handle, hello, ask, shutdown, notice, detectAll, audit, orb,
+    handle, hello, ask, shutdown, notice, detectAll, audit, orb, ownerOf, ownerHash,
     get sessionCount() { return sessions.size; }, liveChildren: liveCount,
   };
 }
