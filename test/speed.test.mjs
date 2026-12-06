@@ -290,7 +290,8 @@ await ok('/compare is sent by the person, from the composer, and started aside',
   assert.match(view, /if \(!\(await readyIn\(r\.sid\)\)\)/, 'a tool that refuses a message before it is ready is waited for');
   // talking to the presence is checked first: "/compare" said to it is words to it
   assert.ok(view.indexOf("if (talkTo === 'orion' && companion()) {\n      if (!text) return;") < view.indexOf('const asked = COMPARE.exec(text);'));
-  assert.match(readFileSync(new URL('../y3k-code/protocol.mjs', import.meta.url), 'utf8'), /'session\.start': \{[^\n]*aside: B\(\) \}/);
+  // (the start's fields go on after it: the presence's memory, y3kode 0.3.26)
+  assert.match(readFileSync(new URL('../y3k-code/protocol.mjs', import.meta.url), 'utf8'), /'session\.start': \{[^\n]*aside: B\(\)[, ][^\n]*\}/);
 });
 
 console.log('\nthe wiring:');
