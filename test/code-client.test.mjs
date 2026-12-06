@@ -1213,6 +1213,31 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  await ok('One Orion: a tag that comes late (a slow site) has this account\'s conversations read again with it', async () => {
+    const sent = [];
+    window.y3kCode = { cmd: async (o) => { sent.push(o); return { ok: true }; }, onEvent: () => () => {}, since: async () => [] };
+    const TAG = 'L'.repeat(32);
+    let answer = null;
+    const link = { companion: () => ({ name: 'Nova', handle: 'late' }), talk: () => {}, self: async (o) => (o.bindOnly ? answer : null) };
+    try {
+      const cv = await viewWith('latebind', { link });
+      cv.open();
+      await settle(20);
+      cv._hello({ version: '0.3.26' });
+      assert.equal(cv._bind(), null, 'no tag yet: the site had not answered');
+      const hellos = sent.filter((o) => o.cmd === 'engine.hello').length;
+      answer = { bind: TAG };
+      await cv._learnBind();
+      await settle(20);
+      assert.equal(cv._bind(), TAG);
+      const again = sent.filter((o) => o.cmd === 'engine.hello');
+      assert.ok(again.length > hellos, 'the conversations were not read again');
+      assert.equal(again.at(-1).owner, TAG, 'and read with the tag');
+    } finally {
+      delete window.y3kCode;
+    }
+  });
+
   // THE PICKER (Colin, 29 Nov 2026: "the first click on the model dropdown should only list the top model tiers -- a
   // second click or 'more models' option lists a longer, scrollable list of all offered models from your provider")
   await ok('the picker: the first click is each family\'s newest and the model on now; "More models" is every model by family; a pick sets it by the tool\'s own name; Codex by its own families', async () => {
