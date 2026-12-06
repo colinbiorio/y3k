@@ -3345,7 +3345,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   async function learnBind() {
     if (selfBind || !link?.self || !companion()) return selfBind;
     const r = await link.self({ bindOnly: true });
-    if (r?.bind) { selfBind = r.bind; transport?.reconnect?.(); }
+    if (r?.bind) {
+      selfBind = r.bind;
+      // learned after kode connected (a slow site): the stream again, saying whose it is, and this account's
+      // conversations read again with it (a companion's stream reads them as it reconnects; the desktop's is asked)
+      if (transport && !transport.reconnect?.()) refreshHello();
+    }
     return selfBind;
   }
   async function freshSelf(maxAge) {
@@ -5017,6 +5022,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     _feed: (e) => onEvent(e),
     _cmd: (o) => cmd(o),   // tests: a command as the page sends it (One Orion: whose it is, and the memory with it)
     _bind: () => selfBind,
+    _learnBind: () => learnBind(),
     _show: showSession,
     _forgetCatalog: () => { catalogClaude = null; },   // tests: ask the site's catalog again
   };
