@@ -1125,6 +1125,94 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   const matchOne = proto.matches;
   proto.matches = function (sel) { return sel.split(',').some((one) => matchOne.call(this, one)); };
 
+  // ONE ORION, THE PAGE (y3kode 0.3.26; Colin, 3-4 Dec 2026: "Make orion the one who codes in kode, carrying the same
+  // memory tiers, journal and noticings as the orion in the room"; "no OTHER users of the site should have access to MY
+  // 'orion's' specific memories")
+  await ok('One Orion: whose page it is goes with every command to an engine that knows; once asked, the presence codes as itself; its asks are answered once; what it keeps shows with a strike', async () => {
+    const sent = [];
+    let claimOk = true;
+    window.y3kCode = { cmd: async (o) => { sent.push(o); return o.cmd === 'self.claim' ? { ok: claimOk } : { ok: true }; }, onEvent: () => () => {}, since: async () => [] };
+    const hadStore = 'localStorage' in globalThis, realStore = globalThis.localStorage, kept = new Map();
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    const TAG = 'T'.repeat(32);
+    const calls = [];
+    const ME = { v: 'v1aaaaaa', bind: TAG, host: 'ada', presence: { handle: 'ada', name: 'Nova' }, tiers: { glimpse: '', short: '', long: 'me' }, journal: { count: 0, recent: [] }, noticed: { total: 0, recent: [] }, codeHistory: '' };
+    const link = {
+      companion: () => ({ name: 'Nova', handle: 'ada' }), talk: () => {},
+      self: async (o) => { calls.push(['self', o]); return o.bindOnly ? { bind: TAG } : o.recall ? { recalled: { query: o.recall, entries: [{ when: '2026-12-06', text: 'the scroll line', where: 'kode' }] } } : ME; },
+      keep: async (kind, text) => { calls.push(['keep', kind, text]); return { ok: true, t: 77, text }; },
+      strike: async (kind, t) => { calls.push(['strike', kind, t]); return { ok: true }; },
+      writeNote: async () => { calls.push(['note']); return { note: 'a note' }; },
+    };
+    try {
+      const cv = await viewWith('oneorion', { link });
+      cv.open();
+      await settle(20);
+      assert.deepEqual(calls[0], ['self', { bindOnly: true }], 'whose page this is was asked first, and none of the memory');
+      assert.equal(cv._bind(), TAG);
+      // an engine before 0.3.26 refuses a field it does not know: nothing is added
+      cv._hello({ version: '0.3.25' });
+      await cv._cmd({ cmd: 'session.list' });
+      assert.equal(sent.at(-1).owner, undefined);
+      cv._hello({ version: '0.3.26' });
+      await cv._cmd({ cmd: 'session.list' });
+      assert.equal(sent.at(-1).owner, TAG, 'every command says whose page it is');
+      await cv._cmd({ cmd: 'session.start', provider: 'claude', cwd: '/tmp/oo', mode: 'ask' });
+      assert.equal(sent.at(-1).self, undefined, 'not asked yet: no memory goes');
+      // a conversation open: asked once
+      const sid = 'oo1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/oo', mode: 'ask' });
+      tick(); await settle(); tick();
+      const ask = () => $('div.cv-selfask');
+      assert.ok(ask(), 'the ask is shown');
+      assert.match(ask().textContent, /Let Nova be the one who codes here\?/);
+      assert.match(ask().textContent, /its three tiers, its newest journal lines and what it has noticed go with each conversation to Claude, and so to its maker/);
+      assert.match(ask().textContent, /It never rewrites its tiers from here/);
+      [...ask().querySelectorAll('button')].find((b) => /^Yes, Nova codes as itself$/.test(b.textContent)).click();
+      tick(); await settle(); tick();
+      assert.equal(kept.get('y3k-code:self:ada'), 'on', 'kept for this presence');
+      assert.ok(!ask(), 'asked once');
+      await cv._cmd({ cmd: 'session.start', provider: 'claude', cwd: '/tmp/oo', mode: 'ask' });
+      assert.equal(sent.at(-1).self?.v, 'v1aaaaaa', 'a start carries its memory');
+      await cv._cmd({ cmd: 'session.start', provider: 'claude', cwd: '/tmp/oo', mode: 'plan', aside: true });
+      assert.equal(sent.at(-1).self, undefined, 'never a second opinion');
+      const reads = calls.filter((c) => c[0] === 'self' && !c[1].bindOnly && !c[1].recall).length;
+      await cv._cmd({ cmd: 'session.resume', provider: 'claude', cwd: '/tmp/oo', sid });
+      assert.equal(sent.at(-1).self?.v, 'v1aaaaaa', 'a pick-up carries it');
+      assert.equal(calls.filter((c) => c[0] === 'self' && !c[1].bindOnly && !c[1].recall).length, reads, 'fresh within a minute: not read again');
+      // its own asks: claimed, then answered; a recall's lines go back to it
+      cv._feed({ type: 'self.ask', sid, id: 'm1', op: 'journal', text: 'The scroll fix mattered.' });
+      await settle(20);
+      assert.ok(sent.some((o) => o.cmd === 'self.claim' && o.ask === 'm1' && o.sid === sid && o.owner === TAG));
+      assert.deepEqual(calls.find((c) => c[0] === 'keep'), ['keep', 'journal', 'The scroll fix mattered.']);
+      const done = sent.find((o) => o.cmd === 'self.done' && o.ask === 'm1');
+      assert.ok(done && done.ok === true && done.t === 77 && done.sid === sid && done.page === sent.find((o) => o.cmd === 'self.claim').page, JSON.stringify(done));
+      claimOk = false;
+      cv._feed({ type: 'self.ask', sid, id: 'm2', op: 'journal', text: 'Claimed by another page.' });
+      await settle(20);
+      assert.equal(calls.filter((c) => c[0] === 'keep').length, 1, 'another page claimed it: nothing kept here');
+      claimOk = true;
+      cv._feed({ type: 'self.ask', sid, id: 'm3', op: 'recall', text: 'scroll' });
+      await settle(20);
+      const rec = sent.find((o) => o.cmd === 'self.done' && o.ask === 'm3');
+      assert.deepEqual(rec.lines, [{ when: '2026-12-06', text: 'the scroll line', where: 'kode' }]);
+      // what it kept shows under the composer, with a strike
+      cv._feed({ sid, type: 'self.kept', kind: 'journal', t: Date.now() - 1000, text: 'The scroll fix mattered.' });
+      tick(); await settle(); tick();
+      const strip = $('div.cv-kept');
+      assert.ok(strip && /Nova kept in its journal: The scroll fix mattered\./.test(strip.textContent), strip?.textContent);
+      strip.querySelector('button').click();
+      await settle(); tick();
+      assert.equal(calls.find((c) => c[0] === 'strike')?.[1], 'journal');
+      assert.ok(!$('div.cv-kept'), 'struck: gone');
+      // and no note is written to it: it is the presence
+      assert.ok(!calls.some((c) => c[0] === 'note'));
+    } finally {
+      if (hadStore) globalThis.localStorage = realStore; else delete globalThis.localStorage;
+      delete window.y3kCode;
+    }
+  });
+
   // THE PICKER (Colin, 29 Nov 2026: "the first click on the model dropdown should only list the top model tiers -- a
   // second click or 'more models' option lists a longer, scrollable list of all offered models from your provider")
   await ok('the picker: the first click is each family\'s newest and the model on now; "More models" is every model by family; a pick sets it by the tool\'s own name; Codex by its own families', async () => {

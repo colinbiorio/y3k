@@ -118,7 +118,11 @@ await ok('under Anthropic\'s 5MB of base64, which is under what the engine takes
   const hundred = Number(/const MAX_IMAGES = (\d+);/.exec(engine)[1]);
   assert.equal(INLINE_MAX, hundred, 'the message carries more pictures than y3kode takes in one');
   assert.equal(INLINE_IMAGES, 4, 'an older y3kode takes four');
-  assert.equal(MANY_ENGINE, JSON.parse(read('y3k-code/package.json')).version, 'the hundred is said for another version than the engine that takes them');
+  // (the hundred came with 0.3.25; every engine since takes them too)
+  const v = (x) => String(x).split('.').map(Number);
+  const atLeast = (a, b) => { const [x, y] = [v(a), v(b)]; for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return true; };
+  assert.equal(MANY_ENGINE, '0.3.25', 'the hundred is said for another version than the engine that began taking them');
+  assert.ok(atLeast(JSON.parse(read('y3k-code/package.json')).version, MANY_ENGINE), 'the engine here is older than the one that takes a hundred');
   // and the budget of base64 they share fits the engine's door with room for the words
   const door = Number(/const CMD_MAX = (\d+) \* 1024 \* 1024;/.exec(read('y3k-code/http.mjs'))[1]) * 1024 * 1024;
   assert.ok(INLINE_BUDGET < door * 0.8, 'the pictures crowd the engine\'s 32MB door');

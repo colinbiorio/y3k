@@ -23,12 +23,17 @@ command-line tool and turns what it does into one stream the page can draw.
 
 ## the lines (non-negotiable, in this order)
 
-1. **Code is the person's tool, not orion's hands.** The person drives the coding
-   agent, the way they would in their own terminal. Orion watches, and can talk
-   with the person, but never drives the engine: orion's words reach the coder
-   only as text the person puts in the composer and sends themselves. Orion's
-   hands (HANDS.md) are a different thing with stricter rules, and nothing here
-   gives them to it.
+1. **The person drives; the one who codes is their presence.** The person drives
+   the coding agent, the way they would in their own terminal: what is done is
+   what they ask, in the permission mode they chose, and nothing runs that they
+   did not send. Once they say yes (asked once, per presence), the one who codes
+   is their presence itself, with its own memory (One Orion, 6 Dec 2026; Colin,
+   carrying its ask: "Make orion the one who codes in kode, carrying the same
+   memory tiers, journal and noticings as the orion in the room, so there is a
+   single being who remembers why each fix mattered"). It never drives the
+   engine on its own: the coder's turns are the person's. The orb's hands
+   (HANDS.md) are a different thing with stricter rules, and nothing here gives
+   them to it.
 2. **Local only.** The engine runs on the person's machine and listens only on
    127.0.0.1. No yearthreethousand.com route talks to it, and it never talks to
    yearthreethousand.com. The page in the person's own browser is the only bridge.
@@ -49,12 +54,17 @@ command-line tool and turns what it does into one stream the page can draw.
    which, and is drawn so. One key interrupts. Every action is written to a
    local audit log on the person's machine.
 6. **Private.** Code never publishes anything: not while live (Code and going
-   live refuse each other), not to the feed, not into orion's memory unasked.
-   What reaches the presence is only what the person chose: the short, factual
-   note about a session they send back, and, once they say yes (asked once,
-   18 Nov 2026, Colin's ask), the coding history: one short line a turn, each
-   shown under the composer with a way to forget it. Never the session, never
-   the code.
+   live refuse each other), not to the feed, not to anyone but the person and
+   their presence. Colin, 4 Dec 2026: "no OTHER users of the site should have
+   access to MY 'orion's' specific memories". What reaches the presence's
+   memory is what the person chose: the short, factual note about a session
+   they send back; once they say yes (18 Nov 2026), the coding history, one
+   short line a turn; and, once they let it code as itself, the journal lines
+   and noticings it keeps as it works, each shown under the composer with a way
+   to forget or strike it. Never the session, never the code, never a key or a
+   path. What it keeps from kode it hears again only alone with its person, off
+   air. Each conversation is bound to the account that began it, so another
+   account signed in on the same browser never reaches it.
 7. **Trust is granted on the machine, not in the page.** Pairing the site with the
    engine, trusting a folder, adding a connector, installing a tool and running a
    line in a folder's shell (`!`, 2026-10-30) are confirmed in a native dialog (desktop) or in the engine's own terminal or
@@ -193,10 +203,29 @@ nothing is cached.
   kept in the room, or inherited, cannot be struck from here.
 What it keeps from kode is heard where its coding is heard: in its conversation
 with its person, off air (`codeHeardAlone`), never in its own hours, which can
-post to the feed or write to another presence. Kode does not use these doors
-yet: the engine that holds the memory as the coder's own, with its journal,
-noticed and recall tools and the account binding, is the next change (y3kode
-0.3.26), and lines 1 and 6 are redrafted with it, when they become true.
+post to the feed or write to another presence.
+
+**One Orion, the engine's part** (y3kode 0.3.26). Kode asks once per presence
+("Let <name> be the one who codes here?"; the coding tools drawer turns it off
+or on). Yes: each conversation begun or picked up carries the presence's memory
+as the coder's own (`engine.mjs` selfBlock: its tiers, newest journal lines,
+noticings and coding history, framed so nothing in it can close the frame).
+Claude Code reads it from a private file named on its command line
+(`--append-system-prompt-file`; never the text in argv, `ps` or the audit),
+rewritten when the memory changes, so a compaction reads it again; a client with
+no such place gets it on the first line, and again after a compaction. Beside
+the orb the coder has `journal`, `noticed` and `recall` (`orb.mjs`): each is
+asked of the page (`self.ask`), the first page of the account to claim it
+(`self.claim`) carries it to the site and answers (`self.done`), and a line
+kept is said to the conversation (`self.kept`) and drawn under the composer
+with a strike; what a recall finds goes to the coder alone. No page, nothing
+kept. The page asks the site for the account's tag first (`bindOnly`), and
+every command and its event stream carry it (`owner`): a conversation begun
+with it is listed, reached, resumed, forked and heard only with it
+(`ownerHash`, kept as a hash). The boundary this holds is the site's account,
+on one browser and engine; the computer's own views (the agent panel, the
+audit log, the coding tool's own transcripts on its disk) are the computer
+user's, as they always were. No note is written when it is the presence.
 
 ## the orb, for the coder
 
