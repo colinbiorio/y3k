@@ -1064,7 +1064,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // the page's answer to a self.ask (0.3.26): kept, not kept and why, or the lines a recall found. A line kept is
     // said to the conversation (self.kept, persisted), so the room can show it with its strike after a reload too;
     // what a recall found is said to the coder alone, never kept in the conversation's file.
-    'self.done': async ({ ask, sid, ok, t, text, why, lines, fallback }) => {
+    // the first page to claim an ask answers it (orb.mjs claim): a line is kept once, however many pages are open
+    'self.claim': async ({ ask, sid, page }) => ({ ok: orb.claim(ask, sid, page || true) }),
+    'self.done': async ({ ask, sid, ok, t, text, why, lines, fallback, page }) => {
+      const by = orb.claimedBy(ask);
+      if (by && by !== true && by !== page) return { ok: false, error: 'Another page is answering that.' };
       const r = orb.selfDone({ id: ask, sid, ok, t, text, why, lines, fallback });
       if (r && ok && Number.isFinite(t) && r.op !== 'recall') sessions.get(r.sid)?.emit({ type: 'self.kept', kind: r.op, t, text: String(text || '').slice(0, 600) });
       return { ok: !!r };

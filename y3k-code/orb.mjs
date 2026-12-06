@@ -162,6 +162,16 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
       emit({ type: 'self.ask', sid, id, op, text, at: now() });
     });
   }
+  // A page that means to answer claims the ask first (`self.claim`): every page of the account hears it, and a line
+  // must be kept once, not once a page. The first claim wins; a claimed ask is answered only by its claimant's
+  // self.done (the engine holds the claim by page, below), and an unclaimed one by anyone.
+  function claim(id, sid, by) {
+    const w = asking.get(id);
+    if (!w || (sid != null && sid !== w.sid) || w.claimedBy) return false;
+    w.claimedBy = by || true;
+    return true;
+  }
+  const claimedBy = (id) => asking.get(id)?.claimedBy || null;
   // The page's answer (the `self.done` command). The first answer wins, and only for the session that asked.
   function selfDone({ id, sid, ok, t, text, why, lines, fallback }) {
     const w = asking.get(id);
@@ -250,5 +260,5 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
     return one(sid, body);
   }
 
-  return { server, close, allowed, move, done, ask, selfDone, rpc, get open() { return tokens.size; }, get waiting() { return waiting.size + asking.size; } };
+  return { server, close, allowed, move, done, ask, selfDone, claim, claimedBy, rpc, get open() { return tokens.size; }, get waiting() { return waiting.size + asking.size; } };
 }

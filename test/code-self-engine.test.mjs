@@ -106,6 +106,21 @@ await ok('a recall: its own lines, dated, labelled where they were kept, and fen
   assert.match(text, /\n- 2026-11-01: The sea\.$/);
 });
 
+await ok('every page of the account hears an ask; the first to claim it answers it, so a line is kept once', async () => {
+  const seen = [];
+  const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true });
+  const p = orb.rpc('s', call('journal', { text: 'once' }));
+  await new Promise((r) => setTimeout(r, 5));
+  const id = seen.at(-1).id;
+  assert.equal(orb.claim(id, 's', 'page-1'), true);
+  assert.equal(orb.claim(id, 's', 'page-2'), false, 'a second page is told no, and keeps nothing');
+  assert.equal(orb.claim(id, 'other', 'page-3'), false, 'nor another session');
+  assert.equal(orb.claimedBy(id), 'page-1');
+  orb.selfDone({ id, sid: 's', ok: true, t: 9 });
+  assert.match((await p).result.content[0].text, /^Kept/);
+  assert.equal(orb.claim(id, 's', 'page-1'), false, 'answered: nothing left to claim');
+});
+
 console.log('\nthe block:');
 
 await ok('its own memory, framed so nothing in it can close the frame or open another, and bounded', () => {
@@ -216,7 +231,10 @@ try {
     const auth = { authorization: engine.orb.server(sid, `http://127.0.0.1:${port}`).headers.Authorization };
     const keep = post(`/mcp/${sid}`, call('journal', { text: 'The binding mattered.' }, 4), auth);
     await until(() => asks.length === 1, 'the ask');
-    assert.equal((await engine.handle({ cmd: 'self.done', ask: asks[0].id, sid, ok: true, t: 77, text: 'The binding mattered.' })).ok, true);
+    assert.equal((await engine.handle({ cmd: 'self.claim', ask: asks[0].id, sid, page: 'p1' })).ok, true);
+    assert.equal((await engine.handle({ cmd: 'self.claim', ask: asks[0].id, sid, page: 'p2' })).ok, false);
+    assert.equal((await engine.handle({ cmd: 'self.done', ask: asks[0].id, sid, page: 'p2', ok: true, t: 78, text: 'twice' })).ok, false, 'only the page that claimed it answers');
+    assert.equal((await engine.handle({ cmd: 'self.done', ask: asks[0].id, sid, page: 'p1', ok: true, t: 77, text: 'The binding mattered.' })).ok, true);
     assert.match((await keep).json.result.content[0].text, /^Kept in your journal/);
     const rec = post(`/mcp/${sid}`, call('recall', { query: 'binding' }, 5), auth);
     await until(() => asks.length === 2, 'the recall');
