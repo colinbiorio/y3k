@@ -42,6 +42,9 @@ export const EVENTS = [
   'files.changed', 'git.status', 'compact',
   // the coder moving the orb (orb.mjs): the page moves it and answers orb.done
   'orb.move',
+  // its own memory, for the one who codes (orb.mjs, 0.3.26): the page keeps or recalls and answers self.done; a line
+  // kept is said to the conversation
+  'self.ask', 'self.kept',
   // the orb's hands on this computer (computer.mjs): shown before each action
   'computer.action', 'computer.stopped',
   // the switch (keep.mjs, 0.3.11): on or off, and what it waits for
@@ -77,8 +80,8 @@ export const COMMANDS = {
   'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
   'github.repos': { q: S(200, false) },
   'github.clone': { repo: S(200), dest: S(4096, false) },
-  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B() },
-  'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O() },
+  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O() },
+  'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O() },
   'session.interrupt': { sid: S(64) },
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
@@ -96,7 +99,7 @@ export const COMMANDS = {
   'session.limits': { sid: S(64) },
   'session.list': { cwd: S(4096, false) },
   'session.load': { sid: S(64) },
-  'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B() },
+  'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O() },
   'session.fork': { sid: S(64) },
   // the conversation's name (0.3.13): empty clears it
   'session.rename': { sid: S(64), name: S(400, false) },
@@ -117,6 +120,7 @@ export const COMMANDS = {
   'cloud.bring': { ref: S(300), cwd: S(4096), method: S(20) },
   'audit.tail': { n: N() },
   'orb.done': { move: S(20), ok: B(true), said: S(400, false), why: S(600, false) },
+  'self.done': { ask: S(20), ok: B(true), t: N(), text: S(600, false), why: S(300, false), lines: A(), fallback: B() },
   // your presence thinking on your own sign-in (brain.mjs)
   'brain.complete': { provider: S(40), system: S(200000), prompt: S(200000), model: S(120, false), effort: S(20, false), tag: S(64, false), image: S(3 * 1024 * 1024, false) },
   'brain.partial': { tag: S(64) },
