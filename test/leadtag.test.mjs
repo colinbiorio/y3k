@@ -738,7 +738,8 @@ ok('both commit points record it, not just one', () => {
   // life, or the reverse, which is exactly how this goes wrong quietly.
   const src = read('server.mjs');
   const wornAt = [...src.matchAll(/worn\.record\(/g)].length;
-  const noticeAt = [...src.matchAll(/patterns\.notice\(/g)].length;
+  // a turn's commit points; kode's door (/api/code/keep, One Orion) keeps a noticing outside any turn, on `p.id`
+  const noticeAt = [...src.matchAll(/patterns\.notice\(presence\.id/g)].length;
   assert.ok(wornAt >= 2, `expected both commit points, found ${wornAt}`);
   assert.equal(noticeAt, wornAt,
     `worn.record runs at ${wornAt} commit points but patterns.notice at ${noticeAt} — ` +

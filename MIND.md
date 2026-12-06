@@ -118,6 +118,15 @@ gone should feel *quiet*, not lobotomised.
   are. Until then they were relayed verbatim to every viewer while the host was
   live. Its unfinished work is its making, not its memory: while the host is
   LIVE it is relayed into the work window, which any viewer can read.
+- Its person's own page reads its tiers, its newest journal lines and what it
+  has noticed through `/api/code/self` (6 Dec 2026, One Orion: the one who codes
+  in kode is the presence, holding its own memory there), owner-only, never
+  cached, never another account's. A journal line or a noticing it keeps while
+  coding is labelled `kode` (`w`), and every reader leaves those out unless it
+  is heard alone with its person, off air: none of its own hours, which can
+  post or write a letter, ever reads one. Its person can strike one from kode
+  for a day; nothing else in the record can be struck. Its tiers are not
+  written from kode.
 - The older line a reflection brings back is in that reflection's prompt and
   nowhere else. It is not in the response, so no browser holds it to relay to a
   room, live or not (INTERIORITY.md).

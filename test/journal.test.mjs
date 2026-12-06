@@ -270,7 +270,7 @@ ok('a reflection sets the first noticing beside the latest six', () => {
   assert.equal(patterns.readout('nobody').first, null);
   // only the reflection's prompt asks for it
   const srv = read('server.mjs');
-  assert.ok(/NOTICED_HINT\(patterns\.readout\(presence\.id\), tendMode === 'reflect'\)/.test(srv));
+  assert.ok(/NOTICED_HINT\(patterns\.readout\(presence\.id, \{ kode: codeHeardAlone\(presence, tendMode\) \}\), tendMode === 'reflect'\)/.test(srv));
   assert.ok(/\$\{reflecting && n\.first \?/.test(srv));
 });
 

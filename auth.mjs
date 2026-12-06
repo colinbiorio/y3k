@@ -356,6 +356,17 @@ export function founderUid() {
 }
 
 // The signed-in user (safe fields) for a request, or null.
+// A tag that stands for one account and nothing else, made with the session
+// secret, so only this server can make it and only that account's own page is
+// ever given it. `purpose` keeps two uses of it from ever matching. Kode binds
+// each conversation on the person's own computer to the account that began it
+// with one (server.mjs /api/code/self, 'kode-owner'): a second account signed
+// in on the same browser and engine cannot present the first one's.
+export function accountTag(uid, purpose) {
+  if (!uid || !purpose) return '';
+  return crypto.createHmac('sha256', SECRET).update(`${purpose}:${uid}`).digest('base64url').slice(0, 32);
+}
+
 export function sessionUser(req) {
   const s = verifySession(parseCookies(req)[COOKIE]);
   if (!s) return null;

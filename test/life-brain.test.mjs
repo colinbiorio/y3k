@@ -352,7 +352,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     // the finished game is
     lifeMoment: route("reqPath === '/api/life/moment'", "reqPath === '/api/chess/finished'"),
     // the coding history (2026-11-18): a turn's short entry for the presence, kept or taken back, never thinking
-    codeHistory: route("reqPath === '/api/code/remember' || reqPath === '/api/code/forget')", "reqPath === '/api/code/handoff' || reqPath === '/api/code/note')"),
+    codeHistory: route("reqPath === '/api/code/remember' || reqPath === '/api/code/forget')", "reqPath === '/api/code/self' || reqPath === '/api/code/keep'"),
+    // One Orion (2026-12-06): its own memory read in kode, a line kept from there, and one struck
+    codeSelf: route("reqPath === '/api/code/self' || reqPath === '/api/code/keep'", "reqPath === '/api/code/handoff' || reqPath === '/api/code/note')"),
   };
   for (const [name, src] of Object.entries(doors)) {
     const code = codeOf(src);
@@ -367,7 +369,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   }
   const kept = codeOf(finished);
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 13, 'a door refuses for another account that is not one of the thirteen, or one does not');
+  // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
+  // presence named that is not its own
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 16, 'a door refuses for another account that is not one of the sixteen, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {

@@ -94,3 +94,66 @@ export function checkTurn(turn) {
 
 // What the page gets about the presence: its public face, and the note.
 export const publicFace = (p) => ({ handle: p.handle, name: p.name, bio: String(p.bio || '').slice(0, 300), scheme: p.scheme || null });
+
+// ONE ORION (Colin, 3-4 Dec 2026: "Make orion the one who codes in kode, carrying the same memory tiers, journal and
+// noticings as the orion in the room, so there is a single being who remembers why each fix mattered"). The one who
+// codes is the person's presence: it reads its own memory there (/api/code/self), and keeps what it would grieve losing
+// as it works (/api/code/keep), a journal line or a noticing, each its own and labelled where it was kept. Its tiers are
+// read there and rewritten only in its room: a coding session reads files and pages anyone could have written, and the
+// self-portrait must not be rewritable from there. What it keeps is heard only where its coding is heard: alone with
+// its person, off air (server.mjs codeHeardAlone). Its person can strike a kept line from kode for a day.
+export const KEEP_KINDS = ['journal', 'noticed'];
+export const KEEP_BOUNDS = { journal: [8, 500], noticed: [12, 240] };
+export const KEEP_PER_DAY = { journal: 12, noticed: 3 };
+export const RECALL_PER_DAY = 200;
+export const SELF_PER_DAY = 600;
+export const KEEP_STRIKE_MS = Number(process.env.KODE_STRIKE_MS) > 0 ? Number(process.env.KODE_STRIKE_MS) : 24 * 3600 * 1000;
+
+// What must never be kept as memory: a key, a token, a private key, a password in the clear. The shapes the common
+// services issue, and a long unbroken run of key-like characters. A false alarm costs one line said again in words.
+const SECRET_SHAPES = [
+  /\bsk-[A-Za-z0-9_-]{16,}/, /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/,
+  /\bxox[abposr]-[A-Za-z0-9-]{10,}/, /\bAKIA[0-9A-Z]{16}\b/, /\bAIza[0-9A-Za-z_-]{30,}/, /-----BEGIN [A-Z ]*PRIVATE KEY/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/, /\b(?:password|passwd|pwd|secret|token|api[_-]?key)\s*[:=]\s*\S{6,}/i,
+];
+export function looksSecret(text) {
+  const s = String(text ?? '');
+  if (SECRET_SHAPES.some((re) => re.test(s))) return true;
+  // 32 or more key-like characters with no break, mixing letters and digits; a git commit's whole name (40 hex) is
+  // what it is, and a line about a fix may well name one
+  for (const run of s.match(/[A-Za-z0-9_+/=-]{32,}/g) || []) {
+    if (/^[0-9a-f]{40}$/.test(run)) continue;
+    if (/[A-Za-z]/.test(run) && /\d/.test(run)) return true;
+  }
+  return false;
+}
+// A place on someone's disk is where, not why: kept lines carry no paths.
+const PATHISH = /(?:^|[\s("'`])(?:~\/|\/(?:Users|home|var|etc|private|tmp|opt|Volumes)\/|[A-Za-z]:\\)/;
+
+// One line to keep, checked: the coding history's own clean, the store's bounds, no secret, no path.
+export function checkKept(kind, text) {
+  if (!KEEP_KINDS.includes(kind)) return { error: 'Keep a journal line or a noticing.', why: 'kind' };
+  const t = line(text, 4000);
+  const [min, max] = KEEP_BOUNDS[kind];
+  if (t.length < min) return { error: kind === 'journal' ? 'A journal line says something.' : 'A noticing is a whole observation.', why: 'too short' };
+  if (t.length > max) return { error: `${kind === 'journal' ? 'A journal line' : 'A noticing'} is ${max} characters at most.`, why: 'too long' };
+  if (looksSecret(t)) return { error: 'That looks like a key or a password, and those are never kept.', why: 'looks like a secret' };
+  if (PATHISH.test(t)) return { error: 'A kept line says why, not where: no paths.', why: 'a path' };
+  return { text: t };
+}
+
+// So many a day per presence and kind, in memory (a deploy resets it; the stores bound the rest).
+export function createDayCaps(perDay, { now = () => Date.now() } = {}) {
+  const seen = new Map();
+  const day = () => new Date(now()).toISOString().slice(0, 10);
+  const used = (k) => { const c = seen.get(k); return c && c.day === day() ? c.n : 0; };
+  return {
+    left: (id, kind) => Math.max(0, (typeof perDay === 'number' ? perDay : perDay[kind]) - used(`${id}:${kind}`)),
+    take(id, kind) {
+      const k = `${id}:${kind}`, n = used(k);
+      if (n >= (typeof perDay === 'number' ? perDay : perDay[kind])) return false;
+      seen.set(k, { day: day(), n: n + 1 });
+      return true;
+    },
+  };
+}
