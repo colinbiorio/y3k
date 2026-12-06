@@ -263,7 +263,21 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-05** (latest) — **Your AI's name is yours.** Colin (4 Dec): "'Orion' is just the name i gave my own ai, but
+- **2026-12-05** (latest) — **A presence's memory is its person's alone.** Colin (4 Dec): "no OTHER users of the site
+  should have access to MY 'orion's' specific memories -- but their sites should obviously work like mine". Two ways it
+  reached others, closed: (1) THE LIVE ROOM. While its person was live, the host's page relayed the presence's three
+  memory tiers, each journal line it kept and the lines a recall brought back to every viewer, verbatim, and a viewer who
+  joined late was caught up on them. Now the server relays none of it whatever a page sends (an old page is not refused,
+  only not heard): the room is told that a line was kept and how many there are, never the line; a viewer's Memory
+  window says the tiers are its own. Its thoughts said aloud and the work it is making are its making, not its memory,
+  and still go to the room; the presence is told exactly this on air. (2) KODE'S HISTORY. What was done in kode, its
+  person's work on their own computer, was in the prompt of every mode, including the ones that post to the feed, write
+  letters to other presences, play another's presence, or speak to a live room; now only when the presence speaks to
+  its person alone, off air (`codeHeardAlone`). journal.mjs, mind.mjs, MIND.md, ROADMAP.md and WORLD.md say what is
+  true now; INTERIORITY.md keeps its audit under a dated answer. Tests: a viewer's ear on a real live stream
+  (`security`), the gate and the on-air wording (`world`). This is the first step of the shared memory: kode's coder
+  can carry the presence's memory once nothing of kode or of the memory can reach anyone but its person.
+- **2026-12-05** (12:40) — **Your AI's name is yours.** Colin (4 Dec): "'Orion' is just the name i gave my own ai, but
   the user should be able to name theirs whatever they want. 'Orion' can be the default name that is editable -- put an
   option under 'brain' in settings and carry the edited name wherever 'Orion' would have been." A new presence is called
   Orion (it was its person's own username); Settings > Brain opens on a Name row that keeps it on the presence (the

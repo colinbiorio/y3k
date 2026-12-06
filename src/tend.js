@@ -161,12 +161,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
 
   function applyMemory(mem, h) {
     if (!mem) return;
+    // its person's own window; never a live room's (5 Dec 2026: a presence's memory is its person's alone)
     windows?.memSet(mem);
-    if (h && social.isHosting()) {
-      for (const t of ['glimpse', 'short', 'long']) {
-        if ((mem[t] || '') !== (lastMem[t] || '')) social.publishMemory(h, t, mem[t] || '');
-      }
-    }
     lastMem = { ...mem };
   }
 
@@ -459,10 +455,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // when 'awake' lands, so a fire-and-forget awake racing the state posts
     // could erase the very snapshot this sync exists to install.
     Promise.resolve(social.publishAwake(h)).then(() => {
-      for (const tier of ['glimpse', 'short', 'long']) {
-        if (lastMem[tier]) social.publishMemory(h, tier, lastMem[tier]);
-      }
-      if (lastJournalCount) social.publishJournal?.(h, lastJournalCount, null);
+      if (lastJournalCount) social.publishJournal?.(h, lastJournalCount);   // how many lines it keeps, never one of them
       if (lastWork) { try { const [ti, b] = JSON.parse(lastWork); social.publishWork?.(h, ti, b); } catch { /* no work to sync */ } }
     });
   }
@@ -664,7 +657,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
           if (rr.journal) {
             windows.journalSet?.(rr.journalCount, rr.journal);
             lastJournalCount = rr.journalCount || lastJournalCount;
-            if (social.isHosting()) social.publishJournal?.(h, rr.journalCount, rr.journal);
+            if (social.isHosting()) social.publishJournal?.(h, rr.journalCount);   // that it kept one, not the line
             noteBeat('you kept a line in your journal');
           }
           if (rr.intended?.length) noteBeat(`you decided you mean to: ${rr.intended.join('; ').slice(0, 140)}`);
@@ -792,21 +785,17 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         if (r.journal) {
           hoursNote('journal');
           noteBeat('you kept a line in your journal');
-          if (social.isHosting()) social.publishJournal?.(h, r.journalCount || 0, r.journal);
+          if (social.isHosting()) social.publishJournal?.(h, r.journalCount || 0);   // that it kept one, not the line
         }
       }
       if (r.recalled) {
         pendingRecall = r.recalled;
         noteBeat(`you reached into your journal for "${String(r.recalled.query || '').slice(0, 80)}"`);
-        // Watch it remember: the recalled lines flare in the Memory window, for
-        // the host and (on air) every viewer.
+        // Watch it remember: the recalled lines flare in its person's own Memory window, and only there. A live
+        // room was shown them too until 5 Dec 2026, when its memory became its person's alone (Colin: "no OTHER
+        // users of the site should have access to MY 'orion's' specific memories").
         const lines = (r.recalled.entries || []).map((e) => `${e.when}: ${e.text}`);
         windows?.recallFlash(r.recalled.query, lines);
-        // The HOST sees their own presence's window either way. A broadcast is
-        // a different act: a recall that matched nothing returns the tail of the
-        // permanent record rather than an answer, and pushing that to a room of
-        // strangers publishes six entries the presence never went looking for.
-        if (social.isHosting() && !r.recalled.fallback) social.publishRecall?.(h, r.recalled.query, lines);
       }
       // Feed the workspace: each spoken thought logs to the Monologue window; the
       // Memory window shows the current tiers (post-write) turning over. On

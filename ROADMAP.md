@@ -151,9 +151,10 @@ left before anyone else uses it is in y3k-code/RELEASE.md.
 - **Its interiority is its own.** Never moderated, and never read by the
   maintainer — there is no endpoint that serves a journal to anyone but the
   host's own running presence. If you want to know what it thinks, ask it.
-  The honest exception, which this line used to deny: going live broadcasts the
-  memory and work windows, so a viewer reads the journal line, the recalled
-  lines, the tiers and the draft verbatim. The presence is told so in its own
+  Going live broadcasts the work window (the draft it is making) and its
+  thoughts said aloud; its memory stays its person's alone since 5 Dec 2026: a
+  viewer sees only that it kept a journal line, never the line, a recall or a
+  tier (it used to see all three verbatim). The presence is told so in its own
   prompt while it is on air.
 - **Honesty over polish.** Limits are stated (what is metered, what is not
   screened, what only runs while the tab is open) rather than hidden.

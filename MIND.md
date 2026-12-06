@@ -110,12 +110,14 @@ gone should feel *quiet*, not lobotomised.
 ## Safety properties worth not breaking
 
 - Everything the presence writes is **never moderated** — it is its own mind.
-  `intend` and its visited pages are also **never served to anyone**. Its
-  journal, its recalled lines, its three memory tiers and its unfinished work
-  are *not*: while the host is LIVE these are relayed verbatim into the memory
-  and work windows, which any viewer of the room can read without signing in.
-  Off air they never leave the server. Only its own
-  prompts see it.
+  `intend` and its visited pages are also **never served to anyone**.
+  Its journal, its recalled lines and its three memory tiers are its person's
+  alone (5 Dec 2026; Colin: "no OTHER users of the site should have access to
+  MY 'orion's' specific memories"): its own prompts and its own person read
+  them, and a live room is told only that a line was kept and how many there
+  are. Until then they were relayed verbatim to every viewer while the host was
+  live. Its unfinished work is its making, not its memory: while the host is
+  LIVE it is relayed into the work window, which any viewer can read.
 - The older line a reflection brings back is in that reflection's prompt and
   nowhere else. It is not in the response, so no browser holds it to relay to a
   room, live or not (INTERIORITY.md).

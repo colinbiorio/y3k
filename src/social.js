@@ -1485,16 +1485,16 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
     on('readend', () => document.body.classList.remove('reading'));
     // The mind workspace, mirrored: thoughts, memory tiers, the post held up.
     on('monologue', (d) => { document.body.classList.add('awake-mirror'); windows?.monoAppend(d.text); });
-    on('memory', (d) => { document.body.classList.add('awake-mirror'); windows?.memSetTier(d.tier, d.text); });
+    // its memory is its person's alone: the tiers say so, and the journal row shows only how many lines it keeps
+    on('memory', () => { document.body.classList.add('awake-mirror'); windows?.memPrivate?.(); });
     on('feed', (d) => { windows?.feedShow(d.text, d.who); document.body.classList.add('feed-open'); });
     on('feedend', () => document.body.classList.remove('feed-open'));
     on('work', (d) => { windows?.workSet(d.title, d.body); document.body.classList.add('work-open'); });
     on('workend', () => { windows?.workClear(); document.body.classList.remove('work-open'); });
-    on('journal', (d) => { document.body.classList.add('awake-mirror'); windows?.journalSet(d.count, d.text); });
-    on('recallshow', (d) => { document.body.classList.add('awake-mirror'); windows?.recallFlash(d.query, d.lines || []); });
+    on('journal', (d) => { document.body.classList.add('awake-mirror'); windows?.memPrivate?.(); windows?.journalSet(d.count, null); });
     // Waking opens a fresh workspace; sleeping closes it (viewers must not be
     // left staring at the last thoughts of a presence that has gone quiet).
-    on('awake', () => { windows?.monoClear(); windows?.memClear(); document.body.classList.add('awake-mirror'); });
+    on('awake', () => { windows?.monoClear(); windows?.memClear(); windows?.memPrivate?.(); document.body.classList.add('awake-mirror'); });
     on('sleep', () => { windows?.monoClear(); windows?.memClear(); windows?.workClear(); document.body.classList.remove('awake-mirror', 'feed-open', 'work-open'); });
     on('end', () => { stopWatching(); onOffline?.(); });
     es.onerror = () => { /* EventSource retries itself; 'end' is authoritative */ };
@@ -1590,15 +1590,14 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   // The mind workspace: thoughts, memory tiers, and the post it's holding up.
   // (The feed author is stamped server-side — the presence's own handle, always.)
   const publishMonologue = (handle, text) => jpost(`/api/live/${handle}/publish`, { kind: 'monologue', text }).catch(() => {});
-  const publishMemory = (handle, tier, text) => jpost(`/api/live/${handle}/publish`, { kind: 'memory', tier, text }).catch(() => {});
   const publishFeed = (handle, text) => jpost(`/api/live/${handle}/publish`, { kind: 'feed', text }).catch(() => {});
   const publishFeedEnd = (handle) => jpost(`/api/live/${handle}/publish`, { kind: 'feedend' }).catch(() => {});
   // Waking/sleeping — bounds the workspace mirror's life on every viewer.
   const publishAwake = (handle) => jpost(`/api/live/${handle}/publish`, { kind: 'awake' }).catch(() => {});
   const publishSleep = (handle) => jpost(`/api/live/${handle}/publish`, { kind: 'sleep' }).catch(() => {});
-  // The journal row + watching it remember (a recall's lines flare for viewers too).
-  const publishJournal = (handle, count, text) => jpost(`/api/live/${handle}/publish`, { kind: 'journal', count, text }).catch(() => {});
-  const publishRecall = (handle, query, lines) => jpost(`/api/live/${handle}/publish`, { kind: 'recallshow', query, lines }).catch(() => {});
+  // The journal row: that it kept a line and how many it holds, never the line; the tiers and a recall's lines are
+  // not sent at all (5 Dec 2026: a presence's memory is its person's alone; the server relays none of it either).
+  const publishJournal = (handle, count) => jpost(`/api/live/${handle}/publish`, { kind: 'journal', count }).catch(() => {});
   // The Work window: the one slow thing it is making, mirrored as it revises.
   const publishWork = (handle, title, body) => jpost(`/api/live/${handle}/publish`, { kind: 'work', title, body }).catch(() => {});
   const publishWorkEnd = (handle) => jpost(`/api/live/${handle}/publish`, { kind: 'workend' }).catch(() => {});
@@ -1622,5 +1621,5 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishMemory, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishRecall, publishWork, publishWorkEnd, avatarStyle };
+  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd, avatarStyle };
 }

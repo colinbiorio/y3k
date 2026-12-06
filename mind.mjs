@@ -175,10 +175,12 @@ export function intentsAsText(presenceId) {
 // body (revision is the craft — same replace-with-cap idiom as the memory
 // tiers), and finishing LETS GO: the slot empties, and whatever the presence
 // wanted to keep of it, it will have posted or journaled itself. Nothing here
-// is ever written by a human. Intentions and visits are served to nobody but
-// the owner; THE WORK IS NOT — while the host is live its title and whole draft
-// body are relayed into the work window beside the orb, which any viewer of the
-// room can read. This comment used to promise otherwise for all three.
+// is ever written by a human. Intentions and visits go to nobody but the
+// owner. THE WORK IS ITS MAKING, NOT ITS MEMORY: while the host is live its title
+// and whole draft body are relayed into the work window beside the orb, which any
+// viewer of the room can read (its memory, the tiers and the journal, is its
+// person's alone since 5 Dec 2026). This comment used to promise otherwise for
+// all three.
 
 export function setWork(presenceId, { title, body } = {}) {
   const m = slot(presenceId);
