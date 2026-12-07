@@ -82,11 +82,11 @@ assert.ok(!/from '\.\//.test(tendSrc) && !tendSrc.includes("import('./"), 'tend.
 // its own hours are a 20 s interval, never begun here
 const realSetInterval = globalThis.setInterval;
 globalThis.setInterval = (fn, ms, ...a) => (ms === 20000 ? 0 : realSetInterval(fn, ms, ...a));
-const { createTend } = await import(`data:text/javascript;base64,${b64(tendSrc)}`);
+const { createTend, TOOK_TOO_LONG, SLOW_REST } = await import(`data:text/javascript;base64,${b64(tendSrc)}`);
 
 // A beat is paced in seconds; here every pause of half a second up to half a
 // minute is a few milliseconds, so a waking's beats run one after another.
-// (A beat's own limit, a minute and a half, is left as it is.)
+// (A beat's own limit, past two minutes, is left as it is.)
 function quick() {
   globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 500 && ms <= 30000 ? 3 : ms, ...a);
   return () => { globalThis.setTimeout = realSetTimeout; };
@@ -95,7 +95,7 @@ function quick() {
 // a fresh page and one tend on it; `rig.press()` is a press of the komputer mark.
 // s.win keeps what the windows were asked to show; `aside` is a line of their
 // host's waiting for the next beat (main.js hostAside).
-function rig({ speak = async () => {}, beatLimitMs, reading, aside = null } = {}) {
+function rig({ speak = async () => {}, beatLimitMs, slowAtMs, reading, aside = null } = {}) {
   docEls = {};
   docBody.clear();
   docBody.add('in-home');
@@ -108,7 +108,7 @@ function rig({ speak = async () => {}, beatLimitMs, reading, aside = null } = {}
     getBusy: () => s.busy, setBusy: (v) => { s.busy = v; }, getGen: () => s.gen,
     speak: async (t) => { s.spoken.push(t); s.busyWhenSpoken.push(s.busy); await speak(t); }, stopSpeak() {},
     onAlive: (on) => s.alive.push(on), getHostAside: () => { const a = s.aside; s.aside = null; return a; }, restoreHostAside: (a) => s.asides.push(a),
-    getMusic: () => '', onInvite: (i) => s.invites.push(i), isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(reading ? { reading } : {}),
+    getMusic: () => '', onInvite: (i) => s.invites.push(i), isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(slowAtMs ? { slowAtMs } : {}), ...(reading ? { reading } : {}),
   });
   return { tend, s, press: () => docEls['brain-toggle'].fire('click'), dance: () => docEls['chat-dance'].fire('click') };
 }
@@ -446,7 +446,8 @@ await ok('a reflection let go keeps its journal, its memory and its work too', a
   } finally { tend.stop(); done(); }
 });
 
-await ok('a beat the site never answers is let go at its limit, and counts as one that did not land', async () => {
+await ok('a beat the site never answers is let go at its limit and says it took too long, once; three in a row rest it, saying so', async () => {
+  // (7 Dec 2026, the review of the hands: it was said as the plan failing, and counted with the failures)
   await onPlan();
   answering(() => new Promise(() => {}));
   const done = quick();
@@ -457,8 +458,64 @@ await ok('a beat the site never answers is let go at its limit, and counts as on
     assert.ok(await until(() => s.alive.includes(false)), 'it waited for good');
     assert.equal(beats().length, 3);
     assert.ok(beats().every((b) => b.signal?.aborted), 'a beat past its limit was not let go');
-    assert.deepEqual(s.said, [brain.OWN_FAILED]);
+    assert.deepEqual(s.said, [TOOK_TOO_LONG, SLOW_REST], 'a beat that ran out of time was said as something else');
   } finally { tend.stop(); done(); }
+});
+
+await ok('its limit waits past the system\'s own: past y3kode\'s and the relay\'s on the own plan, past the provider\'s on a key', async () => {
+  const limits = [];
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...a) => { if (ms >= 60000) limits.push(ms); return real(fn, ms >= 500 && ms <= 30000 ? 3 : ms, ...a); };
+  try {
+    for (const [on, want] of [[onPlan, 200000], [onKey, 130000]]) {
+      await on();
+      answering(() => new Promise(() => {}));
+      limits.length = 0;
+      const { tend, press } = rig();
+      asked.length = 0;
+      press();
+      assert.ok(await until(() => beats().length === 1));
+      assert.deepEqual(limits, [want]);
+      assert.ok(want > 190000 || (want > 120000 && on === onKey), 'a beat is let go before the system gives up on it');
+      tend.stop();
+    }
+  } finally { globalThis.setTimeout = real; }
+});
+
+await ok('a beat that did not land after the system\'s own limit took too long: said so, not as the plan, and counted apart from the failures', async () => {
+  await onPlan();
+  const slowly = () => new Promise((r) => realSetTimeout(() => r(answer({ available: false, reason: 'upstream' })), 15));
+  // two that ran out of time, a failure, and a thought: nothing rests it, and each is said as what it was
+  answering((n) => (n <= 2 ? slowly() : n === 3 ? answer({ available: false, reason: 'upstream' }) : said('Here.')));
+  let done = quick();
+  try {
+    const { tend, s, press } = rig({ slowAtMs: 10 });
+    press();
+    assert.ok(await until(() => s.said.includes('Here.')), 'it rested, or stopped asking');
+    assert.deepEqual(s.said, [TOOK_TOO_LONG, brain.OWN_FAILED, 'Here.']);
+    assert.deepEqual(s.alive, [true], 'a thought that took too long was counted with the failures');
+    tend.stop();
+  } finally { done(); }
+  // …but a reason of its own, said by y3kode, is said as that reason, however long it took
+  ownBrain.noteOwnFailure({ code: 'limit', resets: '4pm' });
+  answering(() => slowly());
+  done = quick();
+  try {
+    const { s, press } = rig({ slowAtMs: 10 });
+    press();
+    assert.ok(await until(() => s.alive.includes(false)));
+    assert.deepEqual(s.said, [brain.ownLimitLine('4pm')]);
+  } finally { done(); ownBrain.noteOwnFailure(null); }
+  // on a key: a provider that could not be reached in time took too long; a key it refused did not
+  onKey();
+  answering(() => new Promise((r) => realSetTimeout(() => r(answer({ available: false, reason: 'upstream', why: 'unreachable', provider: 'anthropic' })), 15)));
+  done = quick();
+  try {
+    const { s, press } = rig({ slowAtMs: 10 });
+    press();
+    assert.ok(await until(() => s.alive.includes(false)));
+    assert.deepEqual(s.said, [TOOK_TOO_LONG, SLOW_REST]);
+  } finally { done(); }
 });
 
 await ok('resting the komputer lets go of the beat on its way, so the site stops thinking it', async () => {

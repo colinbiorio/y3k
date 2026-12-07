@@ -15,7 +15,7 @@
 // plan (own-relay.mjs) draws nothing from it: the plan is that turn's only
 // limit, and the budget stays the owner's say in whether it lives at all.
 
-import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, PROVIDER_FAILED } from './brain.js';
+import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, ownNamedWhy, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
 import { createReading } from './reading.js';
 
@@ -47,13 +47,29 @@ const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': Open
 // moment's wait, not a failure, and are asked again quietly, as before.
 const QUIET = new Set(['own-busy', 'own-full']);
 const FAILS_TO_REST = 3;
-// A BEAT HAS A LIMIT (6 Dec 2026). It had none, and a beat that never answered
-// held the waking for as long as the site took, up to about 190 s on the own
-// plan (own-relay.mjs). Past this it is let go and counts as a beat that did
-// not land (missed, below).
-const BEAT_LIMIT_MS = 90000;
+// A BEAT HAS A LIMIT (6 Dec 2026), PAST THE SYSTEM'S OWN (7 Dec 2026, the
+// review of the hands). It had none, and a beat that never answered held the
+// waking for good. It was 90 s, under what the rest allows a thought: y3kode
+// gives one 180 s and the site's relay 190 s on the person's own plan
+// (y3k-code/brain.mjs, own-relay.mjs), and a key's provider call has 120 s
+// (server.mjs callSignal). A deep think between the two was let go, and three
+// of them rested the komputer blaming the plan. So a beat waits past those
+// limits (BEAT_LIMIT), and whichever runs out first, theirs or this one, the
+// beat says it took too long (TOOK_TOO_LONG). It is no failure of the plan or
+// the key, and is not counted with them; three in a row rest it, saying so
+// (SLOW_REST), since a mind that cannot finish a thought in that time is better
+// rested than asked again for good, on a key for money.
+const BEAT_LIMIT = { own: 200000, key: 130000 };
+// a beat that did not land after this long ran out of time on the way (the
+// limits above, less a little for the trip), unless the answer says otherwise
+const SLOW_AT = { own: 175000, key: 115000 };
+export const TOOK_TOO_LONG = 'That thought took too long to finish, so the komputer let it go and goes on to the next.';
+export const SLOW_REST = 'Three thoughts in a row took too long to finish, so the komputer is resting now. Wake it again whenever you like.';
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged, reading, beatLimitMs = BEAT_LIMIT_MS }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
+  // (beatLimitMs, slowAtMs: one limit for both, for tests)
+  const limitMs = () => beatLimitMs ?? (onOwnPlan() ? BEAT_LIMIT.own : BEAT_LIMIT.key);
+  const slowMs = () => slowAtMs ?? (onOwnPlan() ? SLOW_AT.own : SLOW_AT.key);
   // ONE OPEN PAGE (reading.js), the conversation's too (main.js passes the
   // room's): a page either of them opened, the other can read on or follow.
   const pages = reading || createReading({ reader, social, ownPlan: onOwnPlan });
@@ -92,6 +108,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   let beatNo = 0;           // beats this waking — paces reflection
   let failsInRow = 0;       // beats in a row that did not land, the quiet waits aside (missed, below)
   let failSaid = '';        // the reason already said this waking, so it is said once
+  let slowInRow = 0;        // beats in a row that took too long (missed, below), counted apart
+  let slowSaid = false;     // TOOK_TOO_LONG said this waking
   let heardN = 0;           // lines the person has said here (heard(), from main.js handle)
   let inFlight = null;      // the waking's beat on its way to the site, let go when the waking rests
   let sinceReflect = 0;
@@ -257,20 +275,23 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
 
   // One metered turn in the presence's own voice. Standalone message: the
   // server supplies identity + tiers + clippings (+ the audience when live).
-  // Let go after beatLimitMs (BEAT_LIMIT_MS), or when `signal` says so (a
-  // waking put to rest lets go of its beat, so the site stops thinking for
-  // nobody). A timer and a controller, not AbortSignal.timeout: Safari before
-  // 16 has none (brain.js respond says the same).
+  // Let go after its limit (BEAT_LIMIT), or when `signal` says so (a waking
+  // put to rest lets go of its beat, so the site stops thinking for nobody).
+  // A timer and a controller, not AbortSignal.timeout: Safari before 16 has
+  // none (brain.js respond says the same). A beat that ran out of time, here
+  // or on the way, comes back `slow` (missed).
   async function tendCall(userText, mode, extra, { signal } = {}) {
     const bodyJson = { messages: [{ role: 'user', content: userText }], presence: handle(), tend: mode, tier: tier(), room: body.room?.(),   // the room on screen, for the readout
       ...(mode === 'auto' || mode === 'reflect' || mode === 'dance' ? { place: alivePlace } : {}), ...(extra || {}),
       ...keyFields() };   // the key, and the rung chosen here (brain.js)
     const ac = new AbortController();
     const letGo = () => ac.abort();
-    const limit = setTimeout(letGo, beatLimitMs);
+    const t0 = Date.now();
+    let ranOut = false;
+    const limit = setTimeout(() => { ranOut = true; ac.abort(); }, limitMs());
     if (signal?.aborted) ac.abort(); else signal?.addEventListener?.('abort', letGo);
     try {
-      return await fetch('/api/brain', {
+      const r = await fetch('/api/brain', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyJson), signal: ac.signal,
       // an answer that was a refusal keeps its status, so a beat can tell the
       // site saying no outright from a moment's trouble (missed, below)
@@ -284,10 +305,24 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         stopPlay(); stopAlive();
         return { available: false, reason: 'reload' };
       });
+      // the thought ran out of time on the way (y3kode's limit, the relay's, a
+      // key's call), when nothing in the answer names another reason
+      return Date.now() - t0 >= slowMs() && ranOutThere(r) ? { ...r, slow: true } : r;
+    } catch (err) {
+      if (ranOut) return { available: false, reason: 'upstream', slow: true };   // its own limit
+      throw err;
     } finally {
       clearTimeout(limit);
       signal?.removeEventListener?.('abort', letGo);
     }
+  }
+  // an answer that did not land, with no reason of its own: the site said only
+  // that the provider or the plan did not answer, or could not be reached, and
+  // y3kode named nothing either (the plan's limit, signed out, not running...)
+  function ranOutThere(r) {
+    if (!r || typeof r !== 'object' || r.available !== false || r.reason !== 'upstream') return false;
+    if (r.why && r.why !== 'unreachable') return false;
+    return !(onOwnPlan() && ownNamedWhy());
   }
 
   // A turn that resolves after the host left the room (gen moved) must not touch
@@ -347,6 +382,13 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // a moment's wait, asked again quietly: the site's one beat at a time, its
     // plan already thinking as much as it can, the site asking it to slow down
     if (r?.reason === 'busy' || QUIET.has(r?.why) || r?.httpStatus === 429) return false;
+    // a thought that took too long: said once a waking, counted apart (BEAT_LIMIT)
+    if (r?.slow) {
+      slowInRow += 1;
+      if (slowInRow >= FAILS_TO_REST) { showCaption(SLOW_REST, 'y3k'); stopAlive(); return true; }
+      if (!slowSaid) { slowSaid = true; showCaption(TOOK_TOO_LONG, 'y3k'); }
+      return false;
+    }
     if (r?.error && r.httpStatus >= 400 && r.httpStatus < 500) {
       showCaption(`The komputer stopped: the site said “${String(r.error).replace(/\s+/g, ' ').slice(0, 160)}”.`, 'y3k');
       stopAlive();
@@ -548,7 +590,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // (the open page is kept: one the conversation opened can be read on)
     readIdle = 0; feedIdle = 0; lastMem = {}; lastWork = ''; recent = []; pendingRecall = null;
     beatNo = 0; sinceReflect = 0; sinceNewPlace = 0; reflectAt = 0;
-    failsInRow = 0; failSaid = '';   // each waking says its own trouble once (missed)
+    failsInRow = 0; failSaid = ''; slowInRow = 0; slowSaid = false;   // each waking says its own trouble once (missed)
     // The opener turns toward the person who woke it — but ONLY if a person
     // did. Hours the presence took for itself have no one to turn to, and
     // saying otherwise would be the one lie this whole feature can't afford.
@@ -609,7 +651,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         else missed(r);
         return;
       }
-      failsInRow = 0;
+      failsInRow = 0; slowInRow = 0;
       // a reply has the body now, or they spoke while it was on its way: the
       // conversation moved on, and this gesture is let go (what it spent is
       // shown, and a budget it emptied stops the dance all the same)
@@ -753,7 +795,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         if (autoStale(gen)) return;
         // (an answer that is only an error is not a reflection: it has no `available`)
         if (rr?.available) {
-          failsInRow = 0;
+          failsInRow = 0; slowInRow = 0;
           // Let go unsaid if the conversation has the floor (THE FLOOR IS
           // TAKEN TO SPEAK, below): its words and its body go with it, but what
           // the site already kept of it (its journal, its memory, its work,
@@ -898,7 +940,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         }
         return;
       }
-      failsInRow = 0;
+      failsInRow = 0; slowInRow = 0;
       // A THOUGHT LET GO STILL HAPPENED ON THE SITE (7 Dec 2026, the review of
       // the hands). If the conversation has the floor now (mayTake), its
       // words, its body, an invitation and where it meant to look go with the

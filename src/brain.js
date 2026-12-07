@@ -321,6 +321,10 @@ export const OWN_LINES = {
   'needs-key': 'Claude Code on this computer is set to use a key it does not have. Settings → Brain shows where it stands.',
   busy: 'Claude Code on your computer is already thinking as much as it can at once; a moment, and ask again.',
 };
+// whether y3kode named a reason of its own for the turn that just failed (a
+// line above says it), rather than only that Claude Code did not answer
+// (tend.js: a beat that failed that way after y3kode's limit ran out of time)
+export const ownNamedWhy = (recent = recentOwnFailure()) => !!recent && (recent.code === 'limit' || Object.hasOwn(OWN_LINES, recent.code));
 export function ownFailedLine(recent = recentOwnFailure()) {
   if (!recent) return OWN_FAILED;
   if (recent.code === 'limit') return ownLimitLine(recent.resets);
