@@ -148,7 +148,8 @@ await ok('talking to the presence from Code never publishes, not even to your ow
     'a reply to Code goes into the waking\'s thread, or onto the air');
   assert.equal(main.split('tend.noteChat(').length, 2, 'the waking hears a chat from a second place, past the !priv gate');
   // and held lines never change privacy: one entry per kind (run in shapes.test.mjs)
-  assert.match(main, /if \(last && last\.private === priv\) \{/);
+  // (7 Dec 2026: and a second page held gets an entry of its own: reading.test.mjs runs it)
+  assert.match(main, /if \(last && last\.private === priv && !\(page && last\.page\)\) \{/);
   // nor through the chessboard's table talk, which goes into the think prompt;
   // on Lichess the presence's say is posted where the opponent reads it, and a
   // game keeps running while you code (2026-10-03). Its listener is cut out of
