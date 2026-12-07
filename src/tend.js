@@ -592,6 +592,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       }
       const r = await safeCall(userText, 'dance', undefined, { signal: beat.signal });
       if (autoStale(gen)) return;
+      if (!r && heardN !== heardAt) return;   // let go because they spoke (heard): not a failure
       if (!r?.available) {
         if (r?.reason === 'budget') { refreshBudget(); stopAlive(); }
         // BYOK is a hard wall, not a transient: without saying so, the mark
@@ -855,6 +856,12 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       const isWake = wakeBeat; wakeBeat = false; // one beat, then its own time begins
       const r = await safeCall(userText, 'auto', { ...(isWake ? { wake: true } : {}), ...(aliveAlone ? { alone: true } : {}), ...(pages.cur()?.url ? { openUrl: pages.cur().url } : {}) }, { signal: beat.signal });
       if (autoStale(gen)) return;
+      // let go because they spoke (heard): not a beat that failed, a thought given way
+      if (!r && heardN !== heardAt) {
+        if (aside) restoreHostAside?.(aside);   // unless they have said something newer since
+        noteBeat(LET_GO);
+        return;
+      }
       if (!r?.available) {
         if (r?.reason === 'budget') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); }
         else if (r?.reason === 'byok') { showCaption(noBrain('For your presence to think on its own'), 'y3k'); stopAlive(); }   // as in the dance, above
@@ -1214,8 +1221,9 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   // that somehow outlived the screen from playing onto the orb being watched.
   return { refreshBudget, isRunning, isAlive: () => alive, isPlaying: () => playing, togglePlay, stopPlay, syncLive, noteChat, noteInviteDecline: () => { if (alive) declinedInvite = true; }, stop: () => { stopPlay(); stopAlive(); },
     // the person said something here (main.js handle): a beat thinking now lets
-    // its thought go rather than talk over the conversation (autoBeat)
-    heard: () => { heardN += 1; },
+    // its thought go rather than talk over the conversation (autoBeat), and
+    // lets go of the site at once, so the turn on their plan is theirs
+    heard: () => { heardN += 1; inFlight?.abort(); },
     // airden (src/airden.js) shares the presence's one budget with the komputer
     // and takes turns with it: pressing airden lets a waking rest, and the same
     // popup shows what is left — on the press, and drained on every stretch.

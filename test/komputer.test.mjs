@@ -273,11 +273,15 @@ await ok('they spoke while it thought: the thought is let go unsaid, and the nex
     press();
     assert.ok(await until(() => beats().length === 1));
     tend.heard();   // a line of theirs started a turn (main.js handle), and was answered
+    assert.ok(beats()[0].signal?.aborted, 'the beat held on to their plan after they spoke');
     first.res(said('Something from before they spoke.'));
     assert.ok(await until(() => beats().length === 2), 'the waking stopped');
     assert.deepEqual([s.said, s.spoken], [[], []], 'a thought from before they spoke was said over the conversation');
     assert.equal(s.busy, false);
     assert.match(beats()[1].body.messages[0].content, /they spoke while you were thinking, so you let that thought go unsaid/, 'its own thread does not know');
+    // and a thought let go is not a beat that failed: three of them never rest it
+    for (let i = 0; i < 3; i++) { const n = beats().length; tend.heard(); assert.ok(await until(() => beats().length > n)); }
+    assert.deepEqual([s.alive, s.said], [[true], []], 'thoughts let go for them were counted as failures');
   } finally { tend.stop(); done(); }
 });
 
