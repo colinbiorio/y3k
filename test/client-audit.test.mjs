@@ -256,6 +256,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null } = 
     getBrainConfig: brain.getBrainConfig, setBrainConfig: brain.setBrainConfig, keyFor: brain.keyFor, forgetKey: brain.forgetKey,
     checkOwnBrain: async () => false,
     ownChoice: ownBrain.ownChoice, ownChoiceFor: ownBrain.ownChoiceFor, setOwnChoice: ownBrain.setOwnChoice, roomPick: ownBrain.roomPick, setRoomModel: ownBrain.setRoomModel,
+    roomChosen: ownBrain.roomChosen, SAME_AS_KODE: ownBrain.SAME_AS_KODE, SAME_AS_KODE_LABEL: ownBrain.SAME_AS_KODE_LABEL, sameAsKodeLine: ownBrain.sameAsKodeLine, ownName: (o) => o.model,
     heardModels: async () => null, ownState: () => ({ state: liveNow ? 'ready' : 'error' }), ownLive: () => liveNow, claudeCodeStatus: async () => ({ reach: 'offline' }),
     modelsFor: async () => [{ id: 'm-catalog' }], modelName: (id) => id,
     getControls: () => ({}), setControl() {}, onPaneShown: {}, modal: { hidden: false }, close() {},
@@ -340,6 +341,26 @@ await ok('Claude Code is on every account\'s list, and on no guest\'s', async ()
   assert.ok(!guest.values.includes('claude'), 'a guest is offered a relay that needs an account');
   assert.deepEqual(guest.values, ['anthropic', 'openai', 'openrouter']);
   assert.notEqual(guest.p.provider(), 'claude');
+});
+
+// The Model row is the same value as the orb screen's list (own-brain.js roomChosen): a pick there stood for good, and
+// the room never followed kode again (Colin, 2 Nov: "it should always route to whatever the user is currently using").
+await ok('Claude Code\'s Model row offers "Same as kode" first, on while nothing is chosen for the room; choosing it lets a choice go', async () => {
+  const p = openBrainPane({ pick: 'claude', own: 'claude' });
+  store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-opus-5-5' }));   // kode's conversation
+  p.me.res(meIs({ founder: false }));
+  await settle();
+  assert.equal(p.provider(), 'claude');
+  const sel = p.els['brain-model'];
+  assert.deepEqual(sel.options.map((o) => o.value), [ownBrain.SAME_AS_KODE, 'm-catalog'], 'not first on the row');
+  assert.equal(sel.options[0].textContent, 'Same as kode');
+  assert.equal(sel.options[0].dataset.desc, 'kode is on claude-opus-5-5 now', 'its line does not say what kode is on');
+  assert.equal(sel.value, ownBrain.SAME_AS_KODE, 'following kode, the row says a model chosen');
+  sel.value = 'm-catalog'; sel.fire('change');
+  assert.equal(ownBrain.roomChosen('claude'), 'm-catalog');
+  sel.value = ownBrain.SAME_AS_KODE; sel.fire('change');
+  assert.equal(ownBrain.roomChosen('claude'), null, 'the choice was kept');
+  assert.equal(ownBrain.roomPick('claude'), 'claude-opus-5-5', 'the room does not follow kode again');
 });
 
 await ok('with no key and no choice, an account with no y3kode is shown a key provider with nothing in use, not Claude Code', async () => {

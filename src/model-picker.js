@@ -62,15 +62,19 @@ export function pickOption(opts, cur, exactOnly) {
 //   choose    async (model, { label, keep }) => true once it is on that model;
 //             false puts the menu back. label: the new one's name; keep: the
 //             one on now, by name (kode's "Keep …" button says it)
+//   lead      { id, label, description } | null: a choice that is no model,
+//             first on both lists (the orb screen's "Same as kode",
+//             own-brain.js SAME_AS_KODE); kode has none
 //   → { wrap (the glass dropdown, in the select's place), set (model), current () }
 export const MORE_MODELS = 'More models';
-export function modelPicker(sel, { provider, options, current, name = (id) => String(id || ''), choose }) {
+export function modelPicker(sel, { provider, options, current, name = (id) => String(id || ''), choose, lead = null }) {
   const opts = options || [];
   const { families, rest } = familiesFor(provider, opts);
   let cur = current || 'default';
   const doc = sel.ownerDocument || globalThis.document;
-  // where a model stands on the menu: { f, stop } on a family's stop · { row } on a row of its own · {} nowhere
+  // where a model stands on the menu: { lead } on the lead · { f, stop } on a family's stop · { row } on a row of its own · {} nowhere
   const locate = (model) => {
+    if (lead && model === lead.id) return { lead };
     const hit = pickOption(opts, model, true);
     if (hit) {
       for (const f of families) { const stop = f.stops.find((x) => x.ids.includes(hit.id)); if (stop) return { f, stop }; }
@@ -101,7 +105,8 @@ export function modelPicker(sel, { provider, options, current, name = (id) => St
   const draw = () => {
     at = locate(cur);
     sel.textContent = '';
-    if (!at.stop && !at.row) sel.appendChild(option(cur, name(cur), '', true, true));   // only one option is ever selected
+    if (lead) sel.appendChild(option(lead.id, lead.label, lead.description, !!at.lead, true));
+    if (!at.stop && !at.row && !at.lead) sel.appendChild(option(cur, name(cur), '', true, true));   // only one option is ever selected
     for (const f of families) {
       const g = doc.createElement('optgroup');
       g.setAttribute('label', f.label);
@@ -114,15 +119,15 @@ export function modelPicker(sel, { provider, options, current, name = (id) => St
       for (const o of rest) g.appendChild(option(o.id, o.label, o.description, at.row === o, !families.length));
       sel.appendChild(g);
     }
-    sel.value = at.stop ? at.stop.id : at.row ? at.row.id : cur;
+    sel.value = at.lead ? at.lead.id : at.stop ? at.stop.id : at.row ? at.row.id : cur;
   };
   const back = () => draw();   // the menu says what it is on, again
   const set = async (model) => {
     if (!model) return;
     const to = locate(model);
     if (model === cur || (to.stop && to.stop === at.stop)) { back(); return; }   // already on it (a version's other name is the same stop)
-    const label = to.stop?.label || opts.find((o) => o.id === model)?.label || name(model);
-    const keep = at.stop?.label || at.row?.label || name(cur);
+    const label = to.lead?.label || to.stop?.label || opts.find((o) => o.id === model)?.label || name(model);
+    const keep = at.lead?.label || at.stop?.label || at.row?.label || name(cur);
     if (!(await choose(model, { label, keep }))) { back(); return; }
     cur = model; draw();
   };

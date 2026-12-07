@@ -20,7 +20,8 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
   roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel,
-  roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS, heardModels } from '../src/own-brain.js';
+  roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS, heardModels,
+  roomChosen, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, MODEL_NAME } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
 import { PROVIDERS } from '../y3k-code/providers.mjs';
@@ -424,6 +425,41 @@ await ok('the room\'s model: the orb screen\'s choice, else kode\'s, else Settin
   } finally { delete globalThis.window; store.clear(); }
 });
 
+// A pick made anywhere stood for good, so the room never followed kode again (Colin, 2 Nov: "it should always route to
+// whatever the user is currently using"). "Same as kode", on the orb screen's list and Settings → Brain's, goes back.
+await ok('"Same as kode" lets the room\'s choice go: it follows kode again, and its line says what that is now', () => {
+  store.clear();
+  const told = [];
+  globalThis.window = { dispatchEvent: (e) => { told.push(e.type); return true; } };
+  try {
+    assert.ok(!MODEL_NAME.test(SAME_AS_KODE), 'its value could be taken for a model\'s name');
+    assert.equal(SAME_AS_KODE_LABEL, 'Same as kode');
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-2' }));
+    setLiveModel('claude', 'claude-opus-5-5');
+    setRoomModel('claude', 'default');                       // chosen once, in Settings → Brain, say
+    setLiveModel('claude', 'claude-sonnet-5-5');             // kode moves on
+    assert.equal(roomPick('claude'), 'default', '(a choice stands over kode\'s)');
+    told.length = 0;
+    setRoomModel('claude', SAME_AS_KODE);
+    assert.equal(roomChosen('claude'), null, 'the room\'s choice was kept');
+    assert.equal(roomPick('claude'), 'claude-sonnet-5-5', 'the room does not follow kode again');
+    assert.equal(ownModel('claude'), null, 'Settings\' old value came back with it');
+    assert.deepEqual(told, ['y3k:model'], 'the name under the wordmark is not told');
+    setLiveModel('claude', 'claude-fable-5-2');
+    assert.equal(roomPick('claude'), 'claude-fable-5-2', 'kode\'s next model is not followed');
+    setRoomModel('claude', SAME_AS_KODE);
+    assert.equal(told.length, 2, 'nothing changed, and it was told again');
+    // its line, by the name Claude Code offered (main.js and Settings resolve an alias through it)
+    const name = (m) => `<${m}>`;
+    assert.equal(sameAsKodeLine('claude', name), 'kode is on <claude-fable-5-2> now');
+    setLiveModel('claude', null);
+    assert.equal(sameAsKodeLine('claude', name), 'Your plan\'s default until kode is on a model');
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-1' }));   // never chosen since: still read last
+    assert.equal(roomPick('claude'), 'claude-fable-5-1');
+    assert.equal(sameAsKodeLine('claude', name), '<claude-fable-5-1> until kode is on a model', 'the line says another model than the room thinks on');
+  } finally { delete globalThis.window; store.clear(); }
+});
+
 await ok('a turn thinks on the room\'s model, the one the name under the wordmark says', async () => {
   const run = async () => {
     const { ES, made } = fakeES();
@@ -455,9 +491,9 @@ await ok('a turn thinks on the room\'s model, the one the name under the wordmar
   const own = readFileSync(new URL('../src/own-brain.js', import.meta.url), 'utf8');
   // (the model the turn names, from the page the person talks on, comes first: the test below)
   assert.match(own, /const model = named \? \(named === 'default' \? null : named\) : roomModel\(job\.provider\);/);
-  // Settings → Brain's Model row is the same value
+  // Settings → Brain's Model row is the same value, "Same as kode" first (the test below)
   const set = readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
-  assert.match(set, /fillModels\(list, v === 'claude' \? \(roomPick\('claude'\) \|\| 'default'\)/);
+  assert.match(set, /fillModels\(list, roomChosen\('claude'\) \|\| SAME_AS_KODE, same\);/);
   assert.match(set, /if \(v === 'claude'\) \{ setRoomModel\('claude', m\); return; \}/);
   assert.match(set, /setRoomModel\('claude', r\.id\);/, 'the speed test\'s Use writes another value');
   assert.ok(!/setOwnModel|ownModel\(/.test(set), 'Settings still keeps a model of its own');

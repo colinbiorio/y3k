@@ -184,6 +184,59 @@ await ok('a pick is the room\'s, by the name Claude Code offered for it; the row
   assert.ok(r.row.hidden, 'a press on the orb left the row up');
 });
 
+// A pick made anywhere stood for good, and the room never followed kode again (Colin, 2 Nov: "it should always route
+// to whatever the user is currently using"). The list is wired here as main.js wires it, on own-brain.js itself.
+await ok('"Same as kode" heads the list, on while nothing is chosen for the room, its line saying what kode is on; choosing it follows kode again', async () => {
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  const own = await import('../src/own-brain.js');
+  const { ownName } = await import('../src/model-mark.js');
+  try {
+    own.setLiveModel('claude', 'claude-opus-5-5');      // kode's conversation
+    own.setRoomModel('claude', 'claude-fable-5-2');     // chosen once, here or in Settings → Brain
+    document.body.textContent = '';
+    const mark = document.createElement('div'), name = document.createElement('span'), rowEl = document.createElement('div');
+    mark.appendChild(name); rowEl.hidden = true; rowEl.id = 'home-choice';
+    document.body.append(mark, rowEl);
+    const choice = wireRoomChoice({ mark, row: rowEl, win, doc: document,
+      current: () => own.roomPick('claude'),
+      options: async () => OFFERED,
+      choose: (m) => own.setRoomModel('claude', m),
+      follow: { id: own.SAME_AS_KODE, label: own.SAME_AS_KODE_LABEL, chosen: () => own.roomChosen('claude'),
+        line: () => own.sameAsKodeLine('claude', (m) => ownName({ model: m, heard: OFFERED })) } });
+    const btn = () => rowEl.querySelector('button.gs-btn');
+    choice.available(true);
+    pressOn(name);
+    await settle();
+    assert.deepEqual(rows(), ['Same as kode', 'Fable 5.2', 'Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5', 'More models'], 'not first on the short list');
+    assert.match(row('Same as kode').textContent, /kode is on Claude Opus 5\.5 now/, 'its line does not say what kode is on');
+    assert.deepEqual(document.querySelectorAll('div.gs-pop div.gs-opt.on').map((x) => x.querySelector('span.gs-label').textContent), ['Fable 5.2']);
+    row('Same as kode').click();
+    await settle();
+    assert.equal(own.roomChosen('claude'), null, 'the room\'s choice was kept');
+    assert.equal(own.roomPick('claude'), 'claude-opus-5-5', 'the room does not think on kode\'s model');
+    assert.equal(btn().getAttribute('aria-label'), 'Model, Same as kode');
+    // kode moves on: the room follows, and the list, opened again, says so
+    choice.close();
+    own.setLiveModel('claude', 'claude-sonnet-5-5');
+    assert.equal(own.roomPick('claude'), 'claude-sonnet-5-5');
+    pressOn(name);
+    await settle();
+    assert.match(row('Same as kode').textContent, /kode is on Claude Sonnet 5\.5 now/, 'its line says where kode was');
+    assert.deepEqual(document.querySelectorAll('div.gs-pop div.gs-opt.on').map((x) => x.querySelector('span.gs-label').textContent), ['Same as kode']);
+    // and the whole list keeps it first, outside the families
+    pressOn(name);
+    await settle();
+    assert.equal(rows()[0], 'Same as kode');
+    row('Opus 5.5').click();
+    await settle();
+    assert.equal(own.roomChosen('claude'), 'opus', 'a model picked after it was not the room\'s');
+    own.setLiveModel('claude', 'claude-fable-5-2');
+    assert.equal(own.roomPick('claude'), 'opus', 'a choice made since no longer stands over kode\'s');
+    choice.close();
+  } finally { delete globalThis.localStorage; }
+});
+
 await ok('the keys: Enter or Space on the name opens it, Escape closes the list and then the row, back to the name', async () => {
   const r = rig();
   r.choice.available(true);
@@ -446,6 +499,8 @@ await ok('the page: the row is under the name, hidden until asked, in the house 
   const main = read('src/main.js');
   assert.match(main, /const roomChoice = wireRoomChoice\(\{\n  mark: \$\('home-model'\), row: \$\('home-choice'\),\n  current: \(\) => roomPick\('claude'\),/);
   assert.match(main, /choose: \(m\) => setRoomModel\('claude', m\),/);
+  // "Same as kode" wired as the test above wires it, its line by the name Claude Code offered
+  assert.match(main, /follow: \{ id: SAME_AS_KODE, label: SAME_AS_KODE_LABEL, chosen: \(\) => roomChosen\('claude'\),\n\s*line: \(\) => sameAsKodeLine\('claude', \(m\) => ownName\(\{ model: m, heard \}\)\) \},/);
   assert.match(main, /roomChoice\?\.available\(!!own\);/, 'offered where the name is not your own Claude Code\'s');
   // the levels Claude Code listed for each model go with it to the list
   assert.match(main, /resolved: m\.resolved \|\| '',\n\s*efforts: Array\.isArray\(m\.efforts\) \? m\.efforts : \[\] \}\)\);/, 'the levels each model has do not reach the effort list');

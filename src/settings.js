@@ -12,7 +12,8 @@
 
 import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, keyFields } from './brain.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
-import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, setRoomModel, heardModels, engineCmd } from './own-brain.js';
+import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, heardModels, engineCmd } from './own-brain.js';
+import { ownName } from './model-mark.js';
 import { shown as speedShown, setShown as setSpeedShown, recent as recentSpeeds, byModel as speedsByModel, fmtRate, fmtSec, testSpeed, testModels } from './speed.js';
 import { modelsFor, modelName } from './models.js';
 import { detectPlatform, pickBuild } from './code/platform.js';
@@ -1744,7 +1745,8 @@ function kommandPane() {
       try { const a = JSON.parse(localStorage.getItem(MODELS_PREF) || '{}') || {}; a[p] = m; localStorage.setItem(MODELS_PREF, JSON.stringify(a)); } catch { /* private window */ }
     };
     let modelsSeq = 0, shownModels = [];
-    function fillModels(list, value) {
+    // lead: a choice first that is no model (Claude Code's "Same as kode"), never one the speed test runs
+    function fillModels(list, value, lead = null) {
       modelSel.innerHTML = '';
       const add = (m, first = false) => {
         const o = document.createElement('option');
@@ -1752,8 +1754,8 @@ function kommandPane() {
         if (m.desc) o.dataset.desc = m.desc;
         if (first) modelSel.prepend(o); else modelSel.appendChild(o);
       };
-      for (const m of list) add(m);
-      if (value && !list.some((m) => m.id === value)) add({ id: value }, true);   // a model no list names any more stays chosen
+      for (const m of lead ? [lead, ...list] : list) add(m);
+      if (value && value !== lead?.id && !list.some((m) => m.id === value)) add({ id: value }, true);   // a model no list names any more stays chosen
       shownModels = list;
       modelSel.value = value && [...modelSel.options].some((o) => o.value === value) ? value : (list[0]?.id || '');
       modelRow.hidden = !modelSel.options.length;
@@ -1764,8 +1766,11 @@ function kommandPane() {
       const live = v === 'claude' ? await heardModels('claude').catch(() => null) : null;
       const list = await modelsFor(v, { live });
       if (seq !== modelsSeq || $('brain-provider').value !== v) return;
-      // Claude Code's: the room's model, the one the orb screen shows and each turn asks for (own-brain.js roomPick)
-      fillModels(list, v === 'claude' ? (roomPick('claude') || 'default') : (keyFor(v)?.model || prefModel(v)));
+      if (v !== 'claude') { fillModels(list, keyFor(v)?.model || prefModel(v)); return; }
+      // Claude Code's: the room's model, the same value as the orb screen's list (own-brain.js roomChosen), with
+      // "Same as kode" first, on while nothing is chosen for the room, its line saying what that is now
+      const same = { id: SAME_AS_KODE, label: SAME_AS_KODE_LABEL, desc: sameAsKodeLine('claude', (m) => ownName({ model: m, heard: live })) };
+      fillModels(list, roomChosen('claude') || SAME_AS_KODE, same);
     }
     // ONLY THE LATEST KEY IS ANSWERED. The lookup build() starts for the saved
     // key could land after Clear (or after a new key was typed) and save the

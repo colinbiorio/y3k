@@ -13,12 +13,12 @@ import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
 import { createAirden } from './airden.js';
-import { ownChoiceFor, startOwnBrain, ownLive, roomPick, setRoomModel, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
+import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
 import { modelName, modelsFor } from './models.js';
 import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
-import { createModelMark, thinking, answeredBy } from './model-mark.js';
+import { createModelMark, thinking, answeredBy, ownName } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
 import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
@@ -321,6 +321,10 @@ const roomChoice = wireRoomChoice({
       efforts: Array.isArray(m.efforts) ? m.efforts : [] }));
   },
   choose: (m) => setRoomModel('claude', m),
+  // "Same as kode", first on the list: the room thinks on kode's model again (own-brain.js SAME_AS_KODE), and its
+  // line says which that is now, by the name Claude Code offered it under
+  follow: { id: SAME_AS_KODE, label: SAME_AS_KODE_LABEL, chosen: () => roomChosen('claude'),
+    line: () => sameAsKodeLine('claude', (m) => ownName({ model: m, heard })) },
   effort: {
     current: () => roomEffortPick(),
     choose: (pick) => setRoomEffort(pick),

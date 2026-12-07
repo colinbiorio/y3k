@@ -78,13 +78,15 @@ export function ultraNote(name) {
 
 //   mark      the name under the wordmark (#home-model): a press, or Enter or Space on it, opens the list
 //   row       where the dropdowns sit (#home-choice), hidden until then
-//   current   () => the room's model now (own-brain.js roomPick), or null: Claude Code's own default
+//   current   () => the model the room thinks on now (own-brain.js roomPick), or null: Claude Code's own default
 //   options   async () => the models to offer, [{ id, label, description, resolved, efforts }]
-//   choose    (model) => makes it the room's (own-brain.js setRoomModel)
+//   choose    (model) => makes it the room's (own-brain.js setRoomModel), follow.id included
+//   follow    { id, label, chosen (), line () } | null: "Same as kode", first on the list and on while nothing is
+//             chosen for the room (chosen () => own-brain.js roomChosen); its line says what that is now
 //   effort    { current () => '' | a level | 'ultracode' (own-brain.js roomEffortPick),
 //               choose (pick) (setRoomEffort), ultra () => truthy once ultracode's sheet says yes }
 // → { available (on), press (), close (), shown () }
-export function wireRoomChoice({ mark, row, current = () => null, options = async () => null, choose = () => {}, effort: effortOf = null,
+export function wireRoomChoice({ mark, row, current = () => null, options = async () => null, choose = () => {}, follow = null, effort: effortOf = null,
   win = globalThis.window, doc = globalThis.document } = {}) {
   if (!mark || !row) return null;
   let on = false;          // offered: your own Claude Code thinks here
@@ -106,16 +108,19 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
 
   // THE MODEL'S DROPDOWN, built from what the room is on now, and built again
   // only when that or the models offered changed: a pick redraws it in place.
+  // With "Same as kode" (follow), the list says that while nothing is chosen
+  // for the room, and the name under the wordmark says the model it is.
   function build() {
     const list = offered || [{ id: 'default', label: 'Default (recommended)', description: 'Claude Code\'s own default for your plan' }];
-    const cur = current() || 'default';
-    const key = JSON.stringify([cur, list.map((o) => [o.id, o.label, o.resolved || '', o.description || ''])]);
+    const lead = follow ? { id: follow.id, label: follow.label, description: follow.line?.() || '' } : null;
+    const cur = (follow ? follow.chosen() || follow.id : current()) || 'default';
+    const key = JSON.stringify([cur, lead?.description || '', list.map((o) => [o.id, o.label, o.resolved || '', o.description || ''])]);
     buildEffort();   // (says the room's effort as it is now, chosen elsewhere since or not)
     if (model?.key === key && model.wrap.parentNode === row) return model.wrap;
     const sel = doc.createElement('select');
     sel.setAttribute('aria-label', 'Model');
     sel.setAttribute('title', 'Model');
-    const { wrap } = modelPicker(sel, { provider: 'claude', options: list, current: cur, name: modelName,
+    const { wrap } = modelPicker(sel, { provider: 'claude', options: list, current: cur, name: modelName, lead,
       // no question first: each turn of the room is asked afresh, the conversation in its words, so a new
       // model reads nothing more than the old one would have (kode's coder does, and asks). The effort beside
       // it then offers the new model's levels.

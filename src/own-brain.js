@@ -153,7 +153,8 @@ export function setLiveModel(provider, model) {
 //   2. else the one kode's conversation is on (y3k.liveModel);
 //   3. else the one Settings → Brain kept before (y3k.ownModel);
 //   4. else none: Claude Code's own default for the plan.
-// A choice of 'default' is the plan's own default, chosen: it stands over kode's model.
+// A choice of 'default' is the plan's own default, chosen: it stands over kode's model. "Same as kode" (SAME_AS_KODE,
+// below) lets a choice go, back to 2.
 const ROOM_KEY = 'y3k.roomModel';
 // a model's name as Claude Code takes it (y3k-code/adapters/claude.mjs MODEL): never anything like a flag
 // (one rule with the site's own-relay.mjs OWN_MODEL_NAME and y3kode's, held together in test/own-relay.test.mjs)
@@ -164,10 +165,23 @@ export function roomPick(provider = 'claude') { return roomChosen(provider) || l
 export function roomChosen(provider = 'claude') { return readModel(ROOM_KEY, provider); }
 // …as Claude Code is asked for it: an id, or null for its own default
 export function roomModel(provider = 'claude') { const m = roomPick(provider); return m && m !== 'default' ? m : null; }
+// SAME AS KODE (review, 7 Dec 2026). A model picked anywhere (the orb screen, Settings → Brain's Model row, the speed
+// test's Use) stands over kode's from then on, so the room never followed kode again, and the 2 Nov rule ("it should
+// always route to whatever the user is currently using") quietly stopped holding. Choosing this lets the room's own
+// choice go: it thinks on kode's conversation model again (roomPick), and the lists say which that is (sameAsKodeLine).
+export const SAME_AS_KODE = '@kode';   // the lists' value for it: never a model's name (MODEL_NAME)
+export const SAME_AS_KODE_LABEL = 'Same as kode';
+// a model's id, 'default' (the plan's own, chosen: it stands over kode's), or SAME_AS_KODE
 export function setRoomModel(provider, model) {
-  const a = writeModel(ROOM_KEY, provider, model || 'default');
+  const a = writeModel(ROOM_KEY, provider, model === SAME_AS_KODE ? null : model || 'default');
   const b = writeModel(MODEL_KEY, provider, null);   // the old value would only come back to confuse
   if (a || b) modelChanged();
+}
+// What "Same as kode" thinks on now, said under it: kode's conversation model; else, before anything was chosen,
+// Settings' value from before; else the plan's own default.   name: (id) => how a model is said
+export function sameAsKodeLine(provider = 'claude', name = (id) => id) {
+  const k = liveModel(provider), was = ownModel(provider);
+  return k ? `kode is on ${name(k)} now` : was ? `${name(was)} until kode is on a model` : 'Your plan\'s default until kode is on a model';
 }
 // HOW HARD THE ROOM THINKS (Colin, 6 Dec 2026: "effort level with ultracode as
 // an option should be available from the orb screen too"), as Claude Code's
