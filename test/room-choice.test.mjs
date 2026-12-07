@@ -69,7 +69,8 @@ const OFFERED = [
   { id: 'claude-opus-4-8', label: 'Opus 4.8', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-8' },
 ];
 
-function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once' } = {}) {
+//   ultra   how ultracode's sheet is asked: a stand-in answering `sheet` by default (the real one: the test below)
+function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = null } = {}) {
   document.body.textContent = '';
   const mark = document.createElement('div');
   mark.id = 'home-model';
@@ -87,7 +88,7 @@ function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once' } = {}) {
     current: () => state.room,
     options: async () => { state.asked += 1; return OFFERED; },
     choose: (m) => { state.chosen.push(m); state.room = m; },
-    effort: { current: () => state.effort, choose: (p) => { state.efforts.push(p); state.effort = p; }, ultra: async () => { state.sheets += 1; return state.sheet; } } });
+    effort: { current: () => state.effort, choose: (p) => { state.efforts.push(p); state.effort = p; }, ultra: ultra || (async () => { state.sheets += 1; return state.sheet; }) } });
   return { mark, name, row, elsewhere, choice, state };
 }
 const pop = () => document.querySelector('div.gs-pop');
@@ -264,6 +265,50 @@ await ok('ultracode only through its sheet: a no puts the list back and chooses 
   pressOn(r.name);
   await settle();
   assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, max');
+  r.choice.close();
+});
+
+// The list's pick tells 'change' first and then gives the focus back to its button (glass-select.js pick): a sheet
+// asked inside 'change' lost the focus to a button behind it, where Enter opened the list over the sheet.
+await ok('the sheet ultracode asks has the keys once the list has closed; behind it, nothing else is chosen until it is answered', async () => {
+  const { consent } = await import('../src/consent.js');
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  const r = rig({ effort: 'medium', ultra: () => consent({ kind: 'room-ultracode', title: 'Switch ultracode on?', note: 'n', doc: document, store }) });
+  const sheet = () => document.querySelector('div.consent-scrim');
+  r.choice.available(true);
+  pressOn(r.name);
+  await settle();
+  pressOn(effortBtn(r));
+  row('ultracode').click();
+  await settle();
+  assert.ok(sheet() && !pop(), 'no sheet, or the list left open over it');
+  assert.equal(document.activeElement, sheet().querySelector('button.consent-cancel'), 'the sheet does not have the keys: its own Cancel should');
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, ultracode', 'the list does not say what the sheet asks');
+  // the keys reach the list behind the sheet all the same (Shift+Tab): a level picked there chooses nothing
+  effortBtn(r).click();
+  row('high').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, [], 'a level was chosen while the sheet was asking');
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, ultracode', 'the list and the sheet disagree');
+  // …so its answer is what holds, and the list says it
+  sheet().querySelector('button.consent-once').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, ['ultracode']);
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, ultracode');
+  // a no, from a level: the list goes back to it
+  pressOn(effortBtn(r));
+  row('low').click();
+  await settle();
+  pressOn(effortBtn(r));
+  row('ultracode').click();
+  await settle();
+  assert.equal(document.activeElement, sheet().querySelector('button.consent-cancel'));
+  sheet().querySelector('button.consent-cancel').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, ['ultracode', 'low'], 'a no chose it anyway');
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, low');
+  assert.ok(!sheet());
   r.choice.close();
 });
 

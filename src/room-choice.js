@@ -118,18 +118,29 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
       sel.appendChild(o);
     }
     let was = pick;
+    let sheet = null;   // ultracode's sheet while it is up: its answer decides, and nothing else is chosen meanwhile
     sel.value = pick;
     sel.addEventListener('change', async () => {
       const to = sel.value;
+      // (the keys can still reach this list behind the sheet: the list keeps saying ultracode until it is answered)
+      if (sheet) { if (to !== 'ultracode') sel.value = 'ultracode'; return; }
       if (to === was) return;
-      if (to === 'ultracode' && !(await effortOf.ultra?.())) { sel.value = was; return; }
+      if (to === 'ultracode') {
+        // asked once the list has closed: a pick tells 'change' first and then gives the focus back to the list's
+        // button (glass-select.js pick), which took it from the sheet's buttons, behind the sheet
+        sheet = Promise.resolve().then(() => effortOf.ultra?.());
+        let yes = false;
+        try { yes = !!(await sheet); } catch { yes = false; } finally { sheet = null; }
+        if (!yes) { sel.value = was; return; }
+      }
       was = to;
       effortOf.choose(to);
     });
     const wrap = glassSelect(sel);
     wrap.classList.add('home-choice-effort');
     row.append(wrap);
-    effort = { wrap, sel, set: (p) => { was = p; if (sel.value !== p) sel.value = p; } };
+    // (said again from outside, the row reopened: what the sheet is asking is left showing until it is answered)
+    effort = { wrap, sel, set: (p) => { was = p; if (!sheet && sel.value !== p) sel.value = p; } };
   }
   const listState = () => model?.wrap?.glass?.state?.() || '';
   const shown = () => !row.hidden;
