@@ -418,9 +418,9 @@ const fnOf = (name) => {
 await ok('a page brought back waits for the floor, and goes with whatever they said meanwhile, as one turn', () => {
   // (voice since 7 Dec 2026: a page is held while their voice is heard, too; no voice here)
   const makeQueue = new Function('d', `
-    let busy = d.busy, queued = [], voiceMode = false;
+    let busy = d.busy, queued = [], voiceMode = false, dictation = null;
     const { handle, voice } = d;
-    ${['queueMessage', 'flushQueued', 'pageTurn'].map(fnOf).join('\n')}
+    ${['queueMessage', 'flushQueued', 'pageTurn', 'micHeld'].map(fnOf).join('\n')}
     return { queueMessage, flushQueued, pageTurn, set busy(v) { busy = v; }, get queued() { return queued; } };
   `);
   const handled = [];
@@ -472,19 +472,21 @@ function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
   const where = { browse };   // browsesHere(), which can change while a page waits (kode opened, say)
   const make = new Function('d', `
     const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, browsesHere } = d;
-    let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '';
+    let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '', dictation = null;
+    const stopVoiceMode = () => { voiceMode = false; };
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, mode: 'host' };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} };
     async function runReply(call) { busy = true; try { return await call({}); } finally { busy = false; } }
-    ${['queueMessage', 'flushQueued', 'pageTurn', 'handle', 'armListen', 'onListenEnded'].map(fnOf).join('\n')}
-    return { handle, pageTurn, flushQueued, queueMessage, onListenEnded, get queued() { return queued; }, get busy() { return busy; }, set busy(v) { busy = v; },
+    const armDictation = () => { if (dictation && !voice.isListening()) voice.startListening(); };   // (main.js's, a line long)
+    ${['queueMessage', 'flushQueued', 'pageTurn', 'micHeld', 'handle', 'armListen', 'onListenEnded', 'dictate'].map(fnOf).join('\n')}
+    return { handle, pageTurn, flushQueued, queueMessage, onListenEnded, dictate, get queued() { return queued; }, get busy() { return busy; }, set busy(v) { busy = v; },
       set heard(v) { heardThisListen = v; }, set interim(v) { lastInterim = v; }, set voiceMode(v) { voiceMode = v; } };
   `);
   const room = make({
     voiceMode,
-    voice: { isListening: () => mic.listening, stopListening: () => { mic.listening = false; }, startListening: () => { mic.listening = true; log.armed += 1; } },
+    voice: { isListening: () => mic.listening, stopListening: () => { mic.listening = false; }, startListening: () => { mic.listening = true; log.armed += 1; }, releaseMic() {} },
     camera: { captureFrame: () => null },
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
@@ -571,13 +573,49 @@ await ok('a page that comes back while they are speaking waits for them: it goes
   await settled(room);
 });
 
+await ok('any listen holds a page too, a tap on the microphone or the coder\'s own; one that can no longer go never stops the microphone', async () => {
+  // (7 Dec 2026, the review of the hands, second round: only the voice conversation's listen held one)
+  brain.resetHistory();
+  const { room, mic, where } = roomRig({ voiceMode: false, listening: true });   // a tap on the microphone in a field (reach)
+  const n = sent.length;
+  room.pageTurn(brought);
+  assert.equal(mic.listening, true, 'a page cut off a listen begun with a tap');
+  assert.deepEqual([sent.length, room.queued.length], [n, 1]);
+  // the turn after another settles leaves it waiting while they are still heard
+  assert.equal(room.flushQueued(), false);
+  assert.deepEqual([mic.listening, room.queued.length], [true, 1], 'the queue cut them off on its way');
+  room.heard = true;
+  await room.handle('and octopus?');   // what they said: the page goes with it
+  assert.deepEqual(sent.at(-1).body.page, pageFor(PAGE));
+  await settled(room);
+  // the coder holds the microphone (kode's composer, twenty questions): the page waits for the lease to end
+  mic.listening = false;
+  const release = room.dictate({ onText() {} });
+  assert.equal(mic.listening, true, 'the lease did not listen');
+  const m = sent.length;
+  room.pageTurn(brought);
+  mic.listening = false;   // between two of the coder's utterances
+  room.pageTurn(brought);
+  assert.deepEqual([sent.length, room.queued.length], [m, 2], 'a page went while the coder held the microphone');
+  release();
+  await settled(room);
+  assert.equal(sent.length, m + 1, 'the page that waited for the lease never went');
+  await settled(room);
+  // a page that can no longer go leaves the microphone as it was
+  room.queued.length = 0;
+  mic.listening = true; where.browse = false;
+  const k = sent.length;
+  await room.handle('', null, { page: brought });
+  assert.deepEqual([mic.listening, sent.length], [true, k], 'a page that went nowhere stopped the microphone');
+});
+
 // (7 Dec 2026, the review of the hands: two held pages became one, and a held
 // page that could no longer go stopped the queue behind it)
 await ok('two pages held while the floor is taken each come back in a turn of their own', () => {
   const makeQueue = new Function('d', `
-    let busy = d.busy, queued = [], voiceMode = false;
+    let busy = d.busy, queued = [], voiceMode = false, dictation = null;
     const { handle, voice } = d;
-    ${['queueMessage', 'flushQueued', 'pageTurn'].map(fnOf).join('\n')}
+    ${['queueMessage', 'flushQueued', 'pageTurn', 'micHeld'].map(fnOf).join('\n')}
     return { queueMessage, flushQueued, pageTurn, set busy(v) { busy = v; }, get queued() { return queued; } };
   `);
   const handled = [];

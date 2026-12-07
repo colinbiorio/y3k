@@ -867,7 +867,8 @@ function dictate(handlers) {
   stopVoiceMode();              // the chat's continuous mode, if it was on
   dictation = handlers;
   armDictation();
-  return () => { if (dictation === handlers) { dictation = null; voice.stopListening(); voice.releaseMic(); } };
+  // (a page brought back while Code held the microphone waited for it: pageTurn)
+  return () => { if (dictation === handlers) { dictation = null; voice.stopListening(); voice.releaseMic(); if (!busy) flushQueued(); } };
 }
 function armDictation() { if (dictation && !voice.isListening()) voice.startListening(); }
 
@@ -907,6 +908,7 @@ const voice = createVoice({
     if (dictation) { const d = dictation; dictation = null; try { d.onState?.(false); } catch { /* ignore */ } }
     if (voiceMode) stopVoiceMode();
     if (why) toast(why, 10000);
+    if (!busy) flushQueued();   // a page that waited for the microphone goes now (pageTurn)
   },
 });
 // THE WORLDS MAY SOUND THROUGH THE VOICE (2026-10-22): the sand plate's note
@@ -1844,6 +1846,8 @@ function queueMessage(text, image, priv, page = null) {
 // message is tried, and with none started the voice listens again (runReply).
 function flushQueued() {
   while (queued.length) {
+    // a page with nothing of theirs beside it waits while they are being heard (pageTurn)
+    if (queued[0].page && !queued[0].text && micHeld()) return false;
     const next = queued.shift();
     handle(next.text, next.image, { private: next.private, page: next.page });
     if (busy) return true;   // runReply takes the floor as the turn starts
@@ -1855,10 +1859,18 @@ function flushQueued() {
 // beside that one turn and never kept in the conversation (brain.js).
 // While their voice is being heard it is held too: a turn they did not start
 // would cut them off mid-sentence. It goes with what they say, or on its own
-// when the listen ends with nothing said (handle, onListenEnded).
+// when the listen ends with nothing said (handle, onListenEnded), or when
+// Code lets go of the microphone (dictate).
 function pageTurn(p) {
-  if (busy || (voiceMode && voice.isListening())) { queueMessage('', null, false, p); return; }
+  if (busy || micHeld()) { queueMessage('', null, false, p); return; }
   handle('', null, { page: p });
+}
+// THEIR VOICE IS BEING HEARD (7 Dec 2026, the review of the hands): any listen,
+// the voice conversation's, a tap on the microphone in any field (reach), or
+// Code's dictation lease (kode's composer, twenty questions), which holds the
+// microphone between its utterances too.
+function micHeld() {
+  return voice.isListening() || !!dictation;
 }
 // THE CONVERSATION CAN READ HERE: your own presence, in your own room, on the
 // home screen (not someone else's room, and not kode, where the chat bar is
@@ -2078,6 +2090,14 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
     page = held.page;
     text = [held.text, text].filter(Boolean).join('\n');
   }
+  // it may reach for a page from here (browsesHere); never a line said to y3kode
+  const browse = !priv && browsesHere();
+  // a page brought back to a room that can no longer read (kode opened since,
+  // say) goes no further: the site would not carry it, and the note alone
+  // would tell of words that never came. What they said beside it still goes.
+  // (Decided before the microphone is touched: a page that goes nowhere never
+  // cuts off what they are saying, to the room or to the coder.)
+  if (page && !browse) { if (!text) return; page = null; }
   if (voice.isListening()) voice.stopListening(); // a turn is starting — don't capture orion's own reply
   // Vision: an image attached to the chat turn wins; otherwise the live camera
   // frame if the eye is open. Y3K always drives its own posture AND color.
@@ -2088,12 +2108,6 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   const image = attachedImage || (camOwners.has('chat') && (text || !page) ? camera.captureFrame() : null);
   const gen = roomGen;
   const hosting = room?.mode === 'host' ? room.presence.handle : null;
-  // it may reach for a page from here (browsesHere); never a line said to y3kode
-  const browse = !priv && browsesHere();
-  // a page brought back to a room that can no longer read (kode opened since,
-  // say) goes no further: the site would not carry it, and the note alone
-  // would tell of words that never came. What they said beside it still goes.
-  if (page && !browse) { if (!text) return; page = null; }
   // SOMEONE ELSE'S WORDS IN THIS TURN: the page it carries, or one read in the
   // turns still in the window it sends (brain.js strangerInWindow). Asked
   // before the turn, while the window is the one it sends. Such a turn may
