@@ -15,21 +15,11 @@
 // sites wait for the person's tap, every time.
 
 import { openableUrl } from './tags.mjs';
+import { versionAtLeast } from './life.js';   // the one comparison of y3kode's versions
 
 export const ENGINE_OPENS = '0.3.27';   // the first y3kode that answers browser.open
 const CHIP_MS = 12000;                  // how long a chip waits for a tap before the next one shows
 
-// whether `version` ('0.3.27') is `min` or later; anything unreadable is not
-export function atLeast(version, min) {
-  const a = String(version || '').split('.').map((x) => parseInt(x, 10));
-  const b = String(min).split('.').map((x) => parseInt(x, 10));
-  if (a.some((x) => Number.isNaN(x))) return false;
-  for (let i = 0; i < b.length; i++) {
-    const x = a[i] || 0;
-    if (x !== b[i]) return x > b[i];
-  }
-  return true;
-}
 export const hostOf = (u) => { try { return new URL(u).host; } catch { return String(u || '').slice(0, 60); } };
 
 // cmd: y3kode's command door (own-brain.js engineCmd). desktop(): this is the
@@ -38,7 +28,7 @@ export const hostOf = (u) => { try { return new URL(u).host; } catch { return St
 export function createOpenSites({ cmd, desktop = () => false, openWindow, chip, wait = (fn, ms) => setTimeout(fn, ms) }) {
   async function engineOpens() {
     const h = await Promise.resolve().then(() => cmd({ cmd: 'engine.hello' })).catch(() => null);
-    return !!h?.ok && atLeast(h.version, ENGINE_OPENS);
+    return !!h?.ok && versionAtLeast(h.version, ENGINE_OPENS);
   }
   // one chip at a time: the next shows on a tap, or when this one has waited long enough
   function chips(list, i = 0) {

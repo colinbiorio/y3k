@@ -11,7 +11,8 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseOpen, openableUrl, makeLeadStreamParser, scrubTags } from '../src/tags.mjs';
-import { createOpenSites, atLeast, hostOf, ENGINE_OPENS } from '../src/open-sites.js';
+import { createOpenSites, hostOf, ENGINE_OPENS } from '../src/open-sites.js';
+import { versionAtLeast } from '../src/life.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -157,10 +158,15 @@ await ok('what comes from the reply is checked again here; nothing to open is no
   assert.deepEqual(none.log.cmds, [], 'y3kode was asked about nothing');
 });
 
-await ok('versions read as numbers', () => {
+await ok('versions read as numbers, by the one comparison the site has (life.js versionAtLeast)', () => {
   assert.equal(ENGINE_OPENS, '0.3.27');
-  assert.ok(atLeast('0.3.27', '0.3.27') && atLeast('0.3.30', '0.3.27') && atLeast('0.4.0', '0.3.27') && atLeast('1.0.0', '0.3.27'));
-  assert.ok(!atLeast('0.3.26', '0.3.27') && !atLeast('0.2.99', '0.3.27') && !atLeast('', '0.3.27') && !atLeast(null, '0.3.27') && !atLeast('x.y', '0.3.27'));
+  assert.ok(versionAtLeast('0.3.27', '0.3.27') && versionAtLeast('0.3.30', '0.3.27') && versionAtLeast('0.4.0', '0.3.27') && versionAtLeast('1.0.0', '0.3.27'));
+  assert.ok(!versionAtLeast('0.3.26', '0.3.27') && !versionAtLeast('0.2.99', '0.3.27') && !versionAtLeast('', '0.3.27') && !versionAtLeast(null, '0.3.27') && !versionAtLeast('x.y', '0.3.27'));
+  // (7 Dec 2026, the review of the hands: open-sites.js kept a third copy of it)
+  const src = read('src/open-sites.js');
+  assert.match(src, /import \{ versionAtLeast \} from '\.\/life\.js';/);
+  assert.match(src, /return !!h\?\.ok && versionAtLeast\(h\.version, ENGINE_OPENS\);/);
+  assert.ok(!/function atLeast|split\('\.'\)/.test(src), 'open-sites.js compares versions its own way again');
   assert.equal(hostOf('https://www.instagram.com/p/1'), 'www.instagram.com');
 });
 
