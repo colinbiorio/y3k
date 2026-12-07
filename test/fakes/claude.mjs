@@ -354,7 +354,7 @@ const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let m;
   try { m = JSON.parse(line); } catch { log({ kind: 'bad-line', line }); return; }
-  log({ kind: 'in', msg: m });
+  log({ kind: 'in', pid: process.pid, msg: m });
   if (m.type === 'user') {
     const c = m.message?.content;
     const text = Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join('\n') : String(c || '');

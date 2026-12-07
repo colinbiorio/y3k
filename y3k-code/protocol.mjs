@@ -82,8 +82,9 @@ export const COMMANDS = {
   'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
   'github.repos': { q: S(200, false) },
   'github.clone': { repo: S(200), dest: S(4096, false) },
-  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O() },
-  'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O() },
+  // hands (0.3.27): the presence's hands, reached for from its room; from: 'room', a line the presence wrote there
+  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B() },
+  'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
@@ -101,7 +102,7 @@ export const COMMANDS = {
   'session.limits': { sid: S(64) },
   'session.list': { cwd: S(4096, false) },
   'session.load': { sid: S(64) },
-  'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O() },
+  'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O(), hands: B() },
   'session.fork': { sid: S(64) },
   // the conversation's name (0.3.13): empty clears it
   'session.rename': { sid: S(64), name: S(400, false) },

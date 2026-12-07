@@ -11,7 +11,7 @@
 import { createInterface } from 'node:readline';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
-export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run'];
+export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room'];
 
 // A character a terminal or a dialog acts on instead of printing: an escape
 // sequence or a carriage return can erase the line just written and print
@@ -59,6 +59,12 @@ export function describe(kind, d = {}) {
     // this computer says yes, every time
     // a long run of spaces or tabs is said, not drawn, so it cannot push a tail out of sight (a second reader, 2026-11-08)
     case 'shell.run': return `Run this in ${shown(d.folder)}?\n  ${shown(d.command).replace(/[ \t]{4,}/g, (m) => ` [${m.length} ${/\t/.test(m) ? 'blanks' : 'spaces'}] `)}`;
+    // the presence's hands from its room (0.3.27): asked once for each folder, before its first line from the room
+    case 'hands.room': {
+      const who = d.name ? shown(d.name) : 'Your presence';
+      return [`Let ${who} use ${d.label ? shown(d.label) : 'this coding tool'} in ${shown(d.folder)}, from its room?`,
+        `While you talk with it on yearthreethousand.com, it can read and change the code here, run commands, read the web and look at pages, on your plan. Pushing, merging, publishing and deploying always ask you first, because they change what other people see. Asked once for this folder.`].join('\n');
+    }
     default: return `${kind}: ${spelled(JSON.stringify(d))}`;
   }
 }
@@ -78,6 +84,7 @@ export function title(kind) {
     'computer.control': 'Your orb, on this computer?',
     'life.run': 'A life, on this computer?',
     'shell.run': 'Run a line in the folder\'s shell?',
+    'hands.room': 'Your presence\'s hands, from its room?',
   }[kind] || 'Allow this?';
 }
 
