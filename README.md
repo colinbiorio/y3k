@@ -289,7 +289,11 @@ build. Read the one for the part you are touching.
   kode's; sign-out forgets it), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's
   model travels with each turn, so the page that relays it thinks on the model chosen where you talk: the one the
   name says on a page that thinks here itself, and only a model chosen for the room from a page that shows no name (a
-  phone through the laptop), whose kode model or old Settings value stays behind (`brain.js` roomFields). The keys
+  phone through the laptop), whose kode model or old Settings value stays behind (`brain.js` roomFields). Its effort
+  holds the same way: a turn from a page that chose none still goes out at the house's medium, but the job says that
+  is only the house's (`houseEffort`, `own-relay.mjs`), and the page that relays it thinks at the effort chosen on its
+  own orb screen instead (max with ultracode on), as it does on its own model; a level chosen, an opening, the rescue
+  and a tend beat keep theirs. The keys
   (Enter, Space, Escape) and a screen reader reach all of it, and ultracode's sheet keeps the keys once the list has
   closed. Tests: `room-choice` (17), `room-turn` (7, on a real site), and new checks in `own-brain-page`, `own-relay`
   (`ownChosen`; the model-name rule held one in the page, the site and y3kode), `models` and `client-audit`.

@@ -243,13 +243,13 @@ await ok('the model that answered comes back with the words, when it looks like 
 // Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too". The level
 // a route asks for reaches y3kode; a turn that must not think stays low; anything else is the house's medium. And the
 // room's model rides with the turn when the route names one that looks like a model's name.
-await ok('the effort a route asks for reaches the job, a turn that must not think stays low, and the model rides with it', async () => {
-  assert.deepEqual(OWN_EFFORTS, ENGINE_EFFORTS, 'the relay\'s levels are not the ones y3kode passes to Claude Code');
+// (a page of the member's open on the relay, and turns through its provider: → turn(opts, 'stream' | 'whole') → the job)
+function turnsThrough() {
   const relay = createRelay();
   const a = page();
   relay.open(a.req, a.res, member, {});
   const p = relay.provider(member, { systemFor: () => 'SYS', replyFrom: (text) => ({ speech: text }) });
-  const turn = async (opts, how = 'stream') => {
+  return async (opts, how = 'stream') => {
     const n = a.events().filter((e) => e.ev === 'job').length;
     const t = how === 'stream' ? p.chatStream(null, 'm', [{ role: 'user', content: 'go' }], () => {}, null, false, null, opts) : p.chat(null, 'm', [{ role: 'user', content: 'go' }], null, false, opts);
     let job;
@@ -258,6 +258,10 @@ await ok('the effort a route asks for reaches the job, a turn that must not thin
     await t;
     return job;
   };
+}
+await ok('the effort a route asks for reaches the job, a turn that must not think stays low, and the model rides with it', async () => {
+  assert.deepEqual(OWN_EFFORTS, ENGINE_EFFORTS, 'the relay\'s levels are not the ones y3kode passes to Claude Code');
+  const turn = turnsThrough();
   for (const e of ['low', 'medium', 'high', 'xhigh', 'max']) assert.equal((await turn({ effort: e })).effort, e, `${e} was not asked of y3kode`);
   assert.equal((await turn({ effort: 'max', noThink: true })).effort, 'low', 'a turn that must not think (an opening, the rescue) was asked to');
   for (const e of ['ultracode', 'MAX', '--effort', '', null, 7]) assert.equal((await turn({ effort: e })).effort, 'medium', `${e} reached y3kode`);
@@ -270,6 +274,28 @@ await ok('the effort a route asks for reaches the job, a turn that must not thin
   for (const m of ['--model', '-x', 'a b', 'x'.repeat(121), 42]) assert.ok(!('model' in (await turn({ ownModel: m }))), `${String(m).slice(0, 10)} rode with the turn`);
   assert.ok(!('model' in (await turn({}))), 'a turn that names no model names one');
   assert.ok(OWN_MODEL_NAME.test('claude-fable-5-2[1m]') && !OWN_MODEL_NAME.test('--help'));
+});
+
+// A turn from a page that chose no effort (a phone talking through the laptop) thought on the laptop's model but at
+// the house's medium, never at the effort chosen on the laptop's orb screen (review, 7 Dec 2026). The job now says
+// when its medium is only the house's, and the page that relays it thinks at its own (test/own-brain-page.test.mjs).
+// Only then: a level asked, a turn that must not think, and an effort a route names that is no level keep theirs.
+await ok('a turn that asked for no level says its medium is only the house\'s; a level asked, or a turn that must not think, does not', async () => {
+  const turn = turnsThrough();
+  for (const opts of [{}, { effort: '' }, { effort: null }, { ownModel: 'claude-opus-5-5' }]) {
+    const job = await turn(opts);
+    assert.equal(job.effort, 'medium', 'a page from before this would think at Claude Code\'s own default');
+    assert.equal(job.houseEffort, true, `${JSON.stringify(opts)}: the house's medium was not said to be only that`);
+  }
+  assert.equal((await turn({}, 'whole')).houseEffort, true, 'the door that does not stream');
+  for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) assert.ok(!('houseEffort' in (await turn({ effort }))), `${effort}, asked, would give way to the relaying page's`);
+  assert.ok(!('houseEffort' in (await turn({ noThink: true }))), 'a turn that must not think (an opening, the rescue) would think at the relaying page\'s');
+  assert.ok(!('houseEffort' in (await turn({ effort: 'max', noThink: true }))));
+  // a post or a game that names an effort (server.mjs /api/chess/think: the body's, or medium) keeps the house's when it is no level
+  assert.ok(!('houseEffort' in (await turn({ effort: 'turbo' }))), 'an effort named that is no level would give way to the relaying page\'s');
+  // y3kode is asked only for its own fields: the page builds brain.complete from the job (src/own-brain.js)
+  const job = await turn({});
+  assert.deepEqual(validateCommand({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt: job.prompt, effort: job.effort }), { ok: true });
 });
 
 // What the route adds to a turn's options from the page's body (server.mjs, both conversation doors). An opening's

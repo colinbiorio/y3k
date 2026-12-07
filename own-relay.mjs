@@ -572,7 +572,12 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
   // bound here counts the size: it counted only the copy, while each waiting
   // conversation route kept its whole parsed body — a conversation and a
   // picture, up to a megabyte — alive beside it, counted by nothing.
-  function ask(user, { system, prompt, effort, model, signal, spare = 0, source, admit, holds, onPart, image } = {}) {
+  // `houseEffort`: the effort is only the house's, the route having asked for
+  // no level (a conversation turn from a page that chose none: a phone talking
+  // through the laptop, say). The job says so, and the page that relays it
+  // thinks at the effort chosen on its own orb screen instead, if one was
+  // (src/own-brain.js), as it thinks on its own model when the turn names none.
+  function ask(user, { system, prompt, effort, houseEffort = false, model, signal, spare = 0, source, admit, holds, onPart, image } = {}) {
     if (!WHO(user)) return Promise.resolve({ ok: false, status: 'not-yours' });
     const chs = live(user.id);
     const ch = chs[chs.length - 1];
@@ -632,7 +637,9 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
       const pic = typeof image === 'string' && image.length <= MAX_IMAGE ? image : null;
       // the model rides with it when the route names one (the orb screen's, src/own-brain.js takes it over its own)
       const named = typeof model === 'string' && OWN_MODEL_NAME.test(model) ? model : null;
-      if (!send(ch, 'job', { id, provider: ch.provider, system: sys, prompt: said, ...(effort ? { effort } : {}), ...(named ? { model: named } : {}), ...(pic ? { image: pic } : {}) })) finish({ ok: false, status: 'gone' });
+      // (a page from before houseEffort keeps the house's level, as before)
+      const house = effort && houseEffort === true ? { houseEffort: true } : {};
+      if (!send(ch, 'job', { id, provider: ch.provider, system: sys, prompt: said, ...(effort ? { effort } : {}), ...house, ...(named ? { model: named } : {}), ...(pic ? { image: pic } : {}) })) finish({ ok: false, status: 'gone' });
     });
   }
 
@@ -676,13 +683,19 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
     // how hard it thinks: a turn that must not think (an opening, the wordless rescue) at the least; a level the
     // route asked for (the orb screen's, a tend beat's tier, a post's) as asked; else medium, the house's own
     const effortFor = (opts) => (opts?.noThink ? 'low' : OWN_EFFORTS.includes(opts?.effort) ? opts.effort : 'medium');
+    // …and whether that medium is only the house's, the route having asked for nothing at all. Every route but a
+    // conversation turn names an effort or must not think (server.mjs; one it names that is no level stays medium),
+    // and a conversation turn names only a level (ownChosen), so this is a turn from a page that chose none, a phone
+    // talking through the laptop say. The laptop then thinks at the one chosen on its own orb screen (ask,
+    // houseEffort), so the room's two choices hold together on every device, as its model does.
+    const houseEffort = (opts) => !opts?.noThink && !opts?.effort;
     // the route's options carry what only it knows: whose machine asked
     // (source), what it holds while it waits (holds), the translator's spare
     // turn, and its day's count (admit)
     // one too large to carry (ask, MAX_IMAGE) is not carried, and the words say so: they said a frame
     // "comes with this message" over a turn whose picture ask() had let go
     const pic = (image) => { const s = typeof image === 'string' ? image : typeof image?.data === 'string' ? image.data : null; return s && s.length <= MAX_IMAGE ? s : null; };
-    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true }), effort: effortFor(opts), model: opts?.ownModel, signal,
+    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true }), effort: effortFor(opts), houseEffort: houseEffort(opts), model: opts?.ownModel, signal,
       spare: opts?.spare, source: opts?.source, holds: opts?.holds, admit: opts?.admit, onPart, image: pic(image) });
     return {
       detect: () => false,

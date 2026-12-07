@@ -634,18 +634,21 @@ await ok('a page that shows no name says only a model chosen for the room; a pag
   assert.equal(ownLive(), false);
 });
 
+// a job the site sends this page, as a page that relays turns gets it: → what it asked y3kode for (brain.complete)
+const relayed = async (job) => {
+  const { ES, made } = fakeES();
+  const asked = [];
+  const cmd = async (c) => { if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'] }; asked.push(c); return { ok: true, text: '[calm] ok', usage: { in: 1, out: 1 } }; };
+  const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async () => ({}) });
+  await settle();
+  made[0].emit('job', { id: 'f'.repeat(32), provider: 'claude', system: 's', prompt: 'p', ...job });
+  await settle();
+  stop();
+  return asked.find((c) => c.cmd === 'brain.complete');
+};
+
 await ok('the page that relays a turn thinks on the model the turn names (the page the person talks on), else on its own', async () => {
-  const run = async (job) => {
-    const { ES, made } = fakeES();
-    const asked = [];
-    const cmd = async (c) => { if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'] }; asked.push(c); return { ok: true, text: '[calm] ok', usage: { in: 1, out: 1 } }; };
-    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async () => ({}) });
-    await settle();
-    made[0].emit('job', { id: 'f'.repeat(32), provider: 'claude', system: 's', prompt: 'p', ...job });
-    await settle();
-    stop();
-    return asked.find((c) => c.cmd === 'brain.complete');
-  };
+  const run = relayed;
   store.clear();
   store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // this page's own: kode's model here
   assert.equal((await run({ model: 'claude-opus-5-5', effort: 'xhigh' })).model, 'claude-opus-5-5', 'the choice made where the person talks was not the one asked');
@@ -653,6 +656,25 @@ await ok('the page that relays a turn thinks on the model the turn names (the pa
   assert.equal((await run({ model: 'default' })).model, undefined, 'the plan\'s own default, chosen, sent a model');
   assert.equal((await run({})).model, 'claude-fable-5-2', 'a turn that names none is not this page\'s to decide');
   assert.equal((await run({ model: '--dangerously-skip-permissions' })).model, 'claude-fable-5-2', 'a name like a flag was passed on');
+  store.clear();
+});
+
+// The effort the same way (review, 7 Dec 2026). A turn from a page that chose none (a phone talking through the
+// laptop) thought on the laptop's model, as above, but always at the house's medium: never at the effort chosen on the
+// laptop's orb screen, nor at max with ultracode on. The site now says when its level is only the house's
+// (own-relay.mjs houseEffort), and the page that relays the turn then thinks at its own.
+await ok('the page that relays a turn thinks at the effort the turn asked; a level that is only the house\'s gives way to its own', async () => {
+  store.clear();
+  store.set('y3k.roomEffort', 'high');   // chosen on this page's orb screen
+  assert.equal((await relayed({ effort: 'medium', houseEffort: true })).effort, 'high', 'a turn that asked for no level did not think at the effort chosen here');
+  assert.equal((await relayed({ effort: 'medium' })).effort, 'medium', 'a level asked where the person talks gave way to this page\'s');
+  assert.equal((await relayed({ effort: 'low' })).effort, 'low', 'a turn that must not think (an opening, the rescue) was made to');
+  assert.equal((await relayed({ effort: 'medium', houseEffort: 'yes' })).effort, 'medium', 'anything but true said the level was only the house\'s');
+  store.set('y3k.roomUltracode', 'on');   // ultracode, from this page's orb screen: the voice thinks at max
+  assert.equal((await relayed({ effort: 'medium', houseEffort: true })).effort, 'max', 'ultracode on here, and the voice did not think at max');
+  store.clear();                         // nothing chosen here either: the house's own
+  assert.equal((await relayed({ effort: 'medium', houseEffort: true })).effort, 'medium');
+  assert.ok(!('effort' in (await relayed({}))), 'a turn that names no effort was given one');
   store.clear();
 });
 

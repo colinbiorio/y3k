@@ -488,6 +488,11 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
       // name under the wordmark says
       const named = typeof job.model === 'string' && MODEL_NAME.test(job.model) ? job.model : null;
       const model = named ? (named === 'default' ? null : named) : roomModel(job.provider);
+      // …and its effort the same way: as the turn asked, unless that is only the house's medium (houseEffort: the
+      // page the person talks on chose none, a phone talking through this laptop say), which gives way to the one
+      // chosen on this page's orb screen (roomEffort: ultracode's voice thinks at max). It thought on this page's
+      // model at the house's effort, a pair nobody chose, and nothing on either page said so.
+      const effort = job.houseEffort === true ? roomEffort() || job.effort : job.effort;
       thinkingNow.add(job.id);
       // SPEAK AS IT THINKS (Colin, 2026-10-19: "don't wait to print the full
       // message to start talking"). While the turn runs, read what y3kode has
@@ -519,7 +524,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
           if (seesHere) image = job.image;
           else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE);
         }
-        r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(job.effort ? { effort: job.effort } : {}) });
+        r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
       } finally {
         streaming = false;
         if (napping) { partTimer.clear(napping); napping = 0; wake?.(); }   // nothing left waiting on the clock for a finished turn

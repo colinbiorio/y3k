@@ -137,10 +137,15 @@ try {
     assert.equal(plain.effort, 'medium', 'nothing chosen is not the house\'s own');
     assert.ok(!('model' in plain), 'a turn that names no model was given one');
     assert.equal((await mine.turn(stream({ ownModel: 'default' }), said())).jobs[0].model, 'default', 'the plan\'s own default, chosen, was dropped');
+    // nothing chosen where the person talks (a phone through the laptop): the medium is said to be only the house's, so
+    // the page that relays it thinks at the effort chosen on its own orb screen (src/own-brain.js); a level chosen is not
+    assert.equal(plain.houseEffort, true, 'a turn with no effort chosen did not say its medium is only the house\'s');
+    assert.ok(!('houseEffort' in jobs[0]), 'a level chosen where the person talks would give way to the relaying page\'s');
   });
 
   await ok('anything else is dropped: a level Claude Code does not have, ultracode itself, a model named like a flag', async () => {
-    for (const effort of ['ultracode', 'MAX', '--effort', 'xhigh ', 9]) assert.equal((await mine.turn(stream({ effort }), said())).jobs[0].effort, 'medium', String(effort));
+    // (a level the route does not take is no choice: the page that relays the turn says its own, as for none)
+    for (const effort of ['ultracode', 'MAX', '--effort', 'xhigh ', 9]) assert.deepEqual((({ effort: e, houseEffort }) => [e, houseEffort])((await mine.turn(stream({ effort }), said())).jobs[0]), ['medium', true], String(effort));
     for (const ownModel of ['--model', '-p', 'two words', 'x'.repeat(121), { id: 'opus' }]) assert.ok(!('model' in (await mine.turn(stream({ ownModel }), said())).jobs[0]), JSON.stringify(ownModel).slice(0, 20));
   });
 
@@ -150,8 +155,12 @@ try {
     // it the chosen effort at all shows in no job, so it is held where it is decided: test/own-relay.test.mjs, ownChosen)
     assert.equal(open.effort, 'low', 'an opening was made to think at the chosen effort');
     assert.equal(open.model, 'claude-opus-5-5');
+    assert.ok(!('houseEffort' in open), 'an opening would think at the relaying page\'s effort');
     const { jobs } = await mine.turn(stream({ effort: 'max', ownModel: 'claude-opus-5-5' }), { ok: true, text: '[calm]', usage: { in: 10, out: 5 } }, said());
     assert.deepEqual(jobs.map((j) => [j.effort, j.model]), [['max', 'claude-opus-5-5'], ['low', 'claude-opus-5-5']]);
+    // the rescue of a turn with nothing chosen thinks least too, not at the relaying page's effort
+    const rescued = await mine.turn(stream(), { ok: true, text: '[calm]', usage: { in: 10, out: 5 } }, said());
+    assert.deepEqual(rescued.jobs.map((j) => [j.effort, j.houseEffort]), [['medium', true], ['low', undefined]]);
   });
 
   await ok('the door that does not stream takes them too; a tend beat keeps its own tier\'s effort, which now reaches the sign-in', async () => {
@@ -165,6 +174,9 @@ try {
     const beat = (tier) => mine.turn(whole({ presence: 'wren', tend: 'auto', tier, effort: 'max', messages: [{ role: 'user', content: '(A moment of your own.)' }] }), said());
     assert.equal((await beat('deep')).jobs[0].effort, 'high', 'a deep tend beat did not think at its tier\'s effort (high)');
     assert.equal((await beat('thrift')).jobs[0].effort, 'low', 'a thrifty tend beat did not think at its tier\'s effort (low)');
+    // the steady tier names the house's medium itself: a beat keeps it, never the relaying page's effort
+    const steady = (await beat('steady')).jobs[0];
+    assert.deepEqual([steady.effort, 'houseEffort' in steady], ['medium', false], 'a steady tend beat would think at the relaying page\'s effort');
   });
 
   mine.close();
