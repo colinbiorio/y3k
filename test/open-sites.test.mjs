@@ -50,6 +50,23 @@ await ok('never the person\'s own computer or the network it sits on (y3kode\'s 
   assert.equal(openableUrl('https://www.tiktok.com/@someone'), 'https://www.tiktok.com/@someone');
 });
 
+await ok('…nor by a dot at the end of the name, an empty part of one, a 0.x address, or a home network\'s own names', () => {
+  // (7 Dec 2026, the review of the hands: a browser takes localhost. for localhost)
+  for (const near of ['http://localhost.:47821/v1/cmd', 'http://localhost..:47821/', 'http://localhost%2e/', 'https://foo.local./', 'http://router.internal./',
+    'https://foo.localhost../', 'https://APP.LOCALHOST./', 'http://0.1.2.3/', 'http://0x0.1/', 'http://router.lan/', 'http://nas.home.arpa/', 'http://printer.home./',
+    'http://box.localdomain/', 'https://wiki.corp/']) {
+    assert.equal(openableUrl(near), null, near);
+    assert.deepEqual(parseOpen(`<<open: ${near}>>`), [], near);
+  }
+  // the hint's own placeholder, copied, and names with an empty part
+  for (const bad of ['https://...', 'https://.../', 'https://a..b/', 'https://.example.com/', 'http://example..com/x']) {
+    assert.equal(openableUrl(bad), null, bad);
+  }
+  // a name written with its root dot is the same site, opened without it
+  assert.equal(openableUrl('https://example.com./a?b=1'), 'https://example.com/a?b=1');
+  assert.deepEqual(parseOpen('<<open: https://www.instagram.com.>> <<open: https://www.instagram.com>>'), ['https://www.instagram.com/']);
+});
+
 await ok('it is never spoken, and a stream hands it back at the end', () => {
   let said = '';
   const p = makeLeadStreamParser({ onMood() {}, onForm() {}, onText: (t) => { said += t; }, onPaint() {} });

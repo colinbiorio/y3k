@@ -1209,11 +1209,19 @@ export function parseInvite(s) {
 // 2048 characters; a bare domain is taken as https. → [href, ...], the
 // addresses as a browser would write them, none twice (empty when none).
 // Never the person's own computer or the network it sits on (a name with no
-// dot, .local, a private or loopback address, any IPv6 literal): a page could
-// ask for the door of something running there, y3kode's own among them. The
-// address is read after the browser's own parsing, so 2130706433 is 127.0.0.1.
+// dot, .local and the other home-network names, a private, loopback or 0.x
+// address, any IPv6 literal): a page could ask for the door of something
+// running there, y3kode's own among them. The address is read after the
+// browser's own parsing, so 2130706433 is 127.0.0.1. A name may end in a dot
+// (example.com.), and a browser takes localhost. for localhost, so the dots at
+// the end go before anything is checked, and from the address it opens. No
+// part of a name is empty: https://... (the hint's own placeholder) is no
+// address. A name that only resolves near (a DNS record pointing home)
+// cannot be seen in the words: that is what the tap after a page is for
+// (main.js handle).
 const OPEN_MAX = 3;
-const NEARBY = /^(localhost|.+\.localhost|.+\.local|.+\.internal|0\.0\.0\.0|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/i;
+const NEARBY = /^(localhost|.+\.(localhost|local|internal|lan|home|localdomain|home\.arpa|intranet|corp)|0\.\d+\.\d+\.\d+|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/i;
+const NAME_PART = /^[a-z0-9_-]+$/i;
 export function openableUrl(raw) {
   let t = String(raw ?? '').trim();
   if (!/^https?:\/\//i.test(t)) {
@@ -1223,8 +1231,11 @@ export function openableUrl(raw) {
   let u;
   try { u = new URL(t); } catch { return null; }
   if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
-  const host = u.hostname;
-  if (!host.includes('.') || host.startsWith('[') || NEARBY.test(host)) return null;
+  if (u.hostname.startsWith('[')) return null;
+  const host = u.hostname.replace(/\.+$/, '');
+  const parts = host.split('.');
+  if (parts.length < 2 || !parts.every((x) => NAME_PART.test(x)) || NEARBY.test(host)) return null;
+  if (host !== u.hostname) u.hostname = host;
   return u.href.length <= 2048 ? u.href : null;
 }
 export function parseOpen(s) {
