@@ -155,6 +155,8 @@ export function setLiveModel(provider, model) {
 //   4. else none: Claude Code's own default for the plan.
 // A choice of 'default' is the plan's own default, chosen: it stands over kode's model.
 const ROOM_KEY = 'y3k.roomModel';
+// a model's name as Claude Code takes it (y3k-code/adapters/claude.mjs MODEL): never anything like a flag
+export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
 export const MODEL_KEYS = [ROOM_KEY, LIVE_KEY, MODEL_KEY];   // what another tab may change (main.js listens)
 export function roomPick(provider = 'claude') { return readModel(ROOM_KEY, provider) || liveModel(provider) || ownModel(provider); }
 // …as Claude Code is asked for it: an id, or null for its own default
@@ -164,6 +166,41 @@ export function setRoomModel(provider, model) {
   const b = writeModel(MODEL_KEY, provider, null);   // the old value would only come back to confuse
   if (a || b) modelChanged();
 }
+// HOW HARD THE ROOM THINKS (Colin, 6 Dec 2026: "effort level with ultracode as
+// an option should be available from the orb screen too"), as Claude Code's
+// own /effort lists it: default · low · medium · high · extra high · max ·
+// ultracode. The level goes with each conversation turn on your own sign-in
+// (brain.js roomFields; the site checks it, an opening never waits on it), and
+// default is the house's own: medium. Ultracode is a way of working with
+// tools, so it is for your presence's hands (roomUltracode, read where they
+// reach), chosen only through its sheet (room-choice.js), and the voice thinks
+// at max meanwhile. The one Claude Code's --effort takes (y3k-code/brain.mjs):
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const EFFORT_KEY = 'y3k.roomEffort', ULTRA_KEY = 'y3k.roomUltracode';
+const readKey = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+export const EFFORT_KEYS = [EFFORT_KEY, ULTRA_KEY];   // what another tab may change
+// ultracode, switched on for the hands from the orb screen
+export function roomUltracode() { return readKey(ULTRA_KEY) === 'on'; }
+// what the orb screen's effort shows: '' (default), a level, or 'ultracode'
+export function roomEffortPick() {
+  if (roomUltracode()) return 'ultracode';
+  const e = readKey(EFFORT_KEY);
+  return EFFORTS.includes(e) ? e : '';
+}
+// …as the voice is asked to think: a level, or null for the house's own (ultracode: max)
+export function roomEffort() { const p = roomEffortPick(); return p === 'ultracode' ? 'max' : p || null; }
+// '' (default), a level, or 'ultracode' (its sheet asked first, room-choice.js). Told as 'y3k:effort'.
+export function setRoomEffort(pick) {
+  try {
+    if (pick === 'ultracode') { localStorage.setItem(ULTRA_KEY, 'on'); localStorage.removeItem(EFFORT_KEY); }
+    else {
+      localStorage.removeItem(ULTRA_KEY);
+      if (EFFORTS.includes(pick)) localStorage.setItem(EFFORT_KEY, pick); else localStorage.removeItem(EFFORT_KEY);
+    }
+  } catch { /* private window */ }
+  if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('y3k:effort'));
+}
+
 // THE MODEL THAT ANSWERED, as Claude Code said it (main.js, after each turn on
 // your own sign-in: brain.complete's model from y3kode 0.3.27, before that its
 // speed line's). Kept with the choice it answered (roomPick when the turn was
@@ -425,7 +462,11 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
       let job;
       try { job = JSON.parse(ev.data); } catch { return; }
       if (!/^[0-9a-f]{32}$/.test(String(job?.id))) return;
-      const model = roomModel(job.provider);   // the room's one answer (roomPick), as the name under the wordmark says it
+      // the room's model: as the page the person talks on chose it (brain.js roomFields: 'default' is the plan's
+      // own), so a choice made on another page of theirs holds here too; else this page's (roomPick), the one the
+      // name under the wordmark says
+      const named = typeof job.model === 'string' && MODEL_NAME.test(job.model) ? job.model : null;
+      const model = named ? (named === 'default' ? null : named) : roomModel(job.provider);
       thinkingNow.add(job.id);
       // SPEAK AS IT THINKS (Colin, 2026-10-19: "don't wait to print the full
       // message to start talking"). While the turn runs, read what y3kode has

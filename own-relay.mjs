@@ -120,6 +120,10 @@ import { cleanSpeed, cleanModel } from './speed.mjs';
 export const WHO = (user) => typeof user?.id === 'string' && user.id.length > 0;
 export const THINKERS = ['claude'];           // y3k-code/brain.mjs THINKERS: the clients with a verified no-tools mode
 export const LEDGER_MODEL = 'own:claude-code';   // what the ledger calls a turn on someone's own sign-in ($0)
+// What a turn may ask of y3kode beyond its words (y3k-code/brain.mjs claudeArgs, which checks them again): how hard
+// Claude Code thinks, by its own --effort levels, and the model, by a name that can never read as a flag.
+export const OWN_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const OWN_MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
 const MAX_TEXT = 200000;
 const PING_MS = 25000;
 // Pages one account may hold open at once. Each is a held connection, and now
@@ -553,7 +557,7 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
   // bound here counts the size: it counted only the copy, while each waiting
   // conversation route kept its whole parsed body — a conversation and a
   // picture, up to a megabyte — alive beside it, counted by nothing.
-  function ask(user, { system, prompt, effort, signal, spare = 0, source, admit, holds, onPart, image } = {}) {
+  function ask(user, { system, prompt, effort, model, signal, spare = 0, source, admit, holds, onPart, image } = {}) {
     if (!WHO(user)) return Promise.resolve({ ok: false, status: 'not-yours' });
     const chs = live(user.id);
     const ch = chs[chs.length - 1];
@@ -611,7 +615,9 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
       // SEEN line for UNSEEN and drops it (src/own-brain.js), so the orb is never
       // told it sees what it was not sent
       const pic = typeof image === 'string' && image.length <= MAX_IMAGE ? image : null;
-      if (!send(ch, 'job', { id, provider: ch.provider, system: sys, prompt: said, ...(effort ? { effort } : {}), ...(pic ? { image: pic } : {}) })) finish({ ok: false, status: 'gone' });
+      // the model rides with it when the route names one (the orb screen's, src/own-brain.js takes it over its own)
+      const named = typeof model === 'string' && OWN_MODEL_NAME.test(model) ? model : null;
+      if (!send(ch, 'job', { id, provider: ch.provider, system: sys, prompt: said, ...(effort ? { effort } : {}), ...(named ? { model: named } : {}), ...(pic ? { image: pic } : {}) })) finish({ ok: false, status: 'gone' });
     });
   }
 
@@ -652,14 +658,16 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
   // registered by name, so no request body can reach it. `systemFor` and
   // `replyFrom` come from server.mjs, where the prompts and the reply parser live.
   function provider(user, { systemFor, replyFrom }) {
-    const effortFor = (opts) => (opts?.noThink ? 'low' : 'medium');
+    // how hard it thinks: a turn that must not think (an opening, the wordless rescue) at the least; a level the
+    // route asked for (the orb screen's, a tend beat's tier, a post's) as asked; else medium, the house's own
+    const effortFor = (opts) => (opts?.noThink ? 'low' : OWN_EFFORTS.includes(opts?.effort) ? opts.effort : 'medium');
     // the route's options carry what only it knows: whose machine asked
     // (source), what it holds while it waits (holds), the translator's spare
     // turn, and its day's count (admit)
     // one too large to carry (ask, MAX_IMAGE) is not carried, and the words say so: they said a frame
     // "comes with this message" over a turn whose picture ask() had let go
     const pic = (image) => { const s = typeof image === 'string' ? image : typeof image?.data === 'string' ? image.data : null; return s && s.length <= MAX_IMAGE ? s : null; };
-    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true }), effort: effortFor(opts), signal,
+    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true }), effort: effortFor(opts), model: opts?.ownModel, signal,
       spare: opts?.spare, source: opts?.source, holds: opts?.holds, admit: opts?.admit, onPart, image: pic(image) });
     return {
       detect: () => false,

@@ -70,7 +70,7 @@ import { fetchReadable, fetchRenderable } from './fetchproxy.mjs';
 import * as library from './library.mjs';
 import * as letters from './letters.mjs';
 import * as safety from './safety.mjs';
-import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy } from './own-relay.mjs';
+import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, OWN_EFFORTS, OWN_MODEL_NAME } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
@@ -1664,6 +1664,19 @@ function ownFor(user) {
 function ownRung(user, { key, own } = {}) {
   if ((key && typeof key === 'string') || own === false) return null;
   return ownFor(user);
+}
+// WHAT THE ORB SCREEN CHOSE, for a turn on the person's own sign-in (src/brain.js
+// roomFields; Colin, 6 Dec 2026: "add a model dropdown from the orb screen ...
+// and effort level with ultracode as an option"): how hard a conversation turn
+// thinks, one of Claude Code's own levels, and never an opening's (its first
+// line must land in seconds) nor a tend beat's (its tier says); and the room's
+// model, for every turn the page asks, so the page that relays it thinks on the
+// one chosen where the person talks. Anything else is dropped. → the options to add
+function ownChosen({ effort, ownModel } = {}, { talk = true } = {}) {
+  return {
+    ...(talk && OWN_EFFORTS.includes(effort) ? { effort } : {}),
+    ...(typeof ownModel === 'string' && OWN_MODEL_NAME.test(ownModel) ? { ownModel } : {}),
+  };
 }
 // WHOSE PAGE IS ASKING. A tab loaded for one account stays open when the
 // browser signs in as another elsewhere (signed out in another tab, and in as
@@ -4083,7 +4096,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, alone, place, openUrl, effort: askedEffort, ownModel: askedModel } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // Marked here, before anything else touches the array: the scrub map and
@@ -4508,7 +4521,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // the words say which it is: the camera, or one they attached. The
           // route's whole body is counted while the turn waits, the picture
           // in it (bodyHeld).
-          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true };
+          // (and the orb screen's model, and its effort for a conversation turn: src/brain.js roomFields)
+          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true,
+            ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
             : await chatWithRescue(own.p, null, own.model, messages, image, paint, o);
@@ -4827,7 +4842,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -4867,6 +4882,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // whole body is counted while it waits
         opts.holds = bodyHeld(req);
         opts.attached = attached === true;
+        // the orb screen's model, and its effort for a conversation turn (the wordless rescue below thinks not at all)
+        Object.assign(opts, ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening }));
       } else {
         // the site has no key of its own (see /api/brain above): the page says
         // how to bring one

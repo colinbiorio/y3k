@@ -4534,7 +4534,8 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     // kode's model still reaches the turn, now through the room's one answer (own-brain.js roomPick, 6 Dec 2026):
     // a model chosen for the room on the orb screen comes first, then kode's, then Settings' old choice
     // (test/own-brain-page.test.mjs holds the order)
-    assert.match(own, /const model = roomModel\(job\.provider\);/);
+    // (and the model a turn names, chosen where the person talks, comes before all of them: test/own-brain-page.test.mjs)
+    assert.match(own, /const model = named \? \(named === 'default' \? null : named\) : roomModel\(job\.provider\);/);
     assert.match(own, /export function roomPick\(provider = 'claude'\) \{ return readModel\(ROOM_KEY, provider\) \|\| liveModel\(provider\) \|\| ownModel\(provider\); \}/);
   });
 

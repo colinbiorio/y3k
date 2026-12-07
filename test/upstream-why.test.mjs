@@ -149,7 +149,8 @@ await ok('the server sends the word, never the provider\'s text, on every brain 
   // a turn on someone's own sign-in is named by the relay's own words, never
   // read as a provider's, at every door it can fail at: the stream and airden
   // through the same helper, and the conversation not streaming
-  assert.match(s, /import \{ createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy \} from '\.\/own-relay\.mjs';/);
+  // (with, since 6 Dec 2026, the levels and the model name a turn may carry to the page: test/room-turn.test.mjs)
+  assert.match(s, /import \{ createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, OWN_EFFORTS, OWN_MODEL_NAME \} from '\.\/own-relay\.mjs';/);
   assert.match(helper, /const why = pid === OWN_PID \? ownWhy\(out\) : Object\.hasOwn\(BRAIN_PROVIDERS, pid\) \? upstreamWhy\(out\) : null;/);
   assert.match(s, /\[own\] \$\{own\.pid\}[^\n]*return json\(200, \{ available: false, \.\.\.upstreamRefused\(own\.pid, out\) \}\)/, 'the own sign-in, not streaming');
 });

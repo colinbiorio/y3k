@@ -4,7 +4,9 @@
 // Colin, 6 Dec 2026: "add a model dropdown from the orb screen, also making sure that the model name at the top is
 // accurate (it says fable now, but i'm using opus 5.5) -- and effort level with ultracode as an option should be
 // available from the orb screen too". One site, one account, one page of theirs answering as y3kode would: the model
-// that answered comes back on the turn's done event, for the name under the wordmark to say.
+// that answered comes back on the turn's done event, for the name under the wordmark to say; and what the orb screen
+// chose goes with each turn to the page that relays it: the effort for a conversation turn only (never an opening's,
+// never the wordless rescue's, never a tend beat's), the model for every turn the page asks.
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -122,6 +124,42 @@ try {
       said({ model: 'claude-sonnet-5-5' }));
     assert.equal(jobs.length, 2, 'no rescue was asked');
     assert.equal(doneOf(res).model, 'claude-sonnet-5-5');
+  });
+
+  console.log('\nwhat the orb screen chose:');
+
+  await ok('a conversation turn carries the orb screen\'s effort and model to the page that relays it', async () => {
+    const { jobs } = await mine.turn(stream({ effort: 'high', ownModel: 'claude-opus-5-5' }), said());
+    assert.equal(jobs[0].effort, 'high');
+    assert.equal(jobs[0].model, 'claude-opus-5-5');
+    for (const effort of ['low', 'medium', 'xhigh', 'max']) assert.equal((await mine.turn(stream({ effort }), said())).jobs[0].effort, effort);
+    const plain = (await mine.turn(stream(), said())).jobs[0];
+    assert.equal(plain.effort, 'medium', 'nothing chosen is not the house\'s own');
+    assert.ok(!('model' in plain), 'a turn that names no model was given one');
+    assert.equal((await mine.turn(stream({ ownModel: 'default' }), said())).jobs[0].model, 'default', 'the plan\'s own default, chosen, was dropped');
+  });
+
+  await ok('anything else is dropped: a level Claude Code does not have, ultracode itself, a model named like a flag', async () => {
+    for (const effort of ['ultracode', 'MAX', '--effort', 'xhigh ', 9]) assert.equal((await mine.turn(stream({ effort }), said())).jobs[0].effort, 'medium', String(effort));
+    for (const ownModel of ['--model', '-p', 'two words', 'x'.repeat(121), { id: 'opus' }]) assert.ok(!('model' in (await mine.turn(stream({ ownModel }), said())).jobs[0]), JSON.stringify(ownModel).slice(0, 20));
+  });
+
+  await ok('an opening thinks on the model but never waits on the effort; the wordless rescue keeps the model and thinks least', async () => {
+    const open = (await mine.turn(() => post('/api/brain/stream', { messages: [{ role: 'user', content: '(I just stepped into your room.)' }], opening: true, effort: 'max', ownModel: 'claude-opus-5-5' }, wren).then((r) => r.text()), said())).jobs[0];
+    assert.equal(open.effort, 'low', 'an opening was made to think at the chosen effort');
+    assert.equal(open.model, 'claude-opus-5-5');
+    const { jobs } = await mine.turn(stream({ effort: 'max', ownModel: 'claude-opus-5-5' }), { ok: true, text: '[calm]', usage: { in: 10, out: 5 } }, said());
+    assert.deepEqual(jobs.map((j) => [j.effort, j.model]), [['max', 'claude-opus-5-5'], ['low', 'claude-opus-5-5']]);
+  });
+
+  await ok('the door that does not stream takes them too; a tend beat keeps its own tier\'s effort', async () => {
+    const whole = (body) => () => post('/api/brain', { messages: hi, ...body }, wren).then((r) => r.json());
+    const { jobs, res } = await mine.turn(whole({ effort: 'xhigh', ownModel: 'claude-sonnet-5-5' }), said());
+    assert.equal(res.available, true, JSON.stringify(res));
+    assert.deepEqual([jobs[0].effort, jobs[0].model], ['xhigh', 'claude-sonnet-5-5']);
+    await post('/api/presences/wren/budget', { set: 5 }, wren);
+    const beat = await mine.turn(whole({ presence: 'wren', tend: 'auto', effort: 'max', messages: [{ role: 'user', content: '(A moment of your own.)' }] }), said());
+    assert.equal(beat.jobs[0].effort, 'medium', 'a tend beat thought at the orb screen\'s effort, not its tier\'s (steady)');
   });
 
   mine.close();

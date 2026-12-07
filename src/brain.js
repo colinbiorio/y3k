@@ -9,7 +9,7 @@
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
-import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure } from './own-brain.js';
+import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, roomPick, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
 
@@ -78,9 +78,9 @@ export const keepKeyFor = (provider, key) => keepKey(provider, { key, model: nul
 // verifier it is waiting with — src/openrouter.js — are the person's as much
 // as the key in use is.)
 const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel',
-  // the room's model (own-brain.js roomPick, 6 Dec 2026), and the kode model it follows until one
-  // is chosen: the next person here thinks on their own
-  'y3k.roomModel', 'y3k.liveModel',
+  // the room's model and effort, ultracode with it (own-brain.js roomPick, roomEffortPick; 6 Dec
+  // 2026), and the kode model it follows until one is chosen: the next person here chooses their own
+  'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
   // …and the "always allow" given to it: the next person at a shared computer
@@ -194,6 +194,18 @@ export function keyFields() {
   const c = getBrainConfig();
   if (c?.key) return { key: c.key, provider: c.provider, model: c.model, own: false, ...as };
   return ownDeclined() ? { own: false, ...as } : as;
+}
+// WHAT THE ORB SCREEN CHOSE, with a turn on your own sign-in (Colin, 6 Dec
+// 2026: "add a model dropdown from the orb screen ... and effort level with
+// ultracode as an option"): the room's model (own-brain.js roomPick), so the
+// page that relays the turn thinks on the one chosen here, wherever that page
+// is ('default' is the plan's own); and how hard a conversation turn thinks
+// (roomEffort; `talk: false` for an opening, whose first line is never made
+// to wait on it). A key keeps its own model and effort, chosen with it.
+export function roomFields({ talk = true } = {}) {
+  if (getBrainConfig()?.key || ownDeclined()) return {};
+  const m = roomPick('claude'), e = talk ? roomEffort() : null;
+  return { ...(m ? { ownModel: m } : {}), ...(e ? { effort: e } : {}) };
 }
 // …said on its own for a door that writes for an account without thinking
 // (chess.js /api/chess/finished: the game onto the presence's shelf), which
@@ -504,7 +516,7 @@ export async function respond(text, image, paint, presence) {
       if (image) { body.image = image; body.attached = true; }   // only a picture the person attached comes this way (respondStream's fallback)
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
       // threw inside this try, read as 'offline', and every turn on this route
@@ -708,7 +720,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
       // (src/main.js), but the conversation rides in the same body, and a body
@@ -796,7 +808,7 @@ export async function openingStream({ onMood, onText, onForm, onScheme, onPaint,
     try {
       const body = { ...onWire([{ role: 'user', content: OPENING_CUE, t: Date.now() }]), opening: true };
       if (presence) body.presence = presence;
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields({ talk: false }));   // the key, and the rung chosen here; the room's model
       const r = await streamRequest(body, {
         onMood, onForm, onScheme, onPaint, onShape,
         onText: (t) => { spoke += t; onText?.(t); },

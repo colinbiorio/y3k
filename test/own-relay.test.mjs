@@ -45,7 +45,8 @@ import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import net from 'node:net';
 import { createRelay, WHO, toPrompt, ownWhy, OWN_WHYS, MAX_PAGES, MAX_SYSTEM, MAX_PROMPT, MAX_JOBS, MAX_BUFFERED, MAX_PENDING, MAX_HELD, LET_GO_MS,
-  MAX_UNREAD, SHARE_BYTES } from '../own-relay.mjs';
+  MAX_UNREAD, SHARE_BYTES, OWN_EFFORTS, OWN_MODEL_NAME } from '../own-relay.mjs';
+import { EFFORTS as ENGINE_EFFORTS } from '../y3k-code/adapters/claude.mjs';
 import * as relayModule from '../own-relay.mjs';
 import { COMMANDS, validateCommand } from '../y3k-code/protocol.mjs';
 
@@ -235,6 +236,38 @@ await ok('the model that answered comes back with the words, when it looks like 
   const s = p.chatStream(null, 'm', [{ role: 'user', content: 'go' }], () => {}, null, false, null, {});
   await answer({});
   assert.ok(!('model' in (await s)), 'an engine before 0.3.27 names none here (its speed line does)');
+});
+
+// Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too". The level
+// a route asks for reaches y3kode; a turn that must not think stays low; anything else is the house's medium. And the
+// room's model rides with the turn when the route names one that looks like a model's name.
+await ok('the effort a route asks for reaches the job, a turn that must not think stays low, and the model rides with it', async () => {
+  assert.deepEqual(OWN_EFFORTS, ENGINE_EFFORTS, 'the relay\'s levels are not the ones y3kode passes to Claude Code');
+  const relay = createRelay();
+  const a = page();
+  relay.open(a.req, a.res, member, {});
+  const p = relay.provider(member, { systemFor: () => 'SYS', replyFrom: (text) => ({ speech: text }) });
+  const turn = async (opts, how = 'stream') => {
+    const n = a.events().filter((e) => e.ev === 'job').length;
+    const t = how === 'stream' ? p.chatStream(null, 'm', [{ role: 'user', content: 'go' }], () => {}, null, false, null, opts) : p.chat(null, 'm', [{ role: 'user', content: 'go' }], null, false, opts);
+    let job;
+    for (let i = 0; i < 50 && !job; i++) { job = a.events().filter((e) => e.ev === 'job')[n]?.data; if (!job) await new Promise((r) => setTimeout(r, 2)); }
+    relay.answer(member, job.id, { ok: true, text: 'ok' });
+    await t;
+    return job;
+  };
+  for (const e of ['low', 'medium', 'high', 'xhigh', 'max']) assert.equal((await turn({ effort: e })).effort, e, `${e} was not asked of y3kode`);
+  assert.equal((await turn({ effort: 'max', noThink: true })).effort, 'low', 'a turn that must not think (an opening, the rescue) was asked to');
+  for (const e of ['ultracode', 'MAX', '--effort', '', null, 7]) assert.equal((await turn({ effort: e })).effort, 'medium', `${e} reached y3kode`);
+  assert.equal((await turn({}, 'whole')).effort, 'medium');
+  // the room's model
+  const job = await turn({ ownModel: 'claude-opus-5-5', effort: 'high' });
+  assert.equal(job.model, 'claude-opus-5-5');
+  assert.deepEqual(validateCommand({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt: job.prompt, effort: job.effort, model: job.model }), { ok: true }, 'y3kode would refuse it');
+  assert.equal((await turn({ ownModel: 'default' })).model, 'default', 'the plan\'s own default, chosen, did not go');
+  for (const m of ['--model', '-x', 'a b', 'x'.repeat(121), 42]) assert.ok(!('model' in (await turn({ ownModel: m }))), `${String(m).slice(0, 10)} rode with the turn`);
+  assert.ok(!('model' in (await turn({}))), 'a turn that names no model names one');
+  assert.ok(OWN_MODEL_NAME.test('claude-fable-5-2[1m]') && !OWN_MODEL_NAME.test('--help'));
 });
 
 await ok(`one account holds at most ${MAX_PAGES} pages: past that the oldest is let go, and what it was asked fails at once`, async () => {

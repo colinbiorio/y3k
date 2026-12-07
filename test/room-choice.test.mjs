@@ -56,7 +56,7 @@ const key = (el, k) => {
   return e;
 };
 
-const { wireRoomChoice, MARK_HINT } = await import('../src/room-choice.js');
+const { wireRoomChoice, MARK_HINT, EFFORT_CHOICES, ultraNote, ultraTitle } = await import('../src/room-choice.js');
 const { TURNED } = await import('../src/download-glyph.js');
 
 // what Claude Code offered on Colin's plan (kode's picker test uses the same, 12 Nov shape)
@@ -69,7 +69,7 @@ const OFFERED = [
   { id: 'claude-opus-4-8', label: 'Opus 4.8', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-8' },
 ];
 
-function rig({ room = 'claude-opus-4-8' } = {}) {
+function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once' } = {}) {
   document.body.textContent = '';
   const mark = document.createElement('div');
   mark.id = 'home-model';
@@ -82,11 +82,12 @@ function rig({ room = 'claude-opus-4-8' } = {}) {
   row.hidden = true;
   const elsewhere = document.createElement('div');   // the orb, say
   document.body.append(mark, row, elsewhere);
-  const state = { room, asked: 0, chosen: [] };
+  const state = { room, asked: 0, chosen: [], effort, efforts: [], sheets: 0, sheet };
   const choice = wireRoomChoice({ mark, row, win, doc: document,
     current: () => state.room,
     options: async () => { state.asked += 1; return OFFERED; },
-    choose: (m) => { state.chosen.push(m); state.room = m; } });
+    choose: (m) => { state.chosen.push(m); state.room = m; },
+    effort: { current: () => state.effort, choose: (p) => { state.efforts.push(p); state.effort = p; }, ultra: async () => { state.sheets += 1; return state.sheet; } } });
   return { mark, name, row, elsewhere, choice, state };
 }
 const pop = () => document.querySelector('div.gs-pop');
@@ -209,6 +210,79 @@ await ok('no longer offered (the room thinks on a key now, or nothing): the open
   await settle();
   r.choice.available(false);
   assert.ok(r.row.hidden && !pop());
+});
+
+// Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too".
+const effortBtn = (r) => r.row.querySelector('span.home-choice-effort button.gs-btn');
+await ok('the effort, beside the model in the same glass: Claude Code\'s own /effort, ultracode last, each with its line', async () => {
+  const r = rig({ effort: 'high' });
+  r.choice.available(true);
+  pressOn(r.name);
+  await settle();
+  const btn = effortBtn(r);
+  assert.ok(btn, 'no effort beside the model');
+  assert.equal(btn.getAttribute('aria-label'), 'Effort, high', 'the effort does not say the room\'s');
+  assert.deepEqual(r.row.children.map((c) => ['home-choice-model', 'home-choice-effort'].find((k) => c.classList.contains(k))), ['home-choice-model', 'home-choice-effort'], 'the model first, then the effort');
+  pressOn(btn);   // (its press closes the model's list, as a browser's does)
+  assert.deepEqual(rows(), ['default', 'low', 'medium', 'high', 'extra high', 'max', 'ultracode'], 'not the levels Claude Code\'s /effort lists');
+  assert.deepEqual(EFFORT_CHOICES.map(([v]) => v), ['', 'low', 'medium', 'high', 'xhigh', 'max', 'ultracode']);
+  assert.ok(document.querySelectorAll('div.gs-pop div.gs-opt span.gs-desc').length === 7, 'a level with no line');
+  assert.ok(!/rapid/i.test(rows().join(' ')), 'rapid offered on the orb screen');
+  row('extra high').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, ['xhigh']);
+  assert.ok(!r.row.hidden, 'a pick closed the row');
+  r.choice.close();
+});
+
+await ok('ultracode only through its sheet: a no puts the list back and chooses nothing; a yes chooses it', async () => {
+  const r = rig({ effort: 'medium', sheet: null });
+  r.choice.available(true);
+  pressOn(r.name);
+  await settle();
+  pressOn(effortBtn(r));   // (its press closes the model's list, as a browser's does)
+  row('ultracode').click();
+  await settle();
+  assert.equal(r.state.sheets, 1, 'ultracode went on without its sheet');
+  assert.deepEqual(r.state.efforts, [], 'a no chose it anyway');
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, medium', 'the list says ultracode after a no');
+  r.state.sheet = 'always';
+  pressOn(effortBtn(r));
+  row('ultracode').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, ['ultracode']);
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, ultracode');
+  // another level: no sheet, ultracode off (own-brain.js setRoomEffort)
+  pressOn(effortBtn(r));
+  row('default').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, ['ultracode', '']);
+  assert.equal(r.state.sheets, 2, 'a level asked the sheet');
+  // reopened later, the dropdown says what the room is on now (chosen elsewhere since)
+  r.choice.close();
+  r.state.effort = 'max';
+  pressOn(r.name);
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, max');
+  r.choice.close();
+});
+
+await ok('the sheet is kode\'s kind, said of the hands, and the terms say the same, from the home screen too', () => {
+  const note = ultraNote('Orion');
+  assert.equal(ultraTitle('Orion'), 'Switch ultracode on for Orion\'s hands?');
+  for (const said of ['Orion\'s hands', 'many agents at once', 'several times faster', '5-hour and weekly limits', 'max effort', 'until you choose another effort here']) assert.ok(note.includes(said), 'the sheet does not say: ' + said);
+  assert.ok(!/—|NEVER|you must/.test(note), 'the sheet shouts, or uses a dash');
+  const legal = read('legal.html');
+  const ultra = (/<li id="terms-ultracode">([\s\S]*?)<\/li>/.exec(legal) || [])[1] || '';
+  for (const said of ['in kode or from the home screen', 'several times faster', 'your presence\'s hands', 'max effort', 'until you choose another effort there', 'once or always']) assert.ok(ultra.includes(said), 'the terms do not say: ' + said);
+  // (kode's own sheet and terms keep theirs: test/kode-more.test.mjs)
+  const main = read('src/main.js');
+  assert.match(main, /ultra: \(\) => consent\(\{ kind: 'kode-ultracode', title: ultraTitle\(presenceName\(\)\), note: ultraNote\(presenceName\(\)\),\n\s*always: 'always allow', once: 'allow just this time', cancel: 'cancel' \}\),/);
+  assert.match(main, /effort: \{\n\s*current: \(\) => roomEffortPick\(\),\n\s*choose: \(pick\) => setRoomEffort\(pick\),/);
+  // no rapid here: billed to usage credits, it stays kode's, asked every time
+  const block = main.slice(main.indexOf('const roomChoice = wireRoomChoice({'), main.indexOf('function showThinking() {'));
+  assert.ok(block.length > 200 && !/rapid|setFast|kode-rapid/i.test(block), 'rapid is on the orb screen');
+  assert.ok(!/setFast|kode-rapid|fastMode/.test(read('src/room-choice.js')), 'rapid is on the orb screen');
 });
 
 await ok('the page: the row is under the name, hidden until asked, in the house glass, hiding where the name hides; main.js offers it with the room\'s model', () => {

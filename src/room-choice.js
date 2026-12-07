@@ -1,40 +1,70 @@
 // ============================================================================
-// room-choice.js — THE ROOM'S MODEL, CHOSEN FROM THE ORB SCREEN.
+// room-choice.js — THE ROOM'S MODEL AND EFFORT, CHOSEN FROM THE ORB SCREEN.
 //
 // Colin, 6 Dec 2026: "add a model dropdown from the orb screen, also making
 // sure that the model name at the top is accurate (it says fable now, but i'm
-// using opus 5.5)". The name under the wordmark (#home-model, model-mark.js)
-// is the way in: a press on it opens the room's models right under it, in the
-// house glass, the same two clicks as kode's picker (model-picker.js: each
-// family's newest first, then every model); a drag still only turns its
-// metal, told apart the way the download glyph tells them (download-glyph.js
-// TURNED). The list sits in a row of its own (#home-choice) that goes away
-// when the person goes on to something else. A pick is the room's
-// (own-brain.js setRoomModel): the next turn thinks on it, the name says it,
-// and Settings → Brain's Model row shows the same.
+// using opus 5.5) -- and effort level with ultracode as an option should be
+// available from the orb screen too". The name under the wordmark
+// (#home-model, model-mark.js) is the way in: a press on it opens the room's
+// models right under it, in the house glass, the same two clicks as kode's
+// picker (model-picker.js: each family's newest first, then every model), and
+// the effort beside them; a drag still only turns its metal, told apart the
+// way the download glyph tells them (download-glyph.js TURNED). The two sit
+// in a row of their own (#home-choice) that goes away when the person goes on
+// to something else. A pick is the room's (own-brain.js setRoomModel,
+// setRoomEffort): the next turn thinks on it, the name says it, and Settings
+// → Brain's Model row shows the same model.
 //
 // Offered while your own Claude Code thinks here (main.js showThinking); a key
-// in use keeps its model in Settings → Brain, beside its key.
+// in use keeps its model in Settings → Brain, beside its key. Rapid is not
+// here: it is billed to usage credits, and stays kode's, asked every time.
 // ============================================================================
 
 import { modelPicker } from './model-picker.js';
+import { glassSelect } from './glass-select.js';
 import { TURNED } from './download-glyph.js';
 import { modelName } from './code/render/maker.js';
 
 // The words a press on the name says it does, heard and seen (its title).
 export const MARK_HINT = 'choose the model and effort';
 
+// HOW HARD IT THINKS, as Claude Code's own /effort lists it: [value, name, its line].
+export const EFFORT_CHOICES = [
+  ['', 'default', 'The house\'s own: a medium think before each reply.'],
+  ['low', 'low', 'Quickest to answer; thinks the least.'],
+  ['medium', 'medium', 'A balance of speed and depth.'],
+  ['high', 'high', 'Thinks more before it speaks.'],
+  ['xhigh', 'extra high', 'Deeper still; the first word takes longer.'],
+  ['max', 'max', 'The deepest think; the first word can take a while.'],
+  ['ultracode', 'ultracode', 'For its hands: big tasks run as workflows of many agents, spending your plan faster. Its voice thinks at max.'],
+];
+
+// ULTRACODE'S SHEET, FROM THE ORB SCREEN (src/consent.js, the kind kode asks with,
+// 'kode-ultracode': one yes, given either place, holds for both). Its words are
+// kode's own sheet's (code-view.js ultraNote), said of the hands, and the terms
+// say the same (legal.html, terms-ultracode).
+export const ultraTitle = (name) => `Switch ultracode on for ${name}'s hands?`;
+export function ultraNote(name) {
+  return `Ultracode is for ${name}'s hands, the tools ${name} reaches for on your computer while you talk. `
+    + 'With it, Claude Code plans each substantial task as a workflow: a script that runs many agents at once, often more than one workflow for a single request. '
+    + 'It spends your plan\'s 5-hour and weekly limits several times faster than the same work without it: every agent starts with about 22,000 tokens of its own before it does anything. '
+    + `Meanwhile ${name}'s voice thinks at max effort. It stays on until you choose another effort here.`;
+}
+
 //   mark      the name under the wordmark (#home-model): a press, or Enter or Space on it, opens the list
 //   row       where the dropdowns sit (#home-choice), hidden until then
 //   current   () => the room's model now (own-brain.js roomPick), or null: Claude Code's own default
 //   options   async () => the models to offer, [{ id, label, description, resolved }]
 //   choose    (model) => makes it the room's (own-brain.js setRoomModel)
+//   effort    { current () => '' | a level | 'ultracode' (own-brain.js roomEffortPick),
+//               choose (pick) (setRoomEffort), ultra () => truthy once ultracode's sheet says yes }
 // → { available (on), press (), close (), shown () }
-export function wireRoomChoice({ mark, row, current = () => null, options = async () => null, choose = () => {},
+export function wireRoomChoice({ mark, row, current = () => null, options = async () => null, choose = () => {}, effort: effortOf = null,
   win = globalThis.window, doc = globalThis.document } = {}) {
   if (!mark || !row) return null;
   let on = false;          // offered: your own Claude Code thinks here
   let model = null;        // the model dropdown as last built: { wrap, key }
+  let effort = null;       // the effort dropdown: { wrap, sel, set (pick) }
   let offered = null;      // what options() last gave
   let asking = null;
   // asked once it is offered, and again as the name is reached for, so a press finds the list ready
@@ -55,6 +85,7 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
     const list = offered || [{ id: 'default', label: 'Default (recommended)', description: 'Claude Code\'s own default for your plan' }];
     const cur = current() || 'default';
     const key = JSON.stringify([cur, list.map((o) => [o.id, o.label, o.resolved || '', o.description || ''])]);
+    buildEffort();   // (says the room's effort as it is now, chosen elsewhere since or not)
     if (model?.key === key && model.wrap.parentNode === row) return model.wrap;
     const sel = doc.createElement('select');
     sel.setAttribute('aria-label', 'Model');
@@ -68,6 +99,34 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
     model = { wrap, key };
     return wrap;
   }
+  // THE EFFORT'S DROPDOWN, beside it in the same glass. Ultracode goes on only
+  // through its sheet; a no puts the list back on what it was.
+  function buildEffort() {
+    if (!effortOf) return;
+    const pick = effortOf.current() || '';
+    if (effort) { effort.set(pick); return; }
+    const sel = doc.createElement('select');
+    sel.setAttribute('aria-label', 'Effort');
+    sel.setAttribute('title', 'Effort');
+    for (const [value, name, line] of EFFORT_CHOICES) {
+      const o = doc.createElement('option');
+      o.value = value; o.textContent = name; o.dataset.desc = line;
+      sel.appendChild(o);
+    }
+    let was = pick;
+    sel.value = pick;
+    sel.addEventListener('change', async () => {
+      const to = sel.value;
+      if (to === was) return;
+      if (to === 'ultracode' && !(await effortOf.ultra?.())) { sel.value = was; return; }
+      was = to;
+      effortOf.choose(to);
+    });
+    const wrap = glassSelect(sel);
+    wrap.classList.add('home-choice-effort');
+    row.append(wrap);
+    effort = { wrap, sel, set: (p) => { was = p; if (sel.value !== p) sel.value = p; } };
+  }
   const listState = () => model?.wrap?.glass?.state?.() || '';
   const shown = () => !row.hidden;
   function show() {
@@ -76,6 +135,7 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
   }
   function close({ focus = false } = {}) {
     model?.wrap?.glass?.close();
+    effort?.wrap?.glass?.close();
     if (!shown()) return;
     row.hidden = true;
     mark.setAttribute('aria-expanded', 'false');
@@ -139,7 +199,7 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
   mark.addEventListener('pointerenter', early);
   mark.addEventListener('focus', early);
   // Escape from the row (a list's own Escape closes only the list), or the keys going on past it, put it away
-  row.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !listState()) { e.preventDefault(); close({ focus: true }); } });
+  row.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !listState() && !effort?.wrap?.glass?.state?.()) { e.preventDefault(); close({ focus: true }); } });
   row.addEventListener('focusout', (e) => { if (e.relatedTarget && !withRow(e.relatedTarget)) close(); });
 
   // OFFERED OR NOT: a name that opens nothing is no button, to the keys or to a screen reader.

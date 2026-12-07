@@ -13,14 +13,14 @@ import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
 import { createAirden } from './airden.js';
-import { ownChoiceFor, startOwnBrain, ownLive, roomPick, setRoomModel, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
+import { ownChoiceFor, startOwnBrain, ownLive, roomPick, setRoomModel, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
 import { modelName, modelsFor } from './models.js';
 import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
 import { createModelMark, thinking, answeredBy } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
-import { wireRoomChoice } from './room-choice.js';
+import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
@@ -300,10 +300,13 @@ function hear() {
   heardAt = Date.now();
   heardModels('claude').then((h) => { if (h) { heard = h; showThinking(); } }).catch(() => {});
 }
-// THE ROOM'S MODEL, CHOSEN HERE (room-choice.js; Colin, 6 Dec 2026: "add a
-// model dropdown from the orb screen"): while your own Claude Code thinks here,
-// a press on the name opens the models Claude Code offered this plan and every
-// one the house knows, kode's two clicks, and a pick is the room's.
+// THE ROOM'S MODEL AND EFFORT, CHOSEN HERE (room-choice.js; Colin, 6 Dec 2026:
+// "add a model dropdown from the orb screen ... and effort level with
+// ultracode as an option"): while your own Claude Code thinks here, a press on
+// the name opens the models Claude Code offered this plan and every one the
+// house knows, kode's two clicks, with the effort beside them; a pick is the
+// room's. Ultracode is asked for with kode's own sheet, said of the hands.
+const presenceName = () => myPresence?.name || DEFAULT_PRESENCE_NAME;
 const roomChoice = wireRoomChoice({
   mark: $('home-model'), row: $('home-choice'),
   current: () => roomPick('claude'),
@@ -314,6 +317,12 @@ const roomChoice = wireRoomChoice({
     return list.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || m.desc || '', resolved: m.resolved || '' }));
   },
   choose: (m) => setRoomModel('claude', m),
+  effort: {
+    current: () => roomEffortPick(),
+    choose: (pick) => setRoomEffort(pick),
+    ultra: () => consent({ kind: 'kode-ultracode', title: ultraTitle(presenceName()), note: ultraNote(presenceName()),
+      always: 'always allow', once: 'allow just this time', cancel: 'cancel' }),
+  },
 });
 function showThinking() {
   // the model the room thinks on, by the same answer each turn asks (own-brain.js roomPick),

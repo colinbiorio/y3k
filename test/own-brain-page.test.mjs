@@ -19,12 +19,13 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
-  roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel } from '../src/own-brain.js';
+  roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel,
+  roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
 import { PROVIDERS } from '../y3k-code/providers.mjs';
 import { LOGIN, RETIRED_LOGIN, loginCommand, toolOfLogin, signInLine } from '../src/code/sign-in.js';
-import { ownFailedLine } from '../src/brain.js';
+import { ownFailedLine, roomFields } from '../src/brain.js';
 import { pair, movePairing, forgetPairing, savedPairing } from '../src/code/transport.js';
 import { watchForEngine } from '../src/code/onboard.js';
 
@@ -452,7 +453,8 @@ await ok('a turn thinks on the room\'s model, the one the name under the wordmar
   assert.ok(!/ownModel|liveModel/.test(show), 'the name reads a model of its own');
   assert.match(main, /window\.addEventListener\('storage', \(e\) => \{ if \(e\.key == null \|\| MODEL_KEYS\.includes\(e\.key\)\) showThinking\(\); \}\);/, 'a model chosen in another tab is not followed');
   const own = readFileSync(new URL('../src/own-brain.js', import.meta.url), 'utf8');
-  assert.match(own, /const model = roomModel\(job\.provider\);/);
+  // (the model the turn names, from the page the person talks on, comes first: the test below)
+  assert.match(own, /const model = named \? \(named === 'default' \? null : named\) : roomModel\(job\.provider\);/);
   // Settings → Brain's Model row is the same value
   const set = readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
   assert.match(set, /fillModels\(list, v === 'claude' \? \(roomPick\('claude'\) \|\| 'default'\)/);
@@ -498,6 +500,78 @@ await ok('a turn\'s answer carries the model that answered, as y3kode names it (
   assert.match(main, /speedReadout\.done\(result\?\.speed\);\n[\s\S]{0,400}if \(result && onOwnPlan\(\)\) \{ const m = answeredBy\(result\); if \(m\) \{ noteAnswered\('claude', m, askedOn\); showThinking\(\); \} \}/);
   assert.match(main, /const askedOn = roomPick\('claude'\);/);
   assert.match(main, /\{ model: roomPick\('claude'\), answered: answeredModel\('claude'\), heard \}/, 'the name is not told what answered, nor how Claude Code resolves an alias');
+});
+
+// Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too".
+await ok('the room\'s effort: default, a level, or ultracode (the voice thinks at max meanwhile; the hands read it)', () => {
+  store.clear();
+  const told = [];
+  globalThis.window = { dispatchEvent: (e) => { told.push(e.type); return true; } };
+  try {
+    assert.deepEqual(EFFORTS, ['low', 'medium', 'high', 'xhigh', 'max']);
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['', null, false], 'nothing chosen is the house\'s own');
+    setRoomEffort('xhigh');
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['xhigh', 'xhigh', false]);
+    setRoomEffort('ultracode');
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['ultracode', 'max', true], 'ultracode: the voice at max, the hands told');
+    setRoomEffort('low');
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['low', 'low', false], 'another level does not switch ultracode off');
+    setRoomEffort('');
+    assert.deepEqual([roomEffortPick(), roomEffort()], ['', null]);
+    setRoomEffort('turbo');
+    assert.equal(roomEffortPick(), '', 'a level Claude Code does not have was kept');
+    store.set('y3k.roomEffort', '--effort');
+    assert.equal(roomEffort(), null, 'a stored value that is no level is believed');
+    assert.deepEqual(told, ['y3k:effort', 'y3k:effort', 'y3k:effort', 'y3k:effort', 'y3k:effort'], 'a change is not told');
+    assert.deepEqual(EFFORT_KEYS, ['y3k.roomEffort', 'y3k.roomUltracode']);
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+await ok('a turn on your own sign-in carries the room\'s model and effort; an opening the model only; a key, or another provider chosen, neither', () => {
+  store.clear();
+  globalThis.window = { dispatchEvent: () => true };
+  try {
+    assert.deepEqual(roomFields(), {}, 'nothing chosen: nothing said, the relaying page decides');
+    setRoomModel('claude', 'claude-opus-5-5');
+    setRoomEffort('high');
+    assert.deepEqual(roomFields(), { ownModel: 'claude-opus-5-5', effort: 'high' });
+    assert.deepEqual(roomFields({ talk: false }), { ownModel: 'claude-opus-5-5' }, 'an opening was made to wait on the effort');
+    setRoomEffort('ultracode');
+    assert.deepEqual(roomFields(), { ownModel: 'claude-opus-5-5', effort: 'max' }, 'ultracode is no level for the voice: it thinks at max');
+    setRoomModel('claude', 'default');
+    assert.equal(roomFields().ownModel, 'default', 'the plan\'s own default, chosen here, is not said');
+    store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-x', model: 'claude-opus-4-8' }));
+    assert.deepEqual(roomFields(), {}, 'a key\'s turn was given the room\'s model and effort');
+    store.delete('y3k.brain');
+    chooseKeyProvider('openai');
+    assert.deepEqual(roomFields(), {}, 'another provider chosen here was given them');
+    // every turn's body carries them: the stream's, its fallback's, and the opening's (model only)
+    const b = readFileSync(new URL('../src/brain.js', import.meta.url), 'utf8');
+    assert.equal((b.match(/Object\.assign\(body, keyFields\(\), roomFields\(\)\);/g) || []).length, 2, 'the stream or its fallback does not carry the room\'s choice');
+    assert.match(b, /Object\.assign\(body, keyFields\(\), roomFields\(\{ talk: false \}\)\);/, 'the opening does not carry the room\'s model, or carries its effort');
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+await ok('the page that relays a turn thinks on the model the turn names (the page the person talks on), else on its own', async () => {
+  const run = async (job) => {
+    const { ES, made } = fakeES();
+    const asked = [];
+    const cmd = async (c) => { if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'] }; asked.push(c); return { ok: true, text: '[calm] ok', usage: { in: 1, out: 1 } }; };
+    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async () => ({}) });
+    await settle();
+    made[0].emit('job', { id: 'f'.repeat(32), provider: 'claude', system: 's', prompt: 'p', ...job });
+    await settle();
+    stop();
+    return asked.find((c) => c.cmd === 'brain.complete');
+  };
+  store.clear();
+  store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // this page's own: kode's model here
+  assert.equal((await run({ model: 'claude-opus-5-5', effort: 'xhigh' })).model, 'claude-opus-5-5', 'the choice made where the person talks was not the one asked');
+  assert.equal((await run({ model: 'claude-opus-5-5', effort: 'xhigh' })).effort, 'xhigh');
+  assert.equal((await run({ model: 'default' })).model, undefined, 'the plan\'s own default, chosen, sent a model');
+  assert.equal((await run({})).model, 'claude-fable-5-2', 'a turn that names none is not this page\'s to decide');
+  assert.equal((await run({ model: '--dangerously-skip-permissions' })).model, 'claude-fable-5-2', 'a name like a flag was passed on');
+  store.clear();
 });
 
 console.log('\nthe stream:');

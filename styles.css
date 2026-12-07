@@ -2421,6 +2421,8 @@ body:not(.in-home) .home-model, body.panel-open .home-model, body.gated .home-mo
   border-color: rgba(220, 225, 235, 0.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.35); }
 .home-choice .gs-btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(44, 48, 58, 0.78), rgba(24, 26, 33, 0.85)); }
 :root[data-gfx="smooth"] .home-choice .gs-btn, :root[data-gfx="low"] .home-choice .gs-btn { backdrop-filter: none; -webkit-backdrop-filter: none; background: #15171d; }
+/* the effort's button says what it is; its list and its name to a screen reader ("Effort, high") need no prefix */
+.home-choice-effort .gs-text::before { content: 'effort: '; color: #9aa0ab; }
 body.nav-dragging .home-choice { transition: none; }
 body:not(.in-home) .home-choice, body.panel-open .home-choice, body.gated .home-choice { opacity: 0; pointer-events: none; }
 @media (max-width: 560px) { .home-brand {
