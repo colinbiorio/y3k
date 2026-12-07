@@ -2113,6 +2113,9 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // WHERE IT REACHED (talk): the page opens in the background now, the floor
   // open, and comes back to it in a turn of its own
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen });
+  // …and the komputer, awake, is not handed the same ask on its next beat: the
+  // conversation went there itself (the beat hears of the reply: tend.noteChat)
+  if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;
   // SITES IT OPENS IN THEIR OWN BROWSER (openSites). A turn that brought a
   // page held someone else's words: what it asks to open waits for their tap.
   if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: !!page });

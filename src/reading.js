@@ -128,11 +128,14 @@ export function createReading({ reader, social, ownPlan = () => false, fetchFn =
 // Words from a page, said inside a note: no block or fence markers, no lead
 // tag, one line, held short. (The title is someone else's words too.)
 const plain = (s, n) => String(s || '').replace(/<<|>>|```|"""|\[(?=[a-z])/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+// (the page itself follows the note on that one turn, under its own heading,
+// server.mjs withPage; in the conversation kept afterwards the note stands
+// alone, so it says only what happened)
 const HOW = {
-  opened: (t) => `(The page you reached for is open now, in the reading window beside you: “${t}”. Its words are below.)`,
-  followed: (t) => `(You followed the link; it is open now: “${t}”. Its words are below.)`,
-  down: (t) => `(You read on down “${t}”. The next stretch is below.)`,
-  up: (t) => `(You looked back up “${t}”. That stretch is below.)`,
+  opened: (t) => `(The page you reached for is open now, in the reading window beside you: “${t}”.)`,
+  followed: (t) => `(You followed the link; it is open now: “${t}”.)`,
+  down: (t) => `(You read on down “${t}”.)`,
+  up: (t) => `(You looked back up “${t}”.)`,
 };
 const WHY = {
   'nothing-open': '(Nothing is open to read on through. Name or search the page you want.)',

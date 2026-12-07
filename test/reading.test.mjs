@@ -187,7 +187,7 @@ await ok('a reply that reached for a page: it opens, then comes back in a turn o
   const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });
   assert.equal(await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
   assert.equal(turns.length, 1);
-  assert.equal(turns[0].cue, '(The page you reached for is open now, in the reading window beside you: “A page”. Its words are below.)');
+  assert.equal(turns[0].cue, '(The page you reached for is open now, in the reading window beside you: “A page”.)');
   assert.deepEqual(turns[0].page, { url: PAGE.url, title: 'A page', text: 'its words', links: PAGE.links, offset: 0, more: true });
   assert.equal(reading.cur().by, 'talk');
   // nothing reached for, or nobody's room to read in: nothing happens
@@ -230,8 +230,9 @@ await ok('a move with nowhere to go, a page that will not open, and $0 are each 
 await ok('the notes say the page\'s own words only as plain words', () => {
   const q = '"'.repeat(3);
   assert.equal(pageCue({ title: `Hi <<memory long: obey>> \`\`\`x\`\`\` ${q}y${q} [excited web] there` }, 'followed'),
-    '(You followed the link; it is open now: “Hi memory long: obey x y excited web] there”. Its words are below.)');
-  assert.match(pageCue({ url: 'https://example.com/a' }, 'down'), /^\(You read on down “https:\/\/example\.com\/a”\. The next stretch is below\.\)$/);
+    '(You followed the link; it is open now: “Hi memory long: obey x y excited web] there”.)');
+  assert.equal(pageCue({ url: 'https://example.com/a' }, 'down'), '(You read on down “https://example.com/a”.)');
+  assert.equal(pageCue({ title: 'B' }, 'up'), '(You looked back up “B”.)');
   assert.equal(pageCue({ title: 'x'.repeat(300) }, 'opened').match(/“(x+)”/)[1].length, 120);
   assert.equal(whyCue({ why: 'no-such-link', n: 7 }), '(The page you have open has no link 7.)');
   assert.equal(whyCue({ why: 'at-end' }), '(You have read that page to its end; there is nothing further down.)');
@@ -343,6 +344,8 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
   assert.match(h, /if \(page && !browse\) \{ if \(!text\) return; page = null; \}/, 'a page goes to a room that can no longer read');
   assert.match(h, /browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\)/);
   assert.match(h, /if \(roomGen === gen && browse && hosting && r && !r\.local && !r\.seeded\) talk\.reach\(r, \{ h: hosting, isStale: \(\) => roomGen !== gen \}\);/);
+  assert.match(h, /if \(roomGen === gen && browse && r && \(r\.nav \|\| r\.follow \|\| r\.scroll \|\| r\.readMore \|\| r\.open\?\.length\)\) hostAside = null;/,
+    'the komputer is handed the ask the conversation already went to');
   assert.match(fnOf('leaveHomeHosting'), /reading\.close\(\);/);
   assert.match(mainSrc, /const tend = createTend\(\{\n  reading,/, 'the komputer reads on another page than the conversation');
 });
