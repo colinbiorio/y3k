@@ -580,6 +580,35 @@ await ok('a page the komputer opened goes from view after two quiet beats, still
   } finally { tend.stop(); done(); }
 });
 
+await ok('a beat follows the links it was sent with, though the conversation opened another page while it thought', async () => {
+  // (7 Dec 2026, the review of the hands, second round: it followed by number on whatever page was open when it answered)
+  onKey();
+  const links = (tag) => Array.from({ length: 5 }, (_, i) => ({ label: `${tag} ${i + 1}`, url: `https://example.com/${tag}${i + 1}` }));
+  const pages = createReading({
+    reader: new Proxy({}, { get: () => () => {} }), social: { isHosting: () => false },
+    fetchFn: async (url) => {
+      const u = decodeURIComponent(/url=([^&]+)/.exec(url)[1]);
+      return { json: async () => ({ page: { url: u, title: 'P', text: 'words', links: links(u.includes('talk') ? 'c' : 't'), total: 100, span: 20000 } }) };
+    },
+  });
+  const second = defer();
+  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://example.com/tend', budget: { remaining: 5 } })
+    : n === 2 ? second.p : new Promise(() => {})));
+  const done = quick();
+  const { tend, press } = rig({ reading: pages });
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 2), 'the beat with its page never went');
+    assert.match(beats()[1].body.messages[0].content, /LINKS ON THIS PAGE[^\n]*\n1\. t 1/);
+    // the conversation opens a page of its own while the beat thinks
+    pages.show({ url: 'https://example.com/talk', title: 'T', text: 'x', links: links('c') }, { by: 'talk' });
+    second.res(answer({ available: true, mood: 'calm', speech: 'That one.', follow: 2, budget: { remaining: 5 } }));
+    assert.ok(await until(() => /\/(t|c)2$/.test(pages.cur()?.url || '')), 'the link was never followed');
+    assert.equal(pages.cur().url, 'https://example.com/t2', 'it followed a link on the page the conversation opened');
+  } finally { tend.stop(); done(); }
+});
+
 await ok('the room tells the komputer when the person speaks (main.js handle)', () => {
   const main = read('src/main.js');
   const h = main.slice(main.indexOf('async function handle('), main.indexOf('// --- The opening moment'));

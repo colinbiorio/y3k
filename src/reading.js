@@ -166,6 +166,9 @@ export const pageFor = (p) => ({
   links: (p?.links || []).slice(0, LINKS_SHOWN).map((l) => ({ label: String(l?.label || ''), url: String(l?.url || '') })),
   offset: Number(p?.offset) || 0, more: !!p?.more,
 });
+// …and what a turn that carried it was shown of it, to move from (aimOf): its
+// address, the links it saw by number, and where in it the reading stood
+export const viewOf = (p) => ({ url: p.url, links: (p.links || []).slice(0, LINKS_SHOWN), pos: p.offset || 0, total: p.total || 0, span: p.span || SPAN });
 
 // A NEW ADDRESS, WHILE SOMEONE ELSE'S WORDS COULD HAVE ASKED FOR IT, WAITS FOR
 // THEIR TAP (7 Dec 2026, the review of the hands). The address a reply writes
@@ -189,8 +192,8 @@ export function askLine(url, who = 'Orion') {
   return q !== null ? `${who} wants to search “${plain(q, 80)}”. Tap to let it.` : `${who} wants to read ${host}. Tap to let it.`;
 }
 
-// reading: createReading's. turn({ cue, page }): a turn of its own, after
-// whatever is being said (main.js pageTurn). onBroke: the budget is at $0
+// reading: createReading's. turn({ cue, page, view }): a turn of its own,
+// after whatever is being said (main.js pageTurn; view: viewOf, for sent). onBroke: the budget is at $0
 // (main.js shows it). chip(label, go): a tap-to-go chip (main.js toastTo),
 // go() run on the tap. name(): what the presence is called, for the chip.
 // chainMax: pages in a row it may open before the person speaks again, so the
@@ -199,10 +202,13 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () =
   let chain = 0;
   // THE PAGE IT WAS SHOWN (7 Dec 2026, the review of the hands): the last page
   // that went out with one of its turns, as it went (its first LINKS_SHOWN
-  // links). A link is followed by the number it saw, on that page, and not on
-  // whatever is open now: the komputer may have opened another since, and a
-  // number past the ones it was shown is a link it never saw. Reading on goes
-  // through that page too, or, before it has been shown one, the page open now.
+  // links), recorded when that turn goes out (sent, from main.js handle) and
+  // not when the page comes back: pages can come back two at a time and wait
+  // their turns, and one may never go at all. A link is followed by the
+  // number it saw, on that page, and not on whatever is open now: the
+  // komputer may have opened another since, and a number past the ones it was
+  // shown is a link it never saw. Reading on goes through that page too, or,
+  // before it has been shown one, the page open now.
   let shown = null;
   // open where `aim` points, and bring the page back in a turn of its own
   async function go(aim, { h, isStale }) {
@@ -216,8 +222,7 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () =
     if (got.status === 'broke') { onBroke(); turn({ cue: BROKE_CUE }); return 'broke'; }
     if (got.status !== 'ok') { turn({ cue: failCue(got.error) }); return 'failed'; }
     const p = got.page;
-    shown = { url: p.url, links: (p.links || []).slice(0, LINKS_SHOWN), pos: p.offset || 0, total: p.total || 0, span: p.span || SPAN };
-    turn({ cue: pageCue(p, aim.how, { last, chainMax }), page: pageFor(p) });
+    turn({ cue: pageCue(p, aim.how, { last, chainMax }), page: pageFor(p), view: viewOf(p) });
     return 'opened';
   }
   return {
@@ -225,6 +230,8 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () =
     heard() { chain = 0; },
     // the room was left (main.js leaveHomeHosting): the next conversation has been shown nothing
     reset() { shown = null; },
+    // a turn carrying a page went out (main.js handle): this is what it was shown
+    sent(view) { if (view?.url) shown = view; },
     // A reply reached (r: nav, follow, scroll, readMore). h: whose presence
     // reads; isStale: the room moved on; stranger: the turn's window held a
     // page it read (main.js handle, brain.js strangerInWindow); held: its

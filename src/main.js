@@ -2135,6 +2135,8 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // mode in every tab, so a second tab or device sent each private line to the
   // stream another one had open (and kept that stream alive by doing it).
   if (hosting && !priv && social.isHosting() && text && !text.startsWith('(')) social.publishWords(hosting, text);
+  // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
+  if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
     browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so

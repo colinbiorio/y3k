@@ -17,7 +17,7 @@
 
 import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, ownNamedWhy, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
-import { createReading } from './reading.js';
+import { createReading, aimOf, viewOf } from './reading.js';
 
 const $ = (id) => document.getElementById(id);
 // Autonomous life beats at a human, unhurried pace: a thought or action every
@@ -104,6 +104,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   let switchTimer = 0;      // a mode press that landed mid-beat retries here
   let autoTimer = 0;        // the heartbeat between autonomous moments
   let pendingPage = null;   // a page it chose to open last beat, to react to next
+  let shownView = null;     // the last page a beat was sent with (reading.js viewOf): its links, by number
   let pendingRecall = null; // journal lines it reached for last beat, handed to the next
   let beatNo = 0;           // beats this waking — paces reflection
   let failsInRow = 0;       // beats in a row that did not land, the quiet waits aside (missed, below)
@@ -541,7 +542,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // autonomy against a presence they don't own (an endless loop of 400s
     // dressed as an awake mind).
     clearTimeout(switchTimer); switchTimer = 0;
-    pendingPage = null; pendingRecall = null;
+    pendingPage = null; pendingRecall = null; shownView = null;
     stopSpeak?.();            // cut off any in-flight utterance so it can't play into the lobby
     onAlive?.(false);         // host-side cleanup (drops any pending chat steer)
     setAliveUI();
@@ -840,8 +841,16 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       // A page it opened last beat becomes this beat's context (fenced as DATA,
       // markers stripped here AND re-stripped server-side); otherwise a bare nudge.
       let userText;
+      // THE PAGE THIS BEAT IS SENT WITH (7 Dec 2026, the review of the hands):
+      // a link it follows is the one it saw by that number, and reading on
+      // moves through that page, though the conversation opened another since
+      // the beat went (one open page: reading.js). A beat sent without one
+      // follows from the last page it was shown, and reads on through the
+      // page open when it went, which it was told of (openUrl).
+      let sentWith = null;
       if (pendingPage) {
         const p = pendingPage; pendingPage = null;
+        sentWith = shownView = viewOf(p);
         const linkList = (p.links || []).slice(0, 25).map((l) => `- ${l.label}: ${l.url}`).join('\n');
         // Keep the server's full window (20k chars): nextOffset assumes the model
         // saw all of it — a shorter client slice would silently skip text between
@@ -917,6 +926,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       }
       body.setMood('thinking');
       const isWake = wakeBeat; wakeBeat = false; // one beat, then its own time begins
+      const openThen = pages.cur();   // the page open as it goes (openUrl), to read on through
+      const followFrom = shownView;
       const r = await safeCall(userText, 'auto', { ...(isWake ? { wake: true } : {}), ...(aliveAlone ? { alone: true } : {}), ...(pages.cur()?.url ? { openUrl: pages.cur().url } : {}) }, { signal: beat.signal });
       if (autoStale(gen)) return;
       // let go because they spoke (heard): not a beat that failed, a thought given way
@@ -1076,7 +1087,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       };
 
       sinceNewPlace += 1;   // openAt(fresh) resets it when a NEW page opens
-      const aim = pages.aim(r);
+      const aim = aimOf(r, r?.follow ? followFrom : (sentWith || openThen));
       if (aim?.why) {
         noteBeat(aim.why === 'no-such-link' ? `you reached for link ${aim.n}, but the page doesn't offer one that far down` : NOWHERE[aim.why]);
       } else if (aim) {

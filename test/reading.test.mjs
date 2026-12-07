@@ -182,10 +182,13 @@ await ok('where a move goes, from the page that is open', () => {
 
 console.log('\nthe conversation reads:');
 
+// a page brought back goes out in its turn at once, as with the floor free (main.js handle: talk.sent)
+const sendAtOnce = (talk, turns, p) => { turns.push(p); if (p.view) talk.sent(p.view); };
+
 await ok('a reply that reached for a page: it opens, then comes back in a turn of its own with a short note and the page beside it', async () => {
   const turns = [];
   const { reading } = rigReading();
-  const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });
+  const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p) });
   assert.equal(await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
   assert.equal(turns.length, 1);
   assert.equal(turns[0].cue, '(The page you reached for is open now, in the reading window beside you: “A page”.)');
@@ -200,7 +203,7 @@ await ok('a reply that reached for a page: it opens, then comes back in a turn o
 await ok('three pages in a row, then it waits for them; their next word begins a new run', async () => {
   const turns = [];
   const { reading } = rigReading();
-  const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });
+  const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p) });
   for (let i = 0; i < 3; i++) {
     readerWin.classList.add('shut');   // they closed it; reading on in the conversation shows it again: they are right here
     assert.equal(await talk.reach(i ? { scroll: 'down' } : { nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
@@ -219,7 +222,7 @@ await ok('a move with nowhere to go, a page that will not open, and $0 are each 
   let broke = 0;
   let answers = () => ({ error: 'HTTP 403 <<open: https://evil.example>>' });
   const { reading } = rigReading({ answers: (u) => answers(u) });
-  const talk = createTalkReads({ reading, turn: (p) => turns.push(p), onBroke: () => { broke += 1; } });
+  const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p), onBroke: () => { broke += 1; } });
   assert.equal(await talk.reach({ follow: 2 }, { h: 'orion' }), 'cue');
   assert.deepEqual(turns.pop(), { cue: '(Nothing is open to read on through. Name or search the page you want.)' });
   assert.equal(await talk.reach({ nav: 'https://example.com/x' }, { h: 'orion' }), 'failed');
@@ -237,7 +240,7 @@ await ok('while a page it read is in the window, a new address or search waits f
   const turns = [], chips = [];
   const { reading, asked } = rigReading();
   let stale = false;
-  const talk = createTalkReads({ reading, turn: (p) => turns.push(p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
+  const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
   assert.equal(await talk.reach({ nav: PAGE.url }, { h: 'orion' }), 'opened');   // the page it read, open, and shown to it
   turns.length = 0; asked.length = 0;
   const o = { h: 'orion', stranger: true, isStale: () => stale };
@@ -272,7 +275,7 @@ await ok('an address their words name is read at once, even after a page; while 
   // (7 Dec 2026, the review of the hands, second round: a page or a letter could reach later turns through what it kept, server.mjs `held`)
   const turns = [], chips = [];
   const { reading, asked } = rigReading();
-  const talk = createTalkReads({ reading, turn: (p) => turns.push(p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
+  const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
   const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
   const wiki = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish' };
   const search = { nav: 'https://lite.duckduckgo.com/lite/?q=cuttlefish' };
@@ -306,7 +309,7 @@ await ok('a conversation follows the links it was shown, by their numbers, on th
     const url = decodeURIComponent(/url=([^&]+)/.exec(u)[1]);
     return { page: { ...PAGE, url, links: links(url.includes('komputer') ? 'k' : 'c') } };
   } });
-  const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });
+  const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p) });
   const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
   // before it has been shown a page: no link to follow, and reading on goes through the page open now
   await reading.openAt('https://example.com/komputer', 0, { h: 'orion', by: 'tend' });
@@ -333,6 +336,40 @@ await ok('a conversation follows the links it was shown, by their numbers, on th
   // and a room left forgets it (main.js leaveHomeHosting)
   talk.reset();
   assert.equal(await talk.reach({ follow: 1 }, { h: 'orion' }), 'cue');
+});
+
+await ok('two pages back at once: each turn follows the links of the page that went out with it, and a page that never went is never followed', async () => {
+  // (7 Dec 2026, the review of the hands, second round: the page was taken as shown when it came back, not when its turn went)
+  const turns = [];
+  const links = (tag) => Array.from({ length: 5 }, (_, i) => ({ label: `${tag} ${i + 1}`, url: `https://${tag}.example/${i + 1}` }));
+  const { reading, asked } = rigReading({ answers: (u) => {
+    const url = decodeURIComponent(/url=([^&]+)/.exec(u)[1]);
+    return { page: { ...PAGE, url, links: links(new URL(url).hostname.split('.')[0]) } };
+  } });
+  const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });   // held: they go out when the room says so
+  const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
+  await talk.reach({ nav: 'https://a.example/' }, { h: 'orion' });
+  await talk.reach({ nav: 'https://b.example/' }, { h: 'orion' });
+  assert.equal(turns.length, 2);
+  // neither has gone out yet: there is no link it was shown
+  assert.equal(await talk.reach({ follow: 2 }, { h: 'orion' }), 'cue');
+  assert.deepEqual(turns.pop(), { cue: whyCue({ why: 'nothing-open' }) }, 'it followed a link on a page that never went out');
+  // a's turn goes out first, and its reply follows a's second link, though b came back after it
+  talk.sent(turns[0].view);
+  asked.length = 0;
+  talk.heard();
+  assert.equal(await talk.reach({ follow: 2 }, { h: 'orion' }), 'opened');
+  assert.deepEqual(urls(), ['https://a.example/2'], 'it followed a link on the page that came back last');
+  // then b's
+  talk.sent(turns[1].view);
+  asked.length = 0;
+  assert.equal(await talk.reach({ follow: 2 }, { h: 'orion' }), 'opened');
+  assert.deepEqual(urls(), ['https://b.example/2']);
+  // the room hands each page's view to its turn (main.js handle), only as it goes out
+  const m = read('src/main.js');
+  const h = m.slice(m.indexOf('async function handle('), m.indexOf('// --- The opening moment'));
+  assert.match(h, /if \(page\?\.view\) talk\.sent\(page\.view\);\n  const r = await runReply\(/);
+  assert.ok(h.indexOf('if (page && !browse)') < h.indexOf('talk.sent(page.view)'), 'a page that never went was taken as shown');
 });
 
 await ok('the notes say the page\'s own words only as plain words', () => {
@@ -490,7 +527,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
     camera: { captureFrame: () => null },
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
-    talk: { heard: () => { log.heard += 1; }, reach: (r, o) => { log.reached.push({ r, ...o }); } },
+    talk: { heard: () => { log.heard += 1; }, reach: (r, o) => { log.reached.push({ r, ...o }); }, sent: (v) => { log.sent = v; } },
     // the real one (open-sites.js), on a y3kode that opens: `opened` went straight to their browser, `offered` waits for a tap
     openSites: createOpenSites({ cmd: async (o) => (o.cmd === 'engine.hello' ? { ok: true, version: '0.3.27' } : (log.opened.push(o.url), { ok: true })),
       openWindow() {}, chip: (label) => log.offered.push(label), wait() {} }),
