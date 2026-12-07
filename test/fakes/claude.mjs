@@ -45,7 +45,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
-if (args[0] === '--version') { process.stdout.write('2.1.283 (Claude Code)\n'); process.exit(0); }
+// (FAKE_CLAUDE_VERSION: the version it says it is, for what only a newer Claude Code is given: a hands session's hook)
+if (args[0] === '--version') { process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION || '2.1.283'} (Claude Code)\n`); process.exit(0); }
 const EXPIRED = 'Failed to authenticate: OAuth session expired and could not be refreshed';
 const STRANGE = 'Your session could not be continued (code 7).';
 if (args[0] === 'auth') {
@@ -83,10 +84,20 @@ if (args.includes('-p') && args.includes('--system-prompt-file')) {
       process.exit(1);
     }
     const last = input.split('\n').filter(Boolean).pop() || '';
+    // FAKE_CLAUDE_ANSWER_MODEL: say which model answered, as the real one does — on a stream, its init line
+    // (FAKE_CLAUDE_INIT_MODEL, else the same) and the reply's own message.model; and in the result's modelUsage,
+    // where a small helper that wrote less is listed first (all a turn without a stream has to go on)
+    const answer = process.env.FAKE_CLAUDE_ANSWER_MODEL;
+    const streamed = args.includes('stream-json');
+    if (answer && streamed) {
+      process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init', model: process.env.FAKE_CLAUDE_INIT_MODEL || answer, session_id: 'think' }) + '\n');
+      process.stdout.write(JSON.stringify({ type: 'assistant', message: { id: 'msg_think', model: answer, role: 'assistant', content: [{ type: 'text', text: '[calm orb]' }] }, parent_tool_use_id: null, session_id: 'think' }) + '\n');
+    }
+    const modelUsage = answer ? { 'claude-haiku-4-5-20251001': { inputTokens: 40, outputTokens: 3 }, [answer]: { inputTokens: 120, outputTokens: 12 } } : undefined;
     // FAKE_CLAUDE_THINK_MS: take that long to answer, as a real model does
     // (model-smoke watches the maker's mark turn meanwhile)
     setTimeout(() => {
-      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: `[calm orb] I heard: ${last.slice(0, 80)}`, usage: { input_tokens: 120, output_tokens: 12 } }) + '\n');
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: `[calm orb] I heard: ${last.slice(0, 80)}`, usage: { input_tokens: 120, output_tokens: 12 }, ...(modelUsage ? { modelUsage } : {}) }) + '\n');
       process.exit(0);
     }, Number(process.env.FAKE_CLAUDE_THINK_MS) || 0);
   });
