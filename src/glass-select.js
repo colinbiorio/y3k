@@ -302,6 +302,14 @@ export function glassSelect(sel, { describe = null, other = null, brief = null }
     if (pop) { keys(e); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
   });
+  // THE LIST, FROM OUTSIDE IT (the orb screen's chooser, src/room-choice.js: a press on the name above it opens this
+  // list, a second press the whole of it, and the list closes with the row it sits in). What a click on the button
+  // does, said directly: open(true) is the whole list, from the short one too; state() is 'short', 'whole' or ''.
+  wrap.glass = {
+    open(whole = false) { if (!pop) open(whole); else if (whole && short) expand(); },
+    close: (o) => close(o),
+    state: () => (pop ? (short ? 'short' : 'whole') : ''),
+  };
   return wrap;
 }
 

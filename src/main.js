@@ -13,13 +13,14 @@ import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
 import { createAirden } from './airden.js';
-import { ownChoiceFor, startOwnBrain, ownLive, roomPick, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
+import { ownChoiceFor, startOwnBrain, ownLive, roomPick, setRoomModel, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
-import { modelName } from './models.js';
+import { modelName, modelsFor } from './models.js';
 import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
 import { createModelMark, thinking, answeredBy } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
+import { wireRoomChoice } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
@@ -299,11 +300,27 @@ function hear() {
   heardAt = Date.now();
   heardModels('claude').then((h) => { if (h) { heard = h; showThinking(); } }).catch(() => {});
 }
+// THE ROOM'S MODEL, CHOSEN HERE (room-choice.js; Colin, 6 Dec 2026: "add a
+// model dropdown from the orb screen"): while your own Claude Code thinks here,
+// a press on the name opens the models Claude Code offered this plan and every
+// one the house knows, kode's two clicks, and a pick is the room's.
+const roomChoice = wireRoomChoice({
+  mark: $('home-model'), row: $('home-choice'),
+  current: () => roomPick('claude'),
+  options: async () => {
+    const live = await heardModels('claude').catch(() => null);
+    if (live) heard = live;
+    const list = await modelsFor('claude', { live });
+    return list.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || m.desc || '', resolved: m.resolved || '' }));
+  },
+  choose: (m) => setRoomModel('claude', m),
+});
 function showThinking() {
   // the model the room thinks on, by the same answer each turn asks (own-brain.js roomPick),
   // and the one that answered the last turn asked of it (noteAnswered, after each turn)
   const own = ownWanted() && ownLive() ? { model: roomPick('claude'), answered: answeredModel('claude'), heard } : null;
   if (own) hear();
+  roomChoice?.available(!!own);
   const k = getBrainConfig();
   const key = !own && k?.key ? { provider: k.provider, model: k.model } : null;
   modelMark.set(thinking({ own, key }));   // a guest on a key of their own sees it too

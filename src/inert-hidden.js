@@ -14,7 +14,7 @@
 //
 // A hidden container is made `inert`: out of the tab order, out of reach of a
 // screen reader and of every pointer, and drawn exactly as before (the fades
-// are untouched: inert changes nothing on screen). Five containers turn their
+// are untouched: inert changes nothing on screen). Seven containers turn their
 // own pointer events off when they hide, and that is the sign read here (it
 // is not transitioned, so it is final the moment the class changes). The
 // header's pointer events are always off, so it follows its two hiding rules
@@ -30,7 +30,8 @@
 // so the two rules never undo each other.
 // ============================================================================
 
-export const BY_POINTER = ['chat', 'portal', 'nav-life', 'home-brand', 'cam-popup'];
+// (the name under the wordmark and its row are buttons while your own Claude Code thinks here: room-choice.js)
+export const BY_POINTER = ['chat', 'portal', 'nav-life', 'home-brand', 'cam-popup', 'home-model', 'home-choice'];
 export const HUD_HIDDEN_BY = ['gated', 'in-home'];   // styles.css: body.gated #hud-top, body.in-home #hud-top
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]';
 // never made inert for an open sheet: the sheets themselves, a question asked over one (consent.js), the toast

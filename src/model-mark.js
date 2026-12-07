@@ -82,7 +82,9 @@ export function createModelMark({ el = document.getElementById('home-model'), po
       nameEl.replaceChildren(img);
       // the line keeps its width once the metal hides the sources
       el.style.setProperty('--model-aspect', (img.naturalWidth / img.naturalHeight).toFixed(3));
-      el.setAttribute('aria-label', `${AI_LOGOS[m.maker]?.label || ''} ${m.name}`.trim());
+      // the maker once: "Claude Opus 5.5", not "Claude Claude Opus 5.5" (heard as a button's name since 6 Dec 2026)
+      const maker = AI_LOGOS[m.maker]?.label || '';
+      el.setAttribute('aria-label', (maker && !m.name.startsWith(maker) ? `${maker} ${m.name}` : m.name).trim());
       el.hidden = false;
       pour({ aspect: img.naturalWidth / img.naturalHeight });
     },
