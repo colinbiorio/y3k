@@ -1201,6 +1201,35 @@ export function parseInvite(s) {
   const kind = m[1].trim().replace(/\s+/g, ' ').toLowerCase();
   return Object.hasOwn(INVITES, kind) ? INVITES[kind] : null;
 }
+// <<open: https://www.instagram.com>> — a site opened in its person's own
+// browser, where they are signed in (6 Dec 2026: Colin asked Orion to "open up
+// my instagram and tiktok", and the reading window, which reads through the
+// site with nobody's sign-in, could only show their login pages). Up to three
+// in a reply. Only http(s), never a sign-in written into the address, at most
+// 2048 characters; a bare domain is taken as https. → [href, ...], the
+// addresses as a browser would write them, none twice (empty when none).
+const OPEN_MAX = 3;
+export function openableUrl(raw) {
+  let t = String(raw ?? '').trim();
+  if (!/^https?:\/\//i.test(t)) {
+    if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return null;
+    t = 'https://' + t;
+  }
+  let u;
+  try { u = new URL(t); } catch { return null; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
+  return u.href.length <= 2048 ? u.href : null;
+}
+export function parseOpen(s) {
+  const out = [];
+  const re = /<<\s*open\s*:\s*(?!\s)([^<>\s]{1,2100})\s*>>/gi;
+  let m;
+  while ((m = re.exec(s || '')) !== null && out.length < OPEN_MAX) {
+    const href = openableUrl(m[1]);
+    if (href && !out.includes(href)) out.push(href);
+  }
+  return out;
+}
 
 // --- The world: leading a society, leaving a mark ------------------------------
 // <<go: north / the water / 700, 2960 / stay>> sets the society's course;
@@ -1741,7 +1770,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
       }
 
       // …and where it reached (readsIn): the server decides whether this turn may go there
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post) };
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post) };
     },
   };
 }

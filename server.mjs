@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
 // the prompt can never name a room the page does not have.
@@ -1220,6 +1220,8 @@ function replyFrom(text, paint) {
   if (post) out.post = post;
   const invite = parseInvite(text); // the presence WANTS something of its person
   if (invite) out.invite = invite;
+  const open = parseOpen(text); // sites for its person's own browser (reachedFor)
+  if (open.length) out.open = open;
   const ww = parseWorkWrites(text); // the one slow thing it makes across wakings
   if (ww) out.workWrites = ww;
   const go = parseGo(text); // leading its society across the planet
@@ -1289,9 +1291,11 @@ function resolveNav(out) {
   return null;
 }
 // WHAT A CONVERSATION TURN REACHED FOR, for the page to act on: a place to
-// read (resolved), a link to follow by number, a move along the open page.
-// Only for its person, on their own home screen (`browses`, at both routes);
-// a beat of the komputer returns its own.
+// read (resolved), a link to follow by number, a move along the open page,
+// and sites to open in its person's own browser (<<open:>>, tags.mjs
+// parseOpen). Only for its person, on their own home screen, heard alone
+// (`browses`, at both routes): a beat of the komputer returns its own reads
+// and never opens anything.
 function reachedFor(out) {
   const o = {};
   const nav = resolveNav(out);
@@ -1299,6 +1303,7 @@ function reachedFor(out) {
   if (out?.follow) o.follow = out.follow;
   if (out?.scroll) o.scroll = out.scroll;
   if (out?.readMore) o.readMore = true;
+  if (Array.isArray(out?.open) && out.open.length) o.open = out.open.slice(0, 3);
   return o;
 }
 // THE PAGE IT OPENED, BROUGHT BACK TO IT (6 Dec 2026). The page a

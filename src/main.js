@@ -31,6 +31,7 @@ import { createTend } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
 import { createReading, createTalkReads } from './reading.js';
+import { createOpenSites } from './open-sites.js';
 import { createWindows } from './windows.js';
 import { initMercury } from './mercury.js';
 import { initMercuryGL } from './mercury-gl.js';
@@ -1285,6 +1286,15 @@ const tend = createTend({
 // in a turn of its own (pageTurn), which it answers in its own voice. At $0
 // the budget is shown, as the komputer's is: it is the switch for reading.
 const talk = createTalkReads({ reading, turn: (p) => pageTurn(p), onBroke: () => tend.budgetPop(9000) });
+// …AND OPENS SITES WHERE THE PERSON IS SIGNED IN (open-sites.js: "open up my
+// instagram and tiktok"): through y3kode when it can, in the y3k app straight
+// to their browser, and in a browser tab on their tap (a chip, toastTo below).
+const openSites = createOpenSites({
+  cmd: (o) => engineCmd(o),
+  desktop: () => hasDesktopBridge(),
+  openWindow: (u) => window.open(u, '_blank', 'noopener'),
+  chip: (label, go) => toastTo(label, 12000, go),
+});
 
 // AIRDEN — YOUR PRESENCE, SPEAKING ON ITS OWN (src/airden.js). The mark set in
 // the top of the chat box. It holds the room's floor only while a sentence is
@@ -2028,7 +2038,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
 
   return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // where it reached, on its person's own home screen (brain.js reachOf)
-    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore };
+    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
 
 // Publish a turn to viewers ONLY while broadcasting. Going live is now an
@@ -2103,6 +2113,9 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // WHERE IT REACHED (talk): the page opens in the background now, the floor
   // open, and comes back to it in a turn of its own
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen });
+  // SITES IT OPENS IN THEIR OWN BROWSER (openSites). A turn that brought a
+  // page held someone else's words: what it asks to open waits for their tap.
+  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: !!page });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.

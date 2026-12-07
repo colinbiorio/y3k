@@ -194,6 +194,33 @@ try {
     assert.ok(!/THE PAGE YOU OPENED|marine molluscs/.test(bare.job.prompt), 'a page rode a turn that may not read');
   });
 
+  console.log('\nsites in its person\'s own browser:');
+
+  await ok('<<open:>> comes back on done for a turn its person asked from home, never spoken, at most three', async () => {
+    const { res } = await page.turn(() => stream({ messages: [{ role: 'user', content: 'open my instagram and tiktok' }], presence: 'wren', browse: true }),
+      '[excited] Opening both for you. <<open: https://www.instagram.com>> <<open: https://www.tiktok.com>> <<open: javascript:alert(1)>>');
+    const d = doneOf(res);
+    assert.deepEqual(d.open, ['https://www.instagram.com/', 'https://www.tiktok.com/']);
+    assert.equal(d.speech, 'Opening both for you.');
+    const four = doneOf((await page.turn(() => stream({ messages: said, presence: 'wren', browse: true }),
+      '[calm] <<open: a.com>> <<open: b.com>> <<open: c.com>> <<open: d.com>> All of them.')).res);
+    assert.deepEqual(four.open, ['https://a.com/', 'https://b.com/', 'https://c.com/']);
+  });
+
+  await ok('…and never for a turn the home screen did not ask for, an opening, or a beat of the komputer', async () => {
+    const reply = '[calm] There. <<open: https://www.instagram.com>>';
+    for (const body of [{ messages: said, presence: 'wren' }, { messages: said, presence: 'wren', browse: true, opening: true }]) {
+      const d = doneOf((await page.turn(() => stream(body), reply)).res);
+      assert.ok(d && !('open' in d), JSON.stringify(body) + ' → ' + JSON.stringify(d));
+    }
+    const asked = await page.turn(() => post('/api/brain', { messages: said, presence: 'wren', browse: true }, wren).then((r) => r.json()), reply);
+    assert.deepEqual(asked.res.open, ['https://www.instagram.com/'], 'the answer that is not streamed drops it');
+    for (const tend of ['auto', 'reflect', 'dance']) {
+      const beat = await page.turn(() => post('/api/brain', { messages: [{ role: 'user', content: '(A moment.)' }], presence: 'wren', tend, browse: true }, wren).then((r) => r.json()), reply);
+      assert.ok(beat.res.available && !('open' in beat.res), `a ${tend} beat may open the person's browser`);
+    }
+  });
+
   page.close();
 } finally {
   clearTimeout(watchdog);

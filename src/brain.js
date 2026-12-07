@@ -427,15 +427,18 @@ function unanswered(why, provider) {
 export function resetHistory() { history.length = 0; }
 
 // WHERE A REPLY REACHED (server.mjs reachedFor, 6 Dec 2026): a page to read
-// and the way through it, sent only for a turn its person asked from their own
-// home screen. Only the fields that came, each in the shape it should have.
+// and the way through it, and sites to open in its person's own browser
+// (open-sites.js), sent only for a turn its person asked from their own home
+// screen. Only the fields that came, each in the shape it should have.
 function reachOf(p) {
   if (!p || typeof p !== 'object') return {};
+  const open = Array.isArray(p.open) ? p.open.filter((u) => typeof u === 'string' && u).slice(0, 3) : [];
   return {
     ...(typeof p.nav === 'string' && p.nav ? { nav: p.nav } : {}),
     ...(Number.isInteger(p.follow) && p.follow > 0 ? { follow: p.follow } : {}),
     ...(['down', 'up', 'top', 'bottom'].includes(p.scroll) ? { scroll: p.scroll } : {}),
     ...(p.readMore === true ? { readMore: true } : {}),
+    ...(open.length ? { open } : {}),
   };
 }
 // A TURN THAT BROUGHT A PAGE HOLDS SOMEONE ELSE'S WORDS (6 Dec 2026). The page

@@ -259,11 +259,12 @@ store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-own'
 
 await ok('asked from the home screen, a turn says so, and gets back where its reply reached', async () => {
   brain.resetHistory();
-  doneWith = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish', follow: 'x', scroll: 'sideways', readMore: 'yes' };
+  doneWith = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish', follow: 'x', scroll: 'sideways', readMore: 'yes', open: ['https://www.instagram.com/', 7, ''] };
   const r = await brain.respondStream('look up cuttlefish', { presence: 'orion', browse: true });
   assert.equal(sent.at(-1).body.browse, true);
   assert.equal(sent.at(-1).body.page, undefined);
   assert.equal(r.nav, 'https://en.wikipedia.org/wiki/Cuttlefish');
+  assert.deepEqual(r.open, ['https://www.instagram.com/'], 'the sites to open did not come through, or came through unread');
   assert.ok(!('follow' in r) && !('scroll' in r) && !('readMore' in r), 'a field of the wrong shape came through: ' + JSON.stringify(r));
   doneWith = {};
   const plain = await brain.respondStream('and you?', { presence: 'orion' });
