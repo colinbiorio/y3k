@@ -186,6 +186,9 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
   }
   const listState = () => model?.wrap?.glass?.state?.() || '';
   const shown = () => !row.hidden;
+  // where the home is not: off it, under a panel, at the door, each a class on the body (as inert-hidden.js reads
+  // them). The name hides there (styles.css), and the row goes with it (below)
+  const away = () => { const c = doc?.body?.classList; return !!c && (!c.contains('in-home') || c.contains('panel-open') || c.contains('gated')); };
   function show() {
     row.hidden = false;
     mark.setAttribute('aria-expanded', 'true');
@@ -208,7 +211,9 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
     if (was === 'short') { model?.wrap?.glass?.open(true); return; }
     if (!offered) await Promise.race([ask(), new Promise((r) => setTimeout(r, 1500))]);
     else ask();   // looked again for next time (a model heard since, kode's first session)
-    if (!on) return;
+    // (the first time, the models can take a moment to come, a y3kode just woken say, and the home can go meanwhile:
+    // the row and its list then opened over the view that came instead)
+    if (!on || away()) return;
     const w = build();
     show();
     w.glass?.open();
@@ -261,8 +266,7 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
   // …and so does the home going away some other way: a reply that moves to a room or the world, a key, a sheet
   // opened by code. The row only fades there (styles.css hides it where the name hides: off the home, under a panel,
   // at the door), and an open list, which sits over everything (glass-select.js), stayed up over the new view while
-  // the name still said it was open. Every such state is a class on the body (as inert-hidden.js reads them).
-  const away = () => { const c = doc?.body?.classList; return !!c && (!c.contains('in-home') || c.contains('panel-open') || c.contains('gated')); };
+  // the name still said it was open. Every such state is a class on the body (away, above).
   if (typeof win?.MutationObserver === 'function' && doc?.body) {
     new win.MutationObserver(() => { if (away()) close(); }).observe(doc.body, { attributes: true, attributeFilter: ['class'] });
   }

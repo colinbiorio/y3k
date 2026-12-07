@@ -75,8 +75,10 @@ const OFFERED = [
 
 //   ultra    how ultracode's sheet is asked: a stand-in answering `sheet` by default (the real one: the test below)
 //   offered  the models the list offers (with the levels Claude Code listed for each, or none)
-function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = null, offered = OFFERED } = {}) {
+//   hold     a promise the models wait on before they come (a y3kode just woken, a slow catalog)
+function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = null, offered = OFFERED, hold = null } = {}) {
   document.body.textContent = '';
+  document.body.className = 'in-home';   // the home, where the name is (main.js; styles.css hides it anywhere else)
   const mark = document.createElement('div');
   mark.id = 'home-model';
   mark.setAttribute('role', 'img');
@@ -91,7 +93,7 @@ function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = nu
   const state = { room, asked: 0, chosen: [], effort, efforts: [], sheets: 0, sheet };
   const choice = wireRoomChoice({ mark, row, win, doc: document,
     current: () => state.room,
-    options: async () => { state.asked += 1; return offered; },
+    options: async () => { state.asked += 1; if (hold) await hold; return offered; },
     choose: (m) => { state.chosen.push(m); state.room = m; },
     effort: { current: () => state.effort, choose: (p) => { state.efforts.push(p); state.effort = p; }, ultra: ultra || (async () => { state.sheets += 1; return state.sheet; }) } });
   return { mark, name, row, elsewhere, choice, state };
@@ -195,6 +197,7 @@ await ok('"Same as kode" heads the list, on while nothing is chosen for the room
     own.setLiveModel('claude', 'claude-opus-5-5');      // kode's conversation
     own.setRoomModel('claude', 'claude-fable-5-2');     // chosen once, here or in Settings → Brain
     document.body.textContent = '';
+    document.body.className = 'in-home';
     const mark = document.createElement('div'), name = document.createElement('span'), rowEl = document.createElement('div');
     mark.appendChild(name); rowEl.hidden = true; rowEl.id = 'home-choice';
     document.body.append(mark, rowEl);
@@ -288,7 +291,40 @@ await ok('the home going away some other way (a reply moving to a room, a panel,
     assert.ok(!pop(), `its list stayed over the new view (body: "${document.body.className}")`);
     assert.equal(r.mark.getAttribute('aria-expanded'), 'false', 'the name still says the row is open');
   }
-  document.body.className = '';
+  document.body.className = 'in-home';
+});
+
+// The first press waits for the models when they have not come yet (up to 1.5 s: a y3kode just woken, a slow catalog),
+// and the home can go meanwhile. The row was put away only as the body's class changed, while it was still closed, so
+// when the models came the press opened the row and its list over the view that came instead (review, 7 Dec 2026).
+await ok('the home going away while a first press waits for the models: nothing opens over the view that came instead', async () => {
+  for (const how of [(c) => c.remove('in-home'), (c) => c.add('panel-open'), (c) => c.add('gated')]) {
+    let come;
+    const r = rig({ hold: new Promise((go) => { come = go; }) });
+    r.choice.available(true);   // (asked for the models, which have not come)
+    pressOn(r.name);
+    await settle();
+    assert.ok(r.row.hidden && !pop(), 'it opened before the models came');
+    how(document.body.classList);
+    bodyChanged();
+    come();
+    await settle();
+    assert.equal(r.state.asked, 1, 'the models were asked again');
+    assert.ok(r.row.hidden, `the row opened over the new view (body: "${document.body.className}")`);
+    assert.ok(!pop(), `its list opened over the new view (body: "${document.body.className}")`);
+    assert.notEqual(r.mark.getAttribute('aria-expanded'), 'true', 'the name says the row is open');
+  }
+  // …at home, the same wait ends with the list open
+  let come;
+  const r = rig({ hold: new Promise((go) => { come = go; }) });
+  r.choice.available(true);
+  pressOn(r.name);
+  await settle();
+  come();
+  await settle();
+  assert.ok(!r.row.hidden && pop(), 'a press at home opened nothing once the models came');
+  assert.equal(r.mark.getAttribute('aria-expanded'), 'true');
+  r.choice.close();
 });
 
 // Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too".
