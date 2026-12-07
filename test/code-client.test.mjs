@@ -4536,7 +4536,9 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     // (test/own-brain-page.test.mjs holds the order)
     // (and the model a turn names, chosen where the person talks, comes before all of them: test/own-brain-page.test.mjs)
     assert.match(own, /const model = named \? \(named === 'default' \? null : named\) : roomModel\(job\.provider\);/);
-    assert.match(own, /export function roomPick\(provider = 'claude'\) \{ return readModel\(ROOM_KEY, provider\) \|\| liveModel\(provider\) \|\| ownModel\(provider\); \}/);
+    // (the room's own choice alone is roomChosen, what a page that shows no name says: since 7 Dec 2026)
+    assert.match(own, /export function roomPick\(provider = 'claude'\) \{ return roomChosen\(provider\) \|\| liveModel\(provider\) \|\| ownModel\(provider\); \}/);
+    assert.match(own, /export function roomChosen\(provider = 'claude'\) \{ return readModel\(ROOM_KEY, provider\); \}/);
   });
 
   await ok('the view: a second opinion is never the conversation picked up, marked or only titled (a row from before 0.3.12) (2026-11-01)', async () => {
