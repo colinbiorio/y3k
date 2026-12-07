@@ -1523,6 +1523,25 @@ export function parseFollow(s) {
   const n = Number(m[1]);
   return n >= 1 && n <= 30 ? n : null;
 }
+// WHERE A REPLY REACHES (6 Dec 2026): a page to read (a URL, a bare domain, or
+// a page it names), words to search, a numbered link to follow, a move along
+// the page that is open. Read the same way out of a streamed reply
+// (makeLeadStreamParser end) as out of a whole one (server.mjs replyFrom);
+// only what it used is there. The conversation reads now too, not only the
+// komputer: before this the stream dropped every one of them.
+export function readsIn(s) {
+  const out = {};
+  const nav = parseReadNav(s);
+  if (nav && nav.toLowerCase() !== 'more') out.nav = nav;
+  if (parseReadMore(s)) out.readMore = true;
+  const search = parseSearch(s);
+  if (search) out.search = search;
+  const follow = parseFollow(s);
+  if (follow) out.follow = follow;
+  const scroll = parseScroll(s);
+  if (scroll) out.scroll = scroll;
+  return out;
+}
 
 export function parsePost(s) {
   const m = closable(s || '').match(/<<\s*post\s*:\s*([\s\S]*?)>>/i);
@@ -1721,7 +1740,8 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         if (tail) onText(tail);
       }
 
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post) };
+      // …and where it reached (readsIn): the server decides whether this turn may go there
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post) };
     },
   };
 }
