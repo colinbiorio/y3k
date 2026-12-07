@@ -19,14 +19,24 @@
 //  - Every request the page makes, its own and its frames' and workers', is paused and checked first: the same
 //    public-only rules, and the name looked up so that every address it has is public; anything else is refused
 //    before a connection is made. What the browser does not pause, a WebSocket, meets Chrome's own Local Network
-//    Access checks, with every permission denied. (A name whose answer changes between that lookup and the
-//    browser's own is the residual risk fetchproxy.mjs names too.) No popups, no downloads, no dialogs.
+//    Access checks, with every permission denied. No popups, no downloads, no dialogs.
+//  - And every connection the browser makes goes through a way out of the engine's own (createPinProxy, on
+//    127.0.0.1, for that one look): the name is looked up there, once, and the connection is made to the very
+//    address that was checked. A name whose answer changes between a check and the browser's own lookup (DNS
+//    rebinding) cannot take a look, its top-level page, a form it sends or a WebSocket, to this computer or its
+//    network: the browser never looks a name up itself. UDP (QUIC, WebRTC) is off, so nothing goes around it.
 //  - One look at a time (two may wait), 25 seconds at most, then the whole process tree is killed and the profile
-//    removed, whatever happened. The picture stays in memory: it goes to the coder, and a small copy to the room.
+//    removed, whatever happened (at once when y3kode stops, and anything an engine that crashed left is removed
+//    when the next one starts). The picture stays in memory: it goes to the coder, and a small copy to the room.
+//  - On macOS a browser that names its maker (Google Chrome, Microsoft Edge, Brave) is run only if its signature
+//    checks and is that maker's: one written into a folder the person can write to is not run in its place.
 //  - WebGL draws on SwiftShader, so a page like y3k's own room renders without a graphics card.
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { lookup as dnsLookup } from 'node:dns/promises';
+import { createServer, request as httpRequest } from 'node:http';
+import { connect as netConnect, isIP } from 'node:net';
+import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PORTS } from './http.mjs';
@@ -129,11 +139,14 @@ export function playwrightCaches({ platform = process.platform, home = homedir()
 }
 const listDir = (d) => { try { return readdirSync(d); } catch { return []; } };
 // → { path, kind } | null. exists/list/which: for tests, which never look at the real disk.
-export function findBrowser({ platform = process.platform, home = homedir(), env = process.env, exists = existsSync, list = listDir, which = (bin) => resolveBin(bin, { env }) } = {}) {
+// skip: paths not to return (a maker's browser whose signature did not check, createLook).
+export function findBrowser({ platform = process.platform, home = homedir(), env = process.env, exists = existsSync, list = listDir, which = (bin) => resolveBin(bin, { env }), skip = new Set() } = {}) {
   if (env.Y3K_BROWSER) return exists(env.Y3K_BROWSER) ? { path: env.Y3K_BROWSER, kind: 'Y3K_BROWSER' } : null;
+  const exists0 = exists;
+  exists = (p) => !skip.has(p) && exists0(p);
   for (const c of browserCandidates({ platform, home, env })) {
     const p = c.bin ? which(c.bin) : (exists(c.path) ? c.path : null);
-    if (p) return { path: p, kind: c.kind };
+    if (p && !skip.has(p)) return { path: p, kind: c.kind };
   }
   const rev = (d) => Number(/-(\d+)$/.exec(d)?.[1]) || 0;
   const win = platform === 'win32';
@@ -155,14 +168,37 @@ export function findBrowser({ platform = process.platform, home = homedir(), env
   return null;
 }
 
+// A MAKER'S BROWSER IS THE MAKER'S (macOS). Google Chrome, Microsoft Edge and Brave are signed by their makers, and
+// one is run only if its signature checks and carries that maker's Team ID (codesign: the bundle's seal and its
+// main program). Chromium and Playwright's builds are signed by nobody in particular, so there is nothing to check
+// them against; the hands may not change the folders they are kept in (adapters/claude.mjs browserHomes).
+export const MAKERS = { 'Google Chrome': 'EQHXZ8M8AV', 'Microsoft Edge': 'UBF8T346G9', Brave: 'KL8N8XSYF4' };
+export const appOf = (path) => (/^(.*?\.app)(?:\/|$)/.exec(String(path || '')) || [])[1] || null;
+const run = (cmd, args) => new Promise((resolve) => {
+  execFile(cmd, args, { timeout: 30_000, maxBuffer: 1 << 20 }, (err, stdout, stderr) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout || ''), stderr: String(stderr || '') }));
+});
+// → the Team ID the app is signed with, when its signature checks; null otherwise
+export async function signedTeam(app, { exec = run } = {}) {
+  if (!app) return null;
+  const v = await exec('/usr/bin/codesign', ['--verify', '--strict', app]);
+  if (v.code !== 0) return null;
+  const d = await exec('/usr/bin/codesign', ['-dv', '--verbose=2', app]);
+  if (d.code !== 0) return null;
+  const m = /^TeamIdentifier=([A-Z0-9]{10})$/m.exec(d.stderr + '\n' + d.stdout);
+  return m ? m[1] : null;
+}
+
 // How it is started: headless, its own throwaway profile, the debugging pipe and never a port, nothing of its own
 // running in the background (sync, updates, reporting), no popups, every permission prompt denied, frames kept in the
 // page's own process (so the page's request checks cover them), and WebGL on SwiftShader. And Chrome's own Local
 // Network Access checks, on: a public page reaching into this computer or its network needs a permission, and every
 // permission is denied here. That covers what the request checks cannot pause, a WebSocket among them (a name it
 // does not know is passed over by an older Chrome).
-export function chromeArgs(profile) {
+// proxyPort: the look's own way out (createPinProxy): every connection through it, loopback included, and no UDP.
+export function chromeArgs(profile, { proxyPort = null } = {}) {
   return ['--headless', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
+    ...(proxyPort ? [`--proxy-server=http://127.0.0.1:${proxyPort}`, '--proxy-bypass-list=<-loopback>'] : []),
+    '--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
     '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-default-apps',
     '--disable-domain-reliability', '--disable-client-side-phishing-detection', '--disable-breakpad', '--no-pings',
     '--disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,IsolateOrigins,site-per-process',
@@ -229,12 +265,73 @@ export const VIEWS = { desktop: { width: 1280, height: 800, scale: 1, mobile: fa
 export const NO_BROWSER = 'There is no Chrome-family browser on this computer to look with (Google Chrome, Chromium, Microsoft Edge or Brave). With one installed, pages can be looked at.';
 const SECRETISH = /(_KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;   // not handed to the browser: it has no use for them
 
-// Every address a name has must be public (cached for one look).
-async function publicName(hostname, lookup) {
+// A name's address, when every address it has is public: the first, which is the one connected to (pinned for one
+// look). Null when any is private, or the name cannot be found.
+async function pinName(hostname, lookup) {
   try {
     const addrs = await lookup(hostname, { all: true, verbatim: true });
-    return addrs.length > 0 && addrs.every((a) => !isPrivateAddr(a.address, a.family));
-  } catch { return false; }
+    if (!addrs.length || !addrs.every((a) => !isPrivateAddr(a.address, a.family))) return null;
+    return { address: addrs[0].address, family: addrs[0].family };
+  } catch { return null; }
+}
+
+export const CONNECT_MS = 10_000;   // a connection the way out makes: this long to be made
+// what a refused or unreached page shows in the picture, so the look says why
+const SAID = {
+  refused: '<!doctype html><title>Not opened</title><p style="font:20px sans-serif;margin:40px">Not opened: only public pages are looked at.</p>',
+  unreached: '<!doctype html><title>Not reached</title><p style="font:20px sans-serif;margin:40px">The page could not be reached.</p>',
+};
+
+// THE LOOK'S OWN WAY OUT. An HTTP proxy on 127.0.0.1, on a port of its own, for one look: the browser's every
+// connection comes here (--proxy-server, loopback included: chromeArgs). `check(host, port, url)` →
+// { address, family } | null: the address to connect to, checked, or a refusal. A CONNECT (https, and every
+// WebSocket) is tunnelled to that address; a plain http request is sent on to it, with its own Host. Nothing else
+// is served, and closing it ends every connection it made.
+export function createPinProxy({ check, connect = netConnect, request = httpRequest, connectMs = CONNECT_MS } = {}) {
+  const sockets = new Set();
+  const track = (sk) => { sockets.add(sk); sk.once('close', () => sockets.delete(sk)); return sk; };
+  const server = createServer();
+  server.on('connection', track);
+  const refuse = (sk, code) => { try { sk.end(`HTTP/1.1 ${code} ${code === 403 ? 'Forbidden' : 'Bad Request'}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`); } catch { /* gone */ } };
+  const checked = async (host, port, url) => { try { return (await check(host, port, url)) || null; } catch { return null; } };
+  server.on('connect', async (req, client, head) => {
+    client.on('error', () => {});
+    const m = /^\[?([^\]\s]+?)\]?:(\d{1,5})$/.exec(String(req.url || ''));
+    if (!m) return refuse(client, 400);
+    const port = Number(m[2]);
+    const to = await checked(m[1].toLowerCase(), port, null);
+    if (!to) return refuse(client, 403);
+    const up = track(connect({ host: to.address, port, family: to.family || undefined }));
+    const t = setTimeout(() => up.destroy(new Error('timeout')), connectMs);
+    const done = () => { clearTimeout(t); up.destroy(); client.destroy(); };
+    up.once('connect', () => {
+      clearTimeout(t);
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head?.length) up.write(head);
+      up.pipe(client); client.pipe(up);
+    });
+    up.once('error', done); up.once('close', done); client.once('close', done);
+  });
+  server.on('request', async (req, res) => {
+    let u = null;
+    try { u = new URL(String(req.url || '')); } catch { /* not an address */ }
+    if (!u || u.protocol !== 'http:') { res.writeHead(400, { connection: 'close' }); return res.end(); }
+    const port = u.port ? Number(u.port) : 80;
+    const to = await checked(u.hostname.toLowerCase().replace(/^\[|\]$/g, ''), port, u.href);
+    if (!to) { res.writeHead(403, { connection: 'close', 'content-type': 'text/html; charset=utf-8' }); return res.end(SAID.refused); }
+    const headers = { ...req.headers, host: u.host };
+    delete headers['proxy-connection']; delete headers['proxy-authorization'];
+    const up = request({ host: to.address, family: to.family || undefined, port, method: req.method, path: `${u.pathname}${u.search}`, headers, setHost: false });
+    up.on('socket', (sk) => { track(sk); const t = setTimeout(() => up.destroy(new Error('timeout')), connectMs); sk.once('connect', () => clearTimeout(t)); sk.once('close', () => clearTimeout(t)); });
+    up.on('response', (r) => { res.writeHead(r.statusCode || 502, r.headers); r.pipe(res); });
+    up.on('error', () => { if (!res.headersSent) { res.writeHead(502, { connection: 'close', 'content-type': 'text/html; charset=utf-8' }); res.end(SAID.unreached); } else res.destroy(); });
+    req.pipe(up);
+  });
+  server.on('upgrade', (req, sk) => refuse(sk, 400));   // (a WebSocket comes as a CONNECT)
+  return {
+    listen: () => new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => resolve(server.address().port)); }),
+    close: () => { for (const sk of sockets) sk.destroy(); sockets.clear(); try { server.close(); } catch { /* closed */ } },
+  };
 }
 
 // createLook → { shoot({ sid, url, view, wait, full }), status(), dispose() }
@@ -242,14 +339,35 @@ async function publicName(hostname, lookup) {
 //         | { ok: false, code, error }
 // testAllow(url): for tests only, never given by the engine and out of the tool's reach: an address it says yes to
 // (a local test page) skips the public-only checks.
-export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts = () => [], env = process.env, find = () => findBrowser({ env }),
-  spawn = spawnChild, kill = (c) => killTree(c, 'SIGKILL'), lookup = dnsLookup, now = () => Date.now(), limitMs = LOOK_MS, testAllow = null } = {}) {
+// find(skip): the browser to use, passing over the paths in skip; verify(app): its maker's Team ID, or null.
+export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts = () => [], env = process.env, find = (skip) => findBrowser({ env, skip }),
+  spawn = spawnChild, kill = (c) => killTree(c, 'SIGKILL'), lookup = dnsLookup, now = () => Date.now(), limitMs = LOOK_MS, testAllow = null,
+  platform = process.platform, verify = (app) => signedTeam(app), connectMs = CONNECT_MS } = {}) {
   let chain = Promise.resolve();
   let queued = 0;                  // the look under way and those waiting for it
-  let current = null;              // { stop } for the look under way
+  let current = null;              // { stop, child, profile } for the look under way
   let disposed = false;
   let found = null, foundAt = -Infinity;
-  const browser = () => { if (!found || now() - foundAt > 60_000) { found = find() || null; foundAt = now(); } return found; };
+  const bad = new Set();           // a maker's browser whose signature did not check: passed over
+  const checkedApps = new Map();   // app path → Promise<boolean>, once for each
+  const browser = () => { if (!found || now() - foundAt > 60_000) { found = find(bad) || null; foundAt = now(); } return found; };
+  // the browser to run: a maker's own only once its signature is that maker's (macOS); else the next one found
+  async function usable() {
+    for (let n = 0; n < 8; n++) {
+      const b = browser();
+      if (!b) return null;
+      const team = platform === 'darwin' && Object.hasOwn(MAKERS, b.kind) ? MAKERS[b.kind] : null;
+      if (!team) return b;
+      const app = appOf(b.path);
+      if (!checkedApps.has(app)) checkedApps.set(app, Promise.resolve(app ? verify(app) : null).then((t) => t === team, () => false));
+      if (await checkedApps.get(app)) return b;
+      bad.add(b.path); found = null;
+      audit?.write('look.browser', { refused: b.kind, why: 'signature' });
+    }
+    return null;
+  }
+  // what an engine that stopped mid-look left behind (a crash, a kill): removed before anything else is done here
+  try { for (const d of readdirSync(tmpDir)) if (/^look-/.test(d)) rmSync(join(tmpDir, d), { recursive: true, force: true }); } catch { /* none yet */ }
 
   async function shoot({ sid = null, url, view = 'desktop', wait = null, full = false } = {}) {
     if (disposed) return { ok: false, code: 'stopped', error: 'y3kode is stopping.' };
@@ -260,11 +378,12 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
     const ports = refusePorts();
     const c = testing ? (() => { const u = new URL(url); return { href: u.href, host: u.host, hostname: u.hostname }; })() : checkLookUrl(url, { refusePorts: ports });
     if (c.error) return { ok: false, code: 'refused', error: c.error };
-    const names = new Map();   // name → Promise<public?>, for this look
-    const publicOnce = (h) => { if (!names.has(h)) names.set(h, publicName(h, lookup)); return names.get(h); };
+    const names = new Map();   // name → Promise<{ address, family } | null>, for this look: looked up once, and pinned
+    const pinOnce = (h) => { if (!names.has(h)) names.set(h, pinName(h, lookup)); return names.get(h); };
+    const publicOnce = (h) => pinOnce(h).then(Boolean);
     const literal = (h) => /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(':');
     if (!testing && !literal(c.hostname) && !(await publicOnce(c.hostname))) return { ok: false, code: 'refused', error: 'Only public pages: that name leads to this computer or its own network, or it could not be found.' };
-    const b = browser();
+    const b = await usable();
     if (!b) return { ok: false, code: 'no-browser', error: NO_BROWSER };
     if (queued >= 3) return { ok: false, code: 'busy', error: 'Two looks are already waiting for this one: try again in a moment.' };
     queued++;
@@ -276,25 +395,38 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
       if (u.error) return false;
       return literal(u.hostname) ? true : publicOnce(u.hostname);
     };
-    const job = chain.then(() => run({ sid, href: c.href, host: c.host, view, settle, full: full === true, allowed, b }));
+    // each connection the browser makes, through the look's own way out: to the address that was checked, or none
+    const pinned = async (host, port, url) => {
+      if (url && typeof testAllow === 'function' && testAllow(url) === true) return { address: host, family: isIP(host) || undefined };
+      if (ENGINE_PORTS.includes(port) || ports.includes(port)) return null;
+      const h = String(host).replace(/\.$/, '');
+      if (isIP(h)) return isPrivateAddr(h) ? null : { address: h, family: isIP(h) };
+      if (!h.includes('.') || NEARBY.test(h)) return null;
+      return pinOnce(h);
+    };
+    const job = chain.then(() => run({ sid, href: c.href, host: c.host, view, settle, full: full === true, allowed, pinned, b }));
     chain = job.catch(() => {});
     try { return await job; } finally { queued--; }
   }
 
-  async function run({ sid, href, host, view, settle, full, allowed, b }) {
+  async function run({ sid, href, host, view, settle, full, allowed, pinned, b }) {
     const t0 = now();
     if (disposed) return { ok: false, code: 'stopped', error: 'y3kode is stopping.' };
     mkdirSync(tmpDir, { recursive: true, mode: 0o700 });
     const profile = mkdtempSync(join(tmpDir, 'look-'));
     const V = VIEWS[view];
-    let child = null, cdp = null, timer = null, stderr = '';
+    let child = null, cdp = null, timer = null, stderr = '', way = null;
     const gone = () => new Promise((r) => { if (!child || child.exitCode != null || child.signalCode != null) return r(); const t = setTimeout(r, 2000); child.once('exit', () => { clearTimeout(t); r(); }); });
     let fail = null;
-    const stopped = new Promise((_, reject) => { current = { stop: () => reject(Object.assign(new Error('stopped'), { code: 'stopped' })) }; });
+    const stopped = new Promise((_, reject) => { current = { stop: () => reject(Object.assign(new Error('stopped'), { code: 'stopped' })), child: null, profile }; });
     const deadline = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'timeout' })), limitMs); });
     stopped.catch(() => {}); deadline.catch(() => {});
     const work = (async () => {
-      child = spawn(b.path, chromeArgs(profile), { env: childEnv(env, { dropPattern: SECRETISH }), stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+      way = createPinProxy({ check: pinned, connectMs });
+      const proxyPort = await way.listen();
+      if (disposed) throw Object.assign(new Error('stopped'), { code: 'stopped' });
+      child = spawn(b.path, chromeArgs(profile, { proxyPort }), { env: childEnv(env, { dropPattern: SECRETISH }), stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+      if (current) current.child = child;
       child.stdio[2]?.setEncoding('utf8').on('data', (d) => { if (stderr.length < 4000) stderr += d; });
       const exited = new Promise((_, reject) => { child.once('error', (e) => reject(Object.assign(new Error(String(e?.message || e)), { code: 'no-start' }))); child.once('exit', () => reject(Object.assign(new Error('exited'), { code: 'no-start' }))); });
       exited.catch(() => {});
@@ -400,8 +532,9 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
       clearTimeout(timer);
       current = null;
       cdp?.close();
+      way?.close();
       if (child) { try { kill(child); } catch { /* gone */ } await gone(); }
-      try { rmSync(profile, { recursive: true, force: true }); } catch { /* gone */ }
+      try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* gone */ }
       void fail;
     }
   }
@@ -409,7 +542,16 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
   return {
     shoot,
     status: () => { const b = browser(); return { able: !!b, browser: b?.kind || null }; },
-    dispose() { disposed = true; current?.stop(); },
+    // y3kode stopping: the look under way is stopped, its browser killed and its profile removed now, before the
+    // engine is gone (the rest of its cleanup still runs, if there is time)
+    dispose() {
+      disposed = true;
+      const c = current;
+      if (!c) return;
+      c.stop();
+      if (c.child) { try { kill(c.child); } catch { /* gone */ } }
+      try { rmSync(c.profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* gone */ }
+    },
     get busy() { return queued; },
   };
 }

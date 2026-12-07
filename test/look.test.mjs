@@ -17,7 +17,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkLookUrl, isPrivateAddr, ENGINE_PORTS, URL_MAX, findBrowser, chromeArgs, createLook, jpegSize, NO_BROWSER, THUMB_MAX, LOOK_MS } from '../y3k-code/look.mjs';
+import { connect as netConnect } from 'node:net';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { checkLookUrl, isPrivateAddr, ENGINE_PORTS, URL_MAX, findBrowser, chromeArgs, createLook, jpegSize, NO_BROWSER, THUMB_MAX, LOOK_MS, createPinProxy, signedTeam, appOf, MAKERS } from '../y3k-code/look.mjs';
+import { spawnChild } from '../y3k-code/proc.mjs';
 import { PORTS } from '../y3k-code/http.mjs';
 import { openerFor, openCommand, createBrowserOpen, OPEN_MAX, OPEN_WINDOW_MS } from '../y3k-code/browser.mjs';
 import { createOrb, LOOK_TOOL, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
@@ -184,6 +187,48 @@ await ok('started headless, with its own throwaway profile, over the pipe and ne
   assert.ok(a.some((x) => x.startsWith('--enable-features=') && x.includes('LocalNetworkAccessChecksWebSockets')), 'Chrome\'s own local-network checks on, for what cannot be paused (a WebSocket)');
 });
 
+await ok('every connection through the look\'s own way out, loopback included, and nothing over UDP', () => {
+  const a = chromeArgs('/tmp/p', { proxyPort: 51234 });
+  for (const f of ['--proxy-server=http://127.0.0.1:51234', '--proxy-bypass-list=<-loopback>', '--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp']) assert.ok(a.includes(f), f);
+  assert.equal(a.at(-1), 'about:blank');
+  assert.ok(!chromeArgs('/tmp/p').some((x) => x.startsWith('--proxy-server')), 'no port, no proxy flag');
+});
+
+await ok('the way out connects to the very address that was checked, and refuses what was not', async () => {
+  const heard = [];
+  const target = createServer((req, res) => { heard.push({ url: req.url, host: req.headers.host, via: req.headers['proxy-connection'] ?? null }); res.end('target'); });
+  target.on('connect', () => {});
+  await new Promise((r) => target.listen(0, '127.0.0.1', r));
+  const T = target.address().port;
+  const checks = [], dialed = [];
+  const px = createPinProxy({ check: async (host, port, url) => { checks.push([host, port, url]); return host === 'pinned.example' ? { address: '127.0.0.1', family: 4 } : null; },
+    connect: (o) => { dialed.push(o); return netConnect(o); } });
+  const P = await px.listen();
+  const raw = (text) => new Promise((resolve) => {
+    const sk = netConnect({ host: '127.0.0.1', port: P });
+    let got = '';
+    sk.on('data', (d) => { got += d; if (/\r\n\r\n/.test(got) && !/200 Connection Established/.test(got)) { sk.destroy(); resolve(got); } else if (/200 Connection Established\r\n\r\n/.test(got) && !sk.sent) { sk.sent = true; sk.write(`GET /tunnelled HTTP/1.1\r\nHost: pinned.example\r\nConnection: close\r\n\r\n`); } });
+    sk.on('close', () => resolve(got));
+    sk.write(text);
+  });
+  const tunnel = await raw(`CONNECT pinned.example:${T} HTTP/1.1\r\nHost: pinned.example:${T}\r\n\r\n`);
+  assert.match(tunnel, /200 Connection Established/);
+  assert.match(tunnel, /target$/);
+  assert.deepEqual(dialed.map((o) => [o.host, o.port]), [['127.0.0.1', T]], 'connected to the address the check gave, by number');
+  assert.match(await raw(`CONNECT evil.example:${T} HTTP/1.1\r\nHost: evil.example\r\n\r\n`), /^HTTP\/1\.1 403/);
+  assert.match(await raw('CONNECT nonsense HTTP/1.1\r\n\r\n'), /^HTTP\/1\.1 400/);
+  const plain = await raw(`GET http://pinned.example:${T}/plain?q=1 HTTP/1.1\r\nHost: pinned.example:${T}\r\nProxy-Connection: keep-alive\r\nConnection: close\r\n\r\n`);
+  assert.match(plain, /^HTTP\/1\.1 200/);
+  assert.deepEqual(heard.at(-1), { url: '/plain?q=1', host: `pinned.example:${T}`, via: null }, 'sent on with its own Host, nothing of the proxy\'s');
+  const no = await raw(`GET http://evil.example:${T}/ HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n`);
+  assert.match(no, /^HTTP\/1\.1 403/);
+  assert.match(no, /Not opened: only public pages are looked at/);
+  assert.equal(heard.filter((h) => h.url === '/').length, 0, 'nothing refused reached anything');
+  assert.deepEqual(checks.map((c) => c[0]), ['pinned.example', 'evil.example', 'pinned.example', 'evil.example']);
+  px.close();
+  target.closeAllConnections?.(); target.close();
+});
+
 await ok('a picture\'s size, as its own header says it', () => {
   const sof = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x03, 0x20, 0x05, 0x00, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(jpegSize(sof), { height: 800, width: 1280 });
@@ -211,7 +256,7 @@ const PUBLIC = async () => [{ address: '93.184.216.34', family: 4 }];
 await ok('nothing is started for an address it will not open, a name that leads home, or without a browser', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'y3k-look-'));
   const s = standIn();
-  const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find: () => ({ path: '/fake/chrome', kind: 'Google Chrome' }), lookup: async (h) => (h === 'home.example.com' ? [{ address: '192.168.1.20', family: 4 }] : h === 'gone.example.com' ? Promise.reject(new Error('ENOTFOUND')) : PUBLIC()) });
+  const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find: () => ({ path: '/fake/chrome', kind: 'Google Chrome' }), platform: 'linux', lookup: async (h) => (h === 'home.example.com' ? [{ address: '192.168.1.20', family: 4 }] : h === 'gone.example.com' ? Promise.reject(new Error('ENOTFOUND')) : PUBLIC()) });
   assert.match((await look.shoot({ url: 'http://127.0.0.1:5173/' })).error, /Only public pages/);
   assert.match((await look.shoot({ url: 'https://example.com:47822/' })).error, /y3kode's own/);
   assert.match((await look.shoot({ url: 'https://home.example.com/' })).error, /leads to this computer or its own network/, 'a public-looking name with a private answer');
@@ -230,7 +275,7 @@ await ok('one look at a time, two may wait; the cap stops one, kills its browser
   const tmp = mkdtempSync(join(tmpdir(), 'y3k-look-'));
   const s = standIn();
   const audits = [];
-  const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find: () => ({ path: '/fake/chrome', kind: 'Google Chrome' }), lookup: PUBLIC, limitMs: 150,
+  const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find: () => ({ path: '/fake/chrome', kind: 'Google Chrome' }), platform: 'linux', lookup: PUBLIC, limitMs: 150,
     env: { PATH: '/usr/bin', HOME: '/Users/c', ANTHROPIC_API_KEY: 'sk-ant-x', GITHUB_TOKEN: 'ghp_x', DISPLAY: ':0' }, audit: { write: (k, d) => audits.push({ k, ...d }) } });
   const runs = [1, 2, 3].map((i) => look.shoot({ sid: 's', url: `https://example.com/${i}` }));
   await new Promise((r) => setTimeout(r, 20));
@@ -257,16 +302,63 @@ await ok('one look at a time, two may wait; the cap stops one, kills its browser
 await ok('y3kode stopping stops a look under way, and takes no more', async () => {
   const tmp = mkdtempSync(join(tmpdir(), 'y3k-look-'));
   const s = standIn();
-  const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find: () => ({ path: '/fake/chrome', kind: 'Google Chrome' }), lookup: PUBLIC });
+  const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find: () => ({ path: '/fake/chrome', kind: 'Google Chrome' }), platform: 'linux', lookup: PUBLIC });
   const p = look.shoot({ url: 'https://example.com/' });
   await new Promise((r) => setTimeout(r, 20));
+  const profile = s.kids[0].args.find((a) => a.startsWith('--user-data-dir=')).slice('--user-data-dir='.length);
+  assert.ok(existsSync(profile));
   look.dispose();
+  assert.equal(s.kids[0].signalCode, 'SIGKILL', 'killed at once, before the engine goes');
+  assert.ok(!existsSync(profile), 'and its profile removed at once, not after');
   assert.equal((await p).code, 'stopped');
   assert.equal(s.kids[0].signalCode, 'SIGKILL');
   assert.equal((await look.shoot({ url: 'https://example.com/' })).code, 'stopped');
   assert.deepEqual(readdirSync(tmp), []);
   rmSync(tmp, { recursive: true, force: true });
   assert.equal(LOOK_MS, 25000);
+});
+
+await ok('a maker\'s browser runs only when its signature is that maker\'s (macOS); one that is not is passed over', async () => {
+  assert.deepEqual(MAKERS, { 'Google Chrome': 'EQHXZ8M8AV', 'Microsoft Edge': 'UBF8T346G9', Brave: 'KL8N8XSYF4' });
+  assert.equal(appOf('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'), '/Applications/Google Chrome.app');
+  assert.equal(appOf('/opt/chrome'), null);
+  const said = (code, stderr) => async () => ({ code, stdout: '', stderr });
+  const calls = [];
+  const exec = (a, b) => async (cmd, args) => { calls.push([cmd, ...args]); return args[0] === '--verify' ? a : b; };
+  assert.equal(await signedTeam('/A.app', { exec: exec({ code: 0, stderr: '' }, { code: 0, stderr: 'Identifier=com.google.Chrome\nTeamIdentifier=EQHXZ8M8AV\n' }) }), 'EQHXZ8M8AV');
+  assert.deepEqual(calls[0], ['/usr/bin/codesign', '--verify', '--strict', '/A.app'], 'codesign by its full path, the bundle verified');
+  assert.equal(await signedTeam('/A.app', { exec: exec({ code: 1, stderr: 'invalid signature' }, { code: 0, stderr: 'TeamIdentifier=EQHXZ8M8AV' }) }), null, 'a signature that does not check');
+  assert.equal(await signedTeam('/A.app', { exec: exec({ code: 0, stderr: '' }, { code: 0, stderr: 'Signature=adhoc\nTeamIdentifier=not set' }) }), null, 'signed by nobody');
+  void said;
+  const tmp = mkdtempSync(join(tmpdir(), 'y3k-look-'));
+  const CHROME = '/Users/c/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', SHELL = '/Users/c/Library/Caches/ms-playwright/chromium_headless_shell-1/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+  const find = (skip) => (skip.has(CHROME) ? { path: SHELL, kind: 'chrome-headless-shell' } : { path: CHROME, kind: 'Google Chrome' });
+  for (const [team, runs] of [['EQHXZ8M8AV', CHROME], ['ABCDE12345', SHELL], [null, SHELL]]) {
+    const s = standIn();
+    const asked = [];
+    const look = createLook({ tmpDir: tmp, spawn: s.spawn, kill: s.kill, find, lookup: PUBLIC, limitMs: 60, platform: 'darwin', verify: async (app) => { asked.push(app); return team; } });
+    assert.equal((await look.shoot({ url: 'https://example.com/' })).code, 'timeout');
+    assert.equal(s.kids[0].exe, runs, String(team));
+    assert.deepEqual(asked, ['/Users/c/Applications/Google Chrome.app']);
+    await look.shoot({ url: 'https://example.com/' });
+    assert.equal(asked.length, 1, 'checked once');
+  }
+  const linux = standIn();
+  const plain = createLook({ tmpDir: tmp, spawn: linux.spawn, kill: linux.kill, find, lookup: PUBLIC, limitMs: 60, platform: 'linux', verify: async () => { throw new Error('not asked'); } });
+  await plain.shoot({ url: 'https://example.com/' });
+  assert.equal(linux.kids[0].exe, CHROME, 'nothing to check elsewhere');
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+await ok('what an engine that stopped mid-look left behind is removed when the next one starts; nothing else is', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'y3k-look-'));
+  mkdirSync(join(tmp, 'look-a1b2c3', 'Default'), { recursive: true });
+  writeFileSync(join(tmp, 'look-a1b2c3', 'Default', 'Cookies'), 'a site\'s cookies');
+  mkdirSync(join(tmp, 'kept'));
+  createLook({ tmpDir: tmp, find: () => null });
+  assert.deepEqual(readdirSync(tmp), ['kept']);
+  createLook({ tmpDir: join(tmp, 'not-there-yet'), find: () => null });
+  rmSync(tmp, { recursive: true, force: true });
 });
 
 console.log('\nthe look tool, for the presence\'s hands:');
@@ -362,6 +454,24 @@ new Worker(URL.createObjectURL(new Blob(["fetch('http://127.0.0.1:${P}/worker').
       assert.equal(r.code, 'refused');
       assert.match(r.error, /only public pages may go/);
       assert.deepEqual(heard, []);
+    });
+    await ok('a name whose answer changes (DNS rebinding) never takes a look to this computer: the address checked is the one connected to', async () => {
+      // the engine's lookup says public; the browser's own resolver would say 127.0.0.1 (--host-resolver-rules). Before
+      // the way out, the browser looked the name up itself and the picture was of the local server.
+      let secretHeard = [];
+      const secret = createServer((req, res) => { secretHeard.push(req.url); res.setHeader('content-type', 'text/html'); res.end('<title>SECRET</title><h1>the router</h1>'); });
+      await new Promise((r) => secret.listen(0, '127.0.0.1', r));
+      const S = secret.address().port;
+      const spawnRebind = (exe, args, opts) => spawnChild(exe, [...args.slice(0, -1), '--host-resolver-rules=MAP rebind.test 127.0.0.1', args[args.length - 1]], opts);
+      const rebind = createLook({ tmpDir: tmp, spawn: spawnRebind, lookup: async (h) => (h === 'rebind.test' ? [{ address: '203.0.113.7', family: 4 }] : []), connectMs: 1200, limitMs: 12000 });
+      try {
+        const r = await rebind.shoot({ url: `http://rebind.test:${S}/secret` });
+        assert.deepEqual(secretHeard, [], 'the local server was reached through the name');
+        assert.notEqual(r.title, 'SECRET');
+      } finally {
+        rebind.dispose();
+        secret.closeAllConnections?.(); secret.close();
+      }
     });
     await ok('a page that never finishes is stopped at the cap, its browser killed and nothing left behind', async () => {
       const quick = createLook({ tmpDir: tmp, testAllow: (u) => u.startsWith(origin + '/'), limitMs: 3000 });
