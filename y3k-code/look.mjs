@@ -18,8 +18,9 @@
 // own tmp folder and nobody's sign-in, driven over its debugging pipe (--remote-debugging-pipe: no port is opened).
 //  - Every request the page makes, its own and its frames' and workers', is paused and checked first: the same
 //    public-only rules, and the name looked up so that every address it has is public; anything else is refused
-//    before a connection is made. (A name whose answer changes between that lookup and the browser's own is the
-//    residual risk fetchproxy.mjs names too.) No popups, no downloads, no dialogs, no permissions.
+//    before a connection is made. What the browser does not pause, a WebSocket, meets Chrome's own Local Network
+//    Access checks, with every permission denied. (A name whose answer changes between that lookup and the
+//    browser's own is the residual risk fetchproxy.mjs names too.) No popups, no downloads, no dialogs.
 //  - One look at a time (two may wait), 25 seconds at most, then the whole process tree is killed and the profile
 //    removed, whatever happened. The picture stays in memory: it goes to the coder, and a small copy to the room.
 //  - WebGL draws on SwiftShader, so a page like y3k's own room renders without a graphics card.
@@ -156,12 +157,16 @@ export function findBrowser({ platform = process.platform, home = homedir(), env
 
 // How it is started: headless, its own throwaway profile, the debugging pipe and never a port, nothing of its own
 // running in the background (sync, updates, reporting), no popups, every permission prompt denied, frames kept in the
-// page's own process (so the page's request checks cover them), and WebGL on SwiftShader.
+// page's own process (so the page's request checks cover them), and WebGL on SwiftShader. And Chrome's own Local
+// Network Access checks, on: a public page reaching into this computer or its network needs a permission, and every
+// permission is denied here. That covers what the request checks cannot pause, a WebSocket among them (a name it
+// does not know is passed over by an older Chrome).
 export function chromeArgs(profile) {
   return ['--headless', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update', '--disable-default-apps',
     '--disable-domain-reliability', '--disable-client-side-phishing-detection', '--disable-breakpad', '--no-pings',
     '--disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication,IsolateOrigins,site-per-process',
+    '--enable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets,LocalNetworkAccessChecksWebRTC,LocalNetworkAccessChecksWebTransport,LocalNetworkAccessForWorkers,LocalNetworkAccessForSubframeNavigations',
     '--disable-site-isolation-trials', '--block-new-web-contents', '--deny-permission-prompts', '--mute-audio', '--hide-scrollbars',
     '--use-mock-keychain', '--password-store=basic', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'];
 }

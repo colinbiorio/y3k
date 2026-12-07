@@ -181,6 +181,7 @@ await ok('started headless, with its own throwaway profile, over the pipe and ne
   for (const f of ['--headless', '--remote-debugging-pipe', '--user-data-dir=/tmp/y3k/look/look-abc', '--block-new-web-contents', '--deny-permission-prompts', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-extensions', '--disable-sync']) assert.ok(a.includes(f), f);
   assert.ok(!a.some((x) => /remote-debugging-port|no-sandbox|disable-web-security|load-extension/.test(x)), 'no port, and the browser\'s own sandbox kept');
   assert.ok(a.some((x) => x.startsWith('--disable-features=') && x.includes('site-per-process')), 'frames stay in the page\'s process, where its request checks reach them');
+  assert.ok(a.some((x) => x.startsWith('--enable-features=') && x.includes('LocalNetworkAccessChecksWebSockets')), 'Chrome\'s own local-network checks on, for what cannot be paused (a WebSocket)');
 });
 
 await ok('a picture\'s size, as its own header says it', () => {
