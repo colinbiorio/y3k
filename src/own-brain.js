@@ -158,7 +158,9 @@ const ROOM_KEY = 'y3k.roomModel';
 // a model's name as Claude Code takes it (y3k-code/adapters/claude.mjs MODEL): never anything like a flag
 export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
 export const MODEL_KEYS = [ROOM_KEY, LIVE_KEY, MODEL_KEY];   // what another tab may change (main.js listens)
-export function roomPick(provider = 'claude') { return readModel(ROOM_KEY, provider) || liveModel(provider) || ownModel(provider); }
+export function roomPick(provider = 'claude') { return roomChosen(provider) || liveModel(provider) || ownModel(provider); }
+// …the first of them alone: a model chosen for the room, or null (brain.js roomFields: what a page that shows no name says)
+export function roomChosen(provider = 'claude') { return readModel(ROOM_KEY, provider); }
 // …as Claude Code is asked for it: an id, or null for its own default
 export function roomModel(provider = 'claude') { const m = roomPick(provider); return m && m !== 'default' ? m : null; }
 export function setRoomModel(provider, model) {

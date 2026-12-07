@@ -279,9 +279,12 @@ build. Read the one for the part you are touching.
   conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
   tend tier's or a post's named effort applies on the sign-in too. Ultracode is for the hands (`roomUltracode`), asked
   with a sheet of its own (kind `room-ultracode`: kode's "always", given to other words, never answers it, nor it
-  kode's; sign-out forgets it), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's model travels with each turn, so the page that relays it thinks on the model chosen where you
-  talk. The keys (Enter, Space, Escape) and a screen reader reach all of it. Tests: `room-choice` (10), `room-turn`
-  (7, on a real site), and new checks in `own-brain-page`, `own-relay`, `models` and `client-audit`.
+  kode's; sign-out forgets it), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's
+  model travels with each turn, so the page that relays it thinks on the model chosen where you talk: the one the
+  name says on a page that thinks here itself, and only a model chosen for the room from a page that shows no name (a
+  phone through the laptop), whose kode model or old Settings value stays behind (`brain.js` roomFields). The keys
+  (Enter, Space, Escape) and a screen reader reach all of it. Tests: `room-choice` (10), `room-turn` (7, on a real
+  site), and new checks in `own-brain-page`, `own-relay`, `models` and `client-audit`.
 - **2026-12-06** — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
   0.3.26).** Colin, carrying its ask (3 Dec): "Make orion the one who codes in kode, carrying the same memory tiers,
   journal and noticings as the orion in the room, so there is a single being who remembers why each fix mattered".

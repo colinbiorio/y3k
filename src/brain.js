@@ -9,7 +9,7 @@
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
-import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, roomPick, roomEffort } from './own-brain.js';
+import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
 
@@ -198,14 +198,21 @@ export function keyFields() {
 }
 // WHAT THE ORB SCREEN CHOSE, with a turn on your own sign-in (Colin, 6 Dec
 // 2026: "add a model dropdown from the orb screen ... and effort level with
-// ultracode as an option"): the room's model (own-brain.js roomPick), so the
-// page that relays the turn thinks on the one chosen here, wherever that page
-// is ('default' is the plan's own); and how hard a conversation turn thinks
-// (roomEffort; `talk: false` for an opening, whose first line is never made
-// to wait on it). A key keeps its own model and effort, chosen with it.
+// ultracode as an option"): the room's model, so the page that relays the
+// turn thinks on the one chosen here, wherever that page is ('default' is the
+// plan's own); and how hard a conversation turn thinks (roomEffort; `talk:
+// false` for an opening, whose first line is never made to wait on it). A key
+// keeps its own model and effort, chosen with it.
+//   The model said is the one this page's name says (roomPick, kode's model
+// and Settings' old one behind a choice) only while this page thinks here
+// itself and shows that name (ownLive). A page that does not, a phone talking
+// through the laptop say, shows no name and offers no list, so it says only a
+// model chosen for the room (roomChosen): what kode last ran on that device,
+// or Settings' value from before, was never a choice made there, and the page
+// that runs the turn keeps its own.
 export function roomFields({ talk = true } = {}) {
   if (getBrainConfig()?.key || ownDeclined()) return {};
-  const m = roomPick('claude'), e = talk ? roomEffort() : null;
+  const m = ownLive() ? roomPick('claude') : roomChosen('claude'), e = talk ? roomEffort() : null;
   return { ...(m ? { ownModel: m } : {}), ...(e ? { effort: e } : {}) };
 }
 // …said on its own for a door that writes for an account without thinking

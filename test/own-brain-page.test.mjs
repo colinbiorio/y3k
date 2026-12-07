@@ -552,6 +552,34 @@ await ok('a turn on your own sign-in carries the room\'s model and effort; an op
   } finally { delete globalThis.window; store.clear(); }
 });
 
+// A page that does not think here itself (a phone talking through the laptop's relay) shows no name and offers no list,
+// and its turns came to decide the laptop's model: what kode last ran on that phone, or Settings' value from before,
+// was never chosen there for the room. The page that runs the turn keeps its own then.
+await ok('a page that shows no name says only a model chosen for the room; a page that thinks here says the one its name says', async () => {
+  store.clear();
+  const { ES, made } = fakeES();
+  let stop = null;
+  try {
+    assert.equal(ownLive(), false);
+    store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // kode, last opened on this phone
+    assert.deepEqual(roomFields(), {}, 'kode\'s model on a page that runs no turns decided the turn');
+    store.delete('y3k.liveModel');
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-1' }));    // Settings' value from before
+    assert.deepEqual(roomFields(), {}, 'Settings\' old value on a page that runs no turns decided the turn');
+    setRoomModel('claude', 'claude-opus-5-5');   // chosen for the room on this page (Settings → Brain's Model row)
+    assert.deepEqual(roomFields(), { ownModel: 'claude-opus-5-5' }, 'a model chosen for the room was not said');
+    // thinking here itself, the page's name says roomPick, kode's model included, and the turn says the same
+    store.clear();
+    store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));
+    stop = startOwnBrain({ ES, timer: clock(), cmd: async (c) => (c.cmd === 'engine.hello' ? { ok: true, thinkers: ['claude'] } : { ok: false }), fetchFn: async () => ({}) });
+    await settle();
+    made[0].emit('ready', {});
+    assert.equal(ownLive(), true);
+    assert.deepEqual(roomFields(), { ownModel: 'claude-fable-5-2' }, 'the page whose name says kode\'s model asked for another');
+  } finally { stop?.(); store.clear(); }
+  assert.equal(ownLive(), false);
+});
+
 await ok('the page that relays a turn thinks on the model the turn names (the page the person talks on), else on its own', async () => {
   const run = async (job) => {
     const { ES, made } = fakeES();
