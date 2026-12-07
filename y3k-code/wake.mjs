@@ -1,0 +1,234 @@
+// AFTER A LIMIT, GO ON BY ITSELF (0.3.27). Colin, 7 Dec 2026: "we need a way to automatically keep u going when the
+// rate resets lmao, keep going and add that when you can".
+//
+// Keep going (keep.mjs) waits out the plan's limit, but only while its switch is on, and it does much more besides (it
+// chooses work when nothing is asked). This is the narrow part alone, and only when the person has said so: when the
+// plan's limit refuses a conversation they are working in, and keep going is not on for it, y3kode says one line to
+// it when the limit resets (keep going's own "go on", GO_ON, drawn as an automatic line and never the person's) and,
+// if the conversation has ended by then, picks it up first. One line for each refusal.
+//
+// A REFUSAL is a turn that ends in an error naming the limit (LIMIT_TEXT), or the plan saying it refused (usage.limits
+// 'rejected') while a turn or a background task is running, or its windows full while a background task runs (a full
+// window while a turn runs is decided by how that turn ends). The line goes at the reset plus a little grace
+// (limitUntil + KEEP_GRACE_MS), or, with no reset known, a quarter of an hour on (KEEP_RETRY_MS).
+//
+// WHETHER IT DOES IS THE PERSON'S CHOICE, asked in the house's way (always · just this time · no). The page offers it
+// where the refusal is shown ('wake.changed', state 'offered'); "just this time" arms that refusal (wake.arm);
+// "always" is kept here, in the engine's settings, for the account the conversation belongs to (its owner hash), so
+// it acts with no page open, and it arms each refusal of that account's conversations by itself (wake.set). An offer
+// nobody took is gone at the reset.
+// CALLED OFF by a line of the person's before the reset (they are back), by stopping the conversation, by keep going
+// taken on for it, or by "no" / "cancel" (wake.cancel).
+// NEVER: the presence's hands or a second opinion; anything that spends (its line is automatic, so rapid is switched
+// off and ultracode held first, engine.mjs holdForKeep); more than three of its own lines refused in a row (then it
+// offers again instead of going on).
+
+import { LIMIT_TEXT, limitUntil, GO_ON, KEEP_GRACE_MS, KEEP_RETRY_MS, KEEP_BUSY_MS, KEEP_RESTART_MS } from './keep.mjs';
+
+export const WAKE_FAILS = 3;              // its own lines refused in a row: it stops arming by itself
+export const WAKE_RECENT_MS = 120_000;    // the plan refused this recently: a turn ending in an error was that refusal
+
+// createWaker → { onEvent, arm, cancel, setAlways, status, stopped, follow, init, dispose }
+// keeping(sid): keep going is on for that conversation. revive(sid): pick an ended conversation up → { ok, sid }.
+// send(s, text, attachments, handoff, auto): engine.mjs send. setTimer/clearTimer: for tests, a clock of their own.
+export function createWaker({ config = () => ({}), setConfig = () => {}, now = () => Date.now(), emit = () => {}, notice = () => {}, sessions = new Map(),
+  ownerOf = () => null, keeping = () => false, revive = async () => ({ ok: false }), send = async () => ({ ok: true }), audit = null,
+  graceMs = KEEP_GRACE_MS, retryMs = KEEP_RETRY_MS, busyMs = KEEP_BUSY_MS, restartMs = KEEP_RESTART_MS, fails = WAKE_FAILS,
+  setTimer = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimer = (t) => clearTimeout(t) } = {}) {
+  const limits = new Map();      // sid → { resetsAt, at, rejected }: what the plan last said for it
+  const tasks = new Map();       // sid → the background tasks running in it
+  const suspect = new Map();     // sid → resetsAt: the windows were full while a turn ran; how the turn ends decides
+  const pending = new Map();     // sid → { resetsAt, until, by: null | 'once' | 'always', cwd, provider }
+  const timers = new Map();      // sid → its timer
+  const ours = new Set();        // sids whose running turn is one of its own lines
+  const shots = new Map();       // sid → its own lines refused in a row
+  let disposed = false;
+
+  const cfg = () => config()?.wake || {};
+  const keyOf = (ownerH) => ownerH || '';   // a conversation begun before accounts: the key of no account
+  const alwaysFor = (ownerH) => cfg().always?.[keyOf(ownerH)] === true;
+  const visible = (sid, ownerH) => { const h = ownerOf(sid); return !h || h === (ownerH || null); };
+  function persist() {
+    const armed = {};
+    for (const [sid, p] of pending) if (p.by) armed[sid] = { until: p.until, resetsAt: p.resetsAt, by: p.by, cwd: p.cwd, provider: p.provider };
+    try { setConfig({ ...cfg(), armed }); } catch { /* it still goes on for this run */ }
+  }
+  const view = (sid) => {
+    const p = pending.get(sid);
+    return p ? { state: p.by ? 'armed' : 'offered', resetsAt: p.resetsAt, until: p.until, by: p.by } : { state: 'none', resetsAt: null, until: null, by: null };
+  };
+  const say = (sid, why = null) => emit({ type: 'wake.changed', sid, ...view(sid), ...(why ? { why } : {}) });
+  const untilFor = (resetsAt) => (resetsAt && resetsAt > now() ? resetsAt + graceMs : now() + retryMs);
+  function unschedule(sid) { const t = timers.get(sid); if (t) { clearTimer(t); timers.delete(sid); } }
+  function schedule(sid) {
+    unschedule(sid);
+    const p = pending.get(sid);
+    if (disposed || !p) return;
+    timers.set(sid, setTimer(() => {
+      timers.delete(sid);
+      // (an error in here is said, not swallowed: a line that silently never goes is worse than none)
+      fire(sid).catch((e) => notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake'));
+    }, Math.max(0, p.until - now())));
+  }
+
+  // A REFUSAL by the plan's limit, in a conversation of the person's: offered, or armed where they said "always"
+  function refused(s, resetsAt) {
+    if (disposed || !s || s.hands || s.aside || keeping(s.sid)) return;
+    const known = resetsAt && resetsAt > now() ? resetsAt : null;
+    const cur = pending.get(s.sid);
+    if (cur) {
+      // the same refusal, said twice (the plan's word, then the turn's end): its reset, if newly known, and no more
+      if (known && known !== cur.resetsAt) { cur.resetsAt = known; cur.until = untilFor(known); schedule(s.sid); if (cur.by) persist(); say(s.sid); }
+      return;
+    }
+    pending.set(s.sid, { resetsAt: known, until: untilFor(known), by: null, cwd: s.cwd, provider: s.provider });
+    audit?.write('wake.offer', { sid: s.sid, resetsAt: known });
+    if (alwaysFor(ownerOf(s.sid)) && (shots.get(s.sid) | 0) < fails) { arm(s.sid, 'always'); return; }
+    schedule(s.sid);   // an offer nobody takes is gone at the reset
+    say(s.sid);
+  }
+
+  function arm(sid, by = 'once') {
+    const p = pending.get(sid);
+    if (!p) return { ok: false, code: 'nothing', error: 'Nothing to go on from: the plan\'s limit has not stopped this conversation, or it has reset.' };
+    if (keeping(sid)) return { ok: false, code: 'keep', error: 'Keep going is on for this conversation: it goes on when the limit lifts.' };
+    p.by = by;
+    schedule(sid);
+    persist();
+    audit?.write('wake.arm', { sid, until: p.until, by });
+    say(sid);
+    return { ok: true, sid, ...view(sid) };
+  }
+
+  function cancel(sid, why = 'cancel') {
+    if (!pending.has(sid)) return false;
+    const was = pending.get(sid);
+    pending.delete(sid);
+    unschedule(sid);
+    if (was.by) persist();
+    audit?.write('wake.cancel', { sid, why });
+    say(sid, why);
+    return true;
+  }
+
+  async function fire(sid) {
+    const p = pending.get(sid);
+    if (disposed || !p) return;
+    if (!p.by) { pending.delete(sid); say(sid, 'reset'); return; }   // an offer nobody took
+    if (keeping(sid)) { cancel(sid, 'keep'); return; }
+    let s = sessions.get(sid);
+    const live = !!s && s.adapter?.state !== 'ended';
+    // a turn is on, or it waits on the person (a permission, a question): look again in a minute
+    if (live && ['running', 'waiting'].includes(s.adapter?.state)) { p.until = now() + busyMs; schedule(sid); persist(); say(sid); return; }
+    pending.delete(sid);   // one line for the refusal: taken now, whatever follows
+    persist();
+    if (!live) {
+      let r = null;
+      try { r = await revive(sid); } catch (e) { r = { ok: false, error: String(e?.message || e) }; }
+      s = r?.ok ? sessions.get(r.sid) : null;
+      if (!s) {
+        audit?.write('wake.cancel', { sid, why: 'gone' });
+        say(sid, 'gone');
+        notice(`It did not go on by itself: the conversation could not be picked up (${String(r?.error || 'it is gone').slice(0, 160)}).`, 'error', 'wake');
+        return;
+      }
+    }
+    ours.add(s.sid);
+    audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });
+    say(sid, 'sent');
+    try { await send(s, GO_ON, [], null, 'wake'); }
+    catch (e) { ours.delete(s.sid); notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake'); }
+  }
+
+  // The conversation went on under a new id (picked up, revived): what was armed for it goes with it
+  function follow(oldSid, newSid) {
+    if (!newSid || oldSid === newSid || !pending.has(oldSid) || pending.has(newSid)) return;
+    if (sessions.get(newSid)?.hands) return;
+    pending.set(newSid, pending.get(oldSid));
+    pending.delete(oldSid);
+    unschedule(oldSid);
+    if (shots.has(oldSid)) { shots.set(newSid, shots.get(oldSid)); shots.delete(oldSid); }
+    schedule(newSid);
+    persist();
+    say(oldSid, 'moved');
+    say(newSid);
+  }
+
+  function onEvent(s, ev) {
+    if (disposed || !s) return;
+    const sid = s.sid;
+    switch (ev.type) {
+      case 'usage.limits': {
+        const resetsAt = limitUntil(ev);
+        const rejected = ev.status === 'rejected';
+        if (resetsAt) limits.set(sid, { resetsAt, at: now(), rejected });
+        else if (!rejected) limits.delete(sid);
+        else limits.set(sid, { resetsAt: null, at: now(), rejected });
+        const running = ['running', 'waiting'].includes(s.adapter?.state);
+        const background = (tasks.get(sid)?.size || 0) > 0;
+        // (usage credits on carry a full window: nothing is refused)
+        const full = !!resetsAt && ev.credits?.on !== true;
+        if (rejected && (running || background)) refused(s, resetsAt);
+        else if (full && background && !running) refused(s, resetsAt);
+        else if (full && running) suspect.set(sid, resetsAt);
+        break;
+      }
+      case 'subagent.started':
+        if (ev.background && ev.taskId) { if (!tasks.has(sid)) tasks.set(sid, new Set()); tasks.get(sid).add(ev.taskId); }
+        break;
+      case 'subagent.ended':
+        tasks.get(sid)?.delete(ev.taskId);
+        break;
+      case 'turn.ended': {
+        const l = limits.get(sid);
+        const byLimit = ev.status === 'error' && (LIMIT_TEXT.test(String(ev.error || '')) || (!!l?.rejected && now() - l.at < WAKE_RECENT_MS));
+        const sus = suspect.get(sid);
+        suspect.delete(sid);
+        if (ours.delete(sid)) shots.set(sid, byLimit ? (shots.get(sid) | 0) + 1 : 0);
+        if (byLimit || (sus && ev.status === 'error')) refused(s, (l?.resetsAt && l.resetsAt > now() ? l.resetsAt : null) || sus || null);
+        break;
+      }
+      case 'message.user':
+        // the person is back: whatever was waiting for the reset is theirs again
+        if (!ev.auto) { shots.delete(sid); cancel(sid, 'back'); }
+        break;
+      case 'session.ended':
+        tasks.delete(sid); suspect.delete(sid); ours.delete(sid);
+        break;
+      default: break;
+    }
+  }
+
+  return {
+    onEvent, arm, cancel, follow,
+    // the person stopped the conversation
+    stopped: (sid) => cancel(sid, 'stopped'),
+    // ACCOUNT BY ACCOUNT. "Always" for the account asking (its owner hash), and the offers and armed lines of its own
+    // conversations (and of those begun before accounts, as session.list shows them); never another account's.
+    status(ownerH = null) {
+      const entries = [...pending.keys()].filter((sid) => visible(sid, ownerH)).map((sid) => ({ sid, ...view(sid) }));
+      return { always: alwaysFor(ownerH), entries };
+    },
+    setAlways(ownerH, on) {
+      const all = { ...(cfg().always || {}) };
+      if (on) all[keyOf(ownerH)] = true; else delete all[keyOf(ownerH)];
+      try { setConfig({ ...cfg(), always: all }); } catch { /* it still holds for this run */ }
+      audit?.write('wake.set', { always: !!on, account: !!ownerH });
+      // "always" said where a refusal is offered arms it too, and every other one of this account's
+      if (on) for (const [sid, p] of [...pending]) if (!p.by && visible(sid, ownerH)) arm(sid, 'always');
+      return { ok: true, always: alwaysFor(ownerH) };
+    },
+    // the engine came up: what was armed before it went down goes on (an engine that was down at the reset goes on
+    // soon after it is back)
+    init() {
+      const armed = cfg().armed || {};
+      for (const [sid, a] of Object.entries(armed)) {
+        if (!a || !['once', 'always'].includes(a.by) || typeof a.until !== 'number') continue;
+        pending.set(sid, { resetsAt: typeof a.resetsAt === 'number' ? a.resetsAt : null, until: Math.max(a.until, now() + restartMs), by: a.by, cwd: a.cwd || null, provider: a.provider || null });
+        schedule(sid);
+      }
+    },
+    // the engine is going down: nothing more is sent, and what is armed stays on disk for the next one (init)
+    dispose() { disposed = true; for (const t of timers.values()) clearTimer(t); timers.clear(); },
+  };
+}

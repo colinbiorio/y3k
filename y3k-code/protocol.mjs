@@ -52,6 +52,9 @@ export const EVENTS = [
   'browser.opened', 'look.shot',
   // the switch (keep.mjs, 0.3.11): on or off, and what it waits for
   'keep.changed',
+  // after a limit, go on by itself (wake.mjs, 0.3.27): a refusal offered, armed for its reset, or called off (each
+  // conversation's own: sent only to its account's pages)
+  'wake.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -94,6 +97,11 @@ export const COMMANDS = {
   'session.setMode': { sid: S(64), mode: S(20) },
   // keep going (0.3.11): the switch; on keeps the conversation on the screen
   'keep.set': { on: B(true), sid: S(64, false) },
+  // after a limit, go on by itself (wake.mjs, 0.3.27): the account's own "always", and one refusal armed or called off
+  'wake.status': {},
+  'wake.set': { always: B(true) },
+  'wake.arm': { sid: S(64) },
+  'wake.cancel': { sid: S(64) },
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},

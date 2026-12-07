@@ -30,6 +30,7 @@ import { createLook } from './look.mjs';
 import { createLife } from './life.mjs';
 import { createUpdater } from './update.mjs';
 import { createKeeper } from './keep.mjs';
+import { createWaker } from './wake.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
@@ -197,7 +198,7 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, totalMem = totalmem(), openUrl = null } = {}) {
+export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -352,6 +353,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       // a session told that nobody is signed in: the catalog learns it too
       if (ev.type === 'notice' && ev.code === 'signed-out' && s.auth === 'subscription') sawSignedOut(s.provider);
       keeper.onEvent(s, ev);
+      waker.onEvent(s, ev);   // after a limit, go on by itself (wake.mjs)
       // the models the client offered this plan: kept, so a screen with no
       // session open (Settings → Brain) can list them too (models.list)
       // (0.3.27: with each one's efforts and whether it has rapid, so the orb screen's effort list follows the model
@@ -446,6 +448,17 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit,
     row: (sid) => { const r = isSid(sid) ? indexRead().find((x) => x.sid === sid && !x.lost && !isHands(x)) : null; return r ? { cwd: r.cwd, provider: r.provider } : null; },
     revive: reviveFor, send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), ...keep });
+  // AFTER A LIMIT, GO ON BY ITSELF (wake.mjs, 0.3.27): narrower than keep going, and only where the person said so —
+  // one line at the reset, for each refusal of a conversation keep going is not on for. Its "always" is kept here,
+  // for each account; it picks up exactly the conversation that was refused, never another in its folder.
+  const waker = createWaker({ config: () => store.config(), setConfig: (w) => store.setConfig({ wake: w }), now, emit, notice, sessions, audit,
+    ownerOf: (sid) => ownerOf(sid), keeping: (sid) => !!sid && keeper.sid() === sid,
+    revive: (sid) => {
+      const row = isSid(sid) ? indexRead().find((r) => r.sid === sid && r.providerSessionId && !r.lost && !isHands(r) && !isAside(r)) : null;
+      if (!row) return { ok: false, error: 'no conversation to pick up' };
+      return startSession({ provider: row.provider, cwd: row.cwd, resumeId: row.providerSessionId, resumeOf: row.sid, self: null, ownerH: row.ownerH || null });
+    },
+    send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), ...wake });
   function reviveFor(k) {
     const rows = indexRead();
     const row = rows.find((r) => r.sid === k.sid && r.providerSessionId && !r.lost && !isHands(r))
@@ -519,7 +532,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       // (the presence's hands are never answered with kode's conversation, nor followed into by keep going, 0.3.27)
       if (args.hands === true && had && !had.hands) return NOT_HANDS;
       audit.write('session.already', { sid: r.sid, resumeId: args.resumeId, resumeOf: isSid(args.resumeOf) ? args.resumeOf : null });
-      if (isSid(args.resumeOf) && args.resumeOf !== r.sid && !had?.hands) keeper.follow(args.resumeOf, r.sid);
+      if (isSid(args.resumeOf) && args.resumeOf !== r.sid && !had?.hands) { keeper.follow(args.resumeOf, r.sid); waker.follow(args.resumeOf, r.sid); }
       return { ...r, already: true };
     }
     const run = startSessionNow(args);
@@ -561,7 +574,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (had) {
         if (hands && !had.hands) return NOT_HANDS;
         audit.write('session.already', { sid: had.sid, resumeId, resumeOf: isSid(resumeOf) ? resumeOf : null });
-        if (isSid(resumeOf) && resumeOf !== had.sid && !had.hands) keeper.follow(resumeOf, had.sid);
+        if (isSid(resumeOf) && resumeOf !== had.sid && !had.hands) { keeper.follow(resumeOf, had.sid); waker.follow(resumeOf, had.sid); }
         return { ok: true, sid: had.sid, providerSessionId: had.providerSessionId, mode: had.mode, auth: had.auth || null, already: true };
       }
     }
@@ -607,7 +620,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     named = !!named && !!title;
     const sid = newSid();
     const s = { sid, provider, cwd: t.real, handoff: handoffBlock(handoff), title: title || null, named, started: now(), mode: chosen, sentFirst: false, resumeId: resumeId || null, fork: !!fork, auth: auth.method,
-      prior: isSid(resumeOf) ? resumeOf : null, priorCut: Number.isInteger(priorCut) && priorCut >= 0 ? priorCut : null, hands: !!hands };
+      prior: isSid(resumeOf) ? resumeOf : null, priorCut: Number.isInteger(priorCut) && priorCut >= 0 ? priorCut : null, hands: !!hands, aside: !!aside };
     // its memory: what the page brought, else what the conversation it continues held (never a second opinion's)
     s.self = aside ? null : (cleanSelf(self) || (isSid(resumeOf) ? selves.get(resumeOf) || null : null));
     s.ownerH = ownerH || null;
@@ -665,7 +678,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // them. It never did, so the page's "never a second opinion" had nothing to read.)
     // (and the presence's hands say so too, 0.3.27: keep going and kode's "the conversation" pass them over)
     indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}), ...(s.ownerH ? { ownerH: s.ownerH } : {}), ...(s.hands ? { hands: true } : {}) });
-    if (isSid(resumeOf) && !fork && !s.hands) keeper.follow(resumeOf, sid);   // keep going keeps the conversation, under its new id
+    if (isSid(resumeOf) && !fork && !s.hands) { keeper.follow(resumeOf, sid); waker.follow(resumeOf, sid); }   // keep going keeps the conversation, under its new id (and so does what waits for a reset)
     emit({ type: 'workspace.recent', folders: recent() });
     return { ok: true, sid, providerSessionId: s.providerSessionId, mode: chosen, auth: auth.method };
   }
@@ -984,7 +997,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       return send(s, text, attachments, handoff, null, self, from);
     },
     'session.interrupt': async ({ sid }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.interrupt(); },
-    'session.stop': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; audit.write('session.stop', { sid }); keeper.stopped(sid); return s.adapter.stop(); },
+    'session.stop': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; audit.write('session.stop', { sid }); keeper.stopped(sid); waker.stopped(sid); return s.adapter.stop(); },
     // THE CONVERSATION'S NAME (0.3.13). Renaming starts nothing: the same
     // session, the same conversation, a new name — kept in the index, said to
     // every page, and the coder's own session name from its next start.
@@ -1051,8 +1064,15 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (on && (sessions.get(sid)?.hands || (isSid(sid) && isHands(indexRead().find((r) => r.sid === sid))))) {
         return { ok: false, code: 'hands', error: 'Keep going keeps a conversation in kode. Your presence\'s hands work only while you are in the room, so they are not kept going.' };
       }
-      return keeper.set({ on: !!on, sid });
+      const r = keeper.set({ on: !!on, sid });
+      if (r.ok && on && isSid(sid)) waker.cancel(sid, 'keep');   // keep going has it now: it goes on when the limit lifts
+      return r;
     },
+    // AFTER A LIMIT, GO ON BY ITSELF (wake.mjs): the account's own, as every session command is (handle: owner)
+    'wake.status': async (c, ctx) => ({ ok: true, ...waker.status(ctx.ownerH) }),
+    'wake.set': async ({ always }, ctx) => waker.setAlways(ctx.ownerH, always === true),
+    'wake.arm': async ({ sid }) => (isSid(sid) ? waker.arm(sid, 'once') : { ok: false, error: 'Unknown session.' }),
+    'wake.cancel': async ({ sid }) => ({ ok: true, cancelled: isSid(sid) && waker.cancel(sid, 'no') }),
     'burn.status': async () => burn.status(),
     'agents.list': async () => {
       const kode = new Map([...sessions.values()].filter((s) => s.providerSessionId).map((s) => [s.providerSessionId, s.title || 'kode conversation']));
@@ -1267,6 +1287,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       burn: burn.status(),
       // the presence's hands from its room (0.3.27): a hands conversation, lines from the room, browser.open
       hands: true,
+      // after a limit, it can go on by itself (0.3.27, wake.mjs): the account's own choice is read with wake.status
+      wake: true,
       // whether the hands can look at a page here: a Chrome-family browser was found, and which
       look: looker.status(),
       sessions: [...sessions.values()].map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), ...(s.hands ? { hands: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),
@@ -1287,7 +1309,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (h && h !== ownerH) return { ...(id ? { id } : {}), ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
     }
     ctx = { ...ctx, ownerH };
-    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done)/.test(cmd)) {
+    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|wake\.status)/.test(cmd)) {
       audit.write('cmd', { cmd, via: ctx.via || null, origin: ctx.origin || null, sid: args.sid || null });
     }
     try {
@@ -1301,6 +1323,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
 
   function shutdown() {
     keeper.dispose();
+    waker.dispose();
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed
     for (const s of sessions.values()) { try { s.adapter.stop(); } catch { /* ignore */ } }
     try { life.dispose(); } catch { /* ignore */ }   // the life is asked to rest first, like a coder
@@ -1310,6 +1333,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
 
   emit({ type: 'engine.hello', version: VERSION, protocol: PROTOCOL });
   keeper.init();   // a switch left on goes on soon (its conversation revived if need be)
+  waker.init();    // and what was waiting for a reset when the engine went down
   detectAll().then((providers) => emit({ type: 'provider.status', providers })).catch(() => {});
 
   return {
