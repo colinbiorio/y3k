@@ -14,6 +14,39 @@
 const $ = (id) => document.getElementById(id);
 const MONO_MAX = 40; // the monologue keeps the recent thoughts; older ones age out
 
+// SHOWING A WINDOW UNDOES THE CLOSING OF IT. `shut` is display:none with an
+// !important on it, put there by a window's close light, and only the recall
+// window was ever opened again: so a reading window closed once stayed closed
+// until a reload, and every page the komputer opened after that went to a
+// window nobody could see (Colin, 6 Dec 2026: "it wasn't opening a browsing
+// window anymore"). X means "not this one", never "never again". A minimized
+// window comes back whole too, at the height the minimize put away.
+export function unshut(el) {
+  if (!el) return;
+  el.classList.remove('shut');
+  if (!el.classList.contains('min')) return;
+  el.classList.remove('min');
+  if (el._tall !== undefined) { el.style.height = el._tall; el._tall = undefined; }
+}
+
+// WHICH BODY CLASS SHOWS WHICH WINDOW (styles.css: body.alive:not(.dancing),
+// body.awake-mirror, body.reading, body.feed-open, body.work-open). When a gate
+// opens, its window is shown again, whatever its close light did before; while
+// a gate stays open, a close holds.
+const GATES = {
+  'win-monologue': (c) => (c.has('alive') && !c.has('dancing')) || c.has('awake-mirror'),
+  'win-memory': (c) => (c.has('alive') && !c.has('dancing')) || c.has('awake-mirror'),
+  reader: (c) => c.has('reading'),
+  'win-feed': (c) => c.has('feed-open'),
+  'win-work': (c) => c.has('work-open'),
+};
+const classesOf = (s) => new Set(String(s || '').split(/\s+/).filter(Boolean));
+// the windows whose gate was closed under `was` and is open under `now` (two className strings)
+export function gatesOpened(was, now) {
+  const a = classesOf(was), b = classesOf(now);
+  return Object.keys(GATES).filter((id) => !GATES[id](a) && GATES[id](b));
+}
+
 export function createWindows({ getViewing } = {}) {
   const ids = ['reader', 'win-monologue', 'win-memory', 'win-feed', 'win-work', 'win-recall'];
   // Raised windows live in the band below modals (50): a dragged window must
@@ -669,18 +702,28 @@ export function createWindows({ getViewing } = {}) {
     monoClear(); memClear(); feedClear(); workClear();
   }
 
+  // A GATE THAT OPENS SHOWS ITS WINDOW AGAIN (unshut and GATES, at the top of
+  // this file): the komputer waking, a page opened, a post held up, a work
+  // begun. Like the stacking observer above, it hears every write of <body>'s
+  // class, the many that change nothing included, so it compares the whole
+  // class string with the last one it saw and acts only on a gate that opened.
+  if (typeof MutationObserver === 'function') {
+    let was = document.body.className;
+    new MutationObserver(() => {
+      const now = document.body.className;
+      if (now === was) return;
+      for (const id of gatesOpened(was, now)) unshut($(id));
+      was = now;
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
   // A MEMORY, OPENED FROM THE ORB. Its own words, then when it was kept and how
   // many others it sits beside. `when` is rendered from the entry's real
   // timestamp and simply omitted if there isn't one — a memory with no honest
   // time says nothing about its time.
-  // X MEANS "NOT THIS ONE", NOT "NEVER AGAIN". `shut` is display:none with an
-  // !important on it, and nothing in this app has ever removed it — so closing
-  // the memory window closed it for the rest of the session. Every later memory
-  // set the body class and raised a window that was still display:none, and so
-  // appeared to do nothing at all. Showing a window has to undo the closing of
-  // it; that is what showing means.
-  const unshut = (el) => el.classList.remove('shut', 'min');
-
+  // X MEANS "NOT THIS ONE", NOT "NEVER AGAIN" (unshut, at the top of this file):
+  // closing the memory window used to close it for the rest of the session, and
+  // every later memory raised a window that was still display:none.
   function recallShow(node) {
     if (!node) return;
     const text = $('recall-text'); if (text) text.textContent = node.text || '—';
