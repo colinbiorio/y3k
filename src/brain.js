@@ -84,8 +84,9 @@ const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
   // …and the "always allow" given to it: the next person at a shared computer
-  // is asked for themselves (review, 2026-10-26)
-  'y3k.consent.openrouter'];
+  // is asked for themselves (review, 2026-10-26); the same for ultracode
+  // switched on from the orb screen (room-choice.js, its own sheet)
+  'y3k.consent.openrouter', 'y3k.consent.room-ultracode'];
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
 export function forgetAccount() {

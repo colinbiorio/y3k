@@ -305,7 +305,9 @@ function hear() {
 // ultracode as an option"): while your own Claude Code thinks here, a press on
 // the name opens the models Claude Code offered this plan and every one the
 // house knows, kode's two clicks, with the effort beside them; a pick is the
-// room's. Ultracode is asked for with kode's own sheet, said of the hands.
+// room's. Ultracode is asked for with a sheet of its own, said of the hands
+// ('room-ultracode'): an "always" given to kode's sheet, which says other
+// things, never answers this one, nor this one kode's.
 const presenceName = () => myPresence?.name || DEFAULT_PRESENCE_NAME;
 const roomChoice = wireRoomChoice({
   mark: $('home-model'), row: $('home-choice'),
@@ -320,7 +322,7 @@ const roomChoice = wireRoomChoice({
   effort: {
     current: () => roomEffortPick(),
     choose: (pick) => setRoomEffort(pick),
-    ultra: () => consent({ kind: 'kode-ultracode', title: ultraTitle(presenceName()), note: ultraNote(presenceName()),
+    ultra: () => consent({ kind: 'room-ultracode', title: ultraTitle(presenceName()), note: ultraNote(presenceName()),
       always: 'always allow', once: 'allow just this time', cancel: 'cancel' }),
   },
 });

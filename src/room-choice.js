@@ -39,10 +39,14 @@ export const EFFORT_CHOICES = [
   ['ultracode', 'ultracode', 'For its hands: big tasks run as workflows of many agents, spending your plan faster. Its voice thinks at max.'],
 ];
 
-// ULTRACODE'S SHEET, FROM THE ORB SCREEN (src/consent.js, the kind kode asks with,
-// 'kode-ultracode': one yes, given either place, holds for both). Its words are
-// kode's own sheet's (code-view.js ultraNote), said of the hands, and the terms
-// say the same (legal.html, terms-ultracode).
+// ULTRACODE'S SHEET, FROM THE ORB SCREEN (src/consent.js, main.js asks it as
+// 'room-ultracode'). A kind of its own, not kode's 'kode-ultracode': the two
+// sheets say different things (here it stays on until another effort is
+// chosen, it is for the hands, and the voice thinks at max), and a remembered
+// "always" holds only for what its own sheet said. It is forgotten at sign-out
+// with the room's other choices (brain.js ACCOUNT_KEYS). Its words are kode's
+// own sheet's (code-view.js ultraNote), said of the hands, and the terms say
+// the same (legal.html, terms-ultracode).
 export const ultraTitle = (name) => `Switch ultracode on for ${name}'s hands?`;
 export function ultraNote(name) {
   return `Ultracode is for ${name}'s hands, the tools ${name} reaches for on your computer while you talk. `

@@ -61,6 +61,8 @@ const ACCOUNT_STATE = {
   'y3k.brainKeys': JSON.stringify({ anthropic: { key: 'sk-ant-a', model: 'm' } }),
   'y3k.brainPick': 'anthropic', 'y3k.brainModels': '{}', 'y3k.ownBrain': '{"provider":"claude"}', 'y3k.ownModel': '{}',
   'y3k.roomModel': '{"claude":"claude-opus-5-5"}', 'y3k.liveModel': '{"claude":"opus"}', 'y3k.roomEffort': 'high', 'y3k.roomUltracode': 'on',
+  // ultracode's "always", given on the orb screen's own sheet (room-choice.js): the next person is asked for themselves
+  'y3k.consent.room-ultracode': 'always',
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
   'y3k.lichess': '{"token":"lip_a"}', 'y3k.lichess.bot': '{"token":"lip_bot"}', 'y3k.lichess.pkce': '{}',
@@ -115,7 +117,9 @@ await ok('every name the client keeps a key or the hours under is one sign-out f
   // the room's model (own-brain.js, 6 Dec 2026), and kode's that it follows until one is chosen
   assert.match(read('src/own-brain.js'), /const LIVE_KEY = 'y3k\.liveModel';[\s\S]*const ROOM_KEY = 'y3k\.roomModel';/);
   assert.match(read('src/own-brain.js'), /const EFFORT_KEY = 'y3k\.roomEffort', ULTRA_KEY = 'y3k\.roomUltracode';/);
-  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
+  // (and the orb screen's ultracode "always", asked as its own kind: src/main.js)
+  assert.match(read('src/main.js'), /consent\(\{ kind: 'room-ultracode',/);
+  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.consent.room-ultracode', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
     assert.ok(list.includes(`'${k}'`), k + ' is not forgotten on sign-out');
   }
   assert.ok(list.includes('KEYS_KEY'), 'the kept keys are not forgotten on sign-out');

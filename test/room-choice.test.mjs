@@ -267,22 +267,48 @@ await ok('ultracode only through its sheet: a no puts the list back and chooses 
   r.choice.close();
 });
 
-await ok('the sheet is kode\'s kind, said of the hands, and the terms say the same, from the home screen too', () => {
+await ok('the sheet is the orb screen\'s own kind, said of the hands, and the terms say the same, from the home screen too', () => {
   const note = ultraNote('Orion');
   assert.equal(ultraTitle('Orion'), 'Switch ultracode on for Orion\'s hands?');
   for (const said of ['Orion\'s hands', 'many agents at once', 'several times faster', '5-hour and weekly limits', 'max effort', 'until you choose another effort here']) assert.ok(note.includes(said), 'the sheet does not say: ' + said);
   assert.ok(!/—|NEVER|you must/.test(note), 'the sheet shouts, or uses a dash');
   const legal = read('legal.html');
   const ultra = (/<li id="terms-ultracode">([\s\S]*?)<\/li>/.exec(legal) || [])[1] || '';
-  for (const said of ['in kode or from the home screen', 'several times faster', 'your presence\'s hands', 'max effort', 'until you choose another effort there', 'once or always']) assert.ok(ultra.includes(said), 'the terms do not say: ' + said);
+  for (const said of ['in kode or from the home screen', 'several times faster', 'your presence\'s hands', 'max effort', 'until you choose another effort there', 'once or always', 'kode and the home screen each ask for themselves', 'signing out forgets the home screen\'s']) assert.ok(ultra.includes(said), 'the terms do not say: ' + said);
+  assert.ok(!/in either place/.test(ultra), 'the terms still say one yes holds in both places');
   // (kode's own sheet and terms keep theirs: test/kode-more.test.mjs)
   const main = read('src/main.js');
-  assert.match(main, /ultra: \(\) => consent\(\{ kind: 'kode-ultracode', title: ultraTitle\(presenceName\(\)\), note: ultraNote\(presenceName\(\)\),\n\s*always: 'always allow', once: 'allow just this time', cancel: 'cancel' \}\),/);
+  assert.match(main, /ultra: \(\) => consent\(\{ kind: 'room-ultracode', title: ultraTitle\(presenceName\(\)\), note: ultraNote\(presenceName\(\)\),\n\s*always: 'always allow', once: 'allow just this time', cancel: 'cancel' \}\),/);
   assert.match(main, /effort: \{\n\s*current: \(\) => roomEffortPick\(\),\n\s*choose: \(pick\) => setRoomEffort\(pick\),/);
   // no rapid here: billed to usage credits, it stays kode's, asked every time
   const block = main.slice(main.indexOf('const roomChoice = wireRoomChoice({'), main.indexOf('function showThinking() {'));
   assert.ok(block.length > 200 && !/rapid|setFast|kode-rapid/i.test(block), 'rapid is on the orb screen');
   assert.ok(!/setFast|kode-rapid|fastMode/.test(read('src/room-choice.js')), 'rapid is on the orb screen');
+});
+
+// A remembered "always" holds only for what its own sheet said (src/consent.js): kode's ultracode sheet speaks of one
+// conversation, held off under keep going; the orb screen's of the hands, on until another effort, the voice at max.
+await ok('an "always" given to kode\'s ultracode sheet never switches it on from the orb screen, nor the orb screen\'s kode\'s', async () => {
+  const room = /ultra: \(\) => consent\(\{ kind: '([a-z-]+)'/.exec(read('src/main.js'))?.[1];
+  const kode = /const answer = await consent\(\{ kind: '([a-z-]+)', title: 'Switch ultracode on\?'/.exec(read('src/code/code-view.js'))?.[1];
+  assert.equal(kode, 'kode-ultracode', '(kode keeps its own kind)');
+  assert.ok(room && room !== kode, 'the orb screen asks with kode\'s kind');
+  const { consent } = await import('../src/consent.js');
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  const sheet = () => document.querySelector('div.consent-scrim');
+  document.body.textContent = '';
+  kept.set(`y3k.consent.${kode}`, 'always');   // allowed always, in kode
+  const here = consent({ kind: room, title: 't', note: 'n', doc: document, store });
+  assert.ok(sheet(), 'kode\'s "always" switched ultracode on from the orb screen with no sheet shown');
+  sheet().querySelector('button.consent-always').click();
+  assert.equal(await here, 'always');
+  kept.delete(`y3k.consent.${kode}`);
+  const there = consent({ kind: kode, title: 't', note: 'n', doc: document, store });
+  assert.ok(sheet(), 'the orb screen\'s "always" answered kode\'s sheet');
+  sheet().querySelector('button.consent-cancel').click();
+  assert.equal(await there, false);
+  assert.ok(!sheet());
 });
 
 await ok('the page: the row is under the name, hidden until asked, in the house glass, hiding where the name hides; main.js offers it with the room\'s model', () => {
