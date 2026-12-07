@@ -55,6 +55,7 @@ import { createPerceive } from './perceive.js';
 import { createHandView } from './handview.js';
 import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevice } from './remote-eye.js';
 import { createReach } from './reach.js';
+import { createChips } from './chips.js';
 import { createHistory } from './history.js';
 import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing } from './code/transport.js';
 
@@ -1290,15 +1291,15 @@ const tend = createTend({
 // A new address named while a page it read is still in the conversation is
 // offered to them on a chip, and read on their tap (reading.js askLine).
 const talk = createTalkReads({ reading, turn: (p) => pageTurn(p), onBroke: () => tend.budgetPop(9000),
-  chip: (label, go) => toastTo(label, 12000, go), name: () => myPresence?.name || DEFAULT_PRESENCE_NAME });
+  chip: (label, go) => chipLine().add(label, 12000, go), name: () => myPresence?.name || DEFAULT_PRESENCE_NAME });
 // …AND OPENS SITES WHERE THE PERSON IS SIGNED IN (open-sites.js: "open up my
 // instagram and tiktok"): through y3kode when it can, in the y3k app straight
-// to their browser, and in a browser tab on their tap (a chip, toastTo below).
+// to their browser, and in a browser tab on their tap (a chip, chipLine below).
 const openSites = createOpenSites({
   cmd: (o) => engineCmd(o),
   desktop: () => hasDesktopBridge(),
   openWindow: (u) => window.open(u, '_blank', 'noopener'),
-  chip: (label, go) => toastTo(label, 12000, go),
+  chip: (label, go) => chipLine().add(label, 12000, go),
 });
 
 // AIRDEN — YOUR PRESENCE, SPEAKING ON ITS OWN (src/airden.js). The mark set in
@@ -1743,8 +1744,10 @@ $('golive-go').addEventListener('click', () => {
 // A small transient toast — visible even in-home, where the caption is hidden.
 // A plain one leads nowhere: it clears any click an earlier toastTo left, so
 // that click never rides along under a new message.
+// While a chip waits for a tap (chipLine), a toast waits for the chips.
 let toastTimer = 0;
 function toast(msg, ms = 3200) {
+  if (chipLine.q?.hold(() => toast(msg, ms))) return;
   const t = $('toast');
   t.textContent = msg; t.classList.add('show');
   t.classList.remove('act'); t.onclick = null;
@@ -1755,9 +1758,20 @@ function toast(msg, ms = 3200) {
 // pointer only then (styles.css #toast.act); every other toast floats.
 function toastTo(msg, ms, go) {
   toast(msg, ms);
+  if (chipLine.q?.hold(() => toastTo(msg, ms, go))) return;   // after the chips, with its click
   const t = $('toast');
   t.classList.add('act');
   t.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show', 'act'); go(); };
+}
+// THE CHIPS (src/chips.js): what waits for their tap, one at a time, in the
+// toast: a page Orion wants to read, a site it wants to open. Made the first
+// time one is needed, and kept on the function itself, so a toast asked for
+// while the page is still loading never meets it uninitialised.
+function chipLine() {
+  return chipLine.q ||= createChips({
+    show: (label, tap) => { const t = $('toast'); clearTimeout(toastTimer); t.textContent = label; t.classList.add('show', 'act'); t.onclick = tap; },
+    hide: () => { const t = $('toast'); t.classList.remove('show', 'act'); t.onclick = null; },
+  });
 }
 
 // THE ROOM SAYS WHEN IT LIGHTENS ITSELF (2026-10-08). When the governor steps
