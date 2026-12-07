@@ -1,0 +1,191 @@
+// THE READING WINDOW'S ONE PAGE (6 Dec 2026). Colin: "Give Orion's orb room
+// the same hands Orion has in kode, so that mid-conversation ... Orion can
+// browse the web". Only the komputer (tend.js) could open a page; the
+// conversation never could. Both open pages through here now, into the one
+// reading window and onto one open page, so a link the komputer opened can be
+// followed from the conversation and the other way round.
+//
+// A page comes through the site's read proxy (/api/fetch, fetchproxy.mjs): the
+// server fetches it with nobody's sign-in and hands back its words, its links
+// and where in it the reading stands; the window shows the page itself, inert
+// (reader.js). On the owner's own Claude plan a read asks not to be charged
+// (own=1, brain.js onOwnPlan); the budget above $0 is still what lets it read.
+//
+// ONE IDEA, ONE POSITION: the stretch of text handed to the presence and the
+// part of the page anyone can see are the same place. Opening, going deeper,
+// scrolling back and following a link all move that one gaze.
+
+import { unshut } from './windows.js';
+
+const SPAN = 20000;   // the proxy's stretch of a page (fetchproxy.mjs), and the step a scroll moves by
+
+// WHERE A REPLY'S READ GOES, given the page open now (`cur`, or null): what to
+// open ({ url, offset, fresh, how }: how is 'opened', 'followed', 'down' or
+// 'up'), or why the move has nowhere to go ({ why }: 'no-links', 'nothing-open',
+// 'no-such-link' with n, 'at-top', 'at-end', 'nothing-to-read'), or null when
+// the reply reached for nothing. `r` carries what the server read out of the
+// reply: nav (a place to open, already resolved), follow (a link's number),
+// scroll ('down', 'up', 'top', 'bottom') and readMore.
+export function aimOf(r, cur) {
+  if (!r) return null;
+  if (r.nav) return { url: String(r.nav), offset: 0, fresh: true, how: 'opened' };
+  if (r.follow) {
+    if (!cur?.links?.length) return { why: cur ? 'no-links' : 'nothing-open' };
+    const link = cur.links[r.follow - 1];
+    return link ? { url: link.url, offset: 0, fresh: true, how: 'followed' } : { why: 'no-such-link', n: r.follow };
+  }
+  if (r.scroll || r.readMore) {
+    if (!cur) return { why: 'nothing-to-read' };
+    const span = cur.span || SPAN;
+    const last = Math.max(0, (cur.total || 0) - span);
+    const dir = r.scroll || 'down';
+    let want = cur.pos || 0;
+    if (dir === 'top') want = 0;
+    else if (dir === 'bottom') want = last;
+    else if (dir === 'up') want = Math.max(0, want - span);
+    else want = Math.min(last, want + span);
+    const back = dir === 'up' || dir === 'top';
+    if (want === (cur.pos || 0)) return { why: back ? 'at-top' : 'at-end' };
+    return { url: cur.url, offset: want, fresh: false, how: back ? 'up' : 'down' };
+  }
+  return null;
+}
+
+// reader: the window's own controller (reader.js). social: for a live room
+// (publishRead, publishReadEnd). ownPlan: whether a read is on the owner's
+// own Claude plan (brain.js onOwnPlan). fetchFn: the network, for tests.
+export function createReading({ reader, social, ownPlan = () => false, fetchFn = (...a) => globalThis.fetch(...a) } = {}) {
+  // the open page: { url, title, more, nextOffset, links, pos, total, span, by }
+  // (by: 'tend' or 'talk', who opened it)
+  let cur = null;
+
+  async function fetchPage(h, url, offset) {
+    try {
+      const res = await fetchFn(`/api/fetch?presence=${encodeURIComponent(h)}&url=${encodeURIComponent(url)}${offset ? `&offset=${offset}` : ''}${ownPlan() ? '&own=1' : ''}`);
+      return await res.json();
+    } catch { return null; }
+  }
+
+  // A page that came back, on screen. `fresh`: a place newly opened, not the
+  // same page read further down, so a window closed earlier opens again
+  // (windows.js unshut); reader.js does the same for a page it has not shown.
+  // Reveal the window FIRST: a gaze applied to a display:none frame measures
+  // zero travel and silently pins the page to the top.
+  function show(page, { h = null, fresh = false, publish = false, by = 'tend' } = {}) {
+    cur = {
+      url: page.url, title: page.title, more: !!page.more, nextOffset: page.nextOffset,
+      links: page.links || [], pos: page.offset || 0,
+      total: page.total || 0, span: page.span || SPAN, by,
+    };
+    if (fresh) unshut(document.getElementById('reader'));
+    document.body.classList.add('reading');
+    reader?.showPage(page);
+    // The gaze, as a fraction of the whole page — this is what moves the
+    // rendered view so a watcher sees exactly the passage being read.
+    const denom = Math.max(1, (cur.total || 0) - (cur.span || 0));
+    const at = Math.max(0, Math.min(1, (cur.pos || 0) / denom));
+    reader?.setGaze(at);
+    // Carry the gaze INSIDE the read event: two separate posts race, and the
+    // server resets the gaze whenever a read lands.
+    if (publish && h && social?.isHosting?.()) social.publishRead(h, page, at);
+    return at;
+  }
+
+  // Fetch and show. → { status: 'ok', page } | { status: 'failed', error } |
+  // { status: 'broke' } (the budget is at $0) | { status: 'stale' } (the caller
+  // moved on while it was fetched: nothing was shown).
+  async function openAt(url, offset, { h, fresh = false, publish = false, by = 'tend', isStale } = {}) {
+    const pr = await fetchPage(h, url, offset);
+    if (isStale?.()) return { status: 'stale' };
+    if (pr?.error === 'budget exhausted') return { status: 'broke', error: pr.error };
+    if (!pr?.page) return { status: 'failed', error: pr?.error || 'no answer' };
+    show(pr.page, { h, fresh, publish, by });
+    return { status: 'ok', page: pr.page };
+  }
+
+  // The window put away. `keep`: the page stays the open one, to be read on
+  // (the komputer letting a page go from view after a beat or two elsewhere);
+  // otherwise the page goes with the window.
+  function close(h = null, { publish = false, keep = false } = {}) {
+    if (!keep) cur = null;
+    document.body.classList.remove('reading');
+    if (publish && h && social?.isHosting?.()) social.publishReadEnd(h);
+  }
+
+  return { openAt, show, close, aim: (r) => aimOf(r, cur), cur: () => cur, reset: () => { cur = null; } };
+}
+
+// --- the conversation's reads ----------------------------------------------
+// A reply on its person's own home screen may reach for a page (server.mjs
+// reachedFor). It opens here in the background, with the floor left open;
+// then the page goes back to the presence in a turn of its own (the room's
+// `turn`: main.js pageTurn), carried beside the turn for that one turn and
+// fenced there as someone else's words (server.mjs withPage), so it says what
+// it found in its own voice, with its memory and its body. The conversation
+// keeps only the short note each cue is (brain.js, where a turn that carried
+// a page is marked as holding a stranger's words).
+
+// Words from a page, said inside a note: no block or fence markers, no lead
+// tag, one line, held short. (The title is someone else's words too.)
+const plain = (s, n) => String(s || '').replace(/<<|>>|```|"""|\[(?=[a-z])/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const HOW = {
+  opened: (t) => `(The page you reached for is open now, in the reading window beside you: “${t}”. Its words are below.)`,
+  followed: (t) => `(You followed the link; it is open now: “${t}”. Its words are below.)`,
+  down: (t) => `(You read on down “${t}”. The next stretch is below.)`,
+  up: (t) => `(You looked back up “${t}”. That stretch is below.)`,
+};
+const WHY = {
+  'nothing-open': '(Nothing is open to read on through. Name or search the page you want.)',
+  'nothing-to-read': '(Nothing is open to read on through. Name or search the page you want.)',
+  'no-links': '(The page you have open offers no links to follow. Name or search where you want to go.)',
+  'at-top': '(You are already at the top of that page.)',
+  'at-end': '(You have read that page to its end; there is nothing further down.)',
+};
+// the note that goes with a page brought back (the page rides beside it),
+// and the ones that say why there is none
+export function pageCue(page, how, { last = false, chainMax = 3 } = {}) {
+  const t = plain(page?.title || page?.url, 120) || 'the page';
+  return (HOW[how] || HOW.opened)(t).replace(/\)$/, last ? ` That is ${chainMax} pages in a row: the next one waits until they say something.)` : ')');
+}
+export function whyCue(aim) {
+  if (aim?.why === 'no-such-link') return `(The page you have open has no link ${Number(aim.n) || ''}.)`;
+  return WHY[aim?.why] || WHY['nothing-open'];
+}
+export const failCue = (error) => `(The page did not open: ${plain(error, 160) || 'no answer came back'}.)`;
+export const BROKE_CUE = '(The page did not open: reading needs the budget above $0, and it is at $0 now. The budget is showing for them, by the komputer.)';
+// what of a page goes back with the turn (server.mjs withPage reads these)
+export const pageFor = (p) => ({
+  url: String(p?.url || ''), title: String(p?.title || ''), text: String(p?.text || ''),
+  links: (p?.links || []).slice(0, 12).map((l) => ({ label: String(l?.label || ''), url: String(l?.url || '') })),
+  offset: Number(p?.offset) || 0, more: !!p?.more,
+});
+
+// reading: createReading's. turn({ cue, page }): a turn of its own, after
+// whatever is being said (main.js pageTurn). onBroke: the budget is at $0
+// (main.js shows it). chainMax: pages in a row it may open before the person
+// speaks again, so the room never reads on and on by itself, on their plan.
+export function createTalkReads({ reading, turn, onBroke = () => {}, chainMax = 3 }) {
+  let chain = 0;
+  return {
+    // the person said something: a fresh run of pages
+    heard() { chain = 0; },
+    // A reply reached (r: nav, follow, scroll, readMore). h: whose presence
+    // reads; isStale: the room moved on. → what happened: 'opened', 'cue'
+    // (said why there is nothing to read), 'failed', 'broke', 'stale',
+    // 'enough' (the run is spent), or null (it reached for nothing).
+    async reach(r, { h, isStale = () => false } = {}) {
+      const aim = h ? reading.aim(r) : null;
+      if (!aim) return null;
+      if (chain >= chainMax) return 'enough';
+      chain += 1;
+      const last = chain >= chainMax;
+      if (aim.why) { turn({ cue: whyCue(aim) }); return 'cue'; }
+      const got = await reading.openAt(aim.url, aim.offset, { h, fresh: aim.fresh, by: 'talk', isStale });
+      if (got.status === 'stale') return 'stale';
+      if (got.status === 'broke') { onBroke(); turn({ cue: BROKE_CUE }); return 'broke'; }
+      if (got.status !== 'ok') { turn({ cue: failCue(got.error) }); return 'failed'; }
+      turn({ cue: pageCue(got.page, aim.how, { last, chainMax }), page: pageFor(got.page) });
+      return 'opened';
+    },
+  };
+}

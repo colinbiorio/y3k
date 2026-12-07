@@ -17,6 +17,7 @@
 
 import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
+import { createReading } from './reading.js';
 
 const $ = (id) => document.getElementById(id);
 // Autonomous life beats at a human, unhurried pace: a thought or action every
@@ -52,7 +53,10 @@ const FAILS_TO_REST = 3;
 // not land (missed, below).
 const BEAT_LIMIT_MS = 90000;
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged, beatLimitMs = BEAT_LIMIT_MS }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged, reading, beatLimitMs = BEAT_LIMIT_MS }) {
+  // ONE OPEN PAGE (reading.js), the conversation's too (main.js passes the
+  // room's): a page either of them opened, the other can read on or follow.
+  const pages = reading || createReading({ reader, social, ownPlan: onOwnPlan });
   let running = false;
   let wakeBeat = false;     // true only for the first beat after waking — the opener
   let declinedInvite = false; // one-shot: they put the invitation card away unanswered
@@ -85,7 +89,6 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   let autoTimer = 0;        // the heartbeat between autonomous moments
   let pendingPage = null;   // a page it chose to open last beat, to react to next
   let pendingRecall = null; // journal lines it reached for last beat, handed to the next
-  let curRead = null;       // the open page: { url, title, more, nextOffset, links, span }
   let beatNo = 0;           // beats this waking — paces reflection
   let failsInRow = 0;       // beats in a row that did not land, the quiet waits aside (missed, below)
   let failSaid = '';        // the reason already said this waking, so it is said once
@@ -496,13 +499,15 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // autonomy against a presence they don't own (an endless loop of 400s
     // dressed as an awake mind).
     clearTimeout(switchTimer); switchTimer = 0;
-    pendingPage = null; pendingRecall = null; curRead = null;
+    pendingPage = null; pendingRecall = null;
     stopSpeak?.();            // cut off any in-flight utterance so it can't play into the lobby
     onAlive?.(false);         // host-side cleanup (drops any pending chat steer)
     setAliveUI();
     // End the reading + feed displays and settle the orb. Safe even mid-beat:
     // while alive, the manual loops are locked out, so any running loop is auto.
-    document.body.classList.remove('reading', 'feed-open', 'work-open');
+    // A page the conversation opened stays up: the person asked for it.
+    if (pages.cur()?.by !== 'talk') pages.close();
+    document.body.classList.remove('feed-open', 'work-open');
     const h = handle();
     // Sleep reaches every viewer too: their workspace closes with the host's
     // (and the server clears its mid-join snapshot, so late joiners never see a
@@ -540,7 +545,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     alivePlace = place || (document.body.classList.contains('in-world') ? 'world' : 'orb');
     if (opts.alone && hoursStats) hoursStats.place = alivePlace;   // the receipt says where it was
     if (opts.alone && hoursStats && onOwnPlan()) hoursStats.plan = true;   // …and what it ran on
-    readIdle = 0; feedIdle = 0; lastMem = {}; lastWork = ''; recent = []; pendingRecall = null; curRead = null;
+    // (the open page is kept: one the conversation opened can be read on)
+    readIdle = 0; feedIdle = 0; lastMem = {}; lastWork = ''; recent = []; pendingRecall = null;
     beatNo = 0; sinceReflect = 0; sinceNewPlace = 0; reflectAt = 0;
     failsInRow = 0; failSaid = '';   // each waking says its own trouble once (missed)
     // The opener turns toward the person who woke it — but ONLY if a person
@@ -847,7 +853,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       }
       body.setMood('thinking');
       const isWake = wakeBeat; wakeBeat = false; // one beat, then its own time begins
-      const r = await safeCall(userText, 'auto', { ...(isWake ? { wake: true } : {}), ...(aliveAlone ? { alone: true } : {}), ...(curRead?.url ? { openUrl: curRead.url } : {}) }, { signal: beat.signal });
+      const r = await safeCall(userText, 'auto', { ...(isWake ? { wake: true } : {}), ...(aliveAlone ? { alone: true } : {}), ...(pages.cur()?.url ? { openUrl: pages.cur().url } : {}) }, { signal: beat.signal });
       if (autoStale(gen)) return;
       if (!r?.available) {
         if (r?.reason === 'budget') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); }
@@ -946,90 +952,60 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       restful = !!r.rest && !r.nav && !r.speech;
       // ---- WHERE IT LOOKS ----------------------------------------------
       // One idea, one position: the stretch of text handed to the presence and
-      // the part of the page anyone can see are the SAME place. Opening, going
-      // deeper, scrolling back, following a link — all of it moves that one gaze.
-      // A page read on the owner's own plan asks not to be charged (own=1): its
+      // the part of the page anyone can see are the SAME place (reading.js: one
+      // open page, shared with the conversation). Opening, going deeper,
+      // scrolling back, following a link — all of it moves that one gaze. A
+      // page read on the owner's own plan asks not to be charged (own=1): its
       // only limit is the plan, and the site checks the plan is really offered.
       const openAt = async (url, offset, how, fresh) => {
-        const pr = await fetch(`/api/fetch?presence=${encodeURIComponent(h)}&url=${encodeURIComponent(url)}${offset ? `&offset=${offset}` : ''}${onOwnPlan() ? '&own=1' : ''}`)
-          .then((x) => x.json()).catch(() => null);
-        if (autoStale(gen)) return 'stale';
-        if (pr?.error === 'budget exhausted') { stopAlive(); return 'broke'; }
-        if (!pr?.page) {
-          const err = pr?.error || 'no answer';
+        const got = await pages.openAt(url, offset, { h, fresh, publish: true, by: 'tend', isStale: () => autoStale(gen) });
+        if (got.status === 'stale') return 'stale';
+        // the budget ran out between the thought and the read: said, as the
+        // beat says it (it used to rest without a word)
+        if (got.status === 'broke') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); return 'broke'; }
+        if (got.status !== 'ok') {
+          const err = got.error || 'no answer';
           showCaption(`(it tried to open ${String(url).slice(0, 80)} — ${err})`, 'y3k');
           noteBeat(`you tried to open ${String(url).slice(0, 100)} but it would not open (${err})`);
           return 'failed';
         }
-        const page = pr.page;
-        pendingPage = page;
+        pendingPage = got.page;
         hoursNote('read');
-        curRead = {
-          url: page.url, title: page.title, more: !!page.more, nextOffset: page.nextOffset,
-          links: page.links || [], pos: page.offset || 0,
-          total: page.total || 0, span: page.span || 20000,
-        };
         readIdle = 0;
         if (fresh) sinceNewPlace = 0;   // somewhere NEW — the rut clock restarts
-        noteBeat(how(page));
-        // Reveal the window FIRST: a gaze applied to a display:none frame
-        // measures zero travel and silently pins the page to the top.
-        document.body.classList.add('reading');
-        reader?.showPage(page);
-        // The gaze, as a fraction of the whole page — this is what moves the
-        // rendered view so a watcher sees exactly the passage being read.
-        const denom = Math.max(1, (curRead.total || 0) - (curRead.span || 0));
-        const at = Math.max(0, Math.min(1, (curRead.pos || 0) / denom));
-        reader?.setGaze(at);
-        // Carry the gaze INSIDE the read event: two separate posts race, and the
-        // server resets the gaze whenever a read lands.
-        if (social.isHosting()) social.publishRead(h, page, at);
+        noteBeat(how(got.page));
         return 'ok';
+      };
+      // what its own thread says of each move, and of one with nowhere to go (reading.js aimOf)
+      const MOVED = {
+        opened: (p2) => `you opened: ${p2.title || p2.url}`,
+        followed: (p2) => `you followed a link to: ${p2.title || p2.url}`,
+        down: () => 'you read further down the page',
+        up: () => 'you looked back up the page',
+      };
+      const NOWHERE = {
+        'no-links': 'you reached to follow a link, but this page offers none — name or search where you want to go',
+        'nothing-open': 'you reached to follow a link with nothing open — open a page first',
+        'at-top': 'you are already at the top of this page',
+        'at-end': 'you have read this page to the end — there is nothing further down',
+        'nothing-to-read': 'you moved to read, but nothing is open — name or search what you want to read',
       };
 
       sinceNewPlace += 1;   // openAt(fresh) resets it when a NEW page opens
-      if (r.nav) {
-        const res = await openAt(r.nav, 0, (p2) => `you opened: ${p2.title || p2.url}`, true);
+      const aim = pages.aim(r);
+      if (aim?.why) {
+        noteBeat(aim.why === 'no-such-link' ? `you reached for link ${aim.n}, but the page doesn't offer one that far down` : NOWHERE[aim.why]);
+      } else if (aim) {
+        const res = await openAt(aim.url, aim.offset, MOVED[aim.how], aim.fresh);
         if (res === 'stale' || res === 'broke') return;
-      } else if (r.follow && !curRead?.links?.length) {
-        noteBeat(curRead
-          ? 'you reached to follow a link, but this page offers none — name or search where you want to go'
-          : 'you reached to follow a link with nothing open — open a page first');
-      } else if (r.follow && curRead?.links?.length) {
-        const link = curRead.links[r.follow - 1];
-        if (link) {
-          const res = await openAt(link.url, 0, (p2) => `you followed a link to: ${p2.title || p2.url}`, true);
-          if (res === 'stale' || res === 'broke') return;
-        } else {
-          noteBeat(`you reached for link ${r.follow}, but the page doesn't offer one that far down`);
-        }
-      } else if ((r.scroll || r.readMore) && curRead) {
-        const span = curRead.span || 20000;
-        const last = Math.max(0, (curRead.total || 0) - span);
-        const dir = r.scroll || 'down';
-        let want = curRead.pos || 0;
-        if (dir === 'top') want = 0;
-        else if (dir === 'bottom') want = last;
-        else if (dir === 'up') want = Math.max(0, want - span);
-        else want = Math.min(last, want + span);
-        if (want === (curRead.pos || 0)) {
-          noteBeat(dir === 'up' || dir === 'top'
-            ? 'you are already at the top of this page'
-            : 'you have read this page to the end — there is nothing further down');
-        } else {
-          const res = await openAt(curRead.url, want, () =>
-            dir === 'up' || dir === 'top' ? 'you looked back up the page' : 'you read further down the page');
-          if (res === 'stale' || res === 'broke') return;
-        }
-      } else if ((r.scroll || r.readMore) && !curRead) {
-        noteBeat('you moved to read, but nothing is open — name or search what you want to read');
-      } else if (document.body.classList.contains('reading')) {
+      } else if (document.body.classList.contains('reading') && pages.cur()?.by !== 'talk') {
         // Not reading this beat. Hold the page up one grace beat (a single pause
-        // mid-read shouldn't snap it shut), then let it go once it's clearly moved on.
+        // mid-read shouldn't snap it shut), then let it go once it's clearly
+        // moved on — from view: it is still the open page, to read on in. A
+        // page the conversation opened stays up: the person asked for it.
         if (++readIdle >= 2) {
           readIdle = 0;
-          document.body.classList.remove('reading');
-          if (social.isHosting()) social.publishReadEnd(h);
+          pages.close(h, { publish: true, keep: true });
         }
       }
     } finally {

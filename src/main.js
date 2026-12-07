@@ -30,6 +30,7 @@ import { arrival } from './arrive.mjs';
 import { createTend } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
+import { createReading, createTalkReads } from './reading.js';
 import { createWindows } from './windows.js';
 import { initMercury } from './mercury.js';
 import { initMercuryGL } from './mercury-gl.js';
@@ -1228,7 +1229,11 @@ const social = createSocial({
     canDictate: () => voice.sttSupported,
   },
 });
+// ONE OPEN PAGE for the room (reading.js): the komputer's beats and the
+// conversation read through it, into the one reading window.
+const reading = createReading({ reader, social, ownPlan: onOwnPlan });
 const tend = createTend({
+  reading,
   getOwnHandle: () => myPresence?.handle || null,   // the game is played by the account's own presence
   body,
   social,
@@ -1272,6 +1277,14 @@ const tend = createTend({
     if (wasVoice) toast('voice paused — type to talk while it\'s alive');
   },
 });
+// ORION READS MID-CONVERSATION (Colin, 6 Dec 2026: "mid-conversation, with the
+// same voice, memory and body, Orion can browse the web ... without leaving
+// the room or breaking the flow of talking"). A reply on its person's own home
+// screen may reach for a page (handle, below): it opens in the reading window
+// in the background, with the floor left open, and comes back to the presence
+// in a turn of its own (pageTurn), which it answers in its own voice. At $0
+// the budget is shown, as the komputer's is: it is the switch for reading.
+const talk = createTalkReads({ reading, turn: (p) => pageTurn(p), onBroke: () => tend.budgetPop(9000) });
 
 // AIRDEN — YOUR PRESENCE, SPEAKING ON ITS OWN (src/airden.js). The mark set in
 // the top of the chat box. It holds the room's floor only while a sentence is
@@ -1558,6 +1571,7 @@ function leaveHomeHosting() {
   if (myPresence && social.isHosting()) social.stopHosting(myPresence.handle);
   tend.stop();                 // ends any autonomous heartbeat
   airden.stop('room');         // and its own speaking, mid-word
+  reading.close();             // a page the conversation opened stays home
   windows.resetAll();          // drop the workspace windows (positions + content)
   setBroadcastUI(false);
   document.body.classList.remove('streaming', 'feed-open');
@@ -1796,22 +1810,40 @@ function escapeHtml(s) {
 // kept), so three quick lines are answered once rather than as three speeches
 // back to back. A private y3kode line and a public one never share an entry,
 // so neither can go out as the other.
-function queueMessage(text, image, priv) {
+// A page brought back (pageTurn) is held the same way, beside whatever they
+// say meanwhile, so one turn answers both: their words, then the page's note.
+function queueMessage(text, image, priv, page = null) {
   const last = queued[queued.length - 1];
   if (last && last.private === priv) {
     last.text = [last.text, text].filter(Boolean).join('\n');
     if (image) last.image = image;
+    if (page) last.page = page;
     return;
   }
-  queued.push({ text: text || '', image: image || null, private: priv });
+  queued.push({ text: text || '', image: image || null, private: priv, ...(page ? { page } : {}) });
 }
 // Answer the oldest held message, if there is one; the rest wait for its turn
 // to settle. True when it started a turn.
 function flushQueued() {
   const next = queued.shift();
   if (!next) return false;
-  handle(next.text, next.image, { private: next.private });
+  handle(next.text, next.image, { private: next.private, page: next.page });
   return true;
+}
+// A PAGE IT OPENED, BROUGHT BACK TO IT (talk, above): a turn of its own after
+// whatever is being said now. p: { cue, page } (reading.js), the page riding
+// beside that one turn and never kept in the conversation (brain.js).
+function pageTurn(p) {
+  if (busy) { queueMessage('', null, false, p); return; }
+  handle('', null, { page: p });
+}
+// THE CONVERSATION CAN READ HERE: your own presence, in your own room, on the
+// home screen (not someone else's room, and not kode, where the chat bar is
+// the coder's). The site asks the rest: heard alone, not live (server.mjs browses).
+function browsesHere() {
+  const b = document.body.classList;
+  return !!myPresence && room?.mode === 'host' && room.presence?.handle === myPresence.handle
+    && b.contains('in-home') && !b.contains('in-code');
 }
 
 // Shared reply pipeline: drives mood, body, captions, and the speaker through
@@ -1994,7 +2026,9 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain };   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+    // where it reached, on its person's own home screen (brain.js reachOf)
+    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore };
 }
 
 // Publish a turn to viewers ONLY while broadcasting. Going live is now an
@@ -2012,17 +2046,25 @@ function goLiveAndPublish(gen, hosting, r) {
 
 // `private`: said from y3kode — answered like any turn, but never published,
 // not even the words to your own room (CODE.md, line 6).
-async function handle(text, attachedImage, { private: priv = false } = {}) {
+// `page`: a page it opened, brought back (pageTurn): { cue, page }.
+async function handle(text, attachedImage, { private: priv = false, page = null } = {}) {
   if (busy) return;
   if (voice.isListening()) voice.stopListening(); // a turn is starting — don't capture orion's own reply
   // Vision: an image attached to the chat turn wins; otherwise the live camera
   // frame if the eye is open. Y3K always drives its own posture AND color.
   // THE PICTURE RIDES ON THE CHAT LEASE, NEVER ON THE DEVICE. The camera can be
   // open because the room is reading your head, and that must not put your face
-  // in a message. Only the button by the message box grants this.
-  const image = attachedImage || (camOwners.has('chat') ? camera.captureFrame() : null);
+  // in a message. Only the button by the message box grants this. (A page
+  // brought back with nothing said beside it is not a moment to look at them.)
+  const image = attachedImage || (camOwners.has('chat') && (text || !page) ? camera.captureFrame() : null);
   const gen = roomGen;
   const hosting = room?.mode === 'host' ? room.presence.handle : null;
+  // it may reach for a page from here (browsesHere); never a line said to y3kode
+  const browse = !priv && browsesHere();
+  // a page brought back to a room that can no longer read (kode opened since,
+  // say) goes no further: the site would not carry it, and the note alone
+  // would tell of words that never came. What they said beside it still goes.
+  if (page && !browse) { if (!text) return; page = null; }
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2032,13 +2074,15 @@ async function handle(text, attachedImage, { private: priv = false } = {}) {
   // …and a beat thinking right now lets its thought go rather than say it over
   // them: the floor is open while the komputer thinks (tend.js, THE FLOOR IS
   // TAKEN TO SPEAK), so the person can talk mid-think.
-  if (text && !text.startsWith('(')) tend.heard();
+  // (and a run of pages it reads on its own begins again: talk)
+  if (text && !text.startsWith('(')) { tend.heard(); talk.heard(); }
   // Streaming: viewers see both sides — the host's words, then the turn. Only
   // from the tab that is broadcasting, as every other publish is: home is host
   // mode in every tab, so a second tab or device sent each private line to the
   // stream another one had open (and kept that stream alive by doing it).
   if (hosting && !priv && social.isHosting() && text && !text.startsWith('(')) social.publishWords(hosting, text);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting }), undefined, { wake: !priv });
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
+    browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2056,6 +2100,9 @@ async function handle(text, attachedImage, { private: priv = false } = {}) {
   // A reply to y3kode is private as the line it answers (see codeLink.talk).
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
   if (roomGen === gen && r?.invite && !r.local && !r.seeded) showInvite(r.invite);
+  // WHERE IT REACHED (talk): the page opens in the background now, the floor
+  // open, and comes back to it in a turn of its own
+  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.

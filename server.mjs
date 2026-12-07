@@ -4145,7 +4145,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, alone, place, openUrl, browse, page } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, browse, page, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // Marked here, before anything else touches the array: the scrub map and
@@ -5095,8 +5095,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // …and how fast it wrote (speed.mjs turnSpeed): the page shows it beside
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
       const speedOut = turnSpeed(out, useModel);
+      // …and where a conversation on its person's own home screen reached rides it too (reachedFor, browses)
       clearInterval(heartbeat);
-      // …and where a conversation on its person's own home screen reached (reachedFor, browses)
       sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(browses ? reachedFor(reached) : {}) });
       return res.end();
     }

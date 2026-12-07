@@ -412,7 +412,8 @@ ok('the kommand says it too: background/taiga, eclipse — one lookup, two speak
 
 ok('the server reads it off every reply and sends it home on the done event', () => {
   assert.ok(/const rm = parseRoom\(text\);\n\s*if \(rm\) out\.room = rm;/.test(srv), 'replyFrom drops the room');
-  assert.ok(/invite, room: roomOut \} = parser\.end\(\);/.test(srv), 'the stream route drops the room');
+  // (6 Dec 2026: where a conversation reached rides out of parser.end() after it, as `...reached`)
+  assert.ok(/invite, room: roomOut(, \.\.\.reached)? \} = parser\.end\(\);/.test(srv), 'the stream route drops the room');
   assert.ok(/body: bodyOut, room: roomOut,/.test(srv), 'the done event has no room on it');
   assert.ok(/body: out\.body, room: out\.room,/.test(srv), 'the non-stream route drops the room');
 });

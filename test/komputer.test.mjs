@@ -93,7 +93,7 @@ function quick() {
 }
 
 // a fresh page and one tend on it; `rig.press()` is a press of the komputer mark
-function rig({ speak = async () => {}, beatLimitMs } = {}) {
+function rig({ speak = async () => {}, beatLimitMs, reading } = {}) {
   docEls = {};
   docBody.clear();
   docBody.add('in-home');
@@ -106,7 +106,7 @@ function rig({ speak = async () => {}, beatLimitMs } = {}) {
     getBusy: () => s.busy, setBusy: (v) => { s.busy = v; }, getGen: () => s.gen,
     speak: async (t) => { s.spoken.push(t); s.busyWhenSpoken.push(s.busy); await speak(t); }, stopSpeak() {},
     onAlive: (on) => s.alive.push(on), getHostAside: () => null, restoreHostAside: (a) => s.asides.push(a),
-    getMusic: () => '', onInvite() {}, isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}),
+    getMusic: () => '', onInvite() {}, isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(reading ? { reading } : {}),
   });
   return { tend, s, press: () => docEls['brain-toggle'].fire('click'), dance: () => docEls['chat-dance'].fire('click') };
 }
@@ -353,10 +353,55 @@ await ok('resting the komputer lets go of the beat on its way, so the site stops
   } finally { tend.stop(); done(); }
 });
 
+console.log('\none open page, the conversation\'s too:');
+
+const { createReading } = await import(pathToFileURL(join(ROOT, 'src/reading.js')).href);
+const sharedPages = () => createReading({
+  reader: new Proxy({}, { get: () => () => {} }), social: { isHosting: () => false },
+  fetchFn: async (url) => ({ json: async () => ({ page: { url: decodeURIComponent(/url=([^&]+)/.exec(url)[1]), title: 'P', text: 'words', links: [], total: 100, span: 20000 } }) }),
+});
+
+await ok('a page the conversation opened stays up through the komputer\'s quiet beats and its rest; it may read on in it', async () => {
+  onKey();
+  const pages = sharedPages();
+  answering((n) => (n === 2 ? answer({ available: true, mood: 'calm', speech: 'Reading on.', openUrl: null, budget: { remaining: 5 } }) : said('Quiet.')));
+  const done = quick();
+  const { tend, s, press } = rig({ reading: pages });
+  try {
+    pages.show({ url: 'https://example.com/talk', title: 'T', text: 'x' }, { by: 'talk' });
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length >= 4));
+    assert.ok(docBody.has('reading'), 'the komputer put away a page the person asked for');
+    assert.equal(beats()[1].body.openUrl, 'https://example.com/talk', 'the komputer does not know which page is open');
+    press();   // rest
+    assert.deepEqual(s.alive, [true, false]);
+    assert.ok(docBody.has('reading') && pages.cur()?.url === 'https://example.com/talk', 'resting the komputer closed the conversation\'s page');
+  } finally { tend.stop(); done(); }
+});
+
+await ok('a page the komputer opened goes from view after two quiet beats, still open to read on, and is closed when it rests', async () => {
+  onKey();
+  const pages = sharedPages();
+  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://example.com/tend', budget: { remaining: 5 } }) : said('Quiet.')));
+  const done = quick();
+  const { tend, s, press } = rig({ reading: pages });
+  try {
+    press();
+    assert.ok(await until(() => pages.cur()?.url === 'https://example.com/tend'), 'the komputer\'s page never opened');
+    assert.equal(pages.cur().by, 'tend');
+    assert.ok(await until(() => !docBody.has('reading')), 'its page never went from view');
+    assert.equal(pages.cur()?.url, 'https://example.com/tend', 'a page let go from view could not be read on');
+    press();
+    assert.deepEqual(s.alive, [true, false]);
+    assert.equal(pages.cur(), null, 'its page outlived the waking');
+  } finally { tend.stop(); done(); }
+});
+
 await ok('the room tells the komputer when the person speaks (main.js handle)', () => {
   const main = read('src/main.js');
   const h = main.slice(main.indexOf('async function handle('), main.indexOf('// --- The opening moment'));
-  assert.match(h, /if \(text && !text\.startsWith\('\('\)\) tend\.heard\(\);/);
+  assert.match(h, /if \(text && !text\.startsWith\('\('\)\) \{ tend\.heard\(\); talk\.heard\(\); \}/);
   assert.match(main, /setBusy: \(v\) => \{ busy = v; if \(!v\) flushQueued\(\); \}/, 'a line held while a beat spoke is no longer answered after it');
 });
 

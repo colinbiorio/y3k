@@ -426,6 +426,28 @@ function unanswered(why, provider) {
 // Rooms are separate conversations: entering/leaving one clears the window.
 export function resetHistory() { history.length = 0; }
 
+// WHERE A REPLY REACHED (server.mjs reachedFor, 6 Dec 2026): a page to read
+// and the way through it, sent only for a turn its person asked from their own
+// home screen. Only the fields that came, each in the shape it should have.
+function reachOf(p) {
+  if (!p || typeof p !== 'object') return {};
+  return {
+    ...(typeof p.nav === 'string' && p.nav ? { nav: p.nav } : {}),
+    ...(Number.isInteger(p.follow) && p.follow > 0 ? { follow: p.follow } : {}),
+    ...(['down', 'up', 'top', 'bottom'].includes(p.scroll) ? { scroll: p.scroll } : {}),
+    ...(p.readMore === true ? { readMore: true } : {}),
+  };
+}
+// A TURN THAT BROUGHT A PAGE HOLDS SOMEONE ELSE'S WORDS (6 Dec 2026). The page
+// itself never goes into the conversation kept here, only the short note it
+// came with (main.js pageTurn), but the turn that read it, and the reply it
+// was answered with, are marked: for as long as they are in the window a turn
+// sends, that turn's context holds a stranger's words. Whatever acts on a
+// turn's say-so (the hands, coming) asks this first: such a turn may talk
+// about what it read, not act on it.
+export const strangerInWindow = () => history.slice(-11).some((m) => m.stranger === true);
+const strangerIf = (page) => (page ? { stranger: true } : {});
+
 // AIRDEN'S SPEECH IN THE CONVERSATION (src/airden.js). What the presence says
 // on its own goes into the same history a reply is written from, so when you
 // break in it knows what it was just saying — only what was actually said
@@ -485,8 +507,10 @@ function localZone() {
 // (own-relay.mjs).
 const ASK_MS = 400000;
 
-export async function respond(text, image, paint, presence) {
-  history.push({ role: 'user', content: text, t: Date.now() });
+// extra: { browse, page } as respondStream's (its fallback), below
+export async function respond(text, image, paint, presence, { browse = false, page = null } = {}) {
+  const stranger = strangerIf(page);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
+  history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
 
   // Try the real brain when the person brought a key, or their own sign-in is offered.
@@ -501,6 +525,8 @@ export async function respond(text, image, paint, presence) {
       if (image) { body.image = image; body.attached = true; }   // only a picture the person attached comes this way (respondStream's fallback)
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
+      if (browse) body.browse = true;          // asked from its person's own home screen: it may read
+      if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
       Object.assign(body, keyFields());   // the key, and the rung chosen here
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
@@ -536,8 +562,8 @@ export async function respond(text, image, paint, presence) {
         const morph = MORPHS.includes(r.morph) ? r.morph : null;
         const speech = scrubTags(r.speech);
         const anchors = Array.isArray(r.paint) ? r.paint : null;
-        history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech), t: Date.now() });
-        return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null };
+        history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech), t: Date.now(), ...stranger });
+        return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null, ...reachOf(r) };
       }
       // the provider's reason, when the server could name it (whyLine)
       if (known(r.why)) return unanswered(r.why, r.provider);
@@ -611,7 +637,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     const dec = new TextDecoder();
 
     let buf = ''; let mood = 'calm'; let form = null; let scheme = null; let anchors = null; let shape = null; let invite = null;
-    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null;
+    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null; let reach = {};
     let gotMood = false; let gotDone = false; let errored = false; let why = null; let provider = null;
     for (;;) {
       let chunk;
@@ -640,7 +666,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'shape') { if (p.shape) { shape = p.shape; onShape?.(shape, p.t0 || 0); } }
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
 
-        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; }
+        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
         else if (ev === 'error') { errored = true; why = known(p.why) ? p.why : null; provider = typeof p.provider === 'string' ? p.provider : null; }
       }
@@ -666,7 +692,8 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // /api/brain JSON and never comes through here.
     // speed: how fast it wrote, measured upstream (speed.mjs; src/speed.js shows it)
     // room: the one it chose to be in — <<room: snowy taiga>> — read on the done event like the score and the body
-    return { mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
+    const reply = { mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
+    return Object.assign(reply, reach);   // …and where it reached, when its person's home screen asked (reachOf)
   } finally {
     clearTimeout(watch);
     clearTimeout(limit);
@@ -680,8 +707,16 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // asking again can fix (see streamRequest's `again`); otherwise it keeps what
 // went out, or says why it did not answer.
 
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room } = {}) {
+// browse: asked from its person's own home screen, so it may reach for a page
+// (server.mjs browses). page: the page it opened, brought back with this turn
+// alone (reading.js pageFor); the turn and its reply are marked as holding a
+// stranger's words (strangerInWindow), and the page itself is never kept.
+// cue: the short note that came with it (reading.js pageCue), said after
+// whatever the person said meanwhile, and kept in the page's place.
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '' } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
+  text = [text, cue].filter(Boolean).join('\n');
+  const stranger = strangerIf(page);   // this turn and its reply are marked when it brought a page (strangerInWindow)
   const cfg = getBrainConfig();
   const canBrain = cfg?.key || (await ownReady());
   // WHAT THE PERSON ALREADY GOT (2026-10-08). A stream that failed after its
@@ -704,6 +739,8 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
+      if (browse) body.browse = true;
+      if (page) body.page = page;
       Object.assign(body, keyFields());   // the key, and the rung chosen here
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
@@ -729,11 +766,11 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         onShape: (...a) => { shown = true; onShape?.(...a); },
         onPaint: (a) => { shown = true; onPaint?.(a); },
       });
-      history.push({ role: 'user', content: text, t: askedAt });
+      history.push({ role: 'user', content: text, t: askedAt, ...stranger });
       // Tag format, NOT JSON — its own past turns must not few-shot teach it JSON.
       // A turn answered with the body alone is said so, or a bare tag would
       // teach it to answer without words.
-      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(answered with its body)'), t: Date.now() });
+      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(answered with its body)'), t: Date.now(), ...stranger });
       return r;
     } catch (e) {
       // A refusal with its reason (streamRequest's again === false) says why,
@@ -741,8 +778,8 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // What was heard is kept in history first.
       if (e?.again === false) {
         if (spoke.trim()) {
-          history.push({ role: 'user', content: text, t: askedAt });
-          history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now() });
+          history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+          history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
         }
         return notice(e.why, e.provider);
       }
@@ -750,13 +787,13 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // heard in history. seeded keeps it off the air and out of the caption
       // (runReply finishes speaking what streamed; goLiveAndPublish skips it).
       if (spoke.trim()) {
-        history.push({ role: 'user', content: text, t: askedAt });
-        history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now() });
+        history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+        history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
         return { mood, form: null, scheme: null, speech: '', paint: null, seeded: true };
       }
       if (shown) {
-        history.push({ role: 'user', content: text, t: askedAt });
-        history.push({ role: 'assistant', content: asAssistant(mood, null, null, '(answered with its body)'), t: Date.now() });
+        history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+        history.push({ role: 'assistant', content: asAssistant(mood, null, null, '(answered with its body)'), t: Date.now(), ...stranger });
         return { mood, form: null, scheme: null, speech: '', paint: null, seeded: true };
       }
       /* nothing reached the person: fall through to non-streaming */
@@ -766,7 +803,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence);
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page });
 }
 
 // --- The opening moment -------------------------------------------------------
