@@ -25,11 +25,15 @@ const docOn = {};
 document.addEventListener = (t, fn) => { (docOn[t] ||= []).push(fn); };
 document.removeEventListener = (t, fn) => { docOn[t] = (docOn[t] || []).filter((f) => f !== fn); };
 const winOn = {};
+// what watches the body's class (room-choice.js puts its row away when the home goes): told by bodyChanged()
+const watching = [];
 const win = {
   innerWidth: 1200, innerHeight: 800,
   addEventListener: (t, fn) => { (winOn[t] ||= []).push(fn); },
   removeEventListener: (t, fn) => { winOn[t] = (winOn[t] || []).filter((f) => f !== fn); },
+  MutationObserver: class { constructor(fn) { this.fn = fn; } observe(target, o) { watching.push({ target, o, fn: this.fn }); } disconnect() {} },
 };
+const bodyChanged = () => { for (const w of watching) if (w.target === document.body && w.o?.attributeFilter?.includes('class')) w.fn([{ type: 'attributes', attributeName: 'class' }]); };
 globalThis.window = win;   // glass-select.js places its list against the window
 // (a pick fires the select's own 'change', as a browser's does; the stand-in has no dispatchEvent of its own)
 const elProto = Object.getPrototypeOf(document.createElement('select'));
@@ -211,6 +215,26 @@ await ok('no longer offered (the room thinks on a key now, or nothing): the open
   await settle();
   r.choice.available(false);
   assert.ok(r.row.hidden && !pop());
+});
+
+// The row only fades where the name hides (styles.css), and an open list sits over everything (glass-select.js).
+await ok('the home going away some other way (a reply moving to a room, a panel, the door) puts the row and its list away, and the name says so', async () => {
+  for (const how of [(c) => c.remove('in-home'), (c) => c.add('panel-open'), (c) => c.add('gated')]) {
+    document.body.className = 'in-home';
+    const r = rig();
+    r.choice.available(true);
+    pressOn(r.name);
+    await settle();
+    assert.ok(!r.row.hidden && pop());
+    bodyChanged();   // a class the home keeps changed: nothing goes away
+    assert.ok(!r.row.hidden && pop(), 'the row went away on the home');
+    how(document.body.classList);
+    bodyChanged();
+    assert.ok(r.row.hidden, `the row stayed up (body: "${document.body.className}")`);
+    assert.ok(!pop(), `its list stayed over the new view (body: "${document.body.className}")`);
+    assert.equal(r.mark.getAttribute('aria-expanded'), 'false', 'the name still says the row is open');
+  }
+  document.body.className = '';
 });
 
 // Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too".

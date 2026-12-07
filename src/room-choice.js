@@ -216,6 +216,14 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
   // Escape from the row (a list's own Escape closes only the list), or the keys going on past it, put it away
   row.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !listState() && !effort?.wrap?.glass?.state?.()) { e.preventDefault(); close({ focus: true }); } });
   row.addEventListener('focusout', (e) => { if (e.relatedTarget && !withRow(e.relatedTarget)) close(); });
+  // …and so does the home going away some other way: a reply that moves to a room or the world, a key, a sheet
+  // opened by code. The row only fades there (styles.css hides it where the name hides: off the home, under a panel,
+  // at the door), and an open list, which sits over everything (glass-select.js), stayed up over the new view while
+  // the name still said it was open. Every such state is a class on the body (as inert-hidden.js reads them).
+  const away = () => { const c = doc?.body?.classList; return !!c && (!c.contains('in-home') || c.contains('panel-open') || c.contains('gated')); };
+  if (typeof win?.MutationObserver === 'function' && doc?.body) {
+    new win.MutationObserver(() => { if (away()) close(); }).observe(doc.body, { attributes: true, attributeFilter: ['class'] });
+  }
 
   // OFFERED OR NOT: a name that opens nothing is no button, to the keys or to a screen reader.
   function available(next) {
