@@ -10,7 +10,7 @@
 // Every outside thing is a stand-in (test/fakes/claude.mjs); no real browser is opened and no model is called.
 import assert from 'node:assert';
 import { request } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,10 @@ import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
+import { denyRules, buildArgs, FORBIDDEN_ARGS } from '../y3k-code/adapters/claude.mjs';
+import { handsVerdict, hookCommand, versionAtLeast, HANDS_ASK, HANDS_DENY, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HOOK_FILE } from '../y3k-code/hands.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
+import { spawnSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FAKE = join(ROOT, 'test', 'fakes', 'claude.mjs');
@@ -88,6 +92,96 @@ await ok('the commands carry it: hands on a start or a pick-up, a line from the 
   assert.deepEqual(PAGE_COMMANDS, Object.keys(COMMANDS));
 });
 
+console.log('\nthe okay before anything goes live, in words:');
+
+const ASKS = [
+  // the usual spellings, and the ones a Bash rule misses (code.claude.com/docs/en/permissions, "What a Bash rule doesn't match")
+  'git push', 'git push origin main', 'git -C . push origin main', 'git -c push.default=current push origin main', '/usr/bin/git push', '\\git push',
+  '"git" push --force', 'GIT_TRACE=1 git push', 'command git push', 'env -i git push', 'sudo -u colin git push', 'timeout 30 git push', 'nohup git push &',
+  "sh -c 'git push'", 'bash -lc "cd ~/y3k && git push"', 'zsh -c "git add -A; git commit -m x; git push"', 'eval git push', 'echo $(git push)', 'x=`git push`',
+  'git status && git push', 'cd repo; git push', 'git -c alias.ship=push ship', 'git subtree push --prefix dist origin gh-pages', 'git send-pack origin main',
+  '"C:\\Program Files\\Git\\bin\\git.exe" push', 'cmd /c git push', 'pwsh -Command "git push"', 'find . -maxdepth 0 -exec git push \\;',
+  "node -e \"require('child_process').execSync('git push')\"", "python3 -c \"import subprocess; subprocess.run(['git', 'push'])\"",
+  'gh pr merge 12 --squash', 'gh -R colin/y3k pr merge 12', 'gh pr create --fill', 'gh api -X POST repos/o/r/merges', 'gh api repos/o/r/issues -f title=x',
+  'gh api --method=PATCH repos/o/r', 'gh release create v1', 'gh workflow run deploy.yml', 'gh run rerun 9', 'gh repo sync',
+  'npm publish', 'pnpm publish --access public', 'yarn npm publish', 'npm run ship', 'npm run ship -- 39', 'npm run-script ship', 'npm --prefix app run deploy',
+  'yarn deploy', 'pnpm run release:prod', 'node scripts/ship.mjs', 'node /Users/colin/y3k/scripts/ship.mjs 39', './scripts/ship.mjs', 'render deploys create srv-1',
+  'vercel --prod', 'npx vercel', 'netlify deploy --prod', 'flyctl deploy', 'wrangler deploy', 'curl -X POST https://api.render.com/deploy/srv-1?key=x',
+];
+const QUIET = [
+  'git status', 'git log --oneline -5', 'git diff', 'git commit -m "fix the push button"', 'git add -A', 'git fetch', 'git pull', 'npm test', 'npm run build',
+  'npm run test:ship-time', 'node test/look.test.mjs', 'node scripts/ship-notes.mjs', 'gh pr view 12', 'gh pr list', 'gh api repos/o/r/pulls', 'gh api -X GET repos/o/r -f per_page=5',
+  'gh release list', 'gh run list', 'echo "git push"', 'grep -rn "git push" .', 'grep -rn render src/', 'ls -la', 'cat README.md', 'curl https://yearthreethousand.com/api/health',
+  'git -C . log', 'bash scripts/test.sh', 'find . -name "*.mjs"', '',
+];
+
+await ok('pushing, merging, publishing and deploying ask, however they are spelled; everyday work says nothing', () => {
+  for (const c of ASKS) assert.equal(handsVerdict(c)?.decision, 'ask', c);
+  for (const c of QUIET) assert.equal(handsVerdict(c), null, c);
+  assert.match(handsVerdict('git -C . push').reason, /^This pushes code\. Your presence's hands ask you before anything leaves this computer\.$/);
+  assert.match(handsVerdict('gh pr merge 3').reason, /merges on GitHub, which can change the live site/);
+  assert.match(handsVerdict('npm run ship').reason, /deploys, which changes the live site/);
+  assert.match(handsVerdict('npm publish').reason, /publishes a package for everyone/);
+});
+
+await ok('a .env file and the founder\'s screenshot scripts are never touched, whatever else the command does', () => {
+  for (const c of ['cat .env', 'cat ./.env.local', 'source .env', 'node --env-file=.env x.mjs', 'grep KEY "$HOME/y3k/.env"', 'cp .env.example .env', 'less .env*', 'git push && cat .env']) {
+    const v = handsVerdict(c);
+    assert.equal(v?.decision, 'deny', c);
+    assert.match(v.reason, /holds keys and passwords, so the hands leave it to the person/);
+  }
+  assert.equal(handsVerdict('cat .envrc'), null, 'not every name that starts so');
+  for (const c of ['node scripts/kode-shot.mjs', 'node scripts/room-shot.mjs --watch', 'npm run kode-shot']) assert.equal(handsVerdict(c)?.decision, 'deny', c);
+});
+
+await ok('the hook carries this very reading, and runs it as Claude Code runs a hook: the call on stdin, its answer on stdout', () => {
+  assert.ok(HANDS_HOOK_SOURCE.includes(handsVerdict.toString()));
+  const dir = mkdtempSync(join(tmpdir(), 'y3k-hook-'));
+  const file = join(dir, HOOK_FILE);
+  writeFileSync(file, HANDS_HOOK_SOURCE, { mode: 0o600 });
+  const { command, args } = hookCommand(file, { electron: undefined });
+  assert.deepEqual([command, args], [process.execPath, [file]], 'this engine\'s own node, and no shell');
+  const call = (input) => spawnSync(command, args, { input, encoding: 'utf8', timeout: 15000 });
+  const asking = call(JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: "sh -c 'git push origin main'", description: 'push' }, tool_use_id: 't' }));
+  assert.equal(asking.status, 0, asking.stderr);
+  assert.deepEqual(JSON.parse(asking.stdout), { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'This pushes code. Your presence\'s hands ask you before anything leaves this computer.' } });
+  const denying = call(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cat .env' } }));
+  assert.equal(JSON.parse(denying.stdout).hookSpecificOutput.permissionDecision, 'deny');
+  const quiet = call(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'npm test' } }));
+  assert.deepEqual([quiet.status, quiet.stdout], [0, ''], 'nothing to say: the rules and the mode decide');
+  const odd = call('not json');
+  assert.notEqual(odd.status, 0, 'input it cannot read fails, and a failing hook blocks (onFailure "block")');
+  assert.equal(odd.stdout, '');
+  rmSync(dir, { recursive: true, force: true });
+  // inside the y3k app the engine's node is Electron: told to run as node, with no shell; on Windows, a node of the person's own
+  assert.deepEqual(hookCommand('/h.mjs', { electron: '38.0.0', execPath: '/Applications/y3k.app/Contents/MacOS/y3k', platform: 'darwin' }), { command: '/usr/bin/env', args: ['ELECTRON_RUN_AS_NODE=1', '/Applications/y3k.app/Contents/MacOS/y3k', '/h.mjs'] });
+  assert.deepEqual(hookCommand('C:\\h.mjs', { electron: '38.0.0', platform: 'win32', resolve: () => 'C:\\node\\node.exe' }), { command: 'C:\\node\\node.exe', args: ['C:\\h.mjs'] });
+  assert.equal(hookCommand('C:\\h.mjs', { electron: '38.0.0', platform: 'win32', resolve: () => null }), null);
+});
+
+await ok('the settings: kode\'s exactly as they were; the hands\' add their asks, denies, the web and the look, and the hook', () => {
+  const kode = denyRules('/cfg');
+  assert.deepEqual(Object.keys(kode), ['permissions']);
+  assert.deepEqual(Object.keys(kode.permissions), ['deny', 'allow']);
+  assert.deepEqual(kode.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS]);
+  assert.ok(kode.permissions.deny.includes('Read(/cfg/**)') && !kode.permissions.deny.some((r) => /\.env|shot/.test(r)));
+  assert.deepEqual(denyRules('/cfg', { hands: null }), kode);
+  const h = denyRules('/cfg', { hands: { hook: { command: '/n', args: ['/h.mjs'] } }, platform: 'darwin' });
+  assert.deepEqual(h.permissions.ask, HANDS_ASK);
+  assert.deepEqual(h.permissions.deny, [...kode.permissions.deny, ...HANDS_DENY]);
+  assert.deepEqual(h.permissions.allow, [...kode.permissions.allow, LOOK_TOOL_ID, 'WebFetch', 'WebSearch']);
+  assert.deepEqual(h.hooks, { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: '/n', args: ['/h.mjs'], timeout: 15, onFailure: 'block' }] }] });
+  for (const r of ['Bash(git push *)', 'Bash(git * push)', 'Bash(git * push *)', 'Bash(gh pr merge *)', 'Bash(npm run ship *)', 'Bash(node *ship.mjs*)']) assert.ok(HANDS_ASK.includes(r), r);
+  for (const r of ['Read(**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)']) assert.ok(HANDS_DENY.includes(r), r);
+  assert.equal(denyRules('/cfg', { hands: {} }).hooks, undefined, 'no hook to run: the rules alone');
+  const win = denyRules('C:\\cfg', { hands: {}, platform: 'win32' });
+  assert.ok(win.permissions.ask.includes('PowerShell(git push *)') && win.permissions.deny.includes('PowerShell(*kode-shot*)'), 'the same words for PowerShell');
+  assert.ok(!denyRules('/cfg', { hands: {}, platform: 'darwin' }).permissions.ask.some((r) => r.startsWith('PowerShell')));
+  for (const f of FORBIDDEN_ARGS) assert.ok(!buildArgs({ settingsPath: '/s.json' }).includes(f), f);
+  assert.ok(versionAtLeast('2.1.332', HANDS_HOOK_MIN) && versionAtLeast('2.1.295', HANDS_HOOK_MIN) && versionAtLeast('3.0.0', HANDS_HOOK_MIN));
+  assert.ok(!versionAtLeast('2.1.283', HANDS_HOOK_MIN) && !versionAtLeast(null, HANDS_HOOK_MIN) && !versionAtLeast('x.y', HANDS_HOOK_MIN));
+});
+
 const base = mkdtempSync(join(tmpdir(), 'y3k-code-hands-'));
 const repo = join(base, 'repo');
 const LOG = join(base, 'fake.log');
@@ -99,6 +193,8 @@ let port = 0;
 const asked = [];
 const answers = {};
 const consent = async (kind, detail) => { asked.push({ kind, detail }); return answers[kind] ?? true; };
+// a Claude Code new enough for the hands' hook (the version is asked of the binary in this process's environment)
+process.env.FAKE_CLAUDE_VERSION = '2.1.332';
 // the fake's own ~/.claude (its transcripts, so a conversation can be resumed): the person's is never touched
 const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home'), FAKE_CLAUDE_ANSWER_MODEL: 'claude-opus-5-5', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2' };
 // the person's own browser, faked: what it was asked to open
@@ -115,7 +211,8 @@ const thinkSpawn = () => logged().filter((x) => x.kind === 'spawn' && x.argv.inc
 // the coding sessions' spawns (not the thoughts'), and the lines each one was sent (by its process)
 const isSessionSpawn = (x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool');
 const sessionSpawns = () => logged().filter(isSessionSpawn);
-const spawnFor = (n) => until(() => sessionSpawns()[n], `session spawn ${n}`);
+// (a new conversation's own: its --session-id is the id the engine answered with; a spawn still booting is waited for)
+const spawnOf = (r) => until(() => sessionSpawns().find((x) => x.argv.includes(r.providerSessionId)), `the spawn of ${r.sid}`);
 const linesTo = (sp) => logged().filter((x) => x.kind === 'in' && x.pid === sp.pid && x.msg?.type === 'user').map((x) => x.msg);
 const textOf = (m) => (Array.isArray(m.message?.content) ? m.message.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n') : String(m.message?.content || ''));
 const readIndex = () => {
@@ -205,11 +302,10 @@ try {
     assert.equal(folderBefore?.mode, 'ask', 'kode chose ask for this folder, above');
     const started = [];
     const un = engine.subscribe((e) => { if (e.type === 'session.started') started.push(e); });
-    const n = sessionSpawns().length;
     const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'acceptEdits', hands: true, self: SELF(), owner: OWNER });
     assert.equal(r.ok, true, r.error);
     hands = r.sid;
-    handsSpawn = await spawnFor(n);
+    handsSpawn = await spawnOf(r);
     await until(() => started.some((e) => e.sid === hands), 'session.started');
     un();
     assert.equal(started.find((e) => e.sid === hands).hands, true);
@@ -276,10 +372,9 @@ try {
     const other = join(base, 'other');
     mkdirSync(other);
     assert.equal((await engine.handle({ cmd: 'workspace.open', path: other })).ok, true);
-    const n = sessionSpawns().length;
     const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: other, mode: 'ask', hands: true, owner: OWNER });
     assert.equal(r.ok, true, r.error);
-    const sp = await spawnFor(n);
+    const sp = await spawnOf(r);
     answers['hands.room'] = false;
     const before = asked.length;
     assert.deepEqual(await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'open the tests', from: 'room', owner: OWNER }), { ok: false, code: 'declined', error: 'Not allowed on the computer.' });
@@ -317,6 +412,48 @@ try {
     assert.equal(kode.ok, true, kode.error);
     await engine.handle({ cmd: 'keep.set', on: false, owner: OWNER });
     await engine.handle({ cmd: 'session.stop', sid: kodeSid, owner: OWNER });
+  });
+
+  console.log('\nthe okay before anything goes live, in the settings Claude Code is given:');
+
+  const settingsOf = (sp) => { const f = sp.argv[sp.argv.indexOf('--settings') + 1]; return { file: f, json: JSON.parse(readFileSync(f, 'utf8')) }; };
+  await ok('a hands conversation: its rules, and the hook beside them in a private folder, run by this node; gone with it', async () => {
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto', hands: true, owner: OWNER });
+    assert.equal(r.ok, true, r.error);
+    const sp = await spawnOf(r);
+    const { file, json } = settingsOf(sp);
+    const hookPath = join(dirname(file), HOOK_FILE);
+    assert.deepEqual(json, denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath] } } }));
+    assert.equal(readFileSync(hookPath, 'utf8'), HANDS_HOOK_SOURCE);
+    for (const f of [file, hookPath]) assert.equal(statSync(f).mode & 0o777, 0o600, f);
+    assert.ok(!sp.argv.some((a) => a.includes('handsVerdict')), 'nothing of it on the command line');
+    for (const f of FORBIDDEN_ARGS) assert.ok(!sp.argv.includes(f), f);
+    await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    await until(() => !existsSync(dirname(file)), 'the folder gone with the session');
+  });
+
+  await ok('a kode conversation\'s settings are exactly what they were: no asks, no web, no look, no hook', async () => {
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+    assert.equal(r.ok, true, r.error);
+    const { file, json } = settingsOf(await spawnOf(r));
+    assert.deepEqual(json, denyRules(store.dir));
+    assert.deepEqual(json, { permissions: { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] } });
+    assert.ok(!existsSync(join(dirname(file), HOOK_FILE)));
+    await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+  });
+
+  await ok('an older Claude Code (before onFailure "block") gets the hands\' rules without the hook', async () => {
+    process.env.FAKE_CLAUDE_VERSION = '2.1.283';
+    await engine.handle({ cmd: 'provider.refresh' });
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+    assert.equal(r.ok, true, r.error);
+    const { file, json } = settingsOf(await spawnOf(r));
+    assert.deepEqual(json.permissions.ask, HANDS_ASK);
+    assert.equal(json.hooks, undefined);
+    assert.ok(!existsSync(join(dirname(file), HOOK_FILE)));
+    await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    process.env.FAKE_CLAUDE_VERSION = '2.1.332';
+    await engine.handle({ cmd: 'provider.refresh' });
   });
 
   await ok('the engine is 0.3.27, and its package says so', () => {

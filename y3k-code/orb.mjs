@@ -104,6 +104,8 @@ export const SELF_TOOLS = [
 ];
 const SELF_NAMES = new Set(SELF_TOOLS.map((t) => t.name));
 export const SELF_TOOL_IDS = SELF_TOOLS.map((t) => `mcp__${ORB_SERVER}__${t.name}`);   // Claude Code's names for them
+// the presence's hands look at a page as a picture (0.3.27, LOOK_TOOL below): Claude Code's name for it
+export const LOOK_TOOL_ID = `mcp__${ORB_SERVER}__look`;
 
 const same = (a, b) => {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));

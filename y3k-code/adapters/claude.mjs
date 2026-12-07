@@ -22,13 +22,14 @@
 
 import { randomUUID } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync } from 'node:fs';
-import { resolve as resolvePath, isAbsolute, join } from 'node:path';
-import { homedir } from 'node:os';
+import { resolve as resolvePath, isAbsolute, join, dirname } from 'node:path';
+import { homedir, platform as osPlatform } from 'node:os';
 import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS } from '../orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
+import { HANDS_ASK, HANDS_DENY, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand } from '../hands.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
 // calls the mode that asks; newer CLIs name it 'manual' on the command line.)
@@ -81,7 +82,14 @@ export async function authStatus(bin, env) {
 
 // The folders every session is kept out of, whatever mode: keys, cloud
 // credentials, and y3kode's own settings.
-export function denyRules(configDir) {
+// `hands` (0.3.27): a hands conversation's settings, and only theirs (a kode conversation's are exactly as before).
+// Colin, 6 Dec 2026: "with anything that changes the live site or pushes code needing the user's okay first". So
+// pushing, merging, publishing and deploying ask (hands.mjs HANDS_ASK: an ask rule prompts in every mode, auto
+// included), .env files and the founder's screenshot scripts are kept out (HANDS_DENY), and reading the web and
+// looking at a page go on without a card, so the talk is not stopped by them (WebFetch, WebSearch, the look tool).
+// hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every command, for the spellings a rule
+// misses; a hook that cannot run blocks the command instead of letting it through (onFailure "block").
+export function denyRules(configDir, { hands = null, platform = osPlatform() } = {}) {
   const home = homedir();
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
@@ -91,7 +99,16 @@ export function denyRules(configDir) {
   // beside the chat and touches nothing on the computer
   // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the
   // person's own account through their own page, shown to them with a strike
-  return { permissions: { deny: rules, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] } };
+  const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS];
+  if (!hands) return { permissions: { deny: rules, allow } };
+  // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
+  const ask = platform === 'win32' ? [...HANDS_ASK, ...HANDS_ASK.map((r) => r.replace(/^Bash\(/, 'PowerShell('))] : [...HANDS_ASK];
+  const deny = [...rules, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : [])];
+  const out = { permissions: { deny, ask, allow: [...allow, LOOK_TOOL_ID, 'WebFetch', 'WebSearch'] } };
+  if (hands.hook?.command) {
+    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }] }] };
+  }
+  return out;
 }
 
 // Values that reach the command line come from the page, so each must look like
@@ -730,8 +747,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name)) {
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID)) {
         // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
+        // (and the hands' look at a page, 0.3.27: it only reads a public page, and only a hands conversation has it)
         reply(id, { behavior: 'allow', updatedInput: input });
         return;
       }
@@ -767,8 +785,20 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
 
   // --- lifecycle ---------------------------------------------------------------
   async function start() {
-    const settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir)));
-    files.push(settings);
+    // THE HANDS' OWN SETTINGS (0.3.27, a hands conversation only): their rules, and, for a Claude Code that can block
+    // on a hook that fails (HANDS_HOOK_MIN), the hook that reads every command however it is spelled. The hook is a
+    // private file beside the settings, in a folder of their own, gone with the session like the rest.
+    let settings;
+    if (opts.hands && versionAtLeast(opts.hands.version, HANDS_HOOK_MIN)) {
+      const hook = tempFile(tmpDir, HOOK_FILE, HANDS_HOOK_SOURCE);
+      files.push(hook);
+      const path = join(dirname(hook.path), 'settings.json');
+      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env }) } })), { mode: 0o600 });
+      settings = { path };
+    } else {
+      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(opts.hands ? denyRules(configDir, { hands: {} }) : denyRules(configDir)));
+      files.push(settings);
+    }
     // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the
     // command line and gone with the session, so the memory is never in argv, `ps` or the audit
     systemFile = null;
