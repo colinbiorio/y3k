@@ -1078,9 +1078,11 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 });
 
 // (talk and browsesHere since 6 Dec 2026: a reply on its person's own home
-// screen may reach for a page, src/reading.js; none of these turns do)
+// screen may reach for a page, src/reading.js; none of these turns do.
+// strangerInWindow since 7 Dec: each turn asks whether its window holds a
+// page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere } = d;
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow } = d;
   let busy = false, roomGen = 0, hostAside = null; const camOwners = new Set();
   const room = d.room;
   ${fnOf('handle')}
@@ -1095,7 +1097,7 @@ await ok('a line typed in a tab that is not broadcasting stays in that tab', asy
       // heard: since 6 Dec 2026 handle() tells the komputer the person spoke (tend.js, THE FLOOR IS TAKEN TO SPEAK)
       tend: { isAlive: () => false, noteChat() {}, heard() {} }, runReply: async () => ({ speech: 'ok', local: false }), respondStream() {},
       goLiveAndPublish() {}, window: { dispatchEvent() {} }, showInvite() {}, windows: { monoAppend() {} },
-      talk: { heard() {}, reach() {} }, browsesHere: () => false,
+      talk: { heard() {}, reach() {} }, browsesHere: () => false, strangerInWindow: () => false,
       room: { presence: { handle: 'orion' }, mode: 'host' },
     });
     await handle('something private', null, { private: priv });

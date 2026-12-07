@@ -11,7 +11,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
+import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, ownModel, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -2075,6 +2075,12 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // say) goes no further: the site would not carry it, and the note alone
   // would tell of words that never came. What they said beside it still goes.
   if (page && !browse) { if (!text) return; page = null; }
+  // SOMEONE ELSE'S WORDS IN THIS TURN: the page it carries, or one read in the
+  // turns still in the window it sends (brain.js strangerInWindow). Asked
+  // before the turn, while the window is the one it sends. Such a turn may
+  // talk about what it read; a site it asks to open waits for their tap, since
+  // the page could have asked for it (openSites, below).
+  const stranger = !!page || strangerInWindow();
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2116,9 +2122,9 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // …and the komputer, awake, is not handed the same ask on its next beat: the
   // conversation went there itself (the beat hears of the reply: tend.noteChat)
   if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;
-  // SITES IT OPENS IN THEIR OWN BROWSER (openSites). A turn that brought a
-  // page held someone else's words: what it asks to open waits for their tap.
-  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: !!page });
+  // SITES IT OPENS IN THEIR OWN BROWSER (openSites). A turn whose window held
+  // someone else's words (`stranger`, above) only offers them, for their tap.
+  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: stranger });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.

@@ -152,7 +152,9 @@ console.log('\nthe room (src/main.js, src/brain.js):');
 await ok('a reply\'s sites are opened after it is said, from its person\'s own home screen; a turn that brought a page asks for a tap', () => {
   const main = read('src/main.js');
   const h = main.slice(main.indexOf('async function handle('), main.indexOf('// --- The opening moment'));
-  assert.match(h, /if \(roomGen === gen && browse && r\?\.open\?\.length && !r\.local && !r\.seeded\) openSites\.open\(r\.open, \{ tap: !!page \}\);/);
+  // (7 Dec 2026: not only the turn that brought a page, but every turn whose window still holds one: brain.js strangerInWindow)
+  assert.match(h, /const stranger = !!page \|\| strangerInWindow\(\);/);
+  assert.match(h, /if \(roomGen === gen && browse && r\?\.open\?\.length && !r\.local && !r\.seeded\) openSites\.open\(r\.open, \{ tap: stranger \}\);/);
   assert.match(main, /openWindow: \(u\) => window\.open\(u, '_blank', 'noopener'\),/);
   assert.match(main, /chip: \(label, go\) => toastTo\(label, 12000, go\),/);
   assert.match(main, /open: result\?\.open \|\| null \};/, 'the turn drops its sites on the way to handle');

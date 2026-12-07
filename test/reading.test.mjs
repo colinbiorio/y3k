@@ -354,4 +354,59 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
   assert.match(mainSrc, /const tend = createTend\(\{\n  reading,/, 'the komputer reads on another page than the conversation');
 });
 
+// THE ROOM, RUN (7 Dec 2026, the review of the hands): handle() and its queue
+// as main.js has them, around the real brain.js (its history, and so the
+// window each turn sends), with stand-ins for the rest. `log` keeps what the
+// room asked of the reading and of the person's browser.
+function roomRig({ browse = true, listening = false } = {}) {
+  const log = { opened: [], reached: [], heard: 0 };
+  const mic = { listening };
+  const make = new Function('d', `
+    const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, browsesHere } = d;
+    let busy = false, roomGen = 0, hostAside = null, queued = [];
+    const camOwners = new Set();
+    const room = { presence: { handle: 'orion' }, mode: 'host' };
+    const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
+    const window = { dispatchEvent() {} };
+    async function runReply(call) { busy = true; try { return await call({}); } finally { busy = false; } }
+    ${['queueMessage', 'flushQueued', 'pageTurn', 'handle'].map(fnOf).join('\n')}
+    return { handle, pageTurn, flushQueued, queueMessage, get queued() { return queued; }, get busy() { return busy; }, set busy(v) { busy = v; } };
+  `);
+  const room = make({
+    voice: { isListening: () => mic.listening, stopListening: () => { mic.listening = false; } }, camera: { captureFrame: () => null },
+    social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
+    tend: { isAlive: () => false, heard() {}, noteChat() {} },
+    talk: { heard: () => { log.heard += 1; }, reach: (r, o) => { log.reached.push({ r, ...o }); } },
+    openSites: { open: (urls, o) => { log.opened.push({ urls, ...o }); } },
+    windows: { monoAppend() {} }, body: { room: () => null },
+    respondStream: brain.respondStream, strangerInWindow: brain.strangerInWindow, browsesHere: () => browse,
+  });
+  return { room, log, mic };
+}
+const IG = 'https://www.instagram.com/';
+const brought = { cue: pageCue(PAGE, 'opened'), page: pageFor(PAGE) };
+
+await ok('after a page it read, a site it asks to open waits for their tap, for as long as that page is in the window a turn sends', async () => {
+  brain.resetHistory();
+  const { room, log } = roomRig();
+  doneWith = { open: [IG] };
+  await room.handle('open my instagram');
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: false }, 'with nobody else\'s words in the window, it did not open');
+  await room.handle('', null, { page: brought });   // the page comes back, and the reply to it asks to open a site
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true });
+  await room.handle('open my instagram');           // their next line: the page is still in the window this turn sends
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true }, 'a site opened on the say-so of a turn whose window held a page');
+  doneWith = {};
+  for (let i = 0; i < 4; i++) await room.handle('and then? ' + i);
+  doneWith = { open: [IG] };
+  await room.handle('open my instagram');
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true }, 'the mark went before the page left the window');
+  doneWith = {};
+  await room.handle('one more');
+  doneWith = { open: [IG] };
+  await room.handle('open my instagram');           // the page's turns have left the window: it opens again
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: false });
+  doneWith = {};
+});
+
 console.log(`\n${passed} passed`);
