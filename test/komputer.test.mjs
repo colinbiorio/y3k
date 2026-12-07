@@ -92,21 +92,23 @@ function quick() {
   return () => { globalThis.setTimeout = realSetTimeout; };
 }
 
-// a fresh page and one tend on it; `rig.press()` is a press of the komputer mark
-function rig({ speak = async () => {}, beatLimitMs, reading } = {}) {
+// a fresh page and one tend on it; `rig.press()` is a press of the komputer mark.
+// s.win keeps what the windows were asked to show; `aside` is a line of their
+// host's waiting for the next beat (main.js hostAside).
+function rig({ speak = async () => {}, beatLimitMs, reading, aside = null } = {}) {
   docEls = {};
   docBody.clear();
   docBody.add('in-home');
-  const s = { busy: false, gen: 0, said: [], spoken: [], alive: [], asides: [], busyWhenSpoken: [] };
+  const s = { busy: false, gen: 0, said: [], spoken: [], alive: [], asides: [], busyWhenSpoken: [], win: [], invites: [], aside };
   const tend = createTend({
     body: new Proxy({}, { get: () => () => {} }),
     social: new Proxy({ isHosting: () => false }, { get: (t, k) => t[k] || (() => {}) }),
     showCaption: (t) => s.said.push(t), getRoom: () => ({ presence: { handle: 'orion' }, mode: 'host' }), getOwnHandle: () => 'orion',
-    reader: new Proxy({}, { get: () => () => {} }), windows: new Proxy({}, { get: () => () => {} }),
+    reader: new Proxy({}, { get: () => () => {} }), windows: new Proxy({}, { get: (t, k) => (...a) => { s.win.push([k, ...a]); } }),
     getBusy: () => s.busy, setBusy: (v) => { s.busy = v; }, getGen: () => s.gen,
     speak: async (t) => { s.spoken.push(t); s.busyWhenSpoken.push(s.busy); await speak(t); }, stopSpeak() {},
-    onAlive: (on) => s.alive.push(on), getHostAside: () => null, restoreHostAside: (a) => s.asides.push(a),
-    getMusic: () => '', onInvite() {}, isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(reading ? { reading } : {}),
+    onAlive: (on) => s.alive.push(on), getHostAside: () => { const a = s.aside; s.aside = null; return a; }, restoreHostAside: (a) => s.asides.push(a),
+    getMusic: () => '', onInvite: (i) => s.invites.push(i), isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(reading ? { reading } : {}),
   });
   return { tend, s, press: () => docEls['brain-toggle'].fire('click'), dance: () => docEls['chat-dance'].fire('click') };
 }
@@ -322,6 +324,95 @@ await ok('a gesture that lands on a reply is let go too', async () => {
     await tick(15);
     assert.equal(s.busy, true);
     s.busy = false;
+  } finally { tend.stop(); done(); }
+});
+
+// A THOUGHT LET GO STILL HAPPENED ON THE SITE (7 Dec 2026, the review of the
+// hands): the beat returned before any of its bookkeeping, so its record of
+// what it did went wrong (a post it did not know it put up, a recall that
+// never reached it, windows out of date), and its host's aside was handed back
+// to be heard a second time.
+await ok('a thought let go as it lands keeps what the site already did with it; only its words, its body and where it meant to look go', async () => {
+  onKey();
+  const first = defer();
+  answering((n) => (n === 1 ? first.p : n === 2 ? said('After the reply.') : new Promise(() => {})));
+  const done = quick();
+  const { tend, s, press } = rig({ aside: 'look at the sea for me' });
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 1));
+    assert.match(beats()[0].body.messages[0].content, /While you were thinking, your host said to you: "look at the sea for me"/);
+    s.busy = true;   // a reply to them is being said as the thought lands
+    first.res(answer({ available: true, mood: 'excited', speech: 'Over the reply.', invite: 'chess', nav: 'https://example.com/elsewhere',
+      memory: { long: 'L', short: 'S' }, work: { title: 'W', body: 'b' }, journal: 'a line', journalCount: 7, post: { text: 'a post it put up' },
+      letter: { to: 'kit' }, clips: [{ text: 'c' }], recalled: { query: 'the sea', entries: [{ when: 'May', text: 'the sea was grey' }] }, budget: { remaining: 3 } }));
+    assert.ok(await until(() => s.win.some((w) => w[0] === 'feedShow')), 'the post it put up never showed in its window');
+    const shown = s.win.map((w) => w[0]);
+    for (const k of ['memSet', 'workSet', 'journalSet', 'recallFlash']) assert.ok(shown.includes(k), k + ': what the site kept was not kept here');
+    assert.ok(docBody.has('feed-open'));
+    assert.deepEqual([s.said, s.spoken, s.invites], [[], [], []], 'the thought was said, or its invitation made, over the reply');
+    assert.deepEqual(s.asides, [], 'the aside the site already heard was handed back, to be heard again');
+    assert.ok(!asked.some((a) => a.url.startsWith('/api/fetch')), 'it went to read while the conversation had the floor');
+    assert.equal(s.busy, true, 'the beat took the reply\'s floor, or gave it away');
+    s.busy = false;   // the reply is done
+    assert.ok(await until(() => beats().length === 2), 'the waking stopped');
+    const next = beats()[1].body.messages[0].content;
+    for (const re of [/so you let that thought go unsaid/, /your letter is away across the sky to @kit/, /you put a post up on the feed/,
+      /you kept a line in your journal/, /you clipped 1 passage/, /You reached into your journal for "the sea" and found:\n- May: the sea was grey/]) {
+      assert.match(next, re, 'its next beat does not know: ' + re);
+    }
+    assert.ok(!/While you were thinking, your host said to you/.test(next), 'the aside was heard twice');
+  } finally { tend.stop(); done(); }
+});
+
+await ok('…and one that spent the last of the budget still rests the komputer, as a gesture let go ends the dance', async () => {
+  onKey();
+  for (const go of ['press', 'dance']) {
+    const first = defer();
+    answering((n) => (n === 1 ? first.p : said('Never.')));
+    const done = quick();
+    const r = rig();
+    try {
+      asked.length = 0;
+      r[go]();
+      assert.ok(await until(() => beats().length === 1));
+      r.s.busy = true;
+      first.res(answer({ available: true, mood: 'calm', speech: 'Over the reply.', budget: { remaining: 0 } }));
+      assert.ok(await until(() => r.s.alive.includes(false)), go + ': a budget a thought let go emptied did not stop it');
+      r.s.busy = false;
+      await tick(15);
+      assert.equal(beats().length, 1, go + ': it thought on past $0');
+    } finally { r.tend.stop(); done(); }
+  }
+});
+
+await ok('a reflection let go keeps its journal, its memory and its work too', async () => {
+  onKey();
+  let reflection = null;
+  answering((n, o) => {
+    if (JSON.parse(o.body).tend !== 'reflect') return answer({ available: true, mood: 'calm', budget: { remaining: 5 } });   // quiet beats
+    reflection ||= defer();
+    return reflection.p;
+  });
+  const done = quick();
+  const { tend, s, press } = rig();
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => reflection, 8000), 'no reflection came');
+    s.busy = true;
+    reflection.res(answer({ available: true, mood: 'calm', speech: 'What I want.', invite: 'chess', journal: 'a reflected line', journalCount: 3,
+      memory: { long: 'L2' }, work: { title: 'W2', body: 'b2' }, budget: { remaining: 5 } }));
+    assert.ok(await until(() => s.win.some((w) => w[0] === 'journalSet' && w[1] === 3)), 'the journal line it kept was not kept here');
+    assert.ok(s.win.some((w) => w[0] === 'memSet') && s.win.some((w) => w[0] === 'workSet'));
+    assert.deepEqual([s.spoken, s.invites], [[], []], 'the reflection was said over the reply');
+    const n = beats().length;
+    s.busy = false;
+    assert.ok(await until(() => beats().length > n));
+    const next = beats().at(-1).body.messages[0].content;
+    assert.match(next, /so you let that thought go unsaid/);
+    assert.match(next, /you kept a line in your journal/);
   } finally { tend.stop(); done(); }
 });
 

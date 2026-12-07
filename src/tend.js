@@ -611,8 +611,13 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       }
       failsInRow = 0;
       // a reply has the body now, or they spoke while it was on its way: the
-      // conversation moved on, and this gesture is let go
-      if (getBusy() || heardN !== heardAt) return;
+      // conversation moved on, and this gesture is let go (what it spent is
+      // shown, and a budget it emptied stops the dance all the same)
+      if (getBusy() || heardN !== heardAt) {
+        showBudget(r.budget);
+        if (r.budget && r.budget.remaining <= 0) stopAlive();
+        return;
+      }
       applyTurn(r, gen, h);   // body only — the server strips dance speech
       // a wordless gesture still reaches a live audience (applyTurn only
       // publishes speaking turns)
@@ -749,16 +754,21 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         // (an answer that is only an error is not a reflection: it has no `available`)
         if (rr?.available) {
           failsInRow = 0;
-          if (!mayTake()) { noteBeat(LET_GO); return; }
-          take();
-          applyTurn(rr, gen, h);
-          await voiceThought(rr, h);
-          if (autoStale(gen)) return;
-          if (rr.speech) noteBeat(`you reflected: "${rr.speech.slice(0, 140)}"`);
-          else noteBeat('you sat with your own record for a moment');
-          // Reflection is where wants surface — an invitation found there
-          // renders like any other, and the thread records that it was made.
-          if (rr.invite) { onInvite?.(rr.invite); noteBeat('you invited them to a game of ' + rr.invite); }
+          // Let go unsaid if the conversation has the floor (THE FLOOR IS
+          // TAKEN TO SPEAK, below): its words and its body go with it, but what
+          // the site already kept of it (its journal, its memory, its work,
+          // what it spent) stands, and is kept here too.
+          if (mayTake()) {
+            take();
+            applyTurn(rr, gen, h);
+            await voiceThought(rr, h);
+            if (autoStale(gen)) return;
+            if (rr.speech) noteBeat(`you reflected: "${rr.speech.slice(0, 140)}"`);
+            else noteBeat('you sat with your own record for a moment');
+            // Reflection is where wants surface — an invitation found there
+            // renders like any other, and the thread records that it was made.
+            if (rr.invite) { onInvite?.(rr.invite); noteBeat('you invited them to a game of ' + rr.invite); }
+          } else noteBeat(LET_GO);
           if (rr.journal) {
             windows.journalSet?.(rr.journalCount, rr.journal);
             lastJournalCount = rr.journalCount || lastJournalCount;
@@ -878,20 +888,28 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         return;
       }
       failsInRow = 0;
-      if (!mayTake()) {
-        if (aside) restoreHostAside?.(aside);   // unless they have said something newer since
-        noteBeat(LET_GO);
-        return;
+      // A THOUGHT LET GO STILL HAPPENED ON THE SITE (7 Dec 2026, the review of
+      // the hands). If the conversation has the floor now (mayTake), its
+      // words, its body, an invitation and where it meant to look go with the
+      // thought, unsaid. What the site already did with it stands, and is kept
+      // here as it is for a thought that was said: its memory, its work, its
+      // intentions, its journal, a post that went up, a letter that went out,
+      // its clippings, a recall to hand the next beat, what it spent and the
+      // stop at $0. Its host's aside was heard by the site, so it is not
+      // handed back to be heard again.
+      const say = mayTake();
+      if (say) {
+        take();
+        applyTurn(r, gen, h);   // body + caption + (if speaking & live) publish
       }
-      take();
-      applyTurn(r, gen, h);   // body + caption + (if speaking & live) publish
       hoursNote('beats');
-      if (r.speech) hoursNote('said');
-      if (r.invite) { onInvite?.(r.invite); noteBeat('you invited them to a game of ' + r.invite); }
+      if (say && r.speech) hoursNote('said');
+      if (say && r.invite) { onInvite?.(r.invite); noteBeat('you invited them to a game of ' + r.invite); }
       noteWorld(r);
       showBudget(r.budget);
       // Thread notes: what this beat actually did, in its own recent past.
-      if (r.speech) noteBeat(`you said: "${r.speech.slice(0, 140)}"`);
+      if (!say) noteBeat(LET_GO);
+      else if (r.speech) noteBeat(`you said: "${r.speech.slice(0, 140)}"`);
       else if (r.rest) noteBeat('you rested');
       else noteBeat('you stayed quiet, shifting');
       if (r.clips?.length) noteBeat(`you clipped ${r.clips.length} passage${r.clips.length === 1 ? '' : 's'} into your clippings`);
@@ -926,7 +944,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       if (r.intended?.length) noteBeat(`you decided you mean to: ${r.intended.join('; ').slice(0, 140)}`);
       if (r.released?.length) noteBeat(`you let go of: ${r.released.join('; ').slice(0, 80)}`);
       // A silent drift still moves the orb for a live audience.
-      if (!r.speech && social.isHosting()) social.publishTurn(h, { mood: r.mood, form: r.form, scheme: r.scheme, paint: r.paint });
+      if (say && !r.speech && social.isHosting()) social.publishTurn(h, { mood: r.mood, form: r.form, scheme: r.scheme, paint: r.paint });
       for (const c of (r.clips || [])) { reader?.clip(c); if (social.isHosting()) social.publishClip(h, c); }
       if (r.post) {
         hoursNote('posts');
@@ -943,6 +961,12 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         feedIdle = 0;
         document.body.classList.remove('feed-open');
         if (social.isHosting()) social.publishFeedEnd(h);
+      }
+      // let go: nothing is said and it looks nowhere this beat (the floor is
+      // the conversation's), but a budget it emptied stops it all the same
+      if (!say) {
+        if (r.budget && r.budget.remaining <= 0) stopAlive();
+        return;
       }
       // Speak the thought aloud, in its own voice, and pace the next beat to
       // begin after it finishes — thinking out loud, not talking over itself.
