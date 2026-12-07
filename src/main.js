@@ -1316,7 +1316,7 @@ const airden = createAirden({
     .then((r) => (r.ok ? r.json() : { available: false, reason: r.status === 409 ? 'reload' : r.status === 401 || r.status === 403 ? 'refused' : 'upstream' }),
       // the site could not be reached: said as that (brain.js whyLine), not as the provider
       (e) => ({ available: false, reason: 'network', ...(e?.name === 'TypeError' ? { why: 'offline' } : {}) })),
-  context: () => ({ exchange: recentTurns(4), tz: localTz(), keyFields: keyFields() }),
+  context: () => ({ exchange: recentTurns(4), heard: strangerInWindow(), tz: localTz(), keyFields: keyFields() }),
   floor: { held: () => busy, take: () => { busy = true; }, give: () => { busy = false; flushQueued(); } },
   waiting: () => queued.length > 0,
   gen: () => roomGen,
@@ -2051,7 +2051,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
 
   return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // where it reached, on its person's own home screen (brain.js reachOf)
-    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
+    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null, held: !!result?.held };
 }
 
 // Publish a turn to viewers ONLY while broadcasting. Going live is now an
@@ -2097,13 +2097,14 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // SOMEONE ELSE'S WORDS IN THIS TURN: the page it carries, or one read in the
   // turns still in the window it sends (brain.js strangerInWindow). Asked
   // before the turn, while the window is the one it sends. Such a turn may
-  // talk about what it read; a site it asks to open waits for their tap, since
-  // the page could have asked for it (openSites, below). (A note alone, that a
-  // page did not open, carries nobody's words.)
+  // talk about what it read; a search or an address they did not name waits
+  // for their tap, since the page could have asked for it (talk, below). (A
+  // note alone, that a page did not open, carries nobody's words.)
   const stranger = !!page?.page || strangerInWindow();
   // …and THEIR OWN WORDS IN THIS TURN, not a note the room wrote itself: a
-  // site opens without their tap only when they asked for it, here.
-  const theirs = !!text && !text.startsWith('(');
+  // site opens without their tap only when these name it, and an address
+  // they name is read without one (open-sites.js namedIn).
+  const said = text && !text.startsWith('(') ? text : '';
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2140,17 +2141,18 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
   if (roomGen === gen && r?.invite && !r.local && !r.seeded) showInvite(r.invite);
   // WHERE IT REACHED (talk): the page opens in the background now, the floor
-  // open, and comes back to it in a turn of its own (a new address, after a
-  // page it read, only on their tap: `stranger`, above)
-  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen, stranger });
+  // open, and comes back to it in a turn of its own (a new address they did
+  // not name, after a page it read or while its memory holds someone else's
+  // words, only on their tap: `stranger`, above, and the site's `held`)
+  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen, stranger, held: !!r.held, said });
   // …and the komputer, awake, is not handed the same ask on its next beat: the
   // conversation went there itself (the beat hears of the reply: tend.noteChat)
   if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;
-  // SITES IT OPENS IN THEIR OWN BROWSER (openSites), when they asked in this
-  // turn (`theirs`, above). One it opens of its own accord, or from a turn
-  // whose window held someone else's words (`stranger`), is only offered, for
-  // their tap: their asking is the yes, and its own choosing is not.
-  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: stranger || !theirs });
+  // SITES IT OPENS IN THEIR OWN BROWSER (openSites): a site their words in this
+  // turn name (`said`, above) opens; any other, whatever asked for it (a page,
+  // its memory, a letter, its own choosing), is only offered, for their tap.
+  // Their asking is the yes.
+  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { said });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.

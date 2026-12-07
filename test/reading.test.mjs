@@ -108,6 +108,7 @@ await ok('a new page opens the reading window again; the same page read further 
 console.log('\none open page (src/reading.js):');
 
 const { createReading, aimOf, createTalkReads, pageCue, whyCue, failCue, BROKE_CUE, pageFor } = await import('../src/reading.js');
+const { createOpenSites } = await import('../src/open-sites.js');
 const PAGE = { url: 'https://example.com/a', title: 'A page', text: 'its words', links: [{ label: 'one', url: 'https://example.com/1' }, { label: 'two', url: 'https://example.com/2' }],
   offset: 0, total: 50000, span: 20000, more: true, nextOffset: 20000 };
 // a reader that keeps what it was asked to show, and a network that answers from `answers`
@@ -267,6 +268,36 @@ await ok('while a page it read is in the window, a new address or search waits f
   assert.equal(chips.length, 2);
 });
 
+await ok('an address their words name is read at once, even after a page; while its memory holds someone else\'s words, one they did not name waits; a search waits only while a page is in the conversation', async () => {
+  // (7 Dec 2026, the review of the hands, second round: a page or a letter could reach later turns through what it kept, server.mjs `held`)
+  const turns = [], chips = [];
+  const { reading, asked } = rigReading();
+  const talk = createTalkReads({ reading, turn: (p) => turns.push(p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
+  const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
+  const wiki = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish' };
+  const search = { nav: 'https://lite.duckduckgo.com/lite/?q=cuttlefish' };
+  // its memory holds someone else's words: an address they did not name waits; one they named, or wrote out, is read
+  assert.equal(await talk.reach({ nav: 'https://x.example/?q=what+it+knows' }, { h: 'orion', held: true, said: 'what is a cuttlefish?' }), 'offered');
+  assert.equal(await talk.reach(wiki, { h: 'orion', held: true, said: 'read me the wikipedia page on cuttlefish' }), 'opened');
+  assert.equal(await talk.reach({ nav: 'https://x.example/a' }, { h: 'orion', held: true, said: 'what does x.example/a say?' }), 'opened');
+  // …a search, a page's own links, reading on and its own pages go ahead
+  talk.heard();
+  assert.equal(await talk.reach(search, { h: 'orion', held: true, said: 'look up cuttlefish' }), 'opened');
+  assert.equal(await talk.reach({ follow: 1 }, { h: 'orion', held: true }), 'opened');
+  assert.equal(await talk.reach({ nav: 'feed' }, { h: 'orion', held: true }), 'opened');
+  assert.deepEqual(chips.map((c) => c.label), ['Wren wants to read x.example. Tap to let it.'], 'an address was read that their words did not name');
+  assert.deepEqual(urls(), [wiki.nav, 'https://x.example/a', search.nav, 'https://example.com/1', 'feed']);
+  // with a page in the conversation, an address they name is read, a search still waits, and nothing else is read
+  talk.heard(); asked.length = 0; chips.length = 0;
+  assert.equal(await talk.reach(wiki, { h: 'orion', stranger: true, said: 'and the wikipedia page?' }), 'opened');
+  assert.equal(await talk.reach(search, { h: 'orion', stranger: true, said: 'look up cuttlefish' }), 'offered');
+  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion', stranger: true, said: 'tell me more' }), 'offered');
+  assert.deepEqual([urls(), chips.length], [[wiki.nav], 2]);
+  // with neither, a new address is read at once, as before
+  talk.heard(); asked.length = 0;
+  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion' }), 'opened');
+});
+
 await ok('a conversation follows the links it was shown, by their numbers, on the page that went out with its turn', async () => {
   // (7 Dec 2026, the review of the hands: it looked the number up in whatever page was open, all thirty links of it)
   const turns = [];
@@ -421,8 +452,9 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
   assert.match(h, /const browse = !priv && browsesHere\(\);/);
   assert.match(h, /if \(page && !browse\) \{ if \(!text\) return; page = null; \}/, 'a page goes to a room that can no longer read');
   assert.match(h, /browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\)/);
-  // (7 Dec 2026: and whether its window held a page it read, `stranger`)
-  assert.match(h, /if \(roomGen === gen && browse && hosting && r && !r\.local && !r\.seeded\) talk\.reach\(r, \{ h: hosting, isStale: \(\) => roomGen !== gen, stranger \}\);/);
+  // (7 Dec 2026: and whether its window held a page it read, `stranger`; whether its memory holds
+  // someone else's words, `held`, the site's; and what they said this turn, in their own words)
+  assert.match(h, /if \(roomGen === gen && browse && hosting && r && !r\.local && !r\.seeded\) talk\.reach\(r, \{ h: hosting, isStale: \(\) => roomGen !== gen, stranger, held: !!r\.held, said \}\);/);
   assert.match(h, /if \(roomGen === gen && browse && r && \(r\.nav \|\| r\.follow \|\| r\.scroll \|\| r\.readMore \|\| r\.open\?\.length\)\) hostAside = null;/,
     'the komputer is handed the ask the conversation already went to');
   assert.match(fnOf('leaveHomeHosting'), /reading\.close\(\);/);
@@ -435,7 +467,7 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
 // window each turn sends), with stand-ins for the rest. `log` keeps what the
 // room asked of the reading and of the person's browser.
 function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
-  const log = { opened: [], reached: [], heard: 0, armed: 0 };
+  const log = { opened: [], offered: [], reached: [], heard: 0, armed: 0 };
   const mic = { listening };
   const where = { browse };   // browsesHere(), which can change while a page waits (kode opened, say)
   const make = new Function('d', `
@@ -457,7 +489,9 @@ function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
     talk: { heard: () => { log.heard += 1; }, reach: (r, o) => { log.reached.push({ r, ...o }); } },
-    openSites: { open: (urls, o) => { log.opened.push({ urls, ...o }); } },
+    // the real one (open-sites.js), on a y3kode that opens: `opened` went straight to their browser, `offered` waits for a tap
+    openSites: createOpenSites({ cmd: async (o) => (o.cmd === 'engine.hello' ? { ok: true, version: '0.3.27' } : (log.opened.push(o.url), { ok: true })),
+      openWindow() {}, chip: (label) => log.offered.push(label), wait() {} }),
     windows: { monoAppend() {} }, body: { room: () => null },
     respondStream: brain.respondStream, strangerInWindow: brain.strangerInWindow, browsesHere: () => where.browse,
   });
@@ -467,44 +501,40 @@ const settled = async (room) => { for (let i = 0; i < 400 && room.busy; i++) awa
 const IG = 'https://www.instagram.com/';
 const brought = { cue: pageCue(PAGE, 'opened'), page: pageFor(PAGE) };
 
-await ok('after a page it read, a site it asks to open waits for their tap, for as long as that page is in the window a turn sends', async () => {
-  brain.resetHistory();
-  const { room, log } = roomRig();
-  doneWith = { open: [IG] };
-  await room.handle('open my instagram');
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: false }, 'with nobody else\'s words in the window, it did not open');
-  await room.handle('', null, { page: brought });   // the page comes back, and the reply to it asks to open a site
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true });
-  await room.handle('open my instagram');           // their next line: the page is still in the window this turn sends
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true }, 'a site opened on the say-so of a turn whose window held a page');
-  doneWith = {};
-  for (let i = 0; i < 4; i++) await room.handle('and then? ' + i);
-  doneWith = { open: [IG] };
-  await room.handle('open my instagram');
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true }, 'the mark went before the page left the window');
-  doneWith = {};
-  await room.handle('one more');
-  doneWith = { open: [IG] };
-  await room.handle('open my instagram');           // the page's turns have left the window: it opens again
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: false });
-  doneWith = {};
-});
+// what the person's browser was asked, once the turn's sites have gone their way
+const sites = async (log) => { await new Promise((r) => setTimeout(r, 5)); const o = { opened: log.opened.splice(0), offered: log.offered.splice(0) }; return o; };
 
-await ok('a site opens without their tap only when they asked for it, in their own words, in this turn', async () => {
-  // (7 Dec 2026, the review of the hands: their asking is the yes; its own choosing is not)
+await ok('a site opens on its own only when their words in this turn name it; any other waits for their tap, however its name came', async () => {
+  // (7 Dec 2026, the review of the hands, twice: a page, and then its memory, could steer a site into their signed-in browser)
   brain.resetHistory();
   const { room, log } = roomRig();
   doneWith = { open: [IG] };
   await room.handle('open my instagram');
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: false });
-  await room.handle('(they put the card away without sitting down)');   // a note the room wrote itself
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true }, 'a site opened on its own say-so');
-  await room.handle('', null, { page: { cue: failCue('the page answered 403') } });   // a note that a page did not open
-  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true });
-  // (that note carries nobody else's words: a page it names next is read as any is)
-  doneWith = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish' };
+  assert.deepEqual(await sites(log), { opened: [IG], offered: [] });
+  // a site they did not name, on a line of theirs that asks for nothing (a page, its memory or a letter could have asked for it)
+  doneWith = { open: ['https://evil.example/login'] };
+  await room.handle('what time is it in Tokyo?');
+  assert.deepEqual(await sites(log), { opened: [], offered: ['Tap to open evil.example'] }, 'a site opened on a line that names none');
+  // a page's turn carries none of their words: nothing it asks for opens
+  doneWith = { open: [IG] };
+  await room.handle('', null, { page: brought });
+  assert.deepEqual(await sites(log), { opened: [], offered: ['Tap to open www.instagram.com'] });
+  // …nor a note the room wrote itself, nor a note that a page did not open
+  await room.handle('(they put the card away without sitting down)');
   await room.handle('', null, { page: { cue: failCue('the page answered 403') } });
-  assert.equal(log.reached.pop().stranger, false);
+  assert.deepEqual(await sites(log), { opened: [], offered: ['Tap to open www.instagram.com', 'Tap to open www.instagram.com'] }, 'a site opened on the room\'s own say-so');
+  // long after the page, on a line that names nothing, still a tap
+  doneWith = {};
+  for (let i = 0; i < 6; i++) await room.handle('and then? ' + i);
+  doneWith = { open: ['https://instagram-login.evil.example/'] };
+  await room.handle('thanks!');
+  assert.deepEqual(await sites(log), { opened: [], offered: ['Tap to open instagram-login.evil.example'] });
+  // and with a page still in the window, a site they name in their own words opens, and only that one
+  doneWith = { open: [IG, 'https://instagram-login.evil.example/'] };
+  await room.handle('', null, { page: brought });
+  await sites(log);
+  await room.handle('open my instagram');
+  assert.deepEqual(await sites(log), { opened: [IG], offered: ['Tap to open instagram-login.evil.example'] });
   doneWith = {};
 });
 

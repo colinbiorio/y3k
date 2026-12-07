@@ -17,6 +17,7 @@
 // scrolling back and following a link all move that one gaze.
 
 import { unshut } from './windows.js';
+import { namedIn } from './open-sites.js';   // a site their own words name
 
 const SPAN = 20000;   // the proxy's stretch of a page (fetchproxy.mjs), and the step a scroll moves by
 
@@ -166,15 +167,19 @@ export const pageFor = (p) => ({
   offset: Number(p?.offset) || 0, more: !!p?.more,
 });
 
-// A NEW ADDRESS, WHILE A PAGE IT READ IS STILL IN THE CONVERSATION, WAITS FOR
+// A NEW ADDRESS, WHILE SOMEONE ELSE'S WORDS COULD HAVE ASKED FOR IT, WAITS FOR
 // THEIR TAP (7 Dec 2026, the review of the hands). The address a reply writes
 // can carry what it knows (their words, its memory) to whoever runs that
 // place, and a page it read can ask for exactly that ("now read
-// https://x.example/?q=..."). A search can be sent on from the search page
-// too. A page's own links were set before it saw anything of theirs, and
-// reading on goes nowhere new, so those go ahead; the feed, its letters and
-// its shelf never leave the site. Anything else is offered to the person, on
-// a chip that says where (main.js toastTo), and opens on their tap.
+// https://x.example/?q=..."), at once or later, through what it kept of the
+// page in its memory (or of a letter, or the feed: server.mjs `held`). So
+// while a page it read is still in the conversation, or its memory holds
+// someone else's words, an address they did not name in their own words this
+// turn (open-sites.js namedIn) is offered to them, on a chip that says where
+// (main.js toastTo), and read on their tap. A search waits while a page is in
+// the conversation: the search page can send it on. A page's own links were
+// set before it saw anything of theirs, and reading on goes nowhere new, so
+// those go ahead; the feed, its letters and its shelf never leave the site.
 const OWN_PAGE = /^(feed|letters|shelf([\s:].*)?)$/i;
 const SEARCHES = 'https://lite.duckduckgo.com/lite/?q=';   // where server.mjs resolveNav sends a search
 export function askLine(url, who = 'Orion') {
@@ -222,14 +227,19 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () =
     reset() { shown = null; },
     // A reply reached (r: nav, follow, scroll, readMore). h: whose presence
     // reads; isStale: the room moved on; stranger: the turn's window held a
-    // page it read (main.js handle, brain.js strangerInWindow). → what
-    // happened: 'opened', 'cue' (said why there is nothing to read), 'failed',
-    // 'broke', 'stale', 'enough' (the run is spent), 'offered' (a new address
-    // waits for their tap), or null (it reached for nothing).
-    async reach(r, { h, isStale = () => false, stranger = false } = {}) {
+    // page it read (main.js handle, brain.js strangerInWindow); held: its
+    // memory holds someone else's words (server.mjs); said: what the person
+    // said this turn, in their own words. → what happened: 'opened', 'cue'
+    // (said why there is nothing to read), 'failed', 'broke', 'stale',
+    // 'enough' (the run is spent), 'offered' (a new address waits for their
+    // tap), or null (it reached for nothing).
+    async reach(r, { h, isStale = () => false, stranger = false, held = false, said = '' } = {}) {
       const aim = h ? aimOf(r, r?.follow ? shown : (shown || reading.cur())) : null;
       if (!aim) return null;
-      if (stranger && aim.how === 'opened' && !OWN_PAGE.test(aim.url)) {
+      const search = String(aim.url || '').startsWith(SEARCHES);
+      const waits = aim.how === 'opened' && !OWN_PAGE.test(aim.url)
+        && (search ? stranger : (stranger || held) && !namedIn(said, aim.url));
+      if (waits) {
         // their tap is their say, as a word of theirs is: a fresh run begins
         chip(askLine(aim.url, name()), () => { if (isStale()) return; chain = 0; go(aim, { h, isStale }); });
         return 'offered';

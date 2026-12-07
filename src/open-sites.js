@@ -10,11 +10,10 @@
 //     setWindowOpenHandler, shell.openExternal);
 //   - a browser tab: a popup opened outside a click is blocked, so a chip says
 //     where it would go, and their tap opens it.
-// A turn whose context held someone else's words (a page it read, still in
-// the conversation) opens nothing on its own: a page could have asked for the
-// address. Nor does a turn they did not ask in their own words: their asking
-// is the yes. Those sites wait for the person's tap, every time (main.js
-// handle, `tap`).
+// A site opens without their tap only when what they said this turn names it
+// (namedIn, below): their asking is the yes. Any other site, whatever asked
+// for it (a page it read, its memory, a letter, its own choosing), waits for
+// their tap, every time (main.js handle, `said`).
 
 import { openableUrl } from './tags.mjs';
 import { versionAtLeast } from './life.js';   // the one comparison of y3kode's versions
@@ -23,6 +22,42 @@ export const ENGINE_OPENS = '0.3.27';   // the first y3kode that answers browser
 const CHIP_MS = 12000;                  // how long a chip waits for a tap before the next one shows
 
 export const hostOf = (u) => { try { return new URL(u).host; } catch { return String(u || '').slice(0, 60); } };
+
+// A SITE THEIR OWN WORDS NAME (7 Dec 2026, the review of the hands). Their
+// words this turn name a site when they hold its address ("instagram.com",
+// "news.ycombinator.com/item?id=1"), or, for a site people ask for by its
+// name, that name ("open my instagram and tiktok"). Not any word that happens
+// to be some address's first part: anyone can buy thanks.example or a name
+// they say every day, and a page or a letter could have planted it in what
+// Orion remembers. So a name counts only for the sites below (and the places
+// under them, www.instagram.com and music.youtube.com), and an address they
+// write out counts only as written. Every other site waits for their tap.
+const BY_NAME = {
+  instagram: ['instagram.com'], insta: ['instagram.com'], tiktok: ['tiktok.com'], youtube: ['youtube.com', 'youtu.be'],
+  facebook: ['facebook.com'], twitter: ['twitter.com', 'x.com'], bluesky: ['bsky.app'], linkedin: ['linkedin.com'],
+  reddit: ['reddit.com'], pinterest: ['pinterest.com'], snapchat: ['snapchat.com'], whatsapp: ['whatsapp.com'],
+  discord: ['discord.com'], twitch: ['twitch.tv'], spotify: ['spotify.com'], soundcloud: ['soundcloud.com'],
+  netflix: ['netflix.com'], gmail: ['gmail.com', 'mail.google.com'], google: ['google.com'], github: ['github.com'],
+  wikipedia: ['wikipedia.org'], amazon: ['amazon.com'],
+};
+// a name as an address is compared: lowercase, no dot at its end, no www. or m. in front
+const bare = (h) => String(h || '').toLowerCase().replace(/\.+$/, '').replace(/^(www|m)\./, '');
+// words: what they said this turn (never a note the room wrote). url: the site.
+export function namedIn(words, url) {
+  const said = String(words || '').toLowerCase();
+  if (!said.trim()) return false;
+  let host = '';
+  try { host = bare(new URL(String(url)).hostname); } catch { return false; }
+  if (!host) return false;
+  // its address, written out
+  for (const m of said.matchAll(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/g)) if (bare(m[0]) === host) return true;
+  // its name, for a site people ask for by name
+  for (const w of new Set(said.split(/[^a-z0-9]+/))) {
+    if (!Object.hasOwn(BY_NAME, w)) continue;
+    if (BY_NAME[w].some((d) => host === d || host.endsWith('.' + d))) return true;
+  }
+  return false;
+}
 
 // cmd: y3kode's command door (own-brain.js engineCmd). desktop(): this is the
 // y3k app. openWindow(url): window.open. chip(label, go): a tap-to-open chip
@@ -41,19 +76,23 @@ export function createOpenSites({ cmd, desktop = () => false, openWindow, chip, 
     chip(`Tap to open ${hostOf(list[i])}${of}`, () => { openWindow(list[i]); next(); });
     wait(next, CHIP_MS);
   }
-  // urls: what the reply asked for (checked again here). tap: only on the
-  // person's tap. → how each went: 'engine', 'app' or 'chip', in order.
-  async function open(urls, { tap = false } = {}) {
+  // urls: what the reply asked for (checked again here). said: what the
+  // person said this turn, in their own words: a site it names opens
+  // straight away, and every other only on their tap (namedIn).
+  // → how each went: 'engine', 'app' or 'chip', in order.
+  async function open(urls, { said = '' } = {}) {
     const list = [...new Set((Array.isArray(urls) ? urls : []).map(openableUrl).filter(Boolean))].slice(0, 3);
     const how = [];
     const toTap = [];
-    const engine = !tap && list.length ? await engineOpens() : false;
+    const asked = list.filter((u) => namedIn(said, u));
+    const engine = asked.length ? await engineOpens() : false;
     for (const u of list) {
-      if (!tap && engine) {
+      const theirs = asked.includes(u);
+      if (theirs && engine) {
         const r = await Promise.resolve().then(() => cmd({ cmd: 'browser.open', url: u })).catch(() => null);
         if (r?.ok) { how.push('engine'); continue; }
       }
-      if (!tap && desktop()) { openWindow(u); how.push('app'); continue; }
+      if (theirs && desktop()) { openWindow(u); how.push('app'); continue; }
       toTap.push(u); how.push('chip');
     }
     chips(toTap);

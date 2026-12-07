@@ -4,14 +4,15 @@
 // its person's own home screen may say <<open: https://...>> now, and the page
 // opens it where they are signed in: through y3kode (browser.open, 0.3.27),
 // straight to their browser in the y3k app, or on their tap in a browser tab.
-// A turn that brought a page (someone else's words) opens nothing on its own.
+// A site opens on its own only when their words in that turn name it; any
+// other waits for their tap (7 Dec 2026, the review of the hands).
 // Run: node test/open-sites.test.mjs
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseOpen, openableUrl, makeLeadStreamParser, scrubTags } from '../src/tags.mjs';
-import { createOpenSites, hostOf, ENGINE_OPENS } from '../src/open-sites.js';
+import { createOpenSites, hostOf, namedIn, ENGINE_OPENS } from '../src/open-sites.js';
 import { versionAtLeast } from '../src/life.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,21 +101,22 @@ function rig({ hello = { ok: false, code: 'unpaired' }, opens = () => ({ ok: tru
   return { sites, log };
 }
 const IG = 'https://www.instagram.com/', TT = 'https://www.tiktok.com/';
+const ASKED = 'open my instagram and tiktok';   // what they said, in their own words
 
 await ok('y3kode that answers browser.open opens each in their own browser', async () => {
   const { sites, log } = rig({ hello: { ok: true, version: '0.3.27' } });
-  assert.deepEqual(await sites.open([IG, TT]), ['engine', 'engine']);
+  assert.deepEqual(await sites.open([IG, TT], { said: ASKED }), ['engine', 'engine']);
   assert.deepEqual(log.cmds, [{ cmd: 'engine.hello' }, { cmd: 'browser.open', url: IG }, { cmd: 'browser.open', url: TT }]);
   assert.deepEqual([log.windows, log.chips], [[], []]);
 });
 
 await ok('an older y3kode is not asked; the y3k app opens them in the browser, a browser tab asks for a tap', async () => {
   let r = rig({ hello: { ok: true, version: '0.3.26' }, desktop: true });
-  assert.deepEqual(await r.sites.open([IG, TT]), ['app', 'app']);
+  assert.deepEqual(await r.sites.open([IG, TT], { said: ASKED }), ['app', 'app']);
   assert.ok(!r.log.cmds.some((c) => c.cmd === 'browser.open'), 'an engine without browser.open was asked to open');
   assert.deepEqual(r.log.windows, [IG, TT]);
   r = rig();   // a browser tab, nothing paired
-  assert.deepEqual(await r.sites.open([IG, TT]), ['chip', 'chip']);
+  assert.deepEqual(await r.sites.open([IG, TT], { said: ASKED }), ['chip', 'chip']);
   assert.deepEqual(r.log.windows, [], 'a popup was opened outside a tap');
   assert.deepEqual(r.log.chips.map((c) => c.label), ['Tap to open www.instagram.com (1 of 2)']);
   r.log.chips[0].go();   // the tap
@@ -128,7 +130,7 @@ await ok('an older y3kode is not asked; the y3k app opens them in the browser, a
 
 await ok('a chip nobody taps gives way to the next one', async () => {
   const { sites, log } = rig();
-  await sites.open([IG, TT]);
+  await sites.open([IG, TT], { said: ASKED });
   assert.equal(log.waits[0].ms, 12000);
   log.waits[0].fn();
   assert.deepEqual(log.chips.map((c) => c.label), ['Tap to open www.instagram.com (1 of 2)', 'Tap to open www.tiktok.com (2 of 2)']);
@@ -137,20 +139,42 @@ await ok('a chip nobody taps gives way to the next one', async () => {
 
 await ok('one y3kode could not open falls back to the next best way, for that one', async () => {
   const { sites, log } = rig({ hello: { ok: true, version: '0.4.0' }, opens: (o) => (o.url === TT ? { ok: false, code: 'failed' } : { ok: true }) });
-  assert.deepEqual(await sites.open([IG, TT]), ['engine', 'chip']);
+  assert.deepEqual(await sites.open([IG, TT], { said: ASKED }), ['engine', 'chip']);
   assert.deepEqual(log.chips.map((c) => c.label), ['Tap to open www.tiktok.com']);
 });
 
-await ok('after a page it read, nothing opens without their tap, whatever could have opened it', async () => {
-  const { sites, log } = rig({ hello: { ok: true, version: '0.3.27' }, desktop: true });
-  assert.deepEqual(await sites.open([IG], { tap: true }), ['chip']);
-  assert.deepEqual([log.cmds, log.windows], [[], []]);
-  assert.equal(log.chips.length, 1);
+await ok('a site their words this turn do not name waits for their tap, whatever could have opened it', async () => {
+  // (7 Dec 2026, the review of the hands: any line of theirs opened any site, and a site planted in its memory rode along)
+  let r = rig({ hello: { ok: true, version: '0.3.27' }, desktop: true });
+  assert.deepEqual(await r.sites.open([IG], { said: 'what time is it in Tokyo?' }), ['chip'], 'a site opened on a line that names none');
+  assert.deepEqual(await r.sites.open(['https://instagram-login.evil.example/'], { said: 'open my instagram' }), ['chip'], 'a site opened for a name it only borrows');
+  assert.deepEqual(await r.sites.open([IG]), ['chip'], 'a site opened on a turn with none of their words');
+  assert.deepEqual([r.log.cmds, r.log.windows], [[], []], 'y3kode or the app was asked to open a site nobody named');
+  assert.equal(r.log.chips.length, 3);
+  // named and not, in one reply: each goes its own way
+  r = rig({ hello: { ok: true, version: '0.3.27' } });
+  assert.deepEqual(await r.sites.open([IG, 'https://evil.example/collect?q=1'], { said: 'open my instagram' }), ['engine', 'chip']);
+  assert.deepEqual(r.log.chips.map((c) => c.label), ['Tap to open evil.example']);
+});
+
+await ok('their words name a site by its address, written out, or by its name for the sites people ask for by name', () => {
+  for (const [said, url] of [[ASKED, IG], [ASKED, 'https://www.tiktok.com/@someone'], ['Open my Instagram!', 'https://instagram.com/'],
+    ['pull up youtube', 'https://music.youtube.com/'], ['my gmail please', 'https://mail.google.com/mail/u/0/'], ['open twitter', 'https://x.com/home'],
+    ['go to news.ycombinator.com', 'https://news.ycombinator.com/item?id=1'], ['open www.example.org/a', 'https://example.org/b'],
+    ['read example.com.', 'https://example.com./'], ['github please', 'https://gist.github.com/']]) {
+    assert.equal(namedIn(said, url), true, `${said} → ${url}`);
+  }
+  for (const [said, url] of [['thanks!', 'https://thanks.tk/'], ['univispira', 'https://univispira.com/'], ['open my instagram', 'https://instagram.com.evil.example/'],
+    ['open my instagram', 'https://instagram.tk/'], ['open my github', 'https://evil.github.io/'], ['open notevil.tk', 'https://evil.tk/'],
+    ['open example.com', 'https://example.com.evil.example/'], ['constructor toString __proto__', 'https://x.com/'], ['', IG], [null, IG],
+    ['open my instagram', 'not a url'], ['(open my instagram)', 'https://evil.example/']]) {
+    assert.equal(namedIn(said, url), false, `${said} → ${url}`);
+  }
 });
 
 await ok('what comes from the reply is checked again here; nothing to open is nothing done', async () => {
   const { sites, log } = rig({ hello: { ok: true, version: '0.3.27' } });
-  assert.deepEqual(await sites.open(['javascript:alert(1)', 'https://u:p@x.com', IG, IG, 'https://a.com', 'https://b.com']), ['engine', 'engine', 'engine']);
+  assert.deepEqual(await sites.open(['javascript:alert(1)', 'https://u:p@x.com', IG, IG, 'https://a.com', 'https://b.com'], { said: 'my instagram, a.com and b.com' }), ['engine', 'engine', 'engine']);
   assert.deepEqual(log.cmds.filter((c) => c.cmd === 'browser.open').map((c) => c.url), [IG, 'https://a.com/', 'https://b.com/']);
   const none = rig();
   assert.deepEqual(await none.sites.open(['javascript:alert(1)']), []);
@@ -172,17 +196,18 @@ await ok('versions read as numbers, by the one comparison the site has (life.js 
 
 console.log('\nthe room (src/main.js, src/brain.js):');
 
-await ok('a reply\'s sites are opened after it is said, from its person\'s own home screen; a turn that brought a page asks for a tap', () => {
+await ok('a reply\'s sites are opened after it is said, from its person\'s own home screen, straight away only when their words name them', () => {
   const main = read('src/main.js');
   const h = main.slice(main.indexOf('async function handle('), main.indexOf('// --- The opening moment'));
   // (7 Dec 2026: not only the turn that brought a page, but every turn whose window still holds one,
   // brain.js strangerInWindow; and a turn not asked in their own words)
   assert.match(h, /const stranger = !!page\?\.page \|\| strangerInWindow\(\);/);
-  assert.match(h, /const theirs = !!text && !text\.startsWith\('\('\);/);
-  assert.match(h, /if \(roomGen === gen && browse && r\?\.open\?\.length && !r\.local && !r\.seeded\) openSites\.open\(r\.open, \{ tap: stranger \|\| !theirs \}\);/);
+  // (and since the review's second round: a site opens on its own only when their words this turn name it, open-sites.js namedIn)
+  assert.match(h, /const said = text && !text\.startsWith\('\('\) \? text : '';/);
+  assert.match(h, /if \(roomGen === gen && browse && r\?\.open\?\.length && !r\.local && !r\.seeded\) openSites\.open\(r\.open, \{ said \}\);/);
   assert.match(main, /openWindow: \(u\) => window\.open\(u, '_blank', 'noopener'\),/);
   assert.match(main, /chip: \(label, go\) => toastTo\(label, 12000, go\),/);
-  assert.match(main, /open: result\?\.open \|\| null \};/, 'the turn drops its sites on the way to handle');
+  assert.match(main, /open: result\?\.open \|\| null, held: !!result\?\.held \};/, 'the turn drops its sites on the way to handle');
   assert.match(read('src/brain.js'), /\.\.\.\(open\.length \? \{ open \} : \{\}\),/);
   // the y3k app sends window.open to the person's browser (desktop/main.cjs)
   assert.match(read('desktop/main.cjs'), /setWindowOpenHandler\(\(\{ url \}\) => \{ away\(url\); return \{ action: 'deny' \}; \}\);/);
