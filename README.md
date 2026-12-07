@@ -263,7 +263,26 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-06** (latest) — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
+- **2026-12-06** (latest) — **The orb screen chooses the model and the effort, and the name says what answered.**
+  Colin (6 Dec): "add a model dropdown from the orb screen, also making sure that the model name at the top is accurate
+  (it says fable now, but i'm using opus 5.5) -- and effort level with ultracode as an option should be available from
+  the orb screen too". WHY IT SAID FABLE: the name under the wordmark read Settings > Brain's old choice
+  (`y3k.ownModel`, a Fable kept from before) while every turn on the person's own sign-in thought on kode's model
+  first. ONE ANSWER NOW (`src/own-brain.js` roomPick): the orb screen's choice (the same value as Settings > Brain's
+  Model row), else kode's conversation model, else Settings' old one, else the plan's default; the turn and the name
+  both ask it, and the name follows kode when it changes. THE NAME SAYS WHAT ANSWERED: after each turn, the model
+  Claude Code says took it (y3kode 0.3.27's `model`, else its speed line's), so a plan's default or a limit's fallback
+  reads as what it was; before an answer, an alias ("opus", "default") is named as the model it stands for. A PRESS ON
+  THE NAME (a drag still turns the metal) opens a row under it in the house glass (`src/room-choice.js`): the model,
+  kode's two clicks (the picker is one module now, `src/model-picker.js`; kode's is unchanged), and the effort as
+  Claude Code's /effort lists it: default, low, medium, high, extra high, max, ultracode. The level goes with each
+  conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
+  tend tier's or a post's named effort applies on the sign-in too. Ultracode is for the hands (`roomUltracode`), asked
+  with kode's own sheet (one yes holds in both places), and the voice thinks at max meanwhile; the terms say so. No
+  rapid there. The room's model travels with each turn, so the page that relays it thinks on the model chosen where you
+  talk. The keys (Enter, Space, Escape) and a screen reader reach all of it. Tests: `room-choice` (10), `room-turn`
+  (7, on a real site), and new checks in `own-brain-page`, `own-relay`, `models` and `client-audit`.
+- **2026-12-06** — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
   0.3.26).** Colin, carrying its ask (3 Dec): "Make orion the one who codes in kode, carrying the same memory tiers,
   journal and noticings as the orion in the room, so there is a single being who remembers why each fix mattered".
   The site's half (#204): `/api/code/self` (its memory, read; tiers read only), `/keep` (a journal line, 12 a day, or a

@@ -2404,6 +2404,7 @@ body:not(.in-home) .home-model, body.panel-open .home-model, body.gated .home-mo
    own Claude Code thinks here the name is a button, a press opens the list in
    the row hung just under it, and a drag still turns the metal. */
 .home-model.choosable .home-model-logo, .home-model.choosable .home-model-name { cursor: pointer; }
+.home-model.choosable .home-model-logo:active, .home-model.choosable .home-model-name:active { cursor: grabbing; }
 .home-model.choosable:focus-visible { outline: 1px solid rgba(205, 213, 223, 0.5); outline-offset: 4px; border-radius: 6px; }
 /* (centred by translate, not transform: its entrance, cx-in, animates transform) */
 .home-choice { position: fixed; left: 50%; translate: -50% 0; z-index: 40;
