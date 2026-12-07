@@ -121,7 +121,8 @@ export const WHO = (user) => typeof user?.id === 'string' && user.id.length > 0;
 export const THINKERS = ['claude'];           // y3k-code/brain.mjs THINKERS: the clients with a verified no-tools mode
 export const LEDGER_MODEL = 'own:claude-code';   // what the ledger calls a turn on someone's own sign-in ($0)
 // What a turn may ask of y3kode beyond its words (y3k-code/brain.mjs claudeArgs, which checks them again): how hard
-// Claude Code thinks, by its own --effort levels, and the model, by a name that can never read as a flag.
+// Claude Code thinks, by its own --effort levels, and the model, by a name that can never read as a flag. (The page's
+// copy, src/own-brain.js MODEL_NAME, and y3kode's isModel are held to the same rule in test/own-relay.test.mjs.)
 export const OWN_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const OWN_MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
 // WHAT THE ORB SCREEN CHOSE, for a turn on the person's own sign-in (src/brain.js

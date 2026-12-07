@@ -47,7 +47,8 @@ import http from 'node:http';
 import net from 'node:net';
 import { createRelay, WHO, toPrompt, ownWhy, OWN_WHYS, MAX_PAGES, MAX_SYSTEM, MAX_PROMPT, MAX_JOBS, MAX_BUFFERED, MAX_PENDING, MAX_HELD, LET_GO_MS,
   MAX_UNREAD, SHARE_BYTES, OWN_EFFORTS, OWN_MODEL_NAME, ownChosen } from '../own-relay.mjs';
-import { EFFORTS as ENGINE_EFFORTS } from '../y3k-code/adapters/claude.mjs';
+import { EFFORTS as ENGINE_EFFORTS, isModel as engineIsModel } from '../y3k-code/adapters/claude.mjs';
+import { MODEL_NAME as PAGE_MODEL_NAME, EFFORTS as PAGE_EFFORTS } from '../src/own-brain.js';
 import * as relayModule from '../own-relay.mjs';
 import { COMMANDS, validateCommand } from '../y3k-code/protocol.mjs';
 
@@ -288,6 +289,25 @@ await ok('what the orb screen chose: the effort for a conversation turn only, ne
   assert.match(s, /\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};/, '/api/brain gives an opening or a tend beat the chosen effort');
   assert.match(s, /Object\.assign\(opts, ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening \}\)\);/, 'the stream gives an opening the chosen effort');
   assert.equal((s.match(/ownChosen\(/g) || []).length, 2, 'another door takes what the orb screen chose');
+});
+
+// The model's name is checked in three places that ship apart: the page that relays (src/own-brain.js MODEL_NAME, on
+// job.model), the site (OWN_MODEL_NAME, on the body and the job) and y3kode (adapters/claude.mjs isModel, before it
+// reaches Claude Code's command line). One changed alone, and the three disagree about which names may pass, silently.
+await ok('the model\'s name is one rule in the page, the site and y3kode: the same names pass and the same are refused', () => {
+  assert.equal(PAGE_MODEL_NAME.source, OWN_MODEL_NAME.source, 'the page and the site check a model\'s name differently');
+  assert.equal(PAGE_MODEL_NAME.flags, OWN_MODEL_NAME.flags);
+  assert.deepEqual(PAGE_EFFORTS, OWN_EFFORTS, 'the page offers levels the site drops');
+  const pass = ['claude-opus-5-5', 'claude-fable-5-2[1m]', 'opus', 'default', 'sonnet[1m]', 'us.anthropic.claude-opus-5-5', 'claude-3-5-sonnet-20241022', 'model:v2', 'A', 'x'.repeat(120)];
+  const refuse = ['--model', '-p', '--dangerously-skip-permissions', '', ' opus', 'two words', 'opus\n', 'x'.repeat(121), '.hidden', '[1m]', 'a/b', 'a;b', 'é', '$(id)', 'opus`'];
+  for (const name of [...pass, ...refuse]) {
+    const want = pass.includes(name);
+    const said = JSON.stringify(name).slice(0, 24);
+    assert.equal(engineIsModel(name), want, `y3kode ${want ? 'refuses' : 'passes'} ${said}`);
+    assert.equal(OWN_MODEL_NAME.test(name), want, `the site ${want ? 'refuses' : 'passes'} ${said}`);
+    assert.equal(PAGE_MODEL_NAME.test(name), want, `the page ${want ? 'refuses' : 'passes'} ${said}`);
+  }
+  for (const v of [null, undefined, 42, { id: 'opus' }]) assert.equal(engineIsModel(v), false);
 });
 
 await ok(`one account holds at most ${MAX_PAGES} pages: past that the oldest is let go, and what it was asked fails at once`, async () => {

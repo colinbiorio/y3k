@@ -156,6 +156,7 @@ export function setLiveModel(provider, model) {
 // A choice of 'default' is the plan's own default, chosen: it stands over kode's model.
 const ROOM_KEY = 'y3k.roomModel';
 // a model's name as Claude Code takes it (y3k-code/adapters/claude.mjs MODEL): never anything like a flag
+// (one rule with the site's own-relay.mjs OWN_MODEL_NAME and y3kode's, held together in test/own-relay.test.mjs)
 export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
 export const MODEL_KEYS = [ROOM_KEY, LIVE_KEY, MODEL_KEY];   // what another tab may change (main.js listens)
 export function roomPick(provider = 'claude') { return roomChosen(provider) || liveModel(provider) || ownModel(provider); }
