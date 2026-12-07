@@ -124,6 +124,20 @@ export const LEDGER_MODEL = 'own:claude-code';   // what the ledger calls a turn
 // Claude Code thinks, by its own --effort levels, and the model, by a name that can never read as a flag.
 export const OWN_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const OWN_MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
+// WHAT THE ORB SCREEN CHOSE, for a turn on the person's own sign-in (src/brain.js
+// roomFields; Colin, 6 Dec 2026: "add a model dropdown from the orb screen ...
+// and effort level with ultracode as an option"), as server.mjs adds it to the
+// route's options: how hard a conversation turn thinks, one of Claude Code's
+// own levels, and never an opening's (its first line must land in seconds) nor
+// a tend beat's (its tier says): `talk: false` for those; and the room's model,
+// for every turn the page asks, so the page that relays it thinks on the one
+// chosen where the person talks. Anything else is dropped. → the options to add
+export function ownChosen({ effort, ownModel } = {}, { talk = true } = {}) {
+  return {
+    ...(talk && OWN_EFFORTS.includes(effort) ? { effort } : {}),
+    ...(typeof ownModel === 'string' && OWN_MODEL_NAME.test(ownModel) ? { ownModel } : {}),
+  };
+}
 const MAX_TEXT = 200000;
 const PING_MS = 25000;
 // Pages one account may hold open at once. Each is a held connection, and now

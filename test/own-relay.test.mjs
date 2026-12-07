@@ -41,11 +41,12 @@
 // the one the founder's local brain used to build (local-claude-code.mjs,
 // gone): the same checks, moved here.
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import net from 'node:net';
 import { createRelay, WHO, toPrompt, ownWhy, OWN_WHYS, MAX_PAGES, MAX_SYSTEM, MAX_PROMPT, MAX_JOBS, MAX_BUFFERED, MAX_PENDING, MAX_HELD, LET_GO_MS,
-  MAX_UNREAD, SHARE_BYTES, OWN_EFFORTS, OWN_MODEL_NAME } from '../own-relay.mjs';
+  MAX_UNREAD, SHARE_BYTES, OWN_EFFORTS, OWN_MODEL_NAME, ownChosen } from '../own-relay.mjs';
 import { EFFORTS as ENGINE_EFFORTS } from '../y3k-code/adapters/claude.mjs';
 import * as relayModule from '../own-relay.mjs';
 import { COMMANDS, validateCommand } from '../y3k-code/protocol.mjs';
@@ -268,6 +269,25 @@ await ok('the effort a route asks for reaches the job, a turn that must not thin
   for (const m of ['--model', '-x', 'a b', 'x'.repeat(121), 42]) assert.ok(!('model' in (await turn({ ownModel: m }))), `${String(m).slice(0, 10)} rode with the turn`);
   assert.ok(!('model' in (await turn({}))), 'a turn that names no model names one');
   assert.ok(OWN_MODEL_NAME.test('claude-fable-5-2[1m]') && !OWN_MODEL_NAME.test('--help'));
+});
+
+// What the route adds to a turn's options from the page's body (server.mjs, both conversation doors). An opening's
+// effort never shows in its job (it must not think: effortFor holds it at low first), so the guard is held here.
+await ok('what the orb screen chose: the effort for a conversation turn only, never an opening\'s or a tend beat\'s; the model for every turn', () => {
+  assert.deepEqual(ownChosen({ effort: 'xhigh', ownModel: 'claude-opus-5-5' }), { effort: 'xhigh', ownModel: 'claude-opus-5-5' });
+  assert.deepEqual(ownChosen({ effort: 'max', ownModel: 'claude-opus-5-5' }, { talk: false }), { ownModel: 'claude-opus-5-5' }, 'an opening or a tend beat was given the chosen effort');
+  assert.deepEqual(ownChosen({ effort: 'max' }, { talk: false }), {});
+  for (const effort of ['ultracode', 'MAX', '--effort', 'xhigh ', '', null, 9, ['max']]) assert.deepEqual(ownChosen({ effort }), {}, String(effort));
+  for (const ownModel of ['--model', '-p', 'two words', 'x'.repeat(121), { id: 'opus' }, 42]) assert.deepEqual(ownChosen({ ownModel }), {}, String(ownModel).slice(0, 12));
+  assert.deepEqual(ownChosen({ ownModel: 'default' }), { ownModel: 'default' }, 'the plan\'s own default, chosen, was dropped');
+  assert.deepEqual(ownChosen(), {});
+  assert.deepEqual(ownChosen({}, {}), {});
+  // …and each door says which turns talk: /api/brain neither an opening nor a tend beat (its tier says), the stream
+  // not an opening (the wordless rescue thinks least of itself: noThink)
+  const s = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+  assert.match(s, /\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};/, '/api/brain gives an opening or a tend beat the chosen effort');
+  assert.match(s, /Object\.assign\(opts, ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening \}\)\);/, 'the stream gives an opening the chosen effort');
+  assert.equal((s.match(/ownChosen\(/g) || []).length, 2, 'another door takes what the orb screen chose');
 });
 
 await ok(`one account holds at most ${MAX_PAGES} pages: past that the oldest is let go, and what it was asked fails at once`, async () => {

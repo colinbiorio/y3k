@@ -70,7 +70,7 @@ import { fetchReadable, fetchRenderable } from './fetchproxy.mjs';
 import * as library from './library.mjs';
 import * as letters from './letters.mjs';
 import * as safety from './safety.mjs';
-import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, OWN_EFFORTS, OWN_MODEL_NAME } from './own-relay.mjs';
+import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
@@ -1665,19 +1665,7 @@ function ownRung(user, { key, own } = {}) {
   if ((key && typeof key === 'string') || own === false) return null;
   return ownFor(user);
 }
-// WHAT THE ORB SCREEN CHOSE, for a turn on the person's own sign-in (src/brain.js
-// roomFields; Colin, 6 Dec 2026: "add a model dropdown from the orb screen ...
-// and effort level with ultracode as an option"): how hard a conversation turn
-// thinks, one of Claude Code's own levels, and never an opening's (its first
-// line must land in seconds) nor a tend beat's (its tier says); and the room's
-// model, for every turn the page asks, so the page that relays it thinks on the
-// one chosen where the person talks. Anything else is dropped. → the options to add
-function ownChosen({ effort, ownModel } = {}, { talk = true } = {}) {
-  return {
-    ...(talk && OWN_EFFORTS.includes(effort) ? { effort } : {}),
-    ...(typeof ownModel === 'string' && OWN_MODEL_NAME.test(ownModel) ? { ownModel } : {}),
-  };
-}
+// (what the orb screen chose, added to a turn on the person's own sign-in: own-relay.mjs ownChosen, tested there)
 // WHOSE PAGE IS ASKING. A tab loaded for one account stays open when the
 // browser signs in as another elsewhere (signed out in another tab, and in as
 // someone else), and its requests then carry the new account's cookie: its

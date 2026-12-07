@@ -146,20 +146,25 @@ try {
 
   await ok('an opening thinks on the model but never waits on the effort; the wordless rescue keeps the model and thinks least', async () => {
     const open = (await mine.turn(() => post('/api/brain/stream', { messages: [{ role: 'user', content: '(I just stepped into your room.)' }], opening: true, effort: 'max', ownModel: 'claude-opus-5-5' }, wren).then((r) => r.text()), said())).jobs[0];
+    // (low by the relay's own rule first: an opening must not think, own-relay.mjs effortFor. That the route never hands
+    // it the chosen effort at all shows in no job, so it is held where it is decided: test/own-relay.test.mjs, ownChosen)
     assert.equal(open.effort, 'low', 'an opening was made to think at the chosen effort');
     assert.equal(open.model, 'claude-opus-5-5');
     const { jobs } = await mine.turn(stream({ effort: 'max', ownModel: 'claude-opus-5-5' }), { ok: true, text: '[calm]', usage: { in: 10, out: 5 } }, said());
     assert.deepEqual(jobs.map((j) => [j.effort, j.model]), [['max', 'claude-opus-5-5'], ['low', 'claude-opus-5-5']]);
   });
 
-  await ok('the door that does not stream takes them too; a tend beat keeps its own tier\'s effort', async () => {
+  await ok('the door that does not stream takes them too; a tend beat keeps its own tier\'s effort, which now reaches the sign-in', async () => {
     const whole = (body) => () => post('/api/brain', { messages: hi, ...body }, wren).then((r) => r.json());
     const { jobs, res } = await mine.turn(whole({ effort: 'xhigh', ownModel: 'claude-sonnet-5-5' }), said());
     assert.equal(res.available, true, JSON.stringify(res));
     assert.deepEqual([jobs[0].effort, jobs[0].model], ['xhigh', 'claude-sonnet-5-5']);
     await post('/api/presences/wren/budget', { set: 5 }, wren);
-    const beat = await mine.turn(whole({ presence: 'wren', tend: 'auto', effort: 'max', messages: [{ role: 'user', content: '(A moment of your own.)' }] }), said());
-    assert.equal(beat.jobs[0].effort, 'medium', 'a tend beat thought at the orb screen\'s effort, not its tier\'s (steady)');
+    // a tier other than the house's medium on each side (server.mjs TIERS: deep thinks high, thrift low), so the beat
+    // shows its tier's effort reaching the sign-in (it was medium whatever the tier), and the orb screen's max not
+    const beat = (tier) => mine.turn(whole({ presence: 'wren', tend: 'auto', tier, effort: 'max', messages: [{ role: 'user', content: '(A moment of your own.)' }] }), said());
+    assert.equal((await beat('deep')).jobs[0].effort, 'high', 'a deep tend beat did not think at its tier\'s effort (high)');
+    assert.equal((await beat('thrift')).jobs[0].effort, 'low', 'a thrifty tend beat did not think at its tier\'s effort (low)');
   });
 
   mine.close();
