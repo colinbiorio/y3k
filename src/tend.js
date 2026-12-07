@@ -15,7 +15,7 @@
 // plan (own-relay.mjs) draws nothing from it: the plan is that turn's only
 // limit, and the budget stays the owner's say in whether it lives at all.
 
-import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded } from './brain.js';
+import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +35,17 @@ const HOURS_CAP = 0.15;
 // cannot use: the next beat would be refused the same way, so the life rests
 // and says which (brain.js whyLine) rather than glowing on, doing nothing.
 const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': OpenRouter's free models, out until midnight UTC
+// EVERY OTHER BEAT THAT DID NOT LAND SAYS WHY (6 Dec 2026). A beat on its
+// owner's own Claude plan that failed (the plan's limit, Claude Code signed
+// out, y3kode offline or unpaired, a turn that ran out of time) came back as a
+// bare 'upstream' and was asked again every beat, for good, with nothing said:
+// the mark glowed on and nothing happened. Now the reason is said once a
+// waking, in the words a reply would use, and the third in a row puts the
+// komputer to rest. Its plan already thinking as much as it can (own-busy,
+// own-full: a conversation turn, kode) and the site's one beat at a time are a
+// moment's wait, not a failure, and are asked again quietly, as before.
+const QUIET = new Set(['own-busy', 'own-full']);
+const FAILS_TO_REST = 3;
 
 export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged }) {
   let running = false;
@@ -71,6 +82,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   let pendingRecall = null; // journal lines it reached for last beat, handed to the next
   let curRead = null;       // the open page: { url, title, more, nextOffset, links, span }
   let beatNo = 0;           // beats this waking — paces reflection
+  let failsInRow = 0;       // beats in a row that did not land, the quiet waits aside (missed, below)
+  let failSaid = '';        // the reason already said this waking, so it is said once
   let sinceReflect = 0;
   let reflectAt = 0;        // the target, fixed when the last reflection ended:
                             // re-reading the tier every beat made the deadline
@@ -238,7 +251,9 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       ...keyFields() };   // the key, and the rung chosen here (brain.js)
     return fetch('/api/brain', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyJson),
-    }).then((x) => x.json()).then((r) => {
+    // an answer that was a refusal keeps its status, so a beat can tell the
+    // site saying no outright from a moment's trouble (missed, below)
+    }).then(async (x) => { const j = await x.json(); return x.ok || !j || typeof j !== 'object' ? j : { ...j, httpStatus: x.status }; }).then((r) => {
       // THIS PAGE IS ANOTHER ACCOUNT'S NOW (2026-10-12: brain.js reloaded).
       // It was neither budget, byok nor a refused key, so a waking took it
       // for a beat that did not land and asked again every beat, for good,
@@ -293,6 +308,35 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
 
   // A dropped network call returns null → handled as "brain unreachable".
   const safeCall = (text, mode, extra) => tendCall(text, mode, extra).catch(() => null);
+
+  // A BEAT THAT DID NOT LAND, past the budget, a missing brain and a refused
+  // key (each said where it happens): said in the line a reply would say for
+  // the same reason (main.js says airden's the same way), once a waking, and
+  // the third in a row rests the komputer (QUIET, FAILS_TO_REST, above). The
+  // site saying no outright (a 4xx with its reason: this presence is not
+  // this account's, say) rests it at once. → true when it put the komputer to rest.
+  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const failLine = (r) => whyLine(r?.why, r?.provider)
+    || (onOwnPlan() ? ownFailedLine() : !r && offline() ? whyLine('offline') : PROVIDER_FAILED);
+  function missed(r) {
+    // a moment's wait, asked again quietly: the site's one beat at a time, its
+    // plan already thinking as much as it can, the site asking it to slow down
+    if (r?.reason === 'busy' || QUIET.has(r?.why) || r?.httpStatus === 429) return false;
+    if (r?.error && r.httpStatus >= 400 && r.httpStatus < 500) {
+      showCaption(`The komputer stopped: the site said “${String(r.error).replace(/\s+/g, ' ').slice(0, 160)}”.`, 'y3k');
+      stopAlive();
+      return true;
+    }
+    failsInRow += 1;
+    const line = failLine(r);
+    if (failsInRow >= FAILS_TO_REST) {
+      if (line !== failSaid) showCaption(line, 'y3k');   // the reason it rests, unless it was just said
+      stopAlive();
+      return true;
+    }
+    if (!failSaid) { failSaid = line; showCaption(line, 'y3k'); }
+    return false;
+  }
 
 
   // --- THE GAME: the presence playing its world ------------------------------
@@ -475,6 +519,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     if (opts.alone && hoursStats && onOwnPlan()) hoursStats.plan = true;   // …and what it ran on
     readIdle = 0; feedIdle = 0; lastMem = {}; lastWork = ''; recent = []; pendingRecall = null; curRead = null;
     beatNo = 0; sinceReflect = 0; sinceNewPlace = 0; reflectAt = 0;
+    failsInRow = 0; failSaid = '';   // each waking says its own trouble once (missed)
     // The opener turns toward the person who woke it — but ONLY if a person
     // did. Hours the presence took for itself have no one to turn to, and
     // saying otherwise would be the one lie this whole feature can't afford.
@@ -525,8 +570,12 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         // …and so is a key its provider refused: every beat after would be
         // refused the same way (server.mjs upstreamRefused)
         else if (REFUSED.has(r?.why)) { showCaption(whyLine(r.why, r.provider), 'y3k'); stopAlive(); }
-        return; // 'busy' or unreachable: the next beat simply tries again
+        // …and anything else is said, once, and rests it after three in a row
+        // (missed); 'busy' and its plan's own busy are simply tried again
+        else missed(r);
+        return;
       }
+      failsInRow = 0;
       applyTurn(r, gen, h);   // body only — the server strips dance speech
       // a wordless gesture still reaches a live audience (applyTurn only
       // publishes speaking turns)
@@ -645,7 +694,9 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         body.setMood('thinking');
         const rr = await safeCall('(A quiet moment of your own. Look back over your record and your intentions, and work out what you actually want.)', 'reflect');
         if (autoStale(gen)) return;
-        if (rr && rr.available !== false) {
+        // (an answer that is only an error is not a reflection: it has no `available`)
+        if (rr?.available) {
+          failsInRow = 0;
           applyTurn(rr, gen, h);
           await voiceThought(rr, h);
           if (autoStale(gen)) return;
@@ -755,15 +806,18 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         if (r?.reason === 'budget') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); }
         else if (r?.reason === 'byok') { showCaption(noBrain('For your presence to think on its own'), 'y3k'); stopAlive(); }   // as in the dance, above
         else if (REFUSED.has(r?.why)) { showCaption(whyLine(r.why, r.provider), 'y3k'); stopAlive(); } // as in the dance, above
-        // 'busy' (a server-side beat still settling) or an unreachable brain:
-        // don't end the life, just try the next beat — and give the host's aside
-        // back, so their steer isn't swallowed by a beat that never happened.
-        else {
+        // 'busy' (a server-side beat still settling), its plan already busy,
+        // or a beat that failed (said once a waking, and three in a row rest
+        // it: missed): unless it rested, the next beat tries again, and the
+        // host's aside is given back, so their steer isn't swallowed by a beat
+        // that never happened.
+        else if (!missed(r)) {
           if (aside) restoreHostAside?.(aside);
           if (isWake) wakeBeat = true; // the opener rides to the next beat instead of vanishing
         }
         return;
       }
+      failsInRow = 0;
       applyTurn(r, gen, h);   // body + caption + (if speaking & live) publish
       hoursNote('beats');
       if (r.speech) hoursNote('said');
