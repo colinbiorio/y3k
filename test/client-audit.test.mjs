@@ -1083,7 +1083,8 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
   const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow } = d;
-  let busy = false, roomGen = 0, hostAside = null; const camOwners = new Set();
+  // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn)
+  let busy = false, roomGen = 0, hostAside = null, queued = []; const camOwners = new Set();
   const room = d.room;
   ${fnOf('handle')}
   return { handle };

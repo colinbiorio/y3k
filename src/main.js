@@ -1852,8 +1852,11 @@ function flushQueued() {
 // A PAGE IT OPENED, BROUGHT BACK TO IT (talk, above): a turn of its own after
 // whatever is being said now. p: { cue, page } (reading.js), the page riding
 // beside that one turn and never kept in the conversation (brain.js).
+// While their voice is being heard it is held too: a turn they did not start
+// would cut them off mid-sentence. It goes with what they say, or on its own
+// when the listen ends with nothing said (handle, onListenEnded).
 function pageTurn(p) {
-  if (busy) { queueMessage('', null, false, p); return; }
+  if (busy || (voiceMode && voice.isListening())) { queueMessage('', null, false, p); return; }
   handle('', null, { page: p });
 }
 // THE CONVERSATION CAN READ HERE: your own presence, in your own room, on the
@@ -2068,6 +2071,12 @@ function goLiveAndPublish(gen, hosting, r) {
 // `page`: a page it opened, brought back (pageTurn): { cue, page }.
 async function handle(text, attachedImage, { private: priv = false, page = null } = {}) {
   if (busy) return;
+  // a page that came back while they were speaking (pageTurn) goes with what they say now
+  if (!priv && !page && queued[0]?.page && !queued[0].private) {
+    const held = queued.shift();
+    page = held.page;
+    text = [held.text, text].filter(Boolean).join('\n');
+  }
   if (voice.isListening()) voice.stopListening(); // a turn is starting — don't capture orion's own reply
   // Vision: an image attached to the chat turn wins; otherwise the live camera
   // frame if the eye is open. Y3K always drives its own posture AND color.
@@ -2595,8 +2604,13 @@ function armListen() {
 // words but cut off before finalising them, that was speech: answer it. If it
 // heard nothing, the person is thinking or doing something else: listen again,
 // quietly. The orb's listening mood is the only signal; nothing is said.
+// A page that came back while they were speaking (pageTurn) waits for this:
+// it goes with what they said (handle), or on its own now, and the listen
+// comes back once it is answered (runReply). Switched off mid-listen, the
+// voice lets it go too.
 function onListenEnded() {
-  if (!voiceMode || busy || heardThisListen) return;
+  if (!voiceMode) { if (!busy && !heardThisListen) flushQueued(); return; }
+  if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
   if (caught.split(/\s+/).length >= 2) {
@@ -2604,6 +2618,7 @@ function onListenEnded() {
     handle(caught);
     return;
   }
+  if (flushQueued()) return;
   setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300);
 }
 

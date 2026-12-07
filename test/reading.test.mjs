@@ -348,14 +348,15 @@ const fnOf = (name) => {
 };
 
 await ok('a page brought back waits for the floor, and goes with whatever they said meanwhile, as one turn', () => {
+  // (voice since 7 Dec 2026: a page is held while their voice is heard, too; no voice here)
   const makeQueue = new Function('d', `
-    let busy = d.busy, queued = [];
-    const handle = d.handle;
+    let busy = d.busy, queued = [], voiceMode = false;
+    const { handle, voice } = d;
     ${['queueMessage', 'flushQueued', 'pageTurn'].map(fnOf).join('\n')}
     return { queueMessage, flushQueued, pageTurn, set busy(v) { busy = v; }, get queued() { return queued; } };
   `);
   const handled = [];
-  const rig = makeQueue({ busy: true, handle: (text, image, o) => handled.push({ text, image, ...o }) });
+  const rig = makeQueue({ busy: true, handle: (text, image, o) => handled.push({ text, image, ...o }), voice: { isListening: () => false } });
   const p = { cue: '(The page you reached for is open now.)', page: { url: 'https://example.com/a' } };
   rig.pageTurn(p);
   assert.deepEqual(rig.queued, [{ text: '', image: null, private: false, page: p }]);
@@ -467,6 +468,39 @@ await ok('a site opens without their tap only when they asked for it, in their o
   await room.handle('', null, { page: { cue: failCue('the page answered 403') } });
   assert.equal(log.reached.pop().stranger, false);
   doneWith = {};
+});
+
+await ok('a page that comes back while they are speaking waits for them: it goes with what they say, or on its own when the listen ends', async () => {
+  // (7 Dec 2026, the review of the hands: a turn they never started cut them off mid-sentence)
+  brain.resetHistory();
+  const { room, mic, log } = roomRig({ voiceMode: true, listening: true });
+  const n = sent.length;
+  room.pageTurn(brought);
+  assert.equal(mic.listening, true, 'a turn they did not start cut them off mid-sentence');
+  assert.equal(sent.length, n, 'a turn went out while they spoke');
+  // they finish their sentence: the page goes with it, as one turn
+  room.heard = true;
+  await room.handle('and what about octopus?');
+  assert.deepEqual(sent.at(-1).body.page, pageFor(PAGE));
+  assert.equal(sent.at(-1).body.messages.at(-1).content, `and what about octopus?\n${brought.cue}`);
+  assert.equal(room.queued.length, 0);
+  // …or the listen ends with nothing said: it goes on its own then
+  mic.listening = true; room.heard = false;
+  room.pageTurn(brought);
+  assert.equal(room.queued.length, 1);
+  mic.listening = false;
+  room.onListenEnded();
+  assert.equal(room.queued.length, 0, 'the page waited on past the listen');
+  await settled(room);
+  assert.equal(sent.at(-1).body.messages.at(-1).content, brought.cue);
+  assert.equal(log.armed, 0, 'the voice listened again before the page was answered');
+  // …and with the voice switched off mid-listen, it goes too
+  mic.listening = true;
+  room.pageTurn(brought);
+  room.voiceMode = false; mic.listening = false;
+  room.onListenEnded();
+  assert.equal(room.queued.length, 0, 'the page waited for a voice that was switched off');
+  await settled(room);
 });
 
 // (7 Dec 2026, the review of the hands: two held pages became one, and a held
