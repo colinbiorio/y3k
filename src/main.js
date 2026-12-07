@@ -1825,9 +1825,11 @@ function escapeHtml(s) {
 // so neither can go out as the other.
 // A page brought back (pageTurn) is held the same way, beside whatever they
 // say meanwhile, so one turn answers both: their words, then the page's note.
+// A second page never joins an entry that holds one (a turn carries one page):
+// it waits in an entry of its own, so neither page nor its note is lost.
 function queueMessage(text, image, priv, page = null) {
   const last = queued[queued.length - 1];
-  if (last && last.private === priv) {
+  if (last && last.private === priv && !(page && last.page)) {
     last.text = [last.text, text].filter(Boolean).join('\n');
     if (image) last.image = image;
     if (page) last.page = page;
@@ -1835,13 +1837,17 @@ function queueMessage(text, image, priv, page = null) {
   }
   queued.push({ text: text || '', image: image || null, private: priv, ...(page ? { page } : {}) });
 }
-// Answer the oldest held message, if there is one; the rest wait for its turn
-// to settle. True when it started a turn.
+// Answer the oldest held message that can still be answered; the rest wait
+// for its turn to settle. True when it started a turn. A page that can no
+// longer go (handle: kode opened since, say) starts none, so the next held
+// message is tried, and with none started the voice listens again (runReply).
 function flushQueued() {
-  const next = queued.shift();
-  if (!next) return false;
-  handle(next.text, next.image, { private: next.private, page: next.page });
-  return true;
+  while (queued.length) {
+    const next = queued.shift();
+    handle(next.text, next.image, { private: next.private, page: next.page });
+    if (busy) return true;   // runReply takes the floor as the turn starts
+  }
+  return false;
 }
 // A PAGE IT OPENED, BROUGHT BACK TO IT (talk, above): a turn of its own after
 // whatever is being said now. p: { cue, page } (reading.js), the page riding

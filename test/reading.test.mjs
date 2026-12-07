@@ -395,31 +395,36 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
 // as main.js has them, around the real brain.js (its history, and so the
 // window each turn sends), with stand-ins for the rest. `log` keeps what the
 // room asked of the reading and of the person's browser.
-function roomRig({ browse = true, listening = false } = {}) {
-  const log = { opened: [], reached: [], heard: 0 };
+function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
+  const log = { opened: [], reached: [], heard: 0, armed: 0 };
   const mic = { listening };
+  const where = { browse };   // browsesHere(), which can change while a page waits (kode opened, say)
   const make = new Function('d', `
     const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, browsesHere } = d;
-    let busy = false, roomGen = 0, hostAside = null, queued = [];
+    let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '';
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, mode: 'host' };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} };
     async function runReply(call) { busy = true; try { return await call({}); } finally { busy = false; } }
-    ${['queueMessage', 'flushQueued', 'pageTurn', 'handle'].map(fnOf).join('\n')}
-    return { handle, pageTurn, flushQueued, queueMessage, get queued() { return queued; }, get busy() { return busy; }, set busy(v) { busy = v; } };
+    ${['queueMessage', 'flushQueued', 'pageTurn', 'handle', 'armListen', 'onListenEnded'].map(fnOf).join('\n')}
+    return { handle, pageTurn, flushQueued, queueMessage, onListenEnded, get queued() { return queued; }, get busy() { return busy; }, set busy(v) { busy = v; },
+      set heard(v) { heardThisListen = v; }, set interim(v) { lastInterim = v; }, set voiceMode(v) { voiceMode = v; } };
   `);
   const room = make({
-    voice: { isListening: () => mic.listening, stopListening: () => { mic.listening = false; } }, camera: { captureFrame: () => null },
+    voiceMode,
+    voice: { isListening: () => mic.listening, stopListening: () => { mic.listening = false; }, startListening: () => { mic.listening = true; log.armed += 1; } },
+    camera: { captureFrame: () => null },
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
     talk: { heard: () => { log.heard += 1; }, reach: (r, o) => { log.reached.push({ r, ...o }); } },
     openSites: { open: (urls, o) => { log.opened.push({ urls, ...o }); } },
     windows: { monoAppend() {} }, body: { room: () => null },
-    respondStream: brain.respondStream, strangerInWindow: brain.strangerInWindow, browsesHere: () => browse,
+    respondStream: brain.respondStream, strangerInWindow: brain.strangerInWindow, browsesHere: () => where.browse,
   });
-  return { room, log, mic };
+  return { room, log, mic, where };
 }
+const settled = async (room) => { for (let i = 0; i < 400 && room.busy; i++) await new Promise((r) => setTimeout(r, 2)); assert.ok(!room.busy, 'the turn never settled'); };
 const IG = 'https://www.instagram.com/';
 const brought = { cue: pageCue(PAGE, 'opened'), page: pageFor(PAGE) };
 
@@ -462,6 +467,46 @@ await ok('a site opens without their tap only when they asked for it, in their o
   await room.handle('', null, { page: { cue: failCue('the page answered 403') } });
   assert.equal(log.reached.pop().stranger, false);
   doneWith = {};
+});
+
+// (7 Dec 2026, the review of the hands: two held pages became one, and a held
+// page that could no longer go stopped the queue behind it)
+await ok('two pages held while the floor is taken each come back in a turn of their own', () => {
+  const makeQueue = new Function('d', `
+    let busy = d.busy, queued = [], voiceMode = false;
+    const { handle, voice } = d;
+    ${['queueMessage', 'flushQueued', 'pageTurn'].map(fnOf).join('\n')}
+    return { queueMessage, flushQueued, pageTurn, set busy(v) { busy = v; }, get queued() { return queued; } };
+  `);
+  const handled = [];
+  const rig = makeQueue({ busy: true, handle: (text, image, o) => handled.push({ text, ...o }), voice: { isListening: () => false } });
+  const p1 = { cue: '(one)', page: { url: 'https://example.com/1' } }, p2 = { cue: '(two)', page: { url: 'https://example.com/2' } };
+  rig.pageTurn(p1);
+  rig.pageTurn(p2);
+  rig.queueMessage('and octopus?', null, false);
+  assert.deepEqual(rig.queued.map((q) => [q.text, q.page?.cue]), [['', '(one)'], ['and octopus?', '(two)']], 'a page held behind another was dropped');
+  rig.busy = false;
+  rig.flushQueued();
+  assert.deepEqual(handled.map((h) => [h.text, h.page.cue]), [['', '(one)'], ['and octopus?', '(two)']]);
+});
+
+await ok('a held page that can no longer go does not hold up what waits behind it, and with nothing else the voice listens again', async () => {
+  brain.resetHistory();
+  const { room, where } = roomRig();
+  room.busy = true;   // a turn is being answered
+  room.pageTurn(brought);
+  room.queueMessage('a line from y3kode', null, true);
+  where.browse = false;   // kode opened meanwhile: the room can no longer read
+  room.busy = false;
+  assert.equal(room.flushQueued(), true);
+  assert.equal(room.queued.length, 0, 'what waited behind the page was left waiting');
+  await settled(room);
+  assert.equal(sent.at(-1).body.messages.at(-1).content, 'a line from y3kode');
+  assert.ok(!('page' in sent.at(-1).body));
+  // a page alone that can no longer go starts no turn, so the caller knows to listen again (runReply)
+  room.busy = true; room.pageTurn(brought); room.busy = false;
+  assert.equal(room.flushQueued(), false, 'a turn that never began was reported as begun');
+  assert.equal(room.queued.length, 0);
 });
 
 await ok('…and the reading is told the same, so a new address it names waits for their tap too (reading.js)', async () => {
