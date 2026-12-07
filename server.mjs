@@ -1373,6 +1373,15 @@ const orHeaders = (key) => ({
 // registry order.
 const SK_VENDOR_PREFIXES = ['sk-ant-', 'sk-or-'];
 
+// A whole-message call's own limit, and the caller letting it go (opts.signal:
+// the page that asked went away, the route's `gone`), whichever comes first.
+// On a key the call ran on to its end after the page had gone, and a beat of
+// the komputer that the person spoke over was paid for and kept the one-beat
+// lock (7 Dec 2026, the review of the hands). Where AbortSignal.any is
+// missing (Node before 20.3) the limit alone stands, as before.
+const callSignal = (signal, ms) => (signal && typeof AbortSignal.any === 'function'
+  ? AbortSignal.any([signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms));
+
 // Pluggable brain providers. Each: detects its key, lists the key's live models,
 // and runs one chat turn returning { ok, mood, form, speech, paint? }. Always
 // on the key a person sent with the request: the server holds none of its own.
@@ -1403,7 +1412,7 @@ const BRAIN_PROVIDERS = {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(120000),
+        signal: callSignal(opts?.signal, 120000),
       });
       if (!r.ok) return { ok: false, status: r.status, detail: await safeText(r) };
       const data = await r.json();
@@ -1535,7 +1544,7 @@ const BRAIN_PROVIDERS = {
         method: 'POST',
         headers: orHeaders(key),
         body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
-        signal: AbortSignal.timeout(120000),
+        signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image);
       // A text-only model refuses the image block with 400; OpenRouter answers
@@ -1623,7 +1632,7 @@ const BRAIN_PROVIDERS = {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
         body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...attachImage(messages, img, 'openai')] }),
-        signal: AbortSignal.timeout(120000),
+        signal: callSignal(opts?.signal, 120000),
       });
       let r = await post(image);
       if (r.status === 400 && image && !opts?.raw) r = await post(null); // retry text-only — but NEVER for moderation (raw): a stripped image must fail closed
@@ -1881,6 +1890,8 @@ const upstreamRefused = (pid, out) => {
 // and is thrown on to the 500 and its stack, as before.
 const thrownOut = (err) => {
   if (err?.name === 'TimeoutError') return { ok: false, status: 'timeout', detail: String(err.message || err) };
+  // the page that asked went away (callSignal): nobody is left to answer
+  if (err?.name === 'AbortError') return { ok: false, status: 'gone', detail: 'the page let the turn go' };
   if (err?.name === 'TypeError' && (err.cause || /fetch failed|terminated/i.test(String(err.message)))) return { ok: false, status: 'network', detail: String(err.message || err) };
   throw err;
 };
@@ -4547,6 +4558,13 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // weighs against is what was said, not the page
       if (browses && page) messages = withPage(messages, page);
 
+      // The turn is let go if the page that asked goes away mid-turn: the person
+      // left, or a beat of the komputer was spoken over (src/tend.js heard) or
+      // ran past its limit. On their own sign-in the page is told (own-relay.mjs);
+      // on a key the provider's call stops (callSignal), so a beat nobody will
+      // hear is not paid for in full, and its one-beat lock is let go at once.
+      const gone = new AbortController();
+      res.on('close', () => gone.abort());
       if (tendMode) tendInFlight.add(presence.id);
       try {
         // BYOK: the visitor's key/provider/model. Used in-memory only — never stored or logged.
@@ -4556,15 +4574,20 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (!pid) return json(400, { error: 'unrecognized API key', why: 'key' });
           const p = BRAIN_PROVIDERS[pid];
           const useModel = model || p.defaultModel();
+          const o = { ...opts, signal: gone.signal };
           // Tend turns skip the wordless-rescue retry: a bare tag (clip/nav only,
           // no speech) is a VALID tend turn, and a second full call would spend
           // twice, unmetered.
           let out;
           try {
             out = tendMode
-              ? await p.chat(key, useModel, tendMessages, image, paint, opts)
-              : await chatWithRescue(p, key, useModel, messages, image, paint, opts);
+              ? await p.chat(key, useModel, tendMessages, image, paint, o)
+              : await chatWithRescue(p, key, useModel, messages, image, paint, o);
           } catch (err) { out = thrownOut(err); } // a dead connection is said as one, not as a 500
+          // Let go with nobody left to answer. What the provider did before it
+          // stopped is not known, so a beat draws the floor a beat on a key
+          // always draws (drawBudget): the budget still only moves toward its stop.
+          if (out.status === 'gone') { if (tendMode) drawBudget(presence.id, pid, 0); return json(200, { available: false, reason: 'gone' }); }
           if (!out.ok) { console.error(`[upstream] byok ${pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(pid, out) }); }
           return await finish(out, useModel, pid); // await: the finally's in-flight release must wait for a <<keep>> refetch
         }
@@ -4575,9 +4598,6 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // finish(), since their plan is its limit, and, as on a key, no
         // wordless-rescue retry.
         if (own) {
-          // The page is told to let the turn go if the person goes away mid-turn.
-          const gone = new AbortController();
-          res.on('close', () => gone.abort());
           // THE PICTURE GOES WITH THE TURN (2026-11-21). It was let go here
           // ("a picture never reaches the sign-in: the prompt only says one
           // came"), which stopped being true on 19 Oct, when the relay, the
