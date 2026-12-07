@@ -303,6 +303,7 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
       const pages = new Map();   // a page the browser attached to: targetId → sessionId
       let ours = null, oursSession = null, haveOurs = null;
       const oursReady = new Promise((r) => { haveOurs = r; });
+      const take = (sessionId) => { if (!oursSession && sessionId) { oursSession = sessionId; haveOurs(); } };   // the first session for it, and only that
       let loaded = null;
       const loadedP = new Promise((r) => { loaded = r; });
       // a frame or a worker of the page: its requests checked too, then let run; one that cannot be checked never runs
@@ -316,7 +317,7 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
         if (m.method === 'Target.attachedToTarget') {
           const t = p.targetInfo || {};
           if (t.type === 'page' && !m.sessionId) {
-            if (ours && t.targetId === ours) { oursSession = p.sessionId; haveOurs(); }
+            if (ours && t.targetId === ours) take(p.sessionId);
             else if (ours) cdp.send('Target.closeTarget', { targetId: t.targetId }).catch(() => {});   // a page of its own: not the one looked at
             else pages.set(t.targetId, p.sessionId);
             return;
@@ -334,11 +335,17 @@ export function createLook({ tmpDir, audit = null, emit = () => {}, refusePorts 
       });
       const go = (async () => {
         await cdp.send('Browser.setDownloadBehavior', { behavior: 'deny' }).catch(() => {});
-        await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
+        // (a browser that cannot attach to its new targets by itself still looks: its pages are attached to below, and
+        // what its workers reach for meets the Local Network Access checks)
+        await cdp.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }).catch(() => {});
         ours = (await cdp.send('Target.createTarget', { url: 'about:blank' })).targetId;
-        if (pages.has(ours)) { oursSession = pages.get(ours); haveOurs(); }
+        if (pages.has(ours)) take(pages.get(ours));
         for (const id of pages.keys()) if (id !== ours) cdp.send('Target.closeTarget', { targetId: id }).catch(() => {});
-        await oursReady;
+        // a browser that does not attach to a new page by itself (an older one, another make) is attached to it here:
+        // nothing has run in it yet, since it is navigated only below
+        if (!(await Promise.race([oursReady.then(() => true), new Promise((r) => setTimeout(() => r(false), 2000))]))) {
+          take((await cdp.send('Target.attachToTarget', { targetId: ours, flatten: true })).sessionId);
+        }
         const s = oursSession;
         await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] }, s);
         await cdp.send('Page.enable', {}, s);
