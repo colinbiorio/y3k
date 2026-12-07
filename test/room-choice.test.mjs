@@ -402,6 +402,49 @@ await ok('the effort offers the levels the room\'s model has, as kode\'s does; a
   for (const p of ['', 'ultracode', 'medium']) assert.equal(shownLevel(p, ['low', 'medium', 'high']), p);
 });
 
+// A level kept that the room's model lacks is said as the one it thinks at, and picking that one makes it the choice
+// (review, 7 Dec 2026). The list's value was the level said, and a pick tells 'change' only for a new value
+// (glass-select.js pick), so the pick chose nothing, and the kept level came back on the next model that has it.
+await ok('the level said for a model without the one kept can be chosen: the list lights it, a pick makes it the room\'s, and it holds on the next model', async () => {
+  const has = { opus: LEVELS, haiku: ['low', 'medium', 'high'] };
+  const listed = OFFERED.map((o) => ({ ...o, efforts: has[o.id] ?? LEVELS }));
+  const lit = () => document.querySelectorAll('div.gs-pop div.gs-opt.on').map((x) => x.querySelector('span.gs-label').textContent);
+  const r = rig({ room: 'haiku', effort: 'max', offered: listed });
+  r.choice.available(true);
+  pressOn(r.name);
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, high');
+  pressOn(effortBtn(r));
+  assert.deepEqual(rows(), ['default', 'low', 'medium', 'high', 'ultracode'], 'the level kept is offered on a model without it');
+  assert.deepEqual(lit(), ['high'], 'the list does not light the level the button says');
+  row('high').click();
+  await settle();
+  assert.deepEqual(r.state.efforts, ['high'], 'picking the level said chose nothing');
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, high');
+  // the next model has max: the level picked holds there
+  r.choice.close();
+  pressOn(r.name);
+  await settle();
+  row('Opus 5.5').click();
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, high', 'the level kept before came back over the one picked');
+  pressOn(effortBtn(r));
+  assert.deepEqual(rows(), ['default', 'low', 'medium', 'high', 'extra high', 'max', 'ultracode']);
+  r.choice.close();
+  // ultracode's sheet answered no over a level kept: the list says again the level it thinks at, and nothing is chosen
+  const s = rig({ room: 'haiku', effort: 'max', offered: listed, sheet: null });
+  s.choice.available(true);
+  pressOn(s.name);
+  await settle();
+  pressOn(effortBtn(s));
+  row('ultracode').click();
+  await settle();
+  assert.equal(s.state.sheets, 1);
+  assert.deepEqual(s.state.efforts, [], 'a no chose something');
+  assert.equal(effortBtn(s).getAttribute('aria-label'), 'Effort, high', 'a no left the list on ultracode');
+  s.choice.close();
+});
+
 await ok('ultracode only through its sheet: a no puts the list back and chooses nothing; a yes chooses it', async () => {
   const r = rig({ effort: 'medium', sheet: null });
   r.choice.available(true);

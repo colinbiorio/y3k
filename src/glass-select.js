@@ -70,6 +70,11 @@ export function glassSelect(sel, { describe = null, other = null, brief = null }
   const optionsOf = () => (sel.options ? [...sel.options] : kids(sel).flatMap((n) => (n.tagName === 'OPTGROUP' ? kids(n) : [n])).filter((n) => n.tagName === 'OPTION'));
   const groupOf = (o) => (o.parentNode?.tagName === 'OPTGROUP' ? o.parentNode.getAttribute('label') || '' : '');
   const current = () => { const os = optionsOf(); return os.find((o) => o.selected) || os.find((o) => o.value === sel.value) || os[0] || null; };
+  // A CHOICE KEPT THAT THE LIST DOES NOT OFFER: a hidden option, chosen, named as one the list does offer (the orb
+  // screen's effort, src/room-choice.js: a level kept for another model, said as the one this model thinks at). The
+  // button says its name, and the list lights the option offered under that name, which a pick then chooses (its
+  // value is another, so the pick tells 'change'). → that option, or null
+  const standIn = () => { const c = current(); return c?.hidden ? optionsOf().find((o) => !o.hidden && o.textContent === c.textContent) || null : null; };
   function refresh() {
     const o = current();
     const t = o ? o.textContent : '';
@@ -149,9 +154,11 @@ export function glassSelect(sel, { describe = null, other = null, brief = null }
     const f = filter.trim().toLowerCase();
     // the whole list goes under its groups' names; the short one is the rows alone
     let group = null, named = null;
+    const stand = standIn();
     for (const o of optionsOf()) {
       if (o.hidden) continue;
-      if (short && !o.selected && !brief.keep(o)) continue;
+      const chosen = !!o.selected || o === stand;
+      if (short && !chosen && !brief.keep(o)) continue;
       const d = desc(o);
       if (f && !(o.textContent.toLowerCase().includes(f) || d.toLowerCase().includes(f) || o.value.toLowerCase().includes(f))) continue;
       const g = short ? '' : groupOf(o);
@@ -172,9 +179,9 @@ export function glassSelect(sel, { describe = null, other = null, brief = null }
         }
       }
       const row = doc.createElement('div');
-      row.className = 'gs-opt' + (o.selected ? ' on' : '') + (o.disabled ? ' off' : '');
+      row.className = 'gs-opt' + (chosen ? ' on' : '') + (o.disabled ? ' off' : '');
       row.setAttribute('role', 'option');
-      row.setAttribute('aria-selected', String(!!o.selected));
+      row.setAttribute('aria-selected', String(chosen));
       if (o.disabled) row.setAttribute('aria-disabled', 'true');
       const t = doc.createElement('span');
       t.className = 'gs-label';

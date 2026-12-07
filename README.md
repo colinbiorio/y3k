@@ -281,8 +281,9 @@ build. Read the one for the part you are touching.
   medium, high, extra high, max, ultracode. Like kode's, it offers only the levels the room's model has once Claude
   Code has listed them (y3kode 0.3.27 keeps them with the models heard; all five before), and a level chosen on
   another model is said as the one this model thinks at (Claude Code lowers it by itself, to the nearest it has
-  below; the choice comes back with a model that has it). The level goes with each
-  conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
+  below; the choice comes back with a model that has it, unless the level said is picked, which makes it the choice:
+  the kept one waits in a hidden option, and `glass-select.js` lights the one under its name). The level goes with
+  each conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
   tend tier's or a post's named effort applies on the sign-in too. Ultracode is for the hands (`roomUltracode`), asked
   with a sheet of its own (kind `room-ultracode`: kode's "always", given to other words, never answers it, nor it
   kode's; sign-out forgets it), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's
@@ -290,7 +291,7 @@ build. Read the one for the part you are touching.
   name says on a page that thinks here itself, and only a model chosen for the room from a page that shows no name (a
   phone through the laptop), whose kode model or old Settings value stays behind (`brain.js` roomFields). The keys
   (Enter, Space, Escape) and a screen reader reach all of it, and ultracode's sheet keeps the keys once the list has
-  closed. Tests: `room-choice` (15), `room-turn` (7, on a real site), and new checks in `own-brain-page`, `own-relay`
+  closed. Tests: `room-choice` (17), `room-turn` (7, on a real site), and new checks in `own-brain-page`, `own-relay`
   (`ownChosen`; the model-name rule held one in the page, the site and y3kode), `models` and `client-audit`.
 - **2026-12-06** — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
   0.3.26).** Colin, carrying its ask (3 Dec): "Make orion the one who codes in kode, carrying the same memory tiers,

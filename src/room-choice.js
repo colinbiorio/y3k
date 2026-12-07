@@ -143,12 +143,18 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
     sel.setAttribute('title', 'Effort');
     let was = pick, now = levels, drawn = '';
     let sheet = null;   // ultracode's sheet while it is up: its answer decides, and nothing else is chosen meanwhile
-    // the options for the model now, and the choice as it thinks on it (shownLevel); what the sheet is asking is
-    // left showing until it is answered
+    // the options for the model now, and the choice as it thinks on it; what the sheet is asking is left showing
+    // until it is answered. A level kept that this model lacks stays the list's value, in an option the list does not
+    // show, under the name of the level it thinks at (shownLevel): the button says that one and the list lights it
+    // (glass-select.js), and picking it is a new value, so it is chosen. (The list's value was the level shown, and a
+    // pick tells 'change' only for a new one, so picking it chose nothing, and the kept level came back on the next
+    // model that has it.)
     const sync = () => {
       if (sheet) return;
-      if (now.join(' ') !== drawn) {
-        drawn = now.join(' ');
+      const as = shownLevel(was, now), kept = as === was ? '' : was;
+      const redraw = now.join(' ') + '|' + kept !== drawn;
+      if (redraw) {
+        drawn = now.join(' ') + '|' + kept;
         sel.textContent = '';
         for (const [value, name, line] of EFFORT_CHOICES) {
           if (value && value !== 'ultracode' && !now.includes(value)) continue;
@@ -156,9 +162,14 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
           o.value = value; o.textContent = name; o.dataset.desc = line;
           sel.appendChild(o);
         }
+        if (kept) {
+          const o = doc.createElement('option');
+          o.value = kept; o.hidden = true; o.textContent = EFFORT_CHOICES.find(([v]) => v === as)?.[1] || as;
+          sel.appendChild(o);
+        }
       }
-      const v = shownLevel(was, now);
-      if (sel.value !== v) sel.value = v;
+      // (said again after a redraw, the same value too: the button says the option it stands on now)
+      if (redraw || sel.value !== was) sel.value = was;
     };
     sync();
     sel.addEventListener('change', async () => {
