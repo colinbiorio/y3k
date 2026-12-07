@@ -781,6 +781,17 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
           applyMemory(rr.memory, h);
           applyWork(rr.work, h);
           if (rr.budget) showBudget(rr.budget);
+        } else if (rr || heardN === heardAt) {
+          // A REFLECTION THAT DID NOT LAND says why, as a beat does (7 Dec
+          // 2026, the review of the hands: it was neither said nor counted):
+          // the budget, a missing brain and a refused key rest the komputer,
+          // each said, and anything else is missed (said once, three in a row
+          // rest it, a refusal outright at once). One let go because they
+          // spoke is no failure.
+          if (rr?.reason === 'budget') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); }
+          else if (rr?.reason === 'byok') { showCaption(noBrain('For your presence to think on its own'), 'y3k'); stopAlive(); }
+          else if (REFUSED.has(rr?.why)) { showCaption(whyLine(rr.why, rr.provider), 'y3k'); stopAlive(); }
+          else missed(rr);
         }
         return; // the finally block paces the next beat
       }

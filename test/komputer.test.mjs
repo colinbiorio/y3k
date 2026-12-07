@@ -237,6 +237,36 @@ await ok('the dance says it too, and rests the same way', async () => {
   } finally { done(); ownBrain.noteOwnFailure(null); }
 });
 
+await ok('a reflection that does not land says why and counts, as a beat does; a refusal outright rests it at once', async () => {
+  // (7 Dec 2026, the review of the hands: a reflection that failed was neither said nor counted)
+  onKey();
+  const reflectFails = (fail) => answering((n, o) => {
+    if (JSON.parse(o.body).tend === 'reflect') return fail();
+    return beats().some((b) => b.body.tend === 'reflect') ? answer({ available: false, reason: 'upstream' }) : answer({ available: true, mood: 'calm', budget: { remaining: 5 } });
+  });
+  const afterReflection = () => beats().slice(beats().findIndex((b) => b.body.tend === 'reflect')).map((b) => b.body.tend);
+  reflectFails(() => answer({ available: false, reason: 'upstream' }));
+  let done = quick();
+  try {
+    const { s, press } = rig();
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => s.alive.includes(false), 8000), 'it never rested');
+    assert.deepEqual(afterReflection(), ['reflect', 'auto', 'auto'], 'the reflection that did not land was not counted');
+    assert.deepEqual(s.said, [brain.PROVIDER_FAILED], 'it was not said, or said twice');
+  } finally { done(); }
+  reflectFails(() => answer({ error: 'tend needs your own presence' }, 400));
+  done = quick();
+  try {
+    const { s, press } = rig();
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => s.alive.includes(false), 8000), 'it never rested');
+    assert.deepEqual(afterReflection(), ['reflect'], 'it thought on after the site said no');
+    assert.deepEqual(s.said, ['The komputer stopped: the site said “tend needs your own presence”.']);
+  } finally { done(); }
+});
+
 await ok('the refused key, the budget and a missing brain are said where they always were', () => {
   const tend = read('src/tend.js');
   assert.equal((tend.match(/else if \(REFUSED\.has\(r\?\.why\)\) \{ showCaption\(whyLine\(r\.why, r\.provider\), 'y3k'\); stopAlive\(\); \}/g) || []).length, 2);
