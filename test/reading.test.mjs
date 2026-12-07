@@ -200,7 +200,11 @@ await ok('three pages in a row, then it waits for them; their next word begins a
   const turns = [];
   const { reading } = rigReading();
   const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });
-  for (let i = 0; i < 3; i++) assert.equal(await talk.reach(i ? { scroll: 'down' } : { nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
+  for (let i = 0; i < 3; i++) {
+    readerWin.classList.add('shut');   // they closed it; reading on in the conversation shows it again: they are right here
+    assert.equal(await talk.reach(i ? { scroll: 'down' } : { nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
+    assert.ok(!readerWin.classList.contains('shut'), 'a page read in the conversation stayed in a closed window');
+  }
   assert.match(turns[2].cue, /That is 3 pages in a row: the next one waits until they say something\.\)$/, 'the last page is not said to be the last');
   assert.ok(!/in a row/.test(turns[1].cue));
   assert.equal(await talk.reach({ nav: 'https://example.com/b' }, { h: 'orion' }), 'enough');

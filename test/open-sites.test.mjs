@@ -39,6 +39,17 @@ await ok('never a script, a file, a sign-in written into the address, or somethi
   assert.equal(openableUrl(`https://example.com/${'a'.repeat(2000)}`).length, 2020);
 });
 
+await ok('never the person\'s own computer or the network it sits on (y3kode\'s own door is there)', () => {
+  for (const near of ['http://127.0.0.1:47821/approve', 'http://localhost:3000', 'http://app.localhost', 'http://2130706433/', 'http://0x7f.1/',
+    'http://10.0.0.1', 'http://192.168.1.1/admin', 'http://172.20.3.4', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://printer.local',
+    'http://intranet/', 'http://0.0.0.0:8080', 'http://100.100.100.100']) {
+    assert.equal(openableUrl(near), null, near);
+    assert.deepEqual(parseOpen(`<<open: ${near}>>`), [], near);
+  }
+  assert.equal(openableUrl('https://172.15.0.1/'), 'https://172.15.0.1/', 'a public address was refused');
+  assert.equal(openableUrl('https://www.tiktok.com/@someone'), 'https://www.tiktok.com/@someone');
+});
+
 await ok('it is never spoken, and a stream hands it back at the end', () => {
   let said = '';
   const p = makeLeadStreamParser({ onMood() {}, onForm() {}, onText: (t) => { said += t; }, onPaint() {} });

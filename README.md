@@ -279,9 +279,10 @@ build. Read the one for the part you are touching.
   as someone else's words, and the conversation keeps only a short note, marked (`strangerInWindow`, for the hands).
   Three pages in a row, then it waits for the person. (5) `<<open: https://...>>` opens a site in the person's own
   browser, where they are signed in: through y3kode's `browser.open` (0.3.27), straight to the browser in the y3k app,
-  and with a tap-to-open chip in a browser tab; a turn that read a page opens nothing without a tap. A short, kind hint
+  and with a tap-to-open chip in a browser tab; never an address on their own computer or network, and a turn that read
+  a page opens nothing without a tap. A short, kind hint
   tells Orion all this on those turns only. Tests: `reading` (16), `komputer` (16), `talk-read` (11, a server with the
-  person's own page), `open-sites` (12).
+  person's own page), `open-sites` (13).
 - **2026-12-06** — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
   0.3.26).** Colin, carrying its ask (3 Dec): "Make orion the one who codes in kode, carrying the same memory tiers,
   journal and noticings as the orion in the room, so there is a single being who remembers why each fix mattered".

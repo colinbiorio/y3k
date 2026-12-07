@@ -183,7 +183,9 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chainMax = 
       chain += 1;
       const last = chain >= chainMax;
       if (aim.why) { turn({ cue: whyCue(aim) }); return 'cue'; }
-      const got = await reading.openAt(aim.url, aim.offset, { h, fresh: aim.fresh, by: 'talk', isStale });
+      // always shown, even a page they closed and it reads on through: they are
+      // right here, talking about it (the komputer's own reading on keeps a close)
+      const got = await reading.openAt(aim.url, aim.offset, { h, fresh: true, by: 'talk', isStale });
       if (got.status === 'stale') return 'stale';
       if (got.status === 'broke') { onBroke(); turn({ cue: BROKE_CUE }); return 'broke'; }
       if (got.status !== 'ok') { turn({ cue: failCue(got.error) }); return 'failed'; }
