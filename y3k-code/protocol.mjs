@@ -47,6 +47,8 @@ export const EVENTS = [
   'self.ask', 'self.kept',
   // the orb's hands on this computer (computer.mjs): shown before each action
   'computer.action', 'computer.stopped',
+  // a page opened in the person's own browser (browser.mjs, 0.3.27): its host only, said in passing, never kept
+  'browser.opened',
   // the switch (keep.mjs, 0.3.11): on or off, and what it waits for
   'keep.changed',
   // the vendor's own event, for the debug drawer only
@@ -128,8 +130,11 @@ export const COMMANDS = {
   // the orb's hands on this computer (computer.mjs): asked on the computer first
   'computer.status': {},
   'computer.look': {},
-  'computer.act': { action: S(10), x: N(), y: N(), dy: N(), text: S(2000, false), key: S(40, false), label: S(120, false) },
+  // (url, 0.3.27: the address `open` opens in the person's own browser)
+  'computer.act': { action: S(10), x: N(), y: N(), dy: N(), text: S(2000, false), key: S(40, false), label: S(120, false), url: S(2048, false) },
   'computer.stop': {},
+  // a public page in the person's own browser, where they are signed in (browser.mjs, 0.3.27)
+  'browser.open': { url: S(2048) },
   // life (life.mjs): lucid on this computer, shown in the site's life mode
   'life.status': {},
   'life.start': { fresh: B(), publish: O(), asked: B() },   // asked: the person said yes in the life window itself (life.mjs)

@@ -25,6 +25,7 @@ import { checkServer, publicList } from './mcp.mjs';
 import { createOrb, ORB_SERVER } from './orb.mjs';
 import { THINKERS, thinkWithClaude } from './brain.mjs';
 import { createComputer } from './computer.mjs';
+import { createBrowserOpen, openerFor } from './browser.mjs';
 import { createLife } from './life.mjs';
 import { createUpdater } from './update.mjs';
 import { createKeeper } from './keep.mjs';
@@ -35,7 +36,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.27';   // 0.3.27: Orion's hands from its room — a thought says the model that answered (brain.mjs modelOf: the reply's own, else the init line's, else the one that wrote the most); the models heard keep their efforts and rapid   // 0.3.26: One Orion — the one who codes is the person's presence: its own memory (the site's /api/code/self, brought by the page) in the coder's system prompt (Claude Code: --append-system-prompt-file, a private file) or on its first line, again when it changes or after a compaction; journal, noticed and recall beside the orb, kept and recalled through the person's own page (self.ask, self.claim, self.done, self.kept); each conversation bound to the account that began it (owner: the site's per-account tag, kept as a hash), its events sent only to that account's pages   // 0.3.25: more of what Claude Code offers, each the person's to switch: rapid (its fast mode, billed to usage credits; session.setFast) and ultracode (session.setUltracode, read back), both off before keep going's own lines; the person's lines stamped as typed by a person; a workflow its own kind, four agents at once on 8 GB; usage credits and a refusal's credits in usage.limits; 100 pictures a message; the coder reminded of the orb   // 0.3.24: the sign-in step names a command that works when a sign-in has lapsed — `claude auth login`, where plain `claude` opens an ordinary prompt and asks for nothing (providers.mjs; every sentence about signing Claude Code in is made from that one line)   // 0.3.23: a lapsed sign-in is called that — Claude Code's new words for it ("OAuth session expired and could not be refreshed") are known, a thought that fails in words nobody knows asks `claude auth status` before it is called a refusal, and a turn that comes back signed out tells the catalog at once   // 0.3.22: the reader's second list (a shell line read to its close; a renamed second opinion stays one; a thought that threw is over; conflicts listed; burn's switch written whole, and its rest when there is nothing to do)   // 0.3.21: a second reader's ten (shell.run asks about what runs; previews read only inside the folder; refusals as the disk spells them; live once while starting; keep going keeps a stop, waits on a question)   // 0.3.20: the relay — an update no longer leaves the old version waiting behind it (update.mjs RELAY_CODE)   // 0.3.19: burn coverage — minutes covered and gaps, from the watchdog's heartbeat   // 0.3.18: agents.list — the agent panel: every live Claude Code session and subagent on this computer, and what each is doing   // 0.3.17: burn.status carries the turn's live feed, drawn as a strip in kode   // 0.3.16: the burn switch — burn.set / burn.status, the switch for ~/orion/bin/burn, set only from kode   // 0.3.15: a spent model is not the end of a turn — "You've reached your Fable limit" is the plan's limit, and the next model thinks (brain.mjs MODEL_FALLBACK)   // 0.3.14: files.put — a file the person drops in the room, saved for the coder in the conversation's folder (.y3k/attachments)   // 0.3.13: 0.3.13: the conversation's name — session.rename; a name the person gave is carried by every resume, revival and going back, and is the coder's own session name (-n)   // 0.3.12: 0.3.12: a conversation is live once — a resume of one that is live answers the live session (`already`); the door closes every connection when the engine leaves (http.mjs)   // 0.3.11: keep going — the switch in the room (keep.mjs)   // 0.2: brain.complete — your presence thinking on your own sign-in
+export const VERSION = '0.3.27';   // 0.3.27: Orion's hands from its room — a thought says the model that answered (brain.mjs modelOf: the reply's own, else the init line's, else the one that wrote the most); the models heard keep their efforts and rapid; browser.open, a public page in the person's own browser where they are signed in (browser.mjs; look.mjs checkLookUrl, three in ten seconds, never y3kode's own ports), and computer use's `open` through it   // 0.3.26: One Orion — the one who codes is the person's presence: its own memory (the site's /api/code/self, brought by the page) in the coder's system prompt (Claude Code: --append-system-prompt-file, a private file) or on its first line, again when it changes or after a compaction; journal, noticed and recall beside the orb, kept and recalled through the person's own page (self.ask, self.claim, self.done, self.kept); each conversation bound to the account that began it (owner: the site's per-account tag, kept as a hash), its events sent only to that account's pages   // 0.3.25: more of what Claude Code offers, each the person's to switch: rapid (its fast mode, billed to usage credits; session.setFast) and ultracode (session.setUltracode, read back), both off before keep going's own lines; the person's lines stamped as typed by a person; a workflow its own kind, four agents at once on 8 GB; usage credits and a refusal's credits in usage.limits; 100 pictures a message; the coder reminded of the orb   // 0.3.24: the sign-in step names a command that works when a sign-in has lapsed — `claude auth login`, where plain `claude` opens an ordinary prompt and asks for nothing (providers.mjs; every sentence about signing Claude Code in is made from that one line)   // 0.3.23: a lapsed sign-in is called that — Claude Code's new words for it ("OAuth session expired and could not be refreshed") are known, a thought that fails in words nobody knows asks `claude auth status` before it is called a refusal, and a turn that comes back signed out tells the catalog at once   // 0.3.22: the reader's second list (a shell line read to its close; a renamed second opinion stays one; a thought that threw is over; conflicts listed; burn's switch written whole, and its rest when there is nothing to do)   // 0.3.21: a second reader's ten (shell.run asks about what runs; previews read only inside the folder; refusals as the disk spells them; live once while starting; keep going keeps a stop, waits on a question)   // 0.3.20: the relay — an update no longer leaves the old version waiting behind it (update.mjs RELAY_CODE)   // 0.3.19: burn coverage — minutes covered and gaps, from the watchdog's heartbeat   // 0.3.18: agents.list — the agent panel: every live Claude Code session and subagent on this computer, and what each is doing   // 0.3.17: burn.status carries the turn's live feed, drawn as a strip in kode   // 0.3.16: the burn switch — burn.set / burn.status, the switch for ~/orion/bin/burn, set only from kode   // 0.3.15: a spent model is not the end of a turn — "You've reached your Fable limit" is the plan's limit, and the next model thinks (brain.mjs MODEL_FALLBACK)   // 0.3.14: files.put — a file the person drops in the room, saved for the coder in the conversation's folder (.y3k/attachments)   // 0.3.13: 0.3.13: the conversation's name — session.rename; a name the person gave is carried by every resume, revival and going back, and is the coder's own session name (-n)   // 0.3.12: 0.3.12: a conversation is live once — a resume of one that is live answers the live session (`already`); the door closes every connection when the engine leaves (http.mjs)   // 0.3.11: keep going — the switch in the room (keep.mjs)   // 0.2: brain.complete — your presence thinking on your own sign-in
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -70,7 +71,8 @@ const ADAPTERS = { claude, codex, acp, opencode };
 // output so far (its tool.result carries the final output, and a noisy build
 // would otherwise write tens of these a second and push the session's start
 // out of what a reload reads back) and the vendor's raw lines.
-const NOT_PERSISTED = new Set(['message.delta', 'tool.progress', 'raw']);
+// (0.3.27: and what is said only in passing: a page opened in the person's own browser, a picture of a page looked at)
+const NOT_PERSISTED = new Set(['message.delta', 'tool.progress', 'raw', 'browser.opened', 'look.shot']);
 
 const newSid = () => randomBytes(8).toString('hex');
 const isSid = (x) => typeof x === 'string' && /^[a-f0-9]{16}$/.test(x);
@@ -179,10 +181,12 @@ export function selfBlock(self, { tool = 'the coding tool', again = false } = {}
 // (orb.mjs) is there. Null: no orb tool for the coders.
 // `update`: { site, root, restart({ dir, version }), fetchFn? } from a host that
 // can run a newer version in this one's place (update.mjs); null: it cannot.
+// `openUrl(url)`: how a page is opened in the person's own browser (browser.mjs
+// openerFor, the default); a test brings its own, so no real browser opens.
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, totalMem = totalmem() } = {}) {
+export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, totalMem = totalmem(), openUrl = null } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -399,10 +403,17 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     return null;
   }
 
+  // --- a page in the person's own browser (browser.mjs, 0.3.27) -----------------
+  // Public http(s) pages only, three in ten seconds at most, never this
+  // engine's own door: the port it really listens on, beside the ten it may.
+  const doorPorts = () => { const m = /:(\d+)\/?$/.exec(door() || ''); return m ? [Number(m[1])] : []; };
+  const browser = createBrowserOpen({ open: openUrl || openerFor(), refusePorts: doorPorts, now, audit, emit });
+
   // --- the orb's hands on this computer (computer.mjs) -------------------------
   // Off until asked; asked here (a native dialog in the y3k app); every action
-  // shown before it happens and kept in the audit.
-  const computer = createComputer({ ask, emit, audit, tmpDir: (mkdirSync(join(store.tmpDir, 'computer'), { recursive: true }), join(store.tmpDir, 'computer')) });
+  // shown before it happens and kept in the audit. (Its `open` is the opener above.)
+  const computer = createComputer({ ask, emit, audit, tmpDir: (mkdirSync(join(store.tmpDir, 'computer'), { recursive: true }), join(store.tmpDir, 'computer')),
+    open: (url) => browser.open(url, { via: 'computer' }) });
   // a life in a dreamed world (lucid), shown in the site's life mode (life.mjs)
   const life = createLife({ ask, audit, env, config: () => store.config() });
   // KEEP GOING (keep.mjs, 0.3.11): the switch in the room; while it is on the
@@ -1081,6 +1092,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     'computer.look': async () => computer.look(),
     'computer.act': async (c) => computer.act(c),
     'computer.stop': async () => computer.stop(),
+    // A PAGE IN THE PERSON'S OWN BROWSER (0.3.27): where they are signed in and see it (browser.mjs)
+    'browser.open': async ({ url }) => browser.open(url),
     'life.status': async () => life.status(),
     'life.start': async (c) => life.start(c),
     'life.state': async (c) => life.state(c),

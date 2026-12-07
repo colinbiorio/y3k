@@ -56,7 +56,10 @@ const answers = {};
 const consent = async (kind, detail) => { asked.push({ kind, detail }); return answers[kind] ?? true; };
 // the fake's own ~/.claude (its transcripts, so a conversation can be resumed): the person's is never touched
 const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home'), FAKE_CLAUDE_ANSWER_MODEL: 'claude-opus-5-5', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2' };
-const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null) });
+// the person's own browser, faked: what it was asked to open
+const opened = [];
+const openUrl = async (url) => { opened.push(url); return { ok: true }; };
+const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl });
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
@@ -100,6 +103,40 @@ try {
     assert.deepEqual(list.heard[0].efforts, ['low', 'medium', 'high']);
     assert.equal(list.heard[0].fast, true);
     await engine.handle({ cmd: 'session.stop', sid: r.sid });
+  });
+
+  console.log('\na page in the person\'s own browser:');
+
+  await ok('browser.open: a public page, where they are signed in; checked first, said in passing, the host alone kept', async () => {
+    const heard = [];
+    const un = engine.subscribe((e) => { if (e.type === 'browser.opened') heard.push(e); });
+    const r = await engine.handle({ cmd: 'browser.open', url: 'https://www.instagram.com/direct/inbox/?secret=1' });
+    assert.deepEqual(r, { ok: true, host: 'www.instagram.com' });
+    assert.deepEqual(opened, ['https://www.instagram.com/direct/inbox/?secret=1']);
+    await until(() => heard.length, 'the event');
+    assert.deepEqual({ type: heard[0].type, host: heard[0].host }, { type: 'browser.opened', host: 'www.instagram.com' });
+    assert.equal(heard[0].sid, undefined, 'no conversation\'s: never written to one');
+    un();
+    const audit = (await engine.handle({ cmd: 'audit.tail', n: 50 })).entries.filter((a) => a.kind === 'browser.open');
+    assert.deepEqual(audit.map((a) => a.host), ['www.instagram.com']);
+    assert.ok(!JSON.stringify((await engine.handle({ cmd: 'audit.tail', n: 200 })).entries).includes('secret=1'), 'never the address itself');
+  });
+
+  await ok('browser.open refuses what is not a public page, the door\'s own port, and a fourth in ten seconds', async () => {
+    const before = opened.length;
+    for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'https://me:pw@example.com/', 'http://localhost:5173/', 'http://127.0.0.1/', 'http://[::1]/',
+      'http://192.168.1.1/', 'http://169.254.169.254/', 'http://printer.local/', 'http://intranet/', 'https://example.com:47821/approve', `https://example.com:${port}/`]) {
+      const r = await engine.handle({ cmd: 'browser.open', url });
+      assert.equal(r.ok, false, url);
+      assert.equal(r.code, 'refused', url);
+    }
+    assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://example.com/' + 'x'.repeat(2100) })).code, 'invalid', 'too long for the door itself');
+    assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://example.com/', extra: 1 })).code, 'invalid');
+    assert.equal(opened.length, before, 'nothing refused reached the browser');
+    assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://www.tiktok.com/' })).ok, true);
+    assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://www.tiktok.com/@y3klay' })).ok, true);
+    const many = await engine.handle({ cmd: 'browser.open', url: 'https://yearthreethousand.com/' });
+    assert.equal(many.code, 'too-many', 'the instagram one, and these two: three in ten seconds');
   });
 
   await ok('the engine is 0.3.27, and its package says so', () => {

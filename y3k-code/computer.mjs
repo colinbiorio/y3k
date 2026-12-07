@@ -6,7 +6,10 @@
 //
 // What this file is: the engine's three verbs for that, on this machine only.
 //   computer.look  a picture of the main screen (so the presence can see it)
-//   computer.act   one action: move, click, double, right, scroll, type, key
+//   computer.act   one action: move, click, double, right, scroll, type, key,
+//                  or open (0.3.27: a public page in the person's own browser,
+//                  where they are signed in, through the engine's one checked
+//                  opener, browser.mjs; no picture is needed for it)
 //   computer.stop  stop at once, and forget the yes
 // The deciding happens elsewhere (the page asks the presence's own brain for
 // one action at a time); this file only does what it is told, one step at a
@@ -29,8 +32,9 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from './proc.mjs';
+import { checkLookUrl } from './look.mjs';
 
-export const ACTIONS = ['move', 'click', 'double', 'right', 'scroll', 'type', 'key'];
+export const ACTIONS = ['move', 'click', 'double', 'right', 'scroll', 'type', 'key', 'open'];
 export const MAX_TYPE = 2000;
 export const LOOK_MAX = 1280;               // the picture's longest side, in pixels
 export const IDLE_MS = 10 * 60 * 1000;      // a yes left unused this long is asked again
@@ -105,10 +109,19 @@ export function checkAction(a, shot) {
     if (!k) return { error: 'A key like "return", "cmd+t" or "shift+tab".' };
     out.key = String(a.key).toLowerCase(); out.parsed = k;
   }
+  // a public page in the person's own browser (0.3.27): no position, so no picture is needed; shown by its host,
+  // always (a label of the presence's own could name one place and open another)
+  if (a.action === 'open') {
+    const u = checkLookUrl(a.url);
+    if (u.error) return { error: u.error };
+    out.url = u.href;
+    out.label = u.host;
+  }
   return { action: out };
 }
 
-export function createComputer({ ask, emit, audit, tmpDir, os = process.platform, runner = run, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+// open(url): the engine's one checked opener (browser.mjs), which says { ok } or why not; none, and `open` is refused.
+export function createComputer({ ask, emit, audit, tmpDir, os = process.platform, runner = run, open = null, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let granted = 0;          // when the yes was given (0: none)
   let lastUse = 0;
   let stopped = false;
@@ -160,11 +173,17 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     const c = checkAction(a, shot);
     if (c.error) return { ok: false, code: 'invalid', error: c.error };
     const x = c.action;
+    if (x.action === 'open' && typeof open !== 'function') return { ok: false, code: 'unsupported', error: 'Opening a page is not available here.' };
     // shown first: the cursor flies there and says what it is about to do
     emit({ type: 'computer.action', action: x.action, x: x.x ?? null, y: x.y ?? null, label: x.label || '', text: x.action === 'type' ? x.text.slice(0, 80) : '', key: x.key || '' });
     audit?.write('computer.act', { action: x.action, x: x.x ?? null, y: x.y ?? null, chars: x.text?.length || 0, key: x.key || null, label: x.label });
     await wait(SHOW_MS);
     if (stopped) return { ok: false, code: 'stopped', error: 'Stopped.' };
+    if (x.action === 'open') {
+      const o = await open(x.url);
+      lastUse = now();
+      return o?.ok ? { ok: true } : { ok: false, code: o?.code || 'failed', error: o?.error || 'The page did not open.' };
+    }
     const r = await runner('osascript', ['-l', 'JavaScript', '-e', script(x)], { timeout: 15000 });
     lastUse = now();
     if (r.code !== 0) {
