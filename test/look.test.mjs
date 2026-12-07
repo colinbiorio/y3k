@@ -329,7 +329,7 @@ document.title+=g?' (webgl)':' (no webgl)';fetch('http://127.0.0.1:${P}/fetch').
 new Worker(URL.createObjectURL(new Blob(["fetch('http://127.0.0.1:${P}/worker').catch(()=>{})"],{type:'text/javascript'})));window.open('http://127.0.0.1:${P}/popup');alert('hi')</script>`));
     }
     if (req.url === '/away') { res.writeHead(302, { location: `http://127.0.0.1:${P}/redirected` }); return res.end(); }
-    if (req.url === '/slow') return void setTimeout(() => { try { res.end('late'); } catch { /* gone */ } }, 30000);
+    if (req.url === '/slow') return void setTimeout(() => { try { res.end('late'); } catch { /* gone */ } }, 30000).unref();
     res.statusCode = 404; res.end('no');
   });
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
@@ -381,3 +381,4 @@ new Worker(URL.createObjectURL(new Blob(["fetch('http://127.0.0.1:${P}/worker').
 }
 
 console.log(`\n${passed} checks passed.`);
+process.exit(0);
