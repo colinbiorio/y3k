@@ -217,11 +217,15 @@ export function answeredModel(provider = 'claude') {
   return answered && answered.provider === provider && answered.asked === (roomPick(provider) || null) ? answered.model : null;
 }
 // The models Claude Code last offered this plan, as y3kode heard them in a
-// kode session (models.list → heard, y3kode 0.3.1): [{ id, label, desc }] or null.
+// kode session (models.list → heard, y3kode 0.3.1): [{ id, label, desc, resolved, efforts }] or null.
+// efforts: the levels Claude Code listed for each (y3kode 0.3.27 keeps them), only the ones it takes
+// (EFFORTS), so the orb screen's effort list offers what the room's model has, as kode's does; none from
+// an older y3kode, and the list offers all five then, as kode's does.
 export async function heardModels(provider = 'claude', { cmd = engineCmd } = {}) {
   const r = await cmd({ cmd: 'models.list', provider });
   return r?.ok && Array.isArray(r.heard) && r.heard.length
-    ? r.heard.map((m) => ({ id: m.id, label: m.label || m.id, desc: m.description || '', resolved: m.resolved || '' }))
+    ? r.heard.map((m) => ({ id: m.id, label: m.label || m.id, desc: m.description || '', resolved: m.resolved || '',
+      efforts: Array.isArray(m.efforts) ? EFFORTS.filter((e) => m.efforts.includes(e)) : [] }))
     : null;
 }
 

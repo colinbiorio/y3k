@@ -20,7 +20,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
   roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel,
-  roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS } from '../src/own-brain.js';
+  roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS, heardModels } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
 import { PROVIDERS } from '../y3k-code/providers.mjs';
@@ -550,6 +550,24 @@ await ok('a turn on your own sign-in carries the room\'s model and effort; an op
     assert.equal((b.match(/Object\.assign\(body, keyFields\(\), roomFields\(\)\);/g) || []).length, 2, 'the stream or its fallback does not carry the room\'s choice');
     assert.match(b, /Object\.assign\(body, keyFields\(\), roomFields\(\{ talk: false \}\)\);/, 'the opening does not carry the room\'s model, or carries its effort');
   } finally { delete globalThis.window; store.clear(); }
+});
+
+// The orb screen's effort offers the levels the room's model has, as kode's does (room-choice.js levelsOf): they come
+// with the models Claude Code offered, as y3kode 0.3.27 keeps them.
+await ok('the models heard keep the levels Claude Code listed for each, only the ones it takes; an older y3kode\'s have none', async () => {
+  const heard = (list) => heardModels('claude', { cmd: async (c) => (c.cmd === 'models.list' ? { ok: true, heard: list } : { ok: false }) });
+  const got = await heard([
+    { id: 'opus', label: 'Opus 5.5', description: 'For complex work', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], fast: true },
+    { id: 'haiku', label: 'Haiku 5.5', description: '', resolved: 'claude-haiku-5-5', efforts: ['max', 'low', 'turbo', 7, '--effort', 'high'] },
+    { id: 'claude-opus-4-8', label: 'Opus 4.8' },   // a y3kode before 0.3.27
+  ]);
+  assert.deepEqual(got, [
+    { id: 'opus', label: 'Opus 5.5', desc: 'For complex work', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    { id: 'haiku', label: 'Haiku 5.5', desc: '', resolved: 'claude-haiku-5-5', efforts: ['low', 'high', 'max'] },
+    { id: 'claude-opus-4-8', label: 'Opus 4.8', desc: '', resolved: '', efforts: [] },
+  ]);
+  assert.equal(await heard([]), null);
+  assert.equal(await heardModels('claude', { cmd: async () => ({ ok: false, code: 'offline' }) }), null);
 });
 
 // A page that does not think here itself (a phone talking through the laptop's relay) shows no name and offers no list,

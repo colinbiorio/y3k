@@ -60,7 +60,7 @@ const key = (el, k) => {
   return e;
 };
 
-const { wireRoomChoice, MARK_HINT, EFFORT_CHOICES, ultraNote, ultraTitle } = await import('../src/room-choice.js');
+const { wireRoomChoice, MARK_HINT, EFFORT_CHOICES, LEVELS, levelsOf, shownLevel, ultraNote, ultraTitle } = await import('../src/room-choice.js');
 const { TURNED } = await import('../src/download-glyph.js');
 
 // what Claude Code offered on Colin's plan (kode's picker test uses the same, 12 Nov shape)
@@ -73,8 +73,9 @@ const OFFERED = [
   { id: 'claude-opus-4-8', label: 'Opus 4.8', description: 'Best for everyday, complex tasks', resolved: 'claude-opus-4-8' },
 ];
 
-//   ultra   how ultracode's sheet is asked: a stand-in answering `sheet` by default (the real one: the test below)
-function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = null } = {}) {
+//   ultra    how ultracode's sheet is asked: a stand-in answering `sheet` by default (the real one: the test below)
+//   offered  the models the list offers (with the levels Claude Code listed for each, or none)
+function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = null, offered = OFFERED } = {}) {
   document.body.textContent = '';
   const mark = document.createElement('div');
   mark.id = 'home-model';
@@ -90,7 +91,7 @@ function rig({ room = 'claude-opus-4-8', effort = '', sheet = 'once', ultra = nu
   const state = { room, asked: 0, chosen: [], effort, efforts: [], sheets: 0, sheet };
   const choice = wireRoomChoice({ mark, row, win, doc: document,
     current: () => state.room,
-    options: async () => { state.asked += 1; return OFFERED; },
+    options: async () => { state.asked += 1; return offered; },
     choose: (m) => { state.chosen.push(m); state.room = m; },
     effort: { current: () => state.effort, choose: (p) => { state.efforts.push(p); state.effort = p; }, ultra: ultra || (async () => { state.sheets += 1; return state.sheet; }) } });
   return { mark, name, row, elsewhere, choice, state };
@@ -260,6 +261,58 @@ await ok('the effort, beside the model in the same glass: Claude Code\'s own /ef
   r.choice.close();
 });
 
+// kode's effort list offers a model's own levels when Claude Code lists them (code-view.js effortSelect), and so does
+// this one: the levels came with the models heard (own-brain.js heardModels, y3kode 0.3.27). Claude Code lowers a
+// level a model lacks by itself (to high, or the model's top), so the list says the level it will think at.
+await ok('the effort offers the levels the room\'s model has, as kode\'s does; a level it lacks is said as the one it thinks at', async () => {
+  const has = { opus: LEVELS, 'claude-opus-4-8': ['low', 'medium', 'high', 'xhigh'], haiku: ['low', 'medium', 'high'], sonnet: [] };
+  const listed = OFFERED.map((o) => ({ ...o, efforts: has[o.id] ?? LEVELS }));
+  const r = rig({ room: 'claude-opus-4-8', effort: 'max', offered: listed });
+  r.choice.available(true);
+  pressOn(r.name);
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, extra high', 'max on a model without it is not said as what it thinks at');
+  pressOn(effortBtn(r));
+  assert.deepEqual(rows(), ['default', 'low', 'medium', 'high', 'extra high', 'ultracode'], 'a level the model does not have is offered');
+  r.choice.close();
+  // another model, chosen in the row: the effort beside it offers that one's levels at once
+  pressOn(r.name);
+  await settle();
+  row('Opus 5.5').click();
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, max', 'the choice made for a model that has it does not come back');
+  pressOn(effortBtn(r));
+  assert.deepEqual(rows(), ['default', 'low', 'medium', 'high', 'extra high', 'max', 'ultracode']);
+  r.choice.close();
+  pressOn(r.name);
+  await settle();
+  row('Haiku 5.5').click();
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, high');
+  pressOn(effortBtn(r));
+  assert.deepEqual(rows(), ['default', 'low', 'medium', 'high', 'ultracode']);
+  r.choice.close();
+  assert.deepEqual(r.state.efforts, [], 'saying another level chose it: the choice is kept for a model that has it');
+  // a model Claude Code listed no levels for (or a y3kode before 0.3.27): all five, as kode's
+  pressOn(r.name);
+  await settle();
+  row('Sonnet 5.5').click();
+  await settle();
+  assert.equal(effortBtn(r).getAttribute('aria-label'), 'Effort, max');
+  r.choice.close();
+  // the rule, alone
+  assert.deepEqual(LEVELS, ['low', 'medium', 'high', 'xhigh', 'max']);
+  assert.deepEqual(levelsOf(null, 'opus'), LEVELS, 'nothing heard: all five');
+  assert.deepEqual(levelsOf(listed, 'claude-opus-4-8[1m]'), has['claude-opus-4-8'], 'the 1M window is the same model');
+  assert.deepEqual(levelsOf(listed, 'claude-haiku-5-5'), has.haiku, 'by the model an alias stands for');
+  assert.deepEqual(levelsOf(listed, 'claude-mythos-5-2'), LEVELS, 'a model not offered: all five');
+  assert.deepEqual(levelsOf([{ id: 'x', efforts: ['turbo'] }], 'x'), LEVELS, 'only levels Claude Code takes');
+  assert.equal(shownLevel('max', ['low', 'medium', 'high']), 'high');
+  assert.equal(shownLevel('xhigh', ['low', 'medium', 'high', 'max']), 'high');
+  assert.equal(shownLevel('low', ['medium', 'high']), 'medium', 'below its lowest: its lowest');
+  for (const p of ['', 'ultracode', 'medium']) assert.equal(shownLevel(p, ['low', 'medium', 'high']), p);
+});
+
 await ok('ultracode only through its sheet: a no puts the list back and chooses nothing; a yes chooses it', async () => {
   const r = rig({ effort: 'medium', sheet: null });
   r.choice.available(true);
@@ -394,8 +447,10 @@ await ok('the page: the row is under the name, hidden until asked, in the house 
   assert.match(main, /const roomChoice = wireRoomChoice\(\{\n  mark: \$\('home-model'\), row: \$\('home-choice'\),\n  current: \(\) => roomPick\('claude'\),/);
   assert.match(main, /choose: \(m\) => setRoomModel\('claude', m\),/);
   assert.match(main, /roomChoice\?\.available\(!!own\);/, 'offered where the name is not your own Claude Code\'s');
+  // the levels Claude Code listed for each model go with it to the list
+  assert.match(main, /resolved: m\.resolved \|\| '',\n\s*efforts: Array\.isArray\(m\.efforts\) \? m\.efforts : \[\] \}\)\);/, 'the levels each model has do not reach the effort list');
   // one picker: kode's and this one are the same module
-  assert.match(read('src/room-choice.js'), /import \{ modelPicker \} from '\.\/model-picker\.js';/);
+  assert.match(read('src/room-choice.js'), /import \{ modelPicker, pickOption \} from '\.\/model-picker\.js';/);
   assert.match(read('src/code/code-view.js'), /const \{ wrap \} = modelPicker\(sel, \{/);
 });
 

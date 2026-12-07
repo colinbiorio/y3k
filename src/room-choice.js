@@ -20,7 +20,7 @@
 // here: it is billed to usage credits, and stays kode's, asked every time.
 // ============================================================================
 
-import { modelPicker } from './model-picker.js';
+import { modelPicker, pickOption } from './model-picker.js';
 import { glassSelect } from './glass-select.js';
 import { TURNED } from './download-glyph.js';
 import { modelName } from './code/render/maker.js';
@@ -38,6 +38,27 @@ export const EFFORT_CHOICES = [
   ['max', 'max', 'The deepest think; the first word can take a while.'],
   ['ultracode', 'ultracode', 'For its hands: big tasks run as workflows of many agents, spending your plan faster. Its voice thinks at max.'],
 ];
+// …the levels among them, lowest first
+export const LEVELS = EFFORT_CHOICES.map(([v]) => v).filter((v) => v && v !== 'ultracode');
+
+// THE LEVELS A MODEL HAS, as Claude Code listed them when it offered the model
+// (own-brain.js heardModels, y3kode 0.3.27): the effort list offers those, as
+// kode's does (code-view.js effortSelect). A model it listed none for, or one it
+// did not offer, gets all five, as kode's does too.
+export function levelsOf(offered, model) {
+  const hit = Array.isArray(offered) && offered.length ? pickOption(offered, model || 'default', true) : null;
+  const has = Array.isArray(hit?.efforts) ? LEVELS.filter((l) => hit.efforts.includes(l)) : [];
+  return has.length ? has : LEVELS;
+}
+// A level chosen on another model that this one does not have is said as the
+// one Claude Code thinks at instead: the nearest it has below (its lowest, when
+// none is lower). Claude Code lowers such a level by itself and still answers,
+// so the choice is kept as it was, and comes back with a model that has it.
+export function shownLevel(pick, levels) {
+  if (!pick || pick === 'ultracode' || levels.includes(pick)) return pick;
+  const at = LEVELS.indexOf(pick);
+  return [...levels].reverse().find((l) => LEVELS.indexOf(l) < at) || levels[0];
+}
 
 // ULTRACODE'S SHEET, FROM THE ORB SCREEN (src/consent.js, main.js asks it as
 // 'room-ultracode'). A kind of its own, not kode's 'kode-ultracode': the two
@@ -58,7 +79,7 @@ export function ultraNote(name) {
 //   mark      the name under the wordmark (#home-model): a press, or Enter or Space on it, opens the list
 //   row       where the dropdowns sit (#home-choice), hidden until then
 //   current   () => the room's model now (own-brain.js roomPick), or null: Claude Code's own default
-//   options   async () => the models to offer, [{ id, label, description, resolved }]
+//   options   async () => the models to offer, [{ id, label, description, resolved, efforts }]
 //   choose    (model) => makes it the room's (own-brain.js setRoomModel)
 //   effort    { current () => '' | a level | 'ultracode' (own-brain.js roomEffortPick),
 //               choose (pick) (setRoomEffort), ultra () => truthy once ultracode's sheet says yes }
@@ -96,30 +117,45 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
     sel.setAttribute('title', 'Model');
     const { wrap } = modelPicker(sel, { provider: 'claude', options: list, current: cur, name: modelName,
       // no question first: each turn of the room is asked afresh, the conversation in its words, so a new
-      // model reads nothing more than the old one would have (kode's coder does, and asks)
-      choose: async (m) => { choose(m); return true; } });
+      // model reads nothing more than the old one would have (kode's coder does, and asks). The effort beside
+      // it then offers the new model's levels.
+      choose: async (m) => { choose(m); buildEffort(); return true; } });
     wrap.classList.add('home-choice-model');
     if (model?.wrap?.parentNode === row) model.wrap.replaceWith(wrap); else row.prepend(wrap);
     model = { wrap, key };
     return wrap;
   }
-  // THE EFFORT'S DROPDOWN, beside it in the same glass. Ultracode goes on only
-  // through its sheet; a no puts the list back on what it was.
+  // THE EFFORT'S DROPDOWN, beside it in the same glass: default, the levels the
+  // room's model has (levelsOf), and ultracode. Ultracode goes on only through
+  // its sheet; a no puts the list back on what it was.
   function buildEffort() {
     if (!effortOf) return;
     const pick = effortOf.current() || '';
-    if (effort) { effort.set(pick); return; }
+    const levels = levelsOf(offered, current());
+    if (effort) { effort.set(pick, levels); return; }
     const sel = doc.createElement('select');
     sel.setAttribute('aria-label', 'Effort');
     sel.setAttribute('title', 'Effort');
-    for (const [value, name, line] of EFFORT_CHOICES) {
-      const o = doc.createElement('option');
-      o.value = value; o.textContent = name; o.dataset.desc = line;
-      sel.appendChild(o);
-    }
-    let was = pick;
+    let was = pick, now = levels, drawn = '';
     let sheet = null;   // ultracode's sheet while it is up: its answer decides, and nothing else is chosen meanwhile
-    sel.value = pick;
+    // the options for the model now, and the choice as it thinks on it (shownLevel); what the sheet is asking is
+    // left showing until it is answered
+    const sync = () => {
+      if (sheet) return;
+      if (now.join(' ') !== drawn) {
+        drawn = now.join(' ');
+        sel.textContent = '';
+        for (const [value, name, line] of EFFORT_CHOICES) {
+          if (value && value !== 'ultracode' && !now.includes(value)) continue;
+          const o = doc.createElement('option');
+          o.value = value; o.textContent = name; o.dataset.desc = line;
+          sel.appendChild(o);
+        }
+      }
+      const v = shownLevel(was, now);
+      if (sel.value !== v) sel.value = v;
+    };
+    sync();
     sel.addEventListener('change', async () => {
       const to = sel.value;
       // (the keys can still reach this list behind the sheet: the list keeps saying ultracode until it is answered)
@@ -131,16 +167,17 @@ export function wireRoomChoice({ mark, row, current = () => null, options = asyn
         sheet = Promise.resolve().then(() => effortOf.ultra?.());
         let yes = false;
         try { yes = !!(await sheet); } catch { yes = false; } finally { sheet = null; }
-        if (!yes) { sel.value = was; return; }
+        if (!yes) { sync(); return; }
       }
       was = to;
       effortOf.choose(to);
+      sync();
     });
     const wrap = glassSelect(sel);
     wrap.classList.add('home-choice-effort');
     row.append(wrap);
-    // (said again from outside, the row reopened: what the sheet is asking is left showing until it is answered)
-    effort = { wrap, sel, set: (p) => { was = p; if (!sheet && sel.value !== p) sel.value = p; } };
+    // said again from outside: the row reopened (the room's effort, chosen elsewhere since or not), or another model
+    effort = { wrap, sel, set: (p, lv) => { was = p; now = lv; sync(); } };
   }
   const listState = () => model?.wrap?.glass?.state?.() || '';
   const shown = () => !row.hidden;

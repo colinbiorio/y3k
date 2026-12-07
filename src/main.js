@@ -316,7 +316,9 @@ const roomChoice = wireRoomChoice({
     const live = await heardModels('claude').catch(() => null);
     if (live) heard = live;
     const list = await modelsFor('claude', { live });
-    return list.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || m.desc || '', resolved: m.resolved || '' }));
+    // (efforts: the levels Claude Code listed for each, so the effort beside it offers what the room's model has)
+    return list.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || m.desc || '', resolved: m.resolved || '',
+      efforts: Array.isArray(m.efforts) ? m.efforts : [] }));
   },
   choose: (m) => setRoomModel('claude', m),
   effort: {

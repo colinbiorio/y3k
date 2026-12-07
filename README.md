@@ -275,7 +275,10 @@ build. Read the one for the part you are touching.
   reads as what it was; before an answer, an alias ("opus", "default") is named as the model it stands for. A PRESS ON
   THE NAME (a drag still turns the metal) opens a row under it in the house glass (`src/room-choice.js`): the model,
   kode's two clicks (the picker is one module now, `src/model-picker.js`; kode's is unchanged), and the effort as
-  Claude Code's /effort lists it: default, low, medium, high, extra high, max, ultracode. The level goes with each
+  Claude Code's /effort lists it: default, low, medium, high, extra high, max, ultracode. Like kode's, it offers only
+  the levels the room's model has once Claude Code has listed them (y3kode 0.3.27 keeps them with the models heard;
+  all five before), and a level chosen on another model is said as the one this model thinks at (Claude Code lowers
+  it by itself, to the nearest it has below; the choice comes back with a model that has it). The level goes with each
   conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
   tend tier's or a post's named effort applies on the sign-in too. Ultracode is for the hands (`roomUltracode`), asked
   with a sheet of its own (kind `room-ultracode`: kode's "always", given to other words, never answers it, nor it
