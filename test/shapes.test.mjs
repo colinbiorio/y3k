@@ -2107,8 +2107,9 @@ const makeChat = new Function('d', `
   // kode from anywhere (2026-10-30): no kode paired in this stand-in, so the chat bar never asks
   const kodeHere = () => false, kodeLine = () => null, askKode = () => {};
   // as much of leaving home as these tests reach
-  // (reading since 6 Dec 2026: a page the conversation opened is put away on the way out, src/reading.js)
-  const myPresence = null, social = { isHosting: () => false }, tend = { stop() {} }, airden = { stop() {} }, windows = { resetAll() {} }, reading = { close() {} };
+  // (reading since 6 Dec 2026: a page the conversation opened is put away on the way out, src/reading.js;
+  // talk since 7 Dec: and what the conversation was shown is forgotten with it)
+  const myPresence = null, social = { isHosting: () => false }, tend = { stop() {} }, airden = { stop() {} }, windows = { resetAll() {} }, reading = { close() {} }, talk = { reset() {} };
   const setBroadcastUI = () => {}, hideInvite = () => {}, document = { body: { classList: { remove() {} } } };
   function clearChatImage() { chatImageB64 = null; }
   const computerLine = () => false;   // the orb using the computer (computer.test.mjs has its own)

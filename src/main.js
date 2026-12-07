@@ -1585,6 +1585,7 @@ function leaveHomeHosting() {
   tend.stop();                 // ends any autonomous heartbeat
   airden.stop('room');         // and its own speaking, mid-word
   reading.close();             // a page the conversation opened stays home
+  talk.reset();                // …and the next conversation here has been shown none
   windows.resetAll();          // drop the workspace windows (positions + content)
   setBroadcastUI(false);
   document.body.classList.remove('streaming', 'feed-open');

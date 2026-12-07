@@ -2,8 +2,9 @@
 // the same hands Orion has in kode, so that mid-conversation ... Orion can
 // browse the web". Only the komputer (tend.js) could open a page; the
 // conversation never could. Both open pages through here now, into the one
-// reading window and onto one open page, so a link the komputer opened can be
-// followed from the conversation and the other way round.
+// reading window and onto one open page, so either can read on through a
+// page the other opened. (The conversation follows a link by the number it
+// was shown, on the page that went out with its turn: createTalkReads.)
 //
 // A page comes through the site's read proxy (/api/fetch, fetchproxy.mjs): the
 // server fetches it with nobody's sign-in and hands back its words, its links
@@ -156,10 +157,12 @@ export function whyCue(aim) {
 }
 export const failCue = (error) => `(The page did not open: ${plain(error, 160) || 'no answer came back'}.)`;
 export const BROKE_CUE = '(The page did not open: reading needs the budget above $0, and it is at $0 now. The budget is showing for them, by the komputer.)';
-// what of a page goes back with the turn (server.mjs withPage reads these)
+// what of a page goes back with the turn (server.mjs withPage reads these):
+// its first LINKS_SHOWN links, numbered as the presence sees them
+export const LINKS_SHOWN = 12;
 export const pageFor = (p) => ({
   url: String(p?.url || ''), title: String(p?.title || ''), text: String(p?.text || ''),
-  links: (p?.links || []).slice(0, 12).map((l) => ({ label: String(l?.label || ''), url: String(l?.url || '') })),
+  links: (p?.links || []).slice(0, LINKS_SHOWN).map((l) => ({ label: String(l?.label || ''), url: String(l?.url || '') })),
   offset: Number(p?.offset) || 0, more: !!p?.more,
 });
 
@@ -189,6 +192,13 @@ export function askLine(url, who = 'Orion') {
 // room never reads on and on by itself, on their plan.
 export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () => {}, name = () => 'Orion', chainMax = 3 }) {
   let chain = 0;
+  // THE PAGE IT WAS SHOWN (7 Dec 2026, the review of the hands): the last page
+  // that went out with one of its turns, as it went (its first LINKS_SHOWN
+  // links). A link is followed by the number it saw, on that page, and not on
+  // whatever is open now: the komputer may have opened another since, and a
+  // number past the ones it was shown is a link it never saw. Reading on goes
+  // through that page too, or, before it has been shown one, the page open now.
+  let shown = null;
   // open where `aim` points, and bring the page back in a turn of its own
   async function go(aim, { h, isStale }) {
     chain += 1;
@@ -200,12 +210,16 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () =
     if (got.status === 'stale') return 'stale';
     if (got.status === 'broke') { onBroke(); turn({ cue: BROKE_CUE }); return 'broke'; }
     if (got.status !== 'ok') { turn({ cue: failCue(got.error) }); return 'failed'; }
-    turn({ cue: pageCue(got.page, aim.how, { last, chainMax }), page: pageFor(got.page) });
+    const p = got.page;
+    shown = { url: p.url, links: (p.links || []).slice(0, LINKS_SHOWN), pos: p.offset || 0, total: p.total || 0, span: p.span || SPAN };
+    turn({ cue: pageCue(p, aim.how, { last, chainMax }), page: pageFor(p) });
     return 'opened';
   }
   return {
     // the person said something: a fresh run of pages
     heard() { chain = 0; },
+    // the room was left (main.js leaveHomeHosting): the next conversation has been shown nothing
+    reset() { shown = null; },
     // A reply reached (r: nav, follow, scroll, readMore). h: whose presence
     // reads; isStale: the room moved on; stranger: the turn's window held a
     // page it read (main.js handle, brain.js strangerInWindow). → what
@@ -213,7 +227,7 @@ export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () =
     // 'broke', 'stale', 'enough' (the run is spent), 'offered' (a new address
     // waits for their tap), or null (it reached for nothing).
     async reach(r, { h, isStale = () => false, stranger = false } = {}) {
-      const aim = h ? reading.aim(r) : null;
+      const aim = h ? aimOf(r, r?.follow ? shown : (shown || reading.cur())) : null;
       if (!aim) return null;
       if (stranger && aim.how === 'opened' && !OWN_PAGE.test(aim.url)) {
         // their tap is their say, as a word of theirs is: a fresh run begins

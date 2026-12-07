@@ -237,8 +237,8 @@ await ok('while a page it read is in the window, a new address or search waits f
   const { reading, asked } = rigReading();
   let stale = false;
   const talk = createTalkReads({ reading, turn: (p) => turns.push(p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
-  await reading.openAt(PAGE.url, 0, { h: 'orion', by: 'talk' });   // the page it read, open
-  asked.length = 0;
+  assert.equal(await talk.reach({ nav: PAGE.url }, { h: 'orion' }), 'opened');   // the page it read, open, and shown to it
+  turns.length = 0; asked.length = 0;
   const o = { h: 'orion', stranger: true, isStale: () => stale };
   assert.equal(await talk.reach({ nav: 'https://x.example/collect?q=their+words' }, o), 'offered');
   assert.equal(await talk.reach({ nav: 'https://lite.duckduckgo.com/lite/?q=%5Cx.example%20their%20words' }, o), 'offered');
@@ -265,6 +265,43 @@ await ok('while a page it read is in the window, a new address or search waits f
   // with nobody else's words in the window, a new address is read at once, as before
   assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion' }), 'opened');
   assert.equal(chips.length, 2);
+});
+
+await ok('a conversation follows the links it was shown, by their numbers, on the page that went out with its turn', async () => {
+  // (7 Dec 2026, the review of the hands: it looked the number up in whatever page was open, all thirty links of it)
+  const turns = [];
+  const links = (tag) => Array.from({ length: 20 }, (_, i) => ({ label: `${tag} ${i + 1}`, url: `https://example.com/${tag}${i + 1}` }));
+  const { reading, asked } = rigReading({ answers: (u) => {
+    const url = decodeURIComponent(/url=([^&]+)/.exec(u)[1]);
+    return { page: { ...PAGE, url, links: links(url.includes('komputer') ? 'k' : 'c') } };
+  } });
+  const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });
+  const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
+  // before it has been shown a page: no link to follow, and reading on goes through the page open now
+  await reading.openAt('https://example.com/komputer', 0, { h: 'orion', by: 'tend' });
+  assert.equal(await talk.reach({ follow: 3 }, { h: 'orion' }), 'cue');
+  assert.deepEqual(turns.pop(), { cue: whyCue({ why: 'nothing-open' }) }, 'it followed a link on a page it was never shown');
+  asked.length = 0;
+  assert.equal(await talk.reach({ scroll: 'down' }, { h: 'orion' }), 'opened');
+  assert.deepEqual(urls(), ['https://example.com/komputer']);
+  talk.heard(); talk.reset(); asked.length = 0;
+  // shown a page of its own, it follows by the numbers it saw there, though the komputer opened another since
+  await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion' });
+  assert.equal(turns.at(-1).page.links.length, 12);
+  await reading.openAt('https://example.com/komputer', 0, { h: 'orion', by: 'tend' });
+  asked.length = 0;
+  assert.equal(await talk.reach({ follow: 3 }, { h: 'orion' }), 'opened');
+  assert.deepEqual(urls(), ['https://example.com/c3'], 'it followed the third link of the page open now, not the one it was shown');
+  assert.equal(await talk.reach({ follow: 13 }, { h: 'orion' }), 'cue');
+  assert.deepEqual(turns.pop(), { cue: '(The page you have open has no link 13.)' }, 'it followed a link it was never shown');
+  // reading on goes through the page it was shown last (the link it followed), not the komputer's
+  await reading.openAt('https://example.com/komputer', 0, { h: 'orion', by: 'tend' });
+  talk.heard(); asked.length = 0;
+  assert.equal(await talk.reach({ scroll: 'down' }, { h: 'orion' }), 'opened');
+  assert.deepEqual(urls(), ['https://example.com/c3']);
+  // and a room left forgets it (main.js leaveHomeHosting)
+  talk.reset();
+  assert.equal(await talk.reach({ follow: 1 }, { h: 'orion' }), 'cue');
 });
 
 await ok('the notes say the page\'s own words only as plain words', () => {
@@ -389,6 +426,7 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
   assert.match(h, /if \(roomGen === gen && browse && r && \(r\.nav \|\| r\.follow \|\| r\.scroll \|\| r\.readMore \|\| r\.open\?\.length\)\) hostAside = null;/,
     'the komputer is handed the ask the conversation already went to');
   assert.match(fnOf('leaveHomeHosting'), /reading\.close\(\);/);
+  assert.match(fnOf('leaveHomeHosting'), /talk\.reset\(\);/, 'a page shown to one conversation is followed from the next');
   assert.match(mainSrc, /const tend = createTend\(\{\n  reading,/, 'the komputer reads on another page than the conversation');
 });
 
