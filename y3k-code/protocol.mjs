@@ -47,8 +47,9 @@ export const EVENTS = [
   'self.ask', 'self.kept',
   // the orb's hands on this computer (computer.mjs): shown before each action
   'computer.action', 'computer.stopped',
-  // a page opened in the person's own browser (browser.mjs, 0.3.27): its host only, said in passing, never kept
-  'browser.opened',
+  // a page opened in the person's own browser (browser.mjs, 0.3.27): its host only, said in passing, never kept;
+  // and a page the hands looked at (look.mjs): its host, title and a small picture, said in passing, never kept
+  'browser.opened', 'look.shot',
   // the switch (keep.mjs, 0.3.11): on or off, and what it waits for
   'keep.changed',
   // the vendor's own event, for the debug drawer only

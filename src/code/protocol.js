@@ -16,7 +16,7 @@ export const EVENTS = [
   'question.request', 'question.resolved', 'plan.proposed', 'todo.update', 'subagent.started', 'subagent.progress',
   'subagent.ended', 'usage.turn', 'usage.context', 'usage.limits', 'usage.cost', 'mode.changed',
   'model.changed', 'effort.changed', 'mcp.status', 'fast.changed', 'ultracode.changed', 'files.changed', 'git.status', 'compact',
-  'orb.move', 'self.ask', 'self.kept', 'computer.action', 'computer.stopped', 'browser.opened', 'keep.changed', 'raw',
+  'orb.move', 'self.ask', 'self.kept', 'computer.action', 'computer.stopped', 'browser.opened', 'look.shot', 'keep.changed', 'raw',
 ];
 
 export const COMMANDS = [

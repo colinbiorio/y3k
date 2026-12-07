@@ -83,6 +83,20 @@ what it understood, and that is what the coder hears back. To talk to your
 presence alone — no hands on the computer — press the mark at the edge of the
 composer; it turns into a small orb. Press it again for the coder.
 
+**Your presence's hands, from its room (0.3.27).** The presence you talk with
+on the home screen can reach for a Claude Code conversation of its own while
+the talk goes on: a *hands* conversation (`session.start` with `hands`), with
+its memory, never taken for kode's own, never kept going. A line it writes
+there arrives `from: 'room'`, and only after you say yes on this computer, once
+for each folder (`hands.room`). Its settings are its own (`hands.mjs`):
+pushing, merging, publishing and deploying always ask you first, however the
+command is spelled (rules, plus a hook that reads every command); `.env` files
+and the founder's screenshot scripts are kept out; reading the web goes on
+without a card; and it can **look** at a public page as a picture (`look.mjs`:
+a Chrome-family browser already on the computer, headless and signed out, every
+request it makes checked, one at a time, 25 seconds at most). `browser.open`
+opens a public page in your own browser, where you are signed in.
+
 From a clone:
 
 ```
@@ -105,7 +119,10 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `adapters/opencode.mjs` | `opencode serve` for the open models (OpenRouter, Kimi, DeepSeek, Qwen, GLM, Grok, Mistral, Groq, Ollama), on its own `opencode auth login` store plus keys given here |
 | `jsonrpc.mjs` | JSON-RPC over a child's stdio, both directions |
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
-| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token |
+| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; for its hands, `look`) |
+| `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command however it is spelled |
+| `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
+| `browser.mjs` | `browser.open`: a public page in your own default browser, without a shell, three in ten seconds at most |
 | `bus.mjs` | numbered, replayable events; streamed text and progress gathered per 25ms |
 | `store.mjs`, `audit.mjs` | 0600 settings and keys; the local activity record |
 | `workspace.mjs` | which folders may be used, what the trust card lists, git with the repo's own programs off |
@@ -123,6 +140,8 @@ Tests: `node test/code-engine.test.mjs`, `node test/code-http.test.mjs`,
 `node test/code-claude.test.mjs` (a fake `claude` replaying a real recording),
 `node test/code-client.test.mjs` (the screen's rules and state),
 `node test/code-orb.test.mjs` (the orb tool and its door),
+`node test/code-hands-engine.test.mjs` (the hands: from the room, their asks and hook, the model that answered),
+`node test/look.test.mjs` (which addresses open, and a real look at a local page when a browser is here),
 `node test/life.test.mjs` (life; with lucid installed it also runs lucid itself, scripted, in a scratch life).
 `node scripts/code-smoke.mjs --shots <dir>` runs the site, this engine and the
 fake in Chromium and checks what a person would see. With your own sign-in,

@@ -337,6 +337,20 @@ try {
     await until(() => readIndex().find((x) => x.sid === aside.sid)?.ended, 'ended');
   });
 
+  await ok('the hands have the look; kode\'s conversation does not; an address it will not open is refused plainly', async () => {
+    const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
+    assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'look']);
+    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall']);
+    const call = (sid, url) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'look', arguments: { url } } });
+    const no = await call(hands, 'http://127.0.0.1:5173/');
+    assert.equal(no.result.isError, true);
+    assert.match(no.result.content[0].text, /^The page was not looked at: Only public pages/);
+    assert.equal((await call(kodeSid, 'https://example.com/')).error.code, -32602);
+    const st = engine.hello().look;
+    assert.deepEqual(Object.keys(st), ['able', 'browser']);
+    assert.equal(typeof st.able, 'boolean');
+  });
+
   await ok('a line from the room: only the hands take one, and only after the computer\'s yes, asked once for the folder', async () => {
     const no = await engine.handle({ cmd: 'session.send', sid: kodeSid, text: 'from the room', from: 'room', owner: OWNER });
     assert.equal(no.code, 'not-hands');
