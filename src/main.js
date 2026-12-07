@@ -2082,8 +2082,12 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // turns still in the window it sends (brain.js strangerInWindow). Asked
   // before the turn, while the window is the one it sends. Such a turn may
   // talk about what it read; a site it asks to open waits for their tap, since
-  // the page could have asked for it (openSites, below).
-  const stranger = !!page || strangerInWindow();
+  // the page could have asked for it (openSites, below). (A note alone, that a
+  // page did not open, carries nobody's words.)
+  const stranger = !!page?.page || strangerInWindow();
+  // …and THEIR OWN WORDS IN THIS TURN, not a note the room wrote itself: a
+  // site opens without their tap only when they asked for it, here.
+  const theirs = !!text && !text.startsWith('(');
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2126,9 +2130,11 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // …and the komputer, awake, is not handed the same ask on its next beat: the
   // conversation went there itself (the beat hears of the reply: tend.noteChat)
   if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;
-  // SITES IT OPENS IN THEIR OWN BROWSER (openSites). A turn whose window held
-  // someone else's words (`stranger`, above) only offers them, for their tap.
-  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: stranger });
+  // SITES IT OPENS IN THEIR OWN BROWSER (openSites), when they asked in this
+  // turn (`theirs`, above). One it opens of its own accord, or from a turn
+  // whose window held someone else's words (`stranger`), is only offered, for
+  // their tap: their asking is the yes, and its own choosing is not.
+  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { tap: stranger || !theirs });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.

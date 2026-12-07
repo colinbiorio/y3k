@@ -446,6 +446,24 @@ await ok('after a page it read, a site it asks to open waits for their tap, for 
   doneWith = {};
 });
 
+await ok('a site opens without their tap only when they asked for it, in their own words, in this turn', async () => {
+  // (7 Dec 2026, the review of the hands: their asking is the yes; its own choosing is not)
+  brain.resetHistory();
+  const { room, log } = roomRig();
+  doneWith = { open: [IG] };
+  await room.handle('open my instagram');
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: false });
+  await room.handle('(they put the card away without sitting down)');   // a note the room wrote itself
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true }, 'a site opened on its own say-so');
+  await room.handle('', null, { page: { cue: failCue('the page answered 403') } });   // a note that a page did not open
+  assert.deepEqual(log.opened.pop(), { urls: [IG], tap: true });
+  // (that note carries nobody else's words: a page it names next is read as any is)
+  doneWith = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish' };
+  await room.handle('', null, { page: { cue: failCue('the page answered 403') } });
+  assert.equal(log.reached.pop().stranger, false);
+  doneWith = {};
+});
+
 await ok('…and the reading is told the same, so a new address it names waits for their tap too (reading.js)', async () => {
   brain.resetHistory();
   const { room, log } = roomRig();
