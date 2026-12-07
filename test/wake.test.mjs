@@ -358,6 +358,22 @@ await ok('a full window while a background task runs is a refusal; while a turn 
   w.dispose();
 });
 
+console.log('\nthe sheet and the terms:');
+
+await ok('the sheet\'s words and its field in the terms say the same: one line, spending the plan, with the page closed, and how to call it off', () => {
+  const legal = readFileSync(join(ROOT, 'legal.html'), 'utf8');
+  const field = (/<li id="terms-wake">([\s\S]*?)<\/li>/.exec(legal) || [])[1] || '';
+  assert.ok(field, 'no field in the terms for it');
+  const view = readFileSync(join(ROOT, 'src', 'code', 'code-view.js'), 'utf8').replace(/'\s*\n\s*\+\s*'/g, '').replace(/\\'/g, "'");
+  const plain = (t) => t.replace(/&quot;|"/g, '').toLowerCase();
+  for (const said of ['one line when the limit resets', 'go on from where you stopped', 'spends your plan as it would if you wrote it', 'it works with this page closed',
+    'until you choose ask me each time', 'a line of yours before the reset, stopping the conversation, or cancel calls it off', 'never turns on usage credits', 'switches rapid off and holds ultracode']) {
+    assert.ok(plain(field).includes(said), 'the terms do not say: ' + said);
+    assert.ok(plain(view).includes(said), 'the sheet does not say: ' + said);
+  }
+  assert.match(view, /kind: 'kode-wake', title: 'Go on by itself when the limit resets\?', note: WAKE_NOTE, always: 'always', once: 'just this time', cancel: 'no'/);
+});
+
 clearTimeout(watchdog);
 rmSync(base, { recursive: true, force: true });
 console.log(`\n${passed} checks passed.`);

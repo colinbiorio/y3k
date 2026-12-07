@@ -41,6 +41,20 @@ or plan it waits for you at the first question. One press switches it off;
 it pauses, and says so, when three of its own turns fail in a row or when you
 stop the conversation. Remembered in `config.json` (`keep`).
 
+**After a limit, it goes on by itself (0.3.27).** Narrower than keep going,
+and only where you said so (`wake.mjs`). When your plan's limit stops a
+conversation you are working in and keep going is not on for it, kode says so
+where you type, with the reset time, and offers *Go on by itself then*:
+always, just this time, or no. Then, at the reset (plus 20 seconds; a quarter
+of an hour on when no reset is known), the engine sends keep going's "go on"
+once, drawn as its own line, picking the conversation up first if it has
+ended. "Always" is kept here for your account (`config.json` `wake`, by the
+account's hash), so it acts with every page closed; *ask me each time* turns
+it back. A line of yours before the reset, stopping the conversation, keep
+going switched on for it, or *cancel* calls it off. It never speaks for your
+presence's hands, and after three of its own lines are refused in a row it
+asks again instead of going on.
+
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
 fetches that version from the site it was started for, checks it is y3kode at
@@ -128,6 +142,7 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
 | `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
 | `browser.mjs` | `browser.open`: a public page in your own default browser, without a shell, three in ten seconds at most |
+| `keep.mjs`, `wake.mjs` | keep going, the switch; and after a limit, one line at the reset where you chose it (`wake.status`, `wake.set`, `wake.arm`, `wake.cancel`) |
 | `bus.mjs` | numbered, replayable events; streamed text and progress gathered per 25ms |
 | `store.mjs`, `audit.mjs` | 0600 settings and keys; the local activity record |
 | `workspace.mjs` | which folders may be used, what the trust card lists, git with the repo's own programs off |
@@ -147,6 +162,7 @@ Tests: `node test/code-engine.test.mjs`, `node test/code-http.test.mjs`,
 `node test/code-orb.test.mjs` (the orb tool and its door),
 `node test/code-hands-engine.test.mjs` (the hands: from the room, their asks and hook, the model that answered),
 `node test/look.test.mjs` (which addresses open, and a real look at a local page when a browser is here),
+`node test/wake.test.mjs` (after a limit: armed, sent once at the reset, picked up first, called off; on a clock of its own),
 `node test/life.test.mjs` (life; with lucid installed it also runs lucid itself, scripted, in a scratch life).
 `node scripts/code-smoke.mjs --shots <dir>` runs the site, this engine and the
 fake in Chromium and checks what a person would see. With your own sign-in,
