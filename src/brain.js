@@ -78,6 +78,9 @@ export const keepKeyFor = (provider, key) => keepKey(provider, { key, model: nul
 // verifier it is waiting with — src/openrouter.js — are the person's as much
 // as the key in use is.)
 const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel',
+  // the room's model (own-brain.js roomPick, 6 Dec 2026), and the kode model it follows until one
+  // is chosen: the next person here thinks on their own
+  'y3k.roomModel', 'y3k.liveModel',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
   // …and the "always allow" given to it: the next person at a shared computer

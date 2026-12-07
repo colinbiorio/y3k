@@ -13,7 +13,7 @@ import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
 import { createAirden } from './airden.js';
-import { ownChoiceFor, startOwnBrain, ownLive, ownModel, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
+import { ownChoiceFor, startOwnBrain, ownLive, roomPick, MODEL_KEYS, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
 import { modelName } from './models.js';
@@ -290,12 +290,15 @@ const modelMark = createModelMark({ pour: (x) => pourModelMark?.(x) });
 // "could we display tokens per second and also figure out how to maximize that number?")
 const speedReadout = createSpeedReadout();
 function showThinking() {
-  const own = ownWanted() && ownLive() ? { model: ownModel('claude') } : null;
+  // the model the room thinks on, by the same answer each turn asks (own-brain.js roomPick)
+  const own = ownWanted() && ownLive() ? { model: roomPick('claude') } : null;
   const k = getBrainConfig();
   const key = !own && k?.key ? { provider: k.provider, model: k.model } : null;
   modelMark.set(thinking({ own, key }));   // a guest on a key of their own sees it too
 }
 for (const ev of ['y3k:model', 'y3k:own-brain', 'y3k:own-brain-state']) window.addEventListener(ev, () => { showThinking(); });
+// …and a model chosen in another tab of this browser, or kode's there (null: the whole storage cleared)
+window.addEventListener('storage', (e) => { if (e.key == null || MODEL_KEYS.includes(e.key)) showThinking(); });
 
 // THE APP, RIGHT OF THE NAME (download-glyph.js; Colin, 2026-10-24: "a
 // download app glyph titled 'download' directly right of the

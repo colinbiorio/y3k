@@ -18,7 +18,8 @@
 // said with every turn, so another page of the account cannot override it.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure } from '../src/own-brain.js';
+import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
+  roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
 import { PROVIDERS } from '../y3k-code/providers.mjs';
@@ -380,6 +381,84 @@ await ok('an unknown sign-in is looked up afresh rather than guessed', async () 
   const s = await claudeCodeStatus({ cmd });
   assert.equal(refreshed, 1);
   assert.equal(s.auth, 'ok');
+});
+
+console.log('\nthe room\'s model, one answer:');
+
+// Colin, 6 Dec 2026: "making sure that the model name at the top is accurate (it says fable now, but i'm using
+// opus 5.5)". The name read Settings' old choice (y3k.ownModel) while each turn thought on kode's model first: one
+// function now answers both (roomPick), in one order.
+await ok('the room\'s model: the orb screen\'s choice, else kode\'s, else Settings\' old one, else the plan\'s own default', () => {
+  store.clear();
+  const told = [];
+  globalThis.window = { dispatchEvent: (e) => { told.push(e.type); return true; } };
+  try {
+    assert.equal(roomPick('claude'), null, 'nothing chosen anywhere: none, so Claude Code thinks on its own default');
+    assert.equal(roomModel('claude'), null);
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // Colin's case: Fable kept from before
+    assert.equal(roomModel('claude'), 'claude-fable-5-2', 'Settings\' old choice, while nothing else names one');
+    setLiveModel('claude', 'claude-opus-5-5');                                    // kode's conversation moved to Opus 5.5
+    assert.equal(roomModel('claude'), 'claude-opus-5-5', 'kode\'s model loses to the old Settings choice');
+    assert.deepEqual(told, ['y3k:model'], 'kode\'s model changing is not told, so the name under the wordmark stays behind');
+    setLiveModel('claude', 'claude-opus-5-5');
+    assert.deepEqual(told, ['y3k:model'], 'the same model told again (kode redraws often)');
+    setRoomModel('claude', 'claude-sonnet-5-5');                                  // chosen on the orb screen
+    assert.equal(roomModel('claude'), 'claude-sonnet-5-5', 'the room\'s own choice does not come first');
+    assert.equal(ownModel('claude'), null, 'the old Settings value is kept behind the choice, to come back one day');
+    assert.equal(told.length, 2);
+    setLiveModel('claude', 'claude-fable-5-2');
+    assert.equal(roomModel('claude'), 'claude-sonnet-5-5', 'kode changing its model overrode the room\'s choice');
+    // 'default' chosen is the plan's own default, and it stands over kode's
+    setRoomModel('claude', 'default');
+    assert.equal(roomPick('claude'), 'default');
+    assert.equal(roomModel('claude'), null, '"Default" chosen still asks Claude Code for kode\'s model');
+    setRoomModel('claude', null);
+    assert.equal(roomPick('claude'), 'default', 'none is the plan\'s default, chosen');
+    // what another tab may change, so the page listens for each
+    assert.deepEqual(MODEL_KEYS, ['y3k.roomModel', 'y3k.liveModel', 'y3k.ownModel']);
+    setLiveModel('claude', null);
+    assert.equal(liveModel('claude'), null);
+    setLiveModel('claude', 'default');
+    assert.equal(liveModel('claude'), null, 'kode\'s default is no model of its own');
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+await ok('a turn thinks on the room\'s model, the one the name under the wordmark says', async () => {
+  const run = async () => {
+    const { ES, made } = fakeES();
+    const asked = [];
+    const cmd = async (c) => { if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'] }; asked.push(c); return { ok: true, text: '[calm] ok', usage: { in: 1, out: 1 } }; };
+    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async () => ({}) });
+    await settle();
+    made[0].emit('job', { id: 'd'.repeat(32), provider: 'claude', system: 's', prompt: 'p' });
+    await settle();
+    stop();
+    return asked.find((c) => c.cmd === 'brain.complete');
+  };
+  store.clear();
+  assert.equal((await run()).model, undefined, 'nothing chosen: Claude Code\'s own default (no --model)');
+  store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-2' }));
+  store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-opus-5-5' }));
+  assert.equal((await run()).model, 'claude-opus-5-5');
+  store.set('y3k.roomModel', JSON.stringify({ claude: 'claude-sonnet-5-5' }));
+  assert.equal((await run()).model, 'claude-sonnet-5-5');
+  store.set('y3k.roomModel', JSON.stringify({ claude: 'default' }));
+  assert.equal((await run()).model, undefined, '"Default" chosen sent a model');
+  store.clear();
+  // and the name under the wordmark asks the same function (src/main.js showThinking)
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const show = main.slice(main.indexOf('function showThinking() {'), main.indexOf('modelMark.set(thinking({ own, key }));'));
+  assert.match(show, /\{ model: roomPick\('claude'\)/, 'the name reads something else than the turn');
+  assert.ok(!/ownModel|liveModel/.test(show), 'the name reads a model of its own');
+  assert.match(main, /window\.addEventListener\('storage', \(e\) => \{ if \(e\.key == null \|\| MODEL_KEYS\.includes\(e\.key\)\) showThinking\(\); \}\);/, 'a model chosen in another tab is not followed');
+  const own = readFileSync(new URL('../src/own-brain.js', import.meta.url), 'utf8');
+  assert.match(own, /const model = roomModel\(job\.provider\);/);
+  // Settings → Brain's Model row is the same value
+  const set = readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
+  assert.match(set, /fillModels\(list, v === 'claude' \? \(roomPick\('claude'\) \|\| 'default'\)/);
+  assert.match(set, /if \(v === 'claude'\) \{ setRoomModel\('claude', m\); return; \}/);
+  assert.match(set, /setRoomModel\('claude', r\.id\);/, 'the speed test\'s Use writes another value');
+  assert.ok(!/setOwnModel|ownModel\(/.test(set), 'Settings still keeps a model of its own');
 });
 
 console.log('\nthe stream:');

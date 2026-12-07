@@ -60,6 +60,7 @@ const ACCOUNT_STATE = {
   'y3k.brain': JSON.stringify({ provider: 'anthropic', key: 'sk-ant-a', model: 'm' }),
   'y3k.brainKeys': JSON.stringify({ anthropic: { key: 'sk-ant-a', model: 'm' } }),
   'y3k.brainPick': 'anthropic', 'y3k.brainModels': '{}', 'y3k.ownBrain': '{"provider":"claude"}', 'y3k.ownModel': '{}',
+  'y3k.roomModel': '{"claude":"claude-opus-5-5"}', 'y3k.liveModel': '{"claude":"opus"}',
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
   'y3k.lichess': '{"token":"lip_a"}', 'y3k.lichess.bot': '{"token":"lip_bot"}', 'y3k.lichess.pkce': '{}',
@@ -111,7 +112,9 @@ await ok('every name the client keeps a key or the hours under is one sign-out f
   assert.match(read('src/settings.js'), /const PICK = 'y3k\.brainPick';/);
   assert.match(read('src/settings.js'), /const MODELS_PREF = 'y3k\.brainModels';/);
   assert.match(read('src/tend.js'), /const LEASE_KEY = 'y3k\.hours\.lease';/);
-  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
+  // the room's model (own-brain.js, 6 Dec 2026), and kode's that it follows until one is chosen
+  assert.match(read('src/own-brain.js'), /const LIVE_KEY = 'y3k\.liveModel';[\s\S]*const ROOM_KEY = 'y3k\.roomModel';/);
+  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
     assert.ok(list.includes(`'${k}'`), k + ' is not forgotten on sign-out');
   }
   assert.ok(list.includes('KEYS_KEY'), 'the kept keys are not forgotten on sign-out');
@@ -247,7 +250,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null } = 
     document: { createElement: () => ({ value: '', textContent: '', dataset: {}, append() {}, addEventListener() {}, classList: { add() {} } }), getElementById: () => null },
     getBrainConfig: brain.getBrainConfig, setBrainConfig: brain.setBrainConfig, keyFor: brain.keyFor, forgetKey: brain.forgetKey,
     checkOwnBrain: async () => false,
-    ownChoice: ownBrain.ownChoice, ownChoiceFor: ownBrain.ownChoiceFor, setOwnChoice: ownBrain.setOwnChoice, ownModel: ownBrain.ownModel, setOwnModel: ownBrain.setOwnModel,
+    ownChoice: ownBrain.ownChoice, ownChoiceFor: ownBrain.ownChoiceFor, setOwnChoice: ownBrain.setOwnChoice, roomPick: ownBrain.roomPick, setRoomModel: ownBrain.setRoomModel,
     heardModels: async () => null, ownState: () => ({ state: liveNow ? 'ready' : 'error' }), ownLive: () => liveNow, claudeCodeStatus: async () => ({ reach: 'offline' }),
     modelsFor: async () => [{ id: 'm-catalog' }], modelName: (id) => id,
     getControls: () => ({}), setControl() {}, onPaneShown: {}, modal: { hidden: false }, close() {},

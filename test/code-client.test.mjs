@@ -4531,7 +4531,11 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     assert.match(social, /kodeCaption: \(t, w\) => \(codeView \? codeView\.caption\(t, w\) : false\)/);
     assert.match(css, /body\.in-code #caption \{ display: none !important; \}/);
     assert.match(css, /body\.kode-chat \.cv-input \{ max-height: calc\(4\.5em \+ 12px\); overflow-y: auto; \}/);
-    assert.match(own, /const model = liveModel\(job\.provider\) \|\| ownModel\(job\.provider\);/);
+    // kode's model still reaches the turn, now through the room's one answer (own-brain.js roomPick, 6 Dec 2026):
+    // a model chosen for the room on the orb screen comes first, then kode's, then Settings' old choice
+    // (test/own-brain-page.test.mjs holds the order)
+    assert.match(own, /const model = roomModel\(job\.provider\);/);
+    assert.match(own, /export function roomPick\(provider = 'claude'\) \{ return readModel\(ROOM_KEY, provider\) \|\| liveModel\(provider\) \|\| ownModel\(provider\); \}/);
   });
 
   await ok('the view: a second opinion is never the conversation picked up, marked or only titled (a row from before 0.3.12) (2026-11-01)', async () => {

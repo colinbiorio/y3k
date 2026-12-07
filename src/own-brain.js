@@ -114,36 +114,55 @@ export function ownChoiceFor(account, hasKey, { win, pairing } = {}) {
   return { provider: 'claude', auto: true };
 }
 
-// THE MODEL EACH CLIENT THINKS ON, chosen in Settings → Brain: { claude: id }.
-// None, or 'default', is the client's own default for the plan.
-const MODEL_KEY = 'y3k.ownModel';
-export function ownModel(provider = 'claude') {
-  try { const m = JSON.parse(localStorage.getItem(MODEL_KEY))?.[provider]; return typeof m === 'string' && m ? m : null; } catch { return null; }
-}
-export function setOwnModel(provider, model) {
+// A model kept by name for each client: { claude: id }, read and written whole.
+const readModel = (key, provider) => {
+  try { const m = JSON.parse(localStorage.getItem(key))?.[provider]; return typeof m === 'string' && m ? m : null; } catch { return null; }
+};
+// → whether the stored value changed
+const writeModel = (key, provider, model) => {
   try {
-    const all = JSON.parse(localStorage.getItem(MODEL_KEY) || '{}') || {};
-    if (model && model !== 'default') all[provider] = model; else delete all[provider];
-    localStorage.setItem(MODEL_KEY, JSON.stringify(all));
-  } catch { /* private window */ }
-  if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('y3k:model'));
-}
+    const all = JSON.parse(localStorage.getItem(key) || '{}') || {};
+    if ((all[provider] || null) === (model || null)) return false;
+    if (model) all[provider] = model; else delete all[provider];
+    localStorage.setItem(key, JSON.stringify(all));
+    return true;
+  } catch { return false; }   // private window
+};
+const modelChanged = () => { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('y3k:model')); };
+
+// THE MODEL SETTINGS → BRAIN KEPT before the room had one choice (below): { claude: id }.
+// Still read, last; nothing writes it now, and the first choice made either place lets it go.
+const MODEL_KEY = 'y3k.ownModel';
+export function ownModel(provider = 'claude') { return readModel(MODEL_KEY, provider); }
 // THE MODEL YOU ARE USING (2026-11-02, Colin: "the 'plan with orion' feature got caught stuck in
 // fable and couldn't respond when i was using opus because my fable limit was reached -- it should
 // always route to whatever the user is currently using"). kode says which model its conversation
 // is on (code-view.js noteLiveModel: the one Claude Code reports, or the one chosen with /model or
-// the toolbar), and your presence thinks on that one here; Settings → Brain's choice stands when
-// kode has said none.
+// the toolbar), and your presence thinks on that one here while nothing was chosen for the room.
+// A change is told ('y3k:model'), so the name under the wordmark follows kode.
 const LIVE_KEY = 'y3k.liveModel';
-export function liveModel(provider = 'claude') {
-  try { const m = JSON.parse(localStorage.getItem(LIVE_KEY))?.[provider]; return typeof m === 'string' && m ? m : null; } catch { return null; }
-}
+export function liveModel(provider = 'claude') { return readModel(LIVE_KEY, provider); }
 export function setLiveModel(provider, model) {
-  try {
-    const all = JSON.parse(localStorage.getItem(LIVE_KEY) || '{}') || {};
-    if (model && model !== 'default') all[provider] = model; else delete all[provider];
-    localStorage.setItem(LIVE_KEY, JSON.stringify(all));
-  } catch { /* private window */ }
+  if (writeModel(LIVE_KEY, provider, model && model !== 'default' ? model : null)) modelChanged();
+}
+// THE ROOM'S MODEL, ONE ANSWER FOR THE TURN AND THE NAME (Colin, 6 Dec 2026: "add a model dropdown
+// from the orb screen, also making sure that the model name at the top is accurate (it says fable
+// now, but i'm using opus 5.5)"). The name under the wordmark read Settings' old choice while every
+// turn thought on kode's model first, so the two could disagree, and did. Now both ask roomPick:
+//   1. the model chosen on the orb screen, or in Settings → Brain's Model row (one value, y3k.roomModel);
+//   2. else the one kode's conversation is on (y3k.liveModel);
+//   3. else the one Settings → Brain kept before (y3k.ownModel);
+//   4. else none: Claude Code's own default for the plan.
+// A choice of 'default' is the plan's own default, chosen: it stands over kode's model.
+const ROOM_KEY = 'y3k.roomModel';
+export const MODEL_KEYS = [ROOM_KEY, LIVE_KEY, MODEL_KEY];   // what another tab may change (main.js listens)
+export function roomPick(provider = 'claude') { return readModel(ROOM_KEY, provider) || liveModel(provider) || ownModel(provider); }
+// …as Claude Code is asked for it: an id, or null for its own default
+export function roomModel(provider = 'claude') { const m = roomPick(provider); return m && m !== 'default' ? m : null; }
+export function setRoomModel(provider, model) {
+  const a = writeModel(ROOM_KEY, provider, model || 'default');
+  const b = writeModel(MODEL_KEY, provider, null);   // the old value would only come back to confuse
+  if (a || b) modelChanged();
 }
 // The models Claude Code last offered this plan, as y3kode heard them in a
 // kode session (models.list → heard, y3kode 0.3.1): [{ id, label, desc }] or null.
@@ -394,7 +413,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
       let job;
       try { job = JSON.parse(ev.data); } catch { return; }
       if (!/^[0-9a-f]{32}$/.test(String(job?.id))) return;
-      const model = liveModel(job.provider) || ownModel(job.provider);
+      const model = roomModel(job.provider);   // the room's one answer (roomPick), as the name under the wordmark says it
       thinkingNow.add(job.id);
       // SPEAK AS IT THINKS (Colin, 2026-10-19: "don't wait to print the full
       // message to start talking"). While the turn runs, read what y3kode has
