@@ -286,7 +286,7 @@ build. Read the one for the part you are touching.
   each conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
   tend tier's or a post's named effort applies on the sign-in too. Ultracode is for the hands (`roomUltracode`), asked
   with a sheet of its own (kind `room-ultracode`: kode's "always", given to other words, never answers it, nor it
-  kode's; sign-out forgets it), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's
+  kode's; sign-out forgets both), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's
   model travels with each turn, so the page that relays it thinks on the model chosen where you talk: the one the
   name says on a page that thinks here itself, and only a model chosen for the room from a page that shows no name (a
   phone through the laptop), whose kode model or old Settings value stays behind (`brain.js` roomFields). Its effort

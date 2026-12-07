@@ -85,8 +85,13 @@ const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
   // …and the "always allow" given to it: the next person at a shared computer
   // is asked for themselves (review, 2026-10-26); the same for ultracode
-  // switched on from the orb screen (room-choice.js, its own sheet)
-  'y3k.consent.openrouter', 'y3k.consent.room-ultracode'];
+  // switched on from the orb screen (room-choice.js, its own sheet), and in
+  // kode (code-view.js), whose "always" let the next account here switch it
+  // on with no sheet, spending their plan several times faster on a yes they
+  // never gave (review, 7 Dec 2026). An account's yes leaves with the account.
+  // Rapid's sheet keeps none (it asks every time); its name is here so one
+  // never could.
+  'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid'];
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
 export function forgetAccount() {

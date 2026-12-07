@@ -528,7 +528,9 @@ await ok('the sheet is the orb screen\'s own kind, said of the hands, and the te
   assert.ok(!/—|NEVER|you must/.test(note), 'the sheet shouts, or uses a dash');
   const legal = read('legal.html');
   const ultra = (/<li id="terms-ultracode">([\s\S]*?)<\/li>/.exec(legal) || [])[1] || '';
-  for (const said of ['in kode or from the home screen', 'several times faster', 'your presence\'s hands', 'max effort', 'until you choose another effort there', 'once or always', 'kode and the home screen each ask for themselves', 'signing out forgets the home screen\'s']) assert.ok(ultra.includes(said), 'the terms do not say: ' + said);
+  for (const said of ['in kode or from the home screen', 'several times faster', 'your presence\'s hands', 'max effort', 'until you choose another effort there', 'once or always', 'kode and the home screen each ask for themselves', 'signing out forgets both']) assert.ok(ultra.includes(said), 'the terms do not say: ' + said);
+  // (kode's "always" too, since 7 Dec 2026: brain.js ACCOUNT_KEYS, test/client-audit.test.mjs)
+  assert.ok(!/forgets the home screen's/.test(ultra), 'the terms say kode\'s "always" outlives signing out');
   assert.ok(!/in either place/.test(ultra), 'the terms still say one yes holds in both places');
   // (kode's own sheet and terms keep theirs: test/kode-more.test.mjs)
   const main = read('src/main.js');
