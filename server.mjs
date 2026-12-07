@@ -4935,6 +4935,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       }
 
       let { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, shape: shapeParsed, score: scoreOut, body: bodyOut, remember, memoryWrites, noticed, journal: journalLine, invite, room: roomOut } = parser.end();
+      // WHICH MODEL ANSWERED, on the person's own sign-in: their y3kode names it
+      // (own-relay.mjs answer, checked there), and the name under the wordmark
+      // says it (src/main.js), so a plan's default or a limit's fallback is said
+      // as what it was. A key's model is the one its page chose.
+      let answeredBy = ownP && typeof out.model === 'string' ? out.model : null;
       // The shape rides the same channel as paint, and lands the same way: a
       // silent block the viewer's own body reads. t0 is a shared wall clock so
       // two people watching one broadcast sit at the same phase of every sine.
@@ -4963,6 +4968,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           finalScheme = rescue.scheme || finalScheme;
           finalMorph = rescue.morph || finalMorph;
           speech = opening ? firstSentences(rescue.speech) : rescue.speech;
+          if (ownP && typeof rescue.model === 'string') answeredBy = rescue.model;   // the words said are the rescue's
           if (rescue.remember) remember = rescue.remember;
           if (rescue.memoryWrites) memoryWrites = rescue.memoryWrites;
           if (rescue.noticed?.length) noticed = rescue.noticed;
@@ -5030,7 +5036,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}) });
       return res.end();
     }
 

@@ -33,11 +33,32 @@ export function nameImage(text, family) {
   return c.toDataURL('image/png');
 }
 
+// THE NAME OF WHAT YOUR OWN CLAUDE CODE THINKS ON (Colin, 6 Dec 2026: "making
+// sure that the model name at the top is accurate (it says fable now, but i'm
+// using opus 5.5)"). The model that answered the last turn asked of this choice,
+// as Claude Code said it; before an answer, the model about to be asked, with an
+// alias ("opus", "fable[1m]") or "default" named as the model Claude Code said
+// it stands for (`heard`: what it offered this plan); else Claude Code itself.
+export function ownName({ model = null, answered = null, heard = null } = {}) {
+  if (answered) return modelName(answered);
+  const asked = model || 'default';
+  const said = (Array.isArray(heard) ? heard : []).find((m) => m?.id === asked)?.resolved;
+  if (said) return modelName(/\[1m\]$/i.test(asked) && !/\[1m\]$/i.test(said) ? `${said}[1m]` : said);
+  return asked === 'default' ? 'Claude Code' : modelName(asked);
+}
+// What a turn says answered it: the model y3kode names (0.3.27), else the one
+// its speed line names; never the ledger's word for a turn on someone's own
+// sign-in ('own:claude-code', own-relay.mjs LEDGER_MODEL), which is no model.
+export function answeredBy(result) {
+  for (const m of [result?.model, result?.speed?.model]) if (typeof m === 'string' && m && !m.startsWith('own:')) return m;
+  return null;
+}
+
 // What is thinking now, as { maker, name }, or null when nothing is.
-//   own     your own Claude Code, while this page thinks for the site: { model } | null
+//   own     your own Claude Code, while this page thinks for the site: { model, answered, heard } | null (ownName)
 //   key     the key in use: { provider, model } | null
 export function thinking({ own = null, key = null } = {}) {
-  if (own) return { maker: 'claude', name: own.model && own.model !== 'default' ? modelName(own.model) : 'Claude Code' };
+  if (own) return { maker: 'claude', name: ownName(own) };
   if (key?.provider) return { maker: makerOf(key.provider, key.model), name: key.model ? modelName(key.model) : (AI_LOGOS[makerOf(key.provider, '')]?.label || '') };
   return null;
 }

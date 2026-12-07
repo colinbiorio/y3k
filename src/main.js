@@ -13,12 +13,12 @@ import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
 import { createAirden } from './airden.js';
-import { ownChoiceFor, startOwnBrain, ownLive, roomPick, MODEL_KEYS, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
+import { ownChoiceFor, startOwnBrain, ownLive, roomPick, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
 import { modelName } from './models.js';
 import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
-import { createModelMark, thinking } from './model-mark.js';
+import { createModelMark, thinking, answeredBy } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
@@ -289,9 +289,21 @@ const modelMark = createModelMark({ pour: (x) => pourModelMark?.(x) });
 // …and how fast it writes, beside the name (speed.js; Colin, 2026-10-19:
 // "could we display tokens per second and also figure out how to maximize that number?")
 const speedReadout = createSpeedReadout();
+// What Claude Code offered this plan (own-brain.js heardModels), so a name the
+// room asks for by alias ('opus', 'default') is said as the model it stands
+// for. Asked once this page thinks here; a y3kode that has heard nothing yet
+// (kode never opened) is asked again a minute later, not at every redraw.
+let heard = null, heardAt = 0;
+function hear() {
+  if (heard || Date.now() - heardAt < 60000) return;
+  heardAt = Date.now();
+  heardModels('claude').then((h) => { if (h) { heard = h; showThinking(); } }).catch(() => {});
+}
 function showThinking() {
-  // the model the room thinks on, by the same answer each turn asks (own-brain.js roomPick)
-  const own = ownWanted() && ownLive() ? { model: roomPick('claude') } : null;
+  // the model the room thinks on, by the same answer each turn asks (own-brain.js roomPick),
+  // and the one that answered the last turn asked of it (noteAnswered, after each turn)
+  const own = ownWanted() && ownLive() ? { model: roomPick('claude'), answered: answeredModel('claude'), heard } : null;
+  if (own) hear();
   const k = getBrainConfig();
   const key = !own && k?.key ? { provider: k.provider, model: k.model } : null;
   modelMark.set(thinking({ own, key }));   // a guest on a key of their own sees it too
@@ -1835,6 +1847,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   const gen = roomGen;
   const stale = () => roomGen !== gen;
   const streamCall = (cb) => call(Object.fromEntries(Object.entries(cb).map(([k, fn]) => [k, (...a) => { if (!stale()) fn(...a); }])));
+  const askedOn = roomPick('claude');   // the room's model as this turn goes out (noteAnswered, below)
 
   let finished = false;
   let watchdog = 0;
@@ -1949,6 +1962,11 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   } catch { result = null; } // a failed turn still settles the UI below
   answered();
   speedReadout.done(result?.speed);
+  // THE NAME SAYS WHAT ANSWERED (Colin, 6 Dec 2026: "it says fable now, but i'm
+  // using opus 5.5"): on your own sign-in, the model Claude Code says took this
+  // turn (model-mark.js answeredBy), kept with the choice it answered, so a
+  // plan's default or a limit's fallback is named as what it really was
+  if (result && onOwnPlan()) { const m = answeredBy(result); if (m) { noteAnswered('claude', m, askedOn); showThinking(); } }
 
   // Landed in a room that is no longer on screen: settle, apply nothing, and
   // hand back nothing to publish, caption or invite with.

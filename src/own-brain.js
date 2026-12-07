@@ -164,6 +164,18 @@ export function setRoomModel(provider, model) {
   const b = writeModel(MODEL_KEY, provider, null);   // the old value would only come back to confuse
   if (a || b) modelChanged();
 }
+// THE MODEL THAT ANSWERED, as Claude Code said it (main.js, after each turn on
+// your own sign-in: brain.complete's model from y3kode 0.3.27, before that its
+// speed line's). Kept with the choice it answered (roomPick when the turn was
+// asked), so a new choice is named at once, and the next answer says what
+// really took it: a plan's limit can hand a turn to another model.
+let answered = null;   // { provider, asked, model }
+export function noteAnswered(provider, model, asked = roomPick(provider)) {
+  answered = typeof model === 'string' && model ? { provider, asked: asked || null, model } : null;
+}
+export function answeredModel(provider = 'claude') {
+  return answered && answered.provider === provider && answered.asked === (roomPick(provider) || null) ? answered.model : null;
+}
 // The models Claude Code last offered this plan, as y3kode heard them in a
 // kode session (models.list → heard, y3kode 0.3.1): [{ id, label, desc }] or null.
 export async function heardModels(provider = 'claude', { cmd = engineCmd } = {}) {
@@ -455,7 +467,8 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
       if (stopped) return;
       r = readOwnFailure(r);   // an older engine's "refused" that is really the sign-in
       // speed: how fast it wrote, as y3kode timed it (0.3.3+; the site checks it)
-      const body = r?.ok ? { ok: true, text: String(r.text || ''), usage: r.usage || null, ...(r.speed ? { speed: r.speed } : {}) } : { ok: false, code: r?.code || 'failed', error: r?.error || '' };
+      // model: the one that answered, as y3kode names it (0.3.27; the site checks it, the name under the wordmark says it)
+      const body = r?.ok ? { ok: true, text: String(r.text || ''), usage: r.usage || null, ...(r.speed ? { speed: r.speed } : {}), ...(typeof r.model === 'string' && r.model ? { model: r.model } : {}) } : { ok: false, code: r?.code || 'failed', error: r?.error || '' };
       // what y3kode last said when it could not think, for the page's own line
       // (brain.js ownFailedLine): the site hears only that the turn failed
       if (!r?.ok) lastOwnFailure = { code: r?.code || 'failed', error: String(r?.error || ''), resets: r?.resets || '', at: Date.now() };

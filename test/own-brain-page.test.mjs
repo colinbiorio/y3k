@@ -19,7 +19,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
-  roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS } from '../src/own-brain.js';
+  roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
 import { PROVIDERS } from '../y3k-code/providers.mjs';
@@ -459,6 +459,45 @@ await ok('a turn thinks on the room\'s model, the one the name under the wordmar
   assert.match(set, /if \(v === 'claude'\) \{ setRoomModel\('claude', m\); return; \}/);
   assert.match(set, /setRoomModel\('claude', r\.id\);/, 'the speed test\'s Use writes another value');
   assert.ok(!/setOwnModel|ownModel\(/.test(set), 'Settings still keeps a model of its own');
+});
+
+await ok('the model that answered is kept with the choice it answered: a new choice is named at once, until the next answer', () => {
+  store.clear();
+  globalThis.window = { dispatchEvent: () => true };
+  try {
+    noteAnswered('claude', 'claude-opus-5-5');
+    assert.equal(answeredModel('claude'), 'claude-opus-5-5', 'Claude Code\'s default answered as Opus 5.5');
+    assert.equal(answeredModel('codex'), null);
+    setLiveModel('claude', 'claude-fable-5-2');   // kode moved: the next turn asks for Fable
+    assert.equal(answeredModel('claude'), null, 'the last answer is said over a choice it never answered');
+    noteAnswered('claude', 'claude-sonnet-5-5', 'claude-fable-5-2');   // Fable's limit: Sonnet took it
+    assert.equal(answeredModel('claude'), 'claude-sonnet-5-5');
+    setRoomModel('claude', 'claude-fable-5-2');   // the same model, chosen on the orb screen: still what answered it
+    assert.equal(answeredModel('claude'), 'claude-sonnet-5-5');
+    setRoomModel('claude', 'opus');
+    assert.equal(answeredModel('claude'), null);
+    noteAnswered('claude', null);
+    assert.equal(answeredModel('claude'), null);
+  } finally { delete globalThis.window; store.clear(); noteAnswered('claude', null); }
+});
+
+await ok('a turn\'s answer carries the model that answered, as y3kode names it (0.3.27); an older one\'s carries none', async () => {
+  for (const [named, want] of [['claude-opus-5-5', 'claude-opus-5-5'], [undefined, undefined], ['', undefined]]) {
+    const { ES, made } = fakeES();
+    const posted = [];
+    const cmd = async (c) => (c.cmd === 'engine.hello' ? { ok: true, thinkers: ['claude'] } : c.cmd === 'brain.complete' ? { ok: true, text: '[calm] hi', usage: { in: 1, out: 1 }, ...(named !== undefined ? { model: named } : {}) } : { ok: false });
+    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async (url, o) => { posted.push(JSON.parse(o.body)); return {}; } });
+    await settle();
+    made[0].emit('job', { id: 'e'.repeat(32), provider: 'claude', system: 's', prompt: 'p' });
+    await settle();
+    stop();
+    assert.equal(posted[0].model, want, String(named));
+  }
+  // and the room notes it after each turn on your own sign-in, kept with the model the turn went out on
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /speedReadout\.done\(result\?\.speed\);\n[\s\S]{0,400}if \(result && onOwnPlan\(\)\) \{ const m = answeredBy\(result\); if \(m\) \{ noteAnswered\('claude', m, askedOn\); showThinking\(\); \} \}/);
+  assert.match(main, /const askedOn = roomPick\('claude'\);/);
+  assert.match(main, /\{ model: roomPick\('claude'\), answered: answeredModel\('claude'\), heard \}/, 'the name is not told what answered, nor how Claude Code resolves an alias');
 });
 
 console.log('\nthe stream:');

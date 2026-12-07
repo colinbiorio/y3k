@@ -216,6 +216,27 @@ await ok('its provider has the routes\' shape: the conversation flattened, the r
   assert.deepEqual(said, ['[calm] went']);
 });
 
+// Colin, 6 Dec 2026: "making sure that the model name at the top is accurate". The page says which model answered
+// (y3kode 0.3.27 names it), and the relay keeps a name that looks like one, and nothing else.
+await ok('the model that answered comes back with the words, when it looks like a model\'s name; anything else is dropped', async () => {
+  const relay = createRelay();
+  const a = page();
+  relay.open(a.req, a.res, member, {});
+  const p = relay.provider(member, { systemFor: () => 'SYS', replyFrom: (text) => ({ speech: text, mood: 'calm', model: 'from-the-words' }) });
+  const answer = async (body) => { for (let i = 0; i < 50; i++) { const j = a.events().filter((e) => e.ev === 'job').pop()?.data; if (j && relay.answer(member, j.id, { ok: true, text: 'hi', ...body })) return j; await new Promise((r) => setTimeout(r, 2)); } throw new Error('no job'); };
+  for (const [model, want] of [['claude-opus-5-5', 'claude-opus-5-5'], ['claude-fable-5-2[1m]', 'claude-fable-5-2[1m]'], ['a model', undefined], ['<b>x</b>', undefined], ['x'.repeat(81), undefined], [42, undefined]]) {
+    const s = p.chatStream(null, 'm', [{ role: 'user', content: 'go' }], () => {}, null, false, null, { system: 'OWN' });
+    await answer({ model });
+    assert.equal((await s).model, want, `streamed: ${String(model).slice(0, 20)}`);
+    const c = p.chat(null, 'm', [{ role: 'user', content: 'go' }], null, false, {});
+    await answer({ model });
+    assert.equal((await c).model, want, `whole: ${String(model).slice(0, 20)} (nothing parsed from the words may name it)`);
+  }
+  const s = p.chatStream(null, 'm', [{ role: 'user', content: 'go' }], () => {}, null, false, null, {});
+  await answer({});
+  assert.ok(!('model' in (await s)), 'an engine before 0.3.27 names none here (its speed line does)');
+});
+
 await ok(`one account holds at most ${MAX_PAGES} pages: past that the oldest is let go, and what it was asked fails at once`, async () => {
   // the oldest page is holding a turn when the page past the cap arrives
   const busy = createRelay();
