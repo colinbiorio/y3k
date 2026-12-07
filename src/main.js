@@ -1285,7 +1285,10 @@ const tend = createTend({
 // in the background, with the floor left open, and comes back to the presence
 // in a turn of its own (pageTurn), which it answers in its own voice. At $0
 // the budget is shown, as the komputer's is: it is the switch for reading.
-const talk = createTalkReads({ reading, turn: (p) => pageTurn(p), onBroke: () => tend.budgetPop(9000) });
+// A new address named while a page it read is still in the conversation is
+// offered to them on a chip, and read on their tap (reading.js askLine).
+const talk = createTalkReads({ reading, turn: (p) => pageTurn(p), onBroke: () => tend.budgetPop(9000),
+  chip: (label, go) => toastTo(label, 12000, go), name: () => myPresence?.name || DEFAULT_PRESENCE_NAME });
 // …AND OPENS SITES WHERE THE PERSON IS SIGNED IN (open-sites.js: "open up my
 // instagram and tiktok"): through y3kode when it can, in the y3k app straight
 // to their browser, and in a browser tab on their tap (a chip, toastTo below).
@@ -2117,8 +2120,9 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
   if (roomGen === gen && r?.invite && !r.local && !r.seeded) showInvite(r.invite);
   // WHERE IT REACHED (talk): the page opens in the background now, the floor
-  // open, and comes back to it in a turn of its own
-  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen });
+  // open, and comes back to it in a turn of its own (a new address, after a
+  // page it read, only on their tap: `stranger`, above)
+  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen, stranger });
   // …and the komputer, awake, is not handed the same ask on its next beat: the
   // conversation went there itself (the beat hears of the reply: tend.noteChat)
   if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;

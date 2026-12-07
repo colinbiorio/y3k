@@ -163,34 +163,65 @@ export const pageFor = (p) => ({
   offset: Number(p?.offset) || 0, more: !!p?.more,
 });
 
+// A NEW ADDRESS, WHILE A PAGE IT READ IS STILL IN THE CONVERSATION, WAITS FOR
+// THEIR TAP (7 Dec 2026, the review of the hands). The address a reply writes
+// can carry what it knows (their words, its memory) to whoever runs that
+// place, and a page it read can ask for exactly that ("now read
+// https://x.example/?q=..."). A search can be sent on from the search page
+// too. A page's own links were set before it saw anything of theirs, and
+// reading on goes nowhere new, so those go ahead; the feed, its letters and
+// its shelf never leave the site. Anything else is offered to the person, on
+// a chip that says where (main.js toastTo), and opens on their tap.
+const OWN_PAGE = /^(feed|letters|shelf([\s:].*)?)$/i;
+const SEARCHES = 'https://lite.duckduckgo.com/lite/?q=';   // where server.mjs resolveNav sends a search
+export function askLine(url, who = 'Orion') {
+  const u = String(url || '');
+  let q = null, host = '';
+  try { const x = new URL(u); host = x.host; if (u.startsWith(SEARCHES)) q = x.searchParams.get('q') || ''; } catch { host = plain(u, 60); }
+  return q !== null ? `${who} wants to search “${plain(q, 80)}”. Tap to let it.` : `${who} wants to read ${host}. Tap to let it.`;
+}
+
 // reading: createReading's. turn({ cue, page }): a turn of its own, after
 // whatever is being said (main.js pageTurn). onBroke: the budget is at $0
-// (main.js shows it). chainMax: pages in a row it may open before the person
-// speaks again, so the room never reads on and on by itself, on their plan.
-export function createTalkReads({ reading, turn, onBroke = () => {}, chainMax = 3 }) {
+// (main.js shows it). chip(label, go): a tap-to-go chip (main.js toastTo),
+// go() run on the tap. name(): what the presence is called, for the chip.
+// chainMax: pages in a row it may open before the person speaks again, so the
+// room never reads on and on by itself, on their plan.
+export function createTalkReads({ reading, turn, onBroke = () => {}, chip = () => {}, name = () => 'Orion', chainMax = 3 }) {
   let chain = 0;
+  // open where `aim` points, and bring the page back in a turn of its own
+  async function go(aim, { h, isStale }) {
+    chain += 1;
+    const last = chain >= chainMax;
+    if (aim.why) { turn({ cue: whyCue(aim) }); return 'cue'; }
+    // always shown, even a page they closed and it reads on through: they are
+    // right here, talking about it (the komputer's own reading on keeps a close)
+    const got = await reading.openAt(aim.url, aim.offset, { h, fresh: true, by: 'talk', isStale });
+    if (got.status === 'stale') return 'stale';
+    if (got.status === 'broke') { onBroke(); turn({ cue: BROKE_CUE }); return 'broke'; }
+    if (got.status !== 'ok') { turn({ cue: failCue(got.error) }); return 'failed'; }
+    turn({ cue: pageCue(got.page, aim.how, { last, chainMax }), page: pageFor(got.page) });
+    return 'opened';
+  }
   return {
     // the person said something: a fresh run of pages
     heard() { chain = 0; },
     // A reply reached (r: nav, follow, scroll, readMore). h: whose presence
-    // reads; isStale: the room moved on. → what happened: 'opened', 'cue'
-    // (said why there is nothing to read), 'failed', 'broke', 'stale',
-    // 'enough' (the run is spent), or null (it reached for nothing).
-    async reach(r, { h, isStale = () => false } = {}) {
+    // reads; isStale: the room moved on; stranger: the turn's window held a
+    // page it read (main.js handle, brain.js strangerInWindow). → what
+    // happened: 'opened', 'cue' (said why there is nothing to read), 'failed',
+    // 'broke', 'stale', 'enough' (the run is spent), 'offered' (a new address
+    // waits for their tap), or null (it reached for nothing).
+    async reach(r, { h, isStale = () => false, stranger = false } = {}) {
       const aim = h ? reading.aim(r) : null;
       if (!aim) return null;
+      if (stranger && aim.how === 'opened' && !OWN_PAGE.test(aim.url)) {
+        // their tap is their say, as a word of theirs is: a fresh run begins
+        chip(askLine(aim.url, name()), () => { if (isStale()) return; chain = 0; go(aim, { h, isStale }); });
+        return 'offered';
+      }
       if (chain >= chainMax) return 'enough';
-      chain += 1;
-      const last = chain >= chainMax;
-      if (aim.why) { turn({ cue: whyCue(aim) }); return 'cue'; }
-      // always shown, even a page they closed and it reads on through: they are
-      // right here, talking about it (the komputer's own reading on keeps a close)
-      const got = await reading.openAt(aim.url, aim.offset, { h, fresh: true, by: 'talk', isStale });
-      if (got.status === 'stale') return 'stale';
-      if (got.status === 'broke') { onBroke(); turn({ cue: BROKE_CUE }); return 'broke'; }
-      if (got.status !== 'ok') { turn({ cue: failCue(got.error) }); return 'failed'; }
-      turn({ cue: pageCue(got.page, aim.how, { last, chainMax }), page: pageFor(got.page) });
-      return 'opened';
+      return go(aim, { h, isStale });
     },
   };
 }
