@@ -682,7 +682,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // speed: how fast it wrote, measured upstream (speed.mjs; src/speed.js shows it)
     // room: the one it chose to be in — <<room: snowy taiga>> — read on the done event like the score and the body
     // model: which model answered, on your own sign-in (server.mjs answeredBy): the name under the wordmark says it
-    return { mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room, model: answeredBy };
+    return { model: answeredBy, mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
   } finally {
     clearTimeout(watch);
     clearTimeout(limit);
