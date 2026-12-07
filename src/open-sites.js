@@ -10,9 +10,11 @@
 //     setWindowOpenHandler, shell.openExternal);
 //   - a browser tab: a popup opened outside a click is blocked, so a chip says
 //     where it would go, and their tap opens it.
-// A turn whose context held someone else's words (a page it had just read)
-// opens nothing on its own: a page could have asked for the address. Its
-// sites wait for the person's tap, every time.
+// A turn whose context held someone else's words (a page it read, still in
+// the conversation) opens nothing on its own: a page could have asked for the
+// address. Nor does a turn they did not ask in their own words: their asking
+// is the yes. Those sites wait for the person's tap, every time (main.js
+// handle, `tap`).
 
 import { openableUrl } from './tags.mjs';
 import { versionAtLeast } from './life.js';   // the one comparison of y3kode's versions
