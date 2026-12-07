@@ -7,10 +7,11 @@
 // it when the limit resets (keep going's own "go on", GO_ON, drawn as an automatic line and never the person's) and,
 // if the conversation has ended by then, picks it up first. One line for each refusal.
 //
-// A REFUSAL is a turn that ends in an error naming the limit (LIMIT_TEXT), or the plan saying it refused (usage.limits
-// 'rejected') while a turn or a background task is running, or its windows full while a background task runs (a full
-// window while a turn runs is decided by how that turn ends). The line goes at the reset plus a little grace
-// (limitUntil + KEEP_GRACE_MS), or, with no reset known, a quarter of an hour on (KEEP_RETRY_MS).
+// A REFUSAL is a turn that ends in an error naming the limit (LIMIT_TEXT); the plan saying it refused (usage.limits
+// 'rejected'), or its windows full, while a turn runs and that turn then ends in an error (a turn can go on, on the
+// next model, after one model's limit: 0.3.15); or either while only a background task runs. The line goes at the
+// reset plus a little grace (limitUntil + KEEP_GRACE_MS), or, with no reset known, a quarter of an hour on
+// (KEEP_RETRY_MS).
 //
 // WHETHER IT DOES IS THE PERSON'S CHOICE, asked in the house's way (always · just this time · no). The page offers it
 // where the refusal is shown ('wake.changed', state 'offered'); "just this time" arms that refusal (wake.arm);
@@ -37,7 +38,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
   setTimer = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimer = (t) => clearTimeout(t) } = {}) {
   const limits = new Map();      // sid → { resetsAt, at, rejected }: what the plan last said for it
   const tasks = new Map();       // sid → the background tasks running in it
-  const suspect = new Map();     // sid → resetsAt: the windows were full while a turn ran; how the turn ends decides
+  const suspect = new Map();     // sid → { resetsAt }: refused or full while a turn ran; how the turn ends decides
   const pending = new Map();     // sid → { resetsAt, until, by: null | 'once' | 'always', cwd, provider }
   const timers = new Map();      // sid → its timer
   const ours = new Set();        // sids whose running turn is one of its own lines
@@ -168,9 +169,8 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
         const background = (tasks.get(sid)?.size || 0) > 0;
         // (usage credits on carry a full window: nothing is refused)
         const full = !!resetsAt && ev.credits?.on !== true;
-        if (rejected && (running || background)) refused(s, resetsAt);
-        else if (full && background && !running) refused(s, resetsAt);
-        else if (full && running) suspect.set(sid, resetsAt);
+        if (running && (rejected || full)) suspect.set(sid, { resetsAt: resetsAt || suspect.get(sid)?.resetsAt || null });
+        else if (background && (rejected || full)) refused(s, resetsAt);
         break;
       }
       case 'subagent.started':
@@ -185,7 +185,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
         const sus = suspect.get(sid);
         suspect.delete(sid);
         if (ours.delete(sid)) shots.set(sid, byLimit ? (shots.get(sid) | 0) + 1 : 0);
-        if (byLimit || (sus && ev.status === 'error')) refused(s, (l?.resetsAt && l.resetsAt > now() ? l.resetsAt : null) || sus || null);
+        if (byLimit || (sus && ev.status === 'error')) refused(s, (l?.resetsAt && l.resetsAt > now() ? l.resetsAt : null) || sus?.resetsAt || null);
         break;
       }
       case 'message.user':

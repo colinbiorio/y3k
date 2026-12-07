@@ -331,7 +331,7 @@ await ok('three of its own lines refused in a row: it stops arming by itself and
   w.dispose();
 });
 
-await ok('a full window while a background task runs is a refusal; while a turn runs, its end decides; usage credits carry it', async () => {
+await ok('a full window while a background task runs is a refusal; while a turn runs, its end decides (a model\'s limit with the next model going on is none); usage credits carry it', async () => {
   const c = clockOf(1_000_000);
   const sessions = new Map();
   const said = [];
@@ -355,6 +355,12 @@ await ok('a full window while a background task runs is a refusal; while a turn 
   w.onEvent(run, full);
   w.onEvent(run, { type: 'turn.ended', status: 'error', error: 'overloaded' });
   assert.equal(said.at(-1).sid, run.sid, 'full, and the turn failed: refused');
+  // the plan refusing one model mid-turn, and the turn going on to its end on the next (0.3.15): nothing to go on from
+  const fb = { sid: 'e'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'running' } };
+  sessions.set(fb.sid, fb);
+  w.onEvent(fb, { type: 'usage.limits', status: 'rejected', windows: [{ kind: 'seven_day_model', utilization: 1, resetsAt: 3_000_000 }] });
+  w.onEvent(fb, { type: 'turn.ended', status: 'success' });
+  assert.ok(!said.some((e) => e.sid === fb.sid), 'a turn that finished on the next model was taken for refused');
   w.dispose();
 });
 
