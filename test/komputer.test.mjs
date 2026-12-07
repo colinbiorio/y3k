@@ -37,7 +37,16 @@ globalThis.window = {
 };
 let route = async () => answer({});
 const asked = [];
-globalThis.fetch = (url, o) => { asked.push({ url: String(url), body: o?.body ? JSON.parse(o.body) : null, signal: o?.signal || null }); return route(String(url), o); };
+// a fetch that is let go rejects, as the browser's does
+const abortError = () => Object.assign(new Error('aborted'), { name: 'AbortError' });
+globalThis.fetch = (url, o) => {
+  asked.push({ url: String(url), body: o?.body ? JSON.parse(o.body) : null, signal: o?.signal || null });
+  const p = route(String(url), o);
+  const sig = o?.signal;
+  if (!sig) return p;
+  return Promise.race([p, new Promise((_, no) => { if (sig.aborted) no(abortError()); else sig.addEventListener('abort', () => no(abortError())); })]);
+};
+const defer = () => { let res; const p = new Promise((r) => { res = r; }); return { p, res }; };
 
 const brain = await import('../src/brain.js');
 const ownBrain = await import('../src/own-brain.js');
@@ -75,15 +84,16 @@ const realSetInterval = globalThis.setInterval;
 globalThis.setInterval = (fn, ms, ...a) => (ms === 20000 ? 0 : realSetInterval(fn, ms, ...a));
 const { createTend } = await import(`data:text/javascript;base64,${b64(tendSrc)}`);
 
-// A beat is paced in seconds; here every wait of half a second or more is a
-// few milliseconds, so a waking's beats run one after another.
+// A beat is paced in seconds; here every pause of half a second up to half a
+// minute is a few milliseconds, so a waking's beats run one after another.
+// (A beat's own limit, a minute and a half, is left as it is.)
 function quick() {
-  globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 500 ? 3 : ms, ...a);
+  globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 500 && ms <= 30000 ? 3 : ms, ...a);
   return () => { globalThis.setTimeout = realSetTimeout; };
 }
 
 // a fresh page and one tend on it; `rig.press()` is a press of the komputer mark
-function rig({ speak = async () => {} } = {}) {
+function rig({ speak = async () => {}, beatLimitMs } = {}) {
   docEls = {};
   docBody.clear();
   docBody.add('in-home');
@@ -96,7 +106,7 @@ function rig({ speak = async () => {} } = {}) {
     getBusy: () => s.busy, setBusy: (v) => { s.busy = v; }, getGen: () => s.gen,
     speak: async (t) => { s.spoken.push(t); s.busyWhenSpoken.push(s.busy); await speak(t); }, stopSpeak() {},
     onAlive: (on) => s.alive.push(on), getHostAside: () => null, restoreHostAside: (a) => s.asides.push(a),
-    getMusic: () => '', onInvite() {}, isEngaged: () => false,
+    getMusic: () => '', onInvite() {}, isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}),
   });
   return { tend, s, press: () => docEls['brain-toggle'].fire('click'), dance: () => docEls['chat-dance'].fire('click') };
 }
@@ -229,6 +239,125 @@ await ok('the refused key, the budget and a missing brain are said where they al
   const tend = read('src/tend.js');
   assert.equal((tend.match(/else if \(REFUSED\.has\(r\?\.why\)\) \{ showCaption\(whyLine\(r\.why, r\.provider\), 'y3k'\); stopAlive\(\); \}/g) || []).length, 2);
   assert.equal((tend.match(/else missed\(r\);|else if \(!missed\(r\)\) \{/g) || []).length, 2, 'a beat that failed is not said in both the thought and the dance');
+});
+
+console.log('\nthe chat stays open while it thinks:');
+
+await ok('a beat thinks with the floor open, and takes it only to say its thought', async () => {
+  onKey();
+  const first = defer();
+  answering((n) => (n === 1 ? first.p : new Promise(() => {})));
+  const done = quick();
+  const { tend, s, press } = rig();
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 1));
+    assert.equal(s.busy, false, 'the beat holds the chat\'s floor while it waits on the site');
+    first.res(said('A thought.'));
+    assert.ok(await until(() => s.spoken.includes('A thought.')), 'the thought was never said');
+    assert.deepEqual(s.busyWhenSpoken, [true], 'it spoke without the floor');
+    assert.ok(await until(() => beats().length === 2), 'the next beat never began');
+    assert.equal(s.busy, false, 'the floor was not given back');
+  } finally { tend.stop(); done(); }
+});
+
+await ok('they spoke while it thought: the thought is let go unsaid, and the next beat goes on', async () => {
+  onKey();
+  const first = defer();
+  answering((n) => (n === 1 ? first.p : new Promise(() => {})));
+  const done = quick();
+  const { tend, s, press } = rig();
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 1));
+    tend.heard();   // a line of theirs started a turn (main.js handle), and was answered
+    first.res(said('Something from before they spoke.'));
+    assert.ok(await until(() => beats().length === 2), 'the waking stopped');
+    assert.deepEqual([s.said, s.spoken], [[], []], 'a thought from before they spoke was said over the conversation');
+    assert.equal(s.busy, false);
+    assert.match(beats()[1].body.messages[0].content, /they spoke while you were thinking, so you let that thought go unsaid/, 'its own thread does not know');
+  } finally { tend.stop(); done(); }
+});
+
+await ok('a reply being said when the beat lands keeps the floor and the body; the beat waits for it to end', async () => {
+  onKey();
+  const first = defer();
+  answering((n) => (n === 1 ? first.p : said('After the reply.')));
+  const done = quick();
+  const { tend, s, press } = rig();
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 1));
+    s.busy = true;   // runReply holds the floor: a reply to them is being said
+    first.res(said('Over the reply.'));
+    await tick(15);
+    assert.deepEqual(s.spoken, [], 'the beat spoke over a reply');
+    assert.equal(s.busy, true, 'the beat took the reply\'s floor, or gave it away');
+    assert.equal(beats().length, 1, 'a beat began while a reply held the floor');
+    s.busy = false;   // the reply is done
+    assert.ok(await until(() => s.spoken.includes('After the reply.')));
+  } finally { tend.stop(); done(); }
+});
+
+await ok('a gesture that lands on a reply is let go too', async () => {
+  onKey();
+  const first = defer();
+  answering((n) => (n === 1 ? first.p : new Promise(() => {})));
+  const done = quick();
+  const { tend, s, dance } = rig();
+  try {
+    asked.length = 0;
+    dance();
+    assert.ok(await until(() => beats().length === 1));
+    assert.equal(s.busy, false, 'a gesture on its way holds the floor');
+    s.busy = true;
+    first.res(answer({ available: true, mood: 'excited', form: 'web', budget: { remaining: 5 } }));
+    await tick(15);
+    assert.equal(s.busy, true);
+    s.busy = false;
+  } finally { tend.stop(); done(); }
+});
+
+await ok('a beat the site never answers is let go at its limit, and counts as one that did not land', async () => {
+  await onPlan();
+  answering(() => new Promise(() => {}));
+  const done = quick();
+  const { tend, s, press } = rig({ beatLimitMs: 20 });
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => s.alive.includes(false)), 'it waited for good');
+    assert.equal(beats().length, 3);
+    assert.ok(beats().every((b) => b.signal?.aborted), 'a beat past its limit was not let go');
+    assert.deepEqual(s.said, [brain.OWN_FAILED]);
+  } finally { tend.stop(); done(); }
+});
+
+await ok('resting the komputer lets go of the beat on its way, so the site stops thinking it', async () => {
+  onKey();
+  answering(() => new Promise(() => {}));
+  const done = quick();
+  const { tend, s, press } = rig();
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 1));
+    press();   // the same mark, in the same place: rest
+    assert.deepEqual(s.alive, [true, false]);
+    assert.ok(beats()[0].signal?.aborted, 'the beat went on after the komputer rested');
+    await tick(10);
+    assert.equal(beats().length, 1);
+  } finally { tend.stop(); done(); }
+});
+
+await ok('the room tells the komputer when the person speaks (main.js handle)', () => {
+  const main = read('src/main.js');
+  const h = main.slice(main.indexOf('async function handle('), main.indexOf('// --- The opening moment'));
+  assert.match(h, /if \(text && !text\.startsWith\('\('\)\) tend\.heard\(\);/);
+  assert.match(main, /setBusy: \(v\) => \{ busy = v; if \(!v\) flushQueued\(\); \}/, 'a line held while a beat spoke is no longer answered after it');
 });
 
 console.log(`\n${passed} passed`);

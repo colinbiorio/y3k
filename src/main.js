@@ -2029,6 +2029,10 @@ async function handle(text, attachedImage, { private: priv = false } = {}) {
   // Never a y3kode line: the beat that reads the aside runs on its own and can
   // post to the feed, and what is said from Code is never published (CODE.md).
   if (hosting && !priv && tend.isAlive() && text && !text.startsWith('(')) hostAside = text;
+  // …and a beat thinking right now lets its thought go rather than say it over
+  // them: the floor is open while the komputer thinks (tend.js, THE FLOOR IS
+  // TAKEN TO SPEAK), so the person can talk mid-think.
+  if (text && !text.startsWith('(')) tend.heard();
   // Streaming: viewers see both sides — the host's words, then the turn. Only
   // from the tab that is broadcasting, as every other publish is: home is host
   // mode in every tab, so a second tab or device sent each private line to the

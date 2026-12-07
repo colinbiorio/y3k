@@ -1087,7 +1087,8 @@ await ok('a line typed in a tab that is not broadcasting stays in that tab', asy
     const { handle } = makeHandle({
       voice: { isListening: () => false, stopListening() {} }, camera: { captureFrame: () => null },
       social: { isHosting: () => hosting, publishWords: (h, t) => words.push([h, t]), publishMonologue() {} },
-      tend: { isAlive: () => false, noteChat() {} }, runReply: async () => ({ speech: 'ok', local: false }), respondStream() {},
+      // heard: since 6 Dec 2026 handle() tells the komputer the person spoke (tend.js, THE FLOOR IS TAKEN TO SPEAK)
+      tend: { isAlive: () => false, noteChat() {}, heard() {} }, runReply: async () => ({ speech: 'ok', local: false }), respondStream() {},
       goLiveAndPublish() {}, window: { dispatchEvent() {} }, showInvite() {}, windows: { monoAppend() {} },
       room: { presence: { handle: 'orion' }, mode: 'host' },
     });
