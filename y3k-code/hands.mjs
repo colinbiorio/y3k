@@ -5,20 +5,28 @@
 //     (HANDS_ASK). An ask rule prompts in every mode, auto included, and on any part of a compound command;
 //   - deny rules for reading .env files and for the founder's screenshot scripts (HANDS_DENY);
 //   - and, because a Bash rule matches the words as written and not the program (`git -C . push`, `sh -c '...'`,
-//     `/usr/bin/git push` slip past it: code.claude.com/docs/en/permissions), a PreToolUse hook that reads every
-//     command however it is spelled (handsVerdict) and answers Claude Code's own way: `ask`, with the reason the
-//     person reads on the card, or `deny`, with the reason Claude reads. A hook that cannot run blocks the command
-//     (onFailure "block"), so a missing node never lets a push through.
+//     `/usr/bin/git push` slip past it: code.claude.com/docs/en/permissions), a PreToolUse hook on every Bash,
+//     PowerShell and Monitor command (Monitor runs a shell command under Bash's rules) that reads it as the shell
+//     would (handsVerdict) and answers Claude Code's own way: `ask`, with the reason the person reads on the card,
+//     or `deny`, with the reason Claude reads. A hook that cannot run blocks the command (onFailure "block"), so a
+//     missing node never lets a push through, and the hands' settings keep hooks on (disableAllHooks false), so a
+//     folder's own settings cannot switch it off.
 // The hook is a small script of its own (HANDS_HOOK_SOURCE), written beside the session's settings in a private
 // folder and gone with the session, run by this engine's own node with no shell between (exec form, `args`).
 //
-// What it is not: a wall. A program that pushes under another name, or a shell alias, can still get past words;
-// the hard edges are the person's own (their git credentials, GitHub's branch rules). This makes the usual ways,
-// and the unusual spellings of them, ask first.
+// What it reads: the shell's words (quotes, escapes, $'...'), every part of a compound command, what runs inside
+// $( ), backticks, <( ), if/while/for bodies, sh -c and eval lines, env -S strings, aliases being made, find -exec,
+// a command inside another language's string, and git, gh, npm and the deployers by their own options. What it
+// cannot read it asks about: a shell reading its input (echo ... | sh, sh <<EOF), an encoded PowerShell command, a
+// program named by a variable with a word that pushes, xargs supplying the part that matters.
+// What it is not: a wall. A script file, a program that pushes under another name, or a variable that carries the
+// whole command can still get past words; the hard edges are the person's own (their git credentials, GitHub's
+// branch rules). This makes the usual ways, and the unusual spellings of them, ask first.
 
 import { resolveBin } from './proc.mjs';
 
-// onFailure: "block" came with Claude Code 2.1.295 (and exec form, `args`, with 2.1.139): an older one gets the rules
+// onFailure: "block" came with Claude Code 2.1.295 (and exec form, `args`, with 2.1.139): an older one is not given
+// the hands at all (adapters/claude.mjs handsReady), since its rules alone would miss the unusual spellings
 export const HANDS_HOOK_MIN = '2.1.295';
 export const HOOK_FILE = 'hands-hook.mjs';
 export const HOOK_TIMEOUT_S = 15;
@@ -29,6 +37,11 @@ export const HANDS_ASK = [
   'Bash(npm publish *)', 'Bash(npm run ship *)', 'Bash(node *ship.mjs*)', 'Bash(render *)',
 ];
 export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)'];
+// The folders and files under the home folder that hold keys and sign-ins: never read or changed by the hands (by
+// their file tools, adapters/claude.mjs denyRules; by a command that names one, handsVerdict's `keep`). Kode's own
+// list (the first six) is unchanged; the hands add GitHub's CLI sign-in and the files tokens are kept in.
+export const HANDS_KEEP_DIRS = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker', '.config/gh'];
+export const HANDS_KEEP_FILES = ['.netrc', '.git-credentials', '.npmrc', '.pypirc'];
 
 // "2.1.332" is at least "2.1.295"; anything unreadable is not.
 export function versionAtLeast(version, min) {
@@ -42,19 +55,25 @@ export function versionAtLeast(version, min) {
   return true;
 }
 
-// One Bash (or PowerShell) command → { decision: 'deny' | 'ask', reason } | null (nothing to say: Claude Code's own
-// rules and the person's mode decide). Written to stand alone: the hook script carries this very function, as text.
-export function handsVerdict(command) {
+// One Bash, PowerShell or Monitor command → { decision: 'deny' | 'ask', reason } | null (nothing to say: Claude Code's
+// own rules and the person's mode decide). Written to stand alone: the hook script carries this very function, as text.
+// `keep` ({ home, paths: [absolute paths] }): the folders and files that hold keys, sign-ins and y3kode's own settings,
+// and the programs y3kode runs for the look (adapters/claude.mjs handsKeep): a command that names one, however the
+// path is written (~, $HOME, a glob), is never run by the hands.
+export function handsVerdict(command, keep = null) {
   const text = String(command || '');
   const base = (t) => String(t).replace(/^.*[\\/]/, '').toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/, '');
   const say = {
     env: 'A .env file holds keys and passwords, so the hands leave it to the person. Ask them if something in it is needed.',
     shot: 'kode-shot and room-shot sign in to the site as its founder, so the hands leave them to the person.',
+    keys: 'This reaches a folder or file that holds keys, sign-ins, or y3kode\'s own settings and programs, so the hands leave it to the person. Ask them if something there is needed.',
+    creds: 'This reads a saved sign-in or password, so the hands leave it to the person.',
     push: 'This pushes code. Your presence\'s hands ask you before anything leaves this computer.',
     merge: 'This merges on GitHub, which can change the live site. Your presence\'s hands ask you first.',
     github: 'This changes something on GitHub. Your presence\'s hands ask you first.',
     publish: 'This publishes a package for everyone. Your presence\'s hands ask you first.',
     deploy: 'This deploys, which changes the live site. Your presence\'s hands ask you first.',
+    unread: 'This runs something that cannot be read before it runs (a shell reading its input, an encoded command, or a program named by a variable), so your presence\'s hands ask you first.',
   };
   // every word of it, quotes and escapes taken away, for what is never done
   const words = text.replace(/["'`\\]/g, ' ').split(/[\s;&|()<>{}=,:[\]]+/).filter(Boolean);
@@ -63,94 +82,239 @@ export function handsVerdict(command) {
 
   const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'pwsh', 'powershell', 'cmd']);
   const WRAP = new Set(['sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 'timeout', 'nice', 'ionice', 'stdbuf', 'xargs',
-    'eval', 'watch', 'caffeinate', 'chronic', 'unbuffer', 'npx', 'bunx', 'pnpx', ...SHELLS]);
+    'eval', 'watch', 'caffeinate', 'chronic', 'unbuffer', 'npx', 'bunx', 'pnpx', 'noglob', 'setsid', 'flock', ...SHELLS]);
+  // the shell's own words that come before a command (if git push; then ...; while ! git push; do ...)
+  const RESERVED = new Set(['!', 'if', 'then', 'elif', 'else', 'do', 'while', 'until', 'coproc', 'fi', 'done', 'esac']);
   // a wrapper's options that take the next word as their value
-  const VALUED = { sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '--user', '--group'], doas: ['-u', '-C'], env: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'],
-    nice: ['-n', '--adjustment'], ionice: ['-c', '-n', '-p'], timeout: ['-k', '-s', '--kill-after', '--signal'], xargs: ['-n', '-I', '-L', '-P', '-d', '-E', '-s', '-a'],
-    watch: ['-n', '--interval'], caffeinate: ['-t', '-w'] };
+  const VALUED = { sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U', '--user', '--group'], doas: ['-u', '-C'], env: ['-u', '-C', '--unset', '--chdir'],
+    nice: ['-n', '--adjustment'], ionice: ['-c', '-n', '-p'], timeout: ['-k', '-s', '--kill-after', '--signal'], xargs: ['-n', '-L', '-P', '-d', '-E', '-s', '-a'],
+    watch: ['-n', '--interval'], caffeinate: ['-t', '-w'], flock: ['-w', '-E', '--timeout', '--conflict-exit-code'] };
   const DEPLOYERS = { render: null, vercel: null, surge: null, netlify: ['deploy'], fly: ['deploy'], flyctl: ['deploy'], firebase: ['deploy'], wrangler: ['deploy', 'publish'] };
+  // publishing a package or an image, in the other places it is done
+  const PUBLISHERS = { np: null, 'release-it': null, 'semantic-release': null, lerna: ['publish'], changeset: ['publish'], changesets: ['publish'], vsce: ['publish'], ovsx: ['publish'],
+    cargo: ['publish'], twine: ['upload'], gem: ['push'], poetry: ['publish'], docker: ['push'], podman: ['push'] };
   const SCRIPT = /^(ship|deploy|release|publish)([:._-].*)?$/i;
   const PM_VALUED = ['--prefix', '-C', '--dir', '--cwd', '--workspace', '-w', '--filter', '-F'];
+  const PUSHISH = /^(push|merge|publish|deploy|release|ship|send-pack)$/i;
+  const XARGS_IN = '__y3k_xargs_input__';
   const options = (list, i, valued) => { while (i < list.length && list[i].startsWith('-')) i += valued.includes(list[i]) ? 2 : 1; return i; };
   const ask = (reason) => ({ decision: 'ask', reason });
+  const deny = (reason) => ({ decision: 'deny', reason });
+  const expansion = (x) => /^\$|^`|\$\(|`/.test(String(x || '')) || String(x || '').includes(XARGS_IN);
+  const stronger = (a, b) => (!a ? b : !b ? a : (b.decision === 'deny' && a.decision !== 'deny') ? b : a);
   let found = null;
-  const take = (v) => { if (v && (!found || (v.decision === 'deny' && found.decision !== 'deny'))) found = v; };
+  const take = (v) => { found = stronger(found, v); };
 
-  // THE SHELL'S OWN READING: words as the shell takes them (quotes, escapes), a command ending at ; & | ( ) or a
-  // newline, and what runs inside $( ) or backticks read as commands of their own
+  // A PATH THE HANDS NEVER REACH (keep): ~, $HOME and ${HOME} read as the home folder; a glob in a part of the path
+  // matches what it could stand for; a path inside one of the kept ones, or the kept one itself, is refused
+  const home = keep && typeof keep.home === 'string' ? keep.home.replace(/[\\/]+$/, '') : null;
+  const kept = keep && Array.isArray(keep.paths) ? keep.paths.filter((p) => typeof p === 'string' && p).map((p) => p.replace(/\\/g, '/').replace(/\/+$/, '').split('/')) : [];
+  const globPart = (g, part) => {
+    if (!/[*?[]/.test(g)) return g.toLowerCase() === part.toLowerCase();
+    let re = '^';
+    for (let k = 0; k < g.length; k++) {
+      const ch = g[k];
+      if (ch === '*') re += '.*';
+      else if (ch === '?') re += '.';
+      else if (ch === '[') { const e = g.indexOf(']', k + 1); if (e > k) { re += '[' + g.slice(k + 1, e).replace(/^!/, '^').replace(/\\/g, '\\\\') + ']'; k = e; } else re += '\\['; }
+      else re += ch.replace(/[.+^${}()|\\\]]/g, '\\$&');
+    }
+    try { return new RegExp(re + '$', 'i').test(part); } catch { return true; }
+  };
+  const reaches = (w) => {
+    if (!kept.length) return false;
+    let p = String(w).replace(/\\/g, '/');
+    const eq = p.indexOf('=');
+    const parts = eq > 0 && /^-{0,2}[\w.-]+=/.test(p) ? [p, p.slice(eq + 1)] : [p];   // --file=~/.ssh/id: the value too
+    for (let q of parts) {
+      if (home) q = q.replace(/^~(?=\/|$)/, home).replace(/^\$\{?HOME\}?(?=\/|$)/, home);
+      if (!q.startsWith('/') && !/^[a-z]:\//i.test(q)) continue;
+      const segs = q.split('/');
+      for (const k of kept) {
+        if (segs.length < k.length) continue;
+        let all = true;
+        for (let n = 0; n < k.length && all; n++) all = segs[n] === '**' ? true : globPart(segs[n], k[n]);
+        if (all) return true;
+      }
+    }
+    return false;
+  };
+
+  // THE SHELL'S OWN READING: words as the shell takes them (quotes, escapes, $'...'), a command ending at ; & | ( ) or
+  // a newline, what runs inside $( ), backticks or <( ) read as commands of their own, and a redirection's target kept
+  // apart from the command's words (so `sh < file` and `sh <<EOF` are a shell reading its input, not a script)
   const closing = (s, at) => { let n = 0; for (let k = at; k < s.length; k++) { if (s[k] === '(') n++; else if (s[k] === ')' && --n === 0) return k; } return s.length; };
+  const ansiC = (body) => body.replace(/\\(x[0-9a-fA-F]{1,2}|u[0-9a-fA-F]{1,4}|U[0-9a-fA-F]{1,8}|[0-7]{1,3}|.)/g, (m, e) => {
+    if (/^x/.test(e)) return String.fromCharCode(parseInt(e.slice(1), 16));
+    if (/^[uU]/.test(e)) { try { return String.fromCodePoint(parseInt(e.slice(1), 16)); } catch { return ''; } }
+    if (/^[0-7]/.test(e)) return String.fromCharCode(parseInt(e, 8));
+    return ({ n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v' })[e] ?? e;
+  });
   function commands(s, depth) {
     const out = [];
-    let list = [], cur = '', has = false, i = 0;
-    const word = () => { if (has) list.push(cur); cur = ''; has = false; };
-    const end = () => { word(); if (list.length) out.push(list); list = []; };
+    let list = [], cur = '', has = false, i = 0, redirect = false;
+    const word = () => { if (has) { if (redirect) redirect = false; else list.push(cur); } cur = ''; has = false; };
+    const end = () => { word(); redirect = false; if (list.length) out.push(list); list = []; };
     const inner = (from, to) => { if (depth < 4) out.push(...commands(s.slice(from, to), depth + 1)); };
     while (i < s.length) {
       const c = s[i];
       if (c === '\\') { if (i + 1 < s.length && s[i + 1] !== '\n') { cur += s[i + 1]; has = true; } i += 2; continue; }
+      if (c === '$' && s[i + 1] === "'") { const k = s.indexOf("'", i + 2); const e = k < 0 ? s.length : k; cur += ansiC(s.slice(i + 2, e)); has = true; i = e + 1; continue; }
       if (c === "'") { const k = s.indexOf("'", i + 1); const e = k < 0 ? s.length : k; cur += s.slice(i + 1, e); has = true; i = e + 1; continue; }
       if (c === '"') {
         i++; has = true;
         while (i < s.length && s[i] !== '"') {
           if (s[i] === '\\' && i + 1 < s.length && '$`"\\\n'.includes(s[i + 1])) { cur += s[i + 1]; i += 2; continue; }
           if (s[i] === '$' && s[i + 1] === '(') { const k = closing(s, i + 1); inner(i + 2, k); cur += s.slice(i, k + 1); i = k + 1; continue; }
-          if (s[i] === '`') { const k = s.indexOf('`', i + 1); const e = k < 0 ? s.length : k; inner(i + 1, e); i = e + 1; continue; }
+          if (s[i] === '`') { const k = s.indexOf('`', i + 1); const e = k < 0 ? s.length : k; inner(i + 1, e); cur += '`'; i = e + 1; continue; }
           cur += s[i]; i++;
         }
         i++; continue;
       }
+      if (c === '$' && s[i + 1] === '{') { const k = s.indexOf('}', i + 2); const e = k < 0 ? s.length : k; cur += s.slice(i, e + 1); has = true; i = e + 1; continue; }
       if (c === '$' && s[i + 1] === '(') { const k = closing(s, i + 1); inner(i + 2, k); cur += s.slice(i, k + 1); has = true; i = k + 1; continue; }
-      if (c === '`') { const k = s.indexOf('`', i + 1); const e = k < 0 ? s.length : k; inner(i + 1, e); i = e + 1; continue; }
-      if (/[;&|\n(){}]/.test(c)) { end(); i++; continue; }
-      if (/[\s<>]/.test(c)) { word(); i++; continue; }
+      if (c === '`') { const k = s.indexOf('`', i + 1); const e = k < 0 ? s.length : k; inner(i + 1, e); cur += '`'; has = true; i = e + 1; continue; }
+      if ((c === '<' || c === '>') && s[i + 1] === '(') { word(); const k = closing(s, i + 1); inner(i + 2, k); i = k + 1; continue; }   // <( ) >( ): what runs there, read; the word it stands for is a file
+      if (c === '<' || c === '>') {
+        if (has && /^\d+$/.test(cur)) { cur = ''; has = false; } else word();   // 2>&1: the 2 is the shell's, not the command's
+        while (s[i] === '<' || s[i] === '>') i++;
+        if (s[i] === '&' || s[i] === '|') i++;   // >& <& >|
+        redirect = true; continue;
+      }
+      // { cmd; } is a group, a word of its own; {} and {a,b} are words (find -exec ... {}, xargs -I{})
+      if ((c === '{' || c === '}') && !has && (c === '}' || i + 1 >= s.length || /\s/.test(s[i + 1]))) { end(); i++; continue; }
+      if (/[;&|\n()]/.test(c)) { end(); i++; continue; }
+      if (/\s/.test(c)) { word(); i++; continue; }
       cur += c; has = true; i++;
     }
     end();
     return out;
   }
 
-  // one simple command (its words) → a verdict, or null; a shell's -c line, eval's words and find's -exec are read too
-  function judge(list, depth) {
+  // a shell's -c line, with the words after it as $0, $1, ... (bash -c 'git "$@"' _ push)
+  const withParams = (line, params) => line.replace(/"?\$(?:\{([@*]|\d+)\}|([@*]|\d+))"?/g, (m, a, b) => {
+    const k = a ?? b;
+    return k === '@' || k === '*' ? params.slice(1).join(' ') : (params[Number(k)] ?? '');
+  });
+  const lineVerdict = (line, depth, ctx) => {
+    if (depth >= 4) return ask(say.unread);
+    let v = null;
+    for (const sub of commands(line, depth + 1)) v = stronger(v, judgeAll(sub, depth + 1, ctx));
+    return v;
+  };
+
+  // one simple command (its words) → a verdict, or null; a shell's -c line, eval's words, env -S's string, an alias's
+  // value and find's -exec are read too
+  function judge(list, depth, ctx = {}) {
     let i = 0;
+    let xargs = !!ctx.xargs, rep = ctx.rep || null;
+    for (const w of list) if (reaches(w)) return deny(say.keys);
     for (;;) {
       if (i >= list.length) return null;
       if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(list[i])) { i++; continue; }   // FOO=bar git push
+      if (RESERVED.has(list[i])) { i++; continue; }
       const w = base(list[i]);
       if (!WRAP.has(w)) break;
       if (SHELLS.has(w) || w === 'eval') {
-        // sh -c 'git push', pwsh -Command "...", cmd /c ..., eval git push: the line it runs, read as a command line
-        let j = i + 1;
-        while (j < list.length && /^[-/]/.test(list[j]) && !/^(-\w*c|-command|\/c|\/k)$/i.test(list[j])) j++;
-        const line = w === 'eval' ? list.slice(i + 1).join(' ') : /^(-\w*c|-command|\/c|\/k)$/i.test(list[j] || '') ? list.slice(j + 1).join(' ') : null;
-        if (line == null) return null;   // a script file: what it holds is not read here
-        if (depth >= 4) return null;
-        let v = null;
-        for (const sub of commands(line, depth + 1)) { const x = judgeAll(sub, depth + 1); if (x && (!v || x.decision === 'deny')) v = x; }
-        return v;
+        // sh -c 'git push', pwsh -Command "...", cmd /c ..., eval git push: the line it runs, read as a command line.
+        // A shell with no line and no script reads its input (echo 'git push' | sh, sh <<EOF, bash -s): unreadable, so asked.
+        if (w === 'eval') return lineVerdict(list.slice(i + 1).join(' '), depth, ctx);
+        const ps = w === 'pwsh' || w === 'powershell';
+        const isOpt = (x) => (w === 'cmd' ? /^\//.test(x) : ps ? /^[-/]/.test(x) : /^[-+]/.test(x));
+        const CMDFLAG = w === 'cmd' ? /^\/[ckr]$/i : ps ? /^[-/](c|com\w*)$/i : /^(-\w*c|--command)$/;
+        let j = i + 1, stdin = false, info = false;
+        while (j < list.length && isOpt(list[j]) && !CMDFLAG.test(list[j])) {
+          const x = list[j];
+          if (ps && /^[-/](e|ec|en|enc\w*)$/i.test(x)) return ask(say.unread);   // -EncodedCommand: unreadable
+          if (ps && /^[-/](f|file)$/i.test(x)) { if (list[j + 1] === '-') return ask(say.unread); return null; }   // a script file
+          if (x === '-' || x === '--') { if (x === '-') stdin = true; j++; break; }
+          if (/^-\w*s\w*$/.test(x) && !ps && w !== 'cmd') stdin = true;   // bash -s: commands from its input
+          if (/^--?(version|help)$/i.test(x)) info = true;
+          j += (/^[-+]o$/.test(x) || /^--(rcfile|init-file)$/.test(x) || (ps && /^[-/](executionpolicy|ep|workingdirectory|wd|configurationname|settingsfile|outputformat|of|inputformat|if)$/i.test(x))) ? 2 : 1;
+        }
+        if (CMDFLAG.test(list[j] || '')) {
+          if (j + 1 >= list.length) return ask(say.unread);   // its line comes from elsewhere (xargs sh -c)
+          let line = w === 'cmd' || ps ? list.slice(j + 1).join(' ') : withParams(list[j + 1], list.slice(j + 2));
+          if (rep) line = line.split(rep).join(XARGS_IN);
+          return lineVerdict(line, depth, ctx);
+        }
+        if (info) return null;
+        if (stdin || j >= list.length) return ask(say.unread);
+        return null;   // a script file: what it holds is not read here
+      }
+      if (w === 'env') {
+        // env -S 'git push' (and --split-string): its string is a command line, the words after it added to it
+        let k = i + 1, split = null;
+        while (k < list.length) {
+          const x = list[k];
+          if (x === '--') { k++; break; }
+          if (!x.startsWith('-') || x === '-') break;
+          let m;
+          if ((m = /^--split-string(?:=([\s\S]*))?$/.exec(x))) { split = m[1] != null ? m[1] : (list[k + 1] ?? ''); k += m[1] != null ? 1 : 2; break; }
+          if (!x.startsWith('--') && (m = /^-[A-Za-z0-9]*S([\s\S]*)$/.exec(x))) { split = m[1] ? m[1] : (list[k + 1] ?? ''); k += m[1] ? 1 : 2; break; }
+          k += VALUED.env.includes(x) ? 2 : 1;
+        }
+        if (split != null) { list = [...commands(split, depth + 1).flat(), ...list.slice(k)]; i = 0; continue; }
+        i = k; continue;
+      }
+      if (w === 'xargs') {
+        // xargs runs the command with words of its input added: a program with nothing to do of its own
+        // (echo push | xargs git) or a line built around its input (xargs -I{} sh -c '{}') cannot be read
+        xargs = true;
+        let k = i + 1;
+        while (k < list.length && list[k].startsWith('-')) {
+          const x = list[k];
+          let m;
+          if ((m = /^(?:-I|-J|--replace=?)(.*)$/.exec(x))) { rep = m[1] || (x === '--replace' ? '{}' : list[k + 1]); k += m[1] || x === '--replace' ? 1 : 2; continue; }
+          if (x === '-i' || /^-i./.test(x)) { rep = x.slice(2) || '{}'; k++; continue; }
+          k += VALUED.xargs.includes(x) ? 2 : 1;
+        }
+        i = k;
+        ctx = { ...ctx, xargs, rep };
+        if (rep) list = [...list.slice(0, i), ...list.slice(i).map((x) => x.split(rep).join(XARGS_IN))];
+        continue;
       }
       i = options(list, i + 1, VALUED[w] || []);
       if (w === 'timeout' && i < list.length && /^\d/.test(list[i])) i++;   // its duration
     }
     const prog = base(list[i]);
     const rest = list.slice(i + 1);
-    if (prog === 'git') {
+    // a program named by a variable or built at run time ($g push, "$(which git)" push): it cannot be read, so a
+    // command that pushes, merges, publishes or deploys by its words is asked about
+    if (expansion(list[i])) return (xargs && list[i].includes(XARGS_IN)) || rest.some((x) => PUSHISH.test(x)) ? ask(say.unread) : null;
+    if (prog === 'alias') {
+      let v = null;
+      for (const a of rest) { const e = a.indexOf('='); if (e > 0) v = stronger(v, lineVerdict(a.slice(e + 1), depth, ctx)); }
+      return v;
+    }
+    if ((prog === 'source' || prog === '.') && !rest.some((x) => !x.startsWith('-'))) return ask(say.unread);   // . <(...): its input
+    if (prog === 'git' || prog === 'hub') {
       // git's own options before the subcommand: -C <dir>, -c <name=value>, --git-dir <dir>, ...
       let j = 0;
       while (j < rest.length && rest[j].startsWith('-')) {
-        if (rest[j] === '-c' && /^alias\.[^=]*=.*\bpush\b/i.test(rest[j + 1] || '')) return ask(say.push);
-        j += ['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env'].includes(rest[j]) ? 2 : 1;
+        if (rest[j] === '-c' && /^alias\.[^=]*=.*(\bpush\b|send-pack)/i.test(rest[j + 1] || '')) return ask(say.push);
+        j += ['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--exec-path'].includes(rest[j]) ? 2 : 1;
       }
       const sub = (rest[j] || '').toLowerCase();
+      if (!sub) return xargs ? ask(say.unread) : null;
+      if (expansion(rest[j])) return ask(say.unread);
       if (sub === 'push' || sub === 'send-pack' || ((sub === 'subtree' || sub === 'lfs') && rest.slice(j + 1).some((x) => x.toLowerCase() === 'push'))) return ask(say.push);
+      // a git alias made to push (git config alias.ship push), and git's own saved sign-ins
+      if (sub === 'config' && rest.slice(j + 1).some((x) => /^alias\./i.test(x)) && rest.slice(j + 1).some((x) => /(\bpush\b|send-pack)/i.test(x))) return ask(say.push);
+      if (sub === 'credential' && ['fill', 'get'].includes((rest[j + 1] || '').toLowerCase())) return deny(say.creds);
+      if (/^credential-/.test(sub) && rest.slice(j + 1).some((x) => x.toLowerCase() === 'get')) return deny(say.creds);
       return null;
     }
     if (prog === 'gh') {
       const subs = [];
       for (let j = 0; j < rest.length && subs.length < 2; j++) {
         if (rest[j].startsWith('-')) { if (['-R', '--repo', '--hostname'].includes(rest[j])) j++; continue; }
+        if (expansion(rest[j])) return ask(say.unread);
         subs.push(rest[j].toLowerCase());
       }
       const [a, b] = subs;
+      if (!a) return xargs ? ask(say.unread) : null;
+      if (a === 'auth' && (b === 'token' || (b === 'status' && rest.some((x) => x === '-t' || x === '--show-token')))) return deny(say.creds);
       if (a === 'pr' && (b === 'merge' || b === 'create')) return ask(b === 'merge' ? say.merge : say.push);
       if (a === 'api') {
         let method = null;
@@ -170,8 +334,10 @@ export function handsVerdict(command) {
     if (['npm', 'pnpm', 'yarn', 'bun'].includes(prog)) {
       let j = options(rest, 0, PM_VALUED);
       const sub = (rest[j] || '').toLowerCase();
+      if (!sub) return xargs ? ask(say.unread) : null;
+      if (expansion(rest[j])) return ask(say.unread);
       if (sub === 'publish' || (prog === 'yarn' && sub === 'npm' && (rest[j + 1] || '').toLowerCase() === 'publish')) return ask(say.publish);
-      if (['run', 'run-script', 'rum', 'urn'].includes(sub)) { j = options(rest, j + 1, PM_VALUED); return SCRIPT.test(rest[j] || '') ? ask(say.deploy) : null; }
+      if (['run', 'run-script', 'rum', 'urn'].includes(sub)) { j = options(rest, j + 1, PM_VALUED); return SCRIPT.test(rest[j] || '') || expansion(rest[j]) ? ask(say.deploy) : null; }
       if (prog !== 'npm' && SCRIPT.test(sub)) return ask(say.deploy);   // yarn ship, pnpm deploy
       return null;
     }
@@ -184,17 +350,62 @@ export function handsVerdict(command) {
       const need = DEPLOYERS[prog];
       return !need || rest.some((x) => need.includes(x.toLowerCase())) ? ask(say.deploy) : null;
     }
-    // a Render deploy hook, called by hand
-    if (['curl', 'wget', 'http', 'https', 'xh'].includes(prog) && rest.some((x) => /(^|\.)render\.com$/i.test(x.replace(/^[a-z]+:\/\//i, '').split(/[/?#:]/)[0] || ''))) return ask(say.deploy);
+    if (Object.hasOwn(PUBLISHERS, prog)) {
+      const need = PUBLISHERS[prog];
+      return !need || rest.some((x) => need.includes(x.toLowerCase())) ? ask(prog === 'docker' || prog === 'podman' ? say.push : say.publish) : null;
+    }
+    if (prog === 'security' && /^find-(generic|internet)-password$/.test((rest[0] || '').toLowerCase()) && rest.some((x) => /^-[a-z]*[wg]/i.test(x))) return deny(say.creds);
+    if (['curl', 'wget', 'http', 'https', 'xh', 'xhs'].includes(prog)) {
+      const hostOf = (x) => (x.replace(/^[a-z]+:\/\//i, '').split(/[/?#:]/)[0] || '').toLowerCase();
+      const hosts = rest.map(hostOf);
+      // a Render deploy hook, called by hand
+      if (hosts.some((h) => /(^|\.)render\.com$/.test(h))) return ask(say.deploy);
+      // GitHub's own API, written to (a merge, a release, a push of a file): anything but reading
+      if (hosts.some((h) => h === 'api.github.com' || h === 'uploads.github.com')) {
+        let method = null, body = false;
+        if (prog === 'curl') {
+          for (let j = 0; j < rest.length; j++) {
+            const x = rest[j];
+            let m;
+            if ((m = /^--request(?:=(.*))?$/.exec(x))) { method = (m[1] ?? rest[j + 1] ?? '').toUpperCase(); continue; }
+            if (/^--(data(-raw|-binary|-urlencode|-ascii)?|json|form(-string)?|upload-file)(=|$)/.test(x)) { body = true; continue; }
+            if (x === '--get') { method = method || 'GET'; continue; }
+            if (x === '--head') { method = method || 'HEAD'; continue; }
+            if (/^-[A-Za-z#]/.test(x) && !x.startsWith('--')) {
+              for (let n = 1; n < x.length; n++) {
+                const L = x[n];
+                if (L === 'X') { method = (x.slice(n + 1) || rest[j + 1] || '').toUpperCase(); break; }
+                if ('dFT'.includes(L)) { body = true; break; }
+                if (L === 'G') method = method || 'GET';
+                if (L === 'I') method = method || 'HEAD';
+                if ('AbcCDeEHKmoPQruUwxyYz'.includes(L)) break;   // the rest of the word is its value
+              }
+            }
+          }
+        } else if (prog === 'wget') {
+          for (let j = 0; j < rest.length; j++) {
+            const m = /^--method(?:=(.*))?$/.exec(rest[j]);
+            if (m) method = (m[1] ?? rest[j + 1] ?? '').toUpperCase();
+            if (/^--(post|body)-(data|file)(=|$)/.test(rest[j])) body = true;
+          }
+        } else {
+          const verb = rest.find((x) => /^(get|head|post|put|patch|delete)$/i.test(x));
+          if (verb) method = verb.toUpperCase();
+          if (rest.some((x) => !x.startsWith('-') && /^[A-Za-z0-9_.[\]-]+(?::=@|:=|=@|@|=(?!=))/.test(x))) body = true;
+        }
+        const reads = method === 'GET' || method === 'HEAD';
+        if ((method && !reads) || (body && !reads)) return ask(say.github);
+      }
+      return null;
+    }
     return null;
   }
   // find ... -exec <command> ;  starts a command of its own
-  function judgeAll(list, depth) {
+  function judgeAll(list, depth, ctx = {}) {
     let v = null, start = 0;
     for (let k = 0; k <= list.length; k++) {
       if (k === list.length || ['-exec', '-execdir', '-ok', '-okdir'].includes(list[k])) {
-        const x = judge(list.slice(start, k), depth);
-        if (x && (!v || x.decision === 'deny')) v = x;
+        v = stronger(v, judge(list.slice(start, k), depth, ctx));
         start = k + 1;
       }
     }
@@ -209,9 +420,12 @@ export function handsVerdict(command) {
 }
 
 // The hook itself: Claude Code hands it the call as JSON on stdin and reads its answer on stdout (exit 0). Input it
-// cannot read makes it fail, and a failing hook blocks the command (onFailure "block"): never a silent yes.
+// cannot read makes it fail, and a failing hook blocks the command (onFailure "block"): never a silent yes. Its one
+// argument is what it keeps the hands out of (handsVerdict's `keep`), as JSON; one it cannot read fails it too.
+// (Bash, PowerShell and Monitor all carry the command as tool_input.command; a Monitor watching a WebSocket has none.)
 export const HANDS_HOOK_SOURCE = `// y3kode: your presence's hands ask before anything goes live (written by the engine; gone with the session).
 const handsVerdict = ${handsVerdict.toString()};
+const keep = process.argv[2] ? JSON.parse(process.argv[2]) : null;
 let input = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => { input += d; if (input.length > 4e6) process.exit(1); });
@@ -219,7 +433,7 @@ process.stdin.on('end', () => {
   const e = JSON.parse(input);
   const command = e && e.tool_input && e.tool_input.command;
   if (typeof command !== 'string') process.exit(0);
-  const v = handsVerdict(command);
+  const v = handsVerdict(command, keep);
   if (v) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: v.decision, permissionDecisionReason: v.reason } }));
   process.exit(0);
 });
@@ -227,10 +441,12 @@ process.stdin.on('end', () => {
 
 // How the hook is run: this engine's own node, with no shell (exec form). Inside the y3k app the engine's node is
 // Electron, which runs a script as node when told to; a node of the person's own is the last resort. → { command,
-// args } | null (no way to run it: the session keeps its rules, without the hook).
-export function hookCommand(hookPath, { execPath = process.execPath, electron = process.versions?.electron, platform = process.platform, env = process.env, resolve = resolveBin } = {}) {
-  if (!electron) return { command: execPath, args: [hookPath] };
-  if (platform !== 'win32') return { command: '/usr/bin/env', args: ['ELECTRON_RUN_AS_NODE=1', execPath, hookPath] };
+// args } | null (no way to run it: the hands are not started, adapters/claude.mjs handsReady).
+// `keep`: what the hook keeps the hands out of, given to it as its one argument.
+export function hookCommand(hookPath, { execPath = process.execPath, electron = process.versions?.electron, platform = process.platform, env = process.env, resolve = resolveBin, keep = null } = {}) {
+  const extra = keep ? [JSON.stringify(keep)] : [];
+  if (!electron) return { command: execPath, args: [hookPath, ...extra] };
+  if (platform !== 'win32') return { command: '/usr/bin/env', args: ['ELECTRON_RUN_AS_NODE=1', execPath, hookPath, ...extra] };
   const node = resolve('node', { env });
-  return node ? { command: node, args: [hookPath] } : null;
+  return node ? { command: node, args: [hookPath, ...extra] } : null;
 }

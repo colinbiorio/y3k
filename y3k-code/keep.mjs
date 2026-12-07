@@ -121,6 +121,8 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
       follow(st.sid, r.sid);
       s = sessions.get(r.sid);
     }
+    // never the presence's hands (0.3.27): they work while the person is in the room, and nothing speaks for them there
+    if (s.hands) { pause('hands', 'Keep going paused: the conversation it reached is your presence\'s hands, which it never speaks to.'); return; }
     st.waiting = null; autoTurn = true;
     audit?.write?.('keep.send', { sid: s.sid, reason });
     try { await send(s, SAYS[reason] || FREE_REIGN, [], null, 'keep'); }
@@ -130,6 +132,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   // The conversation went on under a new id (continued, revived): keep that one.
   function follow(oldSid, newSid) {
     if (!st.on || st.sid !== oldSid || !newSid || oldSid === newSid) return;
+    if (sessions.get(newSid)?.hands) return;   // (never into the presence's hands, 0.3.27)
     st.sid = newSid; changed();
   }
   function failed(error) {

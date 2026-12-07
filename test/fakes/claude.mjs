@@ -225,10 +225,14 @@ async function turn(text) {
     if (e.type === 'system' && e.subtype === 'init') { out({ ...e, permissionMode: mode }); continue; }
     out(e);
   }
-  const req = ev[PERM];
+  // FAKE_CLAUDE_SUGGEST=local: the card also offers an "always" that Claude Code would save in the folder's own
+  // .claude/settings.local.json (as it does for a Bash command), beside the recording's setMode for the session
+  const req = process.env.FAKE_CLAUDE_SUGGEST === 'local'
+    ? { ...ev[PERM], request: { ...ev[PERM].request, permission_suggestions: [...ev[PERM].request.permission_suggestions, { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'git push *' }], behavior: 'allow', destination: 'localSettings' }] } }
+    : ev[PERM];
   out(req);
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
-  log({ kind: 'permission-answer', answer });
+  log({ kind: 'permission-answer', pid: process.pid, answer });
   if (interrupted) return;
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;

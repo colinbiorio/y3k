@@ -83,7 +83,10 @@ export const COMMANDS = {
   'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
   'github.repos': { q: S(200, false) },
   'github.clone': { repo: S(200), dest: S(4096, false) },
-  // hands (0.3.27): the presence's hands, reached for from its room; from: 'room', a line the presence wrote there
+  // hands (0.3.27): the presence's hands, reached for from its room; from: 'room', a line the presence wrote there.
+  // (For the page: every line into a hands conversation waits for the computer's 'hands.room' yes, with `from` or
+  // without, and none is stamped as typed by a person; only `from: 'room'` is drawn as the room's. A hands
+  // conversation is one from its start: session.resume with hands of one that is kode's is refused, 'not-hands'.)
   'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B() },
   'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },

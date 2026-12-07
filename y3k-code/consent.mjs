@@ -63,7 +63,7 @@ export function describe(kind, d = {}) {
     case 'hands.room': {
       const who = d.name ? shown(d.name) : 'Your presence';
       return [`Let ${who} use ${d.label ? shown(d.label) : 'this coding tool'} in ${shown(d.folder)}, from its room?`,
-        `While you talk with it on yearthreethousand.com, it can read and change the code here, run commands, read the web and look at pages, on your plan. Pushing, merging, publishing and deploying always ask you first, because they change what other people see. Asked once for this folder.`].join('\n');
+        `While you talk with it on yearthreethousand.com, it can read and change the code here, run commands, read the web and look at pages, on your plan. Pushing, merging, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see. A script or a renamed program could still get past that check, so your GitHub sign-in stays the real lock. Asked once for this folder.`].join('\n');
     }
     default: return `${kind}: ${spelled(JSON.stringify(d))}`;
   }

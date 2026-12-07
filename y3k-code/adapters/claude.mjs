@@ -29,7 +29,8 @@ import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnif
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
-import { HANDS_ASK, HANDS_DENY, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand } from '../hands.mjs';
+import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand } from '../hands.mjs';
+import { playwrightCaches } from '../look.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
 // calls the mode that asks; newer CLIs name it 'manual' on the command line.)
@@ -82,15 +83,22 @@ export async function authStatus(bin, env) {
 
 // The folders every session is kept out of, whatever mode: keys, cloud
 // credentials, and y3kode's own settings.
+// (Kode's rules are written as they always were, `Read(/Users/x/.ssh/**)`. In a file passed with --settings a single
+// leading slash is that file's own folder, not the root (code.claude.com/docs/en/permissions, "Where a pattern
+// anchors"), so they match nothing; making them match changes what kode may read, which is Colin's word to give. The
+// hands' own are anchored at the root, below.)
 // `hands` (0.3.27): a hands conversation's settings, and only theirs (a kode conversation's are exactly as before).
 // Colin, 6 Dec 2026: "with anything that changes the live site or pushes code needing the user's okay first". So
 // pushing, merging, publishing and deploying ask (hands.mjs HANDS_ASK: an ask rule prompts in every mode, auto
 // included), .env files and the founder's screenshot scripts are kept out (HANDS_DENY), and reading the web and
 // looking at a page go on without a card, so the talk is not stopped by them (WebFetch, WebSearch, the look tool).
-// hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every command, for the spellings a rule
-// misses; a hook that cannot run blocks the command instead of letting it through (onFailure "block").
-export function denyRules(configDir, { hands = null, platform = osPlatform() } = {}) {
-  const home = homedir();
+// The keys' folders and files (HANDS_KEEP_DIRS, HANDS_KEEP_FILES) and y3kode's own folder (where the hands' hook and
+// settings are) are neither read nor changed, and the folders of the browsers the look runs are not changed.
+// hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every Bash, PowerShell and Monitor command,
+// for the spellings a rule misses; a hook that cannot run blocks the command instead of letting it through
+// (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks false: a --settings
+// file outranks project and local settings, code.claude.com/docs/en/hooks).
+export function denyRules(configDir, { hands = null, platform = osPlatform(), home = homedir(), env = process.env } = {}) {
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
@@ -103,12 +111,54 @@ export function denyRules(configDir, { hands = null, platform = osPlatform() } =
   if (!hands) return { permissions: { deny: rules, allow } };
   // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
   const ask = platform === 'win32' ? [...HANDS_ASK, ...HANDS_ASK.map((r) => r.replace(/^Bash\(/, 'PowerShell('))] : [...HANDS_ASK];
-  const deny = [...rules, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : [])];
+  const kept = [];
+  for (const d of HANDS_KEEP_DIRS) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(join(home, d), platform)}/**)`);
+  for (const f of HANDS_KEEP_FILES) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(join(home, f), platform)})`);
+  if (configDir) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(configDir, platform)}/**)`);
+  const programs = browserHomes({ platform, home, env }).map((d) => `Edit(${rootPattern(d, platform)}/**)`);
+  const deny = [...kept, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : []), ...programs];
   const out = { permissions: { deny, ask, allow: [...allow, LOOK_TOOL_ID, 'WebFetch', 'WebSearch'] } };
   if (hands.hook?.command) {
-    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }] }] };
+    out.disableAllHooks = false;
+    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }] }] };
   }
   return out;
+}
+
+// A path as a rule anchored at the root of the disk: `//` (a single `/` would be the settings file's own folder); on
+// Windows the drive as Claude Code writes it, /c/... (code.claude.com/docs/en/permissions).
+export function rootPattern(p, platform = osPlatform()) {
+  let s = String(p);
+  if (platform === 'win32') {
+    s = s.replace(/\\/g, '/');
+    const m = /^([A-Za-z]):\/?(.*)$/.exec(s);
+    if (m) s = `/${m[1].toLowerCase()}/${m[2]}`;
+  }
+  s = s.replace(/\/+$/, '');
+  return '/' + (s.startsWith('/') ? s : `/${s}`);
+}
+// Where the browsers the look may run are kept (look.mjs findBrowser): the hands never change what is there
+export function browserHomes({ platform = osPlatform(), home = homedir(), env = process.env } = {}) {
+  return [...(platform === 'darwin' ? ['/Applications', join(home, 'Applications')] : []), ...playwrightCaches({ platform, home, env })];
+}
+// What the hands' hook keeps them out of (hands.mjs handsVerdict `keep`): the keys' folders and files, y3kode's own
+// folder, and where the look's browsers are kept, other than the system's own /Applications (a command may name
+// that to open an app; the rules above keep it unchanged)
+export function handsKeep(configDir, { platform = osPlatform(), home = homedir(), env = process.env } = {}) {
+  const paths = [...HANDS_KEEP_DIRS.map((d) => join(home, d)), ...HANDS_KEEP_FILES.map((f) => join(home, f)), ...(configDir ? [configDir] : []),
+    ...browserHomes({ platform, home, env }).filter((d) => d !== '/Applications')];
+  return { home, paths };
+}
+// Whether this Claude Code can be the hands: one new enough to block on a hook that cannot run (HANDS_HOOK_MIN),
+// and a way to run the hook. → null, or { code, error } said as the reason the hands were not started.
+export function handsReady({ version, env = process.env, hook = (p) => hookCommand(p, { env }) } = {}) {
+  if (!versionAtLeast(version, HANDS_HOOK_MIN)) {
+    return { ok: false, code: 'old-client', error: `Your presence's hands need Claude Code ${HANDS_HOOK_MIN} or newer, which can be made to ask you before anything is pushed or deployed${version ? ` (this one is ${version})` : ''}. To update it, run claude update in Terminal, then try again.` };
+  }
+  if (!hook('/hands-hook.mjs')) {
+    return { ok: false, code: 'no-hook', error: 'Your presence\'s hands need Node.js on this computer to read each command before it runs. Install it from nodejs.org, then try again.' };
+  }
+  return null;
 }
 
 // Values that reach the command line come from the page, so each must look like
@@ -763,8 +813,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         const kind = call.kind || toolKind(name);
         // Only suggestions Claude itself offered can become "always allow" — the
         // screen cannot invent a rule.
-        pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: r.permission_suggestions || [] });
-        const suggestions = (r.permission_suggestions || []).map((s) => ({ label: suggestionLabel(s), scope: s.destination === 'session' ? 'session' : 'always', rule: s }));
+        // (In the presence's hands, 0.3.27, a yes lasts this conversation at most: Claude Code saves an "always" in the
+        // folder's own .claude/settings.local.json, where kode would then push without asking. So each suggestion is
+        // offered, and kept, for this session only.)
+        const offered = (r.permission_suggestions || []).map((s) => (opts.hands && s && typeof s === 'object' ? { ...s, destination: 'session' } : s));
+        pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: offered });
+        const suggestions = offered.map((s) => ({ label: suggestionLabel(s), scope: s.destination === 'session' ? 'session' : 'always', rule: s }));
         emit({ type: 'permission.request', requestId: id, callId: r.tool_use_id || null, tool: r.display_name || name, kind, title: r.description || toolTitle(name, input), input, preview: call.preview || previewFor(name, input), suggestions, risk: riskOf(kind), reason: r.decision_reason || null, blockedPath: r.blocked_path || null });
       }
       setState(pendingTheirs.size ? 'waiting' : state);
@@ -785,18 +839,22 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
 
   // --- lifecycle ---------------------------------------------------------------
   async function start() {
-    // THE HANDS' OWN SETTINGS (0.3.27, a hands conversation only): their rules, and, for a Claude Code that can block
-    // on a hook that fails (HANDS_HOOK_MIN), the hook that reads every command however it is spelled. The hook is a
-    // private file beside the settings, in a folder of their own, gone with the session like the rest.
+    // THE HANDS' OWN SETTINGS (0.3.27, a hands conversation only): their rules, and the hook that reads every
+    // command as the shell would, for a Claude Code that blocks on a hook that fails (HANDS_HOOK_MIN; an older one
+    // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
+    // their own, gone with the session like the rest.
     let settings;
-    if (opts.hands && versionAtLeast(opts.hands.version, HANDS_HOOK_MIN)) {
+    if (opts.hands) {
+      // (the engine has checked this Claude Code can be the hands, handsReady; never the rules without the hook)
+      const why = handsReady({ version: opts.hands.version, env });
+      if (why) throw new Error(why.error);
       const hook = tempFile(tmpDir, HOOK_FILE, HANDS_HOOK_SOURCE);
       files.push(hook);
       const path = join(dirname(hook.path), 'settings.json');
-      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env }) } })), { mode: 0o600 });
+      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env, keep: handsKeep(configDir) }) } })), { mode: 0o600 });
       settings = { path };
     } else {
-      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(opts.hands ? denyRules(configDir, { hands: {} }) : denyRules(configDir)));
+      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir)));
       files.push(settings);
     }
     // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the
@@ -985,14 +1043,16 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     } else if (decision === 'allow') {
       response = { behavior: 'allow', updatedInput: p.input };
       if ((scope === 'always' || scope === 'session') && p.rules?.length) {
-        response.updatedPermissions = scope === 'session' ? p.rules.map((r) => ({ ...r, destination: 'session' })) : p.rules;
+        // (the hands' "always" is this session's: their rules were made so when they were offered)
+        response.updatedPermissions = scope === 'session' || opts.hands ? p.rules.map((r) => ({ ...r, destination: 'session' })) : p.rules;
       }
     } else {
       response = { behavior: 'deny', message: message || 'The person declined this.' };
     }
     reply(requestId, response);
-    emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: scope || 'once', by: 'user' });
-    audit?.write('permission', { sid, tool: p.tool, decision, scope: scope || 'once', input: p.input });
+    const kept = opts.hands && scope === 'always' ? 'session' : scope || 'once';
+    emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
+    audit?.write('permission', { sid, tool: p.tool, decision, scope: kept, input: p.input });
     if (!pendingTheirs.size && state === 'waiting') setState('running');
     return { ok: true };
   }

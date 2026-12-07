@@ -88,11 +88,16 @@ on the home screen can reach for a Claude Code conversation of its own while
 the talk goes on: a *hands* conversation (`session.start` with `hands`), with
 its memory, never taken for kode's own, never kept going. A line it writes
 there arrives `from: 'room'`, and only after you say yes on this computer, once
-for each folder (`hands.room`). Its settings are its own (`hands.mjs`):
-pushing, merging, publishing and deploying always ask you first, however the
-command is spelled (rules, plus a hook that reads every command); `.env` files
-and the founder's screenshot scripts are kept out; reading the web goes on
-without a card; and it can **look** at a public page as a picture (`look.mjs`:
+for each folder (`hands.room`); so does any other line into it. Its settings
+are its own (`hands.mjs`): pushing, merging, publishing and deploying are made
+to ask you first, in the usual spellings and many unusual ones (rules, plus a
+hook on every Bash, PowerShell and Monitor command that reads it as the shell
+would, and asks about what it cannot read). A script or a renamed program could
+still get past that check, so your GitHub sign-in and branch rules stay the real
+lock. Keys, sign-ins and y3kode's own folder are kept out, and so are `.env`
+files and the founder's screenshot scripts; a yes on one of its cards lasts the
+conversation at most; it needs Claude Code 2.1.295 or newer. Reading the web
+goes on without a card, and it can **look** at a public page as a picture (`look.mjs`:
 a Chrome-family browser already on the computer, headless and signed out, every
 request it makes checked, one at a time, 25 seconds at most). `browser.open`
 opens a public page in your own browser, where you are signed in.
@@ -120,7 +125,7 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `jsonrpc.mjs` | JSON-RPC over a child's stdio, both directions |
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
 | `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; for its hands, `look`) |
-| `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command however it is spelled |
+| `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
 | `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
 | `browser.mjs` | `browser.open`: a public page in your own default browser, without a shell, three in ten seconds at most |
 | `bus.mjs` | numbered, replayable events; streamed text and progress gathered per 25ms |
