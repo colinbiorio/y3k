@@ -1953,7 +1953,17 @@ function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|
 async function chatWithRescue(p, key, model, messages, image, paint, opts) {
   let out = await p.chat(key, model, messages, image, paint, opts);
   if (out.ok && (!out.speech || out.speech === '…')) {
-    const retry = await p.chat(key, model, messages, image, paint, { ...opts, noThink: true });
+    let retry;
+    try { retry = await p.chat(key, model, messages, image, paint, { ...opts, noThink: true }); } catch (err) {
+      // LET GO DURING THE RETRY (7 Dec 2026, the review of the hands). On a
+      // key the retry stops when the page that asked goes away (callSignal),
+      // by throwing, and the throw took the first call with it: that one had
+      // run to its end and been paid for, and the route, told only 'gone',
+      // put nothing on the ledger. So the first call's usage rides the gone
+      // status, for the caller to record. Anything else is thrown on as it was.
+      if (err?.name !== 'AbortError') throw err;
+      return { ...thrownOut(err), usage: out.usage || null };
+    }
     if (retry.ok && retry.speech && retry.speech !== '…') {
       // Carry the first call's usage across. `out = retry` alone discarded it,
       // and the discarded one is the EXPENSIVE call — a wordless reply means a
@@ -4609,7 +4619,15 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // Let go with nobody left to answer. What the provider did before it
           // stopped is not known, so a beat draws the floor a beat on a key
           // always draws (drawBudget): the budget still only moves toward its stop.
-          if (out.status === 'gone') { if (tendMode) drawBudget(presence.id, pid, 0); return json(200, { available: false, reason: 'gone' }); }
+          // One call is known: a conversation turn's first, when it came back
+          // whole and wordless and the retry after it was the one let go
+          // (chatWithRescue hands its usage back with the status). It was paid
+          // for, so it goes on their ledger as any call does.
+          if (out.status === 'gone') {
+            if (tendMode) drawBudget(presence.id, pid, 0);
+            if (user && out.usage) apiUsage.record(user.id, { provider: pid, model: useModel, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(pid, useModel, out.usage) });
+            return json(200, { available: false, reason: 'gone' });
+          }
           if (!out.ok) { console.error(`[upstream] byok ${pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(pid, out) }); }
           return await finish(out, useModel, pid); // await: the finally's in-flight release must wait for a <<keep>> refetch
         }
@@ -5081,8 +5099,24 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // A DANCE BEAT IS ALLOWED TO BE WORDLESS. Without !shapeOut here, a reply
       // that said everything it meant to say with a shape would look empty and
       // buy a second full paid call to "rescue" words nobody asked for.
+      // WHEN THE RESCUE DOES NOT COME BACK (7 Dec 2026, the review of the
+      // hands). Its call can throw: the non-streaming calls do not catch their
+      // own fetch, and since the providers honor the caller's signal, a page
+      // that goes away mid-rescue stops it with an AbortError. Nothing caught
+      // that here, so the turn ended at the top-level catch with nothing kept:
+      // the first call, which had run to its end and been paid for, never
+      // reached the ledger, and what it wrote went with it. Now a rescue that
+      // threw is a rescue that did not speak (thrownOut: let go, timed out or
+      // cut), and the turn is finished below on what the first call gave.
+      // `left`: the page went away while the rescue was asked. A closed tab
+      // asks nothing again, so there may be no retry for the first reply's
+      // writes to ride, and they are kept below rather than lost (a line that
+      // lands twice, when a cut connection does ask again, costs less than one
+      // that never lands).
+      let left = false;
       if (!speech.trim() && !closed && !opening && !paintOut && !shapeOut) {
-        const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal });
+        const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
+        left = closed;
         // The rescue is a SECOND full paid call. Its usage has to be added to
         // the turn's, not replace it: the first call still burned a thinking
         // budget upstream even though it produced no words, and that is exactly
@@ -5117,7 +5151,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // wordless done makes the client discard the turn and re-ask, and the
       // writes should ride the retry, not land twice. Presence turns tend the
       // tiered presence memory; personal turns keep the note list.
-      if (speech.trim()) {
+      // …and by one whose page left during its rescue (left, above).
+      const keeps = !!speech.trim() || left;
+      if (keeps) {
         if (presence && memoryWrites) writePresenceMemory(presence.id, memoryWrites);
         else if (!presence && user && remember) addMemory(user.id, remember);
         // A journal line kept mid-conversation lands too (chat turns stream; the
@@ -5156,7 +5192,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // has resolved by here.
       if (presence && noticed) for (const x of noticed) patterns.notice(presence.id, x);
       // …and a page's turn that kept anything marks the memory as holding someone else's words (carriesOthers)
-      if (carriesOthers && ((speech.trim() && (memoryWrites || journalLine)) || noticed?.length)) markOthersWords(presence.id);
+      if (carriesOthers && ((keeps && (memoryWrites || journalLine)) || noticed?.length)) markOthersWords(presence.id);
       // THE SCORE AND THE BODY BLOCK RIDE HOME TOO. parser.end() has always
       // returned them and the client has always read them off this event —
       // but neither name was pulled out of the parser or put on the wire, so

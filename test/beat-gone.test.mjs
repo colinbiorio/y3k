@@ -9,6 +9,14 @@
 // floor a beat on a key always draws, and the lock is let go at once.
 // A server is booted on the scripted brain (test/fakes/brain-scripted.mjs),
 // which holds each answer a moment and lets go when its caller does.
+//
+// …AND A CALL THAT HAD ALREADY COME BACK IS STILL COUNTED (the same review's
+// second look). A first call that comes back whole and wordless is asked
+// again with thinking off (the wordless rescue). On a key that second call
+// stops when the page goes, by throwing, and the throw took the first call
+// with it: nothing on their ledger for a call that was paid for, and on the
+// stream what the first reply kept was dropped. Now the first call is
+// recorded on both routes, and the stream keeps what it kept.
 // Run: node test/beat-gone.test.mjs
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
@@ -17,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
+import { THOUGHT_AWAY, WORDLESS } from './fakes/brain-scripted.mjs';   // a turn answered without a word the first time
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let passed = 0;
@@ -84,6 +93,49 @@ try {
     assert.equal(await requests(), before.requests, 'a turn nobody waited for ran on to its end');
     assert.equal(await spent(), before.spent, 'a conversation turn drew the presence\'s budget');
     assert.equal(calls().length, before.calls + 1, 'it was asked again (the wordless rescue) after its page went away');
+  });
+
+  console.log('\na first call that came back wordless, and its rescue let go:');
+
+  const ledger = async () => (await get('/api/usage', wren).then((x) => x.json())).usage.lifetime;
+  const journalLines = async () => (await get('/api/memorygraph/wren', wren).then((x) => x.json())).nodes.map((n) => n.text);
+  const asked = () => calls().map((l) => JSON.parse(l)).map((c) => `${c.kind}${c.stream ? ' (stream)' : ''}`);
+  const KEPT = { short: 'the tide table is pinned by the door', line: 'I kept the tide table, and said nothing.' };   // what WORDLESS.reply keeps
+
+  await ok('on the stream: the first call is on their ledger with its own tokens, and what it kept is kept', async () => {
+    const before = { ledger: await ledger(), calls: calls().length };
+    assert.ok(!(await journalLines()).includes(KEPT.line));
+    const ac = new AbortController();
+    const res = await post('/api/brain/stream', { messages: [{ role: 'user', content: `What do the tides do tonight? ${THOUGHT_AWAY}` }], presence: 'wren', ...KEY }, wren, ac.signal);
+    assert.equal(res.status, 200);
+    const stream = res.text().catch(() => '');   // read until the page goes
+    assert.ok(await until(() => calls().length === before.calls + 2), 'the rescue never reached the provider');
+    assert.deepEqual(asked().slice(-2), ['wordless (stream)', 'chat']);
+    ac.abort();   // the tab closed while the rescue was thinking
+    await stream;
+    // before the rescue could have answered: it was let go, and the first call was recorded all the same
+    assert.ok(await until(async () => (await ledger()).requests === before.ledger.requests + 1, HOLD_MS - 300), 'the first call, paid for, never reached their ledger');
+    const after = await ledger();
+    assert.deepEqual([after.in - before.ledger.in, after.out - before.ledger.out], [WORDLESS.usage.in, WORDLESS.usage.out], 'not the first call\'s own tokens');
+    // nobody is left to ask the turn again, so what the first reply kept is kept here
+    assert.ok((await journalLines()).includes(KEPT.line), 'the journal line the first reply kept was lost');
+    const b = await post('/api/brain', beat, wren).then((x) => x.json());
+    assert.equal(b.memory?.short, KEPT.short, 'the memory the first reply kept was lost');
+  });
+
+  await ok('not streaming: let go during the retry, the first call is on their ledger all the same', async () => {
+    const before = { ledger: await ledger(), calls: calls().length };
+    const ac = new AbortController();
+    const pending = post('/api/brain', { messages: [{ role: 'user', content: `And tomorrow? ${THOUGHT_AWAY}` }], presence: 'wren', ...KEY }, wren, ac.signal).catch((e) => e);
+    assert.ok(await until(() => calls().length === before.calls + 2), 'the retry never reached the provider');
+    assert.deepEqual(asked().slice(-2), ['wordless', 'chat']);
+    ac.abort();   // the tab closed while the retry was thinking
+    await pending;
+    assert.ok(await until(async () => (await ledger()).requests === before.ledger.requests + 1, HOLD_MS - 300), 'the first call, paid for, never reached their ledger');
+    const after = await ledger();
+    assert.deepEqual([after.in - before.ledger.in, after.out - before.ledger.out], [WORDLESS.usage.in, WORDLESS.usage.out], 'not the first call\'s own tokens');
+    await sleep(HOLD_MS + 300);   // past when the retry would have answered
+    assert.deepEqual([(await ledger()).requests, calls().length], [before.ledger.requests + 1, before.calls + 2], 'the retry ran on to its end, or the turn was asked again');
   });
 
   await ok('nothing was taken for a failure: no 500, no stack', () => {
