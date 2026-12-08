@@ -24,6 +24,7 @@
 // branch rules). This makes the usual ways, and the unusual spellings of them, ask first.
 
 import { resolveBin } from './proc.mjs';
+import { LOOK_TOOL_ID } from './orb.mjs';
 
 // onFailure: "block" came with Claude Code 2.1.295 (and exec form, `args`, with 2.1.139): an older one is not given
 // the hands at all (adapters/claude.mjs handsReady), since its rules alone would miss the unusual spellings
@@ -42,6 +43,16 @@ export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)'
 // list (the first six) is unchanged; the hands add GitHub's CLI sign-in and the files tokens are kept in.
 export const HANDS_KEEP_DIRS = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker', '.config/gh'];
 export const HANDS_KEEP_FILES = ['.netrc', '.git-credentials', '.npmrc', '.pypirc'];
+
+// WHAT GOES OUT WITH AN ADDRESS (8 Dec 2026). WebFetch and the look open an address the hands wrote, and an address
+// can carry what the presence knows (its memory, a file it read) to whoever owns the page: in its path, its query, its
+// fragment, or a long made-up host name. So only the site's own pages are fetched or looked at with no card
+// (adapters/claude.mjs denyRules, ownPage); any other host meets the person's mode (a card, or auto mode's own
+// review); and an address long enough to carry more than a page's name asks in every mode, the site's own included
+// (webVerdict, run by the same hook on these two tools).
+export const HANDS_WEB_TOOLS = ['WebFetch', LOOK_TOOL_ID];
+export const WEB_ADDRESS_MAX = 160;   // its path, query and fragment together (a GitHub link to a line of a commit is about 140)
+export const WEB_HOST_MAX = 80;       // its host name (a real one is seldom past 40)
 
 // "2.1.332" is at least "2.1.295"; anything unreadable is not.
 export function versionAtLeast(version, min) {
@@ -419,21 +430,39 @@ export function handsVerdict(command, keep = null) {
   return found;
 }
 
+// One address WebFetch or the look is about to open → { decision: 'ask', reason } | null. It asks when the address is
+// long enough to carry more than a page's name (its path, query and fragment past WEB_ADDRESS_MAX characters, a name
+// or password in it counted too, or a host name past WEB_HOST_MAX), and when it cannot be read as an address at all.
+// Written to stand alone, as handsVerdict is: the hook carries this very function, as text.
+export function webVerdict(url, max = WEB_ADDRESS_MAX, hostMax = WEB_HOST_MAX) {
+  const ask = (reason) => ({ decision: 'ask', reason });
+  let u;
+  try { u = new URL(String(url ?? '').trim()); } catch { return ask('This is not an address that can be read before it is opened, so your presence\'s hands ask you first.'); }
+  const carried = u.username.length + u.password.length + u.pathname.length + u.search.length + u.hash.length;
+  if (carried > max || u.hostname.length > hostMax) return ask('A long address can carry what your presence knows out to the page it opens. Its hands ask you before opening this one.');
+  return null;
+}
+
 // The hook itself: Claude Code hands it the call as JSON on stdin and reads its answer on stdout (exit 0). Input it
-// cannot read makes it fail, and a failing hook blocks the command (onFailure "block"): never a silent yes. Its one
+// cannot read makes it fail, and a failing hook blocks the call (onFailure "block"): never a silent yes. Its one
 // argument is what it keeps the hands out of (handsVerdict's `keep`), as JSON; one it cannot read fails it too.
-// (Bash, PowerShell and Monitor all carry the command as tool_input.command; a Monitor watching a WebSocket has none.)
+// (Bash, PowerShell and Monitor all carry the command as tool_input.command; a Monitor watching a WebSocket has none.
+// WebFetch and the look carry an address, tool_input.url.)
 export const HANDS_HOOK_SOURCE = `// y3kode: your presence's hands ask before anything goes live (written by the engine; gone with the session).
 const handsVerdict = ${handsVerdict.toString()};
+const WEB_ADDRESS_MAX = ${WEB_ADDRESS_MAX}, WEB_HOST_MAX = ${WEB_HOST_MAX};
+const webVerdict = ${webVerdict.toString()};
+const WEB = ${JSON.stringify(HANDS_WEB_TOOLS)};
 const keep = process.argv[2] ? JSON.parse(process.argv[2]) : null;
 let input = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => { input += d; if (input.length > 4e6) process.exit(1); });
 process.stdin.on('end', () => {
   const e = JSON.parse(input);
-  const command = e && e.tool_input && e.tool_input.command;
-  if (typeof command !== 'string') process.exit(0);
-  const v = handsVerdict(command, keep);
+  const given = (e && e.tool_input) || {};
+  let v = null;
+  if (WEB.includes(e && e.tool_name)) v = webVerdict(given.url);
+  else if (typeof given.command === 'string') v = handsVerdict(given.command, keep);
   if (v) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: v.decision, permissionDecisionReason: v.reason } }));
   process.exit(0);
 });

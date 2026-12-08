@@ -263,7 +263,9 @@ export const THUMB_MAX = 200_000;     // as a data URL, at most
 const SUB_URL_MAX = 65536;            // a page's own requests may be long
 export const VIEWS = { desktop: { width: 1280, height: 800, scale: 1, mobile: false }, phone: { width: 390, height: 844, scale: 2, mobile: true } };
 export const NO_BROWSER = 'There is no Chrome-family browser on this computer to look with (Google Chrome, Chromium, Microsoft Edge or Brave). With one installed, pages can be looked at.';
-const SECRETISH = /(_KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;   // not handed to the browser: it has no use for them
+// (a variable named like a secret is not handed to the browser: it has no use for one. A hands conversation's own
+// environment is read the same way, adapters/claude.mjs handsEnv.)
+export const SECRETISH = /(_KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;
 
 // A name's address, when every address it has is public: the first, which is the one connected to (pinned for one
 // look). Null when any is private, or the name cannot be found.

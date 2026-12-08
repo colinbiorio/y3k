@@ -29,8 +29,9 @@ import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnif
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
-import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand } from '../hands.mjs';
-import { playwrightCaches } from '../look.mjs';
+import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
+import { playwrightCaches, SECRETISH } from '../look.mjs';
+import { SITE_ORIGINS } from '../http.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
 // calls the mode that asks; newer CLIs name it 'manual' on the command line.)
@@ -90,15 +91,24 @@ export async function authStatus(bin, env) {
 // `hands` (0.3.27): a hands conversation's settings, and only theirs (a kode conversation's are exactly as before).
 // Colin, 6 Dec 2026: "with anything that changes the live site or pushes code needing the user's okay first". So
 // pushing, merging, publishing and deploying ask (hands.mjs HANDS_ASK: an ask rule prompts in every mode, auto
-// included), .env files and the founder's screenshot scripts are kept out (HANDS_DENY), and reading the web and
-// looking at a page go on without a card, so the talk is not stopped by them (WebFetch, WebSearch, the look tool).
+// included), and .env files and the founder's screenshot scripts are kept out (HANDS_DENY).
+// THE WEB. Searching it, and fetching or looking at the site's own pages (`site`: http.mjs SITE_ORIGINS), go on
+// without a card, so the talk is not stopped by them. Any other host is left to the person's mode, a card or auto
+// mode's own review: an address the hands wrote can carry what the presence knows to whoever owns the page, and an
+// allow rule would answer before either looked (code.claude.com/docs/en/permission-modes, "How auto mode evaluates
+// actions"). So WebFetch is allowed by host (a `domain:` rule matches that host alone, so www is named too), the look
+// is in no allow rule (the adapter answers for the site's own pages, ownPage below), and the hook asks about any
+// address long enough to carry more than a page's name (hands.mjs webVerdict).
 // The keys' folders and files (HANDS_KEEP_DIRS, HANDS_KEEP_FILES) and y3kode's own folder (where the hands' hook and
-// settings are) are neither read nor changed, and the folders of the browsers the look runs are not changed.
+// settings are) are neither read nor changed, and the folders of the browsers the look runs are not changed. And
+// nothing outside the folder it works in is read by its file tools, with a shell command that reads there asking
+// first, in every mode (permissions.blockReadsOutsideWorkingDirectories, Claude Code 2.1.257 and later:
+// code.claude.com/docs/en/settings-reference): the person's other folders are not the hands' to read unasked.
 // hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every Bash, PowerShell and Monitor command,
-// for the spellings a rule misses; a hook that cannot run blocks the command instead of letting it through
-// (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks false: a --settings
-// file outranks project and local settings, code.claude.com/docs/en/hooks).
-export function denyRules(configDir, { hands = null, platform = osPlatform(), home = homedir(), env = process.env } = {}) {
+// for the spellings a rule misses, and on WebFetch and the look; a hook that cannot run blocks the call instead of
+// letting it through (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks
+// false: a --settings file outranks project and local settings, code.claude.com/docs/en/hooks).
+export function denyRules(configDir, { hands = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
@@ -117,12 +127,23 @@ export function denyRules(configDir, { hands = null, platform = osPlatform(), ho
   if (configDir) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(configDir, platform)}/**)`);
   const programs = browserHomes({ platform, home, env }).map((d) => `Edit(${rootPattern(d, platform)}/**)`);
   const deny = [...kept, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : []), ...programs];
-  const out = { permissions: { deny, ask, allow: [...allow, LOOK_TOOL_ID, 'WebFetch', 'WebSearch'] } };
+  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true } };
   if (hands.hook?.command) {
     out.disableAllHooks = false;
-    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }] }] };
+    const run = () => [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }];
+    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run() }, { matcher: HANDS_WEB_TOOLS.join('|'), hooks: run() }] };
   }
   return out;
+}
+
+// The site's own hosts, from the origins the engine's door already trusts (http.mjs SITE_ORIGINS): never a second list.
+export const siteHosts = (origins = SITE_ORIGINS) => [...new Set(origins.map((o) => { try { return new URL(o).hostname; } catch { return null; } }).filter(Boolean))];
+// A page of the site's own, by an address that carries no more than its name: the one look the adapter answers
+// without a card (any other is left to Claude Code's own permission flow: a card, or auto mode's review).
+export function ownPage(url, origins = SITE_ORIGINS) {
+  let u;
+  try { u = new URL(String(url ?? '').trim()); } catch { return false; }
+  return origins.includes(u.origin) && !u.username && !u.password && webVerdict(u.href) === null;
 }
 
 // A path as a rule anchored at the root of the disk: `//` (a single `/` would be the settings file's own folder); on
@@ -294,14 +315,35 @@ export function workflowAgents(totalBytes) {
   if (!Number.isFinite(gb) || gb <= 0) return 16;   // not known: Claude Code's own
   return Math.min(16, Math.max(2, Math.floor(gb / 2)));
 }
-export function claudeEnv(base, { auth, apiKey, totalMem = null } = {}) {
+// `hands` (0.3.27): the presence's hands get less of it (handsEnv, below). A kode conversation's is as it was.
+export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false } = {}) {
   const OTHER = /^(OPENAI_API_KEY|CODEX_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENROUTER_API_KEY|DEEPSEEK_API_KEY|MOONSHOT_API_KEY|XAI_API_KEY|MISTRAL_API_KEY|GROQ_API_KEY|DASHSCOPE_API_KEY|ZHIPU_API_KEY)$/;
   const drop = auth === 'subscription' ? ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] : [];
   const env = childEnv(base, { drop, dropPattern: OTHER });
   if (auth !== 'subscription' && apiKey) env.ANTHROPIC_API_KEY = apiKey;
   const agents = totalMem ? workflowAgents(totalMem) : 16;
   if (agents < 16 && !env[WORKFLOW_AGENTS_ENV]) env[WORKFLOW_AGENTS_ENV] = String(agents);
-  return env;
+  return hands ? handsEnv(env) : env;
+}
+
+// WHAT A HANDS CONVERSATION IS STARTED WITH (0.3.27). A command the hands run inherits Claude Code's environment, and
+// whatever is in it can be printed (`env`) and sent on. So a variable named like a secret (look.mjs SECRETISH: a
+// token for GitHub, npm or a host that deploys, a database's password) is not handed to a hands conversation at all.
+// What Claude Code itself signs in or is set up with stays: its own (ANTHROPIC_*, CLAUDE_*), the sign-in of a cloud
+// it was pointed at (and only then), and the counts that only sound like a secret (MAX_THINKING_TOKENS). And Claude
+// Code is told to keep even those from the commands it runs (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB:
+// code.claude.com/docs/en/env-vars, "What the subprocess environment scrub removes"), so its sign-in stays its own.
+// git and gh go on with the sign-in they keep themselves (the keychain, `gh auth login`), and ask first as ever.
+const CLOUD_SIGN_INS = [[/^CLAUDE_CODE_USE_(BEDROCK|MANTLE|ANTHROPIC_AWS)$/, /^AWS_/], [/^CLAUDE_CODE_USE_(VERTEX|ANTHROPIC_GOOGLE_CLOUD)$/, /^(GOOGLE|GCLOUD|CLOUDSDK)_/],
+  [/^CLAUDE_CODE_USE_FOUNDRY$/, /^AZURE_/]];
+export function handsEnv(env) {
+  const on = (v) => !!v && !/^(0|false|no|off)$/i.test(String(v));
+  const clouds = CLOUD_SIGN_INS.filter(([flag]) => Object.keys(env).some((k) => flag.test(k) && on(env[k]))).map(([, theirs]) => theirs);
+  const own = (k) => /^(ANTHROPIC|CLAUDE)_/.test(k) || /^MAX_\w*TOKENS$/.test(k) || clouds.some((re) => re.test(k));
+  const out = {};
+  for (const [k, v] of Object.entries(env)) if (!SECRETISH.test(k) || own(k)) out[k] = v;
+  out.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1';
+  return out;
 }
 
 // SIGNED OUT MID-SESSION. Claude Code keeps its sign-in on the computer, and it
@@ -797,9 +839,11 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID)) {
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url))) {
         // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
-        // (and the hands' look at a page, 0.3.27: it only reads a public page, and only a hands conversation has it)
+        // (and the hands' look at a page of the site's own, 0.3.27, by a short address. A look at any other host, or
+        // by an address long enough to carry something out with it, gets the card below like any other tool: no
+        // allow rule names the look, so in auto mode Claude Code's own review has seen it before it comes here.)
         reply(id, { behavior: 'allow', updatedInput: input });
         return;
       }

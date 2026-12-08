@@ -110,8 +110,12 @@ would, and asks about what it cannot read). A script or a renamed program could
 still get past that check, so your GitHub sign-in and branch rules stay the real
 lock. Keys, sign-ins and y3kode's own folder are kept out, and so are `.env`
 files and the founder's screenshot scripts; a yes on one of its cards lasts the
-conversation at most; it needs Claude Code 2.1.295 or newer. Reading the web
-goes on without a card, and it can **look** at a public page as a picture (`look.mjs`:
+conversation at most; it needs Claude Code 2.1.295 or newer. It reads nothing
+outside its folder unasked, and is started without the variables named like a
+secret (a token for GitHub, npm or a host). Searching the web, and fetching or
+looking at the site's own pages, go on without a card; any other host is left
+to your mode (a card, or auto mode's own review), and an address long enough to
+carry what the presence knows always asks. It can **look** at a public page as a picture (`look.mjs`:
 a Chrome-family browser already on the computer, headless and signed out, every
 request it makes checked, one at a time, 25 seconds at most). `browser.open`
 opens a public page in your own browser, where you are signed in.

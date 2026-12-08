@@ -39,6 +39,9 @@
 // FAKE_CLAUDE_CREDITS=on|off: get_usage carries usage credits, on or spent.
 // "run the workflow" launches a workflow (two agents), with the events and the
 // order Claude Code 2.1.312 gave kode's engine on 2026-11-13.
+// "look at <address>" asks its host whether y3k's look tool may open that
+// address (a can_use_tool, as Claude Code sends for a tool no rule allows) and
+// records the answer it got.
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -193,6 +196,18 @@ async function turn(text) {
       unifiedWindows: { five_hour: { utilization: 1, resetsAt }, seven_day: { utilization: 0.4, resetsAt: resetsAt + 86400 } },
       ...(process.env.FAKE_CLAUDE_CREDITS === 'off' ? { errorCode: 'credits_required', canUserPurchaseCredits: false, hasChargeableSavedPaymentMethod: false } : {}) }, session_id: sessionId });
     out({ type: 'result', subtype: 'success', is_error: true, result: `You've hit your usage limit. It resets at ${new Date(resetsAt * 1000).toISOString()}.`, session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 300 });
+    return;
+  }
+  // "look at <address>": may the look open it? Asked of the host, as for any tool no rule allows; the answer kept
+  const lookAt = /^look at (\S+)/.exec(text);
+  if (lookAt) {
+    if (turns === 1) out({ ...ev.find((e) => e.type === 'system' && e.subtype === 'init'), permissionMode: mode });
+    const req = { type: 'control_request', request_id: `look-${turns}`, request: { subtype: 'can_use_tool', tool_name: 'mcp__y3k__look', display_name: 'look', input: { url: lookAt[1] }, tool_use_id: `toolu_look_${turns}`, permission_suggestions: [] } };
+    out(req);
+    const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
+    log({ kind: 'look-answer', pid: process.pid, url: lookAt[1], answer });
+    out({ type: 'assistant', message: { id: `msg_look_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Looked.' : 'Not looked at.' }] }, parent_tool_use_id: null, session_id: sessionId });
+    out({ ...ev[RESULT] });
     return;
   }
   if (turns > 1 && /plan it/.test(text)) return rich();

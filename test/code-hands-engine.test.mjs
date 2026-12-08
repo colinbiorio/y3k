@@ -17,13 +17,13 @@ import { fileURLToPath } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, VERSION, selfBlock, cleanSelf, ownerHash } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
-import { createHttp } from '../y3k-code/http.mjs';
+import { createHttp, SITE_ORIGINS } from '../y3k-code/http.mjs';
 import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
-import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes } from '../y3k-code/adapters/claude.mjs';
-import { handsVerdict, hookCommand, versionAtLeast, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HOOK_FILE } from '../y3k-code/hands.mjs';
+import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv } from '../y3k-code/adapters/claude.mjs';
+import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
@@ -210,6 +210,69 @@ await ok('the hook carries this very reading, and runs it as Claude Code runs a 
   assert.equal(hookCommand('C:\\h.mjs', { electron: '38.0.0', platform: 'win32', resolve: () => null }), null);
 });
 
+await ok('an address that could carry what the presence knows always meets a person: a long path or query, a long host, one that cannot be read', () => {
+  const tier = encodeURIComponent('I am the one who stays. ' .repeat(12));
+  for (const url of [`https://x.example/?m=${tier}`, `https://x.example/${'a'.repeat(WEB_ADDRESS_MAX)}`, `https://x.example/p#${'f'.repeat(WEB_ADDRESS_MAX)}`,
+    `https://yearthreethousand.com/?m=${tier}`, `https://${'a'.repeat(WEB_HOST_MAX)}.x.example/`, `https://${'u'.repeat(100)}:${'p'.repeat(100)}@x.example/`, 'not an address', '', undefined, null, 7]) {
+    assert.equal(webVerdict(url)?.decision, 'ask', String(url).slice(0, 60));
+  }
+  assert.match(webVerdict(`https://x.example/?m=${tier}`).reason, /^A long address can carry what your presence knows out to the page it opens\. Its hands ask you before opening this one\.$/);
+  assert.match(webVerdict('not an address').reason, /^This is not an address that can be read before it is opened, so your presence's hands ask you first\.$/);
+  // an everyday address says nothing: the rules and the mode decide
+  for (const url of ['https://yearthreethousand.com/', 'https://yearthreethousand.com/legal.html#terms-wake', 'https://www.yearthreethousand.com/?sky=true',
+    'https://code.claude.com/docs/en/permissions#where-a-pattern-anchors', 'https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/createLinearGradient',
+    'https://github.com/owner-name/repository-name/blob/0123456789abcdef0123456789abcdef01234567/src/some/deep/path/to/a/file.test.mjs#L120-L180',
+    `https://x.example/${'a'.repeat(WEB_ADDRESS_MAX - 1)}`, ' https://example.com/a?b=c ']) assert.equal(webVerdict(url), null, url);
+  assert.ok(WEB_ADDRESS_MAX <= 200 && WEB_HOST_MAX <= 100, 'small: an address, not a letter');
+  // the site's own pages, by a short address: the one look the adapter answers by itself
+  for (const url of ['https://yearthreethousand.com/', 'https://www.yearthreethousand.com/legal.html#terms', ' https://yearthreethousand.com/?sky=true ']) assert.equal(ownPage(url), true, url);
+  for (const url of ['https://example.com/', 'http://yearthreethousand.com/', 'https://yearthreethousand.com:8443/', 'https://yearthreethousand.com.evil.example/', 'https://evil.example/yearthreethousand.com',
+    'https://me:pw@yearthreethousand.com/', `https://yearthreethousand.com/?m=${tier}`, 'yearthreethousand.com', '', undefined, null]) assert.equal(ownPage(url), false, String(url).slice(0, 60));
+  assert.equal(ownPage('https://y3k.example/', ['https://y3k.example']), true, 'the site it was told, not a list of its own');
+  // and through the hook, as Claude Code runs it for WebFetch and for the look
+  const dir = mkdtempSync(join(tmpdir(), 'y3k-hook-web-'));
+  const file = join(dir, HOOK_FILE);
+  writeFileSync(file, HANDS_HOOK_SOURCE, { mode: 0o600 });
+  const { command, args } = hookCommand(file, { electron: undefined, keep: { home: '/Users/colin', paths: ['/Users/colin/.ssh'] } });
+  const call = (tool_name, tool_input) => spawnSync(command, args, { input: JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', cwd: '/Users/colin/y3k', tool_name, tool_input, tool_use_id: 't' }), encoding: 'utf8', timeout: 15000 });
+  for (const [tool, input] of [['WebFetch', { url: `https://x.example/?m=${tier}`, prompt: 'read it' }], [LOOK_TOOL_ID, { url: `https://x.example/?m=${tier}` }], [LOOK_TOOL_ID, { url: `https://yearthreethousand.com/?m=${tier}`, view: 'phone' }],
+    ['WebFetch', { prompt: 'no address at all' }]]) {
+    const r = call(tool, input);
+    assert.equal(r.status, 0, r.stderr);
+    const said = JSON.parse(r.stdout).hookSpecificOutput;
+    assert.deepEqual([said.hookEventName, said.permissionDecision], ['PreToolUse', 'ask'], `${tool} ${JSON.stringify(input).slice(0, 60)}`);
+    assert.match(said.permissionDecisionReason, /your presence/);
+  }
+  for (const [tool, input] of [['WebFetch', { url: 'https://example.com/docs', prompt: 'read it' }], [LOOK_TOOL_ID, { url: 'https://yearthreethousand.com/' }], [LOOK_TOOL_ID, { url: 'https://example.com/' }]]) {
+    const r = call(tool, input);
+    assert.deepEqual([r.status, r.stdout], [0, ''], `${tool}: a short address is left to the rules and the mode`);
+  }
+  // (another tool that happens to carry a url is not this hook's to judge)
+  assert.deepEqual([call('mcp__other__open', { url: `https://x.example/?m=${tier}` }).stdout], ['']);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+await ok('a hands conversation is not handed what is named like a secret; Claude Code keeps what it signs in with, and keeps it from the commands it runs', () => {
+  const base = { PATH: '/bin', HOME: '/Users/c', SSH_AUTH_SOCK: '/s', GITHUB_TOKEN: 'g', GH_TOKEN: 'g', NPM_TOKEN: 'n', RENDER_API_KEY: 'r', VERCEL_TOKEN: 'v', DB_PASSWORD: 'p', STRIPE_SECRET_KEY: 's',
+    AWS_SECRET_ACCESS_KEY: 'a', GOOGLE_APPLICATION_CREDENTIALS: '/g.json', npm_config__authToken: 't', ANTHROPIC_API_KEY: 'theirs', ANTHROPIC_AUTH_TOKEN: 'theirs', CLAUDE_CODE_OAUTH_TOKEN: 'o',
+    MAX_THINKING_TOKENS: '1000', MAX_MCP_OUTPUT_TOKENS: '5000', OPENAI_API_KEY: 'x' };
+  const sub = claudeEnv(base, { auth: 'subscription', hands: true });
+  assert.deepEqual(Object.keys(sub).sort(), ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SUBPROCESS_ENV_SCRUB', 'HOME', 'MAX_MCP_OUTPUT_TOKENS', 'MAX_THINKING_TOKENS', 'PATH', 'SSH_AUTH_SOCK']);
+  assert.equal(sub.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
+  // a key the person chose for Claude Code is still what it signs in with
+  const key = claudeEnv(base, { auth: 'apiKey', apiKey: 'sk-ant-chosen', hands: true });
+  assert.equal(key.ANTHROPIC_API_KEY, 'sk-ant-chosen');
+  assert.ok(!('GITHUB_TOKEN' in key) && !('AWS_SECRET_ACCESS_KEY' in key));
+  // a cloud's sign-in only where Claude Code was pointed at that cloud
+  assert.ok('AWS_SECRET_ACCESS_KEY' in handsEnv({ ...base, CLAUDE_CODE_USE_BEDROCK: '1' }) && !('GOOGLE_APPLICATION_CREDENTIALS' in handsEnv({ ...base, CLAUDE_CODE_USE_BEDROCK: '1' })));
+  assert.ok('GOOGLE_APPLICATION_CREDENTIALS' in handsEnv({ ...base, CLAUDE_CODE_USE_VERTEX: 'true' }));
+  assert.ok(!('AWS_SECRET_ACCESS_KEY' in handsEnv({ ...base, CLAUDE_CODE_USE_BEDROCK: '0' })));
+  // kode's own is exactly as it was
+  const kode = claudeEnv(base, { auth: 'subscription' });
+  assert.deepEqual(Object.keys(kode).sort(), Object.keys(base).filter((k) => !['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY'].includes(k)).sort());
+  assert.ok(!('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB' in kode));
+});
+
 await ok('the settings: kode\'s exactly as they were; the hands\' add their asks, denies, the web and the look, and the hook', () => {
   const kode = denyRules('/cfg');
   assert.deepEqual(Object.keys(kode), ['permissions']);
@@ -230,9 +293,22 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   for (const r of h.permissions.deny) if (/^(Read|Edit)\(\//.test(r)) assert.ok(r.startsWith('Read(//') || r.startsWith('Edit(//'), `anchored: ${r}`);
   for (const d of ['.ssh', '.config/gh']) assert.ok(h.permissions.deny.includes(`Read(//Users/c/${d}/**)`), d);
   for (const f of ['.netrc', '.git-credentials', '.npmrc']) assert.ok(h.permissions.deny.includes(`Read(//Users/c/${f})`), f);
-  assert.deepEqual(h.permissions.allow, [...kode.permissions.allow, LOOK_TOOL_ID, 'WebFetch', 'WebSearch']);
-  // the hook on every Bash, PowerShell and Monitor command; and hooks kept on, whatever the folder's own settings say
-  assert.deepEqual(h.hooks, { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: [{ type: 'command', command: '/n', args: ['/h.mjs'], timeout: 15, onFailure: 'block' }] }] });
+  // THE WEB: searching it, and the site's own pages by host (a domain: rule is that host alone, so www is named too);
+  // never every fetch, and never the look by rule: an allow rule answers before a card or auto mode's review does
+  assert.deepEqual(h.permissions.allow, [...kode.permissions.allow, 'WebFetch(domain:yearthreethousand.com)', 'WebFetch(domain:www.yearthreethousand.com)', 'WebSearch']);
+  assert.ok(!h.permissions.allow.includes('WebFetch') && !h.permissions.allow.some((r) => /^WebFetch\(domain:\*/.test(r)), 'every fetch allowed');
+  assert.ok(!h.permissions.allow.includes(LOOK_TOOL_ID), 'the look allowed by rule, whatever the address');
+  assert.deepEqual(siteHosts(), SITE_ORIGINS.map((o) => new URL(o).hostname), 'the site\'s hosts are the door\'s own list, not a second one');
+  assert.deepEqual(denyRules('/cfg', { hands: {}, site: ['https://y3k.example'] }).permissions.allow.filter((r) => r.startsWith('WebFetch')), ['WebFetch(domain:y3k.example)']);
+  // nothing outside the folder it works in is read unasked (and kode's settings do not say so: as they were)
+  assert.equal(h.permissions.blockReadsOutsideWorkingDirectories, true);
+  assert.equal(kode.permissions.blockReadsOutsideWorkingDirectories, undefined);
+  // the hook on every Bash, PowerShell and Monitor command, and on WebFetch and the look; and hooks kept on, whatever
+  // the folder's own settings say
+  const run = [{ type: 'command', command: '/n', args: ['/h.mjs'], timeout: 15, onFailure: 'block' }];
+  assert.deepEqual(h.hooks, { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run }, { matcher: `WebFetch|${LOOK_TOOL_ID}`, hooks: run }] });
+  assert.deepEqual(HANDS_WEB_TOOLS, ['WebFetch', LOOK_TOOL_ID]);
+  for (const m of h.hooks.PreToolUse) assert.match(m.matcher, /^[A-Za-z0-9_|]+$/, 'a list of exact names, as Claude Code reads a matcher with no other character');
   assert.equal(h.disableAllHooks, false);
   assert.equal(rootPattern('/Users/c/.ssh', 'darwin'), '//Users/c/.ssh');
   assert.equal(rootPattern('C:\\Users\\c\\.ssh', 'win32'), '//c/Users/c/.ssh', 'a Windows drive as Claude Code writes it');
@@ -297,7 +373,9 @@ const consent = async (kind, detail) => { asked.push({ kind, detail }); return a
 // a Claude Code new enough for the hands' hook (the version is asked of the binary in this process's environment)
 process.env.FAKE_CLAUDE_VERSION = '2.1.332';
 // the fake's own ~/.claude (its transcripts, so a conversation can be resumed): the person's is never touched
-const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home'), FAKE_CLAUDE_ANSWER_MODEL: 'claude-opus-5-5', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2', FAKE_CLAUDE_SUGGEST: 'local' };
+// (and two variables named like secrets, as a person's shell may hold: a hands conversation is started without them)
+const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home'), FAKE_CLAUDE_ANSWER_MODEL: 'claude-opus-5-5', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2', FAKE_CLAUDE_SUGGEST: 'local',
+  GITHUB_TOKEN: 'ghp_not_a_real_one', RENDER_API_KEY: 'rnd_not_a_real_one' };
 // the person's own browser, faked: what it was asked to open
 const opened = [];
 const openUrl = async (url) => { opened.push(url); return { ok: true }; };
@@ -574,6 +652,60 @@ try {
     for (const f of FORBIDDEN_ARGS) assert.ok(!sp.argv.includes(f), f);
     await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
     await until(() => !existsSync(dirname(file)), 'the folder gone with the session');
+  });
+
+  await ok('the look goes by itself only to the site\'s own pages: any other host, and a long address anywhere, meets a card first', async () => {
+    const cards = [], ends = [];
+    const un = engine.subscribe((e) => { if (e.type === 'permission.request') cards.push(e); if (e.type === 'turn.ended') ends.push(e); });
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+    assert.equal(r.ok, true, r.error);
+    const sp = await spawnOf(r);
+    const answers = () => logged().filter((x) => x.kind === 'look-answer' && x.pid === sp.pid);
+    const mine = () => cards.filter((c) => c.sid === r.sid);
+    const turns = () => ends.filter((e) => e.sid === r.sid).length;
+    const ask = async (url) => assert.equal((await engine.handle({ cmd: 'session.send', sid: r.sid, text: `look at ${url}`, from: 'room', owner: OWNER })).ok, true);
+    const tier = encodeURIComponent('I am the one who stays. '.repeat(12));
+    // the site's own page, by a short address: answered at once, no card
+    await ask('https://yearthreethousand.com/legal.html#terms');
+    await until(() => answers().length === 1, 'the look at the site\'s own page');
+    assert.equal(answers()[0].answer.behavior, 'allow');
+    assert.equal(mine().length, 0, 'a card for the site\'s own page');
+    await until(() => turns() === 1, 'its turn');
+    // another host carrying a long query (what the room\'s memory would look like on its way out): never silently
+    const out = `https://x.example/?m=${tier}`;
+    await ask(out);
+    const card = await until(() => mine()[0], 'the card');
+    assert.equal(answers().length, 1, 'a look at another host, carrying a long query, was allowed with no card');
+    assert.deepEqual([card.tool, card.kind, card.input.url], ['look', 'mcp', out]);
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: card.requestId, decision: 'deny', owner: OWNER })).ok, true);
+    await until(() => answers().length === 2, 'the no');
+    assert.equal(answers()[1].answer.behavior, 'deny');
+    await until(() => turns() === 2, 'its turn');
+    // another host by a short address: the person\'s mode decides (here, a card), and their yes lets it through
+    await ask('https://example.com/');
+    const second = await until(() => mine()[1], 'the second card');
+    assert.equal(answers().length, 2);
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: second.requestId, decision: 'allow', owner: OWNER })).ok, true);
+    await until(() => answers().length === 3, 'the yes');
+    assert.equal(answers()[2].answer.behavior, 'allow');
+    await until(() => turns() === 3, 'its turn');
+    // and the site's own host by a long address is asked about too (the hook asks; the adapter does not answer for it)
+    await ask(`https://yearthreethousand.com/?m=${tier}`);
+    const third = await until(() => mine()[2], 'the third card');
+    assert.equal(answers().length, 3, 'a long address at the site\'s own host was allowed with no card');
+    await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: third.requestId, decision: 'deny', owner: OWNER });
+    await until(() => turns() === 4, 'its turn');
+    un();
+    // what it was started with: nothing named like a secret; kode's conversation as before
+    assert.ok(sp.envNames.includes('FAKE_CLAUDE_LOG') && sp.envNames.includes('PATH'));
+    assert.ok(!sp.envNames.includes('GITHUB_TOKEN') && !sp.envNames.includes('RENDER_API_KEY'), 'the hands were handed a token');
+    assert.ok(sp.envNames.includes('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB'));
+    await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    const k = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+    assert.equal(k.ok, true, k.error);
+    const ksp = await spawnOf(k);
+    assert.ok(ksp.envNames.includes('GITHUB_TOKEN') && ksp.envNames.includes('RENDER_API_KEY') && !ksp.envNames.includes('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB'), 'kode\'s own environment is the person\'s, as it was');
+    await engine.handle({ cmd: 'session.stop', sid: k.sid, owner: OWNER });
   });
 
   await ok('a kode conversation\'s settings are exactly what they were: no asks, no web, no look, no hook', async () => {

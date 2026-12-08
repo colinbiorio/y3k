@@ -639,7 +639,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const name = `y3k: ${named ? title : t.rec.name || t.real.split(/[\\/]/).pop()}`;
     s.adapter = A.createAdapter({
       sid, cwd: t.real, emit: s.emit, audit, bin: d.bin, tmpDir: store.tmpDir, configDir: store.dir,
-      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem }),
+      // (the presence's hands are not handed what is named like a secret, 0.3.27: adapters/claude.mjs handsEnv)
+      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem, hands: !!hands }),
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
       // the person's connectors, and y3k's own: the orb
       opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(store.mcp(), sid),
