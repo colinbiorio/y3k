@@ -496,15 +496,26 @@ await ok('a beat that did not land after the system\'s own limit took too long: 
     assert.deepEqual(s.alive, [true], 'a thought that took too long was counted with the failures');
     tend.stop();
   } finally { done(); }
-  // …but a reason of its own, said by y3kode, is said as that reason, however long it took
-  ownBrain.noteOwnFailure({ code: 'limit', resets: '4pm' });
-  answering(() => slowly());
+  // …but a reason of its own, said by y3kode for this beat, is said as that reason, however long it took
+  answering(() => new Promise((r) => realSetTimeout(() => { ownBrain.noteOwnFailure({ code: 'limit', resets: '4pm' }); r(answer({ available: false, reason: 'upstream' })); }, 15)));
   done = quick();
   try {
     const { s, press } = rig({ slowAtMs: 10 });
     press();
     assert.ok(await until(() => s.alive.includes(false)));
     assert.deepEqual(s.said, [brain.ownLimitLine('4pm')]);
+  } finally { done(); ownBrain.noteOwnFailure(null); }
+  // …and one an earlier turn left on the page is not this beat's: it took too long (8 Dec 2026)
+  ownBrain.noteOwnFailure({ code: 'limit', resets: '4pm' });
+  await new Promise((r) => realSetTimeout(r, 5));
+  answering((n) => (n === 1 ? slowly() : said('Here.')));
+  done = quick();
+  try {
+    const { tend, s, press } = rig({ slowAtMs: 10 });
+    press();
+    assert.ok(await until(() => s.said.includes('Here.')), 'it rested, or stopped asking');
+    assert.equal(s.said[0], TOOK_TOO_LONG, 'a stale reason was taken for this beat\'s');
+    tend.stop();
   } finally { done(); ownBrain.noteOwnFailure(null); }
   // on a key: a provider that could not be reached in time took too long; a key it refused did not
   onKey();

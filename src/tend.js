@@ -17,6 +17,7 @@
 
 import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, ownNamedWhy, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
+import { recentOwnFailure } from './own-brain.js';
 import { createReading, aimOf, viewOf, beatRead } from './reading.js';
 
 const $ = (id) => document.getElementById(id);
@@ -309,7 +310,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       });
       // the thought ran out of time on the way (y3kode's limit, the relay's, a
       // key's call), when nothing in the answer names another reason
-      return Date.now() - t0 >= slowMs() && ranOutThere(r) ? { ...r, slow: true } : r;
+      return Date.now() - t0 >= slowMs() && ranOutThere(r, t0) ? { ...r, slow: true } : r;
     } catch (err) {
       if (ranOut) return { available: false, reason: 'upstream', slow: true };   // its own limit
       throw err;
@@ -321,10 +322,13 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   // an answer that did not land, with no reason of its own: the site said only
   // that the provider or the plan did not answer, or could not be reached, and
   // y3kode named nothing either (the plan's limit, signed out, not running...)
-  function ranOutThere(r) {
+  // for this beat: only a reason it gave after the beat was asked (t0) counts,
+  // not one an earlier turn left on the page (8 Dec 2026)
+  function ranOutThere(r, t0 = 0) {
     if (!r || typeof r !== 'object' || r.available !== false || r.reason !== 'upstream') return false;
     if (r.why && r.why !== 'unreachable') return false;
-    return !(onOwnPlan() && ownNamedWhy());
+    const own = recentOwnFailure();
+    return !(onOwnPlan() && own && own.at >= t0 && ownNamedWhy(own));
   }
 
   // A turn that resolves after the host left the room (gen moved) must not touch
