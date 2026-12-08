@@ -1963,8 +1963,11 @@ async function chatWithRescue(p, key, model, messages, image, paint, opts) {
       // by throwing, and the throw took the first call with it: that one had
       // run to its end and been paid for, and the route, told only 'gone',
       // put nothing on the ledger. So the first call's usage rides the gone
-      // status, for the caller to record. Anything else is thrown on as it was.
-      if (err?.name !== 'AbortError') throw err;
+      // status, for the caller to record. A retry that ran out of time
+      // (TimeoutError, callSignal's limit) is the same: the first call was
+      // paid for, and its usage rides the timeout status (8 Dec 2026).
+      // Anything else is thrown on as it was.
+      if (err?.name !== 'AbortError' && err?.name !== 'TimeoutError') throw err;
       return { ...thrownOut(err), usage: out.usage || null };
     }
     if (retry.ok && retry.speech && retry.speech !== '…') {
@@ -4631,7 +4634,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
             if (user && out.usage) apiUsage.record(user.id, { provider: pid, model: useModel, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(pid, useModel, out.usage) });
             return json(200, { available: false, reason: 'gone' });
           }
-          if (!out.ok) { console.error(`[upstream] byok ${pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(pid, out) }); }
+          if (!out.ok) {
+            // a first call that came back before its retry ran out of time was paid for (chatWithRescue)
+            if (user && out.usage) apiUsage.record(user.id, { provider: pid, model: useModel, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(pid, useModel, out.usage) });
+            console.error(`[upstream] byok ${pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(pid, out) });
+          }
           return await finish(out, useModel, pid); // await: the finally's in-flight release must wait for a <<keep>> refetch
         }
 

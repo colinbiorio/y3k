@@ -138,6 +138,26 @@ try {
     assert.deepEqual([(await ledger()).requests, calls().length], [before.ledger.requests + 1, before.calls + 2], 'the retry ran on to its end, or the turn was asked again');
   });
 
+  await ok('a retry that runs out of time keeps the first call on their ledger too (chatWithRescue, the key branch)', async () => {
+    // (8 Dec 2026, the review of the hands: only a retry let go by its page kept it; one past the call's
+    // own limit threw a TimeoutError, the route said 'timeout', and the paid first call was lost)
+    const src = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
+    const fn = (name) => { const a = src.indexOf(name); assert.ok(a >= 0, name); let i = src.indexOf('{', src.indexOf(')', a)), d = 0; for (let j = i; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) return src.slice(a, j + 1); } return ''; };
+    const thrownOut = new Function(`return ${fn('const thrownOut = (err) =>').replace(/^const thrownOut = /, '')}`)();
+    const chatWithRescue = new Function('thrownOut', `return ${fn('async function chatWithRescue(')}`)(thrownOut);
+    const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+    let n = 0;
+    const p = { chat: async () => { n += 1; if (n === 1) return { ok: true, speech: '', usage: { in: 7, out: 900 } }; throw timeout; } };
+    const out = await chatWithRescue(p, 'k', 'm', [], null, false, {});
+    assert.deepEqual([out.ok, out.status, out.usage], [false, 'timeout', { in: 7, out: 900 }]);
+    // anything else is still thrown on
+    n = 0;
+    const odd = { chat: async () => { n += 1; if (n === 1) return { ok: true, speech: '', usage: { in: 1, out: 1 } }; throw new RangeError('odd'); } };
+    await assert.rejects(chatWithRescue(odd, 'k', 'm', [], null, false, {}), RangeError);
+    // and the route puts a failed call's usage on the ledger
+    assert.match(src, /if \(!out\.ok\) \{\n\s+\/\/ a first call that came back before its retry ran out of time was paid for \(chatWithRescue\)\n\s+if \(user && out\.usage\) apiUsage\.record\(user\.id,/);
+  });
+
   await ok('nothing was taken for a failure: no 500, no stack', () => {
     assert.ok(!/AbortError|internal error|\n\s+at /.test(errs), errs.slice(0, 600));
   });
