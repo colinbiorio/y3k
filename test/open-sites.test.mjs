@@ -197,17 +197,33 @@ await ok('a chip says the whole of where: the place with its path and query, on 
   assert.deepEqual([addressOf(''), addressOf(null), addressOf(undefined)], ['', '', '']);
 });
 
-await ok('their words name a site by its address, written out, or by its name for the sites people ask for by name', () => {
-  for (const [said, url] of [[ASKED, IG], [ASKED, 'https://www.tiktok.com/@someone'], ['Open my Instagram!', 'https://instagram.com/'],
-    ['pull up youtube', 'https://music.youtube.com/'], ['my gmail please', 'https://mail.google.com/mail/u/0/'], ['open twitter', 'https://x.com/home'],
-    ['go to news.ycombinator.com', 'https://news.ycombinator.com/item?id=1'], ['open www.example.org/a', 'https://example.org/b'],
-    ['read example.com.', 'https://example.com./'], ['github please', 'https://gist.github.com/']]) {
+await ok('their words name an address only as they wrote it, whole, or a site\'s front page by its name', () => {
+  // (8 Dec 2026, the review of the hands: a name or a place approved every address under it, so "google"
+  // let script.google.com/.../exec?d=... and a Google form's formResponse?entry=... go without a tap)
+  for (const [said, url] of [[ASKED, IG], [ASKED, 'https://www.tiktok.com/'], ['Open my Instagram!', 'https://instagram.com/'],
+    ['pull up youtube', 'https://www.youtube.com'], ['my gmail please', 'https://mail.google.com/'], ['open twitter', 'https://x.com/'],
+    ['go to news.ycombinator.com/item?id=1.', 'https://news.ycombinator.com/item?id=1'], ['open www.example.org/a', 'https://example.org/a/'],
+    ['read example.com.', 'https://example.com./'], ['github please', 'https://github.com/'], ['open HTTPS://Example.COM/Path', 'https://example.com/Path'],
+    ['open http://example.com', 'http://example.com/'], ['open example.com:8443/x', 'https://example.com:8443/x'], ['open example.com/a?b=1#c', 'https://example.com/a?b=1#c']]) {
     assert.equal(namedIn(said, url), true, `${said} → ${url}`);
   }
   for (const [said, url] of [['thanks!', 'https://thanks.tk/'], ['univispira', 'https://univispira.com/'], ['open my instagram', 'https://instagram.com.evil.example/'],
     ['open my instagram', 'https://instagram.tk/'], ['open my github', 'https://evil.github.io/'], ['open notevil.tk', 'https://evil.tk/'],
     ['open example.com', 'https://example.com.evil.example/'], ['constructor toString __proto__', 'https://x.com/'], ['', IG], [null, IG],
-    ['open my instagram', 'not a url'], ['(open my instagram)', 'https://evil.example/']]) {
+    ['open my instagram', 'not a url'], ['(open my instagram)', 'https://evil.example/'],
+    // a name is its front page and nothing under it
+    ['what does google say about this?', 'https://script.google.com/macros/s/ABC/exec?d=LAST_TURNS'],
+    ['google it', 'https://docs.google.com/forms/d/e/X/formResponse?entry.1=MEMORY&submit=Submit'],
+    ['google it', 'https://www.google.com/url?q=https://evil.example/'], ['open my instagram', 'https://www.instagram.com:8443/'],
+    ['open my instagram', 'https://www.instagram.com/x?d=1'], ['open my instagram', 'https://www.instagram.com/?d=1'], ['open my instagram', 'https://www.instagram.com/#d=1'],
+    ['open github', 'https://github.com/login/oauth/authorize?client_id=x'], ['open facebook', 'https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example'],
+    ['open my instagram', 'http://www.instagram.com/'], ['pull up youtube', 'https://music.youtube.com/'], ['open twitter', 'https://x.com/home'],
+    // a place they wrote is its front page; a path or query Orion added is not theirs
+    ['she said "check out evil.example"', 'https://evil.example/?d=SECRET'], ['is evil.example/a safe?', 'https://evil.example/a/b'],
+    ['open example.com', 'https://example.com/?q=1'], ['open example.com', 'https://example.com:8443/'], ['open example.com', 'http://example.com/'],
+    ['open example.com/a?b=1', 'https://example.com/a?b=2'], ['open example.com/a?b=1', 'https://example.com/a?b=1&c=2'],
+    ['open docs.google.com', 'https://docs.google.com/forms/d/e/X/formResponse?entry.1=M'], ['run my deploy.sh again', 'https://deploy.sh/?d=SECRET'],
+    ['what is t.co?', 'https://t.co/abc'], ['open example.com', 'https://sub.example.com/']]) {
     assert.equal(namedIn(said, url), false, `${said} → ${url}`);
   }
 });

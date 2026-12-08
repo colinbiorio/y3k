@@ -10,8 +10,8 @@
 //     setWindowOpenHandler, shell.openExternal);
 //   - a browser tab: a popup opened outside a click is blocked, so a chip says
 //     where it would go, and their tap opens it.
-// A site opens without their tap only when what they said this turn names it
-// (namedIn, below): their asking is the yes. Any other site, whatever asked
+// A site opens without their tap only when what they said this turn names that
+// very address, or a site's front page by its name (namedIn, below). Any other site, whatever asked
 // for it (a page it read, its memory, a letter, its own choosing), waits for
 // their tap, every time (main.js handle, `said`).
 
@@ -41,38 +41,58 @@ export function addressOf(u, n = 80) {
   return carries === '/' ? place : place + cutTo(carries, Math.max(2, n - place.length));
 }
 
-// A SITE THEIR OWN WORDS NAME (7 Dec 2026, the review of the hands). Their
-// words this turn name a site when they hold its address ("instagram.com",
-// "news.ycombinator.com/item?id=1"), or, for a site people ask for by its
-// name, that name ("open my instagram and tiktok"). Not any word that happens
-// to be some address's first part: anyone can buy thanks.example or a name
-// they say every day, and a page or a letter could have planted it in what
-// Orion remembers. So a name counts only for the sites below (and the places
-// under them, www.instagram.com and music.youtube.com), and an address they
-// write out counts only as written. Every other site waits for their tap.
-const BY_NAME = {
-  instagram: ['instagram.com'], insta: ['instagram.com'], tiktok: ['tiktok.com'], youtube: ['youtube.com', 'youtu.be'],
+// A SITE THEIR OWN WORDS NAME (7-8 Dec 2026, the review of the hands). Without
+// their tap, only what their own words decide: an address Orion writes itself
+// could carry what it knows (their words, its memory) to whoever runs that
+// place, and a page it read, a letter or its memory could have asked it to.
+// Their words name an address in two ways, and in no other:
+//   - WRITTEN OUT: they wrote this very address ("news.ycombinator.com/item?id=1",
+//     with or without https://). Compared whole: https when they wrote no
+//     scheme, the place in lowercase with no dot at its end and no www. in
+//     front, a slash at the end of the path ignored, the query and what follows
+//     # exactly as written, a port only if they wrote one. A place they wrote
+//     alone ("example.com") is its front page and nothing under it.
+//   - BY NAME, for a site people ask for by name ("open my instagram and
+//     tiktok"): that site's front page and nothing else (FRONT, below: no
+//     other place under it, no path, no query, no port).
+// Anything more specific than they said waits for their tap.
+const FRONT = {
+  instagram: ['instagram.com'], insta: ['instagram.com'], tiktok: ['tiktok.com'], youtube: ['youtube.com'],
   facebook: ['facebook.com'], twitter: ['twitter.com', 'x.com'], bluesky: ['bsky.app'], linkedin: ['linkedin.com'],
-  reddit: ['reddit.com'], pinterest: ['pinterest.com'], snapchat: ['snapchat.com'], whatsapp: ['whatsapp.com'],
-  discord: ['discord.com'], twitch: ['twitch.tv'], spotify: ['spotify.com'], soundcloud: ['soundcloud.com'],
-  netflix: ['netflix.com'], gmail: ['gmail.com', 'mail.google.com'], google: ['google.com'], github: ['github.com'],
+  reddit: ['reddit.com'], pinterest: ['pinterest.com'], snapchat: ['snapchat.com'], whatsapp: ['web.whatsapp.com', 'whatsapp.com'],
+  discord: ['discord.com'], twitch: ['twitch.tv'], spotify: ['open.spotify.com', 'spotify.com'], soundcloud: ['soundcloud.com'],
+  netflix: ['netflix.com'], gmail: ['mail.google.com', 'gmail.com'], google: ['google.com'], github: ['github.com'],
   wikipedia: ['wikipedia.org'], amazon: ['amazon.com'],
 };
-// a name as an address is compared: lowercase, no dot at its end, no www. or m. in front
-const bare = (h) => String(h || '').toLowerCase().replace(/\.+$/, '').replace(/^(www|m)\./, '');
+// an address as compared: { scheme, place, port, path, rest } or null
+function addressParts(raw) {
+  let t = String(raw ?? '').trim();
+  if (!/^https?:\/\//i.test(t)) t = 'https://' + t;
+  let u;
+  try { u = new URL(t); } catch { return null; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
+  const place = u.hostname.toLowerCase().replace(/\.+$/, '').replace(/^www\./, '');
+  if (!place.includes('.')) return null;
+  return { scheme: u.protocol, place, port: u.port, path: u.pathname.replace(/\/+$/, ''), rest: u.search + u.hash };
+}
+const same = (a, b) => !!a && !!b && a.scheme === b.scheme && a.place === b.place && a.port === b.port && a.path === b.path && a.rest === b.rest;
+// the addresses written out in a line: a place with a dot, and the path and
+// query after it, up to a space (the closing marks of a sentence left off)
+const WRITTEN = /(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#][^\s<>"'`]*)?/gi;
 // words: what they said this turn (never a note the room wrote). url: the site.
 export function namedIn(words, url) {
-  const said = String(words || '').toLowerCase();
+  const said = String(words || '');
   if (!said.trim()) return false;
-  let host = '';
-  try { host = bare(new URL(String(url)).hostname); } catch { return false; }
-  if (!host) return false;
-  // its address, written out
-  for (const m of said.matchAll(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/g)) if (bare(m[0]) === host) return true;
-  // its name, for a site people ask for by name
-  for (const w of new Set(said.split(/[^a-z0-9]+/))) {
-    if (!Object.hasOwn(BY_NAME, w)) continue;
-    if (BY_NAME[w].some((d) => host === d || host.endsWith('.' + d))) return true;
+  const want = addressParts(url);
+  if (!want) return false;
+  // written out, whole
+  for (const m of said.matchAll(WRITTEN)) {
+    if (same(addressParts(m[0].replace(/[.,;:!?)\]}]+$/, '')), want)) return true;
+  }
+  // by name: the front page alone
+  if (want.scheme !== 'https:' || want.port || want.path || want.rest) return false;
+  for (const w of new Set(said.toLowerCase().split(/[^a-z0-9]+/))) {
+    if (Object.hasOwn(FRONT, w) && FRONT[w].includes(want.place)) return true;
   }
   return false;
 }
