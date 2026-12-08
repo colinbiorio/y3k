@@ -66,7 +66,7 @@ import { stateFromMoves, fenOf } from './src/chess-core.js';
 import { legalMoves } from './src/chess-rules.js';
 import * as media from './media.mjs';
 import { moderateImage, moderateText, pickFreeJudge } from './moderation.mjs';
-import { fetchReadable, fetchRenderable } from './fetchproxy.mjs';
+import { fetchReadable, fetchRenderable, searchTerms } from './fetchproxy.mjs';
 import * as library from './library.mjs';
 import * as letters from './letters.mjs';
 import * as safety from './safety.mjs';
@@ -1294,7 +1294,9 @@ function replyFrom(text, paint) {
 // shelf are pages of its own the read proxy serves (/api/fetch). One place
 // for both the komputer's beats (finish) and the conversation (6 Dec 2026),
 // whose stream used to drop every read it wrote.
-const ddgFor = (q) => `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(q)}`;
+// (its terms without a "!bang" or a leading backslash, which DuckDuckGo
+// answers by sending the words to another site: fetchproxy.mjs searchTerms)
+const ddgFor = (q) => `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(searchTerms(q) || '')}`;
 function resolveNav(out) {
   if (out?.nav) {
     const t = String(out.nav).trim();

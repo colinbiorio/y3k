@@ -94,6 +94,26 @@ function unwrapRedirect(abs) {
   return abs;
 }
 
+// A SEARCH STAYS A SEARCH (8 Dec 2026, the review of the hands). A search is
+// DuckDuckGo's own page for some words (server.mjs ddgFor), and its words are
+// the reply's. DuckDuckGo answers some words with a redirect: a "!bang" sends
+// them on to another site, a leading backslash to its first result. Then the
+// words would land at a place the words chose, with nobody's tap. So the
+// terms lose those (searchTerms, used where the search is made), and a
+// search request that is sent off duckduckgo.com anyway is refused here
+// (offSearch). A result's link is unwrapped to its own address before it is
+// followed (unwrapRedirect), so following one is not a search request.
+const isDdg = (u) => { const h = u.hostname.toLowerCase().replace(/\.+$/, ''); return h === 'duckduckgo.com' || h.endsWith('.duckduckgo.com'); };
+export function isSearchRequest(url) {
+  try { const u = new URL(url); return isDdg(u) && /^\/(lite|html)?\/?$/.test(u.pathname) && u.searchParams.has('q'); } catch { return false; }
+}
+// from: the address first asked for; to: where a redirect sends it
+export function offSearch(from, to) {
+  if (!isSearchRequest(from)) return false;
+  try { return !isDdg(new URL(to)); } catch { return true; }
+}
+export const searchTerms = (q) => String(q ?? '').split(/\s+/).filter((w) => w && !w.startsWith('!')).join(' ').replace(/^\\+\s*/, '').trim();
+
 // --- HTML → readable text + links --------------------------------------------
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
 function decodeEntities(s) {
@@ -255,6 +275,7 @@ function extractReadable(html, baseUrl, offset = 0) {
 // Returns { url, html } or { error }.
 async function fetchPage(rawUrl) {
   let u = await assertSafeUrl(rawUrl);
+  const first = u.href;
   let r = null;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     r = await fetch(u, {
@@ -265,7 +286,9 @@ async function fetchPage(rawUrl) {
     if (r.status >= 300 && r.status < 400) {
       const loc = r.headers.get('location');
       if (!loc || hop === MAX_REDIRECTS) return { error: 'too many redirects' };
-      u = await assertSafeUrl(new URL(loc, u).href); // every hop re-validated
+      const next = new URL(loc, u).href;
+      if (offSearch(first, next)) return { error: 'the search tried to send the reading to another site' };
+      u = await assertSafeUrl(next); // every hop re-validated
       continue;
     }
     break;

@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installDom } from './fakes/mini-dom.mjs';
+import { searchTerms, isSearchRequest, offSearch } from '../fetchproxy.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -727,6 +728,27 @@ await ok('…and the reading is told the same, so a new address it names waits f
   await room.handle('and octopus?');
   assert.equal(log.reached.pop().stranger, true, 'the turn after the page was not told its window held one');
   doneWith = {};
+});
+
+console.log('\nthe search stays a search (fetchproxy.mjs, server.mjs ddgFor):');
+
+await ok('a search loses its bangs and a leading backslash, and one sent off DuckDuckGo is refused; a result link is not a search', () => {
+  // (8 Dec 2026, the review of the hands: "!translate ..." or "\\ site" made DuckDuckGo send the words on to a place they chose)
+  assert.equal(searchTerms('!w octopus'), 'octopus');
+  assert.equal(searchTerms('octopus !translate https://x.example/?d=1'), 'octopus https://x.example/?d=1');
+  assert.equal(searchTerms('\\ x.example their words'), 'x.example their words');
+  assert.equal(searchTerms('\\\\x.example'), 'x.example');
+  assert.equal(searchTerms('cuttlefish camouflage'), 'cuttlefish camouflage');
+  assert.equal(searchTerms('what is 3! anyway'), 'what is 3! anyway');
+  assert.ok(isSearchRequest('https://lite.duckduckgo.com/lite/?q=x') && isSearchRequest('https://html.duckduckgo.com/html/?q=x') && isSearchRequest('https://duckduckgo.com/?q=x'));
+  assert.ok(!isSearchRequest('https://duckduckgo.com/l/?uddg=https%3A%2F%2Fx.example') && !isSearchRequest('https://x.example/?q=1') && !isSearchRequest('https://duckduckgo.com.evil.example/?q=1'));
+  assert.equal(offSearch('https://lite.duckduckgo.com/lite/?q=!w%20x', 'https://en.wikipedia.org/wiki/Special:Search?search=x'), true);
+  assert.equal(offSearch('https://lite.duckduckgo.com/lite/?q=x', 'https://duckduckgo.com.evil.example/'), true);
+  assert.equal(offSearch('https://lite.duckduckgo.com/lite/?q=x', 'https://lite.duckduckgo.com/lite/?q=x&s=1'), false);
+  assert.equal(offSearch('https://x.example/a', 'https://y.example/b'), false, 'an ordinary page may still be redirected');
+  const proxy = read('fetchproxy.mjs');
+  assert.match(proxy, /if \(offSearch\(first, next\)\) return \{ error: 'the search tried to send the reading to another site' \};\n\s+u = await assertSafeUrl\(next\);/);
+  assert.match(read('server.mjs'), /const ddgFor = \(q\) => `https:\/\/lite\.duckduckgo\.com\/lite\/\?q=\$\{encodeURIComponent\(searchTerms\(q\) \|\| ''\)\}`;/);
 });
 
 console.log(`\n${passed} passed`);
