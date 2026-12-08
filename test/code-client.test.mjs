@@ -4531,7 +4531,14 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     assert.match(social, /kodeCaption: \(t, w\) => \(codeView \? codeView\.caption\(t, w\) : false\)/);
     assert.match(css, /body\.in-code #caption \{ display: none !important; \}/);
     assert.match(css, /body\.kode-chat \.cv-input \{ max-height: calc\(4\.5em \+ 12px\); overflow-y: auto; \}/);
-    assert.match(own, /const model = liveModel\(job\.provider\) \|\| ownModel\(job\.provider\);/);
+    // kode's model still reaches the turn, now through the room's one answer (own-brain.js roomPick, 6 Dec 2026):
+    // a model chosen for the room on the orb screen comes first, then kode's, then Settings' old choice
+    // (test/own-brain-page.test.mjs holds the order)
+    // (and the model a turn names, chosen where the person talks, comes before all of them: test/own-brain-page.test.mjs)
+    assert.match(own, /const model = named \? \(named === 'default' \? null : named\) : roomModel\(job\.provider\);/);
+    // (the room's own choice alone is roomChosen, what a page that shows no name says: since 7 Dec 2026)
+    assert.match(own, /export function roomPick\(provider = 'claude'\) \{ return roomChosen\(provider\) \|\| liveModel\(provider\) \|\| ownModel\(provider\); \}/);
+    assert.match(own, /export function roomChosen\(provider = 'claude'\) \{ return readModel\(ROOM_KEY, provider\); \}/);
   });
 
   await ok('the view: a second opinion is never the conversation picked up, marked or only titled (a row from before 0.3.12) (2026-11-01)', async () => {
@@ -5695,14 +5702,16 @@ console.log('\ny3kode\'s front door:');
     assert.ok(read('src/reach.js').match(/const ONCE_TOUCHED = '([^']+)'/)[1].includes('.cv-mic'), 'a hand cannot press the microphone button');
   });
 
-  await ok('the model menu marks the session\'s own model, not every id it contains; mid-session it asks first (2026-10-07)', () => {
+  await ok('the model menu marks the session\'s own model, not every id it contains; mid-session it asks first (2026-10-07)', async () => {
     const cv = read('src/code/code-view.js');
-    // the matcher, cut out and run against what Claude Code's initialize
-    // actually returned on this machine on 2026-10-06
-    const at = cv.indexOf('  function pickOption(opts, cur, exactOnly) {');
-    assert.ok(at > 0, 'pickOption is gone');
-    const src = cv.slice(at, cv.indexOf('\n  }\n', at) + 4);
-    const pickOption = new Function(src + '\nreturn pickOption;')();
+    // the matcher, run against what Claude Code's initialize actually returned on
+    // this machine on 2026-10-06. (It was cut out of code-view.js and run; since
+    // 6 Dec 2026 kode's picker is src/model-picker.js, shared with the orb
+    // screen, and the matcher is exported from there, so it is imported.)
+    const picker = read('src/model-picker.js');
+    const { pickOption } = await import('../src/model-picker.js');
+    assert.match(cv, /import \{ modelPicker, pickOption \} from '\.\.\/model-picker\.js';/, 'kode has a matcher of its own again');
+    assert.ok(!/function pickOption|function locate|const MORE_MODELS/.test(cv), 'kode keeps a second copy of the picker');
     const opts = [
       { id: 'default', label: 'Default (recommended)', resolved: 'claude-opus-5-5' },
       { id: 'opus', label: 'Opus', resolved: 'claude-opus-5-5' },
@@ -5723,15 +5732,18 @@ console.log('\ny3kode\'s front door:');
     // exact only (the picker places the rest by version): no containment
     assert.equal(pickOption(two, 'claude-fable-5-1-20991231', true), null, 'exactOnly guesses');
     assert.equal(pickOption(opts, 'claude-opus-5-5', true)?.label, 'Default (recommended)', 'exactOnly misses a resolved id');
-    // only one option is ever selected
-    assert.ok(/if \(on\) op\.selected = true;/.test(cv) && /f\.stops\.forEach\(\(x, i\) => g\.appendChild\(option\(x\.id, x\.label, x\.description, at\.stop === x, i === 0\)\)\);/.test(cv), 'the menu marks more than one option');
-    // mid-session, a change is asked first, and Cancel puts the menu back
-    const set = cv.slice(cv.indexOf('    const setModel = async (model) => {'), cv.indexOf("    sel.addEventListener('change', () => setModel(sel.value));"));
-    assert.ok(set.length > 100, 'setModel is gone');
+    // only one option is ever selected (the picker's drawing: src/model-picker.js)
+    assert.ok(/if \(on\) op\.selected = true;/.test(picker) && /f\.stops\.forEach\(\(x, i\) => g\.appendChild\(option\(x\.id, x\.label, x\.description, at\.stop === x, i === 0\)\)\);/.test(picker), 'the menu marks more than one option');
+    // mid-session, a change is asked first, and Cancel puts the menu back: kode's own answer to a pick (choose),
+    // and the picker putting the menu back on a no
+    const set = cv.slice(cv.indexOf('      choose: async (model, { label, keep }) => {'), cv.indexOf("    return h('span.cv-sel', icon('agent'), wrap);"));
+    assert.ok(set.length > 100, 'kode\'s answer to a pick is gone');
     assert.match(set, /const spoken = s\.items\.some\(\(i\) => i\.kind === 'user'\);/, 'the warning is not tied to there being a conversation');
     assert.match(set, /if \(spoken\) \{[\s\S]*?await confirmDialog\(/, 'a change mid-session is not asked');
-    assert.match(set, /if \(!go\) \{ back\(\); return; \}/, 'Cancel does not put the menu back');
+    assert.match(set, /if \(!go\) return false;/, 'Cancel goes on to change the model');
+    assert.match(set, /cancel: 'Keep ' \+ keep,/, 'Cancel does not name the model it keeps');
     assert.ok(set.indexOf('confirmDialog') < set.indexOf("cmd({ cmd: 'session.setModel'"), 'the model changes before the question is answered');
+    assert.match(picker, /if \(!\(await choose\(model, \{ label, keep \}\)\)\) \{ back\(\); return; \}/, 'a no does not put the menu back');
     // the dialog has the keyboard while open, and is never left behind
     assert.match(cv, /function onKey\(e\) \{\n    if \(!root\) return;\n    if \(onDialogKey\(e\)\) return;/, 'the room\'s keys act behind an open question');
     assert.match(cv, /arrange\(d\.box, \[slash\.items\.length \? slash\.wrap : shortcuts\.open \? shortcuts\.el : null,/, 'the composer is arranged around the list, not its glass — arrange() would pull the list out of its wrap and drop the wrap');

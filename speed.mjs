@@ -42,6 +42,10 @@ export function turnSpeed(out, model) {
   return { model: typeof s.model === 'string' && s.model ? s.model.slice(0, 80) : String(model || '').slice(0, 80), out: tok, think: n(s.think) ?? hidden, firstMs: n(s.firstMs), genMs, tps, rough: !!s.rough };
 }
 
+// A model's name as a page may report it (y3kode's own word for the model that
+// answered: "claude-opus-5-5", "claude-fable-5-2[1m]"), or null.
+export const cleanModel = (m) => (typeof m === 'string' && /^[\w.:/@\[\]-]{1,80}$/.test(m) ? m : null);
+
 // What a page may report about a turn its y3kode ran (own-relay.mjs answer):
 // numbers in range and a model name, nothing else. The page is the person's
 // own, but what it says still lands in a line other code reads.
@@ -51,7 +55,7 @@ export function cleanSpeed(s) {
   const out = {
     out: n(s.out, 1e7), think: n(s.think, 1e7), firstMs: n(s.firstMs, 36e5), wordMs: n(s.wordMs, 36e5), genMs: n(s.genMs, 36e5),
     apiMs: n(s.apiMs, 36e5), tps: n(s.tps, 1e5), rough: s.rough === true,
-    model: typeof s.model === 'string' && /^[\w.:/@\[\]-]{1,80}$/.test(s.model) ? s.model : null,
+    model: cleanModel(s.model),
   };
   return out;
 }

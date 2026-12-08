@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CLAUDE_MODELS, OPENAI_MODELS, modelsFor, makerOf, modelName, _resetCatalog, claudeFromCatalog, claudeMenu, notOffered, claudeVersion, claudeFamilies, modelVersion, modelFamilies, familiesFor } from '../src/models.js';
-import { thinking } from '../src/model-mark.js';
+import { thinking, ownName, answeredBy } from '../src/model-mark.js';
 import { AI_LOGOS } from '../src/ai-logos.js';
 import { createEngine } from '../y3k-code/engine.mjs';
 import { createStore } from '../y3k-code/store.mjs';
@@ -130,6 +130,30 @@ await ok('what is thinking: your own Claude Code first, then a key in use, else 
   assert.equal(thinking({ site: 'claude-opus-4-8' }), null, 'the site\'s own model is shown as thinking');
   const src = readFileSync(new URL('../src/model-mark.js', import.meta.url), 'utf8');
   assert.ok(!/site/.test(src.slice(src.indexOf('export function thinking'), src.indexOf('export function createModelMark'))), 'model-mark.js still takes a site model');
+});
+
+// Colin, 6 Dec 2026: "making sure that the model name at the top is accurate (it says fable now, but i'm using opus
+// 5.5)". The name says the model that answered the last turn asked of the room's choice; before that, the model
+// about to be asked, an alias read as the model Claude Code said it stands for.
+await ok('your own Claude Code\'s name: the model that answered, else the one about to be asked as Claude Code resolves it, else Claude Code', () => {
+  const heard = [{ id: 'default', resolved: 'claude-fable-5-2' }, { id: 'opus', resolved: 'claude-opus-5-5' }, { id: 'fable[1m]', resolved: 'claude-fable-5-1' }];
+  // Colin's case: a stale Fable asked for, Opus 5.5 answered (kode's model, or a limit's fallback)
+  assert.equal(thinking({ own: { model: 'claude-fable-5-2', answered: 'claude-opus-5-5', heard } }).name, 'Claude Opus 5.5', 'the name says what was asked, not what answered');
+  assert.equal(ownName({ model: 'opus', heard }), 'Claude Opus 5.5', 'an alias is not named as the model it stands for');
+  assert.equal(ownName({ model: 'default', heard }), 'Claude Fable 5.2', 'the plan\'s default is not named as what it is');
+  assert.equal(ownName({ model: null, heard }), 'Claude Fable 5.2', 'nothing chosen is the plan\'s default');
+  assert.equal(ownName({ model: 'fable[1m]', heard }), 'Claude Fable 5.1 1M', 'the long window is dropped from an alias');
+  assert.equal(ownName({ model: 'opus' }), 'opus', 'nothing heard yet: the alias as it is');
+  assert.equal(ownName({ model: 'default' }), 'Claude Code', 'nothing heard yet: the default is Claude Code\'s own');
+  assert.equal(ownName({ model: 'claude-sonnet-5-5', heard }), 'Claude Sonnet 5.5');
+  assert.equal(ownName({ answered: 'claude-opus-5-5-20261101' }), 'Claude Opus 5.5', 'a dated id is named by its model');
+  // what answered a turn: y3kode's own word (0.3.27), else its speed line's; never the ledger's
+  assert.equal(answeredBy({ model: 'claude-opus-5-5', speed: { model: 'claude-fable-5-2' } }), 'claude-opus-5-5');
+  assert.equal(answeredBy({ speed: { model: 'claude-opus-5-5' } }), 'claude-opus-5-5', 'an engine before 0.3.27 names it in its speed line');
+  assert.equal(answeredBy({ speed: { model: 'own:claude-code' } }), null, 'the ledger\'s own word shown as a model');
+  assert.equal(answeredBy({ model: 'own:claude-code', speed: { model: 'claude-haiku-5-5' } }), 'claude-haiku-5-5');
+  assert.equal(answeredBy({ speed: null }), null);
+  assert.equal(answeredBy(null), null);
 });
 
 await ok("the models Claude Code did not name: the site's less what it offered, by bare id and by what an alias resolves to (Colin, 12 Nov 2026)", () => {

@@ -9,7 +9,7 @@
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
-import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure } from './own-brain.js';
+import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
 
@@ -78,11 +78,20 @@ export const keepKeyFor = (provider, key) => keepKey(provider, { key, model: nul
 // verifier it is waiting with — src/openrouter.js — are the person's as much
 // as the key in use is.)
 const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel',
+  // the room's model and effort, ultracode with it (own-brain.js roomPick, roomEffortPick; 6 Dec
+  // 2026), and the kode model it follows until one is chosen: the next person here chooses their own
+  'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
   // …and the "always allow" given to it: the next person at a shared computer
-  // is asked for themselves (review, 2026-10-26)
-  'y3k.consent.openrouter'];
+  // is asked for themselves (review, 2026-10-26); the same for ultracode
+  // switched on from the orb screen (room-choice.js, its own sheet), and in
+  // kode (code-view.js), whose "always" let the next account here switch it
+  // on with no sheet, spending their plan several times faster on a yes they
+  // never gave (review, 7 Dec 2026). An account's yes leaves with the account.
+  // Rapid's sheet keeps none (it asks every time); its name is here so one
+  // never could.
+  'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid'];
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
 export function forgetAccount() {
@@ -191,6 +200,25 @@ export function keyFields() {
   const c = getBrainConfig();
   if (c?.key) return { key: c.key, provider: c.provider, model: c.model, own: false, ...as };
   return ownDeclined() ? { own: false, ...as } : as;
+}
+// WHAT THE ORB SCREEN CHOSE, with a turn on your own sign-in (Colin, 6 Dec
+// 2026: "add a model dropdown from the orb screen ... and effort level with
+// ultracode as an option"): the room's model, so the page that relays the
+// turn thinks on the one chosen here, wherever that page is ('default' is the
+// plan's own); and how hard a conversation turn thinks (roomEffort; `talk:
+// false` for an opening, whose first line is never made to wait on it). A key
+// keeps its own model and effort, chosen with it.
+//   The model said is the one this page's name says (roomPick, kode's model
+// and Settings' old one behind a choice) only while this page thinks here
+// itself and shows that name (ownLive). A page that does not, a phone talking
+// through the laptop say, shows no name and offers no list, so it says only a
+// model chosen for the room (roomChosen): what kode last ran on that device,
+// or Settings' value from before, was never a choice made there, and the page
+// that runs the turn keeps its own.
+export function roomFields({ talk = true } = {}) {
+  if (getBrainConfig()?.key || ownDeclined()) return {};
+  const m = ownLive() ? roomPick('claude') : roomChosen('claude'), e = talk ? roomEffort() : null;
+  return { ...(m ? { ownModel: m } : {}), ...(e ? { effort: e } : {}) };
 }
 // …said on its own for a door that writes for an account without thinking
 // (chess.js /api/chess/finished: the game onto the presence's shelf), which
@@ -501,7 +529,7 @@ export async function respond(text, image, paint, presence) {
       if (image) { body.image = image; body.attached = true; }   // only a picture the person attached comes this way (respondStream's fallback)
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
       // threw inside this try, read as 'offline', and every turn on this route
@@ -611,7 +639,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     const dec = new TextDecoder();
 
     let buf = ''; let mood = 'calm'; let form = null; let scheme = null; let anchors = null; let shape = null; let invite = null;
-    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null;
+    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null; let answeredBy = null;
     let gotMood = false; let gotDone = false; let errored = false; let why = null; let provider = null;
     for (;;) {
       let chunk;
@@ -640,7 +668,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'shape') { if (p.shape) { shape = p.shape; onShape?.(shape, p.t0 || 0); } }
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
 
-        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; }
+        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
         else if (ev === 'error') { errored = true; why = known(p.why) ? p.why : null; provider = typeof p.provider === 'string' ? p.provider : null; }
       }
@@ -666,7 +694,8 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // /api/brain JSON and never comes through here.
     // speed: how fast it wrote, measured upstream (speed.mjs; src/speed.js shows it)
     // room: the one it chose to be in — <<room: snowy taiga>> — read on the done event like the score and the body
-    return { mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
+    // model: which model answered, on your own sign-in (server.mjs answeredBy): the name under the wordmark says it
+    return { model: answeredBy, mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
   } finally {
     clearTimeout(watch);
     clearTimeout(limit);
@@ -704,7 +733,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
       // (src/main.js), but the conversation rides in the same body, and a body
@@ -792,7 +821,7 @@ export async function openingStream({ onMood, onText, onForm, onScheme, onPaint,
     try {
       const body = { ...onWire([{ role: 'user', content: OPENING_CUE, t: Date.now() }]), opening: true };
       if (presence) body.presence = presence;
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields({ talk: false }));   // the key, and the rung chosen here; the room's model
       const r = await streamRequest(body, {
         onMood, onForm, onScheme, onPaint, onShape,
         onText: (t) => { spoke += t; onText?.(t); },

@@ -70,7 +70,7 @@ import { fetchReadable, fetchRenderable } from './fetchproxy.mjs';
 import * as library from './library.mjs';
 import * as letters from './letters.mjs';
 import * as safety from './safety.mjs';
-import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy } from './own-relay.mjs';
+import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
@@ -1665,6 +1665,7 @@ function ownRung(user, { key, own } = {}) {
   if ((key && typeof key === 'string') || own === false) return null;
   return ownFor(user);
 }
+// (what the orb screen chose, added to a turn on the person's own sign-in: own-relay.mjs ownChosen, tested there)
 // WHOSE PAGE IS ASKING. A tab loaded for one account stays open when the
 // browser signs in as another elsewhere (signed out in another tab, and in as
 // someone else), and its requests then carry the new account's cookie: its
@@ -4083,7 +4084,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // Marked here, before anything else touches the array: the scrub map and
@@ -4508,7 +4509,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // the words say which it is: the camera, or one they attached. The
           // route's whole body is counted while the turn waits, the picture
           // in it (bodyHeld).
-          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true };
+          // (and the orb screen's model, and its effort for a conversation turn: src/brain.js roomFields)
+          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true,
+            ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
             : await chatWithRescue(own.p, null, own.model, messages, image, paint, o);
@@ -4827,7 +4830,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -4867,6 +4870,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // whole body is counted while it waits
         opts.holds = bodyHeld(req);
         opts.attached = attached === true;
+        // the orb screen's model, and its effort for a conversation turn (the wordless rescue below thinks not at all)
+        Object.assign(opts, ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening }));
       } else {
         // the site has no key of its own (see /api/brain above): the page says
         // how to bring one
@@ -4935,6 +4940,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       }
 
       let { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, shape: shapeParsed, score: scoreOut, body: bodyOut, remember, memoryWrites, noticed, journal: journalLine, invite, room: roomOut } = parser.end();
+      // WHICH MODEL ANSWERED, on the person's own sign-in: their y3kode names it
+      // (own-relay.mjs answer, checked there), and the name under the wordmark
+      // says it (src/main.js), so a plan's default or a limit's fallback is said
+      // as what it was. A key's model is the one its page chose.
+      let answeredBy = ownP && typeof out.model === 'string' ? out.model : null;
       // The shape rides the same channel as paint, and lands the same way: a
       // silent block the viewer's own body reads. t0 is a shared wall clock so
       // two people watching one broadcast sit at the same phase of every sine.
@@ -4963,6 +4973,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           finalScheme = rescue.scheme || finalScheme;
           finalMorph = rescue.morph || finalMorph;
           speech = opening ? firstSentences(rescue.speech) : rescue.speech;
+          if (ownP && typeof rescue.model === 'string') answeredBy = rescue.model;   // the words said are the rescue's
           if (rescue.remember) remember = rescue.remember;
           if (rescue.memoryWrites) memoryWrites = rescue.memoryWrites;
           if (rescue.noticed?.length) noticed = rescue.noticed;
@@ -5030,7 +5041,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}) });
       return res.end();
     }
 

@@ -20,7 +20,8 @@ import { contextPanel } from './render/context-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
 import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN, ELECTRIC, VIOLET, STEEL } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
-import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
+import { modelPicker, pickOption } from '../model-picker.js';
+import { claudeMenu, siteCatalog, notOffered } from '../models.js';
 import { consent } from '../consent.js';
 import { renderDiff } from './render/diff.js';
 import { contextRing, limitBars, costChip } from './render/meters.js';
@@ -1773,129 +1774,37 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return [...named, ...more];
   }
 
-  // WHICH OPTION IS THE SESSION'S MODEL. Exact first — with or without the
-  // context-window suffix Claude Code puts on an id ("claude-fable-5-1[1m]"),
-  // and against the id the tool says the option resolves to ("opus" →
-  // "claude-opus-5-5"). Only then by containment, and then the LONGEST id
-  // wins: it used to mark every option the model's id contained, so a
-  // fable-5-1 session also lit a fable-5 option and whichever came last in
-  // the list was the one drawn. Colin, 2026-10-06: "i kept trying to change
-  // to fable 5.1 but it would reset to fable 5". Nothing else is guessed.
-  // (exactOnly: the picker places what is left by its version instead.)
-  function pickOption(opts, cur, exactOnly) {
-    if (!cur) return null;
-    const bare = (x) => String(x || '').replace(/\[[^\]]*\]$/, '');
-    const exact = opts.find((o) => o.id === cur) || opts.find((o) => bare(o.id) === bare(cur)) || opts.find((o) => o.resolved && bare(o.resolved) === bare(cur));
-    if (exact || exactOnly) return exact || null;
-    const within = opts.filter((o) => o.id !== 'default' && (bare(cur).includes(bare(o.id)) || bare(o.id).includes(bare(cur))));
-    within.sort((a, b) => b.id.length - a.id.length);
-    return within[0] || null;
-  }
-
-  // THE PICKER: THE NEWEST OF EACH FAMILY FIRST, AND EVERY MODEL A CLICK AWAY.
-  // Colin, 29 Nov 2026: "when any model is selected, the first click on the
-  // model dropdown should only list the top model tiers -- a second click or
-  // 'more models' option lists a longer, scrollable list of all offered models
-  // from your provider -- so for claude, the most recent fable, opus, sonnet,
-  // and haiku model should be the first click -- second expand click goes to
-  // the longer list of models". Every model the tool offers (for Claude, with
-  // every one the site knows: modelOptions) is placed by family (src/models.js
-  // familiesFor: Claude's own reading for Claude Code, a plain one for the
-  // others), each family newest first; nothing is hard-coded, so a model that
-  // ships tomorrow heads its family the day the catalogue has it. The first
-  // click shows each family's newest and the model the session is on, wherever
-  // it is; "More models", or a second click, shows all of them under their
-  // families' names, with the filter and "Another model…" (src/glass-select.js
-  // brief). What fits no family is kept, under "Other". (The families are the
-  // parked picker's of 13 Nov, claude/families-and-slider 9fb0110; its version
-  // slider was not what Colin asked for, and is not here.)
-  //   The picker keeps what the session is on in itself (cur) and redraws from
-  // that: the toolbar does not rebuild a slot that holds the focus, and the old
-  // one compared against the value it was first built with, so after one change
-  // made without leaving it, choosing the first model again did nothing.
-  const MORE_MODELS = 'More models';
+  // THE PICKER: THE NEWEST OF EACH FAMILY FIRST, AND EVERY MODEL A CLICK AWAY
+  // (Colin, 29 Nov 2026), and which option is the session's model (pickOption,
+  // 2026-10-06): src/model-picker.js, shared with the orb screen's dropdown
+  // since 6 Dec 2026, where they are said in full. What a pick does is kode's.
   function modelSelect(s) {
-    const opts = modelOptions(s.provider);
-    const { families, rest } = familiesFor(s.provider, opts);
-    let cur = s.model || 'default';
     const sel = h('select.cv-select', { title: 'Model', disabled: s.state === 'ended' || !!viewingSid, 'aria-label': 'Model' });
-    // where a model stands on the menu: { f, stop } on a family's stop · { row } on a row of its own · {} nowhere
-    const locate = (model) => {
-      const hit = pickOption(opts, model, true);
-      if (hit) {
-        for (const f of families) { const stop = f.stops.find((x) => x.ids.includes(hit.id)); if (stop) return { f, stop }; }
-        return { row: hit };
-      }
-      // not offered by that name: by the version its id says ("claude-opus-5-5[1m]"); a family's bare name is its newest
-      const v = s.provider === 'claude' ? claudeVersion(model) : null;
-      const vv = v ? null : modelVersion(model);
-      const f = families.find((x) => (v ? x.family === v.family : vv ? x.family === vv.key : s.provider === 'claude' && x.family === String(model).replace(/\[[^\]]*\]$/, '').toLowerCase()));
-      if (!f) return {};
-      if (!v && !vv) return { f, stop: f.stops[0] };
-      const wide = /\[1m\]$/i.test(model);
-      const same = f.stops.filter((x) => (v ? x.major === v.major && x.minor === v.minor : x.version.join('.') === vv.version.join('.')));
-      const stop = same.find((x) => x.wide === wide) || same[0];
-      return stop ? { f, stop } : {};
-    };
-    let at = {};
-    const draw = () => {
-      at = locate(cur);
-      sel.textContent = '';
-      // data-brief marks what the first click shows: each family's newest (and a model the menu does not have)
-      const option = (value, label, desc, on, brief) => {
-        const op = h('option', { value }, label);
-        if (desc) op.dataset.desc = desc;
-        if (brief) op.dataset.brief = '1';
-        if (on) op.selected = true;
-        return op;
-      };
-      if (!at.stop && !at.row) sel.appendChild(option(cur, prettyModel(cur), '', true, true));   // only one option is ever selected
-      for (const f of families) {
-        const g = h('optgroup', { label: f.label });
-        f.stops.forEach((x, i) => g.appendChild(option(x.id, x.label, x.description, at.stop === x, i === 0)));
-        sel.appendChild(g);
-      }
-      if (rest.length) {
-        const g = h('optgroup', { label: families.length ? 'Other' : 'Models' });
-        for (const o of rest) g.appendChild(option(o.id, o.label, o.description, at.row === o, !families.length));
-        sel.appendChild(g);
-      }
-      sel.value = at.stop ? at.stop.id : at.row ? at.row.id : cur;
-    };
-    const back = () => draw();   // the menu says what the session is on, again
-    const setModel = async (model) => {
-      if (!model) return;
-      const to = locate(model);
-      if (model === cur || (to.stop && to.stop === at.stop)) { back(); return; }   // already on it (a version's other name is the same stop)
-      // MID-SESSION, THE NEW MODEL STARTS WITHOUT THIS CONVERSATION. It reads the
-      // whole context again before it answers — every message, file and tool
-      // result so far — and that costs time and tokens, and it may read some
-      // of it differently. So, once there is a conversation, it is asked
-      // first; a session with nothing said yet just switches. Colin:
-      // "instead of preventing this completely, add this as a warning popup
-      // when changing model, and allow a cancel or continue option."
-      const spoken = s.items.some((i) => i.kind === 'user');
-      const label = to.stop?.label || opts.find((o) => o.id === model)?.label || prettyModel(model);
-      if (spoken) {
-        const go = await confirmDialog({
-          title: 'Change the model mid-session?',
-          text: `${AGENT_NAME[s.provider] || 'The coder'} would continue as ${label}, but ${label} has not read this conversation. Before it answers it reads the whole context again — every message, file and tool result so far — which takes time and spends tokens, and it may read some of it differently. The history is kept either way.`,
-          ok: `Continue with ${label}`, cancel: 'Keep ' + (at.stop?.label || at.row?.label || prettyModel(cur)),
-        });
-        if (!go) { back(); return; }
-      }
-      const r = await cmd({ cmd: 'session.setModel', sid: s.sid, model });
-      if (!r.ok) { toast(r.error ? `Could not change the model — ${r.error}` : 'could not change the model'); back(); return; }
-      cur = model; draw();
-    };
-    sel.addEventListener('change', () => setModel(sel.value));
-    draw();
-    // the newest of each family first, and every model the tool offers a click away, each with its line; any other by name
-    const pick = glassSelect(sel, {
-      brief: families.length ? { more: MORE_MODELS, keep: (o) => o.dataset?.brief === '1' } : null,
-      other: { label: 'Another model…', placeholder: 'type a model name, then Return', pick: setModel },
+    const { wrap } = modelPicker(sel, {
+      provider: s.provider, options: modelOptions(s.provider), current: s.model, name: prettyModel,
+      choose: async (model, { label, keep }) => {
+        // MID-SESSION, THE NEW MODEL STARTS WITHOUT THIS CONVERSATION. It reads the
+        // whole context again before it answers — every message, file and tool
+        // result so far — and that costs time and tokens, and it may read some
+        // of it differently. So, once there is a conversation, it is asked
+        // first; a session with nothing said yet just switches. Colin:
+        // "instead of preventing this completely, add this as a warning popup
+        // when changing model, and allow a cancel or continue option."
+        const spoken = s.items.some((i) => i.kind === 'user');
+        if (spoken) {
+          const go = await confirmDialog({
+            title: 'Change the model mid-session?',
+            text: `${AGENT_NAME[s.provider] || 'The coder'} would continue as ${label}, but ${label} has not read this conversation. Before it answers it reads the whole context again — every message, file and tool result so far — which takes time and spends tokens, and it may read some of it differently. The history is kept either way.`,
+            ok: `Continue with ${label}`, cancel: 'Keep ' + keep,
+          });
+          if (!go) return false;   // the menu goes back to the one it is on
+        }
+        const r = await cmd({ cmd: 'session.setModel', sid: s.sid, model });
+        if (!r.ok) { toast(r.error ? `Could not change the model — ${r.error}` : 'could not change the model'); return false; }
+        return true;
+      },
     });
-    return h('span.cv-sel', icon('agent'), pick);
+    return h('span.cv-sel', icon('agent'), wrap);
   }
 
   // A QUESTION WITH TWO ANSWERS, in the pane's own glass: a scrim over the
