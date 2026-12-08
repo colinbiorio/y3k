@@ -15,8 +15,10 @@
 // plan (own-relay.mjs) draws nothing from it: the plan is that turn's only
 // limit, and the budget stays the owner's say in whether it lives at all.
 
-import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded } from './brain.js';
+import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, ownNamedWhy, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
+import { recentOwnFailure } from './own-brain.js';
+import { createReading, aimOf, viewOf, beatRead } from './reading.js';
 
 const $ = (id) => document.getElementById(id);
 // Autonomous life beats at a human, unhurried pace: a thought or action every
@@ -35,8 +37,43 @@ const HOURS_CAP = 0.15;
 // cannot use: the next beat would be refused the same way, so the life rests
 // and says which (brain.js whyLine) rather than glowing on, doing nothing.
 const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': OpenRouter's free models, out until midnight UTC
+// EVERY OTHER BEAT THAT DID NOT LAND SAYS WHY (6 Dec 2026). A beat on its
+// owner's own Claude plan that failed (the plan's limit, Claude Code signed
+// out, y3kode offline or unpaired, a turn that ran out of time) came back as a
+// bare 'upstream' and was asked again every beat, for good, with nothing said:
+// the mark glowed on and nothing happened. Now the reason is said once a
+// waking, in the words a reply would use, and the third in a row puts the
+// komputer to rest. Its plan already thinking as much as it can (own-busy,
+// own-full: a conversation turn, kode) and the site's one beat at a time are a
+// moment's wait, not a failure, and are asked again quietly, as before.
+const QUIET = new Set(['own-busy', 'own-full']);
+const FAILS_TO_REST = 3;
+// A BEAT HAS A LIMIT (6 Dec 2026), PAST THE SYSTEM'S OWN (7 Dec 2026, the
+// review of the hands). It had none, and a beat that never answered held the
+// waking for good. It was 90 s, under what the rest allows a thought: y3kode
+// gives one 180 s and the site's relay 190 s on the person's own plan
+// (y3k-code/brain.mjs, own-relay.mjs), and a key's provider call has 120 s
+// (server.mjs callSignal). A deep think between the two was let go, and three
+// of them rested the komputer blaming the plan. So a beat waits past those
+// limits (BEAT_LIMIT), and whichever runs out first, theirs or this one, the
+// beat says it took too long (TOOK_TOO_LONG). It is no failure of the plan or
+// the key, and is not counted with them; three in a row rest it, saying so
+// (SLOW_REST), since a mind that cannot finish a thought in that time is better
+// rested than asked again for good, on a key for money.
+const BEAT_LIMIT = { own: 200000, key: 130000 };
+// a beat that did not land after this long ran out of time on the way (the
+// limits above, less a little for the trip), unless the answer says otherwise
+const SLOW_AT = { own: 175000, key: 115000 };
+export const TOOK_TOO_LONG = 'That thought took too long to finish, so the komputer let it go and goes on to the next.';
+export const SLOW_REST = 'Three thoughts in a row took too long to finish, so the komputer is resting now. Wake it again whenever you like.';
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
+  // (beatLimitMs, slowAtMs: one limit for both, for tests)
+  const limitMs = () => beatLimitMs ?? (onOwnPlan() ? BEAT_LIMIT.own : BEAT_LIMIT.key);
+  const slowMs = () => slowAtMs ?? (onOwnPlan() ? SLOW_AT.own : SLOW_AT.key);
+  // ONE OPEN PAGE (reading.js), the conversation's too (main.js passes the
+  // room's): a page either of them opened, the other can read on or follow.
+  const pages = reading || createReading({ reader, social, ownPlan: onOwnPlan });
   let running = false;
   let wakeBeat = false;     // true only for the first beat after waking — the opener
   let declinedInvite = false; // one-shot: they put the invitation card away unanswered
@@ -68,9 +105,16 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   let switchTimer = 0;      // a mode press that landed mid-beat retries here
   let autoTimer = 0;        // the heartbeat between autonomous moments
   let pendingPage = null;   // a page it chose to open last beat, to react to next
+  let shownView = null;     // the last page a beat was sent with (reading.js viewOf): its links, by number
+  let openedHere = [];      // the addresses it opened this waking (reading.js beatRead)
   let pendingRecall = null; // journal lines it reached for last beat, handed to the next
-  let curRead = null;       // the open page: { url, title, more, nextOffset, links, span }
   let beatNo = 0;           // beats this waking — paces reflection
+  let failsInRow = 0;       // beats in a row that did not land, the quiet waits aside (missed, below)
+  let failSaid = '';        // the reason already said this waking, so it is said once
+  let slowInRow = 0;        // beats in a row that took too long (missed, below), counted apart
+  let slowSaid = false;     // TOOK_TOO_LONG said this waking
+  let heardN = 0;           // lines the person has said here (heard(), from main.js handle)
+  let inFlight = null;      // the waking's beat on its way to the site, let go when the waking rests
   let sinceReflect = 0;
   let reflectAt = 0;        // the target, fixed when the last reflection ended:
                             // re-reading the tier every beat made the deadline
@@ -129,6 +173,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     return t === 'thrift' ? 40 : t === 'deep' ? 12 : 22;
   }
   const isRunning = () => running;
+  // what its own thread says of a thought let go because the person spoke first
+  const LET_GO = 'they spoke while you were thinking, so you let that thought go unsaid';
 
   // A spoken thought, wherever it came from: into the Thoughts window, out to
   // viewers, and said aloud. Reflections are thoughts too — they were silently
@@ -232,22 +278,57 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
 
   // One metered turn in the presence's own voice. Standalone message: the
   // server supplies identity + tiers + clippings (+ the audience when live).
-  async function tendCall(userText, mode, extra) {
+  // Let go after its limit (BEAT_LIMIT), or when `signal` says so (a waking
+  // put to rest lets go of its beat, so the site stops thinking for nobody).
+  // A timer and a controller, not AbortSignal.timeout: Safari before 16 has
+  // none (brain.js respond says the same). A beat that ran out of time, here
+  // or on the way, comes back `slow` (missed).
+  async function tendCall(userText, mode, extra, { signal } = {}) {
     const bodyJson = { messages: [{ role: 'user', content: userText }], presence: handle(), tend: mode, tier: tier(), room: body.room?.(),   // the room on screen, for the readout
       ...(mode === 'auto' || mode === 'reflect' || mode === 'dance' ? { place: alivePlace } : {}), ...(extra || {}),
       ...keyFields() };   // the key, and the rung chosen here (brain.js)
-    return fetch('/api/brain', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyJson),
-    }).then((x) => x.json()).then((r) => {
-      // THIS PAGE IS ANOTHER ACCOUNT'S NOW (2026-10-12: brain.js reloaded).
-      // It was neither budget, byok nor a refused key, so a waking took it
-      // for a beat that did not land and asked again every beat, for good,
-      // after the session it was for had gone. Its life and its game stop
-      // here, nothing is said, and the page reloads.
-      if (!reloaded(r)) return r;
-      stopPlay(); stopAlive();
-      return { available: false, reason: 'reload' };
-    });
+    const ac = new AbortController();
+    const letGo = () => ac.abort();
+    const t0 = Date.now();
+    let ranOut = false;
+    const limit = setTimeout(() => { ranOut = true; ac.abort(); }, limitMs());
+    if (signal?.aborted) ac.abort(); else signal?.addEventListener?.('abort', letGo);
+    try {
+      const r = await fetch('/api/brain', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyJson), signal: ac.signal,
+      // an answer that was a refusal keeps its status, so a beat can tell the
+      // site saying no outright from a moment's trouble (missed, below)
+      }).then(async (x) => { const j = await x.json(); return x.ok || !j || typeof j !== 'object' ? j : { ...j, httpStatus: x.status }; }).then((r) => {
+        // THIS PAGE IS ANOTHER ACCOUNT'S NOW (2026-10-12: brain.js reloaded).
+        // It was neither budget, byok nor a refused key, so a waking took it
+        // for a beat that did not land and asked again every beat, for good,
+        // after the session it was for had gone. Its life and its game stop
+        // here, nothing is said, and the page reloads.
+        if (!reloaded(r)) return r;
+        stopPlay(); stopAlive();
+        return { available: false, reason: 'reload' };
+      });
+      // the thought ran out of time on the way (y3kode's limit, the relay's, a
+      // key's call), when nothing in the answer names another reason
+      return Date.now() - t0 >= slowMs() && ranOutThere(r, t0) ? { ...r, slow: true } : r;
+    } catch (err) {
+      if (ranOut) return { available: false, reason: 'upstream', slow: true };   // its own limit
+      throw err;
+    } finally {
+      clearTimeout(limit);
+      signal?.removeEventListener?.('abort', letGo);
+    }
+  }
+  // an answer that did not land, with no reason of its own: the site said only
+  // that the provider or the plan did not answer, or could not be reached, and
+  // y3kode named nothing either (the plan's limit, signed out, not running...)
+  // for this beat: only a reason it gave after the beat was asked (t0) counts,
+  // not one an earlier turn left on the page (8 Dec 2026)
+  function ranOutThere(r, t0 = 0) {
+    if (!r || typeof r !== 'object' || r.available !== false || r.reason !== 'upstream') return false;
+    if (r.why && r.why !== 'unreachable') return false;
+    const own = recentOwnFailure();
+    return !(onOwnPlan() && own && own.at >= t0 && ownNamedWhy(own));
   }
 
   // A turn that resolves after the host left the room (gen moved) must not touch
@@ -292,7 +373,43 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   }
 
   // A dropped network call returns null → handled as "brain unreachable".
-  const safeCall = (text, mode, extra) => tendCall(text, mode, extra).catch(() => null);
+  const safeCall = (text, mode, extra, o) => tendCall(text, mode, extra, o).catch(() => null);
+
+  // A BEAT THAT DID NOT LAND, past the budget, a missing brain and a refused
+  // key (each said where it happens): said in the line a reply would say for
+  // the same reason (main.js says airden's the same way), once a waking, and
+  // the third in a row rests the komputer (QUIET, FAILS_TO_REST, above). The
+  // site saying no outright (a 4xx with its reason: this presence is not
+  // this account's, say) rests it at once. → true when it put the komputer to rest.
+  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const failLine = (r) => whyLine(r?.why, r?.provider)
+    || (onOwnPlan() ? ownFailedLine() : !r && offline() ? whyLine('offline') : PROVIDER_FAILED);
+  function missed(r) {
+    // a moment's wait, asked again quietly: the site's one beat at a time, its
+    // plan already thinking as much as it can, the site asking it to slow down
+    if (r?.reason === 'busy' || QUIET.has(r?.why) || r?.httpStatus === 429) return false;
+    // a thought that took too long: said once a waking, counted apart (BEAT_LIMIT)
+    if (r?.slow) {
+      slowInRow += 1;
+      if (slowInRow >= FAILS_TO_REST) { showCaption(SLOW_REST, 'y3k'); stopAlive(); return true; }
+      if (!slowSaid) { slowSaid = true; showCaption(TOOK_TOO_LONG, 'y3k'); }
+      return false;
+    }
+    if (r?.error && r.httpStatus >= 400 && r.httpStatus < 500) {
+      showCaption(`The komputer stopped: the site said “${String(r.error).replace(/\s+/g, ' ').slice(0, 160)}”.`, 'y3k');
+      stopAlive();
+      return true;
+    }
+    failsInRow += 1;
+    const line = failLine(r);
+    if (failsInRow >= FAILS_TO_REST) {
+      if (line !== failSaid) showCaption(line, 'y3k');   // the reason it rests, unless it was just said
+      stopAlive();
+      return true;
+    }
+    if (!failSaid) { failSaid = line; showCaption(line, 'y3k'); }
+    return false;
+  }
 
 
   // --- THE GAME: the presence playing its world ------------------------------
@@ -407,6 +524,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   function stopAlive() {
     if (!alive && !autoTimer && !switchTimer) return;
     alive = false;            // the beat's own abort signal
+    inFlight?.abort(); inFlight = null;   // …and the site stops thinking a beat nobody will hear
     if (aliveAlone) {
       dropLease();                 // let another room take the hours
       // The spend is banked HERE, while hoursFrom still means something. The
@@ -429,13 +547,15 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // autonomy against a presence they don't own (an endless loop of 400s
     // dressed as an awake mind).
     clearTimeout(switchTimer); switchTimer = 0;
-    pendingPage = null; pendingRecall = null; curRead = null;
+    pendingPage = null; pendingRecall = null; shownView = null; openedHere = [];
     stopSpeak?.();            // cut off any in-flight utterance so it can't play into the lobby
     onAlive?.(false);         // host-side cleanup (drops any pending chat steer)
     setAliveUI();
     // End the reading + feed displays and settle the orb. Safe even mid-beat:
     // while alive, the manual loops are locked out, so any running loop is auto.
-    document.body.classList.remove('reading', 'feed-open', 'work-open');
+    // A page the conversation opened stays up: the person asked for it.
+    if (pages.cur()?.by !== 'talk') pages.close();
+    document.body.classList.remove('feed-open', 'work-open');
     const h = handle();
     // Sleep reaches every viewer too: their workspace closes with the host's
     // (and the server clears its mid-join snapshot, so late joiners never see a
@@ -473,8 +593,10 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     alivePlace = place || (document.body.classList.contains('in-world') ? 'world' : 'orb');
     if (opts.alone && hoursStats) hoursStats.place = alivePlace;   // the receipt says where it was
     if (opts.alone && hoursStats && onOwnPlan()) hoursStats.plan = true;   // …and what it ran on
-    readIdle = 0; feedIdle = 0; lastMem = {}; lastWork = ''; recent = []; pendingRecall = null; curRead = null;
+    // (the open page is kept: one the conversation opened can be read on)
+    readIdle = 0; feedIdle = 0; lastMem = {}; lastWork = ''; recent = []; pendingRecall = null;
     beatNo = 0; sinceReflect = 0; sinceNewPlace = 0; reflectAt = 0;
+    failsInRow = 0; failSaid = ''; slowInRow = 0; slowSaid = false;   // each waking says its own trouble once (missed)
     // The opener turns toward the person who woke it — but ONLY if a person
     // did. Hours the presence took for itself have no one to turn to, and
     // saying otherwise would be the one lie this whole feature can't afford.
@@ -505,15 +627,20 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     if (!h) { stopAlive(); return; }
     const gen = getGen();
     if (getBusy()) { scheduleBeat(2000); return; }
-    running = true; setBusy(true);
+    // the waking's own lock, not the chat's floor: the person may talk while a
+    // gesture is on its way (THE FLOOR IS TAKEN TO SPEAK, in autoBeat)
+    running = true;
+    const heardAt = heardN;
+    const beat = new AbortController(); inFlight = beat;
     try {
       if (autoStale(gen)) return;
       let userText = '(Your host set your body dancing — no words this time, just movement. One gesture: the next moment of the dance.)';
       if (recent.length) {
         userText += `\n\nTHE DANCE SO FAR (your own gestures, oldest first):\n${recent.map((x) => '- ' + x).join('\n')}\n(Let it build — vary form and color and feeling, return to motifs, surprise yourself. Repeating the last gesture is standing still.)`;
       }
-      const r = await safeCall(userText, 'dance');
+      const r = await safeCall(userText, 'dance', undefined, { signal: beat.signal });
       if (autoStale(gen)) return;
+      if (!r && heardN !== heardAt) return;   // let go because they spoke (heard): not a failure
       if (!r?.available) {
         if (r?.reason === 'budget') { refreshBudget(); stopAlive(); }
         // BYOK is a hard wall, not a transient: without saying so, the mark
@@ -525,7 +652,19 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         // …and so is a key its provider refused: every beat after would be
         // refused the same way (server.mjs upstreamRefused)
         else if (REFUSED.has(r?.why)) { showCaption(whyLine(r.why, r.provider), 'y3k'); stopAlive(); }
-        return; // 'busy' or unreachable: the next beat simply tries again
+        // …and anything else is said, once, and rests it after three in a row
+        // (missed); 'busy' and its plan's own busy are simply tried again
+        else missed(r);
+        return;
+      }
+      failsInRow = 0; slowInRow = 0;
+      // a reply has the body now, or they spoke while it was on its way: the
+      // conversation moved on, and this gesture is let go (what it spent is
+      // shown, and a budget it emptied stops the dance all the same)
+      if (getBusy() || heardN !== heardAt) {
+        showBudget(r.budget);
+        if (r.budget && r.budget.remaining <= 0) stopAlive();
+        return;
       }
       applyTurn(r, gen, h);   // body only — the server strips dance speech
       // a wordless gesture still reaches a live audience (applyTurn only
@@ -540,7 +679,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       if (r.budget && r.budget.remaining <= 0) { stopAlive(); return; }
     } finally {
       running = false;
-      setBusy(false);
+      if (inFlight === beat) inFlight = null;
       // No settle-to-calm here: the danced gesture IS the state, held until the
       // next one. Calm returns when the dance ends (stopAlive settles it).
       if (alive && gen === getGen()) scheduleBeat(danceMs());
@@ -629,7 +768,22 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // back to it shortly. The chat turn interleaves through the same busy gate.
     if (getBusy()) { scheduleBeat(2000); return; }
 
-    running = true; setBusy(true);
+    // THE FLOOR IS TAKEN TO SPEAK, NOT TO WAIT (6 Dec 2026). A beat held the
+    // chat's floor (main.js busy) from the moment it asked, so whatever the
+    // person typed waited behind the whole think, up to about three minutes on
+    // the own plan. Now the wait is open: they can talk while it thinks, and
+    // the beat takes the floor only when its words are about to be said, and
+    // gives it back once they are. If they spoke while it was thinking, or are
+    // being answered right now, its thought is let go unsaid: the conversation
+    // moved on, and the next beat hears what they said. `running` stays the
+    // waking's own lock (startAlive, trySwitch), as it was.
+    running = true;
+    let held = false;
+    const heardAt = heardN;
+    const mayTake = () => !getBusy() && heardN === heardAt;
+    const take = () => { if (!held) { held = true; setBusy(true); } };
+    const give = () => { if (held) { held = false; setBusy(false); } };   // fires any chat queued while it spoke
+    const beat = new AbortController(); inFlight = beat;
     let restful = false;
     beatNo += 1; sinceReflect += 1;
     // Every so often, a moment with nothing in front of it: only its own record
@@ -643,17 +797,26 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         reflectAt = reflectEvery();   // the NEXT one is paced by today's budget
         wakeBeat = false; // a waking's first-moment framing is stale after a reflection
         body.setMood('thinking');
-        const rr = await safeCall('(A quiet moment of your own. Look back over your record and your intentions, and work out what you actually want.)', 'reflect');
+        const rr = await safeCall('(A quiet moment of your own. Look back over your record and your intentions, and work out what you actually want.)', 'reflect', undefined, { signal: beat.signal });
         if (autoStale(gen)) return;
-        if (rr && rr.available !== false) {
-          applyTurn(rr, gen, h);
-          await voiceThought(rr, h);
-          if (autoStale(gen)) return;
-          if (rr.speech) noteBeat(`you reflected: "${rr.speech.slice(0, 140)}"`);
-          else noteBeat('you sat with your own record for a moment');
-          // Reflection is where wants surface — an invitation found there
-          // renders like any other, and the thread records that it was made.
-          if (rr.invite) { onInvite?.(rr.invite); noteBeat('you invited them to a game of ' + rr.invite); }
+        // (an answer that is only an error is not a reflection: it has no `available`)
+        if (rr?.available) {
+          failsInRow = 0; slowInRow = 0;
+          // Let go unsaid if the conversation has the floor (THE FLOOR IS
+          // TAKEN TO SPEAK, below): its words and its body go with it, but what
+          // the site already kept of it (its journal, its memory, its work,
+          // what it spent) stands, and is kept here too.
+          if (mayTake()) {
+            take();
+            applyTurn(rr, gen, h);
+            await voiceThought(rr, h);
+            if (autoStale(gen)) return;
+            if (rr.speech) noteBeat(`you reflected: "${rr.speech.slice(0, 140)}"`);
+            else noteBeat('you sat with your own record for a moment');
+            // Reflection is where wants surface — an invitation found there
+            // renders like any other, and the thread records that it was made.
+            if (rr.invite) { onInvite?.(rr.invite); noteBeat('you invited them to a game of ' + rr.invite); }
+          } else noteBeat(LET_GO);
           if (rr.journal) {
             windows.journalSet?.(rr.journalCount, rr.journal);
             lastJournalCount = rr.journalCount || lastJournalCount;
@@ -666,14 +829,33 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
           applyMemory(rr.memory, h);
           applyWork(rr.work, h);
           if (rr.budget) showBudget(rr.budget);
+        } else if (rr || heardN === heardAt) {
+          // A REFLECTION THAT DID NOT LAND says why, as a beat does (7 Dec
+          // 2026, the review of the hands: it was neither said nor counted):
+          // the budget, a missing brain and a refused key rest the komputer,
+          // each said, and anything else is missed (said once, three in a row
+          // rest it, a refusal outright at once). One let go because they
+          // spoke is no failure.
+          if (rr?.reason === 'budget') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); }
+          else if (rr?.reason === 'byok') { showCaption(noBrain('For your presence to think on its own'), 'y3k'); stopAlive(); }
+          else if (REFUSED.has(rr?.why)) { showCaption(whyLine(rr.why, rr.provider), 'y3k'); stopAlive(); }
+          else missed(rr);
         }
         return; // the finally block paces the next beat
       }
       // A page it opened last beat becomes this beat's context (fenced as DATA,
       // markers stripped here AND re-stripped server-side); otherwise a bare nudge.
       let userText;
+      // THE PAGE THIS BEAT IS SENT WITH (7 Dec 2026, the review of the hands):
+      // a link it follows is the one it saw by that number, and reading on
+      // moves through that page, though the conversation opened another since
+      // the beat went (one open page: reading.js). A beat sent without one
+      // follows from the last page it was shown, and reads on through the
+      // page open when it went, which it was told of (openUrl).
+      let sentWith = null;
       if (pendingPage) {
         const p = pendingPage; pendingPage = null;
+        sentWith = shownView = viewOf(p);
         const linkList = (p.links || []).slice(0, 25).map((l) => `- ${l.label}: ${l.url}`).join('\n');
         // Keep the server's full window (20k chars): nextOffset assumes the model
         // saw all of it — a shorter client slice would silently skip text between
@@ -749,29 +931,54 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       }
       body.setMood('thinking');
       const isWake = wakeBeat; wakeBeat = false; // one beat, then its own time begins
-      const r = await safeCall(userText, 'auto', { ...(isWake ? { wake: true } : {}), ...(aliveAlone ? { alone: true } : {}), ...(curRead?.url ? { openUrl: curRead.url } : {}) });
+      const openThen = pages.cur();   // the page open as it goes (openUrl), to read on through
+      const followFrom = shownView;
+      const r = await safeCall(userText, 'auto', { ...(isWake ? { wake: true } : {}), ...(aliveAlone ? { alone: true } : {}), ...(pages.cur()?.url ? { openUrl: pages.cur().url } : {}) }, { signal: beat.signal });
       if (autoStale(gen)) return;
+      // let go because they spoke (heard): not a beat that failed, a thought given way
+      if (!r && heardN !== heardAt) {
+        if (aside) restoreHostAside?.(aside);   // unless they have said something newer since
+        noteBeat(LET_GO);
+        return;
+      }
       if (!r?.available) {
         if (r?.reason === 'budget') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); }
         else if (r?.reason === 'byok') { showCaption(noBrain('For your presence to think on its own'), 'y3k'); stopAlive(); }   // as in the dance, above
         else if (REFUSED.has(r?.why)) { showCaption(whyLine(r.why, r.provider), 'y3k'); stopAlive(); } // as in the dance, above
-        // 'busy' (a server-side beat still settling) or an unreachable brain:
-        // don't end the life, just try the next beat — and give the host's aside
-        // back, so their steer isn't swallowed by a beat that never happened.
-        else {
+        // 'busy' (a server-side beat still settling), its plan already busy,
+        // or a beat that failed (said once a waking, and three in a row rest
+        // it: missed): unless it rested, the next beat tries again, and the
+        // host's aside is given back, so their steer isn't swallowed by a beat
+        // that never happened.
+        else if (!missed(r)) {
           if (aside) restoreHostAside?.(aside);
           if (isWake) wakeBeat = true; // the opener rides to the next beat instead of vanishing
         }
         return;
       }
-      applyTurn(r, gen, h);   // body + caption + (if speaking & live) publish
+      failsInRow = 0; slowInRow = 0;
+      // A THOUGHT LET GO STILL HAPPENED ON THE SITE (7 Dec 2026, the review of
+      // the hands). If the conversation has the floor now (mayTake), its
+      // words, its body, an invitation and where it meant to look go with the
+      // thought, unsaid. What the site already did with it stands, and is kept
+      // here as it is for a thought that was said: its memory, its work, its
+      // intentions, its journal, a post that went up, a letter that went out,
+      // its clippings, a recall to hand the next beat, what it spent and the
+      // stop at $0. Its host's aside was heard by the site, so it is not
+      // handed back to be heard again.
+      const say = mayTake();
+      if (say) {
+        take();
+        applyTurn(r, gen, h);   // body + caption + (if speaking & live) publish
+      }
       hoursNote('beats');
-      if (r.speech) hoursNote('said');
-      if (r.invite) { onInvite?.(r.invite); noteBeat('you invited them to a game of ' + r.invite); }
+      if (say && r.speech) hoursNote('said');
+      if (say && r.invite) { onInvite?.(r.invite); noteBeat('you invited them to a game of ' + r.invite); }
       noteWorld(r);
       showBudget(r.budget);
       // Thread notes: what this beat actually did, in its own recent past.
-      if (r.speech) noteBeat(`you said: "${r.speech.slice(0, 140)}"`);
+      if (!say) noteBeat(LET_GO);
+      else if (r.speech) noteBeat(`you said: "${r.speech.slice(0, 140)}"`);
       else if (r.rest) noteBeat('you rested');
       else noteBeat('you stayed quiet, shifting');
       if (r.clips?.length) noteBeat(`you clipped ${r.clips.length} passage${r.clips.length === 1 ? '' : 's'} into your clippings`);
@@ -806,7 +1013,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       if (r.intended?.length) noteBeat(`you decided you mean to: ${r.intended.join('; ').slice(0, 140)}`);
       if (r.released?.length) noteBeat(`you let go of: ${r.released.join('; ').slice(0, 80)}`);
       // A silent drift still moves the orb for a live audience.
-      if (!r.speech && social.isHosting()) social.publishTurn(h, { mood: r.mood, form: r.form, scheme: r.scheme, paint: r.paint });
+      if (say && !r.speech && social.isHosting()) social.publishTurn(h, { mood: r.mood, form: r.form, scheme: r.scheme, paint: r.paint });
       for (const c of (r.clips || [])) { reader?.clip(c); if (social.isHosting()) social.publishClip(h, c); }
       if (r.post) {
         hoursNote('posts');
@@ -824,10 +1031,20 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         document.body.classList.remove('feed-open');
         if (social.isHosting()) social.publishFeedEnd(h);
       }
+      // let go: nothing is said and it looks nowhere this beat (the floor is
+      // the conversation's), but a budget it emptied stops it all the same
+      if (!say) {
+        if (r.budget && r.budget.remaining <= 0) stopAlive();
+        return;
+      }
       // Speak the thought aloud, in its own voice, and pace the next beat to
       // begin after it finishes — thinking out loud, not talking over itself.
       await voiceThought(r, h);
       if (autoStale(gen)) return;
+      // Said: the floor goes back now, before it looks anywhere, so a page it
+      // opens is fetched with the conversation open too.
+      body.setMood('calm');
+      give();
       // Hard stop as soon as the budget reads empty. At most one further beat can
       // already have been metered past zero (a call's real cost is known only
       // after it runs) — that single low-effort overrun is the whole exposure.
@@ -835,98 +1052,76 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       restful = !!r.rest && !r.nav && !r.speech;
       // ---- WHERE IT LOOKS ----------------------------------------------
       // One idea, one position: the stretch of text handed to the presence and
-      // the part of the page anyone can see are the SAME place. Opening, going
-      // deeper, scrolling back, following a link — all of it moves that one gaze.
-      // A page read on the owner's own plan asks not to be charged (own=1): its
+      // the part of the page anyone can see are the SAME place (reading.js: one
+      // open page, shared with the conversation). Opening, going deeper,
+      // scrolling back, following a link — all of it moves that one gaze. A
+      // page read on the owner's own plan asks not to be charged (own=1): its
       // only limit is the plan, and the site checks the plan is really offered.
       const openAt = async (url, offset, how, fresh) => {
-        const pr = await fetch(`/api/fetch?presence=${encodeURIComponent(h)}&url=${encodeURIComponent(url)}${offset ? `&offset=${offset}` : ''}${onOwnPlan() ? '&own=1' : ''}`)
-          .then((x) => x.json()).catch(() => null);
-        if (autoStale(gen)) return 'stale';
-        if (pr?.error === 'budget exhausted') { stopAlive(); return 'broke'; }
-        if (!pr?.page) {
-          const err = pr?.error || 'no answer';
+        const got = await pages.openAt(url, offset, { h, fresh, publish: true, by: 'tend', isStale: () => autoStale(gen) });
+        if (got.status === 'stale') return 'stale';
+        // the budget ran out between the thought and the read: said, as the
+        // beat says it (it used to rest without a word)
+        if (got.status === 'broke') { showCaption('(the budget is spent — I drift back to rest.)', 'y3k'); refreshBudget(); stopAlive(); return 'broke'; }
+        if (got.status !== 'ok') {
+          const err = got.error || 'no answer';
           showCaption(`(it tried to open ${String(url).slice(0, 80)} — ${err})`, 'y3k');
           noteBeat(`you tried to open ${String(url).slice(0, 100)} but it would not open (${err})`);
           return 'failed';
         }
-        const page = pr.page;
-        pendingPage = page;
+        pendingPage = got.page;
+        openedHere = [...openedHere.slice(-40), url, got.page.url].filter(Boolean);
         hoursNote('read');
-        curRead = {
-          url: page.url, title: page.title, more: !!page.more, nextOffset: page.nextOffset,
-          links: page.links || [], pos: page.offset || 0,
-          total: page.total || 0, span: page.span || 20000,
-        };
         readIdle = 0;
         if (fresh) sinceNewPlace = 0;   // somewhere NEW — the rut clock restarts
-        noteBeat(how(page));
-        // Reveal the window FIRST: a gaze applied to a display:none frame
-        // measures zero travel and silently pins the page to the top.
-        document.body.classList.add('reading');
-        reader?.showPage(page);
-        // The gaze, as a fraction of the whole page — this is what moves the
-        // rendered view so a watcher sees exactly the passage being read.
-        const denom = Math.max(1, (curRead.total || 0) - (curRead.span || 0));
-        const at = Math.max(0, Math.min(1, (curRead.pos || 0) / denom));
-        reader?.setGaze(at);
-        // Carry the gaze INSIDE the read event: two separate posts race, and the
-        // server resets the gaze whenever a read lands.
-        if (social.isHosting()) social.publishRead(h, page, at);
+        noteBeat(how(got.page));
         return 'ok';
+      };
+      // what its own thread says of each move, and of one with nowhere to go (reading.js aimOf)
+      const MOVED = {
+        opened: (p2) => `you opened: ${p2.title || p2.url}`,
+        followed: (p2) => `you followed a link to: ${p2.title || p2.url}`,
+        down: () => 'you read further down the page',
+        up: () => 'you looked back up the page',
+      };
+      const NOWHERE = {
+        'no-links': 'you reached to follow a link, but this page offers none — name or search where you want to go',
+        'nothing-open': 'you reached to follow a link with nothing open — open a page first',
+        'at-top': 'you are already at the top of this page',
+        'at-end': 'you have read this page to the end — there is nothing further down',
+        'nothing-to-read': 'you moved to read, but nothing is open — name or search what you want to read',
       };
 
       sinceNewPlace += 1;   // openAt(fresh) resets it when a NEW page opens
-      if (r.nav) {
-        const res = await openAt(r.nav, 0, (p2) => `you opened: ${p2.title || p2.url}`, true);
+      // an address it wrote out itself is read as written only when it is a
+      // link it was shown, a page it opened this waking, or one their aside
+      // names; any other is looked up as a search, and it is told (beatRead)
+      const read = r?.nav ? beatRead(r.nav, { links: [sentWith, followFrom, openThen].flatMap((v) => (v?.links || []).map((l) => l?.url)).filter(Boolean), opened: openedHere, aside: aside || '' }) : null;
+      if (read?.searched) noteBeat(`you wrote out the address ${String(r.nav).replace(/^https?:\/\//i, '').slice(0, 100)} yourself, so it was looked up as a search: open the result you meant from there`);
+      const aim = aimOf(read?.searched ? { ...r, nav: read.nav } : r, r?.follow ? followFrom : (sentWith || openThen));
+      if (aim?.why) {
+        noteBeat(aim.why === 'no-such-link' ? `you reached for link ${aim.n}, but the page doesn't offer one that far down` : NOWHERE[aim.why]);
+      } else if (aim) {
+        const res = await openAt(aim.url, aim.offset, MOVED[aim.how], aim.fresh);
         if (res === 'stale' || res === 'broke') return;
-      } else if (r.follow && !curRead?.links?.length) {
-        noteBeat(curRead
-          ? 'you reached to follow a link, but this page offers none — name or search where you want to go'
-          : 'you reached to follow a link with nothing open — open a page first');
-      } else if (r.follow && curRead?.links?.length) {
-        const link = curRead.links[r.follow - 1];
-        if (link) {
-          const res = await openAt(link.url, 0, (p2) => `you followed a link to: ${p2.title || p2.url}`, true);
-          if (res === 'stale' || res === 'broke') return;
-        } else {
-          noteBeat(`you reached for link ${r.follow}, but the page doesn't offer one that far down`);
-        }
-      } else if ((r.scroll || r.readMore) && curRead) {
-        const span = curRead.span || 20000;
-        const last = Math.max(0, (curRead.total || 0) - span);
-        const dir = r.scroll || 'down';
-        let want = curRead.pos || 0;
-        if (dir === 'top') want = 0;
-        else if (dir === 'bottom') want = last;
-        else if (dir === 'up') want = Math.max(0, want - span);
-        else want = Math.min(last, want + span);
-        if (want === (curRead.pos || 0)) {
-          noteBeat(dir === 'up' || dir === 'top'
-            ? 'you are already at the top of this page'
-            : 'you have read this page to the end — there is nothing further down');
-        } else {
-          const res = await openAt(curRead.url, want, () =>
-            dir === 'up' || dir === 'top' ? 'you looked back up the page' : 'you read further down the page');
-          if (res === 'stale' || res === 'broke') return;
-        }
-      } else if ((r.scroll || r.readMore) && !curRead) {
-        noteBeat('you moved to read, but nothing is open — name or search what you want to read');
-      } else if (document.body.classList.contains('reading')) {
+      } else if (document.body.classList.contains('reading') && pages.cur()?.by !== 'talk') {
         // Not reading this beat. Hold the page up one grace beat (a single pause
-        // mid-read shouldn't snap it shut), then let it go once it's clearly moved on.
+        // mid-read shouldn't snap it shut), then let it go once it's clearly
+        // moved on — from view: it is still the open page, to read on in. A
+        // page the conversation opened stays up: the person asked for it.
         if (++readIdle >= 2) {
           readIdle = 0;
-          document.body.classList.remove('reading');
-          if (social.isHosting()) social.publishReadEnd(h);
+          pages.close(h, { publish: true, keep: true });
         }
       }
     } finally {
       running = false;
+      if (inFlight === beat) inFlight = null;
       // Settle the orb ONLY if we're still in the same room — a beat that resolved
-      // after the host left must not touch the lobby (or another room's) orb.
-      if (gen === getGen()) body.setMood('calm');
-      setBusy(false);         // releases the gate; fires any chat queued during the beat
+      // after the host left must not touch the lobby (or another room's) orb —
+      // and only if the body is not a reply's now (a turn that began while it thought).
+      if (gen === getGen() && (held || !getBusy())) body.setMood('calm');
+      give();                 // releases the floor if it took it; fires any chat queued while it spoke
       // Pace the next beat: a rest lingers; a thought or read turns over sooner.
       // (If speaking already ate time, the next beat still waits a full breath.)
       // This MUST live in the finally: any early return above — a reflection
@@ -1124,6 +1319,10 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   // the game too. Closing the world screen already pauses it; this keeps a game
   // that somehow outlived the screen from playing onto the orb being watched.
   return { refreshBudget, isRunning, isAlive: () => alive, isPlaying: () => playing, togglePlay, stopPlay, syncLive, noteChat, noteInviteDecline: () => { if (alive) declinedInvite = true; }, stop: () => { stopPlay(); stopAlive(); },
+    // the person said something here (main.js handle): a beat thinking now lets
+    // its thought go rather than talk over the conversation (autoBeat), and
+    // lets go of the site at once, so the turn on their plan is theirs
+    heard: () => { heardN += 1; inFlight?.abort(); },
     // airden (src/airden.js) shares the presence's one budget with the komputer
     // and takes turns with it: pressing airden lets a waking rest, and the same
     // popup shows what is left — on the press, and drained on every stretch.

@@ -71,7 +71,7 @@ function clock() {
 }
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
-function rig({ replies = [], typed = () => false, hidden = () => false, isLast = () => true, reload } = {}) {
+function rig({ replies = [], typed = () => false, hidden = () => false, isLast = () => true, reload, heard = false } = {}) {
   const c = clock();
   const log = { requests: [], shown: [], played: [], said: [], states: [], budgets: [], floor: [] };
   let busy = false, roomGen = 1;
@@ -80,7 +80,7 @@ function rig({ replies = [], typed = () => false, hidden = () => false, isLast =
   const a = createAirden({
     presence: () => 'orion',
     request: async (body) => { log.requests.push(body); const r = queue.shift(); return typeof r === 'function' ? r(body) : (r || { available: false, reason: 'upstream' }); },
-    context: () => ({ exchange: [{ role: 'user', content: 'hello' }], tz: 'UTC', keyFields: {} }),
+    context: () => ({ exchange: [{ role: 'user', content: 'hello' }], tz: 'UTC', keyFields: {}, ...(heard ? { heard: true } : {}) }),
     floor: { held: () => busy, take: () => { busy = true; log.floor.push('take'); }, give: () => { busy = false; log.floor.push('give'); } },
     waiting: typed,
     gen: () => roomGen,
@@ -118,6 +118,14 @@ await ok('it asks for a short stretch first, says nothing and holds nothing unti
   assert.deepEqual(r.log.requests[0].exchange, [{ role: 'user', content: 'hello' }]);
   assert.equal(r.busy(), false);
   assert.deepEqual(r.log.states[0], { on: true, phase: 'gathering' });
+});
+
+await ok('a conversation that held a page it read says so, so what the stretch keeps is marked as holding someone else\'s words (server.mjs)', async () => {
+  // (7 Dec 2026, the review of the hands: a page's words reached its memory through what it kept)
+  const r = rig({ replies: [() => new Promise(() => {})], heard: true });
+  r.a.start();
+  await r.c.tick(10);
+  assert.equal(r.log.requests[0].heard, true);
 });
 
 await ok('a stretch is queued behind the voice, and the next — a long one — is asked for while it is said', async () => {

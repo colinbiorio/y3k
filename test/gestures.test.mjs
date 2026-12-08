@@ -531,7 +531,11 @@ ok('showing a window undoes the closing of it', () => {
   // every later memory set the body class and raised a window that was still
   // display:none, and so appeared to do nothing at all.
   assert.ok(/\.mind-win\.shut \{ display: none !important; \}/.test(css), 'the class this guards is gone');
-  assert.ok(/const unshut = \(el\) => el\.classList\.remove\('shut', 'min'\);/.test(w), 'nothing undoes a close');
+  // CHANGED 6 Dec 2026: unshut moved to the top of windows.js and is exported,
+  // because the reading window (reader.js, reading.js) and every mind window
+  // whose gate opens are shown with it too; a minimized window now comes back
+  // at its height rather than as a bare title bar. test/reading.test.mjs runs it.
+  assert.ok(/export function unshut\(el\) \{\n  if \(!el\) return;\n  el\.classList\.remove\('shut'\);/.test(w), 'nothing undoes a close');
   assert.ok(/if \(el\) \{ unshut\(el\); raise\(el\); \}/.test(w), 'showing a memory does not reopen a closed window');
   // ...and closing still closes: the X is not being quietly disarmed.
   assert.ok(/el\.classList\.add\('shut'\)/.test(w), 'the X no longer closes anything');

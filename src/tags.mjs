@@ -1201,6 +1201,53 @@ export function parseInvite(s) {
   const kind = m[1].trim().replace(/\s+/g, ' ').toLowerCase();
   return Object.hasOwn(INVITES, kind) ? INVITES[kind] : null;
 }
+// <<open: https://www.instagram.com>> — a site opened in its person's own
+// browser, where they are signed in (6 Dec 2026: Colin asked Orion to "open up
+// my instagram and tiktok", and the reading window, which reads through the
+// site with nobody's sign-in, could only show their login pages). Up to three
+// in a reply. Only http(s), never a sign-in written into the address, at most
+// 2048 characters; a bare domain is taken as https. → [href, ...], the
+// addresses as a browser would write them, none twice (empty when none).
+// Never the person's own computer or the network it sits on (a name with no
+// dot, .local and the other home-network names, a private, loopback or 0.x
+// address, any IPv6 literal): a page could ask for the door of something
+// running there, y3kode's own among them. The address is read after the
+// browser's own parsing, so 2130706433 is 127.0.0.1. A name may end in a dot
+// (example.com.), and a browser takes localhost. for localhost, so the dots at
+// the end go before anything is checked, and from the address it opens. No
+// part of a name is empty: https://... (the hint's own placeholder) is no
+// address. A name that only resolves near (a DNS record pointing home)
+// cannot be seen in the words: that is what the tap after a page is for
+// (main.js handle).
+const OPEN_MAX = 3;
+const NEARBY = /^(localhost|.+\.(localhost|local|internal|lan|home|localdomain|home\.arpa|intranet|corp)|0\.\d+\.\d+\.\d+|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)$/i;
+const NAME_PART = /^[a-z0-9_-]+$/i;
+export function openableUrl(raw) {
+  let t = String(raw ?? '').trim();
+  if (!/^https?:\/\//i.test(t)) {
+    if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return null;
+    t = 'https://' + t;
+  }
+  let u;
+  try { u = new URL(t); } catch { return null; }
+  if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
+  if (u.hostname.startsWith('[')) return null;
+  const host = u.hostname.replace(/\.+$/, '');
+  const parts = host.split('.');
+  if (parts.length < 2 || !parts.every((x) => NAME_PART.test(x)) || NEARBY.test(host)) return null;
+  if (host !== u.hostname) u.hostname = host;
+  return u.href.length <= 2048 ? u.href : null;
+}
+export function parseOpen(s) {
+  const out = [];
+  const re = /<<\s*open\s*:\s*(?!\s)([^<>\s]{1,2100})\s*>>/gi;
+  let m;
+  while ((m = re.exec(s || '')) !== null && out.length < OPEN_MAX) {
+    const href = openableUrl(m[1]);
+    if (href && !out.includes(href)) out.push(href);
+  }
+  return out;
+}
 
 // --- The world: leading a society, leaving a mark ------------------------------
 // <<go: north / the water / 700, 2960 / stay>> sets the society's course;
@@ -1523,6 +1570,29 @@ export function parseFollow(s) {
   const n = Number(m[1]);
   return n >= 1 && n <= 30 ? n : null;
 }
+// A SEARCH'S TERMS (8 Dec 2026, the review of the hands): without a "!bang"
+// word or a leading backslash, which DuckDuckGo answers by sending the words on
+// to another site (fetchproxy.mjs offSearch; server.mjs ddgFor; reading.js searchFor).
+export const searchTerms = (q) => String(q ?? '').split(/\s+/).filter((w) => w && !w.startsWith('!')).join(' ').replace(/^\\+\s*/, '').trim();
+// WHERE A REPLY REACHES (6 Dec 2026): a page to read (a URL, a bare domain, or
+// a page it names), words to search, a numbered link to follow, a move along
+// the page that is open. Read the same way out of a streamed reply
+// (makeLeadStreamParser end) as out of a whole one (server.mjs replyFrom);
+// only what it used is there. The conversation reads now too, not only the
+// komputer: before this the stream dropped every one of them.
+export function readsIn(s) {
+  const out = {};
+  const nav = parseReadNav(s);
+  if (nav && nav.toLowerCase() !== 'more') out.nav = nav;
+  if (parseReadMore(s)) out.readMore = true;
+  const search = parseSearch(s);
+  if (search) out.search = search;
+  const follow = parseFollow(s);
+  if (follow) out.follow = follow;
+  const scroll = parseScroll(s);
+  if (scroll) out.scroll = scroll;
+  return out;
+}
 
 export function parsePost(s) {
   const m = closable(s || '').match(/<<\s*post\s*:\s*([\s\S]*?)>>/i);
@@ -1721,7 +1791,8 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         if (tail) onText(tail);
       }
 
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post) };
+      // …and where it reached (readsIn): the server decides whether this turn may go there
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post) };
     },
   };
 }

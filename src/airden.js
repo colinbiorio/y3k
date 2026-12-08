@@ -88,7 +88,7 @@ export function readingVoice({ onChunk, onStart, onEnd, timer = TIMER } = {}) {
 export function createAirden({
   presence,          // () => the handle of your own presence when you are home with it, else null
   request,           // (body) => Promise<json> — POST /api/speak
-  context = () => ({}), // () => ({ exchange, tz, keyFields })
+  context = () => ({}), // () => ({ exchange, heard, tz, keyFields }); heard: the conversation's window holds a page it read
   floor,             // { held, take, give } — the room's one floor (main.js busy)
   waiting = () => false, // () => true when something typed is waiting for an answer
   gen = () => 0,     // () => roomGen: a room change ends it
@@ -195,7 +195,9 @@ export function createAirden({
     inflight = true;
     Promise.resolve()
       .then(() => request({ presence: h, size: short ? 'short' : 'long', said: saidTail.slice(-1500),
-        exchange: ctx.exchange || [], tz: ctx.tz || null, ...(ctx.keyFields || {}) }))
+        exchange: ctx.exchange || [], tz: ctx.tz || null,
+        // the conversation it is handed held a page brought back (server.mjs markOthersWords)
+        ...(ctx.heard ? { heard: true } : {}), ...(ctx.keyFields || {}) }))
       .then((r) => arrived(r, e), () => arrived({ available: false, reason: 'network' }, e))
       .finally(() => { inflight = false; if (on) pump(); });
   }

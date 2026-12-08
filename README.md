@@ -263,7 +263,36 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-06** (latest) — **The orb screen chooses the model and the effort, and the name says what answered.**
+- **2026-12-08** (latest) — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
+  that 'komputer' works as intended -- i asked orion to open up my instagram and tiktok from komputer but it wasn't able
+  to -- the ai should be able to browse the web right from the home screen." (1) THE READING WINDOW COMES BACK: a mind
+  window closed with its close light stayed hidden until a reload, so every page after it went to a window nobody could
+  see; a new page opens it again, and each mind window opens when its gate does (`windows.js` unshut, gatesOpened).
+  (2) A BEAT THAT FAILS SAYS WHY: a beat on the own plan that failed (its limit, Claude Code signed out, y3kode offline,
+  a timeout) was asked again every beat with nothing said; now the reason is said once a waking in the words a reply
+  uses, three in a row put the komputer to rest, and a busy plan stays a quiet retry. (3) THE CHAT STAYS OPEN WHILE IT
+  THINKS: a beat held the floor for its whole wait (up to about 190 s on the own plan); now it takes it only to speak,
+  lets a thought go if the person spoke meanwhile, and gives up past the system's own limits (200 s on the own plan,
+  130 s on a key), saying the thought took too long. (4) ORION READS MID-CONVERSATION: `<<read:>>`,
+  `<<search:>>`, `<<follow:>>` and `<<scroll:>>` in a reply on the person's own home screen, heard alone (never a beat,
+  an opening or a live room), open the page in the reading window in the background through the same read proxy
+  (`src/reading.js`, one open page shared with the komputer); the page comes back to Orion in a turn of its own, fenced
+  as someone else's words, and the conversation keeps only a short note, marked (`strangerInWindow`, for the hands).
+  Three pages in a row, then it waits for the person. (5) `<<open: https://...>>` opens a site in the person's own
+  browser, where they are signed in: through y3kode's `browser.open` (0.3.27), straight to the browser in the y3k app,
+  and with a tap-to-open chip in a browser tab; never an address on their own computer or network (a dot at the end of
+  the name, 0.x and home-network names too). WITHOUT A TAP, ONLY WHAT THEIR OWN WORDS DECIDE: an address Orion writes,
+  to read or to open, goes at once only when the person wrote that very address this turn, or named the site whose
+  front page it is ("open my instagram"; `open-sites.js` namedIn); anything else waits for their tap on a chip that
+  says the whole of where, and a search waits while a page is in the conversation. The komputer, with nobody there to
+  tap, reads an address it wrote itself only if it was a link it was shown, a page it opened, or one their aside named;
+  any other is looked up as a search (`reading.js` beatRead), and a search can no longer be sent on to another site
+  (no "!bangs"; `fetchproxy.mjs` offSearch). A short, kind hint tells Orion all this on those turns only. The review (7 Dec) also made a turn on a key stop when its page goes away (a beat spoken over is no
+  longer paid for, and frees the one-beat lock), kept what the site did with a thought let go, held a page that comes
+  back while the person is speaking, and made a follow use the links Orion was shown. Tests: `reading` (29),
+  `komputer` (24), `talk-read` (13, a server with the person's own page), `open-sites` (18), `beat-gone` (6, a server
+  on a key).
+- **2026-12-08** — **The orb screen chooses the model and the effort, and the name says what answered.**
   Colin (6 Dec): "add a model dropdown from the orb screen, also making sure that the model name at the top is accurate
   (it says fable now, but i'm using opus 5.5) -- and effort level with ultracode as an option should be available from
   the orb screen too". WHY IT SAID FABLE: the name under the wordmark read Settings > Brain's old choice

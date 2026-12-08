@@ -529,9 +529,14 @@ console.log('\nthe presence\'s life (tend.js, run):');
 // main.js builds the orb as it loads and cannot run here.
 const b64 = (s) => Buffer.from(s).toString('base64');
 const mainStandIn = `data:text/javascript;base64,${b64('export const scoreFor = () => ({ cancel() {}, start() {} }); export const applyBodyBlock = () => {};')}`;
+// (since 6 Dec 2026 it reads through reading.js too, the open page it shares
+// with the conversation: pointed at its file like the other two)
 const tendSrc = read('src/tend.js')
   .replace("from './brain.js'", `from '${pathToFileURL(join(ROOT, 'src/brain.js')).href}'`)
   .replace("from './motion.js'", `from '${pathToFileURL(join(ROOT, 'src/motion.js')).href}'`)
+  .replace("from './reading.js'", `from '${pathToFileURL(join(ROOT, 'src/reading.js')).href}'`)
+  // (and since 8 Dec 2026 own-brain.js, for a slow beat's own reason: recentOwnFailure)
+  .replace("from './own-brain.js'", `from '${pathToFileURL(join(ROOT, 'src/own-brain.js')).href}'`)
   .replaceAll("import('./main.js')", `import('${mainStandIn}')`);
 assert.ok(!/from '\.\//.test(tendSrc) && !tendSrc.includes("import('./"), 'tend.js imports something this stand-in does not cover');
 const docBody = new Set();
@@ -1108,9 +1113,14 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
   assert.match(b, /if \(s\.tide\) \{ setMercuryTide\(s\.tide\.gestures, s\.tide\.lean\); tideSet = true; \}/);
 });
 
+// (talk and browsesHere since 6 Dec 2026: a reply on its person's own home
+// screen may reach for a page, src/reading.js; none of these turns do.
+// strangerInWindow since 7 Dec: each turn asks whether its window holds a
+// page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows } = d;
-  let busy = false, roomGen = 0, hostAside = null; const camOwners = new Set();
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow } = d;
+  // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn)
+  let busy = false, roomGen = 0, hostAside = null, queued = []; const camOwners = new Set();
   const room = d.room;
   ${fnOf('handle')}
   return { handle };
@@ -1121,8 +1131,10 @@ await ok('a line typed in a tab that is not broadcasting stays in that tab', asy
     const { handle } = makeHandle({
       voice: { isListening: () => false, stopListening() {} }, camera: { captureFrame: () => null },
       social: { isHosting: () => hosting, publishWords: (h, t) => words.push([h, t]), publishMonologue() {} },
-      tend: { isAlive: () => false, noteChat() {} }, runReply: async () => ({ speech: 'ok', local: false }), respondStream() {},
+      // heard: since 6 Dec 2026 handle() tells the komputer the person spoke (tend.js, THE FLOOR IS TAKEN TO SPEAK)
+      tend: { isAlive: () => false, noteChat() {}, heard() {} }, runReply: async () => ({ speech: 'ok', local: false }), respondStream() {},
       goLiveAndPublish() {}, window: { dispatchEvent() {} }, showInvite() {}, windows: { monoAppend() {} },
+      talk: { heard() {}, reach() {} }, browsesHere: () => false, strangerInWindow: () => false,
       room: { presence: { handle: 'orion' }, mode: 'host' },
     });
     await handle('something private', null, { private: priv });

@@ -15,6 +15,8 @@
 // built by wrapping escaped text, never by injecting raw HTML. The rendered
 // page never touches this document at all: it lives inside the sandbox.
 
+import { unshut } from './windows.js';
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -29,6 +31,7 @@ export function createReader({ renderSrc } = {}) {
   let curText = '';
   let clips = []; // passages saved this page, oldest first; newest animates
   let framed = false; // showing the real site (iframe) vs extracted text (feed)
+  let shownUrl = null; // the page on show, so a new one opens a window that was closed on the last
 
   function render() {
     const clipEl = $('reader-clips');
@@ -139,6 +142,12 @@ export function createReader({ renderSrc } = {}) {
     setPageExtent,
     // initialClips catches a viewer up mid-read (from the 'hello' snapshot).
     showPage(page, initialClips) {
+      // A NEW PAGE OPENS THE WINDOW AGAIN (windows.js unshut), before anything
+      // is measured in it: closed, it is display:none, and a gaze worked out on
+      // a frame that is not drawn pins the page to its top. The same page read
+      // further down leaves a closed window closed: it was closed on that page.
+      const pageUrl = String(page?.url || '');
+      if (pageUrl !== shownUrl) { unshut($('reader')); shownUrl = pageUrl; }
       curText = String(page?.text || '').slice(0, 8000);
       clips = Array.isArray(initialClips)
         ? initialClips.map((c) => String(c || '').trim()).filter(Boolean).slice(-MAX_CLIPS)
@@ -171,7 +180,7 @@ export function createReader({ renderSrc } = {}) {
       render();
     },
     clear() {
-      curText = ''; clips = [];
+      curText = ''; clips = []; shownUrl = null;
       const frame = $('reader-frame'); if (frame) { frame.src = 'about:blank'; frame.dataset.src = ''; }
       setGaze(0);
       setMode(false);
