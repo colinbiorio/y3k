@@ -1570,6 +1570,10 @@ export function parseFollow(s) {
   const n = Number(m[1]);
   return n >= 1 && n <= 30 ? n : null;
 }
+// A SEARCH'S TERMS (8 Dec 2026, the review of the hands): without a "!bang"
+// word or a leading backslash, which DuckDuckGo answers by sending the words on
+// to another site (fetchproxy.mjs offSearch; server.mjs ddgFor; reading.js searchFor).
+export const searchTerms = (q) => String(q ?? '').split(/\s+/).filter((w) => w && !w.startsWith('!')).join(' ').replace(/^\\+\s*/, '').trim();
 // WHERE A REPLY REACHES (6 Dec 2026): a page to read (a URL, a bare domain, or
 // a page it names), words to search, a numbered link to follow, a move along
 // the page that is open. Read the same way out of a streamed reply

@@ -17,7 +17,8 @@
 // scrolling back and following a link all move that one gaze.
 
 import { unshut } from './windows.js';
-import { namedIn, addressOf } from './open-sites.js';   // a site their own words name, and where, as a chip says it
+import { namedIn, addressOf, sameAddress } from './open-sites.js';
+import { searchTerms } from './tags.mjs';   // a site their own words name, and where, as a chip says it
 
 const SPAN = 20000;   // the proxy's stretch of a page (fetchproxy.mjs), and the step a scroll moves by
 
@@ -191,6 +192,27 @@ export function askLine(url, who = 'Orion') {
   let q = null;
   try { if (u.startsWith(SEARCHES)) q = new URL(u).searchParams.get('q') || ''; } catch { /* said as an address, below */ }
   return q !== null ? `${who} wants to search “${plain(q, 80)}”. Tap to let it.` : `${who} wants to read ${addressOf(u)}. Tap to let it.`;
+}
+
+// AN ADDRESS THE KOMPUTER WRITES ITSELF (8 Dec 2026, the review of the
+// hands). A beat reads on its own, with nobody there to tap, and what is in
+// front of it (a page, the feed, a letter, its memory, their latest words)
+// could ask it to read an address that carries what it knows. So an address
+// it writes out is read as written only when it is one of the links of a page
+// it has in front of it, a page it already opened this waking, or an address
+// their aside this beat names (open-sites.js namedIn). Any other is looked up
+// as a search for it (its words go to the search engine, never to the place),
+// and the beat is told so. A page it names, the feed, letters, the shelf, a
+// search, a link by its number and reading on are untouched.
+export const searchFor = (words) => `${SEARCHES}${encodeURIComponent(searchTerms(words))}`;
+// nav: where the beat's reply reached (server.mjs resolveNav). links: the
+// addresses of the links it has been shown; opened: the addresses it opened
+// this waking; aside: what they said to it this beat. → { nav, searched }
+export function beatRead(nav, { links = [], opened = [], aside = '' } = {}) {
+  const u = String(nav || '');
+  if (!/^https?:\/\//i.test(u) || u.startsWith(SEARCHES)) return { nav, searched: false };
+  if ([...links, ...opened].some((x) => sameAddress(x, u)) || namedIn(aside, u)) return { nav, searched: false };
+  return { nav: searchFor(u.replace(/^https?:\/\//i, '')), searched: true };
 }
 
 // reading: createReading's. turn({ cue, page, view }): a turn of its own,

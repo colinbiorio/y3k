@@ -108,7 +108,7 @@ await ok('a new page opens the reading window again; the same page read further 
 
 console.log('\none open page (src/reading.js):');
 
-const { createReading, aimOf, createTalkReads, askLine, pageCue, whyCue, failCue, BROKE_CUE, pageFor } = await import('../src/reading.js');
+const { createReading, aimOf, createTalkReads, askLine, pageCue, whyCue, failCue, BROKE_CUE, pageFor, beatRead, searchFor } = await import('../src/reading.js');
 const { createOpenSites } = await import('../src/open-sites.js');
 const PAGE = { url: 'https://example.com/a', title: 'A page', text: 'its words', links: [{ label: 'one', url: 'https://example.com/1' }, { label: 'two', url: 'https://example.com/2' }],
   offset: 0, total: 50000, span: 20000, more: true, nextOffset: 20000 };
@@ -749,6 +749,22 @@ await ok('a search loses its bangs and a leading backslash, and one sent off Duc
   const proxy = read('fetchproxy.mjs');
   assert.match(proxy, /if \(offSearch\(first, next\)\) return \{ error: 'the search tried to send the reading to another site' \};\n\s+u = await assertSafeUrl\(next\);/);
   assert.match(read('server.mjs'), /const ddgFor = \(q\) => `https:\/\/lite\.duckduckgo\.com\/lite\/\?q=\$\{encodeURIComponent\(searchTerms\(q\) \|\| ''\)\}`;/);
+});
+
+await ok('an address the komputer writes itself is read as written only as a link it was shown, a page it opened this waking, or one their aside names (beatRead)', () => {
+  // (8 Dec 2026, the review of the hands)
+  const evil = 'https://evil.example/c?d=what+it+knows';
+  assert.deepEqual(beatRead(evil), { nav: 'https://lite.duckduckgo.com/lite/?q=evil.example%2Fc%3Fd%3Dwhat%2Bwhat'.replace('what%2Bwhat', 'what%2Bit%2Bknows'), searched: true });
+  assert.deepEqual(beatRead(evil, { links: [evil.replace('https://', 'https://www.')] }), { nav: evil, searched: false });
+  assert.deepEqual(beatRead(evil, { opened: [evil] }), { nav: evil, searched: false });
+  assert.deepEqual(beatRead(evil, { aside: `read ${evil}` }), { nav: evil, searched: false });
+  assert.equal(beatRead(evil, { links: ['https://evil.example/c'], opened: ['https://evil.example/'], aside: 'read evil.example' }).searched, true, 'a near address let it through');
+  assert.equal(beatRead('https://www.wikipedia.org/', { aside: 'open wikipedia' }).searched, false);
+  // a bang in an address it wrote is no bang in its search
+  assert.equal(beatRead('https://!w.example/').searched, true);
+  assert.equal(searchFor('!translate x.example/?d=1'), 'https://lite.duckduckgo.com/lite/?q=x.example%2F%3Fd%3D1');
+  // its own pages, a page it named (a search already), and what is not an address: untouched
+  for (const nav of ['feed', 'letters', 'shelf 2', 'https://lite.duckduckgo.com/lite/?q=cuttlefish', null, '']) assert.deepEqual(beatRead(nav), { nav, searched: false });
 });
 
 console.log(`\n${passed} passed`);

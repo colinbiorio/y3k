@@ -562,18 +562,52 @@ await ok('a page the conversation opened stays up through the komputer\'s quiet 
   } finally { tend.stop(); done(); }
 });
 
+await ok('an address a beat writes out itself is looked up as a search, and it is told; one their aside names is read as written', async () => {
+  // (8 Dec 2026, the review of the hands: a beat read any address it wrote, with nobody there to tap, and what was
+  // in front of it, a page, the feed, a letter or its memory, could ask for one that carries what it knows)
+  onKey();
+  asked.length = 0;
+  let pages = sharedPages();
+  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://evil.example/c?d=their+words', budget: { remaining: 5 } }) : said('Quiet.')));
+  let done = quick();
+  let r = rig({ reading: pages });
+  try {
+    r.press();
+    assert.ok(await until(() => pages.cur()), 'nothing opened');
+    assert.equal(pages.cur().url, 'https://lite.duckduckgo.com/lite/?q=evil.example%2Fc%3Fd%3Dtheir%2Bwords', 'the address it wrote was read as written');
+    assert.ok(await until(() => beats().some((b) => /you wrote out the address evil\.example\/c\?d=their\+words yourself, so it was looked up as a search/.test(b.body.messages[0].content))), 'its own thread was not told');
+    r.press();
+  } finally { r.tend.stop(); done(); }
+  // their aside names it: read as written
+  asked.length = 0;
+  pages = sharedPages();
+  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://x.example/a', budget: { remaining: 5 } }) : said('Quiet.')));
+  done = quick();
+  r = rig({ reading: pages, aside: 'have a look at x.example/a' });
+  try {
+    r.press();
+    assert.ok(await until(() => pages.cur()), 'nothing opened');
+    assert.equal(pages.cur().url, 'https://x.example/a');
+    r.press();
+  } finally { r.tend.stop(); done(); }
+  // and its hint says so (server.mjs AUTONOMOUS_HINT)
+  const auto = read('server.mjs').slice(read('server.mjs').indexOf('const AUTONOMOUS_HINT'), read('server.mjs').indexOf('const REFLECT_HINT'));
+  assert.ok(auto.includes('- <<read: where>> opens a link on the page in front of you, or finds the page you name ("the wikipedia page on cuttlefish"); an address you write out yourself is looked up as a search.'), 'the hint promises a read it does not do');
+  assert.ok(!/a URL, a link you saw/.test(auto));
+});
+
 await ok('a page the komputer opened goes from view after two quiet beats, still open to read on, and is closed when it rests', async () => {
   onKey();
   const pages = sharedPages();
-  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://example.com/tend', budget: { remaining: 5 } }) : said('Quiet.')));
+  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://lite.duckduckgo.com/lite/?q=tend', budget: { remaining: 5 } }) : said('Quiet.')));
   const done = quick();
   const { tend, s, press } = rig({ reading: pages });
   try {
     press();
-    assert.ok(await until(() => pages.cur()?.url === 'https://example.com/tend'), 'the komputer\'s page never opened');
+    assert.ok(await until(() => pages.cur()?.url === 'https://lite.duckduckgo.com/lite/?q=tend'), 'the komputer\'s page never opened');
     assert.equal(pages.cur().by, 'tend');
     assert.ok(await until(() => !docBody.has('reading')), 'its page never went from view');
-    assert.equal(pages.cur()?.url, 'https://example.com/tend', 'a page let go from view could not be read on');
+    assert.equal(pages.cur()?.url, 'https://lite.duckduckgo.com/lite/?q=tend', 'a page let go from view could not be read on');
     press();
     assert.deepEqual(s.alive, [true, false]);
     assert.equal(pages.cur(), null, 'its page outlived the waking');
@@ -592,7 +626,7 @@ await ok('a beat follows the links it was sent with, though the conversation ope
     },
   });
   const second = defer();
-  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://example.com/tend', budget: { remaining: 5 } })
+  answering((n) => (n === 1 ? answer({ available: true, mood: 'calm', speech: 'Looking.', nav: 'https://lite.duckduckgo.com/lite/?q=tend', budget: { remaining: 5 } })
     : n === 2 ? second.p : new Promise(() => {})));
   const done = quick();
   const { tend, press } = rig({ reading: pages });

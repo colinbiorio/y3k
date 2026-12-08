@@ -17,7 +17,7 @@
 
 import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, ownNamedWhy, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
-import { createReading, aimOf, viewOf } from './reading.js';
+import { createReading, aimOf, viewOf, beatRead } from './reading.js';
 
 const $ = (id) => document.getElementById(id);
 // Autonomous life beats at a human, unhurried pace: a thought or action every
@@ -105,6 +105,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   let autoTimer = 0;        // the heartbeat between autonomous moments
   let pendingPage = null;   // a page it chose to open last beat, to react to next
   let shownView = null;     // the last page a beat was sent with (reading.js viewOf): its links, by number
+  let openedHere = [];      // the addresses it opened this waking (reading.js beatRead)
   let pendingRecall = null; // journal lines it reached for last beat, handed to the next
   let beatNo = 0;           // beats this waking — paces reflection
   let failsInRow = 0;       // beats in a row that did not land, the quiet waits aside (missed, below)
@@ -542,7 +543,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     // autonomy against a presence they don't own (an endless loop of 400s
     // dressed as an awake mind).
     clearTimeout(switchTimer); switchTimer = 0;
-    pendingPage = null; pendingRecall = null; shownView = null;
+    pendingPage = null; pendingRecall = null; shownView = null; openedHere = [];
     stopSpeak?.();            // cut off any in-flight utterance so it can't play into the lobby
     onAlive?.(false);         // host-side cleanup (drops any pending chat steer)
     setAliveUI();
@@ -1065,6 +1066,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
           return 'failed';
         }
         pendingPage = got.page;
+        openedHere = [...openedHere.slice(-40), url, got.page.url].filter(Boolean);
         hoursNote('read');
         readIdle = 0;
         if (fresh) sinceNewPlace = 0;   // somewhere NEW — the rut clock restarts
@@ -1087,7 +1089,12 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       };
 
       sinceNewPlace += 1;   // openAt(fresh) resets it when a NEW page opens
-      const aim = aimOf(r, r?.follow ? followFrom : (sentWith || openThen));
+      // an address it wrote out itself is read as written only when it is a
+      // link it was shown, a page it opened this waking, or one their aside
+      // names; any other is looked up as a search, and it is told (beatRead)
+      const read = r?.nav ? beatRead(r.nav, { links: [sentWith, followFrom, openThen].flatMap((v) => (v?.links || []).map((l) => l?.url)).filter(Boolean), opened: openedHere, aside: aside || '' }) : null;
+      if (read?.searched) noteBeat(`you wrote out the address ${String(r.nav).replace(/^https?:\/\//i, '').slice(0, 100)} yourself, so it was looked up as a search: open the result you meant from there`);
+      const aim = aimOf(read?.searched ? { ...r, nav: read.nav } : r, r?.follow ? followFrom : (sentWith || openThen));
       if (aim?.why) {
         noteBeat(aim.why === 'no-such-link' ? `you reached for link ${aim.n}, but the page doesn't offer one that far down` : NOWHERE[aim.why]);
       } else if (aim) {

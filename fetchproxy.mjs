@@ -13,6 +13,7 @@
 // The page comes back as readable TEXT plus a bounded list of links, so the
 // model can read and choose where to go next — it never sees raw HTML.
 
+import { searchTerms } from './src/tags.mjs';
 import { lookup } from 'node:dns/promises';
 
 const MAX_BYTES = 2 * 1024 * 1024;  // 2MB body cap
@@ -112,7 +113,7 @@ export function offSearch(from, to) {
   if (!isSearchRequest(from)) return false;
   try { return !isDdg(new URL(to)); } catch { return true; }
 }
-export const searchTerms = (q) => String(q ?? '').split(/\s+/).filter((w) => w && !w.startsWith('!')).join(' ').replace(/^\\+\s*/, '').trim();
+export { searchTerms };   // (in src/tags.mjs, for the page's komputer too: reading.js searchFor)
 
 // --- HTML → readable text + links --------------------------------------------
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };

@@ -75,6 +75,7 @@ function addressParts(raw) {
   if (!place.includes('.')) return null;
   return { scheme: u.protocol, place, port: u.port, path: u.pathname.replace(/\/+$/, ''), rest: u.search + u.hash };
 }
+export const sameAddress = (a, b) => same(addressParts(a), addressParts(b));
 const same = (a, b) => !!a && !!b && a.scheme === b.scheme && a.place === b.place && a.port === b.port && a.path === b.path && a.rest === b.rest;
 // the addresses written out in a line: a place with a dot, and the path and
 // query after it, up to a space (the closing marks of a sentence left off)
