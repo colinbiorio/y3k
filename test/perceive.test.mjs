@@ -116,7 +116,8 @@ ok('it is wired to the camera the app already has, and pins its version', () => 
   assert.ok(/const camOwners = new Set\(\);/.test(main), 'the camera lease is gone');
   // THE PRIVACY LINE, and it is the whole reason tracking may open the camera
   // at all: the picture rides on the CHAT lease, never on the device being on.
-  assert.ok(/camOwners\.has\('chat'\) \? camera\.captureFrame\(\) : null/.test(main), 'a camera opened for tracking would put the person in every message');
+  // (…and not on a turn that is only a page the presence read coming back, with no words of theirs: 8 Dec 2026)
+  assert.ok(/camOwners\.has\('chat'\) && \(text \|\| !page\) \? camera\.captureFrame\(\) : null/.test(main), 'a camera opened for tracking would put the person in every message');
   assert.ok(!/camera\.isOn\(\) \? camera\.captureFrame\(\)/.test(main), 'the old device-wide capture is back');
   // and nothing starts speculatively: all three switches are off until asked
   assert.ok(/let faceWanted = false, handsWanted = false, camViewWanted = false;/.test(main), 'a tracking switch defaults ON — that is a camera prompt nobody asked for');
