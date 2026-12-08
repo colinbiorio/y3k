@@ -78,6 +78,9 @@ function addressParts(raw) {
   if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
   const place = u.hostname.toLowerCase().replace(/\.+$/, '').replace(/^www\./, '');
   if (!place.includes('.')) return null;
+  // a place their words can name ends in a name, not a number: "3.5" written in a line reads as an address of
+  // numbers (3.0.0.5), and an address of numbers is never one they named; it waits for their tap like any other
+  if (!/\.[a-z][a-z0-9-]+$/.test(place)) return null;
   return { scheme: u.protocol, place, port: u.port, path: u.pathname.replace(/\/+$/, ''), rest: u.search + u.hash };
 }
 export const sameAddress = (a, b) => same(addressParts(a), addressParts(b));
@@ -86,8 +89,11 @@ const same = (a, b) => !!a && !!b && a.scheme === b.scheme && a.place === b.plac
 // query after it, up to a space (the closing marks of a sentence left off)
 const WRITTEN = /(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#][^\s<>"'`]*)?/gi;
 // words: what they said this turn (never a note the room wrote). url: the site.
+// (only the first SAID_MAX characters of a line are read for addresses: a paste of a hundred thousand letters with no
+// dot in it would otherwise hold the page for seconds, and an address past that waits for a tap, which is the safe way)
+const SAID_MAX = 8000;
 export function namedIn(words, url) {
-  const said = String(words || '');
+  const said = String(words || '').slice(0, SAID_MAX);
   if (!said.trim()) return false;
   const want = addressParts(url);
   if (!want) return false;

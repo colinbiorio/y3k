@@ -229,6 +229,16 @@ await ok('their words name an address only as they wrote it, whole, or a site\'s
   }
 });
 
+
+await ok('a number in a line is not an address they named, and a very long line is read in a moment', () => {
+  assert.equal(namedIn('is gpt 3.5 any good?', 'https://3.0.0.5/'), false, '"3.5" reads as the address 3.0.0.5');
+  assert.equal(namedIn('open 93.184.216.34', 'https://93.184.216.34/'), false, 'an address of numbers waits for a tap');
+  assert.equal(namedIn('open example.com', 'https://example.com/'), true, 'a place that ends in a name still counts');
+  assert.equal(namedIn('open my instagram', 'https://www.instagram.com/'), true);
+  const t0 = Date.now();
+  assert.equal(namedIn('a'.repeat(200000) + ' open example.com', 'https://example.com/'), false, 'past the part of the line that is read: it waits');
+  assert.ok(Date.now() - t0 < 1500, `a long line took ${Date.now() - t0} ms`);
+});
 await ok('what comes from the reply is checked again here; nothing to open is nothing done', async () => {
   const { sites, log } = rig({ hello: { ok: true, version: '0.3.27' } });
   assert.deepEqual(await sites.open(['javascript:alert(1)', 'https://u:p@x.com', IG, IG, 'https://a.com', 'https://b.com'], { said: 'my instagram, a.com and b.com' }), ['engine', 'engine', 'engine']);

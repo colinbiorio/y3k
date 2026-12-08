@@ -290,7 +290,7 @@ build. Read the one for the part you are touching.
   (no "!bangs"; `fetchproxy.mjs` offSearch). A short, kind hint tells Orion all this on those turns only. The review (7 Dec) also made a turn on a key stop when its page goes away (a beat spoken over is no
   longer paid for, and frees the one-beat lock), kept what the site did with a thought let go, held a page that comes
   back while the person is speaking, and made a follow use the links Orion was shown. Tests: `reading` (29),
-  `komputer` (24), `talk-read` (13, a server with the person's own page), `open-sites` (17), `beat-gone` (6, a server
+  `komputer` (24), `talk-read` (13, a server with the person's own page), `open-sites` (18), `beat-gone` (6, a server
   on a key).
 - **2026-12-08** — **The orb screen chooses the model and the effort, and the name says what answered.**
   Colin (6 Dec): "add a model dropdown from the orb screen, also making sure that the model name at the top is accurate
