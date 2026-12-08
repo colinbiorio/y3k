@@ -301,7 +301,8 @@ await ok('the done event carries it, the page reads it, the readout sits in the 
   const srv = read('server.mjs');
   assert.match(srv, /const speedOut = turnSpeed\(out, useModel\);\n\s*clearInterval\(heartbeat\);\n\s*sse\('done'/);
   // (and after it, since 6 Dec 2026, the model that answered on the person's own sign-in: test/room-turn.test.mjs)
-  assert.match(srv, /\.\.\.\(speedOut \? \{ speed: speedOut \} : \{\}\), \.\.\.\(answeredBy \? \{ model: answeredBy \} : \{\}\) \}\);/);
+  // (where a conversation on its person's own home screen reached rides the same event, after them: 8 Dec 2026)
+  assert.match(srv, /\.\.\.\(speedOut \? \{ speed: speedOut \} : \{\}\), \.\.\.\(answeredBy \? \{ model: answeredBy \} : \{\}\), \.\.\.\(browses \? reachedFor\(reached, \{ held \}\) : \{\}\) \}\);/);
   assert.equal((srv.match(/return streamErr \? \{ ok: false, status: 'stream', detail: streamErr \} : \{ ok: true, usage, speed: clock\.read\(\) \};/g) || []).length, 3, 'every streaming provider hands its clock back');
   const relay = read('own-relay.mjs');
   assert.match(relay, /const speed = cleanSpeed\(b\.speed\);/);
