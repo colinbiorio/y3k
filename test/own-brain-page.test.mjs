@@ -18,12 +18,15 @@
 // said with every turn, so another page of the account cannot override it.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
-import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure } from '../src/own-brain.js';
+import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
+  roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel,
+  roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS, heardModels,
+  roomChosen, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, MODEL_NAME } from '../src/own-brain.js';
 import { AUTH_FAIL } from '../y3k-code/adapters/claude.mjs';
 import { SIGNED_OUT } from '../y3k-code/brain.mjs';
 import { PROVIDERS } from '../y3k-code/providers.mjs';
 import { LOGIN, RETIRED_LOGIN, loginCommand, toolOfLogin, signInLine } from '../src/code/sign-in.js';
-import { ownFailedLine } from '../src/brain.js';
+import { ownFailedLine, roomFields } from '../src/brain.js';
 import { pair, movePairing, forgetPairing, savedPairing } from '../src/code/transport.js';
 import { watchForEngine } from '../src/code/onboard.js';
 
@@ -380,6 +383,299 @@ await ok('an unknown sign-in is looked up afresh rather than guessed', async () 
   const s = await claudeCodeStatus({ cmd });
   assert.equal(refreshed, 1);
   assert.equal(s.auth, 'ok');
+});
+
+console.log('\nthe room\'s model, one answer:');
+
+// Colin, 6 Dec 2026: "making sure that the model name at the top is accurate (it says fable now, but i'm using
+// opus 5.5)". The name read Settings' old choice (y3k.ownModel) while each turn thought on kode's model first: one
+// function now answers both (roomPick), in one order.
+await ok('the room\'s model: the orb screen\'s choice, else kode\'s, else Settings\' old one, else the plan\'s own default', () => {
+  store.clear();
+  const told = [];
+  globalThis.window = { dispatchEvent: (e) => { told.push(e.type); return true; } };
+  try {
+    assert.equal(roomPick('claude'), null, 'nothing chosen anywhere: none, so Claude Code thinks on its own default');
+    assert.equal(roomModel('claude'), null);
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // Colin's case: Fable kept from before
+    assert.equal(roomModel('claude'), 'claude-fable-5-2', 'Settings\' old choice, while nothing else names one');
+    setLiveModel('claude', 'claude-opus-5-5');                                    // kode's conversation moved to Opus 5.5
+    assert.equal(roomModel('claude'), 'claude-opus-5-5', 'kode\'s model loses to the old Settings choice');
+    assert.deepEqual(told, ['y3k:model'], 'kode\'s model changing is not told, so the name under the wordmark stays behind');
+    setLiveModel('claude', 'claude-opus-5-5');
+    assert.deepEqual(told, ['y3k:model'], 'the same model told again (kode redraws often)');
+    setRoomModel('claude', 'claude-sonnet-5-5');                                  // chosen on the orb screen
+    assert.equal(roomModel('claude'), 'claude-sonnet-5-5', 'the room\'s own choice does not come first');
+    assert.equal(ownModel('claude'), null, 'the old Settings value is kept behind the choice, to come back one day');
+    assert.equal(told.length, 2);
+    setLiveModel('claude', 'claude-fable-5-2');
+    assert.equal(roomModel('claude'), 'claude-sonnet-5-5', 'kode changing its model overrode the room\'s choice');
+    // 'default' chosen is the plan's own default, and it stands over kode's
+    setRoomModel('claude', 'default');
+    assert.equal(roomPick('claude'), 'default');
+    assert.equal(roomModel('claude'), null, '"Default" chosen still asks Claude Code for kode\'s model');
+    setRoomModel('claude', null);
+    assert.equal(roomPick('claude'), 'default', 'none is the plan\'s default, chosen');
+    // what another tab may change, so the page listens for each
+    assert.deepEqual(MODEL_KEYS, ['y3k.roomModel', 'y3k.liveModel', 'y3k.ownModel']);
+    setLiveModel('claude', null);
+    assert.equal(liveModel('claude'), null);
+    setLiveModel('claude', 'default');
+    assert.equal(liveModel('claude'), null, 'kode\'s default is no model of its own');
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+// A pick made anywhere stood for good, so the room never followed kode again (Colin, 2 Nov: "it should always route to
+// whatever the user is currently using"). "Same as kode", on the orb screen's list and Settings → Brain's, goes back.
+await ok('"Same as kode" lets the room\'s choice go: it follows kode again, and its line says what that is now', () => {
+  store.clear();
+  const told = [];
+  globalThis.window = { dispatchEvent: (e) => { told.push(e.type); return true; } };
+  try {
+    assert.ok(!MODEL_NAME.test(SAME_AS_KODE), 'its value could be taken for a model\'s name');
+    assert.equal(SAME_AS_KODE_LABEL, 'Same as kode');
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-2' }));
+    setLiveModel('claude', 'claude-opus-5-5');
+    setRoomModel('claude', 'default');                       // chosen once, in Settings → Brain, say
+    setLiveModel('claude', 'claude-sonnet-5-5');             // kode moves on
+    assert.equal(roomPick('claude'), 'default', '(a choice stands over kode\'s)');
+    told.length = 0;
+    setRoomModel('claude', SAME_AS_KODE);
+    assert.equal(roomChosen('claude'), null, 'the room\'s choice was kept');
+    assert.equal(roomPick('claude'), 'claude-sonnet-5-5', 'the room does not follow kode again');
+    assert.equal(ownModel('claude'), null, 'Settings\' old value came back with it');
+    assert.deepEqual(told, ['y3k:model'], 'the name under the wordmark is not told');
+    setLiveModel('claude', 'claude-fable-5-2');
+    assert.equal(roomPick('claude'), 'claude-fable-5-2', 'kode\'s next model is not followed');
+    setRoomModel('claude', SAME_AS_KODE);
+    assert.equal(told.length, 2, 'nothing changed, and it was told again');
+    // its line, by the name Claude Code offered (main.js and Settings resolve an alias through it)
+    const name = (m) => `<${m}>`;
+    assert.equal(sameAsKodeLine('claude', name), 'kode is on <claude-fable-5-2> now');
+    setLiveModel('claude', null);
+    assert.equal(sameAsKodeLine('claude', name), 'Your plan\'s default until kode is on a model');
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-1' }));   // never chosen since: still read last
+    assert.equal(roomPick('claude'), 'claude-fable-5-1');
+    assert.equal(sameAsKodeLine('claude', name), '<claude-fable-5-1> until kode is on a model', 'the line says another model than the room thinks on');
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+await ok('a turn thinks on the room\'s model, the one the name under the wordmark says', async () => {
+  const run = async () => {
+    const { ES, made } = fakeES();
+    const asked = [];
+    const cmd = async (c) => { if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'] }; asked.push(c); return { ok: true, text: '[calm] ok', usage: { in: 1, out: 1 } }; };
+    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async () => ({}) });
+    await settle();
+    made[0].emit('job', { id: 'd'.repeat(32), provider: 'claude', system: 's', prompt: 'p' });
+    await settle();
+    stop();
+    return asked.find((c) => c.cmd === 'brain.complete');
+  };
+  store.clear();
+  assert.equal((await run()).model, undefined, 'nothing chosen: Claude Code\'s own default (no --model)');
+  store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-2' }));
+  store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-opus-5-5' }));
+  assert.equal((await run()).model, 'claude-opus-5-5');
+  store.set('y3k.roomModel', JSON.stringify({ claude: 'claude-sonnet-5-5' }));
+  assert.equal((await run()).model, 'claude-sonnet-5-5');
+  store.set('y3k.roomModel', JSON.stringify({ claude: 'default' }));
+  assert.equal((await run()).model, undefined, '"Default" chosen sent a model');
+  store.clear();
+  // and the name under the wordmark asks the same function (src/main.js showThinking)
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const show = main.slice(main.indexOf('function showThinking() {'), main.indexOf('modelMark.set(thinking({ own, key }));'));
+  assert.match(show, /\{ model: roomPick\('claude'\)/, 'the name reads something else than the turn');
+  assert.ok(!/ownModel|liveModel/.test(show), 'the name reads a model of its own');
+  assert.match(main, /window\.addEventListener\('storage', \(e\) => \{ if \(e\.key == null \|\| MODEL_KEYS\.includes\(e\.key\)\) showThinking\(\); \}\);/, 'a model chosen in another tab is not followed');
+  const own = readFileSync(new URL('../src/own-brain.js', import.meta.url), 'utf8');
+  // (the model the turn names, from the page the person talks on, comes first: the test below)
+  assert.match(own, /const model = named \? \(named === 'default' \? null : named\) : roomModel\(job\.provider\);/);
+  // Settings → Brain's Model row is the same value, "Same as kode" first (the test below)
+  const set = readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
+  assert.match(set, /fillModels\(list, roomChosen\('claude'\) \|\| SAME_AS_KODE, same\);/);
+  assert.match(set, /if \(v === 'claude'\) \{ setRoomModel\('claude', m\); return; \}/);
+  assert.match(set, /setRoomModel\('claude', r\.id\);/, 'the speed test\'s Use writes another value');
+  assert.ok(!/setOwnModel|ownModel\(/.test(set), 'Settings still keeps a model of its own');
+});
+
+await ok('the model that answered is kept with the choice it answered: a new choice is named at once, until the next answer', () => {
+  store.clear();
+  globalThis.window = { dispatchEvent: () => true };
+  try {
+    noteAnswered('claude', 'claude-opus-5-5');
+    assert.equal(answeredModel('claude'), 'claude-opus-5-5', 'Claude Code\'s default answered as Opus 5.5');
+    assert.equal(answeredModel('codex'), null);
+    setLiveModel('claude', 'claude-fable-5-2');   // kode moved: the next turn asks for Fable
+    assert.equal(answeredModel('claude'), null, 'the last answer is said over a choice it never answered');
+    noteAnswered('claude', 'claude-sonnet-5-5', 'claude-fable-5-2');   // Fable's limit: Sonnet took it
+    assert.equal(answeredModel('claude'), 'claude-sonnet-5-5');
+    setRoomModel('claude', 'claude-fable-5-2');   // the same model, chosen on the orb screen: still what answered it
+    assert.equal(answeredModel('claude'), 'claude-sonnet-5-5');
+    setRoomModel('claude', 'opus');
+    assert.equal(answeredModel('claude'), null);
+    noteAnswered('claude', null);
+    assert.equal(answeredModel('claude'), null);
+  } finally { delete globalThis.window; store.clear(); noteAnswered('claude', null); }
+});
+
+await ok('a turn\'s answer carries the model that answered, as y3kode names it (0.3.27); an older one\'s carries none', async () => {
+  for (const [named, want] of [['claude-opus-5-5', 'claude-opus-5-5'], [undefined, undefined], ['', undefined]]) {
+    const { ES, made } = fakeES();
+    const posted = [];
+    const cmd = async (c) => (c.cmd === 'engine.hello' ? { ok: true, thinkers: ['claude'] } : c.cmd === 'brain.complete' ? { ok: true, text: '[calm] hi', usage: { in: 1, out: 1 }, ...(named !== undefined ? { model: named } : {}) } : { ok: false });
+    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async (url, o) => { posted.push(JSON.parse(o.body)); return {}; } });
+    await settle();
+    made[0].emit('job', { id: 'e'.repeat(32), provider: 'claude', system: 's', prompt: 'p' });
+    await settle();
+    stop();
+    assert.equal(posted[0].model, want, String(named));
+  }
+  // and the room notes it after each turn on your own sign-in, kept with the model the turn went out on
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /speedReadout\.done\(result\?\.speed\);\n[\s\S]{0,400}if \(result && onOwnPlan\(\)\) \{ const m = answeredBy\(result\); if \(m\) \{ noteAnswered\('claude', m, askedOn\); showThinking\(\); \} \}/);
+  assert.match(main, /const askedOn = roomPick\('claude'\);/);
+  assert.match(main, /\{ model: roomPick\('claude'\), answered: answeredModel\('claude'\), heard \}/, 'the name is not told what answered, nor how Claude Code resolves an alias');
+});
+
+// Colin, 6 Dec 2026: "effort level with ultracode as an option should be available from the orb screen too".
+await ok('the room\'s effort: default, a level, or ultracode (the voice thinks at max meanwhile; the hands read it)', () => {
+  store.clear();
+  const told = [];
+  globalThis.window = { dispatchEvent: (e) => { told.push(e.type); return true; } };
+  try {
+    assert.deepEqual(EFFORTS, ['low', 'medium', 'high', 'xhigh', 'max']);
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['', null, false], 'nothing chosen is the house\'s own');
+    setRoomEffort('xhigh');
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['xhigh', 'xhigh', false]);
+    setRoomEffort('ultracode');
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['ultracode', 'max', true], 'ultracode: the voice at max, the hands told');
+    setRoomEffort('low');
+    assert.deepEqual([roomEffortPick(), roomEffort(), roomUltracode()], ['low', 'low', false], 'another level does not switch ultracode off');
+    setRoomEffort('');
+    assert.deepEqual([roomEffortPick(), roomEffort()], ['', null]);
+    setRoomEffort('turbo');
+    assert.equal(roomEffortPick(), '', 'a level Claude Code does not have was kept');
+    store.set('y3k.roomEffort', '--effort');
+    assert.equal(roomEffort(), null, 'a stored value that is no level is believed');
+    assert.deepEqual(told, ['y3k:effort', 'y3k:effort', 'y3k:effort', 'y3k:effort', 'y3k:effort'], 'a change is not told');
+    assert.deepEqual(EFFORT_KEYS, ['y3k.roomEffort', 'y3k.roomUltracode']);
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+await ok('a turn on your own sign-in carries the room\'s model and effort; an opening the model only; a key, or another provider chosen, neither', () => {
+  store.clear();
+  globalThis.window = { dispatchEvent: () => true };
+  try {
+    assert.deepEqual(roomFields(), {}, 'nothing chosen: nothing said, the relaying page decides');
+    setRoomModel('claude', 'claude-opus-5-5');
+    setRoomEffort('high');
+    assert.deepEqual(roomFields(), { ownModel: 'claude-opus-5-5', effort: 'high' });
+    assert.deepEqual(roomFields({ talk: false }), { ownModel: 'claude-opus-5-5' }, 'an opening was made to wait on the effort');
+    setRoomEffort('ultracode');
+    assert.deepEqual(roomFields(), { ownModel: 'claude-opus-5-5', effort: 'max' }, 'ultracode is no level for the voice: it thinks at max');
+    setRoomModel('claude', 'default');
+    assert.equal(roomFields().ownModel, 'default', 'the plan\'s own default, chosen here, is not said');
+    store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-x', model: 'claude-opus-4-8' }));
+    assert.deepEqual(roomFields(), {}, 'a key\'s turn was given the room\'s model and effort');
+    store.delete('y3k.brain');
+    chooseKeyProvider('openai');
+    assert.deepEqual(roomFields(), {}, 'another provider chosen here was given them');
+    // every turn's body carries them: the stream's, its fallback's, and the opening's (model only)
+    const b = readFileSync(new URL('../src/brain.js', import.meta.url), 'utf8');
+    assert.equal((b.match(/Object\.assign\(body, keyFields\(\), roomFields\(\)\);/g) || []).length, 2, 'the stream or its fallback does not carry the room\'s choice');
+    assert.match(b, /Object\.assign\(body, keyFields\(\), roomFields\(\{ talk: false \}\)\);/, 'the opening does not carry the room\'s model, or carries its effort');
+  } finally { delete globalThis.window; store.clear(); }
+});
+
+// The orb screen's effort offers the levels the room's model has, as kode's does (room-choice.js levelsOf): they come
+// with the models Claude Code offered, as y3kode 0.3.27 keeps them.
+await ok('the models heard keep the levels Claude Code listed for each, only the ones it takes; an older y3kode\'s have none', async () => {
+  const heard = (list) => heardModels('claude', { cmd: async (c) => (c.cmd === 'models.list' ? { ok: true, heard: list } : { ok: false }) });
+  const got = await heard([
+    { id: 'opus', label: 'Opus 5.5', description: 'For complex work', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'], fast: true },
+    { id: 'haiku', label: 'Haiku 5.5', description: '', resolved: 'claude-haiku-5-5', efforts: ['max', 'low', 'turbo', 7, '--effort', 'high'] },
+    { id: 'claude-opus-4-8', label: 'Opus 4.8' },   // a y3kode before 0.3.27
+  ]);
+  assert.deepEqual(got, [
+    { id: 'opus', label: 'Opus 5.5', desc: 'For complex work', resolved: 'claude-opus-5-5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+    { id: 'haiku', label: 'Haiku 5.5', desc: '', resolved: 'claude-haiku-5-5', efforts: ['low', 'high', 'max'] },
+    { id: 'claude-opus-4-8', label: 'Opus 4.8', desc: '', resolved: '', efforts: [] },
+  ]);
+  assert.equal(await heard([]), null);
+  assert.equal(await heardModels('claude', { cmd: async () => ({ ok: false, code: 'offline' }) }), null);
+});
+
+// A page that does not think here itself (a phone talking through the laptop's relay) shows no name and offers no list,
+// and its turns came to decide the laptop's model: what kode last ran on that phone, or Settings' value from before,
+// was never chosen there for the room. The page that runs the turn keeps its own then.
+await ok('a page that shows no name says only a model chosen for the room; a page that thinks here says the one its name says', async () => {
+  store.clear();
+  const { ES, made } = fakeES();
+  let stop = null;
+  try {
+    assert.equal(ownLive(), false);
+    store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // kode, last opened on this phone
+    assert.deepEqual(roomFields(), {}, 'kode\'s model on a page that runs no turns decided the turn');
+    store.delete('y3k.liveModel');
+    store.set('y3k.ownModel', JSON.stringify({ claude: 'claude-fable-5-1' }));    // Settings' value from before
+    assert.deepEqual(roomFields(), {}, 'Settings\' old value on a page that runs no turns decided the turn');
+    setRoomModel('claude', 'claude-opus-5-5');   // chosen for the room on this page (Settings → Brain's Model row)
+    assert.deepEqual(roomFields(), { ownModel: 'claude-opus-5-5' }, 'a model chosen for the room was not said');
+    // thinking here itself, the page's name says roomPick, kode's model included, and the turn says the same
+    store.clear();
+    store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));
+    stop = startOwnBrain({ ES, timer: clock(), cmd: async (c) => (c.cmd === 'engine.hello' ? { ok: true, thinkers: ['claude'] } : { ok: false }), fetchFn: async () => ({}) });
+    await settle();
+    made[0].emit('ready', {});
+    assert.equal(ownLive(), true);
+    assert.deepEqual(roomFields(), { ownModel: 'claude-fable-5-2' }, 'the page whose name says kode\'s model asked for another');
+  } finally { stop?.(); store.clear(); }
+  assert.equal(ownLive(), false);
+});
+
+// a job the site sends this page, as a page that relays turns gets it: → what it asked y3kode for (brain.complete)
+const relayed = async (job) => {
+  const { ES, made } = fakeES();
+  const asked = [];
+  const cmd = async (c) => { if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'] }; asked.push(c); return { ok: true, text: '[calm] ok', usage: { in: 1, out: 1 } }; };
+  const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async () => ({}) });
+  await settle();
+  made[0].emit('job', { id: 'f'.repeat(32), provider: 'claude', system: 's', prompt: 'p', ...job });
+  await settle();
+  stop();
+  return asked.find((c) => c.cmd === 'brain.complete');
+};
+
+await ok('the page that relays a turn thinks on the model the turn names (the page the person talks on), else on its own', async () => {
+  const run = relayed;
+  store.clear();
+  store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-fable-5-2' }));   // this page's own: kode's model here
+  assert.equal((await run({ model: 'claude-opus-5-5', effort: 'xhigh' })).model, 'claude-opus-5-5', 'the choice made where the person talks was not the one asked');
+  assert.equal((await run({ model: 'claude-opus-5-5', effort: 'xhigh' })).effort, 'xhigh');
+  assert.equal((await run({ model: 'default' })).model, undefined, 'the plan\'s own default, chosen, sent a model');
+  assert.equal((await run({})).model, 'claude-fable-5-2', 'a turn that names none is not this page\'s to decide');
+  assert.equal((await run({ model: '--dangerously-skip-permissions' })).model, 'claude-fable-5-2', 'a name like a flag was passed on');
+  store.clear();
+});
+
+// The effort the same way (review, 7 Dec 2026). A turn from a page that chose none (a phone talking through the
+// laptop) thought on the laptop's model, as above, but always at the house's medium: never at the effort chosen on the
+// laptop's orb screen, nor at max with ultracode on. The site now says when its level is only the house's
+// (own-relay.mjs houseEffort), and the page that relays the turn then thinks at its own.
+await ok('the page that relays a turn thinks at the effort the turn asked; a level that is only the house\'s gives way to its own', async () => {
+  store.clear();
+  store.set('y3k.roomEffort', 'high');   // chosen on this page's orb screen
+  assert.equal((await relayed({ effort: 'medium', houseEffort: true })).effort, 'high', 'a turn that asked for no level did not think at the effort chosen here');
+  assert.equal((await relayed({ effort: 'medium' })).effort, 'medium', 'a level asked where the person talks gave way to this page\'s');
+  assert.equal((await relayed({ effort: 'low' })).effort, 'low', 'a turn that must not think (an opening, the rescue) was made to');
+  assert.equal((await relayed({ effort: 'medium', houseEffort: 'yes' })).effort, 'medium', 'anything but true said the level was only the house\'s');
+  store.set('y3k.roomUltracode', 'on');   // ultracode, from this page's orb screen: the voice thinks at max
+  assert.equal((await relayed({ effort: 'medium', houseEffort: true })).effort, 'max', 'ultracode on here, and the voice did not think at max');
+  store.clear();                         // nothing chosen here either: the house's own
+  assert.equal((await relayed({ effort: 'medium', houseEffort: true })).effort, 'medium');
+  assert.ok(!('effort' in (await relayed({}))), 'a turn that names no effort was given one');
+  store.clear();
 });
 
 console.log('\nthe stream:');

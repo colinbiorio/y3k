@@ -60,6 +60,10 @@ const ACCOUNT_STATE = {
   'y3k.brain': JSON.stringify({ provider: 'anthropic', key: 'sk-ant-a', model: 'm' }),
   'y3k.brainKeys': JSON.stringify({ anthropic: { key: 'sk-ant-a', model: 'm' } }),
   'y3k.brainPick': 'anthropic', 'y3k.brainModels': '{}', 'y3k.ownBrain': '{"provider":"claude"}', 'y3k.ownModel': '{}',
+  'y3k.roomModel': '{"claude":"claude-opus-5-5"}', 'y3k.liveModel': '{"claude":"opus"}', 'y3k.roomEffort': 'high', 'y3k.roomUltracode': 'on',
+  // ultracode's "always", given on the orb screen's own sheet (room-choice.js) or on kode's (code-view.js), and rapid's
+  // were its sheet ever to keep one: the next person is asked for themselves (review, 7 Dec 2026)
+  'y3k.consent.room-ultracode': 'always', 'y3k.consent.kode-ultracode': 'always', 'y3k.consent.kode-rapid': 'always',
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
   'y3k.lichess': '{"token":"lip_a"}', 'y3k.lichess.bot': '{"token":"lip_bot"}', 'y3k.lichess.pkce': '{}',
@@ -111,7 +115,16 @@ await ok('every name the client keeps a key or the hours under is one sign-out f
   assert.match(read('src/settings.js'), /const PICK = 'y3k\.brainPick';/);
   assert.match(read('src/settings.js'), /const MODELS_PREF = 'y3k\.brainModels';/);
   assert.match(read('src/tend.js'), /const LEASE_KEY = 'y3k\.hours\.lease';/);
-  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
+  // the room's model (own-brain.js, 6 Dec 2026), and kode's that it follows until one is chosen
+  assert.match(read('src/own-brain.js'), /const LIVE_KEY = 'y3k\.liveModel';[\s\S]*const ROOM_KEY = 'y3k\.roomModel';/);
+  assert.match(read('src/own-brain.js'), /const EFFORT_KEY = 'y3k\.roomEffort', ULTRA_KEY = 'y3k\.roomUltracode';/);
+  // (and the orb screen's ultracode "always", asked as its own kind: src/main.js; kode's ultracode and rapid, asked as
+  // theirs: src/code/code-view.js, under the names consent.js keeps an "always" under)
+  assert.match(read('src/main.js'), /consent\(\{ kind: 'room-ultracode',/);
+  assert.match(read('src/code/code-view.js'), /consent\(\{ kind: 'kode-ultracode',/);
+  assert.match(read('src/code/code-view.js'), /consent\(\{ kind: 'kode-rapid',/);
+  assert.match(read('src/consent.js'), /const KEY = \(kind\) => `y3k\.consent\.\$\{kind\}`;/);
+  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
     assert.ok(list.includes(`'${k}'`), k + ' is not forgotten on sign-out');
   }
   assert.ok(list.includes('KEYS_KEY'), 'the kept keys are not forgotten on sign-out');
@@ -247,7 +260,8 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null } = 
     document: { createElement: () => ({ value: '', textContent: '', dataset: {}, append() {}, addEventListener() {}, classList: { add() {} } }), getElementById: () => null },
     getBrainConfig: brain.getBrainConfig, setBrainConfig: brain.setBrainConfig, keyFor: brain.keyFor, forgetKey: brain.forgetKey,
     checkOwnBrain: async () => false,
-    ownChoice: ownBrain.ownChoice, ownChoiceFor: ownBrain.ownChoiceFor, setOwnChoice: ownBrain.setOwnChoice, ownModel: ownBrain.ownModel, setOwnModel: ownBrain.setOwnModel,
+    ownChoice: ownBrain.ownChoice, ownChoiceFor: ownBrain.ownChoiceFor, setOwnChoice: ownBrain.setOwnChoice, roomPick: ownBrain.roomPick, setRoomModel: ownBrain.setRoomModel,
+    roomChosen: ownBrain.roomChosen, SAME_AS_KODE: ownBrain.SAME_AS_KODE, SAME_AS_KODE_LABEL: ownBrain.SAME_AS_KODE_LABEL, sameAsKodeLine: ownBrain.sameAsKodeLine, ownName: (o) => o.model,
     heardModels: async () => null, ownState: () => ({ state: liveNow ? 'ready' : 'error' }), ownLive: () => liveNow, claudeCodeStatus: async () => ({ reach: 'offline' }),
     modelsFor: async () => [{ id: 'm-catalog' }], modelName: (id) => id,
     getControls: () => ({}), setControl() {}, onPaneShown: {}, modal: { hidden: false }, close() {},
@@ -332,6 +346,26 @@ await ok('Claude Code is on every account\'s list, and on no guest\'s', async ()
   assert.ok(!guest.values.includes('claude'), 'a guest is offered a relay that needs an account');
   assert.deepEqual(guest.values, ['anthropic', 'openai', 'openrouter']);
   assert.notEqual(guest.p.provider(), 'claude');
+});
+
+// The Model row is the same value as the orb screen's list (own-brain.js roomChosen): a pick there stood for good, and
+// the room never followed kode again (Colin, 2 Nov: "it should always route to whatever the user is currently using").
+await ok('Claude Code\'s Model row offers "Same as kode" first, on while nothing is chosen for the room; choosing it lets a choice go', async () => {
+  const p = openBrainPane({ pick: 'claude', own: 'claude' });
+  store.set('y3k.liveModel', JSON.stringify({ claude: 'claude-opus-5-5' }));   // kode's conversation
+  p.me.res(meIs({ founder: false }));
+  await settle();
+  assert.equal(p.provider(), 'claude');
+  const sel = p.els['brain-model'];
+  assert.deepEqual(sel.options.map((o) => o.value), [ownBrain.SAME_AS_KODE, 'm-catalog'], 'not first on the row');
+  assert.equal(sel.options[0].textContent, 'Same as kode');
+  assert.equal(sel.options[0].dataset.desc, 'kode is on claude-opus-5-5 now', 'its line does not say what kode is on');
+  assert.equal(sel.value, ownBrain.SAME_AS_KODE, 'following kode, the row says a model chosen');
+  sel.value = 'm-catalog'; sel.fire('change');
+  assert.equal(ownBrain.roomChosen('claude'), 'm-catalog');
+  sel.value = ownBrain.SAME_AS_KODE; sel.fire('change');
+  assert.equal(ownBrain.roomChosen('claude'), null, 'the choice was kept');
+  assert.equal(ownBrain.roomPick('claude'), 'claude-opus-5-5', 'the room does not follow kode again');
 });
 
 await ok('with no key and no choice, an account with no y3kode is shown a key provider with nothing in use, not Claude Code', async () => {

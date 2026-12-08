@@ -2114,6 +2114,8 @@ const makeChat = new Function('d', `
   function clearChatImage() { chatImageB64 = null; }
   const computerLine = () => false;   // the orb using the computer (computer.test.mjs has its own)
   const speedReadout = { start() {}, text() {}, done() {} };   // how fast it wrote (speed.test.mjs has its own)
+  // the name under the wordmark told what answered (own-brain-page.test.mjs and room-turn.test.mjs have their own)
+  const roomPick = () => null, onOwnPlan = () => false, answeredBy = () => null, noteAnswered = () => {}, showThinking = () => {};
   ${['queueMessage', 'flushQueued', 'runReply', 'leaveHomeHosting', 'runKommand', 'sendChat'].map(fnOf).join('\n')}
   return { runReply, queueMessage, flushQueued, leaveHomeHosting, sendChat,
     get busy() { return busy; }, set busy(v) { busy = v; }, get queued() { return queued; },

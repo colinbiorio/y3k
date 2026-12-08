@@ -12,7 +12,8 @@
 
 import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, keyFields } from './brain.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
-import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, ownModel, setOwnModel, heardModels, engineCmd } from './own-brain.js';
+import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, heardModels, engineCmd } from './own-brain.js';
+import { ownName } from './model-mark.js';
 import { shown as speedShown, setShown as setSpeedShown, recent as recentSpeeds, byModel as speedsByModel, fmtRate, fmtSec, testSpeed, testModels } from './speed.js';
 import { modelsFor, modelName } from './models.js';
 import { detectPlatform, pickBuild } from './code/platform.js';
@@ -1744,7 +1745,8 @@ function kommandPane() {
       try { const a = JSON.parse(localStorage.getItem(MODELS_PREF) || '{}') || {}; a[p] = m; localStorage.setItem(MODELS_PREF, JSON.stringify(a)); } catch { /* private window */ }
     };
     let modelsSeq = 0, shownModels = [];
-    function fillModels(list, value) {
+    // lead: a choice first that is no model (Claude Code's "Same as kode"), never one the speed test runs
+    function fillModels(list, value, lead = null) {
       modelSel.innerHTML = '';
       const add = (m, first = false) => {
         const o = document.createElement('option');
@@ -1752,8 +1754,8 @@ function kommandPane() {
         if (m.desc) o.dataset.desc = m.desc;
         if (first) modelSel.prepend(o); else modelSel.appendChild(o);
       };
-      for (const m of list) add(m);
-      if (value && !list.some((m) => m.id === value)) add({ id: value }, true);   // a model no list names any more stays chosen
+      for (const m of lead ? [lead, ...list] : list) add(m);
+      if (value && value !== lead?.id && !list.some((m) => m.id === value)) add({ id: value }, true);   // a model no list names any more stays chosen
       shownModels = list;
       modelSel.value = value && [...modelSel.options].some((o) => o.value === value) ? value : (list[0]?.id || '');
       modelRow.hidden = !modelSel.options.length;
@@ -1764,7 +1766,11 @@ function kommandPane() {
       const live = v === 'claude' ? await heardModels('claude').catch(() => null) : null;
       const list = await modelsFor(v, { live });
       if (seq !== modelsSeq || $('brain-provider').value !== v) return;
-      fillModels(list, v === 'claude' ? (ownModel('claude') || 'default') : (keyFor(v)?.model || prefModel(v)));
+      if (v !== 'claude') { fillModels(list, keyFor(v)?.model || prefModel(v)); return; }
+      // Claude Code's: the room's model, the same value as the orb screen's list (own-brain.js roomChosen), with
+      // "Same as kode" first, on while nothing is chosen for the room, its line saying what that is now
+      const same = { id: SAME_AS_KODE, label: SAME_AS_KODE_LABEL, desc: sameAsKodeLine('claude', (m) => ownName({ model: m, heard: live })) };
+      fillModels(list, roomChosen('claude') || SAME_AS_KODE, same);
     }
     // ONLY THE LATEST KEY IS ANSWERED. The lookup build() starts for the saved
     // key could land after Clear (or after a new key was typed) and save the
@@ -1962,11 +1968,11 @@ function kommandPane() {
       paintSpeeds();
       function testLine(r, fastest) {
         if (!r.ok) return speedLine(r.label, 'failed', r.error);
-        const inUse = (ownModel('claude') || 'default') === r.id;
+        const inUse = (roomPick('claude') || 'default') === r.id;
         const use = document.createElement('button');
         use.type = 'button'; use.className = 'btn small'; use.textContent = inUse ? 'In use' : 'Use'; use.disabled = inUse;
         use.addEventListener('click', () => {
-          setOwnModel('claude', r.id);
+          setRoomModel('claude', r.id);
           if ([...modelSel.options].some((o) => o.value === r.id)) modelSel.value = r.id;
           for (const b of speedOut.querySelectorAll('button')) { b.disabled = false; b.textContent = 'Use'; }
           use.disabled = true; use.textContent = 'In use';
@@ -2018,7 +2024,7 @@ function kommandPane() {
       });
       modelSel.addEventListener('change', () => {
         const v = provSel.value, m = modelSel.value;
-        if (v === 'claude') { setOwnModel('claude', m); return; }
+        if (v === 'claude') { setRoomModel('claude', m); return; }   // the same value as the orb screen's dropdown
         if (!isKey(v)) return;
         setPrefModel(v, m);
         const key = keyEl.value.trim();
@@ -2142,7 +2148,8 @@ function kommandPane() {
         if (isKey(v) && !keyEl.value) showKey(v);   // as the list's first decision does, below
       }
       window.addEventListener('y3k:own-brain-state', () => { follow(); refreshCard(); });
-      onPaneShown.brain = () => { follow(); refreshCard(); };
+      // shown again: the Model row says the room's model as it is now (chosen on the orb screen since, or kode's)
+      onPaneShown.brain = () => { follow(); refreshCard(); if (provSel.value === 'claude') showModels('claude'); };
 
       // First the list without knowing who you are, then again once the site
       // says. THE CHOICE IS MADE ONCE, on the second pass (2026-10-08). Before
