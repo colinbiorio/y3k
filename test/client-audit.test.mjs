@@ -535,6 +535,8 @@ const tendSrc = read('src/tend.js')
   .replace("from './brain.js'", `from '${pathToFileURL(join(ROOT, 'src/brain.js')).href}'`)
   .replace("from './motion.js'", `from '${pathToFileURL(join(ROOT, 'src/motion.js')).href}'`)
   .replace("from './reading.js'", `from '${pathToFileURL(join(ROOT, 'src/reading.js')).href}'`)
+  // (and since 8 Dec 2026 own-brain.js, for a slow beat's own reason: recentOwnFailure)
+  .replace("from './own-brain.js'", `from '${pathToFileURL(join(ROOT, 'src/own-brain.js')).href}'`)
   .replaceAll("import('./main.js')", `import('${mainStandIn}')`);
 assert.ok(!/from '\.\//.test(tendSrc) && !tendSrc.includes("import('./"), 'tend.js imports something this stand-in does not cover');
 const docBody = new Set();
