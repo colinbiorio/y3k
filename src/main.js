@@ -2132,7 +2132,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
 
   return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // where it reached, on its person's own home screen (brain.js reachOf)
-    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null, held: !!result?.held };
+    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
 
 // Publish a turn to viewers ONLY while broadcasting. Going live is now an
@@ -2226,10 +2226,10 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
   if (roomGen === gen && r?.invite && !r.local && !r.seeded) showInvite(r.invite);
   // WHERE IT REACHED (talk): the page opens in the background now, the floor
-  // open, and comes back to it in a turn of its own (a new address they did
-  // not name, after a page it read or while its memory holds someone else's
-  // words, only on their tap: `stranger`, above, and the site's `held`)
-  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen, stranger, held: !!r.held, said });
+  // open, and comes back to it in a turn of its own (a new address their words
+  // did not write, only on their tap; a search, only on their tap while a page
+  // is in the window: `said` and `stranger`, above)
+  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen, stranger, said });
   // …and the komputer, awake, is not handed the same ask on its next beat: the
   // conversation went there itself (the beat hears of the reply: tend.noteChat)
   if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;

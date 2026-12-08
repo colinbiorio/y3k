@@ -471,8 +471,9 @@ function reachOf(p) {
     ...(['down', 'up', 'top', 'bottom'].includes(p.scroll) ? { scroll: p.scroll } : {}),
     ...(p.readMore === true ? { readMore: true } : {}),
     ...(open.length ? { open } : {}),
-    // what it carries of its memory holds someone else's words (server.mjs reachedFor)
-    ...(p.held === true ? { held: true } : {}),
+    // (the site also says `held`, that its memory holds someone else's words:
+    // nothing here acts on it. Without their tap only what their own words
+    // decide is done, whatever the memory holds: reading.js, open-sites.js)
   };
 }
 // A TURN THAT BROUGHT A PAGE HOLDS SOMEONE ELSE'S WORDS (6 Dec 2026). The page

@@ -263,7 +263,7 @@ await ok('a reply\'s sites are opened after it is said, from its person\'s own h
   assert.match(h, /if \(roomGen === gen && browse && r\?\.open\?\.length && !r\.local && !r\.seeded\) openSites\.open\(r\.open, \{ said \}\);/);
   assert.match(main, /openWindow: \(u\) => window\.open\(u, '_blank', 'noopener'\),/);
   assert.match(main, /chip: \(label, go\) => chipLine\(\)\.add\(label, 12000, go\),/);   // (one chip at a time since 7 Dec 2026: src/chips.js)
-  assert.match(main, /open: result\?\.open \|\| null, held: !!result\?\.held \};/, 'the turn drops its sites on the way to handle');
+  assert.match(main, /open: result\?\.open \|\| null \};/, 'the turn drops its sites on the way to handle');
   assert.match(read('src/brain.js'), /\.\.\.\(open\.length \? \{ open \} : \{\}\),/);
   // the y3k app sends window.open to the person's browser (desktop/main.cjs)
   assert.match(read('desktop/main.cjs'), /setWindowOpenHandler\(\(\{ url \}\) => \{ away\(url\); return \{ action: 'deny' \}; \}\);/);

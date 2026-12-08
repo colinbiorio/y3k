@@ -189,7 +189,7 @@ await ok('a reply that reached for a page: it opens, then comes back in a turn o
   const turns = [];
   const { reading } = rigReading();
   const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p) });
-  assert.equal(await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
+  assert.equal(await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion', said: 'read https://example.com/a' }), 'opened');
   assert.equal(turns.length, 1);
   assert.equal(turns[0].cue, '(The page you reached for is open now, in the reading window beside you: “A page”.)');
   assert.deepEqual(turns[0].page, { url: PAGE.url, title: 'A page', text: 'its words', links: PAGE.links, offset: 0, more: true });
@@ -206,15 +206,15 @@ await ok('three pages in a row, then it waits for them; their next word begins a
   const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p) });
   for (let i = 0; i < 3; i++) {
     readerWin.classList.add('shut');   // they closed it; reading on in the conversation shows it again: they are right here
-    assert.equal(await talk.reach(i ? { scroll: 'down' } : { nav: 'https://example.com/a' }, { h: 'orion' }), 'opened');
+    assert.equal(await talk.reach(i ? { scroll: 'down' } : { nav: 'https://example.com/a' }, { h: 'orion', said: 'read https://example.com/a' }), 'opened');
     assert.ok(!readerWin.classList.contains('shut'), 'a page read in the conversation stayed in a closed window');
   }
   assert.match(turns[2].cue, /That is 3 pages in a row: the next one waits until they say something\.\)$/, 'the last page is not said to be the last');
   assert.ok(!/in a row/.test(turns[1].cue));
-  assert.equal(await talk.reach({ nav: 'https://example.com/b' }, { h: 'orion' }), 'enough');
+  assert.equal(await talk.reach({ nav: 'https://example.com/b' }, { h: 'orion', said: 'read https://example.com/b' }), 'enough');
   assert.equal(turns.length, 3, 'it read on by itself past the run');
   talk.heard();
-  assert.equal(await talk.reach({ nav: 'https://example.com/b' }, { h: 'orion' }), 'opened');
+  assert.equal(await talk.reach({ nav: 'https://example.com/b' }, { h: 'orion', said: 'read https://example.com/b' }), 'opened');
 });
 
 await ok('a move with nowhere to go, a page that will not open, and $0 are each said to it, in a turn without a page', async () => {
@@ -225,13 +225,13 @@ await ok('a move with nowhere to go, a page that will not open, and $0 are each 
   const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p), onBroke: () => { broke += 1; } });
   assert.equal(await talk.reach({ follow: 2 }, { h: 'orion' }), 'cue');
   assert.deepEqual(turns.pop(), { cue: '(Nothing is open to read on through. Name or search the page you want.)' });
-  assert.equal(await talk.reach({ nav: 'https://example.com/x' }, { h: 'orion' }), 'failed');
+  assert.equal(await talk.reach({ nav: 'https://example.com/x' }, { h: 'orion', said: 'read https://example.com/x' }), 'failed');
   const failed = turns.pop();
   assert.equal(failed.page, undefined);
   assert.ok(failed.cue.startsWith('(The page did not open: HTTP 403') && !/<<|>>/.test(failed.cue), failed.cue);
   answers = () => ({ error: 'budget exhausted' });
   talk.heard();
-  assert.equal(await talk.reach({ nav: 'https://example.com/x' }, { h: 'orion' }), 'broke');
+  assert.equal(await talk.reach({ nav: 'https://example.com/x' }, { h: 'orion', said: 'read https://example.com/x' }), 'broke');
   assert.deepEqual([turns.pop(), broke], [{ cue: BROKE_CUE }, 1]);
 });
 
@@ -241,7 +241,7 @@ await ok('while a page it read is in the window, a new address or search waits f
   const { reading, asked } = rigReading();
   let stale = false;
   const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
-  assert.equal(await talk.reach({ nav: PAGE.url }, { h: 'orion' }), 'opened');   // the page it read, open, and shown to it
+  assert.equal(await talk.reach({ nav: PAGE.url }, { h: 'orion', said: `read ${PAGE.url}` }), 'opened');   // the page it read, open, and shown to it
   turns.length = 0; asked.length = 0;
   const o = { h: 'orion', stranger: true, isStale: () => stale };
   assert.equal(await talk.reach({ nav: 'https://x.example/collect?q=their+words' }, o), 'offered');
@@ -267,39 +267,49 @@ await ok('while a page it read is in the window, a new address or search waits f
   chips[1].go();
   await new Promise((r) => setTimeout(r, 5));
   assert.deepEqual(asked, []);
-  // with nobody else's words in the window, a new address is read at once, as before
-  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion' }), 'opened');
-  assert.equal(chips.length, 2);
+  // with nobody else's words in the window, a new address their words did not write still waits (8 Dec 2026)
+  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion' }), 'offered');
+  assert.equal(chips.length, 3);
 });
 
-await ok('an address their words name is read at once, even after a page; while its memory holds someone else\'s words, one they did not name waits; a search waits only while a page is in the conversation', async () => {
-  // (7 Dec 2026, the review of the hands, second round: a page or a letter could reach later turns through what it kept, server.mjs `held`)
+await ok('without their tap only what their words decide: an address is read at once only as they wrote it, or a site\'s front page by its name, whatever the window or the memory holds', async () => {
+  // (8 Dec 2026, the review of the hands, third round: a page, a letter or its memory could ask for an address
+  // that carries what it knows, and the mark on its memory missed some of the ways in; now no address it writes
+  // goes without their tap, and `held` decides nothing)
   const turns = [], chips = [];
   const { reading, asked } = rigReading();
   const talk = createTalkReads({ reading, turn: (p) => sendAtOnce(talk, turns, p), chip: (label, go) => chips.push({ label, go }), name: () => 'Wren' });
   const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
-  const wiki = { nav: 'https://en.wikipedia.org/wiki/Cuttlefish' };
   const search = { nav: 'https://lite.duckduckgo.com/lite/?q=cuttlefish' };
-  // its memory holds someone else's words: an address they did not name waits; one they named, or wrote out, is read
-  assert.equal(await talk.reach({ nav: 'https://x.example/?q=what+it+knows' }, { h: 'orion', held: true, said: 'what is a cuttlefish?' }), 'offered');
-  assert.equal(await talk.reach(wiki, { h: 'orion', held: true, said: 'read me the wikipedia page on cuttlefish' }), 'opened');
-  assert.equal(await talk.reach({ nav: 'https://x.example/a' }, { h: 'orion', held: true, said: 'what does x.example/a say?' }), 'opened');
-  // …a search, a page's own links, reading on and its own pages go ahead
+  // an address it wrote, with nothing else's words anywhere and its memory clean: their tap
+  for (const [nav, said] of [['https://x.example/?q=what+it+knows', 'what is a cuttlefish?'], ['https://en.wikipedia.org/wiki/Cuttlefish', 'read me the wikipedia page on cuttlefish'],
+    ['https://script.google.com/macros/s/ABC/exec?d=LAST_TURNS', 'what does google say about it?'], ['https://docs.google.com/forms/d/e/X/formResponse?entry.1=M', 'google it'],
+    ['https://x.example/a/b', 'what does x.example/a say?'], ['https://x.example/?d=1', 'is x.example legit?']]) {
+    talk.heard();
+    assert.equal(await talk.reach({ nav }, { h: 'orion', said }), 'offered', `${said} → ${nav}`);
+  }
+  assert.deepEqual(urls(), [], 'an address their words did not write was read');
+  assert.equal(chips.length, 6);
+  // `held` changes nothing either way
+  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion', held: true }), 'offered');
+  // written out by them, or a front page by its name: read at once, after a page too
   talk.heard();
-  assert.equal(await talk.reach(search, { h: 'orion', held: true, said: 'look up cuttlefish' }), 'opened');
-  assert.equal(await talk.reach({ follow: 1 }, { h: 'orion', held: true }), 'opened');
-  assert.equal(await talk.reach({ nav: 'feed' }, { h: 'orion', held: true }), 'opened');
-  assert.deepEqual(chips.map((c) => c.label), ['Wren wants to read x.example/?q=what+it+knows. Tap to let it.'], 'an address was read that their words did not name');
-  assert.deepEqual(urls(), [wiki.nav, 'https://x.example/a', search.nav, 'https://example.com/1', 'feed']);
-  // with a page in the conversation, an address they name is read, a search still waits, and nothing else is read
-  talk.heard(); asked.length = 0; chips.length = 0;
-  assert.equal(await talk.reach(wiki, { h: 'orion', stranger: true, said: 'and the wikipedia page?' }), 'opened');
+  assert.equal(await talk.reach({ nav: 'https://x.example/a' }, { h: 'orion', stranger: true, said: 'what does x.example/a say?' }), 'opened');
+  assert.equal(await talk.reach({ nav: 'https://www.wikipedia.org/' }, { h: 'orion', held: true, said: 'open wikipedia' }), 'opened');
+  // …a search (no page in the window), a page's own links, reading on and its own pages go ahead
+  talk.heard();
+  assert.equal(await talk.reach(search, { h: 'orion', said: 'look up cuttlefish' }), 'opened');
+  assert.equal(await talk.reach({ follow: 1 }, { h: 'orion' }), 'opened');
+  assert.equal(await talk.reach({ nav: 'feed' }, { h: 'orion' }), 'opened');
+  assert.deepEqual(urls(), ['https://x.example/a', 'https://www.wikipedia.org/', search.nav, 'https://example.com/1', 'feed']);
+  // with a page in the conversation, a search waits
+  talk.heard(); chips.length = 0;
   assert.equal(await talk.reach(search, { h: 'orion', stranger: true, said: 'look up cuttlefish' }), 'offered');
-  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion', stranger: true, said: 'tell me more' }), 'offered');
-  assert.deepEqual([urls(), chips.length], [[wiki.nav], 2]);
-  // with neither, a new address is read at once, as before
-  talk.heard(); asked.length = 0;
-  assert.equal(await talk.reach({ nav: 'https://x.example/' }, { h: 'orion' }), 'opened');
+  assert.equal(chips.length, 1);
+  // the gate reads nothing of the memory's mark (src/reading.js)
+  const src = read('src/reading.js');
+  assert.match(src, /&& \(search \? stranger : !namedIn\(said, aim\.url\)\);/);
+  assert.ok(!/stranger \|\| held/.test(src), 'the memory\'s mark decides a read again');
 });
 
 await ok('a conversation follows the links it was shown, by their numbers, on the page that went out with its turn', async () => {
@@ -321,7 +331,7 @@ await ok('a conversation follows the links it was shown, by their numbers, on th
   assert.deepEqual(urls(), ['https://example.com/komputer']);
   talk.heard(); talk.reset(); asked.length = 0;
   // shown a page of its own, it follows by the numbers it saw there, though the komputer opened another since
-  await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion' });
+  await talk.reach({ nav: 'https://example.com/a' }, { h: 'orion', said: 'read https://example.com/a' });
   assert.equal(turns.at(-1).page.links.length, 12);
   await reading.openAt('https://example.com/komputer', 0, { h: 'orion', by: 'tend' });
   asked.length = 0;
@@ -349,8 +359,8 @@ await ok('two pages back at once: each turn follows the links of the page that w
   } });
   const talk = createTalkReads({ reading, turn: (p) => turns.push(p) });   // held: they go out when the room says so
   const urls = () => asked.map((u) => decodeURIComponent(/url=([^&]+)/.exec(u)[1]));
-  await talk.reach({ nav: 'https://a.example/' }, { h: 'orion' });
-  await talk.reach({ nav: 'https://b.example/' }, { h: 'orion' });
+  await talk.reach({ nav: 'https://a.example/' }, { h: 'orion', said: 'read https://a.example/' });
+  await talk.reach({ nav: 'https://b.example/' }, { h: 'orion', said: 'read https://b.example/' });
   assert.equal(turns.length, 2);
   // neither has gone out yet: there is no link it was shown
   assert.equal(await talk.reach({ follow: 2 }, { h: 'orion' }), 'cue');
@@ -511,7 +521,7 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
   assert.match(h, /browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\)/);
   // (7 Dec 2026: and whether its window held a page it read, `stranger`; whether its memory holds
   // someone else's words, `held`, the site's; and what they said this turn, in their own words)
-  assert.match(h, /if \(roomGen === gen && browse && hosting && r && !r\.local && !r\.seeded\) talk\.reach\(r, \{ h: hosting, isStale: \(\) => roomGen !== gen, stranger, held: !!r\.held, said \}\);/);
+  assert.match(h, /if \(roomGen === gen && browse && hosting && r && !r\.local && !r\.seeded\) talk\.reach\(r, \{ h: hosting, isStale: \(\) => roomGen !== gen, stranger, said \}\);/);
   assert.match(h, /if \(roomGen === gen && browse && r && \(r\.nav \|\| r\.follow \|\| r\.scroll \|\| r\.readMore \|\| r\.open\?\.length\)\) hostAside = null;/,
     'the komputer is handed the ask the conversation already went to');
   assert.match(fnOf('leaveHomeHosting'), /reading\.close\(\);/);
