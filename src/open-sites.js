@@ -28,7 +28,7 @@ export const hostOf = (u) => { try { return new URL(u).host; } catch { return St
 // held to about `n` characters. One line, no block or fence markers. The
 // place itself is always whole: the end of a name says whose it is
 // ("www.instagram.com.aaaa.evil.example"), so a long address loses its tail
-// and never its place. Anything that is not a web address is said as written.
+// and never its place, and says how much of its tail it lost ("… (+132 more)"). Anything that is not a web address is said as written.
 const oneLine = (s) => String(s ?? '').replace(/<<|>>|```|"""/g, ' ').replace(/\s+/g, ' ').trim();
 const cutTo = (s, n) => (s.length > n ? `${s.slice(0, Math.max(1, n) - 1)}…` : s);
 export function addressOf(u, n = 80) {
@@ -38,7 +38,12 @@ export function addressOf(u, n = 80) {
   const place = oneLine(x.host);
   const carries = oneLine(`${x.pathname}${x.search}${x.hash}`);
   // a bare place stays bare: "www.instagram.com", not "www.instagram.com/"
-  return carries === '/' ? place : place + cutTo(carries, Math.max(2, n - place.length));
+  if (carries === '/') return place;
+  // a cut tail says how much it hides, so padding cannot hide a query behind it
+  const room = Math.max(2, n - place.length);
+  if (carries.length <= room) return place + carries;
+  const keep = room - 1;
+  return `${place}${carries.slice(0, keep)}… (+${carries.length - keep} more)`;
 }
 
 // A SITE THEIR OWN WORDS NAME (7-8 Dec 2026, the review of the hands). Without

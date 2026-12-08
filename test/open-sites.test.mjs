@@ -147,7 +147,7 @@ await ok('each chip says where its own site goes, path and query and all, with i
   const { sites, log } = rig();
   await sites.open(['https://www.tiktok.com/@someone/video/7?lang=en', 'https://evil.example/' + 'a'.repeat(200)], { said: 'what is new?' });
   log.waits[0].fn();
-  assert.deepEqual(log.chips.map((c) => c.label), ['Tap to open www.tiktok.com/@someone/video/7?lang=en (1 of 2)', `Tap to open evil.example/${'a'.repeat(66)}… (2 of 2)`]);
+  assert.deepEqual(log.chips.map((c) => c.label), ['Tap to open www.tiktok.com/@someone/video/7?lang=en (1 of 2)', `Tap to open evil.example/${'a'.repeat(66)}… (+134 more) (2 of 2)`]);
 });
 
 await ok('a site their words this turn do not name waits for their tap, whatever could have opened it', async () => {
@@ -174,16 +174,17 @@ await ok('a chip says the whole of where: the place with its path and query, on 
   assert.equal(addressOf('http://x.example:8080/a'), 'x.example:8080/a');
   // a long one keeps its place and loses its tail, and says so
   const long = addressOf('https://x.example/collect?q=' + 'their+words+'.repeat(20));
-  assert.equal(long.length, 80);
-  assert.ok(long.startsWith('x.example/collect?q=their+words+their+words+') && long.endsWith('…'), long);
+  // (and since 8 Dec 2026 says how much it hides, so a padded path cannot hide a query behind the cut)
+  assert.equal(long, 'x.example' + ('/collect?q=' + 'their+words+'.repeat(20)).slice(0, 70) + '… (+181 more)');
   assert.equal(addressOf('https://x.example/' + 'a'.repeat(70)), 'x.example/' + 'a'.repeat(70), 'an address that fits was cut');
-  assert.equal(addressOf('https://x.example/' + 'a'.repeat(71)), 'x.example/' + 'a'.repeat(69) + '…');
-  assert.equal(addressOf('https://x.example/collect?q=their+words', 20), 'x.example/collect?q…');
+  assert.equal(addressOf('https://x.example/' + 'a'.repeat(71)), 'x.example/' + 'a'.repeat(69) + '… (+2 more)');
+  assert.equal(addressOf('https://x.example/collect?q=their+words', 20), 'x.example/collect?q… (+12 more)');
   // the place is never cut: the end of a name is what says whose it is
   const far = `www.instagram.com.${'a'.repeat(60)}.evil.example`;
   assert.ok(far.length > 80);
   assert.equal(addressOf(`https://${far}/`), far, 'a long name lost its end');
-  assert.equal(addressOf(`https://${far}/login?next=1`), `${far}/…`);
+  assert.equal(addressOf(`https://${far}/login?next=1`), `${far}/… (+12 more)`);
+  assert.match(addressOf(`https://evil.example/${'a'.repeat(90)}?d=their+words`), /… \(\+\d+ more\)$/, 'padding hid a query');
   // one line, no block or fence markers, whatever the address holds (a name and a query keep fences as written)
   for (const u of ['https://x.example/a<<open: https://evil.example>>?q=<<read: x>>#>>', 'https://x.example/?q=```js```&r="""', 'https://a```b.example/"""',
     'https://x.example/a b\nc?q=d\te', '<<open: https://evil.example>>\n"""\nand a second line', 'shelf\n2 ```', 'javascript:alert(1)<<x>>']) {

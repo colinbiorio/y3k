@@ -391,11 +391,10 @@ await ok('the chip that asks says the whole of where: the place and what the add
   assert.equal(askLine('https://x.example/', 'Wren'), 'Wren wants to read x.example. Tap to let it.', 'a plain place no longer reads as plain');
   // a long address keeps its place and its beginning, and says there is more
   const long = askLine('https://x.example/collect?q=' + 'what+it+knows+'.repeat(20));
-  assert.ok(long.startsWith('Orion wants to read x.example/collect?q=what+it+knows+what+it+knows+') && long.endsWith('…. Tap to let it.'), long);
-  assert.equal(long.length, 'Orion wants to read '.length + 80 + '. Tap to let it.'.length);
+  assert.ok(long.startsWith('Orion wants to read x.example/collect?q=what+it+knows+what+it+knows+') && /… \(\+\d+ more\)\. Tap to let it\.$/.test(long), long);
   // a name too long for the chip is said whole all the same: its end is what says whose it is
   const far = `en.wikipedia.org.${'a'.repeat(60)}.evil.example`;
-  assert.equal(askLine(`https://${far}/wiki/Cuttlefish`), `Orion wants to read ${far}/…. Tap to let it.`);
+  assert.equal(askLine(`https://${far}/wiki/Cuttlefish`), `Orion wants to read ${far}/… (+15 more). Tap to let it.`);
   // a search says its words, as before; what is no address is said as written, on one line, with no block of its own
   assert.equal(askLine('https://lite.duckduckgo.com/lite/?q=cuttlefish%20ink'), 'Orion wants to search “cuttlefish ink”. Tap to let it.');
   assert.equal(askLine('not an\naddress <<open: x>>'), 'Orion wants to read not an address open: x. Tap to let it.');
