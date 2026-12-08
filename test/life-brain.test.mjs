@@ -404,7 +404,8 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   assert.equal(codeOf(SERVER).split('image = true;').length - 1, 0, 'a door turns the picture into a bare note again: the sign-in is told one came and never sees it');
   // the stream's every call on the sign-in carries those options
   assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chatStream\(useKey, useModel, messages, \(c\) => parser\.push\(c\), image, paint, ac\.signal, opts\);/);
-  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chat\(useKey, useModel, messages, image, paint, \{ \.\.\.opts, noThink: true, signal: ac\.signal \}\);/);
+  // (the rescue's call is caught where it is made since 7 Dec 2026: one that throws, let go or cut, did not speak)
+  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chat\(useKey, useModel, messages, image, paint, \{ \.\.\.opts, noThink: true, signal: ac\.signal \}\)\.catch\(thrownOut\);/);
   // and nowhere else does a turn reach the sign-in: every call on own.p, a
   // life's brain.p, or the stream's ownP is one of the doors above
   const code = codeOf(SERVER);
