@@ -17,7 +17,7 @@
 // scrolling back and following a link all move that one gaze.
 
 import { unshut } from './windows.js';
-import { namedIn } from './open-sites.js';   // a site their own words name
+import { namedIn, addressOf } from './open-sites.js';   // a site their own words name, and where, as a chip says it
 
 const SPAN = 20000;   // the proxy's stretch of a page (fetchproxy.mjs), and the step a scroll moves by
 
@@ -179,22 +179,26 @@ export const viewOf = (p) => ({ url: p.url, links: (p.links || []).slice(0, LINK
 // while a page it read is still in the conversation, or its memory holds
 // someone else's words, an address they did not name in their own words this
 // turn (open-sites.js namedIn) is offered to them, on a chip that says where
-// (main.js toastTo), and read on their tap. A search waits while a page is in
-// the conversation: the search page can send it on. A page's own links were
-// set before it saw anything of theirs, and reading on goes nowhere new, so
-// those go ahead; the feed, its letters and its shelf never leave the site.
+// (main.js chipLine), and read on their tap. The chip says the whole of where:
+// the place and the path and query after it (open-sites.js addressOf), since
+// that is the part that would carry their words away, and with the place
+// alone such an address looked the same as a plain one. A search waits while
+// a page is in the conversation: the search page can send it on. A page's own
+// links were set before it saw anything of theirs, and reading on goes
+// nowhere new, so those go ahead; the feed, its letters and its shelf never
+// leave the site.
 const OWN_PAGE = /^(feed|letters|shelf([\s:].*)?)$/i;
 const SEARCHES = 'https://lite.duckduckgo.com/lite/?q=';   // where server.mjs resolveNav sends a search
 export function askLine(url, who = 'Orion') {
   const u = String(url || '');
-  let q = null, host = '';
-  try { const x = new URL(u); host = x.host; if (u.startsWith(SEARCHES)) q = x.searchParams.get('q') || ''; } catch { host = plain(u, 60); }
-  return q !== null ? `${who} wants to search “${plain(q, 80)}”. Tap to let it.` : `${who} wants to read ${host}. Tap to let it.`;
+  let q = null;
+  try { if (u.startsWith(SEARCHES)) q = new URL(u).searchParams.get('q') || ''; } catch { /* said as an address, below */ }
+  return q !== null ? `${who} wants to search “${plain(q, 80)}”. Tap to let it.` : `${who} wants to read ${addressOf(u)}. Tap to let it.`;
 }
 
 // reading: createReading's. turn({ cue, page, view }): a turn of its own,
 // after whatever is being said (main.js pageTurn; view: viewOf, for sent). onBroke: the budget is at $0
-// (main.js shows it). chip(label, go): a tap-to-go chip (main.js toastTo),
+// (main.js shows it). chip(label, go): a tap-to-go chip (main.js chipLine),
 // go() run on the tap. name(): what the presence is called, for the chip.
 // chainMax: pages in a row it may open before the person speaks again, so the
 // room never reads on and on by itself, on their plan.

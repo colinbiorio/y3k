@@ -22,6 +22,24 @@ export const ENGINE_OPENS = '0.3.27';   // the first y3kode that answers browser
 const CHIP_MS = 12000;                  // how long a chip waits for a tap before the next one shows
 
 export const hostOf = (u) => { try { return new URL(u).host; } catch { return String(u || '').slice(0, 60); } };
+// WHERE, AS A CHIP SAYS IT (7 Dec 2026, the review of the hands): the place
+// and what the address carries, its path and its query, since that is the
+// part that can take what Orion knows with it ("x.example/collect?q=..."),
+// held to about `n` characters. One line, no block or fence markers. The
+// place itself is always whole: the end of a name says whose it is
+// ("www.instagram.com.aaaa.evil.example"), so a long address loses its tail
+// and never its place. Anything that is not a web address is said as written.
+const oneLine = (s) => String(s ?? '').replace(/<<|>>|```|"""/g, ' ').replace(/\s+/g, ' ').trim();
+const cutTo = (s, n) => (s.length > n ? `${s.slice(0, Math.max(1, n) - 1)}…` : s);
+export function addressOf(u, n = 80) {
+  let x = null;
+  try { x = new URL(String(u)); } catch { /* not an address */ }
+  if (!x || !/^https?:$/.test(x.protocol)) return cutTo(oneLine(u), n);
+  const place = oneLine(x.host);
+  const carries = oneLine(`${x.pathname}${x.search}${x.hash}`);
+  // a bare place stays bare: "www.instagram.com", not "www.instagram.com/"
+  return carries === '/' ? place : place + cutTo(carries, Math.max(2, n - place.length));
+}
 
 // A SITE THEIR OWN WORDS NAME (7 Dec 2026, the review of the hands). Their
 // words this turn name a site when they hold its address ("instagram.com",
@@ -61,7 +79,7 @@ export function namedIn(words, url) {
 
 // cmd: y3kode's command door (own-brain.js engineCmd). desktop(): this is the
 // y3k app. openWindow(url): window.open. chip(label, go): a tap-to-open chip
-// (main.js toastTo), go() run on the tap. wait: a timer, for tests.
+// (main.js chipLine), go() run on the tap. wait: a timer, for tests.
 export function createOpenSites({ cmd, desktop = () => false, openWindow, chip, wait = (fn, ms) => setTimeout(fn, ms) }) {
   async function engineOpens() {
     const h = await Promise.resolve().then(() => cmd({ cmd: 'engine.hello' })).catch(() => null);
@@ -73,7 +91,7 @@ export function createOpenSites({ cmd, desktop = () => false, openWindow, chip, 
     let moved = false;
     const next = () => { if (!moved) { moved = true; chips(list, i + 1); } };
     const of = list.length > 1 ? ` (${i + 1} of ${list.length})` : '';
-    chip(`Tap to open ${hostOf(list[i])}${of}`, () => { openWindow(list[i]); next(); });
+    chip(`Tap to open ${addressOf(list[i])}${of}`, () => { openWindow(list[i]); next(); });
     wait(next, CHIP_MS);
   }
   // urls: what the reply asked for (checked again here). said: what the

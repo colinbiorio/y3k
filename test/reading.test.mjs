@@ -107,7 +107,7 @@ await ok('a new page opens the reading window again; the same page read further 
 
 console.log('\none open page (src/reading.js):');
 
-const { createReading, aimOf, createTalkReads, pageCue, whyCue, failCue, BROKE_CUE, pageFor } = await import('../src/reading.js');
+const { createReading, aimOf, createTalkReads, askLine, pageCue, whyCue, failCue, BROKE_CUE, pageFor } = await import('../src/reading.js');
 const { createOpenSites } = await import('../src/open-sites.js');
 const PAGE = { url: 'https://example.com/a', title: 'A page', text: 'its words', links: [{ label: 'one', url: 'https://example.com/1' }, { label: 'two', url: 'https://example.com/2' }],
   offset: 0, total: 50000, span: 20000, more: true, nextOffset: 20000 };
@@ -247,7 +247,8 @@ await ok('while a page it read is in the window, a new address or search waits f
   assert.equal(await talk.reach({ nav: 'https://x.example/collect?q=their+words' }, o), 'offered');
   assert.equal(await talk.reach({ nav: 'https://lite.duckduckgo.com/lite/?q=%5Cx.example%20their%20words' }, o), 'offered');
   assert.deepEqual([asked, turns], [[], []], 'a new address was read on the say-so of a turn whose window held a page');
-  assert.deepEqual(chips.map((c) => c.label), ['Wren wants to read x.example. Tap to let it.', 'Wren wants to search “\\x.example their words”. Tap to let it.']);
+  // (the chip says the path and the query too, where their words would ride: askLine, below)
+  assert.deepEqual(chips.map((c) => c.label), ['Wren wants to read x.example/collect?q=their+words. Tap to let it.', 'Wren wants to search “\\x.example their words”. Tap to let it.']);
   // the page's own links, reading on through it, and its own pages (no network) go ahead
   assert.equal(await talk.reach({ follow: 2 }, o), 'opened');
   assert.equal(await talk.reach({ scroll: 'down' }, o), 'opened');
@@ -288,7 +289,7 @@ await ok('an address their words name is read at once, even after a page; while 
   assert.equal(await talk.reach(search, { h: 'orion', held: true, said: 'look up cuttlefish' }), 'opened');
   assert.equal(await talk.reach({ follow: 1 }, { h: 'orion', held: true }), 'opened');
   assert.equal(await talk.reach({ nav: 'feed' }, { h: 'orion', held: true }), 'opened');
-  assert.deepEqual(chips.map((c) => c.label), ['Wren wants to read x.example. Tap to let it.'], 'an address was read that their words did not name');
+  assert.deepEqual(chips.map((c) => c.label), ['Wren wants to read x.example/?q=what+it+knows. Tap to let it.'], 'an address was read that their words did not name');
   assert.deepEqual(urls(), [wiki.nav, 'https://x.example/a', search.nav, 'https://example.com/1', 'feed']);
   // with a page in the conversation, an address they name is read, a search still waits, and nothing else is read
   talk.heard(); asked.length = 0; chips.length = 0;
@@ -370,6 +371,25 @@ await ok('two pages back at once: each turn follows the links of the page that w
   const h = m.slice(m.indexOf('async function handle('), m.indexOf('// --- The opening moment'));
   assert.match(h, /if \(page\?\.view\) talk\.sent\(page\.view\);\n  const r = await runReply\(/);
   assert.ok(h.indexOf('if (page && !browse)') < h.indexOf('talk.sent(page.view)'), 'a page that never went was taken as shown');
+});
+
+await ok('the chip that asks says the whole of where: the place and what the address carries, held to about 80 characters', () => {
+  // (7 Dec 2026, the review of the hands: it named only the place, so an address carrying their words or its memory looked the same as a plain one)
+  assert.equal(askLine('https://x.example/collect?q=their+words'), 'Orion wants to read x.example/collect?q=their+words. Tap to let it.');
+  assert.equal(askLine('https://x.example/wiki/Cuttlefish#Ink', 'Wren'), 'Wren wants to read x.example/wiki/Cuttlefish#Ink. Tap to let it.');
+  assert.equal(askLine('https://x.example/', 'Wren'), 'Wren wants to read x.example. Tap to let it.', 'a plain place no longer reads as plain');
+  // a long address keeps its place and its beginning, and says there is more
+  const long = askLine('https://x.example/collect?q=' + 'what+it+knows+'.repeat(20));
+  assert.ok(long.startsWith('Orion wants to read x.example/collect?q=what+it+knows+what+it+knows+') && long.endsWith('…. Tap to let it.'), long);
+  assert.equal(long.length, 'Orion wants to read '.length + 80 + '. Tap to let it.'.length);
+  // a name too long for the chip is said whole all the same: its end is what says whose it is
+  const far = `en.wikipedia.org.${'a'.repeat(60)}.evil.example`;
+  assert.equal(askLine(`https://${far}/wiki/Cuttlefish`), `Orion wants to read ${far}/…. Tap to let it.`);
+  // a search says its words, as before; what is no address is said as written, on one line, with no block of its own
+  assert.equal(askLine('https://lite.duckduckgo.com/lite/?q=cuttlefish%20ink'), 'Orion wants to search “cuttlefish ink”. Tap to let it.');
+  assert.equal(askLine('not an\naddress <<open: x>>'), 'Orion wants to read not an address open: x. Tap to let it.');
+  // …and the chip holds it: an address has nowhere to break, and a word wider than the toast ran out of it
+  assert.match(read('styles.css'), /#toast \{[^}]*overflow-wrap: anywhere;/, 'a long address runs out of the chip');
 });
 
 await ok('the notes say the page\'s own words only as plain words', () => {
@@ -553,7 +573,7 @@ await ok('a site opens on its own only when their words in this turn name it; an
   // a site they did not name, on a line of theirs that asks for nothing (a page, its memory or a letter could have asked for it)
   doneWith = { open: ['https://evil.example/login'] };
   await room.handle('what time is it in Tokyo?');
-  assert.deepEqual(await sites(log), { opened: [], offered: ['Tap to open evil.example'] }, 'a site opened on a line that names none');
+  assert.deepEqual(await sites(log), { opened: [], offered: ['Tap to open evil.example/login'] }, 'a site opened on a line that names none');
   // a page's turn carries none of their words: nothing it asks for opens
   doneWith = { open: [IG] };
   await room.handle('', null, { page: brought });
