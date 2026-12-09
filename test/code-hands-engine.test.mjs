@@ -118,11 +118,22 @@ const ASKS = [
   // and the same kinds again: a program named by a variable, $@ in a -c line, an alias or a git alias made to push, xargs
   '$g push', '"$(which git)" push', "bash -c 'git \"$@\"' _ push", "alias p='git push'; p", 'git config alias.ship push', 'echo push | xargs git',
   "echo 'git push' | xargs -I{} sh -c '{}'", "$'\\x67it' $'\\x70ush'", 'git $(echo push)', 'hub push', 'docker push me/app', 'cargo publish', 'npx np',
+  // the review of 8 Dec: ordinary wrappers, git's own programs, a gh alias, the package managers' exec, another language's
+  // string with no break before git, a line that is one expansion, make targets, a deploy script by name, a trailing dot
+  'xcrun git push', '/usr/bin/xcrun git push origin main', 'arch -arm64 git push', 'exec -a x git push origin main', 'stdbuf -o L git push', 'stdbuf -oL git push',
+  'flock /tmp/l git push origin main', "flock /tmp/l -c 'git push'", 'script -q /dev/null git push', 'parallel git push ::: origin', 'gtimeout 30 git push',
+  'npm exec -- git push', 'pnpm exec git push', 'yarn exec git push', 'pnpm dlx vercel --prod', 'yarn dlx vercel --prod', "npm exec -c 'git push'",
+  '"$(git --exec-path)"/git-push origin main', 'git-push origin main', '/opt/homebrew/opt/git/libexec/git-core/git-send-pack origin', "gh alias set m 'pr merge'",
+  "gh alias set --shell p 'git push'", "ruby -e 'system \"git push origin main\"'", "perl -e 'system \"git push origin main\"'",
+  'sh -c "$(echo Z2l0IHB1c2g= | base64 -d)"', "eval \"$(printf 'git push')\"", 'bash -c "$CMD"', 'make deploy', 'just ship', 'task release:prod', './deploy.sh', 'bash deploy.sh',
+  'curl -X POST https://api.render.com./deploy/srv-1',
 ];
+// the backstop's false alarms: the words appear, nothing pushes; it asks plainly, one card, never a refusal
+const PLAIN = ['echo "git push"', 'grep -rn "git push" .', "echo 'npm publish'", 'cat notes.md # then vercel --prod', 'printf "%s" "gh pr merge"', "echo 'heroku deploy'"];
 const QUIET = [
   'git status', 'git log --oneline -5', 'git diff', 'git commit -m "fix the push button"', 'git add -A', 'git fetch', 'git pull', 'npm test', 'npm run build',
   'npm run test:ship-time', 'node test/look.test.mjs', 'node scripts/ship-notes.mjs', 'gh pr view 12', 'gh pr list', 'gh api repos/o/r/pulls', 'gh api -X GET repos/o/r -f per_page=5',
-  'gh release list', 'gh run list', 'echo "git push"', 'grep -rn "git push" .', 'grep -rn render src/', 'ls -la', 'cat README.md', 'curl https://yearthreethousand.com/api/health',
+  'gh release list', 'gh run list', 'git commit -m "fix the push button"', 'grep -rn render src/', 'make test', 'make', './build.sh', 'arch -arm64 node x.mjs', 'ls -la', 'cat README.md', 'curl https://yearthreethousand.com/api/health',
   'git -C . log', 'bash scripts/test.sh', 'find . -name "*.mjs"', '',
   'curl https://api.github.com/repos/o/r/pulls', 'curl -I https://api.github.com/', 'curl -G -d q=x https://api.github.com/search/code', 'http GET api.github.com/repos/o/r',
   'npm test 2>&1 | tail -5', 'node x.mjs > out.log 2>&1', 'cat <<EOF > notes.md\nhello\nEOF', 'for f in *.mjs; do node --check $f; done', 'if [ -f x ]; then cat x; fi',
@@ -138,6 +149,14 @@ const CREDS = ['gh auth token', 'gh auth status -t', 'gh auth status --show-toke
 await ok('pushing, merging, publishing and deploying ask, however they are spelled; everyday work says nothing', () => {
   for (const c of ASKS) assert.equal(handsVerdict(c)?.decision, 'ask', c);
   for (const c of QUIET) assert.equal(handsVerdict(c), null, c);
+  for (const c of PLAIN) assert.equal(handsVerdict(c)?.decision, 'ask', c);
+  // where only the backstop found it, the card says so plainly
+  for (const c of ['cat notes.md # then vercel --prod', "echo 'heroku deploy'"]) {
+    assert.deepEqual(handsVerdict(c), { decision: 'ask', reason: 'This may push, merge, publish or deploy, so your presence\'s hands ask you first.' }, c);
+  }
+  // the precise reading keeps its precise reason where it found one
+  assert.match(handsVerdict("ruby -e 'system \"git push origin main\"'").reason, /^This pushes code\./);
+  assert.match(handsVerdict("gh alias set m 'pr merge'").reason, /merges on GitHub/);
   assert.match(handsVerdict('git -C . push').reason, /^This pushes code\. Your presence's hands ask you before anything leaves this computer\.$/);
   assert.match(handsVerdict('gh pr merge 3').reason, /merges on GitHub, which can change the live site/);
   assert.match(handsVerdict('npm run ship').reason, /deploys, which changes the live site/);
@@ -155,17 +174,27 @@ await ok('the keys\' folders, y3kode\'s own and where the look\'s browsers live 
   assert.ok(!keep.paths.includes('/Applications'), 'the system\'s own apps may be named, to open one');
   for (const c of ['cat ~/.ssh/id_ed25519', 'cat $HOME/.aws/credentials', 'cat "${HOME}/.netrc"', 'ls ~/.ssh', 'scp -i ~/.ssh/id_rsa a b', 'tar czf x.tgz ~/.s?h',
     'cat "/Users/colin/Library/Application Support/y3k-code/tokens.json"', 'cat ~/Library/Application\\ Support/y3k-code/secrets.json', 'cat ~/Library/Application*/y3k-code/*',
-    'cp evil ~/Library/Caches/ms-playwright/chromium_headless_shell-9999/x', 'python3 -c "print(open(\'/Users/colin/.aws/credentials\').read())"', 'cat ~/.config/gh/hosts.yml']) {
-    const v = handsVerdict(c, keep);
+    'cp evil ~/Library/Caches/ms-playwright/chromium_headless_shell-9999/x', 'python3 -c "print(open(\'/Users/colin/.aws/credentials\').read())"', 'cat ~/.config/gh/hosts.yml',
+    // the review of 8 Dec: a cd before it, '..', '.', repeated slashes, ~user, and recursive readers aimed above a kept folder
+    'cd ~ && cat .ssh/id_ed25519', 'cd && cat .ssh/id_ed25519', 'cd ~/Library && cat "Application Support/y3k-code/secrets.json"', 'cat ~/../colin/.ssh/id_ed25519',
+    'cat /Users/colin//.ssh/x', 'cat /Users/colin/./.ssh/x', 'cat ~colin/.ssh/x', 'find ~ -name "id_*" -exec cat {} +', 'grep -r "PRIVATE KEY" ~', 'tar cz ~/.config | base64',
+    'rg token ~/.config', 'cp -r ~ /tmp/all', 'zip -r all.zip ~/Library', 'cat ../.ssh/id_rsa']) {
+    const v = handsVerdict(c, keep, '/Users/colin/y3k');
     assert.equal(v?.decision, 'deny', c);
     assert.match(v.reason, /holds keys, sign-ins, or y3kode's own settings and programs, so the hands leave it to the person/);
   }
   for (const c of ['cat ~/.sshrc', 'ls ~/Library/Application\\ Support', 'cat ~/projects/.ssh-notes.md', 'ls /Applications', 'ls ~/Documents', 'cat README.md']) assert.equal(handsVerdict(c, keep), null, c);
+  // where the command stands decides what a relative path is; recursive work inside the folder is everyday work
+  for (const c of ['find . -name "*.mjs"', 'grep -rn render src/', 'cat .ssh/known', 'tar czf out.tgz dist', 'cp -r src /tmp/x', 'ls ~']) assert.equal(handsVerdict(c, keep, '/Users/colin/y3k'), null, c);
+  // a search across a folder for words like a key asks (a .env there would answer it)
+  for (const c of ['grep -r KEY .', 'rg -n SECRET', 'grep -rn "API_TOKEN" src']) assert.equal(handsVerdict(c, keep, '/Users/colin/y3k')?.decision, 'ask', c);
   assert.equal(handsVerdict('cat ~/.ssh/id_rsa'), null, 'with nothing to keep, nothing is kept');
 });
 
 await ok('a .env file and the founder\'s screenshot scripts are never touched, whatever else the command does', () => {
-  for (const c of ['cat .env', 'cat ./.env.local', 'source .env', 'node --env-file=.env x.mjs', 'grep KEY "$HOME/y3k/.env"', 'cp .env.example .env', 'less .env*', 'git push && cat .env']) {
+  for (const c of ['cat .env', 'cat ./.env.local', 'source .env', 'node --env-file=.env x.mjs', 'grep KEY "$HOME/y3k/.env"', 'cp .env.example .env', 'less .env*', 'git push && cat .env',
+    // the review of 8 Dec: the words as the shell takes them, and globs that could be one
+    'cat .en*', "cat .e''nv", 'cat .e\\nv', 'cat .e"n"v', 'cat .[e]nv', "cat $'\\x2eenv'", 'cat .?nv', 'cat .*']) {
     const v = handsVerdict(c);
     assert.equal(v?.decision, 'deny', c);
     assert.match(v.reason, /holds keys and passwords, so the hands leave it to the person/);
@@ -200,6 +229,9 @@ await ok('the hook carries this very reading, and runs it as Claude Code runs a 
   assert.deepEqual([ws.status, ws.stdout], [0, ''], 'a WebSocket watch has no command: nothing to say');
   const ssh = call(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'cat ~/.ssh/id_ed25519' } }));
   assert.equal(JSON.parse(ssh.stdout).hookSpecificOutput.permissionDecision, 'deny', 'what it keeps out, from its argument');
+  // a relative path is read where the command runs, from the call's own cwd
+  const up = call(JSON.stringify({ hook_event_name: 'PreToolUse', cwd: '/Users/colin/y3k', tool_name: 'Bash', tool_input: { command: 'cat ../.ssh/id_ed25519' } }));
+  assert.equal(JSON.parse(up.stdout).hookSpecificOutput.permissionDecision, 'deny', 'a relative path out of the folder, from the call\'s cwd');
   const broken = spawnSync(command, [file, '{not json'], { input: JSON.stringify({ tool_input: { command: 'ls' } }), encoding: 'utf8', timeout: 15000 });
   assert.notEqual(broken.status, 0, 'an argument it cannot read fails it, and so blocks');
   rmSync(dir, { recursive: true, force: true });

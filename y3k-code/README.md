@@ -106,9 +106,13 @@ for each folder (`hands.room`); so does any other line into it. Its settings
 are its own (`hands.mjs`): pushing, merging, publishing and deploying are made
 to ask you first, in the usual spellings and many unusual ones (rules, plus a
 hook on every Bash, PowerShell and Monitor command that reads it as the shell
-would, and asks about what it cannot read). A script or a renamed program could
-still get past that check, so your GitHub sign-in and branch rules stay the real
-lock. Keys, sign-ins and y3kode's own folder are kept out, and so are `.env`
+would, asks about what it cannot read, and, as a backstop, asks whenever the
+words that push or deploy appear anywhere in it). That covers ordinary
+spellings; it is not a boundary against deliberate evasion. A script run by
+name, a renamed program, or a variable holding the words could still get past
+it and push with your own sign-in, which for a site that deploys on push
+changes it live: branch protection on your main branch is the only lock that
+holds. Keys, sign-ins and y3kode's own folder are kept out, and so are `.env`
 files and the founder's screenshot scripts; a yes on one of its cards lasts the
 conversation at most; it needs Claude Code 2.1.295 or newer. It reads nothing
 outside its folder unasked, and is started without the variables named like a
