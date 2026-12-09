@@ -78,7 +78,8 @@ await ok('the computer\'s question: once for each folder, naming the tool and th
   const [head, more] = text.split('\n');
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
-  assert.match(more, /Pushing, merging, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A script or a renamed program could still get past that check, so your GitHub sign-in stays the real lock\. Asked once for this folder\.$/);
+  assert.match(more, /Pushing, merging, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A script or a renamed program could still get past that check and push with your own sign-in, which for a site that deploys on push changes it live\. Branch protection on your main branch is the only lock that holds\. Asked once for this folder\.$/);
+  assert.ok(!/real lock/.test(more), 'the sign-in is what lets a push through, never a lock against it');
   assert.ok(!/always ask|however/.test(text), 'no promise the check cannot keep');
   assert.equal(text.split('\n').length, 2, 'a message and its detail, as the desktop dialog shows them');
   assert.match(describe('hands.room', { folder: '/x\u001b[2Jy' }), /^Let Your presence use this coding tool in "\/x\\u001b\[2Jy", from its room\?/, 'nothing a terminal would act on');
