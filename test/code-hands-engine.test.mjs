@@ -154,7 +154,9 @@ const WORDS = [
   'helm upgrade web ./chart', 'terraform apply', 'terraform apply -auto-approve', 'tofu apply', 'pulumi up', 'sam deploy --guided', 'cdk deploy', 'amplify publish', 'amplify push',
   'hugo deploy', 'mkdocs gh-deploy', 'mix hex.publish', './gradlew publish', 'mvn deploy', 'expo publish', 'ng deploy', 'heroku container:release web', 'make release', 'make publish',
   'python manage.py deploy', 'node tools.mjs deploy', 'rsync -av dist/ colin@server.example.com:/var/www/', 'scp -r dist colin@server.example.com:/var/www', 'gsutil rsync -r dist gs://bucket',
-  'x=$(serverless deploy)', 'if serverless deploy; then echo ok; fi', 'STAGE=prod serverless deploy', 'sudo -u www /usr/local/bin/serverless deploy', 'cd app && terraform apply', 'surge dist', 'yarn release', 'tool --verbose deploy',
+  'x=$(serverless deploy)', 'if serverless deploy; then echo ok; fi', 'STAGE=prod serverless deploy', 'sudo -u www /usr/local/bin/serverless deploy', 'cd app && terraform apply', 'surge dist', 'yarn release',
+  // a line handed to a shell is read as its own commands; a line continued; a flag with its number attached
+  'bash -lc "cd app && serverless deploy"', "sh -c 'terraform apply'", 'serverless \\\n  deploy --stage prod', 'make -j4 release', 'echo building; serverless deploy',
 ];
 const WORDS_QUIET = [
   'cargo build --release', 'cargo run --release', 'dotnet build -c Release', 'cmake --build build --config Release', 'swift build -c release', 'xcodebuild -configuration Release',
@@ -162,6 +164,15 @@ const WORDS_QUIET = [
   'aws s3 ls', 'aws sts get-caller-identity', 'rsync -a src/ dest/', 'scp notes.txt /tmp/', 'grep -r deploy .', 'rg publish src/', 'cd deploy', 'ls publish', 'cat deploy.md', 'mkdir release',
   'pytest tests/test_deploy.py', 'node test/deploy.test.mjs', 'eas build', 'railway status', 'docker compose up -d', 'git log --grep=deploy', 'git checkout release', 'git branch -d deploy', 'echo deploy',
   'npm install gh-pages', 'npm install release-it', 'npx prettier --write src/deploy.ts', 'pulumi preview', 'gcloud config list', 'serverless info', 'cp -r dist /tmp/release', 'rm -rf publish',
+  // PROSE IS NOT A COMMAND (a second reader, 9 Dec 2026): a message of many lines, a body through a here-document, a
+  // comment; and the word of a flag that takes one
+  'git commit -m "y3kode: fix\n\nbefore the release goes out"',
+  "git commit -m \"$(cat <<'EOF'\nFix the wake\n\nThe deploy step now waits for the reset.\nWe publish after it; then release.\nEOF\n)\"",
+  "git tag -a v1 -m \"$(cat <<'EOF'\n- the publish step is safer\n- deploy notes\nEOF\n)\"",
+  "cat > notes.md <<'EOF'\nHow we deploy the site\nthen publish\nEOF", "python3 - <<'PY'\nprint('deploy')\nPY", '# deploy later\nls', 'node build.mjs # before the deploy',
+  'echo "we publish on fridays"; ls', 'node --test --test-name-pattern publish', 'pytest -k deploy', 'xcodebuild -configuration Release', 'go build -tags release', 'node test/wake.test.mjs 2>&1 | tail -5',
+  // (and this one is the cost of that last rule, said in hands.mjs: a flag that takes no word, before the verb)
+  'tool --verbose deploy',
 ];
 // what reads a saved sign-in is never run by the hands (a push or a merge could be done with it, past every card)
 const CREDS = ['gh auth token', 'gh auth status -t', 'gh auth status --show-token', 'git credential fill', 'printf "host=github.com\\n" | git credential fill',

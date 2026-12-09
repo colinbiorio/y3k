@@ -571,9 +571,15 @@ export function handsVerdict(command, keep = null, cwd = null) {
   // knew: gcloud app deploy, serverless deploy, railway up, npx gh-pages -d dist, docker buildx build --push, dotnet
   // nuget push, eas submit, fastlane release, aws s3 sync, kubectl apply, terraform apply). The programs that put
   // things live come and go; their words change less. So, in each simple command that is not plainly a reading one
-  // (grep, cat, echo; and git and gh, whose own rules are above): a word that says deploy or publish; "release",
-  // where it is not a flag's value (-c Release is how a build is named); a flag that pushes or publishes; and the few
-  // that say it some other way. It asks, never denies: a false alarm costs one card.
+  // (grep, cat, echo; and git and gh, whose own rules are above): a word that says deploy, publish or release; a flag
+  // that pushes or publishes; and the few that say it some other way. It asks, never denies.
+  // READ WHERE THE SHELL WOULD BREAK A LINE, AND NO FINER (a second reader, the same day). A commit's message, a pull
+  // request's body, a note written through a here-document: prose, many lines of it, and "deploy" is a word people
+  // write. So a line's end or ; & | inside quotes begins nothing, and what a here-document feeds a program is left
+  // out. A line handed to a shell to run (sh -c "...", eval "...") is read as its own commands. A comment says
+  // nothing. And the word after a flag that takes one is that flag's (-k deploy, --grep publish, -c Release): which
+  // leaves `tool --verbose deploy` unasked, where the flag takes none. This is a backstop for ordinary spellings, as
+  // the person is told; it is not what keeps a push from going out.
   const READS = new Set(['git', 'gh', 'hub', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'cat', 'bat', 'less', 'more', 'head', 'tail', 'echo', 'printf', 'ls',
     'find', 'fd', 'sed', 'awk', 'wc', 'sort', 'uniq', 'cut', 'tr', 'jq', 'yq', 'man', 'which', 'type', 'file', 'stat', 'diff', 'cmp', 'tree', 'du', 'cd', 'pushd',
     'mkdir', 'touch', 'test', 'rm', 'cp', 'mv', 'ln', 'chmod', 'open', 'code', 'vim', 'vi', 'nano']);
@@ -585,28 +591,75 @@ export function handsVerdict(command, keep = null, cwd = null) {
     /^(gsutil|gcloud\s+storage)\s+(.*\s)?(rsync|cp|mv|rm)\s.*gs:\/\//, /^(dotnet\s+)?nuget\s+push(\s|$)/, /^pod\s+trunk\s+push(\s|$)/,
     /^(rsync|scp|sftp)\s(.*\s)?[\w.-]+@[\w.-]+:/, /^((pnpm|yarn)\s+dlx\s+|npm\s+exec\s+(--\s+)?)?gh-pages(\s|$)/,
   ];
-  for (const seg of flat.split(/[;&|\n]+/)) {
-    let ws = seg.trim().split(/\s+/).filter(Boolean);
-    // what comes before the program: the shell's own words, a variable set for it, and the wrappers that run another
-    for (;;) {
-      if (!ws.length) break;
-      if (RESERVED.has(ws[0]) || /^[A-Za-z_]\w*=/.test(ws[0])) { ws = ws.slice(1); continue; }
-      const b = base(ws[0]);
-      if (WRAP.has(b)) { ws = ws.slice(options(ws, 1, VALUED[b] || [])); continue; }
-      break;
+  // the simple commands of a line, cut where the shell cuts: at ; & | and a line's end outside quotes, with what a
+  // here-document feeds a program (its body) left out. Each piece keeps its quotes.
+  const pieces = (src) => {
+    const out = [], docs = [], n = src.length;
+    let cur = '', q = null, i = 0;
+    while (i < n) {
+      const c = src[i];
+      if (q) {
+        if (c === '\\' && q === '"' && i + 1 < n) { cur += c + src[i + 1]; i += 2; continue; }
+        if (c === q) q = null;
+        cur += c; i += 1; continue;
+      }
+      if (c === '\\' && i + 1 < n) { cur += c + src[i + 1]; i += 2; continue; }
+      if (c === '"' || c === '\'') { q = c; cur += c; i += 1; continue; }
+      if (c === '<' && src.startsWith('<<<', i)) { cur += '<<<'; i += 3; continue; }
+      if (c === '<' && src[i + 1] === '<') {
+        const m = /^<<-?\s*\\?(['"]?)([A-Za-z_][\w.-]*)\1/.exec(src.slice(i, i + 120));
+        if (m) { docs.push(m[2]); cur += m[0]; i += m[0].length; continue; }
+      }
+      if (c === '\n' && docs.length) {
+        let j = i + 1;
+        for (const d of docs.splice(0)) {
+          while (j < n) {
+            const e = src.indexOf('\n', j);
+            const line = src.slice(j, e < 0 ? n : e);
+            j = e < 0 ? n : e + 1;
+            if (line.trim() === d) break;
+          }
+        }
+        out.push(cur); cur = ''; i = j; continue;
+      }
+      if (c === ';' || c === '&' || c === '|' || c === '\n') { out.push(cur); cur = ''; i += 1; continue; }
+      cur += c; i += 1;
     }
-    if (!ws.length || READS.has(base(ws[0]))) continue;
-    if (OTHERWISE.some((re) => re.test([base(ws[0]), ...ws.slice(1)].join(' ').toLowerCase()))) return ask(say.maybe);
-    // (kubectl's "deploy" is a kind of thing it lists and describes: its own words, just above, are what change one)
-    if (['kubectl', 'oc'].includes(base(ws[0]))) continue;
-    for (let i = 1; i < ws.length; i++) {
-      const w = ws[i].toLowerCase();
-      if (/^--(push|publish|deploy)(=|$)/.test(w)) return ask(say.maybe);
-      if (w.startsWith('-')) continue;
-      if (/(^|[.:_-])(deploy|deploys|publish)$/.test(w)) return ask(say.maybe);
-      if (/(^|[.:_-])release$/.test(w) && !ws[i - 1].startsWith('-')) return ask(say.maybe);
+    out.push(cur);
+    return out;
+  };
+  const saysIt = (src, depth) => {
+    for (const piece of pieces(src)) {
+      let ws = piece.replace(/[\\"'`,[\](){}]/g, ' ').trim().split(/\s+/).filter(Boolean);
+      const note = ws.findIndex((w) => w.startsWith('#'));
+      if (note >= 0) ws = ws.slice(0, note);
+      // what comes before the program: the shell's own words, a variable set for it, and the wrappers that run another
+      let script = false;
+      for (;;) {
+        if (!ws.length) break;
+        if (RESERVED.has(ws[0]) || /^[A-Za-z_]\w*=/.test(ws[0])) { ws = ws.slice(1); continue; }
+        const b = base(ws[0]);
+        if (WRAP.has(b)) { if (SHELLS.has(b) || b === 'eval') script = true; ws = ws.slice(options(ws, 1, VALUED[b] || [])); continue; }
+        break;
+      }
+      if (!ws.length) continue;
+      // a line handed to a shell to run: its own commands, read again now that its quotes are gone
+      if (script && depth < 3) { if (saysIt(ws.join(' '), depth + 1)) return true; continue; }
+      if (READS.has(base(ws[0]))) continue;
+      if (OTHERWISE.some((re) => re.test([base(ws[0]), ...ws.slice(1)].join(' ').toLowerCase()))) return true;
+      // (kubectl's "deploy" is a kind of thing it lists and describes: its own words, just above, are what change one)
+      if (['kubectl', 'oc'].includes(base(ws[0]))) continue;
+      for (let i = 1; i < ws.length; i++) {
+        const w = ws[i].toLowerCase();
+        if (/^--(push|publish|deploy)(=|$)/.test(w)) return true;
+        if (w.startsWith('-')) continue;
+        if (/^--?[A-Za-z][A-Za-z-]*$/.test(ws[i - 1])) continue;   // the word of a flag that takes one
+        if (/(^|[.:_-])(deploy|deploys|publish|release)$/.test(w)) return true;
+      }
     }
-  }
+    return false;
+  };
+  if (saysIt(text, 0)) return ask(say.maybe);
   return null;
 }
 
