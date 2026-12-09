@@ -23,7 +23,7 @@ import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
 import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv } from '../y3k-code/adapters/claude.mjs';
-import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE } from '../y3k-code/hands.mjs';
+import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
@@ -276,6 +276,11 @@ await ok('an address that could carry what the presence knows always meets a per
     assert.deepEqual([said.hookEventName, said.permissionDecision], ['PreToolUse', 'ask'], `${tool} ${JSON.stringify(input).slice(0, 60)}`);
     assert.match(said.permissionDecisionReason, /your presence/);
   }
+  // the harness's own ways out ask, whatever they carry
+  for (const tool of HANDS_OUTWARD_TOOLS) {
+    const said = JSON.parse(call(tool, { message: 'hello', to: 'x' }).stdout).hookSpecificOutput;
+    assert.deepEqual([said.permissionDecision, said.permissionDecisionReason], ['ask', 'This sends something beyond this conversation (a message, a notification, or a run somewhere else). Your presence\'s hands ask you first.'], tool);
+  }
   for (const [tool, input] of [['WebFetch', { url: 'https://example.com/docs', prompt: 'read it' }], [LOOK_TOOL_ID, { url: 'https://yearthreethousand.com/' }], [LOOK_TOOL_ID, { url: 'https://example.com/' }]]) {
     const r = call(tool, input);
     assert.deepEqual([r.status, r.stdout], [0, ''], `${tool}: a short address is left to the rules and the mode`);
@@ -339,7 +344,18 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   // the hook on every Bash, PowerShell and Monitor command, and on WebFetch and the look; and hooks kept on, whatever
   // the folder's own settings say
   const run = [{ type: 'command', command: '/n', args: ['/h.mjs'], timeout: 15, onFailure: 'block' }];
-  assert.deepEqual(h.hooks, { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run }, { matcher: `WebFetch|${LOOK_TOOL_ID}`, hooks: run }] });
+  assert.deepEqual(h.hooks, { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run }, { matcher: `WebFetch|${LOOK_TOOL_ID}`, hooks: run },
+    { matcher: 'RemoteTrigger|SendMessage|SendToProject|PushNotification', hooks: run }] });
+  assert.deepEqual(HANDS_OUTWARD_TOOLS, ['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification']);
+  // a skill's injected shell (which no PreToolUse hook sees) runs nothing for the hands; claude.ai's connectors are not theirs
+  assert.equal(h.disableSkillShellExecution, true);
+  assert.equal(h.disableClaudeAiConnectors, true);
+  assert.equal(kode.disableSkillShellExecution, undefined);
+  assert.equal(kode.disableClaudeAiConnectors, undefined);
+  // only y3k's own server, for the hands; kode's command line never says so
+  assert.ok(buildArgs({ settingsPath: '/s.json', strictMcp: true }).includes('--strict-mcp-config'));
+  assert.ok(!buildArgs({ settingsPath: '/s.json' }).includes('--strict-mcp-config'));
+  assert.ok(!buildArgs({ settingsPath: '/s.json', strictMcp: 'yes' }).includes('--strict-mcp-config'), 'only a plain true');
   assert.deepEqual(HANDS_WEB_TOOLS, ['WebFetch', LOOK_TOOL_ID]);
   for (const m of h.hooks.PreToolUse) assert.match(m.matcher, /^[A-Za-z0-9_|]+$/, 'a list of exact names, as Claude Code reads a matcher with no other character');
   assert.equal(h.disableAllHooks, false);
@@ -690,6 +706,8 @@ try {
 
   const settingsOf = (sp) => { const f = sp.argv[sp.argv.indexOf('--settings') + 1]; return { file: f, json: JSON.parse(readFileSync(f, 'utf8')) }; };
   await ok('a hands conversation: its rules, and the hook beside them in a private folder, run by this node; gone with it', async () => {
+    // (a connector of the person's own, which kode carries and the hands never do)
+    store.setMcp({ mcpServers: { theirs: { type: 'http', url: 'https://example.com/mcp' } } });
     const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto', hands: true, owner: OWNER });
     assert.equal(r.ok, true, r.error);
     const sp = await spawnOf(r);
@@ -702,7 +720,13 @@ try {
     assert.equal(readFileSync(hookPath, 'utf8'), HANDS_HOOK_SOURCE);
     for (const f of [file, hookPath]) assert.equal(statSync(f).mode & 0o777, 0o600, f);
     assert.ok(!sp.argv.some((a) => a.includes('handsVerdict')), 'nothing of it on the command line');
-    for (const f of FORBIDDEN_ARGS) assert.ok(!sp.argv.includes(f), f);
+    // (--strict-mcp-config is the hands' own exception: y3k's own server alone, never the person's other connectors)
+    for (const f of FORBIDDEN_ARGS) assert.ok(!sp.argv.includes(f) || f === '--strict-mcp-config', f);
+    assert.ok(sp.argv.includes('--strict-mcp-config'));
+    const mcpAt = sp.argv.indexOf('--mcp-config');
+    assert.ok(mcpAt >= 0, 'y3k\'s own server (the door is up here)');
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(sp.argv[mcpAt + 1], 'utf8')).mcpServers), ['y3k'], 'the person\'s connectors handed to the hands');
+    store.setMcp({});
     await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
     await until(() => !existsSync(dirname(file)), 'the folder gone with the session');
   });

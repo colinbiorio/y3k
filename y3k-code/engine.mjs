@@ -663,8 +663,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       // (the presence's hands are not handed what is named like a secret, 0.3.27: adapters/claude.mjs handsEnv)
       env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem, hands: !!hands }),
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
-      // the person's connectors, and y3k's own: the orb
-      opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(store.mcp(), sid),
+      // the person's connectors, and y3k's own: the orb (the presence's hands carry y3k's own alone, 0.3.27)
+      opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(s.hands ? { mcpServers: {} } : store.mcp(), sid),
         // its memory, in the system prompt where the client has a place for it (Claude Code)
         systemAppend: s.self ? selfBlock(s.self, { tool: p.label, room: s.hands }) : null,
         // the presence's hands (0.3.27): their own permissions (adapters/claude.mjs), for the Claude Code found here

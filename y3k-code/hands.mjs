@@ -57,6 +57,11 @@ export const HANDS_KEEP_FILES = ['.netrc', '.git-credentials', '.npmrc', '.pypir
 // review); and an address long enough to carry more than a page's name asks in every mode, the site's own included
 // (webVerdict, run by the same hook on these two tools).
 export const HANDS_WEB_TOOLS = ['WebFetch', LOOK_TOOL_ID];
+// THE HARNESS'S OWN WAYS OUT (8 Dec 2026): tools Claude Code may have that send something beyond this conversation (a
+// remote run, a message to another session or project, a notification). Where they exist by these names, the hands
+// ask first (the hook answers 'ask' for each); where they do not, the matcher matches nothing.
+export const HANDS_OUTWARD_TOOLS = ['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification'];
+const OUTWARD_REASON = 'This sends something beyond this conversation (a message, a notification, or a run somewhere else). Your presence\'s hands ask you first.';
 export const WEB_ADDRESS_MAX = 160;   // its path, query and fragment together (a GitHub link to a line of a commit is about 140)
 export const WEB_HOST_MAX = 80;       // its host name (a real one is seldom past 40)
 
@@ -588,6 +593,7 @@ const handsVerdict = ${handsVerdict.toString()};
 const WEB_ADDRESS_MAX = ${WEB_ADDRESS_MAX}, WEB_HOST_MAX = ${WEB_HOST_MAX};
 const webVerdict = ${webVerdict.toString()};
 const WEB = ${JSON.stringify(HANDS_WEB_TOOLS)};
+const OUTWARD = ${JSON.stringify(HANDS_OUTWARD_TOOLS)};
 const keep = process.argv[2] ? JSON.parse(process.argv[2]) : null;
 let input = '';
 process.stdin.setEncoding('utf8');
@@ -596,7 +602,8 @@ process.stdin.on('end', () => {
   const e = JSON.parse(input);
   const given = (e && e.tool_input) || {};
   let v = null;
-  if (WEB.includes(e && e.tool_name)) v = webVerdict(given.url);
+  if (OUTWARD.includes(e && e.tool_name)) v = { decision: 'ask', reason: ${JSON.stringify(OUTWARD_REASON)} };
+  else if (WEB.includes(e && e.tool_name)) v = webVerdict(given.url);
   else if (typeof given.command === 'string') v = handsVerdict(given.command, keep, typeof e.cwd === 'string' ? e.cwd : null);
   if (v) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: v.decision, permissionDecisionReason: v.reason } }));
   process.exit(0);

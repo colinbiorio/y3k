@@ -19,6 +19,8 @@
 // The person's own configuration applies — their CLAUDE.md, memory, hooks and
 // connectors — so none of --safe-mode, --bare, --restricted, --strict-mcp-config
 // or --tools is ever passed, and neither is anything that skips permissions.
+// (The one exception: the presence's hands, 0.3.27, carry y3k's own server alone, --strict-mcp-config by buildArgs'
+// strictMcp. Kode never does.)
 
 import { randomUUID } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -29,7 +31,7 @@ import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnif
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
-import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
+import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
 import { playwrightCaches, SECRETISH } from '../look.mjs';
 import { SITE_ORIGINS } from '../http.mjs';
 
@@ -127,11 +129,17 @@ export function denyRules(configDir, { hands = null, platform = osPlatform(), ho
   if (configDir) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(configDir, platform)}/**)`);
   const programs = browserHomes({ platform, home, env }).map((d) => `Edit(${rootPattern(d, platform)}/**)`);
   const deny = [...kept, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : []), ...programs];
-  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true } };
+  // (8 Dec 2026) a skill's injected shell commands do not pass a PreToolUse hook, so the hands run none
+  // (disableSkillShellExecution: code.claude.com/docs/en/settings-reference); and the connectors Claude Code fetches
+  // from claude.ai are not theirs (disableClaudeAiConnectors; servers passed with --mcp-config, y3k's own, stay; the
+  // person's other servers are left out by --strict-mcp-config, buildArgs strictMcp)
+  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true },
+    disableSkillShellExecution: true, disableClaudeAiConnectors: true };
   if (hands.hook?.command) {
     out.disableAllHooks = false;
     const run = () => [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }];
-    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run() }, { matcher: HANDS_WEB_TOOLS.join('|'), hooks: run() }] };
+    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run() }, { matcher: HANDS_WEB_TOOLS.join('|'), hooks: run() },
+      { matcher: HANDS_OUTWARD_TOOLS.join('|'), hooks: run() }] };
   }
   return out;
 }
@@ -266,7 +274,10 @@ const VALUED = new Set(['-n', '--effort', '--append-system-prompt-file']);   // 
 // keeps the history's message ids, so a session can go back more than once.
 // Never one of the OPTIONAL_FLAGS: dropped, it would resume the whole
 // conversation the person asked to leave behind.
-export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null } = {}) {
+// `strictMcp` (0.3.27, the presence's hands only): only the servers passed here, y3k's own, never the person's other
+// connectors. It is one of the FORBIDDEN_ARGS for kode on purpose (kode carries the person's own configuration), so it
+// is added after that check, by this one named path alone.
+export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null, strictMcp = false } = {}) {
   if (model != null && !isModel(model)) throw new Error('bad model name');
   if (resumeId != null && !isSessionId(resumeId)) throw new Error('bad session id');
   if (sessionId != null && !isSessionId(sessionId)) throw new Error('bad session id');
@@ -289,6 +300,7 @@ export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resu
   if (settingsPath) args.push('--settings', settingsPath);
   if (systemAppendPath) args.push('--append-system-prompt-file', systemAppendPath);
   for (const a of args) if (FORBIDDEN_ARGS.some((f) => a === f || a.startsWith(f + '='))) throw new Error(`refusing to pass ${a}`);
+  if (strictMcp === true) args.push('--strict-mcp-config');
   if (!skip || !skip.size) return args;
   const out = [];
   for (let i = 0; i < args.length; i++) {
@@ -913,7 +925,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const launch = () => {
       const skip = UNSUPPORTED.get(bin) || new Set();
-      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip });
+      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip, strictMcp: !!opts.hands });
       audit?.write('session.spawn', { sid, provider: 'claude', cwd, args });
       const me = child = spawnChild(bin, args, { cwd, env });
       let stderr = '';
