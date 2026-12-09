@@ -257,6 +257,17 @@ try {
     await en.handle({ cmd: 'session.stop', sid, owner: A });
   });
 
+  await ok('Esc (session.interrupt) calls off what waited for the reset: the person is there', async () => {
+    const { engine: en } = E;
+    const sid = await E.refusedOne(A);
+    await until(() => E.wakes(sid).find((e) => e.state === 'offered'), 'offered');
+    assert.equal((await en.handle({ cmd: 'wake.arm', sid, owner: A })).ok, true);
+    await en.handle({ cmd: 'session.interrupt', sid, owner: A });
+    assert.equal((await until(() => E.wakes(sid).find((e) => e.state === 'none'), 'called off')).why, 'stopped');
+    assert.deepEqual((await en.handle({ cmd: 'wake.status', owner: A })).entries.filter((x) => x.sid === sid), []);
+    await en.handle({ cmd: 'session.stop', sid, owner: A });
+  });
+
   await ok('"always" said where a refusal is offered arms that refusal too', async () => {
     const { engine: en } = E;
     const sid = await E.refusedOne(A);
@@ -329,6 +340,46 @@ await ok('a wake armed on a conversation that turns out to be the presence\'s ha
   assert.deepEqual(sent, [], 'a line went into the hands');
   assert.ok(said.some((e) => e.sid === live.sid && e.why === 'hands'), 'the live one called off as the hands');
   assert.ok(said.some((e) => e.sid === gone.sid && e.why === 'hands'), 'the picked-up one called off as the hands');
+  w.dispose();
+});
+
+await ok('on its way: a cancel, a stop or the person\'s line while the conversation is picked up calls it off; nothing is sent', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const said = [], sent = [];
+  let w = null, release = null, during = null;
+  const make = (id) => ({ sid: id.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'ended' } });
+  // a revive that takes a while: the conversation comes back under a new id (and what was armed follows it, as the engine does)
+  const revive = async (sid) => {
+    await new Promise((r) => { release = r; });
+    const next = { sid: 'n'.repeat(15) + sid[0], cwd: '/x', provider: 'claude', adapter: { state: during === 'busy' ? 'running' : 'idle' } };
+    sessions.set(next.sid, next);
+    w.follow(sid, next.sid);
+    if (during === 'line') w.onEvent(next, { type: 'message.user', text: 'I am back' });
+    return { ok: true, sid: next.sid };
+  };
+  w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: (e) => said.push(e), config: () => ({ wake: { always: { '': true } } }), setConfig: () => {},
+    revive, send: async (x) => { sent.push(x.sid); } });
+  const go = async (id, what) => {
+    const x = make(id);
+    sessions.set(x.sid, x);
+    w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" });
+    during = what;
+    const fired = c.to(c.now() + KEEP_RETRY_MS + 1);
+    await until(() => release, 'the revive under way');
+    if (what === 'cancel') assert.equal(w.cancel(x.sid), true, 'cancel answered nothing to call off');
+    if (what === 'stop') w.stopped(x.sid);
+    const r = release; release = null; r();
+    await fired; await tick(30);
+    return x.sid;
+  };
+  for (const what of ['cancel', 'stop', 'line', 'busy']) {
+    await go({ cancel: 'p', stop: 'q', line: 'r', busy: 's' }[what], what);
+    assert.deepEqual(sent, [], `a line went on after ${what}`);
+  }
+  // and with nothing in the way, it goes
+  await go('t', null);
+  assert.equal(sent.length, 1);
   w.dispose();
 });
 

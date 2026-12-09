@@ -55,7 +55,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
   const visible = (sid, ownerH) => { const h = ownerOf(sid); return !h || h === (ownerH || null); };
   function persist() {
     const armed = {};
-    for (const [sid, p] of pending) if (p.by) armed[sid] = { until: p.until, resetsAt: p.resetsAt, by: p.by, cwd: p.cwd, provider: p.provider };
+    for (const [sid, p] of pending) if (p.by && !p.firing) armed[sid] = { until: p.until, resetsAt: p.resetsAt, by: p.by, cwd: p.cwd, provider: p.provider };
     try { setConfig({ ...cfg(), armed }); } catch { /* it still goes on for this run */ }
   }
   const view = (sid) => {
@@ -68,7 +68,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
   function schedule(sid) {
     unschedule(sid);
     const p = pending.get(sid);
-    if (disposed || !p) return;
+    if (disposed || !p || p.firing) return;   // (one on its way is not timed again: fire() sees it through)
     timers.set(sid, setTimer(() => {
       timers.delete(sid);
       // (an error in here is said, not swallowed: a line that silently never goes is worse than none)
@@ -127,12 +127,17 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     if (live && s.hands) { cancel(sid, 'hands'); return; }
     // a turn is on, or it waits on the person (a permission, a question): look again in a minute
     if (live && ['running', 'waiting'].includes(s.adapter?.state)) { p.until = now() + busyMs; schedule(sid); persist(); say(sid); return; }
-    pending.delete(sid);   // one line for the refusal: taken now, whatever follows
-    persist();
+    // ON ITS WAY (8 Dec 2026): the entry stays, marked, until the line is sent, so a cancel, a stop, an Esc or a line
+    // of the person's while the conversation is picked up still calls it off (and moves with it, follow)
+    p.firing = true;
+    persist();   // (one on its way is not kept on disk: an engine that goes down now does not send it twice)
     if (!live) {
       let r = null;
       try { r = await revive(sid); } catch (e) { r = { ok: false, error: String(e?.message || e) }; }
       s = r?.ok ? sessions.get(r.sid) : null;
+      const at = pending.get(sid) === p ? sid : s && pending.get(s.sid) === p ? s.sid : null;
+      if (!at) return;   // called off while it was picked up: cancel() has said so
+      pending.delete(at);
       if (!s) {
         audit?.write('wake.cancel', { sid, why: 'gone' });
         say(sid, 'gone');
@@ -141,7 +146,9 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
       }
       // what was picked up turned out to be the presence's hands: no line goes into it
       if (s.hands) { audit?.write('wake.cancel', { sid, why: 'hands' }); say(sid, 'hands'); return; }
-    }
+      // a turn began while it was picked up (the person's own line): theirs, not a line of its own on top
+      if (['running', 'waiting'].includes(s.adapter?.state)) { audit?.write('wake.cancel', { sid, why: 'back' }); say(sid, 'back'); return; }
+    } else pending.delete(sid);   // one line for the refusal: taken now, whatever follows
     ours.add(s.sid);
     audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });
     say(sid, 'sent');
