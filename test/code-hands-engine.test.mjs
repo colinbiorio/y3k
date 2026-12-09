@@ -316,9 +316,8 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   assert.deepEqual(Object.keys(kode), ['permissions']);
   assert.deepEqual(Object.keys(kode.permissions), ['deny', 'allow']);
   assert.deepEqual(kode.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS]);
-  // (kode's are written as they always were; a single leading slash in a --settings file is that file's own folder,
-  // so they match nothing: left for Colin's word, since making them match changes what kode may read)
-  assert.ok(kode.permissions.deny.includes('Read(/cfg/**)') && !kode.permissions.deny.some((r) => /\.env|shot/.test(r)));
+  // (kode's key-folder rules are anchored at the root as well since 8 Dec 2026: written with one slash they matched nothing)
+  assert.ok(kode.permissions.deny.includes('Read(//cfg/**)') && !kode.permissions.deny.some((r) => /\.env|shot/.test(r)));
   assert.deepEqual(denyRules('/cfg', { hands: null }), kode);
   const h = denyRules('/cfg', { hands: { hook: { command: '/n', args: ['/h.mjs'] } }, platform: 'darwin', home: '/Users/c', env: {} });
   assert.deepEqual(h.permissions.ask, HANDS_ASK);

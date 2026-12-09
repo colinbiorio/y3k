@@ -86,10 +86,10 @@ export async function authStatus(bin, env) {
 
 // The folders every session is kept out of, whatever mode: keys, cloud
 // credentials, and y3kode's own settings.
-// (Kode's rules are written as they always were, `Read(/Users/x/.ssh/**)`. In a file passed with --settings a single
-// leading slash is that file's own folder, not the root (code.claude.com/docs/en/permissions, "Where a pattern
-// anchors"), so they match nothing; making them match changes what kode may read, which is Colin's word to give. The
-// hands' own are anchored at the root, below.)
+// (8 Dec 2026: anchored at the root of the disk, `Read(//Users/x/.ssh/**)`, as the hands' are. They were written
+// `Read(/Users/x/.ssh/**)` before, and in a file passed with --settings a single leading slash is that file's own folder,
+// not the root (code.claude.com/docs/en/permissions, "Where a pattern anchors"), so they matched nothing. They were
+// always meant to keep every session out of the keys' folders and y3kode's own: now they do, kode's included.)
 // `hands` (0.3.27): a hands conversation's settings, and only theirs (a kode conversation's are exactly as before).
 // Colin, 6 Dec 2026: "with anything that changes the live site or pushes code needing the user's okay first". So
 // pushing, merging, publishing and deploying ask (hands.mjs HANDS_ASK: an ask rule prompts in every mode, auto
@@ -114,7 +114,7 @@ export function denyRules(configDir, { hands = null, platform = osPlatform(), ho
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
-  for (const d of dirs) for (const t of ['Read', 'Edit', 'Write']) rules.push(`${t}(${d}/**)`);
+  for (const d of dirs) for (const t of ['Read', 'Edit', 'Write']) rules.push(`${t}(${rootPattern(d, platform)}/**)`);
   // y3k's own tool, the orb (orb.mjs), is never asked about: it moves the orb
   // beside the chat and touches nothing on the computer
   // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the
