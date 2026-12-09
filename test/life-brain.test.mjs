@@ -390,7 +390,8 @@ await ok('every door that may think on the sign-in tells the relay whose machine
     speak: [route("req.url === '/api/speak'", "req.url === '/api/brain')"), /brain\.p\.chat\(brain\.key, brain\.model, \[\{ role: 'user', content: prompt \}\], null, false, withClock\(\{ system, raw: true, noThink: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \}, b\.tz\)\);/],
     // a picture goes with the turn on the sign-in (2026-11-21: it was let go here, and only noted), so the
     // whole body is counted, and the relay is told when it is one the person attached
-    brain: [brainRoute, /const o = \{ \.\.\.opts, signal: gone\.signal, source: sourceOf\(req\), holds: bodyHeld\(req\), attached: attached === true \};\n\s*const out = tendMode\n\s*\? await own\.p\.chat\(null, own\.model, tendMessages, image, paint, o\)\n\s*: await chatWithRescue\(own\.p, null, own\.model, messages, image, paint, o\);/],
+    // (and, since 6 Dec 2026, the orb screen's model and its effort for a conversation turn: test/room-turn.test.mjs)
+    brain: [brainRoute, /const o = \{ \.\.\.opts, signal: gone\.signal, source: sourceOf\(req\), holds: bodyHeld\(req\), attached: attached === true,\n\s*\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};\n\s*const out = tendMode\n\s*\? await own\.p\.chat\(null, own\.model, tendMessages, image, paint, o\)\n\s*: await chatWithRescue\(own\.p, null, own\.model, messages, image, paint, o\);/],
     handoff: [handoffRoute, /\} else if \(own\) \{\n\s*out = await chatWithRescue\(own\.p, null, own\.model, messages, null, false, \{ \.\.\.opts, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     voice: [voiceRoute, /const o = \{ system, noThink: true, raw: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \};[\s\S]*await brain\.p\.chat\(brain\.key, model, \[\{ role: 'user', content: text \}\], null, false, o\);/],
     computer: [route("reqPath === '/api/computer/step'", "reqPath === '/api/voice/self'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: userMsg \}\], image, false,\n\s*\{ system: sys, raw: true, effort: 'medium', source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
@@ -403,7 +404,8 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   assert.equal(codeOf(SERVER).split('image = true;').length - 1, 0, 'a door turns the picture into a bare note again: the sign-in is told one came and never sees it');
   // the stream's every call on the sign-in carries those options
   assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chatStream\(useKey, useModel, messages, \(c\) => parser\.push\(c\), image, paint, ac\.signal, opts\);/);
-  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chat\(useKey, useModel, messages, image, paint, \{ \.\.\.opts, noThink: true, signal: ac\.signal \}\);/);
+  // (the rescue's call is caught where it is made since 7 Dec 2026: one that throws, let go or cut, did not speak)
+  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chat\(useKey, useModel, messages, image, paint, \{ \.\.\.opts, noThink: true, signal: ac\.signal \}\)\.catch\(thrownOut\);/);
   // and nowhere else does a turn reach the sign-in: every call on own.p, a
   // life's brain.p, or the stream's ownP is one of the doors above
   const code = codeOf(SERVER);

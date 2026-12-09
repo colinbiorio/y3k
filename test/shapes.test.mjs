@@ -2107,11 +2107,15 @@ const makeChat = new Function('d', `
   // kode from anywhere (2026-10-30): no kode paired in this stand-in, so the chat bar never asks
   const kodeHere = () => false, kodeLine = () => null, askKode = () => {};
   // as much of leaving home as these tests reach
-  const myPresence = null, social = { isHosting: () => false }, tend = { stop() {} }, airden = { stop() {} }, windows = { resetAll() {} };
+  // (reading since 6 Dec 2026: a page the conversation opened is put away on the way out, src/reading.js;
+  // talk since 7 Dec: and what the conversation was shown is forgotten with it)
+  const myPresence = null, social = { isHosting: () => false }, tend = { stop() {} }, airden = { stop() {} }, windows = { resetAll() {} }, reading = { close() {} }, talk = { reset() {} };
   const setBroadcastUI = () => {}, hideInvite = () => {}, document = { body: { classList: { remove() {} } } };
   function clearChatImage() { chatImageB64 = null; }
   const computerLine = () => false;   // the orb using the computer (computer.test.mjs has its own)
   const speedReadout = { start() {}, text() {}, done() {} };   // how fast it wrote (speed.test.mjs has its own)
+  // the name under the wordmark told what answered (own-brain-page.test.mjs and room-turn.test.mjs have their own)
+  const roomPick = () => null, onOwnPlan = () => false, answeredBy = () => null, noteAnswered = () => {}, showThinking = () => {};
   ${['queueMessage', 'flushQueued', 'runReply', 'leaveHomeHosting', 'runKommand', 'sendChat'].map(fnOf).join('\n')}
   return { runReply, queueMessage, flushQueued, leaveHomeHosting, sendChat,
     get busy() { return busy; }, set busy(v) { busy = v; }, get queued() { return queued; },

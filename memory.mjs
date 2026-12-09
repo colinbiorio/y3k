@@ -67,7 +67,7 @@ const TIER_CAPS = { glimpse: 400, short: 1200, long: 2000 };
 export const MEMORY_TIERS = Object.keys(TIER_CAPS);
 
 const PRESENCE_FILE = join(DATA_DIR, '.presence-memory.json');
-let pstore = {}; // { [presenceId]: { glimpse, short, long, updated } }
+let pstore = {}; // { [presenceId]: { glimpse, short, long, updated, othersAt? } } (othersAt: markOthersWords)
 try {
   const parsed = JSON.parse(readFileSync(PRESENCE_FILE, 'utf8'));
   if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) pstore = parsed;
@@ -200,6 +200,21 @@ export function writePresenceMemory(presenceId, writes) {
   }
   if (changed) { m.updated = Date.now(); pstore[presenceId] = m; persistPresence(); }
   return changed;
+}
+
+// SOMEONE ELSE'S WORDS, KEPT (7 Dec 2026, the review of the hands). A turn
+// that carried words others wrote (a page it read, the feed, a letter) can
+// leave them in what it keeps: a tier, a journal line, something it noticed
+// about itself. Once one has, every turn after carries them on: the tiers go
+// whole into each turn's prompt, a rewrite is made while reading them, and a
+// journal line is never erased. So the mark stays once it is made (it goes
+// with the presence's memory, in forget). While it stands, an address the
+// person did not name waits for their tap (server.mjs reachedFor, `held`).
+export const keepsOthersWords = (presenceId) => !!(presenceId && pstore[presenceId]?.othersAt);
+export function markOthersWords(presenceId, now = Date.now()) {
+  if (!presenceId || keepsOthersWords(presenceId)) return;
+  pstore[presenceId] = { ...(pstore[presenceId] || {}), othersAt: now };
+  persistPresence();
 }
 
 // --- FORGETTING ------------------------------------------------------------

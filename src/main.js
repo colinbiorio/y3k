@@ -11,15 +11,16 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded } from './brain.js';
+import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow } from './brain.js';
 import { createAirden } from './airden.js';
-import { ownChoiceFor, startOwnBrain, ownLive, ownModel, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
+import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
-import { modelName } from './models.js';
+import { modelName, modelsFor } from './models.js';
 import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
-import { createModelMark, thinking } from './model-mark.js';
+import { createModelMark, thinking, answeredBy, ownName } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
+import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
@@ -30,6 +31,8 @@ import { arrival } from './arrive.mjs';
 import { createTend } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
+import { createReading, createTalkReads } from './reading.js';
+import { createOpenSites } from './open-sites.js';
 import { createWindows } from './windows.js';
 import { initMercury } from './mercury.js';
 import { initMercuryGL } from './mercury-gl.js';
@@ -53,6 +56,7 @@ import { createPerceive } from './perceive.js';
 import { createHandView } from './handview.js';
 import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevice } from './remote-eye.js';
 import { createReach } from './reach.js';
+import { createChips } from './chips.js';
 import { createHistory } from './history.js';
 import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing } from './code/transport.js';
 
@@ -289,13 +293,61 @@ const modelMark = createModelMark({ pour: (x) => pourModelMark?.(x) });
 // …and how fast it writes, beside the name (speed.js; Colin, 2026-10-19:
 // "could we display tokens per second and also figure out how to maximize that number?")
 const speedReadout = createSpeedReadout();
+// What Claude Code offered this plan (own-brain.js heardModels), so a name the
+// room asks for by alias ('opus', 'default') is said as the model it stands
+// for. Asked once this page thinks here; a y3kode that has heard nothing yet
+// (kode never opened) is asked again a minute later, not at every redraw.
+let heard = null, heardAt = 0;
+function hear() {
+  if (heard || Date.now() - heardAt < 60000) return;
+  heardAt = Date.now();
+  heardModels('claude').then((h) => { if (h) { heard = h; showThinking(); } }).catch(() => {});
+}
+// THE ROOM'S MODEL AND EFFORT, CHOSEN HERE (room-choice.js; Colin, 6 Dec 2026:
+// "add a model dropdown from the orb screen ... and effort level with
+// ultracode as an option"): while your own Claude Code thinks here, a press on
+// the name opens the models Claude Code offered this plan and every one the
+// house knows, kode's two clicks, with the effort beside them; a pick is the
+// room's. Ultracode is asked for with a sheet of its own, said of the hands
+// ('room-ultracode'): an "always" given to kode's sheet, which says other
+// things, never answers this one, nor this one kode's.
+const presenceName = () => myPresence?.name || DEFAULT_PRESENCE_NAME;
+const roomChoice = wireRoomChoice({
+  mark: $('home-model'), row: $('home-choice'),
+  current: () => roomPick('claude'),
+  options: async () => {
+    const live = await heardModels('claude').catch(() => null);
+    if (live) heard = live;
+    const list = await modelsFor('claude', { live });
+    // (efforts: the levels Claude Code listed for each, so the effort beside it offers what the room's model has)
+    return list.map((m) => ({ id: m.id, label: m.label || m.id, description: m.description || m.desc || '', resolved: m.resolved || '',
+      efforts: Array.isArray(m.efforts) ? m.efforts : [] }));
+  },
+  choose: (m) => setRoomModel('claude', m),
+  // "Same as kode", first on the list: the room thinks on kode's model again (own-brain.js SAME_AS_KODE), and its
+  // line says which that is now, by the name Claude Code offered it under
+  follow: { id: SAME_AS_KODE, label: SAME_AS_KODE_LABEL, chosen: () => roomChosen('claude'),
+    line: () => sameAsKodeLine('claude', (m) => ownName({ model: m, heard })) },
+  effort: {
+    current: () => roomEffortPick(),
+    choose: (pick) => setRoomEffort(pick),
+    ultra: () => consent({ kind: 'room-ultracode', title: ultraTitle(presenceName()), note: ultraNote(presenceName()),
+      always: 'always allow', once: 'allow just this time', cancel: 'cancel' }),
+  },
+});
 function showThinking() {
-  const own = ownWanted() && ownLive() ? { model: ownModel('claude') } : null;
+  // the model the room thinks on, by the same answer each turn asks (own-brain.js roomPick),
+  // and the one that answered the last turn asked of it (noteAnswered, after each turn)
+  const own = ownWanted() && ownLive() ? { model: roomPick('claude'), answered: answeredModel('claude'), heard } : null;
+  if (own) hear();
+  roomChoice?.available(!!own);
   const k = getBrainConfig();
   const key = !own && k?.key ? { provider: k.provider, model: k.model } : null;
   modelMark.set(thinking({ own, key }));   // a guest on a key of their own sees it too
 }
 for (const ev of ['y3k:model', 'y3k:own-brain', 'y3k:own-brain-state']) window.addEventListener(ev, () => { showThinking(); });
+// …and a model chosen in another tab of this browser, or kode's there (null: the whole storage cleared)
+window.addEventListener('storage', (e) => { if (e.key == null || MODEL_KEYS.includes(e.key)) showThinking(); });
 
 // THE APP, RIGHT OF THE NAME (download-glyph.js; Colin, 2026-10-24: "a
 // download app glyph titled 'download' directly right of the
@@ -865,7 +917,8 @@ function dictate(handlers) {
   stopVoiceMode();              // the chat's continuous mode, if it was on
   dictation = handlers;
   armDictation();
-  return () => { if (dictation === handlers) { dictation = null; voice.stopListening(); voice.releaseMic(); } };
+  // (a page brought back while Code held the microphone waited for it: pageTurn)
+  return () => { if (dictation === handlers) { dictation = null; voice.stopListening(); voice.releaseMic(); if (!busy) flushQueued(); } };
 }
 function armDictation() { if (dictation && !voice.isListening()) voice.startListening(); }
 
@@ -905,6 +958,7 @@ const voice = createVoice({
     if (dictation) { const d = dictation; dictation = null; try { d.onState?.(false); } catch { /* ignore */ } }
     if (voiceMode) stopVoiceMode();
     if (why) toast(why, 10000);
+    if (!busy) flushQueued();   // a page that waited for the microphone goes now (pageTurn)
   },
 });
 // THE WORLDS MAY SOUND THROUGH THE VOICE (2026-10-22): the sand plate's note
@@ -1228,7 +1282,11 @@ const social = createSocial({
     canDictate: () => voice.sttSupported,
   },
 });
+// ONE OPEN PAGE for the room (reading.js): the komputer's beats and the
+// conversation read through it, into the one reading window.
+const reading = createReading({ reader, social, ownPlan: onOwnPlan });
 const tend = createTend({
+  reading,
   getOwnHandle: () => myPresence?.handle || null,   // the game is played by the account's own presence
   body,
   social,
@@ -1272,6 +1330,26 @@ const tend = createTend({
     if (wasVoice) toast('voice paused — type to talk while it\'s alive');
   },
 });
+// ORION READS MID-CONVERSATION (Colin, 6 Dec 2026: "mid-conversation, with the
+// same voice, memory and body, Orion can browse the web ... without leaving
+// the room or breaking the flow of talking"). A reply on its person's own home
+// screen may reach for a page (handle, below): it opens in the reading window
+// in the background, with the floor left open, and comes back to the presence
+// in a turn of its own (pageTurn), which it answers in its own voice. At $0
+// the budget is shown, as the komputer's is: it is the switch for reading.
+// A new address named while a page it read is still in the conversation is
+// offered to them on a chip, and read on their tap (reading.js askLine).
+const talk = createTalkReads({ reading, turn: (p) => pageTurn(p), onBroke: () => tend.budgetPop(9000),
+  chip: (label, go) => chipLine().add(label, 12000, go), name: () => myPresence?.name || DEFAULT_PRESENCE_NAME });
+// …AND OPENS SITES WHERE THE PERSON IS SIGNED IN (open-sites.js: "open up my
+// instagram and tiktok"): through y3kode when it can, in the y3k app straight
+// to their browser, and in a browser tab on their tap (a chip, chipLine below).
+const openSites = createOpenSites({
+  cmd: (o) => engineCmd(o),
+  desktop: () => hasDesktopBridge(),
+  openWindow: (u) => window.open(u, '_blank', 'noopener'),
+  chip: (label, go) => chipLine().add(label, 12000, go),
+});
 
 // AIRDEN — YOUR PRESENCE, SPEAKING ON ITS OWN (src/airden.js). The mark set in
 // the top of the chat box. It holds the room's floor only while a sentence is
@@ -1290,7 +1368,7 @@ const airden = createAirden({
     .then((r) => (r.ok ? r.json() : { available: false, reason: r.status === 409 ? 'reload' : r.status === 401 || r.status === 403 ? 'refused' : 'upstream' }),
       // the site could not be reached: said as that (brain.js whyLine), not as the provider
       (e) => ({ available: false, reason: 'network', ...(e?.name === 'TypeError' ? { why: 'offline' } : {}) })),
-  context: () => ({ exchange: recentTurns(4), tz: localTz(), keyFields: keyFields() }),
+  context: () => ({ exchange: recentTurns(4), heard: strangerInWindow(), tz: localTz(), keyFields: keyFields() }),
   floor: { held: () => busy, take: () => { busy = true; }, give: () => { busy = false; flushQueued(); } },
   waiting: () => queued.length > 0,
   gen: () => roomGen,
@@ -1558,6 +1636,8 @@ function leaveHomeHosting() {
   if (myPresence && social.isHosting()) social.stopHosting(myPresence.handle);
   tend.stop();                 // ends any autonomous heartbeat
   airden.stop('room');         // and its own speaking, mid-word
+  reading.close();             // a page the conversation opened stays home
+  talk.reset();                // …and the next conversation here has been shown none
   windows.resetAll();          // drop the workspace windows (positions + content)
   setBroadcastUI(false);
   document.body.classList.remove('streaming', 'feed-open');
@@ -1713,8 +1793,10 @@ $('golive-go').addEventListener('click', () => {
 // A small transient toast — visible even in-home, where the caption is hidden.
 // A plain one leads nowhere: it clears any click an earlier toastTo left, so
 // that click never rides along under a new message.
+// While a chip waits for a tap (chipLine), a toast waits for the chips.
 let toastTimer = 0;
 function toast(msg, ms = 3200) {
+  if (chipLine.q?.hold(() => toast(msg, ms))) return;
   const t = $('toast');
   t.textContent = msg; t.classList.add('show');
   t.classList.remove('act'); t.onclick = null;
@@ -1725,9 +1807,20 @@ function toast(msg, ms = 3200) {
 // pointer only then (styles.css #toast.act); every other toast floats.
 function toastTo(msg, ms, go) {
   toast(msg, ms);
+  if (chipLine.q?.hold(() => toastTo(msg, ms, go))) return;   // after the chips, with its click
   const t = $('toast');
   t.classList.add('act');
   t.onclick = () => { clearTimeout(toastTimer); t.classList.remove('show', 'act'); go(); };
+}
+// THE CHIPS (src/chips.js): what waits for their tap, one at a time, in the
+// toast: a page Orion wants to read, a site it wants to open. Made the first
+// time one is needed, and kept on the function itself, so a toast asked for
+// while the page is still loading never meets it uninitialised.
+function chipLine() {
+  return chipLine.q ||= createChips({
+    show: (label, tap) => { const t = $('toast'); clearTimeout(toastTimer); t.textContent = label; t.classList.add('show', 'act'); t.onclick = tap; },
+    hide: () => { const t = $('toast'); t.classList.remove('show', 'act'); t.onclick = null; },
+  });
 }
 
 // THE ROOM SAYS WHEN IT LIGHTENS ITSELF (2026-10-08). When the governor steps
@@ -1796,22 +1889,59 @@ function escapeHtml(s) {
 // kept), so three quick lines are answered once rather than as three speeches
 // back to back. A private y3kode line and a public one never share an entry,
 // so neither can go out as the other.
-function queueMessage(text, image, priv) {
+// A page brought back (pageTurn) is held the same way, beside whatever they
+// say meanwhile, so one turn answers both: their words, then the page's note.
+// A second page never joins an entry that holds one (a turn carries one page):
+// it waits in an entry of its own, so neither page nor its note is lost.
+function queueMessage(text, image, priv, page = null) {
   const last = queued[queued.length - 1];
-  if (last && last.private === priv) {
+  if (last && last.private === priv && !(page && last.page)) {
     last.text = [last.text, text].filter(Boolean).join('\n');
     if (image) last.image = image;
+    if (page) last.page = page;
     return;
   }
-  queued.push({ text: text || '', image: image || null, private: priv });
+  queued.push({ text: text || '', image: image || null, private: priv, ...(page ? { page } : {}) });
 }
-// Answer the oldest held message, if there is one; the rest wait for its turn
-// to settle. True when it started a turn.
+// Answer the oldest held message that can still be answered; the rest wait
+// for its turn to settle. True when it started a turn. A page that can no
+// longer go (handle: kode opened since, say) starts none, so the next held
+// message is tried, and with none started the voice listens again (runReply).
 function flushQueued() {
-  const next = queued.shift();
-  if (!next) return false;
-  handle(next.text, next.image, { private: next.private });
-  return true;
+  while (queued.length) {
+    // a page with nothing of theirs beside it waits while they are being heard (pageTurn)
+    if (queued[0].page && !queued[0].text && micHeld()) return false;
+    const next = queued.shift();
+    handle(next.text, next.image, { private: next.private, page: next.page });
+    if (busy) return true;   // runReply takes the floor as the turn starts
+  }
+  return false;
+}
+// A PAGE IT OPENED, BROUGHT BACK TO IT (talk, above): a turn of its own after
+// whatever is being said now. p: { cue, page } (reading.js), the page riding
+// beside that one turn and never kept in the conversation (brain.js).
+// While their voice is being heard it is held too: a turn they did not start
+// would cut them off mid-sentence. It goes with what they say, or on its own
+// when the listen ends with nothing said (handle, onListenEnded), or when
+// Code lets go of the microphone (dictate).
+function pageTurn(p) {
+  if (busy || micHeld()) { queueMessage('', null, false, p); return; }
+  handle('', null, { page: p });
+}
+// THEIR VOICE IS BEING HEARD (7 Dec 2026, the review of the hands): any listen,
+// the voice conversation's, a tap on the microphone in any field (reach), or
+// Code's dictation lease (kode's composer, twenty questions), which holds the
+// microphone between its utterances too.
+function micHeld() {
+  return voice.isListening() || !!dictation;
+}
+// THE CONVERSATION CAN READ HERE: your own presence, in your own room, on the
+// home screen (not someone else's room, and not kode, where the chat bar is
+// the coder's). The site asks the rest: heard alone, not live (server.mjs browses).
+function browsesHere() {
+  const b = document.body.classList;
+  return !!myPresence && room?.mode === 'host' && room.presence?.handle === myPresence.handle
+    && b.contains('in-home') && !b.contains('in-code');
 }
 
 // Shared reply pipeline: drives mood, body, captions, and the speaker through
@@ -1832,6 +1962,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   const gen = roomGen;
   const stale = () => roomGen !== gen;
   const streamCall = (cb) => call(Object.fromEntries(Object.entries(cb).map(([k, fn]) => [k, (...a) => { if (!stale()) fn(...a); }])));
+  const askedOn = roomPick('claude');   // the room's model as this turn goes out (noteAnswered, below)
 
   let finished = false;
   let watchdog = 0;
@@ -1946,6 +2077,11 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   } catch { result = null; } // a failed turn still settles the UI below
   answered();
   speedReadout.done(result?.speed);
+  // THE NAME SAYS WHAT ANSWERED (Colin, 6 Dec 2026: "it says fable now, but i'm
+  // using opus 5.5"): on your own sign-in, the model Claude Code says took this
+  // turn (model-mark.js answeredBy), kept with the choice it answered, so a
+  // plan's default or a limit's fallback is named as what it really was
+  if (result && onOwnPlan()) { const m = answeredBy(result); if (m) { noteAnswered('claude', m, askedOn); showThinking(); } }
 
   // Landed in a room that is no longer on screen: settle, apply nothing, and
   // hand back nothing to publish, caption or invite with.
@@ -1994,7 +2130,9 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain };   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+    // where it reached, on its person's own home screen (brain.js reachOf)
+    nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
 
 // Publish a turn to viewers ONLY while broadcasting. Going live is now an
@@ -2012,29 +2150,64 @@ function goLiveAndPublish(gen, hosting, r) {
 
 // `private`: said from y3kode — answered like any turn, but never published,
 // not even the words to your own room (CODE.md, line 6).
-async function handle(text, attachedImage, { private: priv = false } = {}) {
+// `page`: a page it opened, brought back (pageTurn): { cue, page }.
+async function handle(text, attachedImage, { private: priv = false, page = null } = {}) {
   if (busy) return;
+  // a page that came back while they were speaking (pageTurn) goes with what they say now
+  if (!priv && !page && queued[0]?.page && !queued[0].private) {
+    const held = queued.shift();
+    page = held.page;
+    text = [held.text, text].filter(Boolean).join('\n');
+  }
+  // it may reach for a page from here (browsesHere); never a line said to y3kode
+  const browse = !priv && browsesHere();
+  // a page brought back to a room that can no longer read (kode opened since,
+  // say) goes no further: the site would not carry it, and the note alone
+  // would tell of words that never came. What they said beside it still goes.
+  // (Decided before the microphone is touched: a page that goes nowhere never
+  // cuts off what they are saying, to the room or to the coder.)
+  if (page && !browse) { if (!text) return; page = null; }
   if (voice.isListening()) voice.stopListening(); // a turn is starting — don't capture orion's own reply
   // Vision: an image attached to the chat turn wins; otherwise the live camera
   // frame if the eye is open. Y3K always drives its own posture AND color.
   // THE PICTURE RIDES ON THE CHAT LEASE, NEVER ON THE DEVICE. The camera can be
   // open because the room is reading your head, and that must not put your face
-  // in a message. Only the button by the message box grants this.
-  const image = attachedImage || (camOwners.has('chat') ? camera.captureFrame() : null);
+  // in a message. Only the button by the message box grants this. (A page
+  // brought back with nothing said beside it is not a moment to look at them.)
+  const image = attachedImage || (camOwners.has('chat') && (text || !page) ? camera.captureFrame() : null);
   const gen = roomGen;
   const hosting = room?.mode === 'host' ? room.presence.handle : null;
+  // SOMEONE ELSE'S WORDS IN THIS TURN: the page it carries, or one read in the
+  // turns still in the window it sends (brain.js strangerInWindow). Asked
+  // before the turn, while the window is the one it sends. Such a turn may
+  // talk about what it read; a search or an address they did not name waits
+  // for their tap, since the page could have asked for it (talk, below). (A
+  // note alone, that a page did not open, carries nobody's words.)
+  const stranger = !!page?.page || strangerInWindow();
+  // …and THEIR OWN WORDS IN THIS TURN, not a note the room wrote itself: a
+  // site opens without their tap only when these name it, and an address
+  // they name is read without one (open-sites.js namedIn).
+  const said = text && !text.startsWith('(') ? text : '';
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
   // Never a y3kode line: the beat that reads the aside runs on its own and can
   // post to the feed, and what is said from Code is never published (CODE.md).
   if (hosting && !priv && tend.isAlive() && text && !text.startsWith('(')) hostAside = text;
+  // …and a beat thinking right now lets its thought go rather than say it over
+  // them: the floor is open while the komputer thinks (tend.js, THE FLOOR IS
+  // TAKEN TO SPEAK), so the person can talk mid-think.
+  // (and a run of pages it reads on its own begins again: talk)
+  if (text && !text.startsWith('(')) { tend.heard(); talk.heard(); }
   // Streaming: viewers see both sides — the host's words, then the turn. Only
   // from the tab that is broadcasting, as every other publish is: home is host
   // mode in every tab, so a second tab or device sent each private line to the
   // stream another one had open (and kept that stream alive by doing it).
   if (hosting && !priv && social.isHosting() && text && !text.startsWith('(')) social.publishWords(hosting, text);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting }), undefined, { wake: !priv });
+  // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
+  if (page?.view) talk.sent(page.view);
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
+    browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2052,6 +2225,19 @@ async function handle(text, attachedImage, { private: priv = false } = {}) {
   // A reply to y3kode is private as the line it answers (see codeLink.talk).
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
   if (roomGen === gen && r?.invite && !r.local && !r.seeded) showInvite(r.invite);
+  // WHERE IT REACHED (talk): the page opens in the background now, the floor
+  // open, and comes back to it in a turn of its own (a new address their words
+  // did not write, only on their tap; a search, only on their tap while a page
+  // is in the window: `said` and `stranger`, above)
+  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) talk.reach(r, { h: hosting, isStale: () => roomGen !== gen, stranger, said });
+  // …and the komputer, awake, is not handed the same ask on its next beat: the
+  // conversation went there itself (the beat hears of the reply: tend.noteChat)
+  if (roomGen === gen && browse && r && (r.nav || r.follow || r.scroll || r.readMore || r.open?.length)) hostAside = null;
+  // SITES IT OPENS IN THEIR OWN BROWSER (openSites): a site their words in this
+  // turn name (`said`, above) opens; any other, whatever asked for it (a page,
+  // its memory, a letter, its own choosing), is only offered, for their tap.
+  // Their asking is the yes.
+  if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { said });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2506,8 +2692,13 @@ function armListen() {
 // words but cut off before finalising them, that was speech: answer it. If it
 // heard nothing, the person is thinking or doing something else: listen again,
 // quietly. The orb's listening mood is the only signal; nothing is said.
+// A page that came back while they were speaking (pageTurn) waits for this:
+// it goes with what they said (handle), or on its own now, and the listen
+// comes back once it is answered (runReply). Switched off mid-listen, the
+// voice lets it go too.
 function onListenEnded() {
-  if (!voiceMode || busy || heardThisListen) return;
+  if (!voiceMode) { if (!busy && !heardThisListen) flushQueued(); return; }
+  if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
   if (caught.split(/\s+/).length >= 2) {
@@ -2515,6 +2706,7 @@ function onListenEnded() {
     handle(caught);
     return;
   }
+  if (flushQueued()) return;
   setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300);
 }
 

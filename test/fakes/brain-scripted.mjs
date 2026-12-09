@@ -27,7 +27,8 @@
 //            for 3 to 5 sentences — that tries to post and to keep a memory;
 //            anything else is answered like a reply (test/airden-routes.test.mjs,
 //            test/life-brain.test.mjs, scripts/airden-smoke.mjs,
-//            scripts/voice-why-smoke.mjs)
+//            scripts/voice-why-smoke.mjs), except a turn that says THOUGHT_AWAY
+//            (below), which is answered without a word the first time
 //
 // Both kinds of call are answered: a whole message, and a stream (message_start,
 // one text delta, message_delta, message_stop) with real-looking usage, so a
@@ -74,6 +75,18 @@ const systemOf = (system) => (typeof system === 'string' ? system : textOf(syste
 const counts = {};
 const counted = (kind) => (counts[kind] = (counts[kind] || 0) + 1);
 
+// A TURN THOUGHT AWAY (test/beat-gone.test.mjs). A conversation turn that says
+// THOUGHT_AWAY is answered first with a tag, what it keeps, and not a word:
+// the way a deep think that spent its whole budget comes back, and is billed
+// (WORDLESS.usage). Asked the same thing again, as the wordless rescue asks,
+// it speaks.
+export const THOUGHT_AWAY = '(think it all away first)';
+export const WORDLESS = {
+  reply: '[tender orb] <<memory short: the tide table is pinned by the door>> <<journal: I kept the tide table, and said nothing.>>',
+  usage: { in: 900, out: 7000 },
+};
+const thoughtAway = new Set();   // the turns already answered without a word
+
 // → { kind, reply, usage } for one call, or null when no script answers it.
 const SCRIPTS = {
   handoff: () => ({
@@ -98,6 +111,10 @@ const SCRIPTS = {
   },
   speak: ({ system, input }) => {
     if (!system.includes('SPEAKING ON YOUR OWN')) {
+      if (input.includes(THOUGHT_AWAY) && !thoughtAway.has(input)) {
+        thoughtAway.add(input);
+        return { kind: 'wordless', ...WORDLESS };
+      }
       return { kind: 'chat', reply: '[calm] I heard you, and I am answering before I go on.', usage: { in: 900, out: 120 } };
     }
     const n = (counts.speak || 0) + 1;

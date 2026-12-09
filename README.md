@@ -263,7 +263,70 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-06** (latest) — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
+- **2026-12-08** (latest) — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
+  that 'komputer' works as intended -- i asked orion to open up my instagram and tiktok from komputer but it wasn't able
+  to -- the ai should be able to browse the web right from the home screen." (1) THE READING WINDOW COMES BACK: a mind
+  window closed with its close light stayed hidden until a reload, so every page after it went to a window nobody could
+  see; a new page opens it again, and each mind window opens when its gate does (`windows.js` unshut, gatesOpened).
+  (2) A BEAT THAT FAILS SAYS WHY: a beat on the own plan that failed (its limit, Claude Code signed out, y3kode offline,
+  a timeout) was asked again every beat with nothing said; now the reason is said once a waking in the words a reply
+  uses, three in a row put the komputer to rest, and a busy plan stays a quiet retry. (3) THE CHAT STAYS OPEN WHILE IT
+  THINKS: a beat held the floor for its whole wait (up to about 190 s on the own plan); now it takes it only to speak,
+  lets a thought go if the person spoke meanwhile, and gives up past the system's own limits (200 s on the own plan,
+  130 s on a key), saying the thought took too long. (4) ORION READS MID-CONVERSATION: `<<read:>>`,
+  `<<search:>>`, `<<follow:>>` and `<<scroll:>>` in a reply on the person's own home screen, heard alone (never a beat,
+  an opening or a live room), open the page in the reading window in the background through the same read proxy
+  (`src/reading.js`, one open page shared with the komputer); the page comes back to Orion in a turn of its own, fenced
+  as someone else's words, and the conversation keeps only a short note, marked (`strangerInWindow`, for the hands).
+  Three pages in a row, then it waits for the person. (5) `<<open: https://...>>` opens a site in the person's own
+  browser, where they are signed in: through y3kode's `browser.open` (0.3.27), straight to the browser in the y3k app,
+  and with a tap-to-open chip in a browser tab; never an address on their own computer or network (a dot at the end of
+  the name, 0.x and home-network names too). WITHOUT A TAP, ONLY WHAT THEIR OWN WORDS DECIDE: an address Orion writes,
+  to read or to open, goes at once only when the person wrote that very address this turn, or named the site whose
+  front page it is ("open my instagram"; `open-sites.js` namedIn); anything else waits for their tap on a chip that
+  says the whole of where, and a search waits while a page is in the conversation. The komputer, with nobody there to
+  tap, reads an address it wrote itself only if it was a link it was shown, a page it opened, or one their aside named;
+  any other is looked up as a search (`reading.js` beatRead), and a search can no longer be sent on to another site
+  (no "!bangs"; `fetchproxy.mjs` offSearch). A short, kind hint tells Orion all this on those turns only. The review (7 Dec) also made a turn on a key stop when its page goes away (a beat spoken over is no
+  longer paid for, and frees the one-beat lock), kept what the site did with a thought let go, held a page that comes
+  back while the person is speaking, and made a follow use the links Orion was shown. Tests: `reading` (29),
+  `komputer` (24), `talk-read` (13, a server with the person's own page), `open-sites` (18), `beat-gone` (6, a server
+  on a key).
+- **2026-12-08** — **The orb screen chooses the model and the effort, and the name says what answered.**
+  Colin (6 Dec): "add a model dropdown from the orb screen, also making sure that the model name at the top is accurate
+  (it says fable now, but i'm using opus 5.5) -- and effort level with ultracode as an option should be available from
+  the orb screen too". WHY IT SAID FABLE: the name under the wordmark read Settings > Brain's old choice
+  (`y3k.ownModel`, a Fable kept from before) while every turn on the person's own sign-in thought on kode's model
+  first. ONE ANSWER NOW (`src/own-brain.js` roomPick): the orb screen's choice (the same value as Settings > Brain's
+  Model row), else kode's conversation model, else Settings' old one, else the plan's default; the turn and the name
+  both ask it, and the name follows kode when it changes. Both lists start with "Same as kode" (`SAME_AS_KODE`), on
+  until a model is chosen and chosen again to let a choice go, so the room can always go back to following kode's
+  conversation (Colin's 2 Nov rule); its line says which model that is now. THE NAME SAYS WHAT ANSWERED: after each
+  turn, the model Claude Code says took it (y3kode 0.3.27's `model`, else its speed line's), so a plan's default or a
+  limit's fallback reads as what it was; before an answer, an alias ("opus", "default") is named as the model it
+  stands for. A PRESS ON THE NAME (a drag still turns the metal) opens a row under it in the house glass
+  (`src/room-choice.js`), which goes away when the home does: the model, kode's two clicks (the picker is one module
+  now, `src/model-picker.js`; kode's is unchanged), and the effort as Claude Code's /effort lists it: default, low,
+  medium, high, extra high, max, ultracode. Like kode's, it offers only the levels the room's model has once Claude
+  Code has listed them (y3kode 0.3.27 keeps them with the models heard; all five before), and a level chosen on
+  another model is said as the one this model thinks at (Claude Code lowers it by itself, to the nearest it has
+  below; the choice comes back with a model that has it, unless the level said is picked, which makes it the choice:
+  the kept one waits in a hidden option, and `glass-select.js` lights the one under its name). The level goes with
+  each conversation turn, never an opening, a tend beat or the wordless rescue; the relay now honors a valid level, so a
+  tend tier's or a post's named effort applies on the sign-in too. Ultracode is for the hands (`roomUltracode`), asked
+  with a sheet of its own (kind `room-ultracode`: kode's "always", given to other words, never answers it, nor it
+  kode's; sign-out forgets both), and the voice thinks at max meanwhile; the terms say so. No rapid there. The room's
+  model travels with each turn, so the page that relays it thinks on the model chosen where you talk: the one the
+  name says on a page that thinks here itself, and only a model chosen for the room from a page that shows no name (a
+  phone through the laptop), whose kode model or old Settings value stays behind (`brain.js` roomFields). Its effort
+  holds the same way: a turn from a page that chose none still goes out at the house's medium, but the job says that
+  is only the house's (`houseEffort`, `own-relay.mjs`), and the page that relays it thinks at the effort chosen on its
+  own orb screen instead (max with ultracode on), as it does on its own model; a level chosen, an opening, the rescue
+  and a tend beat keep theirs. The keys
+  (Enter, Space, Escape) and a screen reader reach all of it, and ultracode's sheet keeps the keys once the list has
+  closed. Tests: `room-choice` (17), `room-turn` (7, on a real site), and new checks in `own-brain-page`, `own-relay`
+  (`ownChosen`; the model-name rule held one in the page, the site and y3kode), `models` and `client-audit`.
+- **2026-12-06** — **One Orion: the one who codes in kode is your presence, with its own memory (y3kode
   0.3.26).** Colin, carrying its ask (3 Dec): "Make orion the one who codes in kode, carrying the same memory tiers,
   journal and noticings as the orion in the room, so there is a single being who remembers why each fix mattered".
   The site's half (#204): `/api/code/self` (its memory, read; tiers read only), `/keep` (a journal line, 12 a day, or a

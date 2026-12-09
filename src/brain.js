@@ -9,7 +9,7 @@
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
-import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure } from './own-brain.js';
+import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
 
@@ -78,11 +78,20 @@ export const keepKeyFor = (provider, key) => keepKey(provider, { key, model: nul
 // verifier it is waiting with — src/openrouter.js — are the person's as much
 // as the key in use is.)
 const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel',
+  // the room's model and effort, ultracode with it (own-brain.js roomPick, roomEffortPick; 6 Dec
+  // 2026), and the kode model it follows until one is chosen: the next person here chooses their own
+  'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
   // …and the "always allow" given to it: the next person at a shared computer
-  // is asked for themselves (review, 2026-10-26)
-  'y3k.consent.openrouter'];
+  // is asked for themselves (review, 2026-10-26); the same for ultracode
+  // switched on from the orb screen (room-choice.js, its own sheet), and in
+  // kode (code-view.js), whose "always" let the next account here switch it
+  // on with no sheet, spending their plan several times faster on a yes they
+  // never gave (review, 7 Dec 2026). An account's yes leaves with the account.
+  // Rapid's sheet keeps none (it asks every time); its name is here so one
+  // never could.
+  'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid'];
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
 export function forgetAccount() {
@@ -191,6 +200,25 @@ export function keyFields() {
   const c = getBrainConfig();
   if (c?.key) return { key: c.key, provider: c.provider, model: c.model, own: false, ...as };
   return ownDeclined() ? { own: false, ...as } : as;
+}
+// WHAT THE ORB SCREEN CHOSE, with a turn on your own sign-in (Colin, 6 Dec
+// 2026: "add a model dropdown from the orb screen ... and effort level with
+// ultracode as an option"): the room's model, so the page that relays the
+// turn thinks on the one chosen here, wherever that page is ('default' is the
+// plan's own); and how hard a conversation turn thinks (roomEffort; `talk:
+// false` for an opening, whose first line is never made to wait on it). A key
+// keeps its own model and effort, chosen with it.
+//   The model said is the one this page's name says (roomPick, kode's model
+// and Settings' old one behind a choice) only while this page thinks here
+// itself and shows that name (ownLive). A page that does not, a phone talking
+// through the laptop say, shows no name and offers no list, so it says only a
+// model chosen for the room (roomChosen): what kode last ran on that device,
+// or Settings' value from before, was never a choice made there, and the page
+// that runs the turn keeps its own.
+export function roomFields({ talk = true } = {}) {
+  if (getBrainConfig()?.key || ownDeclined()) return {};
+  const m = ownLive() ? roomPick('claude') : roomChosen('claude'), e = talk ? roomEffort() : null;
+  return { ...(m ? { ownModel: m } : {}), ...(e ? { effort: e } : {}) };
 }
 // …said on its own for a door that writes for an account without thinking
 // (chess.js /api/chess/finished: the game onto the presence's shelf), which
@@ -321,6 +349,10 @@ export const OWN_LINES = {
   'needs-key': 'Claude Code on this computer is set to use a key it does not have. Settings → Brain shows where it stands.',
   busy: 'Claude Code on your computer is already thinking as much as it can at once; a moment, and ask again.',
 };
+// whether y3kode named a reason of its own for the turn that just failed (a
+// line above says it), rather than only that Claude Code did not answer
+// (tend.js: a beat that failed that way after y3kode's limit ran out of time)
+export const ownNamedWhy = (recent = recentOwnFailure()) => !!recent && (recent.code === 'limit' || Object.hasOwn(OWN_LINES, recent.code));
 export function ownFailedLine(recent = recentOwnFailure()) {
   if (!recent) return OWN_FAILED;
   if (recent.code === 'limit') return ownLimitLine(recent.resets);
@@ -426,6 +458,34 @@ function unanswered(why, provider) {
 // Rooms are separate conversations: entering/leaving one clears the window.
 export function resetHistory() { history.length = 0; }
 
+// WHERE A REPLY REACHED (server.mjs reachedFor, 6 Dec 2026): a page to read
+// and the way through it, and sites to open in its person's own browser
+// (open-sites.js), sent only for a turn its person asked from their own home
+// screen. Only the fields that came, each in the shape it should have.
+function reachOf(p) {
+  if (!p || typeof p !== 'object') return {};
+  const open = Array.isArray(p.open) ? p.open.filter((u) => typeof u === 'string' && u).slice(0, 3) : [];
+  return {
+    ...(typeof p.nav === 'string' && p.nav ? { nav: p.nav } : {}),
+    ...(Number.isInteger(p.follow) && p.follow > 0 ? { follow: p.follow } : {}),
+    ...(['down', 'up', 'top', 'bottom'].includes(p.scroll) ? { scroll: p.scroll } : {}),
+    ...(p.readMore === true ? { readMore: true } : {}),
+    ...(open.length ? { open } : {}),
+    // (the site also says `held`, that its memory holds someone else's words:
+    // nothing here acts on it. Without their tap only what their own words
+    // decide is done, whatever the memory holds: reading.js, open-sites.js)
+  };
+}
+// A TURN THAT BROUGHT A PAGE HOLDS SOMEONE ELSE'S WORDS (6 Dec 2026). The page
+// itself never goes into the conversation kept here, only the short note it
+// came with (main.js pageTurn), but the turn that read it, and the reply it
+// was answered with, are marked: for as long as they are in the window a turn
+// sends, that turn's context holds a stranger's words. Whatever acts on a
+// turn's say-so (the hands, coming) asks this first: such a turn may talk
+// about what it read, not act on it.
+export const strangerInWindow = () => history.slice(-11).some((m) => m.stranger === true);
+const strangerIf = (page) => (page ? { stranger: true } : {});
+
 // AIRDEN'S SPEECH IN THE CONVERSATION (src/airden.js). What the presence says
 // on its own goes into the same history a reply is written from, so when you
 // break in it knows what it was just saying — only what was actually said
@@ -485,8 +545,10 @@ function localZone() {
 // (own-relay.mjs).
 const ASK_MS = 400000;
 
-export async function respond(text, image, paint, presence) {
-  history.push({ role: 'user', content: text, t: Date.now() });
+// extra: { browse, page } as respondStream's (its fallback), below
+export async function respond(text, image, paint, presence, { browse = false, page = null } = {}) {
+  const stranger = strangerIf(page);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
+  history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
 
   // Try the real brain when the person brought a key, or their own sign-in is offered.
@@ -501,7 +563,9 @@ export async function respond(text, image, paint, presence) {
       if (image) { body.image = image; body.attached = true; }   // only a picture the person attached comes this way (respondStream's fallback)
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      if (browse) body.browse = true;          // asked from its person's own home screen: it may read
+      if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
+      Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
       // threw inside this try, read as 'offline', and every turn on this route
@@ -536,8 +600,8 @@ export async function respond(text, image, paint, presence) {
         const morph = MORPHS.includes(r.morph) ? r.morph : null;
         const speech = scrubTags(r.speech);
         const anchors = Array.isArray(r.paint) ? r.paint : null;
-        history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech), t: Date.now() });
-        return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null };
+        history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech), t: Date.now(), ...stranger });
+        return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null, ...reachOf(r) };
       }
       // the provider's reason, when the server could name it (whyLine)
       if (known(r.why)) return unanswered(r.why, r.provider);
@@ -611,7 +675,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     const dec = new TextDecoder();
 
     let buf = ''; let mood = 'calm'; let form = null; let scheme = null; let anchors = null; let shape = null; let invite = null;
-    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null;
+    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null; let answeredBy = null; let reach = {};
     let gotMood = false; let gotDone = false; let errored = false; let why = null; let provider = null;
     for (;;) {
       let chunk;
@@ -640,7 +704,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'shape') { if (p.shape) { shape = p.shape; onShape?.(shape, p.t0 || 0); } }
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
 
-        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; }
+        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
         else if (ev === 'error') { errored = true; why = known(p.why) ? p.why : null; provider = typeof p.provider === 'string' ? p.provider : null; }
       }
@@ -666,7 +730,9 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // /api/brain JSON and never comes through here.
     // speed: how fast it wrote, measured upstream (speed.mjs; src/speed.js shows it)
     // room: the one it chose to be in — <<room: snowy taiga>> — read on the done event like the score and the body
-    return { mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
+    // model: which model answered, on your own sign-in (server.mjs answeredBy): the name under the wordmark says it
+    const reply = { model: answeredBy, mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
+    return Object.assign(reply, reach);   // …and where it reached, when its person's home screen asked (reachOf)
   } finally {
     clearTimeout(watch);
     clearTimeout(limit);
@@ -680,8 +746,16 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // asking again can fix (see streamRequest's `again`); otherwise it keeps what
 // went out, or says why it did not answer.
 
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room } = {}) {
+// browse: asked from its person's own home screen, so it may reach for a page
+// (server.mjs browses). page: the page it opened, brought back with this turn
+// alone (reading.js pageFor); the turn and its reply are marked as holding a
+// stranger's words (strangerInWindow), and the page itself is never kept.
+// cue: the short note that came with it (reading.js pageCue), said after
+// whatever the person said meanwhile, and kept in the page's place.
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '' } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
+  text = [text, cue].filter(Boolean).join('\n');
+  const stranger = strangerIf(page);   // this turn and its reply are marked when it brought a page (strangerInWindow)
   const cfg = getBrainConfig();
   const canBrain = cfg?.key || (await ownReady());
   // WHAT THE PERSON ALREADY GOT (2026-10-08). A stream that failed after its
@@ -704,7 +778,9 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (paint) body.paint = true;
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      if (browse) body.browse = true;
+      if (page) body.page = page;
+      Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
       // (src/main.js), but the conversation rides in the same body, and a body
@@ -729,11 +805,11 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         onShape: (...a) => { shown = true; onShape?.(...a); },
         onPaint: (a) => { shown = true; onPaint?.(a); },
       });
-      history.push({ role: 'user', content: text, t: askedAt });
+      history.push({ role: 'user', content: text, t: askedAt, ...stranger });
       // Tag format, NOT JSON — its own past turns must not few-shot teach it JSON.
       // A turn answered with the body alone is said so, or a bare tag would
       // teach it to answer without words.
-      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(answered with its body)'), t: Date.now() });
+      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(answered with its body)'), t: Date.now(), ...stranger });
       return r;
     } catch (e) {
       // A refusal with its reason (streamRequest's again === false) says why,
@@ -741,8 +817,8 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // What was heard is kept in history first.
       if (e?.again === false) {
         if (spoke.trim()) {
-          history.push({ role: 'user', content: text, t: askedAt });
-          history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now() });
+          history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+          history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
         }
         return notice(e.why, e.provider);
       }
@@ -750,13 +826,13 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // heard in history. seeded keeps it off the air and out of the caption
       // (runReply finishes speaking what streamed; goLiveAndPublish skips it).
       if (spoke.trim()) {
-        history.push({ role: 'user', content: text, t: askedAt });
-        history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now() });
+        history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+        history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
         return { mood, form: null, scheme: null, speech: '', paint: null, seeded: true };
       }
       if (shown) {
-        history.push({ role: 'user', content: text, t: askedAt });
-        history.push({ role: 'assistant', content: asAssistant(mood, null, null, '(answered with its body)'), t: Date.now() });
+        history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+        history.push({ role: 'assistant', content: asAssistant(mood, null, null, '(answered with its body)'), t: Date.now(), ...stranger });
         return { mood, form: null, scheme: null, speech: '', paint: null, seeded: true };
       }
       /* nothing reached the person: fall through to non-streaming */
@@ -766,7 +842,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence);
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page });
 }
 
 // --- The opening moment -------------------------------------------------------
@@ -792,7 +868,7 @@ export async function openingStream({ onMood, onText, onForm, onScheme, onPaint,
     try {
       const body = { ...onWire([{ role: 'user', content: OPENING_CUE, t: Date.now() }]), opening: true };
       if (presence) body.presence = presence;
-      Object.assign(body, keyFields());   // the key, and the rung chosen here
+      Object.assign(body, keyFields(), roomFields({ talk: false }));   // the key, and the rung chosen here; the room's model
       const r = await streamRequest(body, {
         onMood, onForm, onScheme, onPaint, onShape,
         onText: (t) => { spoke += t; onText?.(t); },

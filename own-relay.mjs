@@ -113,13 +113,32 @@
 // holding less past theirs (SHARE_BYTES says why it is no longer a share).
 
 import { randomBytes } from 'node:crypto';
-import { cleanSpeed } from './speed.mjs';
+import { cleanSpeed, cleanModel } from './speed.mjs';
 
 // Any signed-in account. The routes refuse a visitor with no session before
 // this is asked; it is checked again here so nothing reaches a channel without one.
 export const WHO = (user) => typeof user?.id === 'string' && user.id.length > 0;
 export const THINKERS = ['claude'];           // y3k-code/brain.mjs THINKERS: the clients with a verified no-tools mode
 export const LEDGER_MODEL = 'own:claude-code';   // what the ledger calls a turn on someone's own sign-in ($0)
+// What a turn may ask of y3kode beyond its words (y3k-code/brain.mjs claudeArgs, which checks them again): how hard
+// Claude Code thinks, by its own --effort levels, and the model, by a name that can never read as a flag. (The page's
+// copy, src/own-brain.js MODEL_NAME, and y3kode's isModel are held to the same rule in test/own-relay.test.mjs.)
+export const OWN_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const OWN_MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
+// WHAT THE ORB SCREEN CHOSE, for a turn on the person's own sign-in (src/brain.js
+// roomFields; Colin, 6 Dec 2026: "add a model dropdown from the orb screen ...
+// and effort level with ultracode as an option"), as server.mjs adds it to the
+// route's options: how hard a conversation turn thinks, one of Claude Code's
+// own levels, and never an opening's (its first line must land in seconds) nor
+// a tend beat's (its tier says): `talk: false` for those; and the room's model,
+// for every turn the page asks, so the page that relays it thinks on the one
+// chosen where the person talks. Anything else is dropped. → the options to add
+export function ownChosen({ effort, ownModel } = {}, { talk = true } = {}) {
+  return {
+    ...(talk && OWN_EFFORTS.includes(effort) ? { effort } : {}),
+    ...(typeof ownModel === 'string' && OWN_MODEL_NAME.test(ownModel) ? { ownModel } : {}),
+  };
+}
 const MAX_TEXT = 200000;
 const PING_MS = 25000;
 // Pages one account may hold open at once. Each is a held connection, and now
@@ -553,7 +572,12 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
   // bound here counts the size: it counted only the copy, while each waiting
   // conversation route kept its whole parsed body — a conversation and a
   // picture, up to a megabyte — alive beside it, counted by nothing.
-  function ask(user, { system, prompt, effort, signal, spare = 0, source, admit, holds, onPart, image } = {}) {
+  // `houseEffort`: the effort is only the house's, the route having asked for
+  // no level (a conversation turn from a page that chose none: a phone talking
+  // through the laptop, say). The job says so, and the page that relays it
+  // thinks at the effort chosen on its own orb screen instead, if one was
+  // (src/own-brain.js), as it thinks on its own model when the turn names none.
+  function ask(user, { system, prompt, effort, houseEffort = false, model, signal, spare = 0, source, admit, holds, onPart, image } = {}) {
     if (!WHO(user)) return Promise.resolve({ ok: false, status: 'not-yours' });
     const chs = live(user.id);
     const ch = chs[chs.length - 1];
@@ -611,7 +635,11 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
       // SEEN line for UNSEEN and drops it (src/own-brain.js), so the orb is never
       // told it sees what it was not sent
       const pic = typeof image === 'string' && image.length <= MAX_IMAGE ? image : null;
-      if (!send(ch, 'job', { id, provider: ch.provider, system: sys, prompt: said, ...(effort ? { effort } : {}), ...(pic ? { image: pic } : {}) })) finish({ ok: false, status: 'gone' });
+      // the model rides with it when the route names one (the orb screen's, src/own-brain.js takes it over its own)
+      const named = typeof model === 'string' && OWN_MODEL_NAME.test(model) ? model : null;
+      // (a page from before houseEffort keeps the house's level, as before)
+      const house = effort && houseEffort === true ? { houseEffort: true } : {};
+      if (!send(ch, 'job', { id, provider: ch.provider, system: sys, prompt: said, ...(effort ? { effort } : {}), ...house, ...(named ? { model: named } : {}), ...(pic ? { image: pic } : {}) })) finish({ ok: false, status: 'gone' });
     });
   }
 
@@ -626,7 +654,9 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
       const n = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
       // how fast it wrote, as y3kode timed it beside Claude Code (0.3.3+; speed.mjs)
       const speed = cleanSpeed(b.speed);
-      j.finish({ ok: true, text: b.text.slice(0, MAX_TEXT), usage: { in: n(u.in), out: n(u.out), cacheRead: n(u.cacheRead), cacheWrite: n(u.cacheWrite) }, ...(speed ? { speed } : {}) });
+      // which model answered, as y3kode names it (0.3.27): the name under the wordmark says it
+      const model = cleanModel(b.model);
+      j.finish({ ok: true, text: b.text.slice(0, MAX_TEXT), usage: { in: n(u.in), out: n(u.out), cacheRead: n(u.cacheRead), cacheWrite: n(u.cacheWrite) }, ...(speed ? { speed } : {}), ...(model ? { model } : {}) });
     } else {
       j.finish({ ok: false, status: typeof b.code === 'string' && CODE.test(b.code) ? b.code : 'failed', detail: oneLine(b.error, 400) });
     }
@@ -650,14 +680,22 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
   // registered by name, so no request body can reach it. `systemFor` and
   // `replyFrom` come from server.mjs, where the prompts and the reply parser live.
   function provider(user, { systemFor, replyFrom }) {
-    const effortFor = (opts) => (opts?.noThink ? 'low' : 'medium');
+    // how hard it thinks: a turn that must not think (an opening, the wordless rescue) at the least; a level the
+    // route asked for (the orb screen's, a tend beat's tier, a post's) as asked; else medium, the house's own
+    const effortFor = (opts) => (opts?.noThink ? 'low' : OWN_EFFORTS.includes(opts?.effort) ? opts.effort : 'medium');
+    // …and whether that medium is only the house's, the route having asked for nothing at all. Every route but a
+    // conversation turn names an effort or must not think (server.mjs; one it names that is no level stays medium),
+    // and a conversation turn names only a level (ownChosen), so this is a turn from a page that chose none, a phone
+    // talking through the laptop say. The laptop then thinks at the one chosen on its own orb screen (ask,
+    // houseEffort), so the room's two choices hold together on every device, as its model does.
+    const houseEffort = (opts) => !opts?.noThink && !opts?.effort;
     // the route's options carry what only it knows: whose machine asked
     // (source), what it holds while it waits (holds), the translator's spare
     // turn, and its day's count (admit)
     // one too large to carry (ask, MAX_IMAGE) is not carried, and the words say so: they said a frame
     // "comes with this message" over a turn whose picture ask() had let go
     const pic = (image) => { const s = typeof image === 'string' ? image : typeof image?.data === 'string' ? image.data : null; return s && s.length <= MAX_IMAGE ? s : null; };
-    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true }), effort: effortFor(opts), signal,
+    const run = (paint, opts, messages, image, signal, onPart) => ask(user, { system: systemFor(paint, opts), prompt: toPrompt(messages, image, MAX_PROMPT, { carried: !!pic(image), attached: opts?.attached === true }), effort: effortFor(opts), houseEffort: houseEffort(opts), model: opts?.ownModel, signal,
       spare: opts?.spare, source: opts?.source, holds: opts?.holds, admit: opts?.admit, onPart, image: pic(image) });
     return {
       detect: () => false,
@@ -665,8 +703,9 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
       async chat(_key, _model, messages, image, paint, opts) {
         const r = await run(paint, opts, messages, image, opts?.signal);
         if (!r.ok) return r;
-        if (opts?.raw) return { ok: true, usage: r.usage, text: r.text, speed: r.speed };
-        return { ok: true, usage: r.usage, speed: r.speed, ...replyFrom(r.text, paint) };
+        if (opts?.raw) return { ok: true, usage: r.usage, text: r.text, speed: r.speed, model: r.model };
+        // (the model last: nothing parsed from the words may say which model answered)
+        return { ok: true, usage: r.usage, speed: r.speed, ...replyFrom(r.text, paint), model: r.model };
       },
       // streamed when the page can (y3kode 0.3.2+ sends what is written so far,
       // part() above), whole otherwise: only the new tail of each part is passed
@@ -680,7 +719,7 @@ export function createRelay({ timeoutMs = 190000, now = () => Date.now(), maxPag
           if (!sent) onDelta?.(r.text);
           else if (r.text.startsWith(sent) && r.text.length > sent.length) onDelta?.(r.text.slice(sent.length));
         }
-        return { ok: true, usage: r.usage, speed: r.speed };
+        return { ok: true, usage: r.usage, speed: r.speed, ...(r.model ? { model: r.model } : {}) };
       },
     };
   }

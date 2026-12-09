@@ -114,43 +114,132 @@ export function ownChoiceFor(account, hasKey, { win, pairing } = {}) {
   return { provider: 'claude', auto: true };
 }
 
-// THE MODEL EACH CLIENT THINKS ON, chosen in Settings → Brain: { claude: id }.
-// None, or 'default', is the client's own default for the plan.
-const MODEL_KEY = 'y3k.ownModel';
-export function ownModel(provider = 'claude') {
-  try { const m = JSON.parse(localStorage.getItem(MODEL_KEY))?.[provider]; return typeof m === 'string' && m ? m : null; } catch { return null; }
-}
-export function setOwnModel(provider, model) {
+// A model kept by name for each client: { claude: id }, read and written whole.
+const readModel = (key, provider) => {
+  try { const m = JSON.parse(localStorage.getItem(key))?.[provider]; return typeof m === 'string' && m ? m : null; } catch { return null; }
+};
+// → whether the stored value changed
+const writeModel = (key, provider, model) => {
   try {
-    const all = JSON.parse(localStorage.getItem(MODEL_KEY) || '{}') || {};
-    if (model && model !== 'default') all[provider] = model; else delete all[provider];
-    localStorage.setItem(MODEL_KEY, JSON.stringify(all));
-  } catch { /* private window */ }
-  if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('y3k:model'));
-}
+    const all = JSON.parse(localStorage.getItem(key) || '{}') || {};
+    if ((all[provider] || null) === (model || null)) return false;
+    if (model) all[provider] = model; else delete all[provider];
+    localStorage.setItem(key, JSON.stringify(all));
+    return true;
+  } catch { return false; }   // private window
+};
+const modelChanged = () => { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('y3k:model')); };
+
+// THE MODEL SETTINGS → BRAIN KEPT before the room had one choice (below): { claude: id }.
+// Still read, last; nothing writes it now, and the first choice made either place lets it go.
+const MODEL_KEY = 'y3k.ownModel';
+export function ownModel(provider = 'claude') { return readModel(MODEL_KEY, provider); }
 // THE MODEL YOU ARE USING (2026-11-02, Colin: "the 'plan with orion' feature got caught stuck in
 // fable and couldn't respond when i was using opus because my fable limit was reached -- it should
 // always route to whatever the user is currently using"). kode says which model its conversation
 // is on (code-view.js noteLiveModel: the one Claude Code reports, or the one chosen with /model or
-// the toolbar), and your presence thinks on that one here; Settings → Brain's choice stands when
-// kode has said none.
+// the toolbar), and your presence thinks on that one here while nothing was chosen for the room.
+// A change is told ('y3k:model'), so the name under the wordmark follows kode.
 const LIVE_KEY = 'y3k.liveModel';
-export function liveModel(provider = 'claude') {
-  try { const m = JSON.parse(localStorage.getItem(LIVE_KEY))?.[provider]; return typeof m === 'string' && m ? m : null; } catch { return null; }
-}
+export function liveModel(provider = 'claude') { return readModel(LIVE_KEY, provider); }
 export function setLiveModel(provider, model) {
+  if (writeModel(LIVE_KEY, provider, model && model !== 'default' ? model : null)) modelChanged();
+}
+// THE ROOM'S MODEL, ONE ANSWER FOR THE TURN AND THE NAME (Colin, 6 Dec 2026: "add a model dropdown
+// from the orb screen, also making sure that the model name at the top is accurate (it says fable
+// now, but i'm using opus 5.5)"). The name under the wordmark read Settings' old choice while every
+// turn thought on kode's model first, so the two could disagree, and did. Now both ask roomPick:
+//   1. the model chosen on the orb screen, or in Settings → Brain's Model row (one value, y3k.roomModel);
+//   2. else the one kode's conversation is on (y3k.liveModel);
+//   3. else the one Settings → Brain kept before (y3k.ownModel);
+//   4. else none: Claude Code's own default for the plan.
+// A choice of 'default' is the plan's own default, chosen: it stands over kode's model. "Same as kode" (SAME_AS_KODE,
+// below) lets a choice go, back to 2.
+const ROOM_KEY = 'y3k.roomModel';
+// a model's name as Claude Code takes it (y3k-code/adapters/claude.mjs MODEL): never anything like a flag
+// (one rule with the site's own-relay.mjs OWN_MODEL_NAME and y3kode's, held together in test/own-relay.test.mjs)
+export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
+export const MODEL_KEYS = [ROOM_KEY, LIVE_KEY, MODEL_KEY];   // what another tab may change (main.js listens)
+export function roomPick(provider = 'claude') { return roomChosen(provider) || liveModel(provider) || ownModel(provider); }
+// …the first of them alone: a model chosen for the room, or null (brain.js roomFields: what a page that shows no name says)
+export function roomChosen(provider = 'claude') { return readModel(ROOM_KEY, provider); }
+// …as Claude Code is asked for it: an id, or null for its own default
+export function roomModel(provider = 'claude') { const m = roomPick(provider); return m && m !== 'default' ? m : null; }
+// SAME AS KODE (review, 7 Dec 2026). A model picked anywhere (the orb screen, Settings → Brain's Model row, the speed
+// test's Use) stands over kode's from then on, so the room never followed kode again, and the 2 Nov rule ("it should
+// always route to whatever the user is currently using") quietly stopped holding. Choosing this lets the room's own
+// choice go: it thinks on kode's conversation model again (roomPick), and the lists say which that is (sameAsKodeLine).
+export const SAME_AS_KODE = '@kode';   // the lists' value for it: never a model's name (MODEL_NAME)
+export const SAME_AS_KODE_LABEL = 'Same as kode';
+// a model's id, 'default' (the plan's own, chosen: it stands over kode's), or SAME_AS_KODE
+export function setRoomModel(provider, model) {
+  const a = writeModel(ROOM_KEY, provider, model === SAME_AS_KODE ? null : model || 'default');
+  const b = writeModel(MODEL_KEY, provider, null);   // the old value would only come back to confuse
+  if (a || b) modelChanged();
+}
+// What "Same as kode" thinks on now, said under it: kode's conversation model; else, before anything was chosen,
+// Settings' value from before; else the plan's own default.   name: (id) => how a model is said
+export function sameAsKodeLine(provider = 'claude', name = (id) => id) {
+  const k = liveModel(provider), was = ownModel(provider);
+  return k ? `kode is on ${name(k)} now` : was ? `${name(was)} until kode is on a model` : 'Your plan\'s default until kode is on a model';
+}
+// HOW HARD THE ROOM THINKS (Colin, 6 Dec 2026: "effort level with ultracode as
+// an option should be available from the orb screen too"), as Claude Code's
+// own /effort lists it: default · low · medium · high · extra high · max ·
+// ultracode. The level goes with each conversation turn on your own sign-in
+// (brain.js roomFields; the site checks it, an opening never waits on it), and
+// default is the house's own: medium. Ultracode is a way of working with
+// tools, so it is for your presence's hands (roomUltracode, read where they
+// reach), chosen only through its sheet (room-choice.js), and the voice thinks
+// at max meanwhile. The one Claude Code's --effort takes (y3k-code/brain.mjs):
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const EFFORT_KEY = 'y3k.roomEffort', ULTRA_KEY = 'y3k.roomUltracode';
+const readKey = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+export const EFFORT_KEYS = [EFFORT_KEY, ULTRA_KEY];   // what another tab may change
+// ultracode, switched on for the hands from the orb screen
+export function roomUltracode() { return readKey(ULTRA_KEY) === 'on'; }
+// what the orb screen's effort shows: '' (default), a level, or 'ultracode'
+export function roomEffortPick() {
+  if (roomUltracode()) return 'ultracode';
+  const e = readKey(EFFORT_KEY);
+  return EFFORTS.includes(e) ? e : '';
+}
+// …as the voice is asked to think: a level, or null for the house's own (ultracode: max)
+export function roomEffort() { const p = roomEffortPick(); return p === 'ultracode' ? 'max' : p || null; }
+// '' (default), a level, or 'ultracode' (its sheet asked first, room-choice.js). Told as 'y3k:effort'.
+export function setRoomEffort(pick) {
   try {
-    const all = JSON.parse(localStorage.getItem(LIVE_KEY) || '{}') || {};
-    if (model && model !== 'default') all[provider] = model; else delete all[provider];
-    localStorage.setItem(LIVE_KEY, JSON.stringify(all));
+    if (pick === 'ultracode') { localStorage.setItem(ULTRA_KEY, 'on'); localStorage.removeItem(EFFORT_KEY); }
+    else {
+      localStorage.removeItem(ULTRA_KEY);
+      if (EFFORTS.includes(pick)) localStorage.setItem(EFFORT_KEY, pick); else localStorage.removeItem(EFFORT_KEY);
+    }
   } catch { /* private window */ }
+  if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('y3k:effort'));
+}
+
+// THE MODEL THAT ANSWERED, as Claude Code said it (main.js, after each turn on
+// your own sign-in: brain.complete's model from y3kode 0.3.27, before that its
+// speed line's). Kept with the choice it answered (roomPick when the turn was
+// asked), so a new choice is named at once, and the next answer says what
+// really took it: a plan's limit can hand a turn to another model.
+let answered = null;   // { provider, asked, model }
+export function noteAnswered(provider, model, asked = roomPick(provider)) {
+  answered = typeof model === 'string' && model ? { provider, asked: asked || null, model } : null;
+}
+export function answeredModel(provider = 'claude') {
+  return answered && answered.provider === provider && answered.asked === (roomPick(provider) || null) ? answered.model : null;
 }
 // The models Claude Code last offered this plan, as y3kode heard them in a
-// kode session (models.list → heard, y3kode 0.3.1): [{ id, label, desc }] or null.
+// kode session (models.list → heard, y3kode 0.3.1): [{ id, label, desc, resolved, efforts }] or null.
+// efforts: the levels Claude Code listed for each (y3kode 0.3.27 keeps them), only the ones it takes
+// (EFFORTS), so the orb screen's effort list offers what the room's model has, as kode's does; none from
+// an older y3kode, and the list offers all five then, as kode's does.
 export async function heardModels(provider = 'claude', { cmd = engineCmd } = {}) {
   const r = await cmd({ cmd: 'models.list', provider });
   return r?.ok && Array.isArray(r.heard) && r.heard.length
-    ? r.heard.map((m) => ({ id: m.id, label: m.label || m.id, desc: m.description || '', resolved: m.resolved || '' }))
+    ? r.heard.map((m) => ({ id: m.id, label: m.label || m.id, desc: m.description || '', resolved: m.resolved || '',
+      efforts: Array.isArray(m.efforts) ? EFFORTS.filter((e) => m.efforts.includes(e)) : [] }))
     : null;
 }
 
@@ -394,7 +483,16 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
       let job;
       try { job = JSON.parse(ev.data); } catch { return; }
       if (!/^[0-9a-f]{32}$/.test(String(job?.id))) return;
-      const model = liveModel(job.provider) || ownModel(job.provider);
+      // the room's model: as the page the person talks on chose it (brain.js roomFields: 'default' is the plan's
+      // own), so a choice made on another page of theirs holds here too; else this page's (roomPick), the one the
+      // name under the wordmark says
+      const named = typeof job.model === 'string' && MODEL_NAME.test(job.model) ? job.model : null;
+      const model = named ? (named === 'default' ? null : named) : roomModel(job.provider);
+      // …and its effort the same way: as the turn asked, unless that is only the house's medium (houseEffort: the
+      // page the person talks on chose none, a phone talking through this laptop say), which gives way to the one
+      // chosen on this page's orb screen (roomEffort: ultracode's voice thinks at max). It thought on this page's
+      // model at the house's effort, a pair nobody chose, and nothing on either page said so.
+      const effort = job.houseEffort === true ? roomEffort() || job.effort : job.effort;
       thinkingNow.add(job.id);
       // SPEAK AS IT THINKS (Colin, 2026-10-19: "don't wait to print the full
       // message to start talking"). While the turn runs, read what y3kode has
@@ -426,7 +524,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
           if (seesHere) image = job.image;
           else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE);
         }
-        r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(job.effort ? { effort: job.effort } : {}) });
+        r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
       } finally {
         streaming = false;
         if (napping) { partTimer.clear(napping); napping = 0; wake?.(); }   // nothing left waiting on the clock for a finished turn
@@ -436,7 +534,8 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
       if (stopped) return;
       r = readOwnFailure(r);   // an older engine's "refused" that is really the sign-in
       // speed: how fast it wrote, as y3kode timed it (0.3.3+; the site checks it)
-      const body = r?.ok ? { ok: true, text: String(r.text || ''), usage: r.usage || null, ...(r.speed ? { speed: r.speed } : {}) } : { ok: false, code: r?.code || 'failed', error: r?.error || '' };
+      // model: the one that answered, as y3kode names it (0.3.27; the site checks it, the name under the wordmark says it)
+      const body = r?.ok ? { ok: true, text: String(r.text || ''), usage: r.usage || null, ...(r.speed ? { speed: r.speed } : {}), ...(typeof r.model === 'string' && r.model ? { model: r.model } : {}) } : { ok: false, code: r?.code || 'failed', error: r?.error || '' };
       // what y3kode last said when it could not think, for the page's own line
       // (brain.js ownFailedLine): the site hears only that the turn failed
       if (!r?.ok) lastOwnFailure = { code: r?.code || 'failed', error: String(r?.error || ''), resets: r?.resets || '', at: Date.now() };

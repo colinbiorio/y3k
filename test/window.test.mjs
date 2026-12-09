@@ -333,7 +333,7 @@ ok('it is hooked by a pull, and it has exactly one dial', () => {
   // THE PRIVACY SENTENCE. While the camera is on, every message carries a still
   // from it (main.js: the image on each turn). So these switches must not turn
   // the camera on, and the panel has to say what turning it on means.
-  assert.ok(/camOwners\.has\('chat'\) \? camera\.captureFrame\(\) : null/.test(main), 'the picture no longer rides on the chat lease — re-check whether the settings copy is still true');
+  assert.ok(/camOwners\.has\('chat'\) && \(text \|\| !page\) \? camera\.captureFrame\(\) : null/.test(main), 'the picture no longer rides on the chat lease — re-check whether the settings copy is still true');   // (and never on a page's own turn: 8 Dec 2026)
   // The switches DO open the camera now. That is only defensible because being
   // tracked and being seen are separate leases, so the panel has to say both
   // halves: the light comes on, and nothing leaves.
