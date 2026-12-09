@@ -231,6 +231,11 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   assert.ok(!r.textOf(r.users()[1]).includes('(y3k:'), 'reminded after a turn in which it moved');
   await r.say('and then', 3);
   assert.ok(r.textOf(r.users()[2]).endsWith(ORB_REMINDER), 'not reminded after a turn in which it did not move');
+  // a slash command goes bare (8 Dec 2026): Claude Code sees no command with words after it; the reminder waits for the next line
+  await r.say('/context', 4);
+  assert.equal(r.textOf(r.users()[3]), '/context', 'a slash command carried the reminder');
+  await r.say('and after', 5);
+  assert.ok(r.textOf(r.users()[4]).endsWith(ORB_REMINDER), 'the reminder that waited is lost');
   r.done();
   const bare = await room('orb-none');
   await bare.say('hello', 1);

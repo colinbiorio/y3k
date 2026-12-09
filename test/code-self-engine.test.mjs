@@ -227,6 +227,27 @@ try {
     assert.equal(linesTo(0).split('again=\\"yes\\"').length - 1, 1, 'and not again after');
   });
 
+  await ok('a slash command goes to the coder bare: a newer memory waits for the next ordinary line, and rides it once', async () => {
+    const sentText = (needle) => {
+      const all = logged();
+      const at = all.map((x, i) => (x.kind === 'spawn' ? i : -1)).filter((i) => i >= 0);
+      const mine = all.slice(at[0] + 1, at[1] ?? all.length).filter((x) => x.kind === 'in' && x.msg?.type === 'user');
+      const texts = mine.map((x) => { const c = x.msg.message?.content; return typeof c === 'string' ? c : (c || []).filter((b) => b.type === 'text').map((b) => b.text).join(''); });
+      return texts.find((t) => t.includes(needle));
+    };
+    await engine.handle({ cmd: 'session.send', sid, text: '/compact Keep what matters', self: SELF('v3cccccc', 'Newer still.') });
+    const cmd = await until(() => sentText('/compact Keep'), 'the command');
+    assert.equal(cmd, '/compact Keep what matters', 'the command went with something before or after it');
+    assert.ok(!/y3k-self/.test(cmd));
+    assert.match(readFileSync(file, 'utf8'), /long: Newer still\./, 'the newer memory is still taken (the file, for the compaction to read)');
+    await engine.handle({ cmd: 'session.send', sid, text: 'after the command' });
+    const next = await until(() => sentText('after the command'), 'the next line');
+    assert.equal(next.split('again="yes"').length - 1, 1, 'the memory that waited rides the next line, once');
+    assert.match(next, /long: Newer still\./);
+    await engine.handle({ cmd: 'session.send', sid, text: 'and the one after' });
+    assert.ok(!/y3k-self/.test(await until(() => sentText('and the one after'), 'the line after')), 'and not again');
+  });
+
   await ok('a line kept is said to the conversation and kept with it; a recall\'s lines never are', async () => {
     const asks = [];
     const un = engine.subscribe((e) => { if (e.type === 'self.ask') asks.push(e); });
@@ -256,7 +277,8 @@ try {
     const sp2 = await spawnOf(1);
     const f2 = fileArg(sp2);
     assert.ok(f2 && f2 !== file, 'a file of its own');
-    assert.match(readFileSync(f2, 'utf8'), /long: I changed today\./, 'the newest it held');
+    // (the slash-command check above brought the newest, "Newer still.")
+    assert.match(readFileSync(f2, 'utf8'), /long: Newer still\./, 'the newest it held');
     await engine.handle({ cmd: 'session.stop', sid: r.sid });
   });
 
@@ -266,8 +288,14 @@ try {
     const sp3 = await spawnOf(2);
     assert.ok(!sp3.argv.includes('--append-system-prompt-file'));
     assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb']);
+    // a first line that is a slash command goes bare, the note too waiting for the next line (8 Dec 2026)
+    await engine.handle({ cmd: 'session.send', sid: r.sid, text: '/context' });
+    await until(() => linesTo(2).includes('/context'), 'the command');
+    assert.ok(linesTo(2).includes('"text":"/context"'), 'the first line, a command, went with something around it');
+    assert.ok(!/be kind/.test(linesTo(2)), 'the note went with the command');
     await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'hi' });
     assert.match(await until(() => linesTo(2).includes('be kind') && linesTo(2), 'the note'), /companion-note/);
+    assert.equal(linesTo(2).split('be kind').length - 1, 1, 'the note, once');
     await engine.handle({ cmd: 'session.stop', sid: r.sid });
   });
   console.log('\nwhose conversation:');
