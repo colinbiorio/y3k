@@ -19,16 +19,21 @@
 // The person's own configuration applies — their CLAUDE.md, memory, hooks and
 // connectors — so none of --safe-mode, --bare, --restricted, --strict-mcp-config
 // or --tools is ever passed, and neither is anything that skips permissions.
+// (The one exception: the presence's hands, 0.3.27, carry y3k's own server alone, --strict-mcp-config by buildArgs'
+// strictMcp. Kode never does.)
 
 import { randomUUID } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync } from 'node:fs';
-import { resolve as resolvePath, isAbsolute, join } from 'node:path';
-import { homedir } from 'node:os';
+import { resolve as resolvePath, isAbsolute, join, dirname } from 'node:path';
+import { homedir, platform as osPlatform } from 'node:os';
 import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS } from '../orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
+import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
+import { playwrightCaches, SECRETISH } from '../look.mjs';
+import { SITE_ORIGINS } from '../http.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
 // calls the mode that asks; newer CLIs name it 'manual' on the command line.)
@@ -81,17 +86,111 @@ export async function authStatus(bin, env) {
 
 // The folders every session is kept out of, whatever mode: keys, cloud
 // credentials, and y3kode's own settings.
-export function denyRules(configDir) {
-  const home = homedir();
+// (8 Dec 2026: anchored at the root of the disk, `Read(//Users/x/.ssh/**)`, as the hands' are. They were written
+// `Read(/Users/x/.ssh/**)` before, and in a file passed with --settings a single leading slash is that file's own folder,
+// not the root (code.claude.com/docs/en/permissions, "Where a pattern anchors"), so they matched nothing. They were
+// always meant to keep every session out of the keys' folders and y3kode's own: now they do, kode's included.)
+// `hands` (0.3.27): a hands conversation's settings, and only theirs (a kode conversation's are exactly as before).
+// Colin, 6 Dec 2026: "with anything that changes the live site or pushes code needing the user's okay first". So
+// pushing, merging, publishing and deploying ask (hands.mjs HANDS_ASK: an ask rule prompts in every mode, auto
+// included), and .env files and the founder's screenshot scripts are kept out (HANDS_DENY).
+// THE WEB. Searching it, and fetching or looking at the site's own pages (`site`: http.mjs SITE_ORIGINS), go on
+// without a card, so the talk is not stopped by them. Any other host is left to the person's mode, a card or auto
+// mode's own review: an address the hands wrote can carry what the presence knows to whoever owns the page, and an
+// allow rule would answer before either looked (code.claude.com/docs/en/permission-modes, "How auto mode evaluates
+// actions"). So WebFetch is allowed by host (a `domain:` rule matches that host alone, so www is named too), the look
+// is in no allow rule (the adapter answers for the site's own pages, ownPage below), and the hook asks about any
+// address long enough to carry more than a page's name (hands.mjs webVerdict).
+// The keys' folders and files (HANDS_KEEP_DIRS, HANDS_KEEP_FILES) and y3kode's own folder (where the hands' hook and
+// settings are) are neither read nor changed, and the folders of the browsers the look runs are not changed. And
+// nothing outside the folder it works in is read by its file tools, with a shell command that reads there asking
+// first, in every mode (permissions.blockReadsOutsideWorkingDirectories, Claude Code 2.1.257 and later:
+// code.claude.com/docs/en/settings-reference): the person's other folders are not the hands' to read unasked.
+// hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every Bash, PowerShell and Monitor command,
+// for the spellings a rule misses, and on WebFetch and the look; a hook that cannot run blocks the call instead of
+// letting it through (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks
+// false: a --settings file outranks project and local settings, code.claude.com/docs/en/hooks).
+export function denyRules(configDir, { hands = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
-  for (const d of dirs) for (const t of ['Read', 'Edit', 'Write']) rules.push(`${t}(${d}/**)`);
+  // (9 Dec 2026: Read and Edit alone. Claude Code warns at every start that a `Write(path)` deny rule is never matched,
+  // seven lines of it here, checked with 2.1.332; an Edit rule is the one every tool that changes a file answers to,
+  // Write among them: code.claude.com/docs/en/permissions.)
+  for (const d of dirs) for (const t of ['Read', 'Edit']) rules.push(`${t}(${rootPattern(d, platform)}/**)`);
   // y3k's own tool, the orb (orb.mjs), is never asked about: it moves the orb
   // beside the chat and touches nothing on the computer
   // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the
   // person's own account through their own page, shown to them with a strike
-  return { permissions: { deny: rules, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] } };
+  const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS];
+  if (!hands) return { permissions: { deny: rules, allow } };
+  // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
+  const ask = platform === 'win32' ? [...HANDS_ASK, ...HANDS_ASK.map((r) => r.replace(/^Bash\(/, 'PowerShell('))] : [...HANDS_ASK];
+  const kept = [];
+  for (const d of HANDS_KEEP_DIRS) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(join(home, d), platform)}/**)`);
+  for (const f of HANDS_KEEP_FILES) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(join(home, f), platform)})`);
+  if (configDir) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(configDir, platform)}/**)`);
+  const programs = browserHomes({ platform, home, env }).map((d) => `Edit(${rootPattern(d, platform)}/**)`);
+  const deny = [...kept, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : []), ...programs];
+  // (8 Dec 2026) a skill's injected shell commands do not pass a PreToolUse hook, so the hands run none
+  // (disableSkillShellExecution: code.claude.com/docs/en/settings-reference); and the connectors Claude Code fetches
+  // from claude.ai are not theirs (disableClaudeAiConnectors; servers passed with --mcp-config, y3k's own, stay; the
+  // person's other servers are left out by --strict-mcp-config, buildArgs strictMcp)
+  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true },
+    disableSkillShellExecution: true, disableClaudeAiConnectors: true };
+  if (hands.hook?.command) {
+    out.disableAllHooks = false;
+    const run = () => [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }];
+    out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run() }, { matcher: HANDS_WEB_TOOLS.join('|'), hooks: run() },
+      { matcher: HANDS_OUTWARD_TOOLS.join('|'), hooks: run() }] };
+  }
+  return out;
+}
+
+// The site's own hosts, from the origins the engine's door already trusts (http.mjs SITE_ORIGINS): never a second list.
+export const siteHosts = (origins = SITE_ORIGINS) => [...new Set(origins.map((o) => { try { return new URL(o).hostname; } catch { return null; } }).filter(Boolean))];
+// A page of the site's own, by an address that carries no more than its name: the one look the adapter answers
+// without a card (any other is left to Claude Code's own permission flow: a card, or auto mode's review).
+export function ownPage(url, origins = SITE_ORIGINS) {
+  let u;
+  try { u = new URL(String(url ?? '').trim()); } catch { return false; }
+  return origins.includes(u.origin) && !u.username && !u.password && webVerdict(u.href) === null;
+}
+
+// A path as a rule anchored at the root of the disk: `//` (a single `/` would be the settings file's own folder); on
+// Windows the drive as Claude Code writes it, /c/... (code.claude.com/docs/en/permissions).
+export function rootPattern(p, platform = osPlatform()) {
+  let s = String(p);
+  if (platform === 'win32') {
+    s = s.replace(/\\/g, '/');
+    const m = /^([A-Za-z]):\/?(.*)$/.exec(s);
+    if (m) s = `/${m[1].toLowerCase()}/${m[2]}`;
+  }
+  s = s.replace(/\/+$/, '');
+  return '/' + (s.startsWith('/') ? s : `/${s}`);
+}
+// Where the browsers the look may run are kept (look.mjs findBrowser): the hands never change what is there
+export function browserHomes({ platform = osPlatform(), home = homedir(), env = process.env } = {}) {
+  return [...(platform === 'darwin' ? ['/Applications', join(home, 'Applications')] : []), ...playwrightCaches({ platform, home, env })];
+}
+// What the hands' hook keeps them out of (hands.mjs handsVerdict `keep`): the keys' folders and files, y3kode's own
+// folder, and where the look's browsers are kept, other than the system's own /Applications (a command may name
+// that to open an app; the rules above keep it unchanged)
+export function handsKeep(configDir, { platform = osPlatform(), home = homedir(), env = process.env } = {}) {
+  const paths = [...HANDS_KEEP_DIRS.map((d) => join(home, d)), ...HANDS_KEEP_FILES.map((f) => join(home, f)), ...(configDir ? [configDir] : []),
+    ...browserHomes({ platform, home, env }).filter((d) => d !== '/Applications')];
+  return { home, paths };
+}
+// Whether this Claude Code can be the hands: one new enough to block on a hook that cannot run (HANDS_HOOK_MIN),
+// and a way to run the hook. → null, or { code, error } said as the reason the hands were not started.
+export function handsReady({ version, env = process.env, hook = (p) => hookCommand(p, { env }) } = {}) {
+  if (!versionAtLeast(version, HANDS_HOOK_MIN)) {
+    return { ok: false, code: 'old-client', error: `Your presence's hands need Claude Code ${HANDS_HOOK_MIN} or newer, which can be made to ask you before anything is pushed or deployed${version ? ` (this one is ${version})` : ''}. To update it, run claude update in Terminal, then try again.` };
+  }
+  if (!hook('/hands-hook.mjs')) {
+    return { ok: false, code: 'no-hook', error: 'Your presence\'s hands need Node.js on this computer to read each command before it runs. Install it from nodejs.org, then try again.' };
+  }
+  return null;
 }
 
 // Values that reach the command line come from the page, so each must look like
@@ -178,7 +277,10 @@ const VALUED = new Set(['-n', '--effort', '--append-system-prompt-file']);   // 
 // keeps the history's message ids, so a session can go back more than once.
 // Never one of the OPTIONAL_FLAGS: dropped, it would resume the whole
 // conversation the person asked to leave behind.
-export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null } = {}) {
+// `strictMcp` (0.3.27, the presence's hands only): only the servers passed here, y3k's own, never the person's other
+// connectors. It is one of the FORBIDDEN_ARGS for kode on purpose (kode carries the person's own configuration), so it
+// is added after that check, by this one named path alone.
+export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null, strictMcp = false } = {}) {
   if (model != null && !isModel(model)) throw new Error('bad model name');
   if (resumeId != null && !isSessionId(resumeId)) throw new Error('bad session id');
   if (sessionId != null && !isSessionId(sessionId)) throw new Error('bad session id');
@@ -201,6 +303,7 @@ export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resu
   if (settingsPath) args.push('--settings', settingsPath);
   if (systemAppendPath) args.push('--append-system-prompt-file', systemAppendPath);
   for (const a of args) if (FORBIDDEN_ARGS.some((f) => a === f || a.startsWith(f + '='))) throw new Error(`refusing to pass ${a}`);
+  if (strictMcp === true) args.push('--strict-mcp-config');
   if (!skip || !skip.size) return args;
   const out = [];
   for (let i = 0; i < args.length; i++) {
@@ -227,14 +330,35 @@ export function workflowAgents(totalBytes) {
   if (!Number.isFinite(gb) || gb <= 0) return 16;   // not known: Claude Code's own
   return Math.min(16, Math.max(2, Math.floor(gb / 2)));
 }
-export function claudeEnv(base, { auth, apiKey, totalMem = null } = {}) {
+// `hands` (0.3.27): the presence's hands get less of it (handsEnv, below). A kode conversation's is as it was.
+export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false } = {}) {
   const OTHER = /^(OPENAI_API_KEY|CODEX_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENROUTER_API_KEY|DEEPSEEK_API_KEY|MOONSHOT_API_KEY|XAI_API_KEY|MISTRAL_API_KEY|GROQ_API_KEY|DASHSCOPE_API_KEY|ZHIPU_API_KEY)$/;
   const drop = auth === 'subscription' ? ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] : [];
   const env = childEnv(base, { drop, dropPattern: OTHER });
   if (auth !== 'subscription' && apiKey) env.ANTHROPIC_API_KEY = apiKey;
   const agents = totalMem ? workflowAgents(totalMem) : 16;
   if (agents < 16 && !env[WORKFLOW_AGENTS_ENV]) env[WORKFLOW_AGENTS_ENV] = String(agents);
-  return env;
+  return hands ? handsEnv(env) : env;
+}
+
+// WHAT A HANDS CONVERSATION IS STARTED WITH (0.3.27). A command the hands run inherits Claude Code's environment, and
+// whatever is in it can be printed (`env`) and sent on. So a variable named like a secret (look.mjs SECRETISH: a
+// token for GitHub, npm or a host that deploys, a database's password) is not handed to a hands conversation at all.
+// What Claude Code itself signs in or is set up with stays: its own (ANTHROPIC_*, CLAUDE_*), the sign-in of a cloud
+// it was pointed at (and only then), and the counts that only sound like a secret (MAX_THINKING_TOKENS). And Claude
+// Code is told to keep even those from the commands it runs (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB:
+// code.claude.com/docs/en/env-vars, "What the subprocess environment scrub removes"), so its sign-in stays its own.
+// git and gh go on with the sign-in they keep themselves (the keychain, `gh auth login`), and ask first as ever.
+const CLOUD_SIGN_INS = [[/^CLAUDE_CODE_USE_(BEDROCK|MANTLE|ANTHROPIC_AWS)$/, /^AWS_/], [/^CLAUDE_CODE_USE_(VERTEX|ANTHROPIC_GOOGLE_CLOUD)$/, /^(GOOGLE|GCLOUD|CLOUDSDK)_/],
+  [/^CLAUDE_CODE_USE_FOUNDRY$/, /^AZURE_/]];
+export function handsEnv(env) {
+  const on = (v) => !!v && !/^(0|false|no|off)$/i.test(String(v));
+  const clouds = CLOUD_SIGN_INS.filter(([flag]) => Object.keys(env).some((k) => flag.test(k) && on(env[k]))).map(([, theirs]) => theirs);
+  const own = (k) => /^(ANTHROPIC|CLAUDE)_/.test(k) || /^MAX_\w*TOKENS$/.test(k) || clouds.some((re) => re.test(k));
+  const out = {};
+  for (const [k, v] of Object.entries(env)) if (!SECRETISH.test(k) || own(k)) out[k] = v;
+  out.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = '1';
+  return out;
 }
 
 // SIGNED OUT MID-SESSION. Claude Code keeps its sign-in on the computer, and it
@@ -730,8 +854,11 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name)) {
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url))) {
         // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
+        // (and the hands' look at a page of the site's own, 0.3.27, by a short address. A look at any other host, or
+        // by an address long enough to carry something out with it, gets the card below like any other tool: no
+        // allow rule names the look, so in auto mode Claude Code's own review has seen it before it comes here.)
         reply(id, { behavior: 'allow', updatedInput: input });
         return;
       }
@@ -745,8 +872,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         const kind = call.kind || toolKind(name);
         // Only suggestions Claude itself offered can become "always allow" — the
         // screen cannot invent a rule.
-        pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: r.permission_suggestions || [] });
-        const suggestions = (r.permission_suggestions || []).map((s) => ({ label: suggestionLabel(s), scope: s.destination === 'session' ? 'session' : 'always', rule: s }));
+        // (In the presence's hands, 0.3.27, a yes lasts this conversation at most: Claude Code saves an "always" in the
+        // folder's own .claude/settings.local.json, where kode would then push without asking. So each suggestion is
+        // offered, and kept, for this session only.)
+        const offered = (r.permission_suggestions || []).map((s) => (opts.hands && s && typeof s === 'object' ? { ...s, destination: 'session' } : s));
+        pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: offered });
+        const suggestions = offered.map((s) => ({ label: suggestionLabel(s), scope: s.destination === 'session' ? 'session' : 'always', rule: s }));
         emit({ type: 'permission.request', requestId: id, callId: r.tool_use_id || null, tool: r.display_name || name, kind, title: r.description || toolTitle(name, input), input, preview: call.preview || previewFor(name, input), suggestions, risk: riskOf(kind), reason: r.decision_reason || null, blockedPath: r.blocked_path || null });
       }
       setState(pendingTheirs.size ? 'waiting' : state);
@@ -767,8 +898,24 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
 
   // --- lifecycle ---------------------------------------------------------------
   async function start() {
-    const settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir)));
-    files.push(settings);
+    // THE HANDS' OWN SETTINGS (0.3.27, a hands conversation only): their rules, and the hook that reads every
+    // command as the shell would, for a Claude Code that blocks on a hook that fails (HANDS_HOOK_MIN; an older one
+    // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
+    // their own, gone with the session like the rest.
+    let settings;
+    if (opts.hands) {
+      // (the engine has checked this Claude Code can be the hands, handsReady; never the rules without the hook)
+      const why = handsReady({ version: opts.hands.version, env });
+      if (why) throw new Error(why.error);
+      const hook = tempFile(tmpDir, HOOK_FILE, HANDS_HOOK_SOURCE);
+      files.push(hook);
+      const path = join(dirname(hook.path), 'settings.json');
+      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env, keep: handsKeep(configDir) }) } })), { mode: 0o600 });
+      settings = { path };
+    } else {
+      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir)));
+      files.push(settings);
+    }
     // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the
     // command line and gone with the session, so the memory is never in argv, `ps` or the audit
     systemFile = null;
@@ -781,7 +928,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const launch = () => {
       const skip = UNSUPPORTED.get(bin) || new Set();
-      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip });
+      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip, strictMcp: !!opts.hands });
       audit?.write('session.spawn', { sid, provider: 'claude', cwd, args });
       const me = child = spawnChild(bin, args, { cwd, env });
       let stderr = '';
@@ -955,14 +1102,16 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     } else if (decision === 'allow') {
       response = { behavior: 'allow', updatedInput: p.input };
       if ((scope === 'always' || scope === 'session') && p.rules?.length) {
-        response.updatedPermissions = scope === 'session' ? p.rules.map((r) => ({ ...r, destination: 'session' })) : p.rules;
+        // (the hands' "always" is this session's: their rules were made so when they were offered)
+        response.updatedPermissions = scope === 'session' || opts.hands ? p.rules.map((r) => ({ ...r, destination: 'session' })) : p.rules;
       }
     } else {
       response = { behavior: 'deny', message: message || 'The person declined this.' };
     }
     reply(requestId, response);
-    emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: scope || 'once', by: 'user' });
-    audit?.write('permission', { sid, tool: p.tool, decision, scope: scope || 'once', input: p.input });
+    const kept = opts.hands && scope === 'always' ? 'session' : scope || 'once';
+    emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
+    audit?.write('permission', { sid, tool: p.tool, decision, scope: kept, input: p.input });
     if (!pendingTheirs.size && state === 'waiting') setState('running');
     return { ok: true };
   }

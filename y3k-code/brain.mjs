@@ -109,6 +109,35 @@ export function speedOf({ startAt, firstAt, textAt, lastAt } = {}, res = {}) {
   return s;
 }
 
+// THE MODEL THAT ANSWERED (0.3.27; Colin, 6 Dec 2026: "making sure that the
+// model name at the top is accurate (it says fable now, but i'm using opus
+// 5.5)"). Claude Code says which model wrote a reply on the reply itself
+// (`assistant` → message.model, and the stream's message_start), and which
+// model the session began on in its init line; the result's modelUsage lists
+// every model the turn touched, a small helper's among them. So: the model on
+// the reply, else the init line's, else the modelUsage entry that wrote the
+// most. Only a name that looks like one (isModel): the CLI's own '<synthetic>'
+// for an error it made up is never a model. → a model id, or null.
+export function modelOf(stdout, res) {
+  let said = null, started = null, init = null;
+  for (const line of String(stdout || '').split('\n')) {
+    if (!line.includes('"model"')) continue;
+    let e;
+    try { e = JSON.parse(line); } catch { continue; }
+    if (e?.type === 'assistant' && isModel(e.message?.model)) said = e.message.model;
+    else if (e?.type === 'stream_event' && e.event?.type === 'message_start' && isModel(e.event.message?.model)) started = e.event.message.model;
+    else if (e?.type === 'system' && e.subtype === 'init' && isModel(e.model)) init ??= e.model;
+  }
+  if (said || started || init) return said || started || init;
+  let best = null, most = -1;
+  const usage = res?.modelUsage && typeof res.modelUsage === 'object' ? Object.entries(res.modelUsage) : [];
+  for (const [id, u] of usage) {
+    const out = Number(u?.outputTokens ?? u?.output_tokens) || 0;
+    if (isModel(id) && out > most) { most = out; best = id; }
+  }
+  return best;
+}
+
 // run(), but reading stdout line by line as it arrives, so the text written so
 // far reaches onPart while the turn is still going. Same result shape as run().
 export function runStreaming(bin, args, { cwd, env, timeout = TIMEOUT_MS, input, onPart, now = () => performance.now() } = {}) {
@@ -139,7 +168,8 @@ export function runStreaming(bin, args, { cwd, env, timeout = TIMEOUT_MS, input,
   });
 }
 
-// One turn through `claude -p`. → { ok, text, usage, speed } | { ok: false, code, error }
+// One turn through `claude -p`. → { ok, text, model, usage, speed, fallback? } | { ok: false, code, error }
+// (model: the one that answered, modelOf; fallback: { from, to } when a spent model's turn went to the next)
 // With onPart, the turn streams: onPart(textSoFar) as the words are written.
 // THE EYE (2026-10-19). A camera frame (base64 JPEG) goes with the words as an
 // image block, so the presence sees the person it is talking to on this path
@@ -230,8 +260,10 @@ export async function thinkWithClaude({ bin, env, tmpDir, system, prompt, model,
       return { ok: false, code: ran ? 'refused' : 'failed', error: String(why).slice(0, 400) };
     }
     const u = res.usage || {};
-    return { ok: true, text: said.slice(0, MAX_TEXT), usage: { in: u.input_tokens | 0, out: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0 },
-      speed: { ...speedOf(r.times, res), model: typeof res.modelUsage === 'object' && res.modelUsage ? Object.keys(res.modelUsage)[0] || null : null },
+    // the model that answered (modelOf), on the turn itself and on its clock
+    const answered = modelOf(r.stdout, res);
+    return { ok: true, text: said.slice(0, MAX_TEXT), model: answered, usage: { in: u.input_tokens | 0, out: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0 },
+      speed: { ...speedOf(r.times, res), model: answered },
       ...(used > 0 ? { fallback: { from: model || 'default', to: tries[used] } } : {}) };
   } finally {
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone already */ }

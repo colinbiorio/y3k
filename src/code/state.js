@@ -15,6 +15,9 @@ export function createState() {
     active: null,
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
+    // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
+    // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
+    wake: new Map(), wakeAlways: null,
     compares: new Map(),  // id → a /compare group: the question, the session it was asked from, the ones asked beside it (openCompare)
   };
 }
@@ -323,6 +326,13 @@ export function apply(S, e, { replay = false } = {}) {
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0 };
       out.engine = true; return out;
+    // (the conversation's own line in the dock: drawn with it, `meta`)
+    case 'wake.changed':
+      if (e.sid) {
+        if (e.state === 'offered' || e.state === 'armed') S.wake.set(e.sid, { state: e.state, resetsAt: typeof e.resetsAt === 'number' ? e.resetsAt : null, until: typeof e.until === 'number' ? e.until : null, by: e.by || null });
+        else S.wake.delete(e.sid);
+      }
+      out.meta = true; return out;
     case 'provider.status':
       if (Array.isArray(e.providers)) S.providers = e.providers;
       if (e.provider && Array.isArray(e.models)) S.models = { ...S.models, [e.provider]: e.models };

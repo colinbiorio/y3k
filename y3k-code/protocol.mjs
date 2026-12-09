@@ -47,8 +47,14 @@ export const EVENTS = [
   'self.ask', 'self.kept',
   // the orb's hands on this computer (computer.mjs): shown before each action
   'computer.action', 'computer.stopped',
+  // a page opened in the person's own browser (browser.mjs, 0.3.27): its host only, said in passing, never kept;
+  // and a page the hands looked at (look.mjs): its host, title and a small picture, said in passing, never kept
+  'browser.opened', 'look.shot',
   // the switch (keep.mjs, 0.3.11): on or off, and what it waits for
   'keep.changed',
+  // after a limit, go on by itself (wake.mjs, 0.3.27): a refusal offered, armed for its reset, or called off (each
+  // conversation's own: sent only to its account's pages)
+  'wake.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -80,13 +86,22 @@ export const COMMANDS = {
   'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
   'github.repos': { q: S(200, false) },
   'github.clone': { repo: S(200), dest: S(4096, false) },
-  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O() },
-  'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O() },
+  // hands (0.3.27): the presence's hands, reached for from its room; from: 'room', a line the presence wrote there.
+  // (For the page: every line into a hands conversation waits for the computer's 'hands.room' yes, with `from` or
+  // without, and none is stamped as typed by a person; only `from: 'room'` is drawn as the room's. A hands
+  // conversation is one from its start: session.resume with hands of one that is kode's is refused, 'not-hands'.)
+  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B() },
+  'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
   // keep going (0.3.11): the switch; on keeps the conversation on the screen
   'keep.set': { on: B(true), sid: S(64, false) },
+  // after a limit, go on by itself (wake.mjs, 0.3.27): the account's own "always", and one refusal armed or called off
+  'wake.status': {},
+  'wake.set': { always: B(true) },
+  'wake.arm': { sid: S(64) },
+  'wake.cancel': { sid: S(64) },
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},
@@ -99,7 +114,7 @@ export const COMMANDS = {
   'session.limits': { sid: S(64) },
   'session.list': { cwd: S(4096, false) },
   'session.load': { sid: S(64) },
-  'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O() },
+  'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O(), hands: B() },
   'session.fork': { sid: S(64) },
   // the conversation's name (0.3.13): empty clears it
   'session.rename': { sid: S(64), name: S(400, false) },
@@ -128,8 +143,11 @@ export const COMMANDS = {
   // the orb's hands on this computer (computer.mjs): asked on the computer first
   'computer.status': {},
   'computer.look': {},
-  'computer.act': { action: S(10), x: N(), y: N(), dy: N(), text: S(2000, false), key: S(40, false), label: S(120, false) },
+  // (url, 0.3.27: the address `open` opens in the person's own browser)
+  'computer.act': { action: S(10), x: N(), y: N(), dy: N(), text: S(2000, false), key: S(40, false), label: S(120, false), url: S(2048, false) },
   'computer.stop': {},
+  // a public page in the person's own browser, where they are signed in (browser.mjs, 0.3.27)
+  'browser.open': { url: S(2048) },
   // life (life.mjs): lucid on this computer, shown in the site's life mode
   'life.status': {},
   'life.start': { fresh: B(), publish: O(), asked: B() },   // asked: the person said yes in the life window itself (life.mjs)

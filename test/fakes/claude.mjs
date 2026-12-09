@@ -39,13 +39,17 @@
 // FAKE_CLAUDE_CREDITS=on|off: get_usage carries usage credits, on or spent.
 // "run the workflow" launches a workflow (two agents), with the events and the
 // order Claude Code 2.1.312 gave kode's engine on 2026-11-13.
+// "look at <address>" asks its host whether y3k's look tool may open that
+// address (a can_use_tool, as Claude Code sends for a tool no rule allows) and
+// records the answer it got.
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
-if (args[0] === '--version') { process.stdout.write('2.1.283 (Claude Code)\n'); process.exit(0); }
+// (FAKE_CLAUDE_VERSION: the version it says it is, for what only a newer Claude Code is given: a hands session's hook)
+if (args[0] === '--version') { process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION || '2.1.283'} (Claude Code)\n`); process.exit(0); }
 const EXPIRED = 'Failed to authenticate: OAuth session expired and could not be refreshed';
 const STRANGE = 'Your session could not be continued (code 7).';
 if (args[0] === 'auth') {
@@ -83,10 +87,20 @@ if (args.includes('-p') && args.includes('--system-prompt-file')) {
       process.exit(1);
     }
     const last = input.split('\n').filter(Boolean).pop() || '';
+    // FAKE_CLAUDE_ANSWER_MODEL: say which model answered, as the real one does — on a stream, its init line
+    // (FAKE_CLAUDE_INIT_MODEL, else the same) and the reply's own message.model; and in the result's modelUsage,
+    // where a small helper that wrote less is listed first (all a turn without a stream has to go on)
+    const answer = process.env.FAKE_CLAUDE_ANSWER_MODEL;
+    const streamed = args.includes('stream-json');
+    if (answer && streamed) {
+      process.stdout.write(JSON.stringify({ type: 'system', subtype: 'init', model: process.env.FAKE_CLAUDE_INIT_MODEL || answer, session_id: 'think' }) + '\n');
+      process.stdout.write(JSON.stringify({ type: 'assistant', message: { id: 'msg_think', model: answer, role: 'assistant', content: [{ type: 'text', text: '[calm orb]' }] }, parent_tool_use_id: null, session_id: 'think' }) + '\n');
+    }
+    const modelUsage = answer ? { 'claude-haiku-4-5-20251001': { inputTokens: 40, outputTokens: 3 }, [answer]: { inputTokens: 120, outputTokens: 12 } } : undefined;
     // FAKE_CLAUDE_THINK_MS: take that long to answer, as a real model does
     // (model-smoke watches the maker's mark turn meanwhile)
     setTimeout(() => {
-      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: `[calm orb] I heard: ${last.slice(0, 80)}`, usage: { input_tokens: 120, output_tokens: 12 } }) + '\n');
+      process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: `[calm orb] I heard: ${last.slice(0, 80)}`, usage: { input_tokens: 120, output_tokens: 12 }, ...(modelUsage ? { modelUsage } : {}) }) + '\n');
       process.exit(0);
     }, Number(process.env.FAKE_CLAUDE_THINK_MS) || 0);
   });
@@ -184,6 +198,18 @@ async function turn(text) {
     out({ type: 'result', subtype: 'success', is_error: true, result: `You've hit your usage limit. It resets at ${new Date(resetsAt * 1000).toISOString()}.`, session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 300 });
     return;
   }
+  // "look at <address>": may the look open it? Asked of the host, as for any tool no rule allows; the answer kept
+  const lookAt = /^look at (\S+)/.exec(text);
+  if (lookAt) {
+    if (turns === 1) out({ ...ev.find((e) => e.type === 'system' && e.subtype === 'init'), permissionMode: mode });
+    const req = { type: 'control_request', request_id: `look-${turns}`, request: { subtype: 'can_use_tool', tool_name: 'mcp__y3k__look', display_name: 'look', input: { url: lookAt[1] }, tool_use_id: `toolu_look_${turns}`, permission_suggestions: [] } };
+    out(req);
+    const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
+    log({ kind: 'look-answer', pid: process.pid, url: lookAt[1], answer });
+    out({ type: 'assistant', message: { id: `msg_look_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Looked.' : 'Not looked at.' }] }, parent_tool_use_id: null, session_id: sessionId });
+    out({ ...ev[RESULT] });
+    return;
+  }
   if (turns > 1 && /plan it/.test(text)) return rich();
   if (turns > 1 && /send it off/.test(text)) return background();
   if (turns > 1 && /run the workflow/.test(text)) return workflow();
@@ -214,10 +240,14 @@ async function turn(text) {
     if (e.type === 'system' && e.subtype === 'init') { out({ ...e, permissionMode: mode }); continue; }
     out(e);
   }
-  const req = ev[PERM];
+  // FAKE_CLAUDE_SUGGEST=local: the card also offers an "always" that Claude Code would save in the folder's own
+  // .claude/settings.local.json (as it does for a Bash command), beside the recording's setMode for the session
+  const req = process.env.FAKE_CLAUDE_SUGGEST === 'local'
+    ? { ...ev[PERM], request: { ...ev[PERM].request, permission_suggestions: [...ev[PERM].request.permission_suggestions, { type: 'addRules', rules: [{ toolName: 'Bash', ruleContent: 'git push *' }], behavior: 'allow', destination: 'localSettings' }] } }
+    : ev[PERM];
   out(req);
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
-  log({ kind: 'permission-answer', answer });
+  log({ kind: 'permission-answer', pid: process.pid, answer });
   if (interrupted) return;
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
@@ -343,7 +373,7 @@ const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let m;
   try { m = JSON.parse(line); } catch { log({ kind: 'bad-line', line }); return; }
-  log({ kind: 'in', msg: m });
+  log({ kind: 'in', pid: process.pid, msg: m });
   if (m.type === 'user') {
     const c = m.message?.content;
     const text = Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join('\n') : String(c || '');
@@ -356,7 +386,14 @@ rl.on('line', (line) => {
       // (FAKE_CLAUDE_MODELS: the list a real Claude Code offers, as JSON in its own shape, for a picker to be seen with)
       case 'initialize': return ok(m.request_id, { models: process.env.FAKE_CLAUDE_MODELS ? JSON.parse(process.env.FAKE_CLAUDE_MODELS)
         : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], account: { subscriptionType: 'max' }, ...fastState() });
-      case 'apply_flag_settings': Object.assign(flags, r.settings || {}); return ok(m.request_id);
+      // (FAKE_CLAUDE_FLAG_MS: take that long to answer a switch, so a test can act while one is on its way)
+      case 'apply_flag_settings': {
+        Object.assign(flags, r.settings || {});
+        const ms = Number(process.env.FAKE_CLAUDE_FLAG_MS) || 0;
+        if (!ms) return ok(m.request_id);
+        setTimeout(() => ok(m.request_id), ms);
+        return undefined;
+      }
       case 'get_settings': {
         const U = process.env.FAKE_CLAUDE_ULTRA || '';
         const asked = flags.ultracode === true;

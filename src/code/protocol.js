@@ -16,7 +16,7 @@ export const EVENTS = [
   'question.request', 'question.resolved', 'plan.proposed', 'todo.update', 'subagent.started', 'subagent.progress',
   'subagent.ended', 'usage.turn', 'usage.context', 'usage.limits', 'usage.cost', 'mode.changed',
   'model.changed', 'effort.changed', 'mcp.status', 'fast.changed', 'ultracode.changed', 'files.changed', 'git.status', 'compact',
-  'orb.move', 'self.ask', 'self.kept', 'computer.action', 'computer.stopped', 'keep.changed', 'raw',
+  'orb.move', 'self.ask', 'self.kept', 'computer.action', 'computer.stopped', 'browser.opened', 'look.shot', 'keep.changed', 'wake.changed', 'raw',
 ];
 
 export const COMMANDS = [
@@ -24,12 +24,12 @@ export const COMMANDS = [
   'provider.setKey', 'provider.clearKey', 'models.list', 'workspace.pick', 'workspace.browse',
   'workspace.open', 'workspace.recent', 'workspace.forget', 'workspace.files', 'git.status', 'git.diff',
   'github.repos', 'github.clone', 'session.start', 'session.send', 'session.interrupt',
-  'session.stop', 'session.setMode', 'keep.set', 'burn.set', 'burn.status', 'agents.list', 'session.setModel', 'session.setEffort', 'session.setFast', 'session.setUltracode', 'session.contextUsage',
+  'session.stop', 'session.setMode', 'keep.set', 'wake.status', 'wake.set', 'wake.arm', 'wake.cancel', 'burn.set', 'burn.status', 'agents.list', 'session.setModel', 'session.setEffort', 'session.setFast', 'session.setUltracode', 'session.contextUsage',
   'session.limits', 'session.list', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
   'session.toolOutput', 'shell.run', 'permission.answer', 'question.answer', 'mcp.list', 'mcp.add',
   'mcp.remove', 'mcp.toggle', 'mcp.reconnect', 'cloud.check', 'cloud.bring',
   'audit.tail', 'orb.done', 'self.claim', 'self.done', 'brain.complete', 'brain.partial', 'computer.status', 'computer.look', 'computer.act', 'computer.stop',
-  'life.status', 'life.start', 'life.state', 'life.do', 'life.stop', 'engine.update',
+  'browser.open', 'life.status', 'life.start', 'life.state', 'life.do', 'life.stop', 'engine.update',
 ];
 
 // How each mode is named and explained on the screen.

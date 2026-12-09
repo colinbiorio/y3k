@@ -21,8 +21,8 @@ import { makerOf, makerMark, modelName } from './render/maker.js';
 import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN, ELECTRIC, VIOLET, STEEL } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { modelPicker, pickOption } from '../model-picker.js';
-import { claudeMenu, siteCatalog, notOffered } from '../models.js';
-import { consent } from '../consent.js';
+import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
+import { consent, forget as forgetConsent } from '../consent.js';
 import { renderDiff } from './render/diff.js';
 import { contextRing, limitBars, costChip } from './render/meters.js';
 import {
@@ -263,6 +263,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
+    if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
     offerUpdate(r);
     S.providers = r.providers || S.providers;
     S.recent = r.recent || S.recent;
@@ -1478,6 +1479,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (k.paused === 'errors') return 'Keep going paused: three turns of its own failed in a row. Say something to start it again';
     if (k.paused === 'stopped') return 'Keep going paused: you stopped the conversation. It goes on when you say more';
     if (k.paused === 'ended') return 'Keep going paused: the conversation could not be picked up';
+    if (k.paused === 'hands') return 'Keep going paused: it never speaks for your presence\'s hands';
     const w = k.waiting;
     if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then`;
     if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}`;
@@ -1485,6 +1487,67 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (w?.reason === 'busy') return 'Keeping going · a turn is on; it looks again when that ends';
     return 'Keeping going';
   }
+  // AFTER A LIMIT, GO ON BY ITSELF (y3kode 0.3.27, wake.mjs). Colin, 7 Dec 2026: "we need a way to automatically keep
+  // u going when the rate resets". Narrower than keep going: when the plan's limit stops a conversation, one line in
+  // the dock says so and when it resets, and offers to go on by itself then, asked in the site's words (always · just
+  // this time · no). "Always" is kept by the engine for this account, so it goes on with this page closed; armed, the
+  // line says when, with cancel one press away. What it sends is drawn as its own, never the person's.
+  // (its line, word for word: y3k-code/wake.mjs WAKE_LINE)
+  const WAKE_NOTE = 'When your plan\'s limit stops a conversation here, y3kode on this computer can send it one line when the limit resets, which says: '
+    + '"The plan\'s limit has reset. Go on from where it stopped you: pick up any background work it cut off, and carry the task on to a clean point. '
+    + 'If everything was already done, say so and stop." That line spends your plan as it would if you wrote it, and it works with this page closed. '
+    + 'Just this time is for this conversation, this once; always is for every conversation of yours, from any device, until you choose ask me each time. '
+    + 'A line of yours before the reset, stopping the conversation, or cancel calls it off. It never turns on usage credits, and it switches rapid off '
+    + 'and holds ultracode before it speaks.';
+  // "12:20 am" (and the day, when it is not within the day ahead)
+  function resetAt(ms) {
+    const t = at(ms).replace(/[\s\u202f]*([AaPp])\.?\s?[Mm]\.?$/, (m, x) => ` ${x.toLowerCase()}m`);
+    if (!t || ms - Date.now() < 20 * 3600e3) return t;
+    try { return `${new Date(ms).toLocaleDateString([], { weekday: 'long' })} at ${t}`; } catch { return t; }
+  }
+  async function readWake() {
+    const r = await cmd({ cmd: 'wake.status' }).catch(() => null);
+    if (!r?.ok) return;
+    S.wakeAlways = !!r.always;
+    S.wake = new Map((r.entries || []).filter((x) => x && (x.state === 'offered' || x.state === 'armed'))
+      .map((x) => [x.sid, { state: x.state, resetsAt: x.resetsAt ?? null, until: x.until ?? null, by: x.by || null }]));
+    schedule('meta');
+  }
+  function wakeLine(s, w) {
+    if (w.state === 'armed') {
+      const off = h('button.cv-link', { type: 'button' }, 'cancel');
+      off.addEventListener('click', async () => { const r = await cmd({ cmd: 'wake.cancel', sid: s.sid }); if (!r?.ok) toast(r?.error || 'It could not be called off just now.'); });
+      const each = w.by === 'always' || S.wakeAlways ? h('button.cv-link.muted', { type: 'button' }, 'ask me each time') : null;
+      each?.addEventListener('click', async () => {
+        forgetConsent('kode-wake');
+        const r = await cmd({ cmd: 'wake.set', always: false });
+        if (!r?.ok) { toast(r?.error || 'y3kode could not change that just now.'); return; }
+        S.wakeAlways = false;
+        toast('It asks each time from now on. This one still goes on, unless you cancel it.');
+        renderDock();
+      });
+      return h('div.cv-hint.cv-wake.armed', h('span.cv-small', `Going on by itself at ${resetAt(w.until)}`), h('span.cv-grow'), off, each ? ' · ' : null, each);
+    }
+    const go = h('button.cv-link', { type: 'button' }, 'Go on by itself then');
+    go.addEventListener('click', () => chooseWake(s));
+    return h('div.cv-hint.cv-wake', h('span.cv-small', `The plan's limit is reached.${w.resetsAt ? ` It resets at ${resetAt(w.resetsAt)}.` : ''}`), h('span.cv-grow'), go);
+  }
+  async function chooseWake(s) {
+    // (8 Dec 2026) "always" is the engine's, kept for the account; this browser's remembered answer is never taken
+    // for it (another account here, or "ask me each time" said on another device): unless the engine says always is
+    // on for this account, the sheet is shown
+    const st = await cmd({ cmd: 'wake.status' }).catch(() => null);
+    if (!(st?.ok && st.always === true)) forgetConsent('kode-wake');
+    const answer = await consent({ kind: 'kode-wake', title: 'Go on by itself when the limit resets?', note: WAKE_NOTE, always: 'always', once: 'just this time', cancel: 'no' });
+    if (answer == null) return;   // closed without an answer
+    const r = answer === 'always' ? await cmd({ cmd: 'wake.set', always: true })
+      : answer === 'once' ? await cmd({ cmd: 'wake.arm', sid: s.sid })
+      : await cmd({ cmd: 'wake.cancel', sid: s.sid });
+    if (!r?.ok) { toast(r?.error || 'y3kode could not do that just now.'); return; }
+    if (answer === 'always') S.wakeAlways = true;
+    renderDock();
+  }
+
   // BURN (2026-11-04). Colin: "a system that ensures every 5h limit is hit as long as a switch is
   // turned on" and "an actual switch at the top of kode that only the user can control". The switch
   // is the engine's (burn.json in its own store, burn.mjs); the worker on this computer (~/orion/bin/
@@ -2617,7 +2680,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // the running orbit: a layer turned by transform (see .cv-orbit)
     const orbit = h('i.cv-orbit', { 'aria-hidden': 'true' });
     const d = { ta, pick, clip, mic: micBtn, act, follow, orbit, box: h('div.cv-composer'), strip: h('div.cv-strip'),
-      work: slot(), todos: slot(), agents: slot(), card: slot(), to: slot(), chips: slot(), foot: slot() };
+      work: slot(), wake: slot(), todos: slot(), agents: slot(), card: slot(), to: slot(), chips: slot(), foot: slot() };
     if (draft && !FIELD_SIZING) requestAnimationFrame(fit);
     return d;
   }
@@ -2964,7 +3027,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // One Orion: the ask, until answered; and the lines it kept that can still be struck
       canSelf() ? `self:${selfPref() || '?'}` : '', (s.kept || []).filter((k) => !struck.has(k.t)).map((k) => k.t).join(',')].join('|'),
       () => selfAskCard(s) || keptCard(s) || noteCard(s) || noteBackCard(s) || rememberCard(s));
-    arrange(d.strip, [d.work.el, d.todos.el, d.agents.el, d.card.el]);
+    // AFTER A LIMIT (y3kode 0.3.27): the plan's limit stopped this conversation, and it can go on by itself at the reset
+    const wk = S.wake?.get(s.sid) || null;
+    keyed(d.wake, wk ? [s.sid, wk.state, wk.resetsAt, wk.until, wk.by, S.wakeAlways ? 'always' : ''].join('|') : null, () => wakeLine(s, wk));
+    arrange(d.strip, [d.work.el, d.wake.el, d.todos.el, d.agents.el, d.card.el]);
 
     keyed(d.chips, attachments.length ? 'a' + attachVer : null, attachChips);
 

@@ -39,7 +39,26 @@ sends is shown in the room as its own, and is in the activity record. It
 works with the page closed, in the mode chosen for the conversation; in ask
 or plan it waits for you at the first question. One press switches it off;
 it pauses, and says so, when three of its own turns fail in a row or when you
-stop the conversation. Remembered in `config.json` (`keep`).
+stop the conversation. Going back to an earlier message takes the switch with
+you: it keeps the conversation gone back, never the one you left, and does
+nothing in either while you are on your way. A line of yours always comes
+first: one it was about to say for you, that finds you spoke meanwhile, is
+not sent. Remembered in `config.json` (`keep`).
+
+**After a limit, it goes on by itself (0.3.27).** Narrower than keep going,
+and only where you said so (`wake.mjs`). When your plan's limit stops a
+conversation you are working in and keep going is not on for it, kode says so
+where you type, with the reset time, and offers *Go on by itself then*:
+always, just this time, or no. Then, at the reset (plus 20 seconds; a quarter
+of an hour on when no reset is known), the engine sends one line of its own
+(to go on from where the limit stopped it, to a clean point, and to say so and
+stop if everything was done), drawn as its own, picking the conversation up
+first if it has ended. "Always" is kept here for your account (`config.json` `wake`, by the
+account's hash), so it acts with every page closed; *ask me each time* turns
+it back. A line of yours before the reset, stopping the conversation, going
+back in it, keep going switched on for it, or *cancel* calls it off. It never speaks for your
+presence's hands, and after three of its own lines are refused in a row it
+asks again instead of going on.
 
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
@@ -83,6 +102,36 @@ what it understood, and that is what the coder hears back. To talk to your
 presence alone — no hands on the computer — press the mark at the edge of the
 composer; it turns into a small orb. Press it again for the coder.
 
+**Your presence's hands, from its room (0.3.27).** The presence you talk with
+on the home screen can reach for a Claude Code conversation of its own while
+the talk goes on: a *hands* conversation (`session.start` with `hands`), with
+its memory, never taken for kode's own, never kept going. A line it writes
+there arrives `from: 'room'`, and only after you say yes on this computer, once
+for each folder and account (`hands.room`); so does any other line into it. Its settings
+are its own (`hands.mjs`): pushing, merging on GitHub, publishing and deploying are made
+to ask you first, in the usual spellings and many unusual ones (rules, plus a
+hook on every Bash, PowerShell and Monitor command that reads it as the shell
+would, asks about what it cannot read, and, as a backstop, asks whenever the
+words that push or deploy appear anywhere in it). That covers ordinary
+spellings; it is not a boundary against deliberate evasion. A script run by
+name, a renamed program, or a variable holding the words could still get past
+it and push with your own sign-in, which for a site that deploys on push
+changes it live: branch protection on your main branch is the only lock that
+holds. Keys, sign-ins and y3kode's own folder are kept out, and so are `.env`
+files and the founder's screenshot scripts; a yes on one of its cards lasts the
+conversation at most; it needs Claude Code 2.1.295 or newer. It reads nothing
+outside its folder unasked, and is started without the variables named like a
+secret (a token for GitHub, npm or a host). Searching the web, and fetching or
+looking at the site's own pages, go on without a card; any other host is left
+to your mode (a card, or auto mode's own review), and an address long enough to
+carry what the presence knows always asks. It can **look** at a public page as a picture (`look.mjs`:
+a Chrome-family browser already on the computer, headless and signed out, every
+request it makes checked, one at a time, 25 seconds at most). `browser.open`
+opens a public page in your own browser, where you are signed in: never this
+computer or its network, by address, or by a name that stands for one when the
+engine asks (your browser asks again by itself, so that last check keeps the
+plain case and is not a lock).
+
 From a clone:
 
 ```
@@ -105,7 +154,11 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `adapters/opencode.mjs` | `opencode serve` for the open models (OpenRouter, Kimi, DeepSeek, Qwen, GLM, Grok, Mistral, Groq, Ollama), on its own `opencode auth login` store plus keys given here |
 | `jsonrpc.mjs` | JSON-RPC over a child's stdio, both directions |
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
-| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token |
+| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; for its hands, `look`) |
+| `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
+| `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
+| `browser.mjs` | `browser.open`: a public page in your own default browser, without a shell, three in ten seconds at most |
+| `keep.mjs`, `wake.mjs` | keep going, the switch; and after a limit, one line at the reset where you chose it (`wake.status`, `wake.set`, `wake.arm`, `wake.cancel`) |
 | `bus.mjs` | numbered, replayable events; streamed text and progress gathered per 25ms |
 | `store.mjs`, `audit.mjs` | 0600 settings and keys; the local activity record |
 | `workspace.mjs` | which folders may be used, what the trust card lists, git with the repo's own programs off |
@@ -123,6 +176,9 @@ Tests: `node test/code-engine.test.mjs`, `node test/code-http.test.mjs`,
 `node test/code-claude.test.mjs` (a fake `claude` replaying a real recording),
 `node test/code-client.test.mjs` (the screen's rules and state),
 `node test/code-orb.test.mjs` (the orb tool and its door),
+`node test/code-hands-engine.test.mjs` (the hands: from the room, their asks and hook, the model that answered),
+`node test/look.test.mjs` (which addresses open, and a real look at a local page when a browser is here),
+`node test/wake.test.mjs` (after a limit: armed, sent once at the reset, picked up first, called off; on a clock of its own),
 `node test/life.test.mjs` (life; with lucid installed it also runs lucid itself, scripted, in a scratch life).
 `node scripts/code-smoke.mjs --shots <dir>` runs the site, this engine and the
 fake in Chromium and checks what a person would see. With your own sign-in,

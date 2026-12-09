@@ -174,6 +174,76 @@ await ok('before keep going\'s own line, rapid goes off for good and ultracode i
   r.done();
 });
 
+// THE SAME HOLD BEFORE THE LINE THAT GOES ON AFTER A LIMIT (wake.mjs), said in its own words (9 Dec 2026: the room
+// was told "keep going runs at standard speed" and "while keep going speaks for you" with keep going off).
+await ok('before the line that goes on after a limit, rapid and ultracode are put down the same, and the room is told who is speaking', async () => {
+  const r = await room('wake', { FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: '400' }, { wake: { graceMs: 100, retryMs: 500, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setFast', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'wake.set', always: true })).ok, true);
+  const before = r.flagsSent().length;
+  await r.say('go on', 2);   // refused by the plan's limit: armed by itself, for the reset
+  await r.until(() => r.mine('message.user').some((e) => e.auto === 'wake'));
+  assert.deepEqual(r.flagsSent().slice(before), [{ fastMode: false }, { ultracode: false }], 'rapid and ultracode were not both switched off first');
+  const said = (code) => r.mine('notice').find((e) => e.code === code)?.text || '';
+  assert.match(said('fast-off'), /^Rapid is off: going on after the limit runs at standard speed, so nothing it does is billed/);
+  assert.match(said('ultracode-held'), /^Ultracode is off while it goes on by itself after the limit, so no workflow runs/);
+  assert.ok(!/keep going/.test(said('fast-off') + said('ultracode-held')), 'keep going is not on: it is not the one speaking');
+  const tail = (await r.cmd({ cmd: 'audit.tail', n: 80 })).entries;
+  assert.ok(tail.some((a) => a.kind === 'fast.set' && a.on === false && a.by === 'wake') && tail.some((a) => a.kind === 'ultracode.set' && a.on === false && a.by === 'wake'), 'written down as the wake\'s');
+  r.done();
+});
+
+// THE PERSON'S LINE COMES FIRST (9 Dec 2026). Putting rapid and ultracode down takes a moment (here the fake takes
+// 300 ms to answer a switch), and a line of the person's can land in it. It is the one answered: the line said for
+// them does not go, ultracode is given back for their very line, and no more is put down for a line that is off.
+await ok('the person speaks while ultracode is being put down for the wake: their line alone goes, with ultracode given back, and nothing is said of a hold already over', async () => {
+  const r = await room('wake-spoke', { FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: '400', FAKE_CLAUDE_FLAG_MS: '300' }, { wake: { graceMs: 100, retryMs: 500, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'wake.set', always: true })).ok, true);
+  const before = r.flagsSent().length;
+  await r.say('go on', 2);   // refused by the plan's limit: armed for the reset
+  await r.until(() => r.flagsSent().slice(before).some((f) => f.ultracode === false));   // the hold, on its way
+  await r.say('I am back', 3);
+  await tick(500);
+  assert.deepEqual(r.flagsSent().slice(before), [{ ultracode: false }, { ultracode: true }], 'ultracode was not given back for the person\'s own line, or was put down again');
+  assert.deepEqual(r.mine('message.user').map((e) => e.auto || 'person'), ['person', 'person', 'person'], 'the wake\'s line went as well as the person\'s');
+  assert.ok(!r.mine('notice').some((e) => e.code === 'ultracode-held'), 'said of a hold that was already over');
+  r.done();
+});
+
+await ok('the person speaks while rapid is being put down for the wake: nothing more is put down, and the wake\'s line does not go', async () => {
+  const r = await room('wake-spoke-rapid', { FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: '400', FAKE_CLAUDE_FLAG_MS: '300' }, { wake: { graceMs: 100, retryMs: 500, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setFast', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'wake.set', always: true })).ok, true);
+  const before = r.flagsSent().length;
+  await r.say('go on', 2);
+  await r.until(() => r.flagsSent().slice(before).some((f) => f.fastMode === false));   // rapid, on its way down
+  await r.say('I am back', 3);
+  await tick(500);
+  assert.deepEqual(r.flagsSent().slice(before), [{ fastMode: false }], 'ultracode was put down for a line that was already called off');
+  assert.deepEqual(r.mine('message.user').map((e) => e.auto || 'person'), ['person', 'person', 'person']);
+  r.done();
+});
+
+await ok('the person speaks while ultracode is being put down for keep going: keep going\'s line does not go, theirs does', async () => {
+  const r = await room('keep-spoke', { FAKE_CLAUDE_FLAG_MS: '300' }, { keep: { graceMs: 100, idleMs: 300, retryMs: 500, restartMs: 200, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  const before = r.flagsSent().length;
+  assert.equal((await r.cmd({ cmd: 'keep.set', on: true, sid: r.st.sid })).ok, true);
+  await r.until(() => r.flagsSent().slice(before).some((f) => f.ultracode === false));   // its hold, on its way
+  await r.say('I am back', 2);
+  assert.deepEqual(r.mine('message.user').map((e) => e.auto || 'person'), ['person', 'person'], 'keep going\'s line went as well, ahead of the person\'s');
+  assert.deepEqual(r.flagsSent().slice(before), [{ ultracode: false }, { ultracode: true }]);
+  await r.cmd({ cmd: 'keep.set', on: false });
+  r.done();
+});
+
 console.log('\nthe plan\'s limits, and usage credits:');
 
 await ok('usage credits as get_usage says them: on or off, why off, spent and cap, read only', async () => {
@@ -231,6 +301,11 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   assert.ok(!r.textOf(r.users()[1]).includes('(y3k:'), 'reminded after a turn in which it moved');
   await r.say('and then', 3);
   assert.ok(r.textOf(r.users()[2]).endsWith(ORB_REMINDER), 'not reminded after a turn in which it did not move');
+  // a slash command goes bare (8 Dec 2026): Claude Code sees no command with words after it; the reminder waits for the next line
+  await r.say('/context', 4);
+  assert.equal(r.textOf(r.users()[3]), '/context', 'a slash command carried the reminder');
+  await r.say('and after', 5);
+  assert.ok(r.textOf(r.users()[4]).endsWith(ORB_REMINDER), 'the reminder that waited is lost');
   r.done();
   const bare = await room('orb-none');
   await bare.say('hello', 1);
@@ -238,8 +313,8 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   bare.done();
 });
 
-await ok('the engine is 0.3.26 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.26');
+await ok('the engine is 0.3.27 (rapid and ultracode came with 0.3.25)', () => {
+  assert.equal(VERSION, '0.3.27');
 });
 
 console.log('\nthe terms, and the sheets:');

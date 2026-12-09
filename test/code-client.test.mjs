@@ -4915,6 +4915,103 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.ok(!document.querySelector('div.consent-card') && asked('keep.set').length === 0, 'an older engine was asked to keep going');
       cv.close();
     });
+
+    // AFTER A LIMIT, GO ON BY ITSELF (y3kode 0.3.27, wake.mjs). Colin, 7 Dec 2026: "we need a way to automatically
+    // keep u going when the rate resets". One line in the dock when the plan's limit stops the conversation; the
+    // choice in the site's words (always · just this time · no); armed, when it goes, with cancel one press away.
+    await ok('after a limit: one line where the person types, the choice in the site\'s words, and when it goes on by itself', async () => {
+      sent.length = 0;
+      const toasts = [];
+      const cv = await viewWith('wake', { toast: (m) => toasts.push(m), link: { companion: () => null } });
+      const sid = 'wk1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/wk1', mode: 'auto' });
+      cv._feed({ sid, type: 'session.state', state: 'idle' });
+      cv.open();
+      await settle();
+      tick();
+      cv._hello({ version: '0.3.27', wake: true });
+      assert.ok(!$('div.cv-wake'), 'nothing to say before a refusal');
+      // (on the minute: armed, it goes at the reset plus 20 seconds of grace, the same minute)
+      const resetsAt = Math.floor((Date.now() + 2 * 3600e3) / 60000) * 60000;
+      const said = new Date(resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/[\s\u202f]*([AaPp])\.?\s?[Mm]\.?$/, (m, x) => ` ${x.toLowerCase()}m`);
+      const offered = () => cv._feed({ sid, type: 'wake.changed', state: 'offered', resetsAt, until: resetsAt + 20000, by: null });
+      offered();
+      tick();
+      const line = $('div.cv-wake');
+      assert.ok(line, 'the refusal is not said where the person types');
+      assert.equal(line.querySelector('span.cv-small').textContent, `The plan's limit is reached. It resets at ${said}.`);
+      if (/^\d{1,2}:\d{2} [ap]m$/.test(said)) assert.match(said, /^\d{1,2}:\d{2} [ap]m$/, 'as 12:20 am');
+      // "just this time"
+      line.querySelector('button.cv-link').click();
+      await settle();
+      let card = document.querySelector('div.consent-card');
+      assert.ok(card, 'it went on by itself without asking');
+      assert.equal(card.querySelector('h3.consent-title').textContent, 'Go on by itself when the limit resets?');
+      assert.match(card.querySelector('p.consent-note').textContent, /spends your plan as it would if you wrote it, and it works with this page closed/);
+      assert.deepEqual([...card.querySelectorAll('button')].map((b) => b.textContent), ['no', 'just this time', 'always']);
+      card.querySelector('button.consent-once').click();
+      await settle();
+      assert.deepEqual(asked('wake.arm').map((o) => o.sid), [sid]);
+      assert.equal(asked('wake.set').length, 0, 'once is not always');
+      cv._feed({ sid, type: 'wake.changed', state: 'armed', resetsAt, until: resetsAt + 20000, by: 'once' });
+      tick();
+      assert.equal($('div.cv-wake').querySelector('span.cv-small').textContent, `Going on by itself at ${said}`);
+      assert.deepEqual([...$('div.cv-wake').querySelectorAll('button')].map((b) => b.textContent), ['cancel'], 'just this time: cancel, and nothing about always');
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      assert.deepEqual(asked('wake.cancel').map((o) => o.sid), [sid], 'cancel is one press');
+      cv._feed({ sid, type: 'wake.changed', state: 'none', resetsAt: null, until: null, by: null, why: 'no' });
+      tick();
+      assert.ok(!$('div.cv-wake'), 'the line stays after it is called off');
+      // "no"
+      offered(); tick();
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      document.querySelector('div.consent-card button.consent-cancel').click();
+      await settle();
+      assert.equal(asked('wake.cancel').length, 2, 'no is no');
+      assert.equal(asked('wake.arm').length, 1);
+      // "always": kept by the engine for the account; armed, the line can turn it back to asking
+      offered(); tick();
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      document.querySelector('div.consent-card button.consent-always').click();
+      await settle();
+      assert.deepEqual(asked('wake.set').map((o) => o.always), [true]);
+      cv._feed({ sid, type: 'wake.changed', state: 'armed', resetsAt, until: resetsAt + 20000, by: 'always' });
+      tick();
+      const each = [...$('div.cv-wake').querySelectorAll('button')].find((b) => b.textContent === 'ask me each time');
+      assert.ok(each, 'always, with no way back to asking');
+      each.click();
+      await settle();
+      assert.deepEqual(asked('wake.set').map((o) => o.always), [true, false]);
+      assert.equal(globalThis.localStorage.getItem('y3k.consent.kode-wake'), null, 'this browser still answers always without asking');
+      // a browser that remembers "always" (another account's, or before "ask me each time" on another device) is not
+      // taken for it: the engine says always is off for this account, so the sheet is shown
+      globalThis.localStorage.setItem('y3k.consent.kode-wake', 'always');
+      const sets = asked('wake.set').length;
+      offered(); tick();
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      assert.ok(document.querySelector('div.consent-card'), 'the browser\'s remembered always answered for the account');
+      document.querySelector('div.consent-card button.consent-cancel').click();
+      await settle();
+      assert.equal(asked('wake.set').length, sets, 'always turned on with no sheet');
+      // what it sends is drawn as its own, never the person's
+      // (the wake's own line since 8 Dec, y3k-code/wake.mjs WAKE_LINE; drawn by its auto mark, not its words)
+      cv._feed({ sid, type: 'message.user', text: '[after the limit] The plan\'s limit has reset. Go on from where it stopped you.', auto: 'wake' });
+      cv._feed({ sid, type: 'wake.changed', state: 'none', resetsAt: null, until: null, by: null, why: 'sent' });
+      tick();
+      const auto = $('div.it.us.auto');
+      assert.ok(auto, 'its line is drawn as the person\'s');
+      assert.equal(auto.querySelector('div.us-note').textContent, 'went on by itself, after the limit');
+      assert.ok(!$('div.cv-wake'));
+      // another conversation's refusal is not said in this one
+      cv._feed({ sid: 'wk-other', type: 'wake.changed', state: 'offered', resetsAt, until: resetsAt + 20000, by: null });
+      tick();
+      assert.ok(!$('div.cv-wake'), 'another conversation\'s refusal is said here');
+      cv.close();
+    });
     if (!hadStore) delete globalThis.localStorage;
   }
 }

@@ -67,7 +67,9 @@ export function limitUntil(ev) {
   return near.length ? Math.max(...near.map((w) => w.resetsAt)) : Math.min(...all.map((w) => w.resetsAt));
 }
 
-export function createKeeper({ config, setConfig, now = () => Date.now(), emit, notice = () => {}, sessions, row = () => null, revive, send, audit = null,
+// held(sid): the person is doing something with that conversation right now that the switch must not walk into
+// (going back in it, until the new one is up: engine.mjs session.rewind): it looks again, as when a turn is running.
+export function createKeeper({ config, setConfig, now = () => Date.now(), emit, notice = () => {}, sessions, row = () => null, revive, send, audit = null, held = () => false,
   graceMs = KEEP_GRACE_MS, idleMs = KEEP_IDLE_MS, retryMs = KEEP_RETRY_MS, restartMs = KEEP_RESTART_MS, busyMs = KEEP_BUSY_MS, fails = KEEP_FAILS } = {}) {
   const off = () => ({ on: false, sid: null, cwd: null, provider: null, since: null, waiting: null, paused: null, fails: 0 });
   let st = off();
@@ -110,6 +112,9 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     timer = null;
     if (disposed || !st.on || st.paused) return;
     const reason = st.waiting?.reason || 'idle';
+    // (9 Dec 2026) the person is going back in it at this moment: look again, rather than pick up or speak to the
+    // conversation they are leaving (the switch is moved once the one gone back to is up)
+    if (held(st.sid)) { wait(now() + busyMs, reason); return; }
     let s = sessions.get(st.sid);
     // its turn is still on, or it waits on the person (a permission, a question): look again; it spoke over an
     // open card before (a second reader, 2026-11-08), where the README says it waits for you at the first question
@@ -121,6 +126,8 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
       follow(st.sid, r.sid);
       s = sessions.get(r.sid);
     }
+    // never the presence's hands (0.3.27): they work while the person is in the room, and nothing speaks for them there
+    if (s.hands) { pause('hands', 'Keep going paused: the conversation it reached is your presence\'s hands, which it never speaks to.'); return; }
     st.waiting = null; autoTurn = true;
     audit?.write?.('keep.send', { sid: s.sid, reason });
     try { await send(s, SAYS[reason] || FREE_REIGN, [], null, 'keep'); }
@@ -130,6 +137,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   // The conversation went on under a new id (continued, revived): keep that one.
   function follow(oldSid, newSid) {
     if (!st.on || st.sid !== oldSid || !newSid || oldSid === newSid) return;
+    if (sessions.get(newSid)?.hands) return;   // (never into the presence's hands, 0.3.27)
     st.sid = newSid; changed();
   }
   function failed(error) {

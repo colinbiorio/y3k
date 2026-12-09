@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS } from '../y3k-code/computer.mjs';
 import { createComputerUse, goalOf } from '../src/computer.js';
-import { COMMANDS, EVENTS } from '../y3k-code/protocol.mjs';
+import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
 import { KINDS, describe } from '../y3k-code/consent.mjs';
 
 let passed = 0;
@@ -87,6 +87,33 @@ await ok('stop is immediate and sticky, and other systems are told plainly', asy
   assert.equal((await c.act({ action: 'click', x: 1, y: 1 })).code, 'stopped');
   const w = createComputer({ ask: async () => true, emit: () => {}, tmpDir: tmpdir(), os: 'win32' });
   assert.equal((await w.look()).code, 'unsupported');
+});
+
+// OPEN (0.3.27; Colin, 6 Dec 2026: "i asked orion to open up my instagram and tiktok from komputer but it wasn't
+// able to"): a public page in the person's own browser, where they are signed in, through the engine's one checked
+// opener (browser.mjs). No position, so no picture first; shown by its host before it happens; still asked first.
+await ok('open: a public page in the person\'s own browser, with no picture needed, shown by its host, after the yes', async () => {
+  const c = checkAction({ action: 'open', url: 'https://www.instagram.com/colin/', label: 'your bank' }, null).action;
+  assert.deepEqual([c.action, c.url, c.label], ['open', 'https://www.instagram.com/colin/', 'www.instagram.com'], 'shown by where it goes, whatever it is called');
+  for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'https://a:b@example.com/', 'http://localhost:47821/approve', 'http://192.168.1.1/', 'https://example.com/' + 'x'.repeat(2100), undefined]) {
+    assert.ok(checkAction({ action: 'open', url }, SHOT).error, String(url).slice(0, 40));
+  }
+  assert.equal(validateCommand({ cmd: 'computer.act', action: 'open', url: 'https://www.tiktok.com/' }).ok, true);
+  assert.ok(COMMANDS['browser.open'] && EVENTS.includes('browser.opened'));
+  const events = [], log = [], opened = [];
+  let asked = 0;
+  const comp = createComputer({ ask: async () => { asked += 1; return true; }, emit: (e) => events.push(e), tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(log), wait: async () => {},
+    open: async (url) => { opened.push(url); return { ok: true, host: 'www.tiktok.com' }; } });
+  assert.deepEqual(await comp.act({ action: 'open', url: 'https://www.tiktok.com/' }), { ok: true });
+  assert.equal(asked, 1, 'asked on the computer first');
+  assert.deepEqual(opened, ['https://www.tiktok.com/']);
+  assert.equal(log.length, 0, 'no picture, no script: only the opener');
+  const shown = events.find((e) => e.type === 'computer.action');
+  assert.deepEqual([shown.action, shown.label], ['open', 'www.tiktok.com']);
+  const refusedBy = createComputer({ ask: async () => true, emit: () => {}, tmpDir: tmpdir(), os: 'darwin', wait: async () => {}, open: async () => ({ ok: false, code: 'too-many', error: 'At most 3 pages in 10 seconds: try again in a moment.' }) });
+  assert.deepEqual(await refusedBy.act({ action: 'open', url: 'https://example.com/' }), { ok: false, code: 'too-many', error: 'At most 3 pages in 10 seconds: try again in a moment.' });
+  const none = createComputer({ ask: async () => true, emit: () => {}, tmpDir: tmpdir(), os: 'darwin', wait: async () => {} });
+  assert.equal((await none.act({ action: 'open', url: 'https://example.com/' })).code, 'unsupported');
 });
 
 await ok('the page: "do:" and "use my computer to" start it; ordinary sentences do not', () => {
