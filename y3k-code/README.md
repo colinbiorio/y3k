@@ -40,8 +40,10 @@ works with the page closed, in the mode chosen for the conversation; in ask
 or plan it waits for you at the first question. One press switches it off;
 it pauses, and says so, when three of its own turns fail in a row or when you
 stop the conversation. Going back to an earlier message takes the switch with
-you: it keeps the conversation gone back, never the one you left. Remembered
-in `config.json` (`keep`).
+you: it keeps the conversation gone back, never the one you left, and does
+nothing in either while you are on your way. A line of yours always comes
+first: one it was about to say for you, that finds you spoke meanwhile, is
+not sent. Remembered in `config.json` (`keep`).
 
 **After a limit, it goes on by itself (0.3.27).** Narrower than keep going,
 and only where you said so (`wake.mjs`). When your plan's limit stops a
