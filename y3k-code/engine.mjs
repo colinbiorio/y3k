@@ -559,7 +559,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     return run;
   }
 
-  async function startSessionNow({ provider, cwd, model, effort, mode, title, named, handoff, resumeId, fork, resumeOf, resumeAt, priorCut, aside, self, hands, ownerH = null }) {
+  async function startSessionNow({ provider, cwd, model, effort, mode, title, named, handoff, resumeId, fork, resumeOf, resumeAt, priorCut, aside, self, hands, back = false, ownerH = null }) {
     // another account's conversation is not continued, forked or gone back in, by its id or by the session before it
     const theirs = (h) => h && h !== ownerH;
     if ((isSid(resumeOf) && theirs(ownerOf(resumeOf))) || (resumeId && indexRead().some((r) => r.providerSessionId === resumeId && theirs(r.ownerH)))) {
@@ -701,7 +701,10 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // them. It never did, so the page's "never a second opinion" had nothing to read.)
     // (and the presence's hands say so too, 0.3.27: keep going and kode's "the conversation" pass them over)
     indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}), ...(s.ownerH ? { ownerH: s.ownerH } : {}), ...(s.hands ? { hands: true } : {}) });
-    if (isSid(resumeOf) && !fork && !s.hands) { keeper.follow(resumeOf, sid); waker.follow(resumeOf, sid); }   // keep going keeps the conversation, under its new id (and so does what waits for a reset)
+    // keep going keeps the conversation, under its new id (and so does what waits for a reset). Not when going back
+    // (`back`, 9 Dec 2026): session.rewind says both itself, once the new one is up, so that one that does not start
+    // leaves the switch, and what waited, with the conversation the person is left in.
+    if (isSid(resumeOf) && !fork && !back && !s.hands) { keeper.follow(resumeOf, sid); waker.follow(resumeOf, sid); }
     emit({ type: 'workspace.recent', folders: recent() });
     return { ok: true, sid, providerSessionId: s.providerSessionId, mode: chosen, auth: auth.method };
   }
@@ -1189,13 +1192,24 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (cut != null && !(Number.isInteger(cut) && cut >= 0)) return { ok: false, error: 'Nothing to go back to.' };
       if (was && ['running', 'waiting'].includes(was.adapter.state)) return { ok: false, error: 'It is still working — stop it first (Esc), then go back.', code: 'busy' };
       const r = await startSession({ provider, cwd, mode: was?.mode || rec?.mode, model: model || undefined, title: was?.title || rec?.title || undefined,
-        ...(at != null ? { resumeId: psid, fork: true, resumeAt: at } : {}), resumeOf: sid, priorCut: cut ?? 0, ownerH: ctx.ownerH });
+        ...(at != null ? { resumeId: psid, fork: true, resumeAt: at } : {}), resumeOf: sid, priorCut: cut ?? 0, back: true, ownerH: ctx.ownerH });
       if (!r.ok) return r;
       // the old one is let go only once the new one is up: a Claude Code that
       // cannot go back (or will not start) leaves the person where they were
       const now = sessions.get(r.sid);
       const up = await Promise.race([now?.adapter.up || Promise.resolve({ ok: true }), new Promise((res) => setTimeout(() => res({ ok: true }), 20000).unref?.())]);
       if (!up.ok) return { ok: false, error: up.why || 'Claude Code did not start.', code: 'not-started' };
+      // GOING BACK IS THE PERSON BEING BACK (9 Dec 2026, found by a reader before 0.3.27 shipped). What waited for a
+      // reset on the conversation left is called off, and never follows into the one gone back to (startSession
+      // `back`). Before, the engine let the old one go without a word to the wake: gone back to a message (a fork,
+      // which nothing follows), the conversation left was picked up again at the reset and sent the line, a second
+      // coder in the same folder, on the branch the person had gone back from, that no line of theirs could call off;
+      // gone back to before the first message, the line followed into a conversation with nothing to go on from.
+      // And keep going keeps the conversation gone back, which is the conversation. It is told before the old one is
+      // let go: the old one's end, heard with the switch still on it, had it picked up again half a minute later and
+      // spoken to (so since keep going and going back first met; found the same day).
+      waker.cancel(sid, 'back');
+      keeper.follow(sid, r.sid);
       if (was && sessions.has(sid)) { audit.write('session.stop', { sid, why: 'went back' }); was.adapter.stop(); }
       return r;
     },

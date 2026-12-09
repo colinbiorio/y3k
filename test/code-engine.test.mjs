@@ -1005,6 +1005,38 @@ console.log('\nkeep going:');
     engine.shutdown();
     await tick(300);
   });
+
+  // GOING BACK WITH THE SWITCH ON (9 Dec 2026). The conversation gone back is the conversation: the switch keeps it,
+  // under its new id. It used to stay on the one left, which the engine lets go when it goes back; hearing that one
+  // end, keep going picked it up again after restartMs and spoke to it: a second coder in the same folder, on the
+  // branch the person had gone back from.
+  await aok('going back with the switch on: it keeps the conversation gone back, and the one left is not picked up again', async () => {
+    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-back')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0' }, bins, keep: { ...clocks, idleMs: 60_000 } });
+    const live = [];
+    engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const st = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto' });
+    assert.equal(st.ok, true, st.error);
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'hello' });
+    await until(() => live.some((e) => e.type === 'turn.ended' && e.sid === st.sid));
+    assert.equal((await engine.handle({ cmd: 'keep.set', on: true, sid: st.sid })).ok, true);
+    const at = live.find((e) => e.type === 'turn.ended' && e.sid === st.sid).lastUuid;
+    assert.ok(at, 'where the first turn ended');
+    const back = await engine.handle({ cmd: 'session.rewind', sid: st.sid, at, cut: 1 });
+    assert.equal(back.ok, true, back.error);
+    assert.equal(engine.hello().keep.sid, back.sid, 'the switch follows the conversation gone back');
+    await until(() => live.some((e) => e.type === 'session.ended' && e.sid === st.sid));
+    const begun = live.filter((e) => e.type === 'session.started').length;
+    await tick(900);   // well past restartMs: the one left would have been picked up by now
+    assert.equal(live.filter((e) => e.type === 'session.started').length, begun, 'the conversation left was picked up again');
+    assert.equal(live.filter((e) => e.type === 'message.user' && e.auto === 'keep').length, 0, 'and spoken to');
+    const k = engine.hello().keep;
+    assert.deepEqual([k.on, k.sid, k.paused], [true, back.sid, null]);
+    await engine.handle({ cmd: 'keep.set', on: false });
+    await engine.handle({ cmd: 'session.stop', sid: back.sid });
+    engine.shutdown();
+    await tick(300);
+  });
 }
 
 rmSync(base, { recursive: true, force: true });

@@ -7,10 +7,10 @@
 // The real engine, with the fake Claude Code (test/fakes/claude.mjs: its second turn is refused by the plan, the reset
 // an HOUR away) and a clock of the test's own for the waker: nothing here waits for a reset in real time.
 import assert from 'node:assert';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, ownerHash } from '../y3k-code/engine.mjs';
 import { createWaker, WAKE_FAILS, WAKE_LINE } from '../y3k-code/wake.mjs';
@@ -57,10 +57,10 @@ function clockOf(start = Date.now()) {
   };
 }
 
-function engineOn(store) {
+function engineOn(store, bin = FAKE) {
   const clock = clockOf();
   const owners = new Map();
-  const engine = createEngine({ store, consent: async () => true, env, bins: { claude: FAKE }, wake: { now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer } });
+  const engine = createEngine({ store, consent: async () => true, env, bins: { claude: bin }, wake: { now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer } });
   const live = [];
   engine.subscribe((e) => {
     live.push(e);
@@ -160,6 +160,43 @@ try {
     await tick(100);
     assert.ok(!E.autos().some((e) => e.sid === sid), 'it spoke after the person came back');
     await engine.handle({ cmd: 'session.stop', sid, owner: A });
+  });
+
+  // GOING BACK IS THE PERSON BEING BACK (9 Dec 2026). The engine stops the conversation left by itself, so nothing
+  // told the wake; and the one gone back to is a fork, which nothing follows. At the reset the conversation left was
+  // picked up again and sent the line: a second coder in the same folder, on the branch the person went back from.
+  await ok('going back calls it off: the conversation left is not picked up at the reset, and nothing waits on the one gone back to', async () => {
+    const begun = () => E.live.filter((e) => e.type === 'session.started').length;
+    const waiting = async (...sids) => (await engine.handle({ cmd: 'wake.status', owner: A })).entries.filter((x) => sids.includes(x.sid));
+    // to before the second message (a fork, cut where it stood)
+    const a = await E.refusedOne(A);
+    const w = await until(() => E.wakes(a).find((e) => e.state === 'armed'), 'armed');
+    const at = E.ended(a)[0].lastUuid;
+    assert.ok(at, 'where the first turn ended, which the second message stood on');
+    const back = await engine.handle({ cmd: 'session.rewind', sid: a, at, cut: 1, owner: A });
+    assert.equal(back.ok, true, back.error);
+    E.owners.set(back.sid, A);
+    assert.equal((await until(() => E.wakes(a).find((e) => e.state === 'none'), 'called off')).why, 'back');
+    await until(() => E.live.some((e) => e.type === 'session.ended' && e.sid === a), 'the one left, let go');
+    assert.deepEqual(await waiting(a, back.sid), []);
+    assert.ok((await engine.handle({ cmd: 'audit.tail', n: 100 })).entries.some((x) => x.kind === 'wake.cancel' && x.sid === a && x.why === 'back'));
+    // to before the very first message (a new conversation, which what waited had followed into)
+    const b = await E.refusedOne(A);
+    const w2 = await until(() => E.wakes(b).find((e) => e.state === 'armed'), 'armed');
+    const first = await engine.handle({ cmd: 'session.rewind', sid: b, cut: 0, owner: A });
+    assert.equal(first.ok, true, first.error);
+    E.owners.set(first.sid, A);
+    await until(() => E.live.some((e) => e.type === 'session.ended' && e.sid === b), 'the one left, let go');
+    assert.deepEqual(await waiting(b, first.sid), [], 'nothing to go on from in a conversation with nothing in it');
+    assert.equal(E.wakes(b).at(-1).why, 'back');
+    assert.equal(E.wakes(first.sid).length, 0, 'nothing followed into it');
+    // the reset comes: nobody is picked up, and no line goes out
+    const n = begun(), lines = E.autos().length;
+    await clock.to(Math.max(w.until, w2.until) + 1000);
+    await tick(300);
+    assert.equal(begun(), n, 'the conversation left was picked up again');
+    assert.equal(E.autos().length, lines, 'a line went out after the person went back');
+    for (const sid of [back.sid, first.sid]) await engine.handle({ cmd: 'session.stop', sid, owner: A });
   });
 
   await ok('stopping the conversation calls it off; so does "cancel" (wake.cancel)', async () => {
@@ -302,6 +339,50 @@ try {
 } finally {
   E?.engine.shutdown();
   await tick(300);
+}
+
+// A Claude Code that starts one conversation and then will not start another (whatever keeps a second from coming up)
+console.log('\ngoing back that does not start:');
+{
+  const ONCE = join(base, 'once-claude.mjs'), MARK = join(base, 'once.mark');
+  writeFileSync(ONCE, `#!/usr/bin/env node
+import { existsSync, writeFileSync } from 'node:fs';
+if (process.argv.includes('--permission-prompt-tool')) {
+  if (existsSync(${JSON.stringify(MARK)})) { process.stderr.write('error: it would not start\\n'); process.exit(1); }
+  writeFileSync(${JSON.stringify(MARK)}, '1');
+}
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`);
+  chmodSync(ONCE, 0o755);
+  const G = engineOn(store, ONCE);
+  try {
+    await ok('the person is left where they were, and so are what waited for the reset and keep going\'s switch', async () => {
+      const { engine: en } = G;
+      const sid = await G.refusedOne(A);
+      await until(() => G.wakes(sid).find((e) => e.state === 'offered'), 'offered');
+      const armed = await en.handle({ cmd: 'wake.arm', sid, owner: A });
+      assert.equal(armed.ok, true, armed.error);
+      // to before the first message: a new conversation, which does not come up
+      const r = await en.handle({ cmd: 'session.rewind', sid, cut: 0, owner: A });
+      assert.equal(r.ok, false);
+      assert.equal(r.code, 'not-started');
+      assert.ok(!G.live.some((e) => e.type === 'session.ended' && e.sid === sid), 'the conversation it was asked of is not let go');
+      assert.deepEqual((await en.handle({ cmd: 'wake.status', owner: A })).entries.map((x) => [x.sid, x.state, x.until]), [[sid, 'armed', armed.until]], 'still armed, where it was');
+      // and with keep going on for it (which takes the reset over from the wake)
+      const k = await en.handle({ cmd: 'keep.set', on: true, sid, owner: A });
+      assert.equal(k.ok, true, k.error);
+      const r2 = await en.handle({ cmd: 'session.rewind', sid, cut: 0, owner: A });
+      assert.equal(r2.code, 'not-started');
+      await tick(200);
+      const kept = en.hello().keep;
+      assert.deepEqual([kept.on, kept.sid, kept.paused, kept.waiting], [true, sid, null, k.waiting], 'the switch is where the person is, waiting as it was');
+      await en.handle({ cmd: 'keep.set', on: false, owner: A });
+      await en.handle({ cmd: 'session.stop', sid, owner: A });
+    });
+  } finally {
+    G.engine.shutdown();
+    await tick(300);
+  }
 }
 
 console.log('\nthe waker on its own (no engine):');
