@@ -110,7 +110,9 @@ export async function authStatus(bin, env) {
 // for the spellings a rule misses, and on WebFetch and the look; a hook that cannot run blocks the call instead of
 // letting it through (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks
 // false: a --settings file outranks project and local settings, code.claude.com/docs/en/hooks).
-export function denyRules(configDir, { hands = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
+// `compact` (0.3.29): { command, args } runs the hook that says what to keep when Claude Code makes room by itself
+// (COMPACT_KEEP above), for a kode conversation and a hands one alike; without it the settings are the rules alone.
+export function denyRules(configDir, { hands = null, compact = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
@@ -123,7 +125,8 @@ export function denyRules(configDir, { hands = null, platform = osPlatform(), ho
   // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the
   // person's own account through their own page, shown to them with a strike
   const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS];
-  if (!hands) return { permissions: { deny: rules, allow } };
+  const keeping = keepHook(compact);
+  if (!hands) return { permissions: { deny: rules, allow }, ...(keeping ? { hooks: { PreCompact: keeping } } : {}) };
   // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
   const ask = platform === 'win32' ? [...HANDS_ASK, ...HANDS_ASK.map((r) => r.replace(/^Bash\(/, 'PowerShell('))] : [...HANDS_ASK];
   const kept = [];
@@ -144,6 +147,7 @@ export function denyRules(configDir, { hands = null, platform = osPlatform(), ho
     out.hooks = { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run() }, { matcher: HANDS_WEB_TOOLS.join('|'), hooks: run() },
       { matcher: HANDS_OUTWARD_TOOLS.join('|'), hooks: run() }] };
   }
+  if (keeping) out.hooks = { ...(out.hooks || {}), PreCompact: keeping };
   return out;
 }
 
@@ -340,6 +344,22 @@ export function workflowAgents(totalBytes) {
 // command, flag and setting (code.claude.com/docs/en/model-config, "Set the auto-compact window"); it takes a count
 // of 100,000 or more, and is capped at the model's window. One the person set themselves, outside y3k, is left alone.
 export const COMPACT_ENV = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW';
+// WHAT TO KEEP WHEN CLAUDE CODE MAKES ROOM BY ITSELF (0.3.29). With a room of 200,000 it does so often, in the middle
+// of a turn, and until now with a summary of its own choosing: kode's words for what to keep reached only the
+// compactions kode asked for (/compact with them, between turns). Claude Code takes what a PreCompact hook prints as
+// the instructions for its summary (code.claude.com/docs/en/hooks; tried with 2.1.332 in a stream-json session, the
+// hook in a --settings file: three automatic summaries in one turn, each begun with the line the hook asked for). So
+// every conversation is given one, for automatic compactions only (`auto`): a compaction someone asked for is told
+// what to keep by whoever asked. The words are kode's own (src/code/code-view.js COMPACT_FOCUS), and one sentence
+// more, for the middle of a task. The hook is a file of two lines beside the session's settings, run with no shell
+// (hands.mjs hookCommand); where it cannot be run, or the person has hooks off, the summary is Claude Code's own, as
+// it was. A hook that fails stops nothing (only an exit of 2 would, and this one prints and ends).
+export const COMPACT_KEEP = 'Keep what matters to continuing this one conversation: what we are building and why; the decisions made and their reasons; what is open and what comes next; the file paths, commands, names and numbers that matter; how this person likes to work and what they have asked for; and what has passed between us. Drop tool output, resolved errors and superseded attempts. If this comes in the middle of a task, say exactly what was being done, the step it had reached and what remains, so the work goes on without a break.';
+export const KEEP_HOOK_FILE = 'compact-keep.mjs';
+export const KEEP_HOOK_SOURCE = `// y3kode: what to keep when Claude Code makes room by itself (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(COMPACT_KEEP)});\n`;
+export const KEEP_HOOK_TIMEOUT_S = 10;
+// the hook as a session's settings name it: { command, args } (hookCommand) → the PreCompact entry, or null
+export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
 export const COMPACT_MIN = 100_000;
 export const COMPACT_MAX = 1_000_000;
 // `hands` (0.3.27): the presence's hands get less of it (handsEnv, below). A kode conversation's is as it was.
@@ -916,6 +936,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // command as the shell would, for a Claude Code that blocks on a hook that fails (HANDS_HOOK_MIN; an older one
     // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
     // their own, gone with the session like the rest.
+    // (and what to keep when Claude Code makes room by itself, 0.3.29: a file of its own, run as the hands' hook is)
+    const keepFile = tempFile(tmpDir, KEEP_HOOK_FILE, KEEP_HOOK_SOURCE);
+    files.push(keepFile);
+    const compact = hookCommand(keepFile.path, { env });
     let settings;
     if (opts.hands) {
       // (the engine has checked this Claude Code can be the hands, handsReady; never the rules without the hook)
@@ -924,10 +948,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const hook = tempFile(tmpDir, HOOK_FILE, HANDS_HOOK_SOURCE);
       files.push(hook);
       const path = join(dirname(hook.path), 'settings.json');
-      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env, keep: handsKeep(configDir) }) } })), { mode: 0o600 });
+      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env, keep: handsKeep(configDir) }) }, compact })), { mode: 0o600 });
       settings = { path };
     } else {
-      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir)));
+      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir, { compact })));
       files.push(settings);
     }
     // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the

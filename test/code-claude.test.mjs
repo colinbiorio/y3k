@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, COMPACT_ENV, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, COMPACT_ENV, COMPACT_KEEP, KEEP_HOOK_SOURCE, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,6 +112,24 @@ await ok('the room: Claude Code is told how full a conversation gets before it m
   for (const bad of [0, null, 99999, 1000001, 150000.5, '200000']) assert.ok(!(COMPACT_ENV in claudeEnv({}, { auth: 'subscription', compactWindow: bad })), String(bad));
   assert.equal(claudeEnv({ [COMPACT_ENV]: '500000' }, { auth: 'subscription', compactWindow: 200000 })[COMPACT_ENV], '500000', 'the person\'s own');
   assert.equal(claudeEnv({}, { auth: 'subscription', compactWindow: 200000, hands: true })[COMPACT_ENV], '200000', 'the presence\'s hands too');
+});
+
+await ok('what to keep when Claude Code makes room by itself: a hook for automatic compactions only, where there is a way to run it', () => {
+  const run = { command: '/usr/bin/node', args: ['/t/compact-keep.mjs'] };
+  assert.deepEqual(keepHook(run), [{ matcher: 'auto', hooks: [{ type: 'command', command: '/usr/bin/node', args: ['/t/compact-keep.mjs'], timeout: 10 }] }]);
+  assert.equal(keepHook(null), null, 'no way to run it: no hook, and the summary is Claude Code\'s own');
+  assert.equal(keepHook({}), null);
+  assert.deepEqual(denyRules('/cfg', { compact: run }).hooks, { PreCompact: keepHook(run) });
+  assert.equal(denyRules('/cfg').hooks, undefined, 'the rules alone, as they were');
+  assert.deepEqual(denyRules('/cfg', { compact: run }).permissions, denyRules('/cfg').permissions, 'the rules themselves are not changed by it');
+  // the hands' settings carry it beside their own hook
+  const hands = denyRules('/cfg', { hands: { hook: { command: '/n', args: ['/h.mjs'] } }, compact: run, platform: 'darwin', home: '/Users/c', env: {} });
+  assert.deepEqual(Object.keys(hands.hooks), ['PreToolUse', 'PreCompact']);
+  assert.deepEqual(denyRules('/cfg', { hands: {}, compact: run, platform: 'darwin', home: '/Users/c', env: {} }).hooks, { PreCompact: keepHook(run) });
+  // the file: two lines, and what it prints is the words
+  assert.match(KEEP_HOOK_SOURCE, /^\/\/ y3kode: what to keep when Claude Code makes room by itself/);
+  assert.ok(KEEP_HOOK_SOURCE.includes(JSON.stringify(COMPACT_KEEP)));
+  assert.ok(COMPACT_KEEP.length < 10000, 'Claude Code takes ten thousand characters of it at most');
 });
 
 await ok('signed in: no API key (it would win); never another provider\'s key; never the parent session', () => {
