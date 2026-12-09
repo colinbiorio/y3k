@@ -53,7 +53,7 @@ export function startHost(port, { env = process.env, store = createStore(configD
   // WHOSE WINDOW (0.3.26, as http.mjs's events): the account its page last spoke for (each command carries its tag),
   // sent the events of that account's conversations and of those begun before conversations had an account
   let mine = null;
-  const theirs = (e) => { const h = e?.sid ? engine.ownerOf(e.sid) : null; return !!h && h !== mine; };
+  const theirs = (e) => { const h = e?.sid ? engine.ownerOf(e.sid) : (e?.ownerH || null); return !!h && h !== mine; };
   engine.subscribe((event) => { if (!theirs(event)) post({ type: 'event', event }); });
 
   async function shutdown() {

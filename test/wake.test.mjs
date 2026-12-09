@@ -383,6 +383,22 @@ await ok('on its way: a cancel, a stop or the person\'s line while the conversat
   w.dispose();
 });
 
+await ok('its notices name the account whose conversation it was, so only that account\'s pages hear them', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const notices = [];
+  const x = { sid: 'u'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'ended' } };
+  sessions.set(x.sid, x);
+  const w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, config: () => ({ wake: { always: { HA: true } } }), setConfig: () => {},
+    ownerOf: () => 'HA', notice: (...a) => notices.push(a), revive: async () => ({ ok: false, error: 'it is gone' }) });
+  w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" });
+  await c.to(1_000_000 + KEEP_RETRY_MS + 1);
+  await until(() => notices.length, 'the notice');
+  assert.match(notices[0][0], /^It did not go on by itself/);
+  assert.deepEqual(notices[0][3], { ownerH: 'HA' });
+  w.dispose();
+});
+
 await ok('three of its own lines refused in a row: it stops arming by itself and offers again', async () => {
   const c = clockOf(1_000_000);
   const sessions = new Map();

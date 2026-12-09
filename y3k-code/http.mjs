@@ -312,7 +312,8 @@ export function createHttp({ engine, pairing, origins = [], desk = null, onPairC
     // that account's conversations and of those begun before conversations had an account, never another account's.
     // A page that says nothing is sent only those.
     const mine = engine.ownerHash?.(url.searchParams.get('owner')) || null;
-    const theirs = (e) => { const h = e.sid ? engine.ownerOf?.(e.sid) : null; return !!h && h !== mine; };
+    // (an event about no one conversation may name its account, ownerH: a notice of the wake's, browser.opened)
+    const theirs = (e) => { const h = e.sid ? engine.ownerOf?.(e.sid) : (e.ownerH || null); return !!h && h !== mine; };
     const write = (e) => { if (theirs(e)) return; res.write(`id: ${e.seq}\ndata: ${JSON.stringify(e)}\n\n`); };
     const after = Math.max(0, parseInt(url.searchParams.get('after') || '0', 10) || 0);
     const epoch = url.searchParams.get('epoch');

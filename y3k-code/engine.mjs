@@ -225,7 +225,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const base = door();
     return base ? { ...m, mcpServers: { ...(m?.mcpServers || {}), [ORB_SERVER]: orb.server(sid, base) } } : m;
   };
-  const notice = (text, level = 'info', code = null) => { emit({ type: 'notice', level, code, text }); onNotice?.(text); };
+  // `ownerH` (0.3.27): a notice about one account's conversation goes to that account's pages only (http.mjs, ipc-host.mjs)
+  const notice = (text, level = 'info', code = null, { ownerH = null } = {}) => { emit({ type: 'notice', level, code, text, ...(ownerH ? { ownerH } : {}) }); onNotice?.(text); };
 
   // --- asking the person, on this machine -------------------------------------
   async function ask(kind, detail) {
@@ -436,7 +437,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // Off until asked; asked here (a native dialog in the y3k app); every action
   // shown before it happens and kept in the audit. (Its `open` is the opener above.)
   const computer = createComputer({ ask, emit, audit, tmpDir: (mkdirSync(join(store.tmpDir, 'computer'), { recursive: true }), join(store.tmpDir, 'computer')),
-    open: (url) => browser.open(url, { via: 'computer' }) });
+    open: (url, ctx) => browser.open(url, { via: 'computer', ownerH: ctx?.ownerH || null }) });
   // a life in a dreamed world (lucid), shown in the site's life mode (life.mjs)
   const life = createLife({ ask, audit, env, config: () => store.config() });
   // KEEP GOING (keep.mjs, 0.3.11): the switch in the room; while it is on the
@@ -1219,10 +1220,10 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     'brain.complete': async (c) => think(c),
     'computer.status': async () => computer.status(),
     'computer.look': async () => computer.look(),
-    'computer.act': async (c) => computer.act(c),
+    'computer.act': async (c, ctx) => computer.act(c, ctx),
     'computer.stop': async () => computer.stop(),
     // A PAGE IN THE PERSON'S OWN BROWSER (0.3.27): where they are signed in and see it (browser.mjs)
-    'browser.open': async ({ url }) => browser.open(url),
+    'browser.open': async ({ url }, ctx) => browser.open(url, { ownerH: ctx?.ownerH || null }),
     'life.status': async () => life.status(),
     'life.start': async (c) => life.start(c),
     'life.state': async (c) => life.state(c),

@@ -48,7 +48,8 @@ export function openerFor(os = osPlatform(), { spawnFn = spawn, exitWaitMs = EXI
 export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], now = () => Date.now(), audit = null, emit = () => {} } = {}) {
   const recent = [];   // when each of the last openings was asked for
   return {
-    async open(raw, { via = 'page' } = {}) {
+    // `ownerH`: the account whose page asked; 'browser.opened' goes to that account's pages only (http.mjs, ipc-host.mjs)
+    async open(raw, { via = 'page', ownerH = null } = {}) {
       const c = checkLookUrl(raw, { refusePorts: refusePorts() });
       if (c.error) return { ok: false, code: 'refused', error: c.error };
       const t = now();
@@ -59,7 +60,7 @@ export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], 
       try { r = await open(c.href); } catch (err) { r = { ok: false, error: String(err?.message || err).slice(0, 200) }; }
       audit?.write('browser.open', { host: c.host, ok: !!r?.ok, via });
       if (!r?.ok) return { ok: false, code: 'failed', error: r?.error || 'The browser did not open.' };
-      emit({ type: 'browser.opened', host: c.host });
+      emit({ type: 'browser.opened', host: c.host, ...(ownerH ? { ownerH } : {}) });
       return { ok: true, host: c.host };
     },
   };

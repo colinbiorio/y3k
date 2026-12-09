@@ -166,7 +166,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     } finally { try { rmSync(dir, { recursive: true, force: true }); } catch { /* gone */ } }
   }
 
-  async function act(a) {
+  async function act(a, ctx = {}) {
     if (!able) return NOT_HERE;
     if (stopped) return { ok: false, code: 'stopped', error: 'Stopped.' };
     if (!(await yes())) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
@@ -180,7 +180,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     await wait(SHOW_MS);
     if (stopped) return { ok: false, code: 'stopped', error: 'Stopped.' };
     if (x.action === 'open') {
-      const o = await open(x.url);
+      const o = await open(x.url, ctx);   // (whose page asked: what was opened is said to that account's pages only)
       lastUse = now();
       return o?.ok ? { ok: true } : { ok: false, code: o?.code || 'failed', error: o?.error || 'The page did not open.' };
     }

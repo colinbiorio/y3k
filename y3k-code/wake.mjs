@@ -52,6 +52,8 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
   const cfg = () => config()?.wake || {};
   const keyOf = (ownerH) => ownerH || '';   // a conversation begun before accounts: the key of no account
   const alwaysFor = (ownerH) => cfg().always?.[keyOf(ownerH)] === true;
+  // (its notices are said to the account whose conversation it is, and to no other's pages: 8 Dec 2026)
+  const whose = (sid) => ({ ownerH: ownerOf(sid) || null });
   const visible = (sid, ownerH) => { const h = ownerOf(sid); return !h || h === (ownerH || null); };
   function persist() {
     const armed = {};
@@ -72,7 +74,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     timers.set(sid, setTimer(() => {
       timers.delete(sid);
       // (an error in here is said, not swallowed: a line that silently never goes is worse than none)
-      fire(sid).catch((e) => notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake'));
+      fire(sid).catch((e) => notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake', whose(sid)));
     }, Math.max(0, p.until - now())));
   }
 
@@ -141,7 +143,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
       if (!s) {
         audit?.write('wake.cancel', { sid, why: 'gone' });
         say(sid, 'gone');
-        notice(`It did not go on by itself: the conversation could not be picked up (${String(r?.error || 'it is gone').slice(0, 160)}).`, 'error', 'wake');
+        notice(`It did not go on by itself: the conversation could not be picked up (${String(r?.error || 'it is gone').slice(0, 160)}).`, 'error', 'wake', whose(sid));
         return;
       }
       // what was picked up turned out to be the presence's hands: no line goes into it
@@ -153,7 +155,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });
     say(sid, 'sent');
     try { await send(s, WAKE_LINE, [], null, 'wake'); }
-    catch (e) { ours.delete(s.sid); notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake'); }
+    catch (e) { ours.delete(s.sid); notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake', whose(s.sid)); }
   }
 
   // The conversation went on under a new id (picked up, revived): what was armed for it goes with it

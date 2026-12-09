@@ -169,7 +169,9 @@ const store = createStore(join(base, 'config'));
 store.setConfig({ signIn: true });
 let port = 0;
 // the fake's own ~/.claude (its transcripts, so a conversation can be resumed): the person's is never touched
-const engine = createEngine({ store, consent: fixedConsent(true), env: { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home') }, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null) });
+const engine = createEngine({ store, consent: fixedConsent(true), env: { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home') }, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null),
+  // (the person's own browser, faked: nothing here opens a real one)
+  openUrl: async () => ({ ok: true }) });
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
@@ -314,7 +316,15 @@ try {
       req.end();
       setTimeout(() => { req.destroy(); resolve(got); }, 600);
     });
-    const [a, b, none] = await Promise.all([hear(A), hear(B), hear(null)]);
+    const heard = Promise.all([hear(A), hear(B), hear(null)]);
+    // what one account's page opened in the browser is said to that account's pages only (no conversation's: by its owner)
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://example.com/a-page', owner: A })).ok, true);
+    const [a, b, none] = await heard;
+    const opened = (list) => list.filter((e) => e.type === 'browser.opened').length;
+    assert.equal(opened(a), 1, 'its own account hears what it opened');
+    assert.equal(opened(b), 0, 'another account hears what this one opened');
+    assert.equal(opened(none), 0, 'a page that says nothing hears what an account opened');
     const of = (list, x) => list.filter((e) => e.sid === x).length;
     assert.ok(of(a, mineA) > 0, 'its own account hears it');
     assert.equal(of(b, mineA), 0, 'another account hears nothing of it');
