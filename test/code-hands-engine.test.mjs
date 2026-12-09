@@ -427,7 +427,9 @@ const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base
 // the person's own browser, faked: what it was asked to open
 const opened = [];
 const openUrl = async (url) => { opened.push(url); return { ok: true }; };
-const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl });
+// (and the names it asks for before opening, the test's own: one stands for an address on the network)
+const lookupName = async (name) => (name === 'home.example.net' ? [{ address: '192.168.1.1', family: 4 }] : [{ address: '93.184.216.34', family: 4 }]);
+const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl, lookupName });
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
@@ -508,7 +510,7 @@ try {
     assert.ok(!JSON.stringify((await engine.handle({ cmd: 'audit.tail', n: 200 })).entries).includes('secret=1'), 'never the address itself');
   });
 
-  await ok('browser.open refuses what is not a public page, the door\'s own port, and a fourth in ten seconds', async () => {
+  await ok('browser.open refuses what is not a public page, a name that stands for the network, the door\'s own port, and a fourth in ten seconds', async () => {
     const before = opened.length;
     for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'https://me:pw@example.com/', 'http://localhost:5173/', 'http://127.0.0.1/', 'http://[::1]/',
       'http://192.168.1.1/', 'http://169.254.169.254/', 'http://printer.local/', 'http://intranet/', 'https://example.com:47821/approve', `https://example.com:${port}/`]) {
@@ -520,7 +522,11 @@ try {
     assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://example.com/', extra: 1 })).code, 'invalid');
     assert.equal(opened.length, before, 'nothing refused reached the browser');
     assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://www.tiktok.com/' })).ok, true);
-    assert.equal((await engine.handle({ cmd: 'browser.open', url: 'https://www.tiktok.com/@y3klay' })).ok, true);
+    // a name that stands for an address on the network (9 Dec 2026): asked for, counted, and not opened
+    const near = await engine.handle({ cmd: 'browser.open', url: 'http://home.example.net/admin' });
+    assert.deepEqual([near.ok, near.code], [false, 'refused']);
+    assert.match(near.error, /that name stands for this computer or its own network/);
+    assert.equal(opened.length, before + 1, 'it reached the browser');
     const many = await engine.handle({ cmd: 'browser.open', url: 'https://yearthreethousand.com/' });
     assert.equal(many.code, 'too-many', 'the instagram one, and these two: three in ten seconds');
   });

@@ -22,7 +22,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { checkLookUrl, isPrivateAddr, ENGINE_PORTS, URL_MAX, findBrowser, chromeArgs, createLook, jpegSize, NO_BROWSER, THUMB_MAX, LOOK_MS, createPinProxy, signedTeam, appOf, MAKERS } from '../y3k-code/look.mjs';
 import { spawnChild } from '../y3k-code/proc.mjs';
 import { PORTS } from '../y3k-code/http.mjs';
-import { openerFor, openCommand, createBrowserOpen, OPEN_MAX, OPEN_WINDOW_MS } from '../y3k-code/browser.mjs';
+import { openerFor, openCommand, createBrowserOpen, nearbyName, OPEN_MAX, OPEN_WINDOW_MS } from '../y3k-code/browser.mjs';
 import { createOrb, LOOK_TOOL, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
 
 let passed = 0;
@@ -129,7 +129,7 @@ await ok('an opener that fails says so; one that keeps running is taken as opene
 await ok('checked first, three in ten seconds at most, the host alone in the audit, and said in passing', async () => {
   const opened = [], audits = [], events = [];
   let t = 1000;
-  const b = createBrowserOpen({ open: async (u) => { opened.push(u); return { ok: true }; }, refusePorts: () => [50000], now: () => t, audit: { write: (k, d) => audits.push({ k, ...d }) }, emit: (e) => events.push(e) });
+  const b = createBrowserOpen({ lookup: async () => [], open: async (u) => { opened.push(u); return { ok: true }; }, refusePorts: () => [50000], now: () => t, audit: { write: (k, d) => audits.push({ k, ...d }) }, emit: (e) => events.push(e) });
   assert.equal((await b.open('http://127.0.0.1:47821/approve')).code, 'refused');
   assert.equal((await b.open('https://example.com:50000/')).code, 'refused', 'the door\'s own port');
   assert.equal(opened.length, 0, 'nothing refused reaches the opener');
@@ -142,8 +142,52 @@ await ok('checked first, three in ten seconds at most, the host alone in the aud
   assert.deepEqual(audits.map((a) => a.host), ['www.instagram.com', 'www.instagram.com', 'www.instagram.com', 'www.tiktok.com']);
   assert.ok(!JSON.stringify(audits).includes('secret') && !JSON.stringify(audits).includes('/p/'), 'never the path or the query');
   assert.deepEqual(events.at(-1), { type: 'browser.opened', host: 'www.tiktok.com' });
-  const failing = createBrowserOpen({ open: async () => ({ ok: false, error: 'no browser' }) });
+  const failing = createBrowserOpen({ lookup: async () => [], open: async () => ({ ok: false, error: 'no browser' }) });
   assert.deepEqual(await failing.open('https://example.com/'), { ok: false, code: 'failed', error: 'no browser' });
+});
+
+// A NAME THAT STANDS FOR THIS COMPUTER OR ITS NETWORK (9 Dec 2026): an address is read as written, and a name that
+// looks public can stand for one that is not (127.0.0.1.nip.io). The name is asked for before the page is opened.
+await ok('a name that stands for this computer or its network is not opened; one that cannot be found, or not in time, is left to the browser', async () => {
+  const opened = [], audits = [], asked = [];
+  const names = {
+    'www.instagram.com': [{ address: '157.240.1.174', family: 4 }, { address: '2a03:2880:f20e:e5:face:b00c:0:4420', family: 6 }],
+    '127.0.0.1.nip.io': [{ address: '127.0.0.1', family: 4 }],
+    'router.example.com': [{ address: '192.168.1.1', family: 4 }],
+    'two-faced.example.com': [{ address: '93.184.216.34', family: 4 }, { address: '10.0.0.5', family: 4 }],
+    'six.example.com': [{ address: '::ffff:127.0.0.1', family: 6 }],
+    'link.example.com': [{ address: 'fe80::1', family: 6 }],
+  };
+  const lookup = async (name, opts) => {
+    asked.push([name, opts]);
+    if (name === 'slow.example.com') return new Promise(() => {});
+    if (!names[name]) { const e = new Error('getaddrinfo ENOTFOUND ' + name); e.code = 'ENOTFOUND'; throw e; }
+    return names[name];
+  };
+  let t = 1000;
+  const b = createBrowserOpen({ lookup, nameMs: 60, open: async (u) => { opened.push(u); return { ok: true }; }, now: () => (t += 20_000), audit: { write: (k, d) => audits.push({ k, ...d }) } });
+  assert.deepEqual(await b.open('https://www.instagram.com/'), { ok: true, host: 'www.instagram.com' });
+  assert.deepEqual(asked[0], ['www.instagram.com', { all: true, verbatim: true }], 'every address the name has');
+  for (const host of ['127.0.0.1.nip.io', 'router.example.com', 'two-faced.example.com', 'six.example.com', 'link.example.com']) {
+    const r = await b.open(`http://${host}/admin?x=1`);
+    assert.deepEqual([r.ok, r.code], [false, 'refused'], host);
+    assert.match(r.error, /that name stands for this computer or its own network/);
+  }
+  assert.deepEqual(opened, ['https://www.instagram.com/'], 'nothing refused reaches the opener');
+  assert.deepEqual(audits.filter((a) => a.why === 'nearby').map((a) => [a.host, a.ok]), [['127.0.0.1.nip.io', false], ['router.example.com', false], ['two-faced.example.com', false], ['six.example.com', false], ['link.example.com', false]]);
+  assert.ok(!JSON.stringify(audits).includes('admin'), 'the host alone, here too');
+  // not found, or not in time: the browser asks for itself
+  assert.equal((await b.open('https://nowhere.example.com/')).ok, true);
+  // (the wait for a name is a timer that never keeps the engine up by itself: here the test keeps the clock running)
+  const awake = setTimeout(() => {}, 5000);
+  assert.equal((await b.open('https://slow.example.com/')).ok, true);
+  clearTimeout(awake);
+  // an address as written is not asked for: checkLookUrl has read it
+  const n = asked.length;
+  assert.equal((await b.open('https://93.184.216.34/')).ok, true);
+  assert.equal((await b.open('http://10.0.0.1/')).code, 'refused');
+  assert.equal(asked.length, n);
+  assert.equal(await nearbyName('192.168.0.1', async () => { throw new Error('asked'); }), false);
 });
 
 console.log('\na browser to look with:');

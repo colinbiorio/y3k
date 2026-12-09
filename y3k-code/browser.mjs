@@ -4,7 +4,9 @@
 // default browser, where they see it and are signed in (`browser.open`, and computer use's `open`, computer.mjs).
 //
 // THE LINES IT KEEPS.
-//  - Only a public http(s) address (look.mjs checkLookUrl): never this computer, its network or y3kode's own ports.
+//  - Only a public http(s) address (look.mjs checkLookUrl): never this computer, its network or y3kode's own ports,
+//    by address or by a name that stands for one (nearbyName below: asked for once before the page is opened; the
+//    browser asks again by itself, so this keeps the plain case and is not a lock).
 //  - At most three in ten seconds, however they are asked for.
 //  - Started without a shell, so nothing in an address is ever read as a command: macOS `open -u`, Linux
 //    `xdg-open`, Windows rundll32's FileProtocolHandler (never `cmd /c start`, which reads & | ^ in an address).
@@ -13,12 +15,33 @@
 //  - The audit keeps the host, never the rest of the address (a path can carry a token).
 
 import { spawn } from 'node:child_process';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { platform as osPlatform } from 'node:os';
-import { checkLookUrl } from './look.mjs';
+import { checkLookUrl, isPrivateAddr } from './look.mjs';
 
 export const OPEN_MAX = 3;
 export const OPEN_WINDOW_MS = 10_000;
 const EXIT_WAIT_MS = 2000;   // an opener that fails says so at once; one still running after this is taken as done
+export const NAME_MS = 3000;   // a name's addresses: this long to be found
+
+// A NAME THAT STANDS FOR THIS COMPUTER OR ITS NETWORK (9 Dec 2026, a reader's find). checkLookUrl reads an address as
+// it is written, and a name that looks public can stand for one that is not: 127.0.0.1.nip.io is this computer, and
+// anyone can give a name of theirs a router's address. So the name is asked for before the page is opened, and one
+// with any address on this computer or its own network is not opened.
+// A name that cannot be found, or is not found in time, is opened: the person's browser asks for itself, through
+// whatever resolver or proxy their own setup uses, and shows what it finds.
+// THIS IS NOT A LOCK. The browser asks for the name again by itself, and a name can answer differently the second
+// time. What decides whether a page is opened at all is on the page's side: the person's own words, or their tap on
+// the whole address (src/open-sites.js).
+export async function nearbyName(hostname, lookup = dnsLookup, ms = NAME_MS) {
+  const name = String(hostname || '');
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(name) || name.includes(':')) return false;   // an address as written: checkLookUrl has read it
+  let timer = null;
+  try {
+    const addrs = await Promise.race([lookup(name, { all: true, verbatim: true }), new Promise((_, no) => { timer = setTimeout(() => no(new Error('slow')), ms); timer.unref?.(); })]);
+    return Array.isArray(addrs) && addrs.some((a) => isPrivateAddr(a.address, a.family));
+  } catch { return false; } finally { if (timer) clearTimeout(timer); }
+}
 
 // The command for this system: [program, the arguments before the address].
 export function openCommand(os = osPlatform()) {
@@ -45,7 +68,8 @@ export function openerFor(os = osPlatform(), { spawnFn = spawn, exitWaitMs = EXI
 
 // open(url, { via }) → { ok: true, host } | { ok: false, code, error }
 //   open: the opener (openerFor, or a test's); refusePorts(): the ports this engine really listens on.
-export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], now = () => Date.now(), audit = null, emit = () => {} } = {}) {
+//   lookup: how a name's addresses are found (node:dns lookup; a test's own); nameMs: how long that may take.
+export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], now = () => Date.now(), audit = null, emit = () => {}, lookup = dnsLookup, nameMs = NAME_MS } = {}) {
   const recent = [];   // when each of the last openings was asked for
   return {
     // `ownerH`: the account whose page asked; 'browser.opened' goes to that account's pages only (http.mjs, ipc-host.mjs)
@@ -56,6 +80,11 @@ export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], 
       while (recent.length && t - recent[0] >= OPEN_WINDOW_MS) recent.shift();
       if (recent.length >= OPEN_MAX) return { ok: false, code: 'too-many', error: `At most ${OPEN_MAX} pages in ${OPEN_WINDOW_MS / 1000} seconds: try again in a moment.` };
       recent.push(t);
+      // (asked for after the count, so that a flood of names is no more than a flood of pages would be)
+      if (await nearbyName(c.hostname, lookup, nameMs)) {
+        audit?.write('browser.open', { host: c.host, ok: false, via, why: 'nearby' });
+        return { ok: false, code: 'refused', error: 'Only public pages: that name stands for this computer or its own network.' };
+      }
       let r;
       try { r = await open(c.href); } catch (err) { r = { ok: false, error: String(err?.message || err).slice(0, 200) }; }
       audit?.write('browser.open', { host: c.host, ok: !!r?.ok, via });
