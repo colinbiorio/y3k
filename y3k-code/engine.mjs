@@ -751,14 +751,18 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // to reach for a tool". A line the presence wrote in its room, for its hands: taken only by a hands conversation,
   // and only once this computer has said yes for the folder ('hands.room', asked once, like brain.own; a page can
   // ask, never say yes: CODE.md line 7).
-  const askingHands = new Map();   // folder → the question on its way (asked once, not per line)
+  // (8 Dec 2026) The yes names one presence, so it is kept for the folder AND the account whose presence it is (its
+  // owner hash): another account's presence in the same folder is asked about on its own.
+  const askingHands = new Map();   // folder and account → the question on its way (asked once, not per line)
+  const handsKey = (s) => `${s.ownerH || '-'} ${s.cwd}`;
   async function handsYes(s) {
-    if (store.config().handsRoom?.[s.cwd] === true) return true;
-    if (!askingHands.has(s.cwd)) {
-      askingHands.set(s.cwd, ask('hands.room', { name: s.self?.name || null, label: PROVIDERS[s.provider]?.label || null, folder: s.cwd }).finally(() => askingHands.delete(s.cwd)));
+    const key = handsKey(s);
+    if (store.config().handsRoom?.[key] === true) return true;
+    if (!askingHands.has(key)) {
+      askingHands.set(key, ask('hands.room', { name: s.self?.name || null, label: PROVIDERS[s.provider]?.label || null, folder: s.cwd }).finally(() => askingHands.delete(key)));
     }
-    if (!(await askingHands.get(s.cwd))) return false;
-    store.setConfig({ handsRoom: { ...(store.config().handsRoom || {}), [s.cwd]: true } });
+    if (!(await askingHands.get(key))) return false;
+    store.setConfig({ handsRoom: { ...(store.config().handsRoom || {}), [key]: true } });
     return true;
   }
 

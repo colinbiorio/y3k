@@ -611,6 +611,15 @@ try {
     await until(() => users.length >= 3, 'drawn');
     assert.equal(users[2].by, undefined);
     un();
+    // another account's presence in the same folder is not covered by this one's yes: the computer is asked again
+    const OTHER = 'P'.repeat(32);
+    const theirs = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OTHER });
+    assert.equal(theirs.ok, true, theirs.error);
+    await spawnOf(theirs);
+    assert.equal((await engine.handle({ cmd: 'session.send', sid: theirs.sid, text: 'hello from the other room', from: 'room', owner: OTHER })).ok, true);
+    assert.equal(asked.filter((a) => a.kind === 'hands.room').length, asks + 1, 'another account\'s presence went on under this one\'s yes');
+    assert.equal(Object.keys(store.config().handsRoom).filter((k) => k.endsWith(repo.slice(repo.indexOf('/y3k-code-hands-')))).length, 2, 'kept for each account');
+    await engine.handle({ cmd: 'session.stop', sid: theirs.sid, owner: OTHER });
   });
 
   await ok('a no on the computer is a no, and the next line from the room asks again; a line with no `from` waits for the yes too', async () => {
