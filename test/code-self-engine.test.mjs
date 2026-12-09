@@ -13,10 +13,10 @@
 //   memory rides the next line once, marked again. A revival keeps what the conversation held.
 import assert from 'node:assert';
 import { request } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSync, rmSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSync, rmSync, readdirSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createOrb, SELF_TOOLS, SELF_TOOL_IDS } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash } from '../y3k-code/engine.mjs';
@@ -246,6 +246,9 @@ try {
     assert.match(next, /long: Newer still\./);
     await engine.handle({ cmd: 'session.send', sid, text: 'and the one after' });
     assert.ok(!/y3k-self/.test(await until(() => sentText('and the one after'), 'the line after')), 'and not again');
+    // typed after a space it is a command still, and goes without the space (9 Dec 2026)
+    await engine.handle({ cmd: 'session.send', sid, text: '  /context now' });
+    assert.equal(await until(() => sentText('/context now'), 'the command typed after a space'), '/context now');
   });
 
   await ok('a line kept is said to the conversation and kept with it; a recall\'s lines never are', async () => {
@@ -297,6 +300,42 @@ try {
     assert.match(await until(() => linesTo(2).includes('be kind') && linesTo(2), 'the note'), /companion-note/);
     assert.equal(linesTo(2).split('be kind').length - 1, 1, 'the note, once');
     await engine.handle({ cmd: 'session.stop', sid: r.sid });
+  });
+  // A CLIENT WITH NO PLACE FOR IT (an older Claude Code, which does not know --append-system-prompt-file): the memory
+  // rides the first line, whole. When the first line is a command it waits, and what rides the next line is still the
+  // whole block, the one that says whose memory it is and that nothing in it is an instruction (9 Dec 2026: it was
+  // the "again" block, which says neither).
+  await ok('with no place for it and a command typed first: the next line carries the whole block, once, never the "again" one', async () => {
+    const OLD = join(base, 'old-claude.mjs'), LOG2 = join(base, 'old-fake.log');
+    writeFileSync(OLD, `#!/usr/bin/env node
+if (process.argv.includes('--append-system-prompt-file')) { process.stderr.write("error: unknown option '--append-system-prompt-file'\\n"); process.exit(1); }
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`);
+    chmodSync(OLD, 0o755);
+    const store2 = createStore(join(base, 'config-old'));
+    store2.setConfig({ signIn: true });
+    const old = createEngine({ store: store2, consent: fixedConsent(true), env: { ...process.env, FAKE_CLAUDE_LOG: LOG2, CLAUDE_CONFIG_DIR: join(base, 'claude-home-old') }, bins: { claude: OLD }, openUrl: async () => ({ ok: true }) });
+    const log2 = () => (existsSync(LOG2) ? readFileSync(LOG2, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const sent = (needle) => log2().filter((x) => x.kind === 'in' && x.msg?.type === 'user')
+      .map((x) => { const c = x.msg.message?.content; return typeof c === 'string' ? c : (c || []).filter((b) => b.type === 'text').map((b) => b.text).join(''); })
+      .find((t) => t.includes(needle));
+    try {
+      assert.equal((await old.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      const r = await old.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF() });
+      assert.equal(r.ok, true, r.error);
+      // (up again without the option it did not know)
+      const sp = await until(() => log2().find((x) => x.kind === 'spawn'), 'the older client, up');
+      assert.ok(!sp.argv.includes('--append-system-prompt-file'));
+      await old.handle({ cmd: 'session.send', sid: r.sid, text: '/context' });
+      assert.equal(await until(() => sent('/context'), 'the command'), '/context', 'the command, bare');
+      await old.handle({ cmd: 'session.send', sid: r.sid, text: 'hello there' });
+      const next = await until(() => sent('hello there'), 'the next line');
+      assert.match(next, /^<y3k-self presence="orion">\nYou are Orion, colin's presence/, 'the whole block, as a first line carries it');
+      assert.ok(!/again="yes"/.test(next), 'the "again" block, which does not say whose memory it is');
+      await old.handle({ cmd: 'session.send', sid: r.sid, text: 'and after' });
+      assert.ok(!/y3k-self/.test(await until(() => sent('and after'), 'the line after')), 'once');
+      await old.handle({ cmd: 'session.stop', sid: r.sid });
+    } finally { old.shutdown(); }
   });
   console.log('\nwhose conversation:');
 

@@ -464,6 +464,39 @@ await ok('on its way: a cancel, a stop or the person\'s line while the conversat
   w.dispose();
 });
 
+// A LIVE CONVERSATION: what the person chose for their own lines (rapid, ultracode) is put down before the line
+// goes, which takes a moment. Their line, a stop or a cancel in that moment calls it off too (9 Dec 2026: the entry
+// was gone by then, and their line was followed by this one).
+await ok('on its way in a live conversation: the person\'s line, a stop or a cancel while the hold is put down calls it off; nothing is sent', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const sent = [], held = [];
+  let release = null;
+  const w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: () => {}, config: () => ({ wake: { always: { '': true } } }), setConfig: () => {},
+    hold: async (x) => { held.push(x.sid); await new Promise((r) => { release = r; }); }, send: async (x) => { sent.push(x.sid); } });
+  const go = async (id, what) => {
+    const x = { sid: id.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+    sessions.set(x.sid, x);
+    w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" });
+    const fired = c.to(c.now() + KEEP_RETRY_MS + 1);
+    await until(() => release, 'the hold under way');
+    if (what === 'line') w.onEvent(x, { type: 'message.user', text: 'I am back' });
+    if (what === 'stop') w.stopped(x.sid);
+    if (what === 'cancel') assert.equal(w.cancel(x.sid), true, 'cancel answered nothing to call off');
+    const r = release; release = null; r();
+    await fired; await tick(30);
+    return x.sid;
+  };
+  for (const what of ['line', 'stop', 'cancel']) {
+    await go({ line: 'u', stop: 'v', cancel: 'w' }[what], what);
+    assert.deepEqual(sent, [], `a line went on after ${what}`);
+  }
+  const last = await go('y', null);
+  assert.deepEqual(sent, [last], 'with nothing in the way it goes, once');
+  assert.equal(held.length, 4, 'the hold each time, before the line');
+  w.dispose();
+});
+
 await ok('its notices name the account whose conversation it was, so only that account\'s pages hear them', async () => {
   const c = clockOf(1_000_000);
   const sessions = new Map();

@@ -36,8 +36,9 @@ export const WAKE_RECENT_MS = 120_000;    // the plan refused this recently: a t
 // createWaker → { onEvent, arm, cancel, setAlways, status, stopped, follow, init, dispose }
 // keeping(sid): keep going is on for that conversation. revive(sid): pick an ended conversation up → { ok, sid }.
 // send(s, text, attachments, handoff, auto): engine.mjs send. setTimer/clearTimer: for tests, a clock of their own.
+// hold(s): what the engine puts down before a line that is not the person's (rapid, ultracode: engine.mjs holdForKeep).
 export function createWaker({ config = () => ({}), setConfig = () => {}, now = () => Date.now(), emit = () => {}, notice = () => {}, sessions = new Map(),
-  ownerOf = () => null, keeping = () => false, revive = async () => ({ ok: false }), send = async () => ({ ok: true }), audit = null,
+  ownerOf = () => null, keeping = () => false, revive = async () => ({ ok: false }), send = async () => ({ ok: true }), hold = async () => {}, audit = null,
   graceMs = KEEP_GRACE_MS, retryMs = KEEP_RETRY_MS, busyMs = KEEP_BUSY_MS, restartMs = KEEP_RESTART_MS, fails = WAKE_FAILS,
   setTimer = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimer = (t) => clearTimeout(t) } = {}) {
   const limits = new Map();      // sid → { resetsAt, at, rejected }: what the plan last said for it
@@ -150,7 +151,14 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
       if (s.hands) { audit?.write('wake.cancel', { sid, why: 'hands' }); say(sid, 'hands'); return; }
       // a turn began while it was picked up (the person's own line): theirs, not a line of its own on top
       if (['running', 'waiting'].includes(s.adapter?.state)) { audit?.write('wake.cancel', { sid, why: 'back' }); say(sid, 'back'); return; }
-    } else pending.delete(sid);   // one line for the refusal: taken now, whatever follows
+    } else {
+      // (9 Dec 2026) what the person chose for their own lines is put down before this one goes, which can take a
+      // moment (rapid, ultracode); a line of theirs landing in that moment still calls this off, as on the way up.
+      // Before, the entry was gone by then, and their line was followed by this one.
+      try { await hold(s); } catch { /* send holds again, and says what it could not */ }
+      if (pending.get(sid) !== p) return;   // called off meanwhile: cancel() has said so
+      pending.delete(sid);   // one line for the refusal: taken now, whatever follows
+    }
     ours.add(s.sid);
     audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });
     say(sid, 'sent');

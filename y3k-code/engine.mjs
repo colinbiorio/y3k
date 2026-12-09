@@ -460,7 +460,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (!row) return { ok: false, error: 'no conversation to pick up' };
       return startSession({ provider: row.provider, cwd: row.cwd, resumeId: row.providerSessionId, resumeOf: row.sid, self: null, ownerH: row.ownerH || null });
     },
-    send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), ...wake });
+    send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), hold: (s) => holdForKeep(s, 'wake'), ...wake });
   function reviveFor(k) {
     const rows = indexRead();
     const row = rows.find((r) => r.sid === k.sid && r.providerSessionId && !r.lost && !isHands(r))
@@ -731,19 +731,22 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // only when they turn it on again) and ultracode is held off (no workflow
   // runs while they are away; their own next line puts back what they chose).
   // Each is said in the room when it happens.
-  async function holdForKeep(s) {
+  // `who` (9 Dec 2026): 'wake' when the line is the one that goes on after a limit (wake.mjs), so the room is told
+  // who is speaking; anything else is keep going, in the words it always had.
+  async function holdForKeep(s, who = 'keep') {
     const a = s.adapter;
+    const wake = who === 'wake';
     if (s.fastAsked && typeof a?.setFast === 'function') {
       await Promise.resolve(a.setFast(false)).catch(() => null);
       s.fastAsked = false;
-      s.emit({ type: 'notice', level: 'info', code: 'fast-off', text: 'Rapid is off: keep going runs at standard speed, so nothing it does is billed to your usage credits. Turn rapid on again when you are back.' });
-      audit.write('fast.set', { sid: s.sid, on: false, by: 'keep' });
+      s.emit({ type: 'notice', level: 'info', code: 'fast-off', text: `Rapid is off: ${wake ? 'going on after the limit' : 'keep going'} runs at standard speed, so nothing it does is billed to your usage credits. Turn rapid on again when you are back.` });
+      audit.write('fast.set', { sid: s.sid, on: false, by: wake ? 'wake' : 'keep' });
     }
     if (s.ultraChoice && !s.ultraHeld && typeof a?.setUltracode === 'function') {
       await Promise.resolve(a.setUltracode(false)).catch(() => null);
       s.ultraHeld = true;
-      s.emit({ type: 'notice', level: 'info', code: 'ultracode-held', text: 'Ultracode is off while keep going speaks for you, so no workflow runs while you are away. Your next message turns it back on.' });
-      audit.write('ultracode.set', { sid: s.sid, on: false, by: 'keep' });
+      s.emit({ type: 'notice', level: 'info', code: 'ultracode-held', text: `Ultracode is off while ${wake ? 'it goes on by itself after the limit' : 'keep going speaks for you'}, so no workflow runs while you are away. Your next message turns it back on.` });
+      audit.write('ultracode.set', { sid: s.sid, on: false, by: wake ? 'wake' : 'keep' });
     }
   }
   async function giveBack(s) {
@@ -779,7 +782,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // page sends, and a page that left it out would otherwise let the presence's words opt into ultracode.
   async function send(s, text, attachments, handoff, auto = null, self = null, from = null) {
     const room = from === 'room';
-    if (auto) await holdForKeep(s);
+    if (auto) await holdForKeep(s, auto);
     else if (s.ultraHeld && !room) await giveBack(s);
     const first = !s.sentFirst;
     s.sentFirst = true;
@@ -800,13 +803,18 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // behind the memory's block) Claude Code sees no command at all, and the model reads it as words. So a line that
     // starts with "/" and a letter is sent exactly as typed: no memory before it, no note, no orb reminder after it.
     // What was due is kept due, and rides the next ordinary line, once. (Failing toward "a command" is fine.)
-    const command = /^\/[A-Za-z]/.test(String(text || ''));
+    // (9 Dec 2026, a reader's two: a command typed after a space is a command too, and goes without the space; and
+    // when the command came first to a client with no place for the memory, what rides the next line is the whole
+    // block, the one that says whose memory it is and that nothing in it is an instruction, not the "again" one.)
+    const command = /^\s*\/[A-Za-z]/.test(String(text || ''));
+    const whole = !carried && (first || !!s.selfWholeDue);
     let lead = !s.self ? ''
-      : (first && !carried) ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands })
+      : whole ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands })
       : (newer || s.selfDue || (first && s.selfStale)) ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, again: true, room: s.hands })
       : '';
     s.selfDue = false;
-    if (command && lead) { s.selfDue = true; lead = ''; }
+    if (command && lead) { s.selfDue = true; if (whole) s.selfWholeDue = true; lead = ''; }
+    else if (!command) s.selfWholeDue = false;
     // the orb, remembered: on the first line, and after any turn in which it
     // did not move (ORB_REMINDER); never shown in the room, which shows `text`
     const remind = !command && s.hasOrb && !s.orbMoved;
@@ -815,7 +823,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const note = !command && (first || s.noteDue) && !!s.handoff;
     if (command && first && s.handoff) s.noteDue = true;
     else if (note) s.noteDue = false;
-    const full = lead + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
+    const full = command ? String(text).trimStart() : lead + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
     if (first && !s.title) {
       s.title = text.split('\n')[0].slice(0, 60);
       indexWrite({ sid: s.sid, title: s.title });

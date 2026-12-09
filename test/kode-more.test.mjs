@@ -174,6 +174,27 @@ await ok('before keep going\'s own line, rapid goes off for good and ultracode i
   r.done();
 });
 
+// THE SAME HOLD BEFORE THE LINE THAT GOES ON AFTER A LIMIT (wake.mjs), said in its own words (9 Dec 2026: the room
+// was told "keep going runs at standard speed" and "while keep going speaks for you" with keep going off).
+await ok('before the line that goes on after a limit, rapid and ultracode are put down the same, and the room is told who is speaking', async () => {
+  const r = await room('wake', { FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: '400' }, { wake: { graceMs: 100, retryMs: 500, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setFast', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'wake.set', always: true })).ok, true);
+  const before = r.flagsSent().length;
+  await r.say('go on', 2);   // refused by the plan's limit: armed by itself, for the reset
+  await r.until(() => r.mine('message.user').some((e) => e.auto === 'wake'));
+  assert.deepEqual(r.flagsSent().slice(before), [{ fastMode: false }, { ultracode: false }], 'rapid and ultracode were not both switched off first');
+  const said = (code) => r.mine('notice').find((e) => e.code === code)?.text || '';
+  assert.match(said('fast-off'), /^Rapid is off: going on after the limit runs at standard speed, so nothing it does is billed/);
+  assert.match(said('ultracode-held'), /^Ultracode is off while it goes on by itself after the limit, so no workflow runs/);
+  assert.ok(!/keep going/.test(said('fast-off') + said('ultracode-held')), 'keep going is not on: it is not the one speaking');
+  const tail = (await r.cmd({ cmd: 'audit.tail', n: 80 })).entries;
+  assert.ok(tail.some((a) => a.kind === 'fast.set' && a.on === false && a.by === 'wake') && tail.some((a) => a.kind === 'ultracode.set' && a.on === false && a.by === 'wake'), 'written down as the wake\'s');
+  r.done();
+});
+
 console.log('\nthe plan\'s limits, and usage credits:');
 
 await ok('usage credits as get_usage says them: on or off, why off, spent and cap, read only', async () => {
