@@ -22,7 +22,7 @@ import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
-import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv } from '../y3k-code/adapters/claude.mjs';
+import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE } from '../y3k-code/adapters/claude.mjs';
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
@@ -766,7 +766,10 @@ try {
     const sp = await spawnOf(r);
     const { file, json } = settingsOf(sp);
     const hookPath = join(dirname(file), HOOK_FILE);
-    assert.deepEqual(json, denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath, JSON.stringify(handsKeep(store.dir))] } } }));
+    // (and what to keep when Claude Code makes room by itself, 0.3.29: the hands' conversations are told too)
+    const keeping = json.hooks.PreCompact[0].hooks[0];
+    assert.ok(keeping.args.some((x) => x.endsWith(KEEP_HOOK_FILE)));
+    assert.deepEqual(json, denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath, JSON.stringify(handsKeep(store.dir))] } }, compact: { command: keeping.command, args: keeping.args } }));
     assert.equal(json.disableAllHooks, false);
     assert.equal(json.hooks.PreToolUse[0].matcher, 'Bash|PowerShell|Monitor');
     assert.ok(handsKeep(store.dir).paths.includes(store.dir), 'y3kode\'s own folder, where this very hook is, kept out');
@@ -838,14 +841,58 @@ try {
     await engine.handle({ cmd: 'session.stop', sid: k.sid, owner: OWNER });
   });
 
-  await ok('a kode conversation\'s settings are exactly what they were: no asks, no web, no look, no hook', async () => {
+  await ok('a kode conversation\'s settings: its rules exactly as they were (no asks, no web, no look, no hook on what it runs), and what to keep when Claude Code makes room by itself', async () => {
     const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
     assert.equal(r.ok, true, r.error);
     const { file, json } = settingsOf(await spawnOf(r));
-    assert.deepEqual(json, denyRules(store.dir));
-    assert.deepEqual(json, { permissions: { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] } });
+    assert.deepEqual(json.permissions, denyRules(store.dir).permissions);
+    assert.deepEqual(json.permissions, { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] });
     assert.ok(!existsSync(join(dirname(file), HOOK_FILE)));
+    // WHAT TO KEEP (0.3.29): one hook and no other, for the compactions Claude Code makes by itself, printing kode's words
+    assert.deepEqual(Object.keys(json), ['permissions', 'hooks']);
+    assert.deepEqual(Object.keys(json.hooks), ['PreCompact'], 'nothing is hooked on what a kode conversation runs');
+    assert.equal(json.hooks.PreCompact.length, 1);
+    assert.equal(json.hooks.PreCompact[0].matcher, 'auto', 'a compaction someone asked for is told what to keep by whoever asked');
+    const [h0] = json.hooks.PreCompact[0].hooks;
+    assert.deepEqual([h0.type, h0.timeout, json.hooks.PreCompact[0].hooks.length], ['command', 10, 1]);
+    assert.equal(h0.onFailure, undefined, 'a hook that fails stops nothing');
+    assert.equal(json.disableAllHooks, undefined, 'the person\'s own choice about hooks stands');
+    const keepPath = h0.args.find((a) => a.endsWith(KEEP_HOOK_FILE));
+    assert.ok(keepPath && existsSync(keepPath), 'the hook is a file of its own');
+    assert.equal(statSync(keepPath).mode & 0o777, 0o600);
+    assert.deepEqual(json, denyRules(store.dir, { compact: { command: h0.command, args: h0.args } }));
+    const out = spawnSync(h0.command, h0.args, { encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PreCompact', trigger: 'auto', custom_instructions: null }) });
+    assert.equal(out.status, 0);
+    assert.equal(out.stdout, COMPACT_KEEP, 'what the hook prints is what Claude Code is told to keep');
+    // kode's own words for it (the ones it says when it asks itself, between turns), and one sentence more
+    const focus = /const COMPACT_FOCUS = '([^']+)';/.exec(readFileSync(new URL('../src/code/code-view.js', import.meta.url), 'utf8'))[1];
+    assert.equal(COMPACT_KEEP, focus + ' If this comes in the middle of a task, say exactly what was being done, the step it had reached and what remains, so the work goes on without a break.');
     await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    await until(() => !existsSync(keepPath), 'the hook gone with the session');
+  });
+
+  // AN OLDER CLAUDE CODE IS GIVEN THE RULES ALONE (0.3.29): the hook is written the way the hands' is, which is known to
+  // be read from HANDS_HOOK_MIN on. A settings file an older one could not read whole would lose it the rules.
+  await ok('a Claude Code older than the hands\' own floor, or one whose version is not known, is given no hook: the rules alone, as before', async () => {
+    for (const [i, version] of ['2.1.294', 'not a version'].entries()) {
+      const log = join(base, `old-client-${i}.log`);
+      const st = createStore(join(base, `config-old-client-${i}`));
+      st.setConfig({ signIn: true });
+      // (the engine asks the program its version with this process's own environment, as the checks below do)
+      process.env.FAKE_CLAUDE_VERSION = version;
+      const old = createEngine({ store: st, consent, env: { ...env, FAKE_CLAUDE_VERSION: version, FAKE_CLAUDE_LOG: log }, bins: { claude: FAKE } });
+      try {
+        assert.equal((await old.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+        const r = await old.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+        assert.equal(r.ok, true, r.error);
+        const sp = await until(() => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes(r.providerSessionId)) : null), 'its spawn');
+        const { file, json } = settingsOf(sp);
+        assert.deepEqual(json, denyRules(st.dir), version);
+        assert.equal(json.hooks, undefined);
+        assert.deepEqual(readdirSync(dirname(file)), ['settings.json'], 'no hook file beside it');
+        await old.handle({ cmd: 'session.stop', sid: r.sid });
+      } finally { old.shutdown(); process.env.FAKE_CLAUDE_VERSION = '2.1.332'; }
+    }
   });
 
   await ok('an older Claude Code (before onFailure "block"), or one whose version cannot be read, is not given the hands: said, nothing started', async () => {
@@ -900,8 +947,8 @@ try {
     un();
   });
 
-  await ok('the engine is 0.3.28 (the hands\' part came with 0.3.27), and its package says so', () => {
-    assert.equal(VERSION, '0.3.28');
+  await ok('the engine is 0.3.29 (the hands\' part came with 0.3.27), and its package says so', () => {
+    assert.equal(VERSION, '0.3.29');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {
