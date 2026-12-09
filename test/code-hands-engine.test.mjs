@@ -900,8 +900,8 @@ try {
     un();
   });
 
-  await ok('the engine is 0.3.27, and its package says so', () => {
-    assert.equal(VERSION, '0.3.27');
+  await ok('the engine is 0.3.28 (the hands\' part came with 0.3.27), and its package says so', () => {
+    assert.equal(VERSION, '0.3.28');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

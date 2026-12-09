@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
+import { validateCommand } from '../y3k-code/protocol.mjs';
 import { createEngine, ORB_REMINDER, VERSION } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
 import { claudeEnv, workflowAgents, WORKFLOW_AGENTS_ENV, creditsOf, taskKind, CAPS } from '../y3k-code/adapters/claude.mjs';
@@ -313,8 +314,8 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   bare.done();
 });
 
-await ok('the engine is 0.3.27 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.27');
+await ok('the engine is 0.3.28 (rapid and ultracode came with 0.3.25)', () => {
+  assert.equal(VERSION, '0.3.28');
 });
 
 console.log('\nthe terms, and the sheets:');
@@ -336,6 +337,47 @@ await ok('each sheet has its field in the terms, saying the same: rapid billed t
   }
   assert.match(rapid, /every time/, 'the terms let rapid be allowed always');
   assert.match(view, /kind: 'kode-rapid', title: `Switch rapid on for \$\{m\.name\}\?`, note: rapidNote\(m\), always: false/, 'rapid can be allowed always');
+});
+
+// THE ROOM (y3kode 0.3.28): how full a conversation gets before Claude Code makes room. Every step re-reads the whole
+// conversation, and left alone Claude Code waits until a million-token window is nearly full.
+console.log('\nthe room (how full a conversation gets before it makes room):');
+
+await ok('a conversation is started with a room of 200,000 tokens unless the person chose another; 0 leaves it to Claude Code; one set outside y3k is left alone', async () => {
+  // (what the fake Claude was started with, once it has written it down)
+  const spawned = (name) => { const f = join(base, name + '.log'); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool')) || null : null; };
+  const spawnOf = async (r, name) => { await r.until(() => spawned(name)); return spawned(name); };
+  // until the person chooses
+  const a = await room('room-default');
+  assert.equal((await spawnOf(a, 'room-default')).compactWindow, '200000');
+  assert.deepEqual(a.engine.hello().compact, { window: 200000, own: null, choices: [150000, 200000, 300000, 500000], default: 200000 });
+  // chosen in kode: refused when it is not a size Claude Code takes; kept, and said to every page, when it is
+  for (const window of [50000, 99999, 1000001, 200000.5, -1]) assert.equal((await a.cmd({ cmd: 'compact.set', window })).code, 'invalid', String(window));
+  assert.equal(validateCommand({ cmd: 'compact.set' }).ok, false, 'the size is said');
+  assert.equal(validateCommand({ cmd: 'compact.set', window: '300000' }).ok, false, 'as a number');
+  const set = await a.cmd({ cmd: 'compact.set', window: 300000 });
+  assert.deepEqual([set.ok, set.window, set.own], [true, 300000, null]);
+  assert.ok(a.live.some((e) => e.type === 'compact.changed' && e.window === 300000 && e.sid == null), 'said to every page, as no one conversation\'s');
+  assert.equal(JSON.parse(readFileSync(join(base, 'cfg-room-default', 'config.json'), 'utf8')).compact.window, 300000);
+  assert.equal(a.engine.hello().compact.window, 300000);
+  assert.ok((await a.cmd({ cmd: 'audit.tail', n: 30 })).entries.some((x) => x.kind === 'compact.set' && x.window === 300000));
+  a.done();
+  // the next conversation is given what was chosen
+  createStore(join(base, 'cfg-room-chosen')).setConfig({ compact: { window: 300000 } });
+  const b = await room('room-chosen');
+  assert.equal((await spawnOf(b, 'room-chosen')).compactWindow, '300000');
+  b.done();
+  // 0: left to Claude Code, which is told nothing
+  createStore(join(base, 'cfg-room-whole')).setConfig({ compact: { window: 0 } });
+  const c = await room('room-whole');
+  assert.equal((await spawnOf(c, 'room-whole')).compactWindow, null);
+  assert.equal(c.engine.hello().compact.window, 0);
+  c.done();
+  // set outside y3k (the engine's own environment): left as it is, and said so
+  const d = await room('room-theirs', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '500000' });
+  assert.equal((await spawnOf(d, 'room-theirs')).compactWindow, '500000');
+  assert.equal(d.engine.hello().compact.own, '500000');
+  d.done();
 });
 
 rmSync(base, { recursive: true, force: true });

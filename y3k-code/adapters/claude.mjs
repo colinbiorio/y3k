@@ -330,14 +330,28 @@ export function workflowAgents(totalBytes) {
   if (!Number.isFinite(gb) || gb <= 0) return 16;   // not known: Claude Code's own
   return Math.min(16, Math.max(2, Math.floor(gb / 2)));
 }
+// HOW FULL A CONVERSATION GETS BEFORE CLAUDE CODE MAKES ROOM (0.3.28). Every step of a turn re-reads the whole
+// conversation, so its size is what a turn costs. Left to itself in these sessions, Claude Code makes room only when
+// the model's window is nearly full: 967,000 tokens of a million (asked of 2.1.332: get_context_usage, "model-default").
+// Measured on one long conversation of Colin's and Orion's (11,291 steps, 3 Nov to 9 Dec 2026): the middle step re-read
+// 390,000 tokens, and re-reading was three quarters of everything the plan was spent on. With the room set, Claude
+// Code makes room by itself, in the middle of a turn if it must, 33,000 tokens before it is full (tried with 2.1.332:
+// a room of 100,000 made room three times in one turn, at 76,000). The variable is Claude Code's own, and outranks its
+// command, flag and setting (code.claude.com/docs/en/model-config, "Set the auto-compact window"); it takes a count
+// of 100,000 or more, and is capped at the model's window. One the person set themselves, outside y3k, is left alone.
+export const COMPACT_ENV = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW';
+export const COMPACT_MIN = 100_000;
+export const COMPACT_MAX = 1_000_000;
 // `hands` (0.3.27): the presence's hands get less of it (handsEnv, below). A kode conversation's is as it was.
-export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false } = {}) {
+// `compactWindow` (0.3.28): the room, in tokens; null leaves it to Claude Code.
+export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, compactWindow = null } = {}) {
   const OTHER = /^(OPENAI_API_KEY|CODEX_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENROUTER_API_KEY|DEEPSEEK_API_KEY|MOONSHOT_API_KEY|XAI_API_KEY|MISTRAL_API_KEY|GROQ_API_KEY|DASHSCOPE_API_KEY|ZHIPU_API_KEY)$/;
   const drop = auth === 'subscription' ? ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] : [];
   const env = childEnv(base, { drop, dropPattern: OTHER });
   if (auth !== 'subscription' && apiKey) env.ANTHROPIC_API_KEY = apiKey;
   const agents = totalMem ? workflowAgents(totalMem) : 16;
   if (agents < 16 && !env[WORKFLOW_AGENTS_ENV]) env[WORKFLOW_AGENTS_ENV] = String(agents);
+  if (Number.isInteger(compactWindow) && compactWindow >= COMPACT_MIN && compactWindow <= COMPACT_MAX && !env[COMPACT_ENV]) env[COMPACT_ENV] = String(compactWindow);
   return hands ? handsEnv(env) : env;
 }
 
@@ -1131,7 +1145,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     const r = await control({ subtype: 'get_context_usage' });
     if (r.ok && r.response) {
       const c = r.response;
-      emit({ type: 'usage.context', used: c.totalTokens ?? null, limit: c.maxTokens ?? null, percent: c.percentage ?? null, breakdown: (c.categories || []).map((x) => ({ name: x.name, tokens: x.tokens, kind: x.kind })), source: 'context' });
+      // (`threshold`, 0.3.28: where Claude Code makes room by itself, a little before the room is full; the page asks
+      // first, between turns, with what to keep said)
+      emit({ type: 'usage.context', used: c.totalTokens ?? null, limit: c.maxTokens ?? null, percent: c.percentage ?? null, breakdown: (c.categories || []).map((x) => ({ name: x.name, tokens: x.tokens, kind: x.kind })),
+        ...(c.isAutoCompactEnabled !== false && Number.isFinite(c.autoCompactThreshold) && c.autoCompactThreshold > 0 ? { threshold: c.autoCompactThreshold } : {}), source: 'context' });
     }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
