@@ -311,6 +311,27 @@ await ok('never the presence\'s hands or a second opinion; with no reset known, 
   w.dispose();
 });
 
+await ok('a wake armed on a conversation that turns out to be the presence\'s hands sends nothing, live or picked up', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const said = [], sent = [];
+  const live = { sid: 'i'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+  const gone = { sid: 'j'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'ended' } };
+  const hands = { sid: 'k'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' }, hands: true };
+  for (const x of [live, gone]) sessions.set(x.sid, x);
+  const w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: (e) => said.push(e), config: () => ({ wake: { always: { '': true } } }), setConfig: () => {},
+    revive: async () => { sessions.set(hands.sid, hands); return { ok: true, sid: hands.sid }; }, send: async (s) => { sent.push(s.sid); } });
+  for (const x of [live, gone]) w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" });
+  assert.equal(said.filter((e) => e.state === 'armed').length, 2);
+  // (as a resume paired with a hands conversation once made it: the conversation is the hands by the time it fires)
+  live.hands = true;
+  await c.to(1_000_000 + KEEP_RETRY_MS + 1);
+  assert.deepEqual(sent, [], 'a line went into the hands');
+  assert.ok(said.some((e) => e.sid === live.sid && e.why === 'hands'), 'the live one called off as the hands');
+  assert.ok(said.some((e) => e.sid === gone.sid && e.why === 'hands'), 'the picked-up one called off as the hands');
+  w.dispose();
+});
+
 await ok('three of its own lines refused in a row: it stops arming by itself and offers again', async () => {
   const c = clockOf(1_000_000);
   const sessions = new Map();

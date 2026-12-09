@@ -119,6 +119,8 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     if (keeping(sid)) { cancel(sid, 'keep'); return; }
     let s = sessions.get(sid);
     const live = !!s && s.adapter?.state !== 'ended';
+    // (the presence's hands are never woken, whatever armed it: keep.mjs's rule. 8 Dec 2026)
+    if (live && s.hands) { cancel(sid, 'hands'); return; }
     // a turn is on, or it waits on the person (a permission, a question): look again in a minute
     if (live && ['running', 'waiting'].includes(s.adapter?.state)) { p.until = now() + busyMs; schedule(sid); persist(); say(sid); return; }
     pending.delete(sid);   // one line for the refusal: taken now, whatever follows
@@ -133,6 +135,8 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
         notice(`It did not go on by itself: the conversation could not be picked up (${String(r?.error || 'it is gone').slice(0, 160)}).`, 'error', 'wake');
         return;
       }
+      // what was picked up turned out to be the presence's hands: no line goes into it
+      if (s.hands) { audit?.write('wake.cancel', { sid, why: 'hands' }); say(sid, 'hands'); return; }
     }
     ours.add(s.sid);
     audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });

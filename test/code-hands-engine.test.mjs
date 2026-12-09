@@ -620,6 +620,26 @@ try {
     await engine.handle({ cmd: 'session.stop', sid: k2.sid, owner: OWNER });
   });
 
+  await ok('a resume pairing one conversation\'s session with another\'s coder id is refused, both ways; each stays what it was', async () => {
+    const before = readIndex().length;
+    const kodePsid = readIndex().find((x) => x.sid === kodeSid).providerSessionId;
+    const handsPsid = readIndex().find((x) => x.sid === hands).providerSessionId;
+    // (both ended, as the review found it: nothing live answers for either. The fake keeps no transcript for kode's,
+    // which never had a turn, so the first pair is refused either way; the second is the one that went through.)
+    for (const sid of [kodeSid, hands]) { await engine.handle({ cmd: 'session.stop', sid, owner: OWNER }); await until(() => readIndex().find((x) => x.sid === sid)?.ended, 'ended'); }
+    // kode's coder id under the hands' session (no hands asked): it used to write a hands row carrying kode's id
+    const a = await engine.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: kodePsid, sid: hands, owner: OWNER });
+    assert.equal(a.code, 'mismatch', JSON.stringify(a));
+    assert.match(a.error, /^Those are two different conversations, so neither was picked up\./);
+    // and the hands' coder id under kode's session
+    const b = await engine.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: handsPsid, sid: kodeSid, owner: OWNER });
+    assert.equal(b.code, 'mismatch', JSON.stringify(b));
+    assert.equal(readIndex().length, before, 'nothing started');
+    assert.ok(!readIndex().some((x) => x.providerSessionId === kodePsid && x.hands), 'kode\'s conversation became the hands');
+    assert.ok(!readIndex().some((x) => x.providerSessionId === handsPsid && !x.hands), 'the hands became kode\'s');
+    // and keep going, which the hands are never kept by, still takes kode's own conversation (next)
+  });
+
   await ok('keep going never keeps the hands, live or not; kode\'s conversation it keeps as before', async () => {
     const live = await engine.handle({ cmd: 'keep.set', on: true, sid: hands, owner: OWNER });
     assert.equal(live.code, 'hands');

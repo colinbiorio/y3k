@@ -84,6 +84,7 @@ const isAside = (r) => r?.aside === true || (r?.aside == null && !r?.named && /^
 // HANDS (0.3.27): a conversation the presence reaches for from its room, beside kode's own; like a second opinion it
 // is never "the conversation" (keep going, the folder's remembered mode), and it carries the presence's memory
 const isHands = (r) => r?.hands === true;
+const PAIR_MISMATCH = Object.freeze({ ok: false, code: 'mismatch', error: 'Those are two different conversations, so neither was picked up. Open the one you mean from the list.' });
 const NOT_HANDS = Object.freeze({ ok: false, code: 'not-hands', error: 'That conversation is kode\'s own, so it stays as it is. Your presence\'s hands start a conversation of their own.' });
 // A FILE FOR THE CODER (0.3.14): at most this many bytes, and a plain name — the last part of
 // whatever path came with it, without control or direction-changing characters or the ones
@@ -523,7 +524,24 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // a second page, the switch's revival) both passed it and two coders ran on one transcript. A resume being
   // started is kept here until it is set up, and a second ask for it gets that same session.
   const starting = new Map();   // `${provider}:${resumeId}` -> the start under way
+  // A RESUME'S TWO NAMES MUST BE ONE CONVERSATION (8 Dec 2026). session.resume carries the coder's id and the session
+  // it continues; when the session's row knows its coder's id and that is another one, or the two disagree about
+  // being the presence's hands, neither is continued: kode's conversation never becomes the hands, nor the hands kode's.
+  function pairMismatch({ resumeId, resumeOf, aside }) {
+    if (aside || !resumeId || !isSid(resumeOf)) return null;
+    const rows = indexRead();
+    const of = rows.find((r) => r.sid === resumeOf);
+    if (!of) return null;
+    const theirs = rows.filter((r) => r.providerSessionId === resumeId);
+    // (the live session's own word for its id counts too: the coder says it as it starts, session.ready)
+    const other = !!of.providerSessionId && of.providerSessionId !== resumeId && sessions.get(resumeOf)?.providerSessionId !== resumeId;
+    if (!other && isHands(of) === theirs.some(isHands)) return null;
+    audit.write('session.mismatch', { resumeOf, resumeId });
+    return PAIR_MISMATCH;
+  }
   async function startSession(args) {
+    const wrong = pairMismatch(args || {});
+    if (wrong) return wrong;
     const key = args?.resumeId && !args.fork ? `${args.provider}:${args.resumeId}` : null;
     if (key && starting.has(key)) {
       const r = await starting.get(key);
@@ -557,8 +575,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // A conversation is the hands from its start: hands asked of a resume, a fork or going back in a conversation that
     // is kode's is refused (it made that conversation the hands for good, and kept going into them), and the room
     // starts one of its own.
-    const inherited = !aside && ((isSid(resumeOf) && isHands(indexRead().find((r) => r.sid === resumeOf)))
-      || (!!resumeId && indexRead().some((r) => r.providerSessionId === resumeId && isHands(r))));
+    // (8 Dec 2026) With a coder's id, the conversation resumed is what decides: its own rows, never the session the
+    // page paired it with (pairing kode's id with a hands sid made kode's conversation the hands for good). A pair
+    // that disagrees is refused before this (pairMismatch, in startSession).
+    const inherited = !aside && (resumeId ? indexRead().some((r) => r.providerSessionId === resumeId && isHands(r))
+      : isSid(resumeOf) && isHands(indexRead().find((r) => r.sid === resumeOf)));
     if (hands === true && !aside && !inherited && (resumeId || isSid(resumeOf))) return NOT_HANDS;
     hands = !aside && (hands === true || inherited);
     if (hands && p.adapter !== 'claude') return { ok: false, code: 'unsupported', error: `Only Claude Code can be your presence's hands for now: it is the one made to ask before anything goes live, and ${p.label} is not yet.` };
