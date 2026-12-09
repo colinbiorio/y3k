@@ -4,7 +4,7 @@
 // Keep going (keep.mjs) waits out the plan's limit, but only while its switch is on, and it does much more besides (it
 // chooses work when nothing is asked). This is the narrow part alone, and only when the person has said so: when the
 // plan's limit refuses a conversation they are working in, and keep going is not on for it, y3kode says one line to
-// it when the limit resets (keep going's own "go on", GO_ON, drawn as an automatic line and never the person's) and,
+// it when the limit resets (its own line, WAKE_LINE, drawn as an automatic line and never the person's) and,
 // if the conversation has ended by then, picks it up first. One line for each refusal.
 //
 // A REFUSAL is a turn that ends in an error naming the limit (LIMIT_TEXT); the plan saying it refused (usage.limits
@@ -24,8 +24,12 @@
 // off and ultracode held first, engine.mjs holdForKeep); more than three of its own lines refused in a row (then it
 // offers again instead of going on).
 
-import { LIMIT_TEXT, limitUntil, GO_ON, KEEP_GRACE_MS, KEEP_RETRY_MS, KEEP_BUSY_MS, KEEP_RESTART_MS } from './keep.mjs';
+import { LIMIT_TEXT, limitUntil, KEEP_GRACE_MS, KEEP_RETRY_MS, KEEP_BUSY_MS, KEEP_RESTART_MS } from './keep.mjs';
 
+// ITS ONE LINE (8 Dec 2026): its own, never keep going's GO_ON (which chooses new work when nothing is left, and ships):
+// this one goes on with what the limit cut off and stops at a clean point, as the sheet (kode's WAKE_NOTE) and the
+// terms (legal.html #terms-wake) say, word for word.
+export const WAKE_LINE = '[after the limit] The plan\'s limit has reset. Go on from where it stopped you: pick up any background work it cut off, and carry the task on to a clean point. If everything was already done, say so and stop.';
 export const WAKE_FAILS = 3;              // its own lines refused in a row: it stops arming by itself
 export const WAKE_RECENT_MS = 120_000;    // the plan refused this recently: a turn ending in an error was that refusal
 
@@ -141,7 +145,7 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     ours.add(s.sid);
     audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });
     say(sid, 'sent');
-    try { await send(s, GO_ON, [], null, 'wake'); }
+    try { await send(s, WAKE_LINE, [], null, 'wake'); }
     catch (e) { ours.delete(s.sid); notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake'); }
   }
 

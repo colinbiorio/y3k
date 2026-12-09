@@ -1491,8 +1491,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // the dock says so and when it resets, and offers to go on by itself then, asked in the site's words (always · just
   // this time · no). "Always" is kept by the engine for this account, so it goes on with this page closed; armed, the
   // line says when, with cancel one press away. What it sends is drawn as its own, never the person's.
-  const WAKE_NOTE = 'When your plan\'s limit stops a conversation here, y3kode on this computer can send it one line when the limit resets: '
-    + 'go on from where you stopped. That line spends your plan as it would if you wrote it, and it works with this page closed. '
+  // (its line, word for word: y3k-code/wake.mjs WAKE_LINE)
+  const WAKE_NOTE = 'When your plan\'s limit stops a conversation here, y3kode on this computer can send it one line when the limit resets, which says: '
+    + '"The plan\'s limit has reset. Go on from where it stopped you: pick up any background work it cut off, and carry the task on to a clean point. '
+    + 'If everything was already done, say so and stop." That line spends your plan as it would if you wrote it, and it works with this page closed. '
     + 'Just this time is for this conversation, this once; always is for every conversation of yours, from any device, until you choose ask me each time. '
     + 'A line of yours before the reset, stopping the conversation, or cancel calls it off. It never turns on usage credits, and it switches rapid off '
     + 'and holds ultracode before it speaks.';

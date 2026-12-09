@@ -4979,7 +4979,8 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual(asked('wake.set').map((o) => o.always), [true, false]);
       assert.equal(globalThis.localStorage.getItem('y3k.consent.kode-wake'), null, 'this browser still answers always without asking');
       // what it sends is drawn as its own, never the person's
-      cv._feed({ sid, type: 'message.user', text: '[keep going] The plan\'s limit has lifted. Go on from where you stopped.', auto: 'wake' });
+      // (the wake's own line since 8 Dec, y3k-code/wake.mjs WAKE_LINE; drawn by its auto mark, not its words)
+      cv._feed({ sid, type: 'message.user', text: '[after the limit] The plan\'s limit has reset. Go on from where it stopped you.', auto: 'wake' });
       cv._feed({ sid, type: 'wake.changed', state: 'none', resetsAt: null, until: null, by: null, why: 'sent' });
       tick();
       const auto = $('div.it.us.auto');

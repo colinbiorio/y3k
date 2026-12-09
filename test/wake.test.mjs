@@ -13,7 +13,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, ownerHash } from '../y3k-code/engine.mjs';
-import { createWaker, WAKE_FAILS } from '../y3k-code/wake.mjs';
+import { createWaker, WAKE_FAILS, WAKE_LINE } from '../y3k-code/wake.mjs';
 import { GO_ON, KEEP_GRACE_MS, KEEP_RETRY_MS } from '../y3k-code/keep.mjs';
 import { validateCommand, COMMANDS, EVENTS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS, EVENTS as PAGE_EVENTS } from '../src/code/protocol.js';
@@ -129,7 +129,7 @@ try {
     assert.ok(tail.some((a) => a.kind === 'wake.set' && a.always === true && a.account === true));
   });
 
-  await ok('it goes on once, at reset plus grace: keep going\'s "go on", as an automatic line, never stamped as the person\'s', async () => {
+  await ok('it goes on once, at reset plus grace: its own line (never keep going\'s), as an automatic line, never stamped as the person\'s', async () => {
     const spawn = logged().filter((x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool')).pop();
     await clock.to(armed.until - 1);
     await tick(100);
@@ -137,9 +137,9 @@ try {
     await clock.to(armed.until);
     const line = await until(() => E.autos()[0], 'the line');
     assert.equal(line.sid, sid1);
-    assert.equal(line.text, GO_ON);
+    assert.equal(line.text, WAKE_LINE);
     const sent = await until(() => logged().filter((x) => x.kind === 'in' && x.pid === spawn.pid && x.msg?.type === 'user').pop(), 'sent to Claude Code');
-    assert.ok(JSON.stringify(sent.msg).includes('[keep going] The plan'), 'the line itself');
+    assert.ok(JSON.stringify(sent.msg).includes('[after the limit] The plan'), 'the line itself');
     assert.equal(sent.msg.origin, undefined, 'an automatic line is not the person\'s');
     await until(() => E.ended(sid1).length >= 3, 'its turn');
     assert.equal(E.ended(sid1)[2].status, 'success');
@@ -211,7 +211,7 @@ try {
     assert.notEqual(line.sid, sid, 'a new session for the conversation');
     const started = F.live.find((e) => e.type === 'session.started' && e.sid === line.sid);
     assert.equal(started.prior, sid, 'picked up as the same conversation, not a new one');
-    assert.equal(line.text, GO_ON);
+    assert.equal(line.text, WAKE_LINE);
     assert.ok(F.live.findIndex((e) => e.type === 'session.started' && e.sid === line.sid) < F.live.indexOf(line), 'picked up first, then said');
     const tail = (await F.engine.handle({ cmd: 'audit.tail', n: 100 })).entries;
     assert.ok(tail.some((a) => a.kind === 'wake.send' && a.sid === line.sid && a.of === sid));
@@ -251,7 +251,7 @@ try {
     assert.equal(r.by, 'once');
     await c.to(r.until);
     const line = await until(() => E.autos().find((e) => e.sid === sid), 'the line');
-    assert.equal(line.text, GO_ON);
+    assert.equal(line.text, WAKE_LINE);
     assert.ok((await en.handle({ cmd: 'audit.tail', n: 50 })).entries.some((a) => a.kind === 'wake.arm' && a.sid === sid && a.by === 'once'));
     assert.equal((await en.handle({ cmd: 'wake.status', owner: A })).always, false, 'once is not always');
     await en.handle({ cmd: 'session.stop', sid, owner: A });
@@ -393,7 +393,13 @@ await ok('the sheet\'s words and its field in the terms say the same: one line, 
   assert.ok(field, 'no field in the terms for it');
   const view = readFileSync(join(ROOT, 'src', 'code', 'code-view.js'), 'utf8').replace(/'\s*\n\s*\+\s*'/g, '').replace(/\\'/g, "'");
   const plain = (t) => t.replace(/&quot;|"/g, '').toLowerCase();
-  for (const said of ['one line when the limit resets', 'go on from where you stopped', 'spends your plan as it would if you wrote it', 'it works with this page closed',
+  // the line itself, word for word, in both (and never keep going's, which goes further than either promises)
+  const body = plain(WAKE_LINE.replace(/^\[after the limit\] /, ''));
+  assert.ok(plain(field).includes(body), 'the terms do not quote the line it sends');
+  assert.ok(plain(view).includes(body), 'the sheet does not quote the line it sends');
+  assert.ok(!WAKE_LINE.includes('[keep going]') && WAKE_LINE !== GO_ON, 'labelled as keep going');
+  assert.equal(WAKE_LINE, '[after the limit] The plan\'s limit has reset. Go on from where it stopped you: pick up any background work it cut off, and carry the task on to a clean point. If everything was already done, say so and stop.');
+  for (const said of ['one line when the limit resets', 'spends your plan as it would if you wrote it', 'it works with this page closed',
     'until you choose ask me each time', 'a line of yours before the reset, stopping the conversation, or cancel calls it off', 'never turns on usage credits', 'switches rapid off and holds ultracode']) {
     assert.ok(plain(field).includes(said), 'the terms do not say: ' + said);
     assert.ok(plain(view).includes(said), 'the sheet does not say: ' + said);
