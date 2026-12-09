@@ -871,6 +871,30 @@ try {
     await until(() => !existsSync(keepPath), 'the hook gone with the session');
   });
 
+  // AN OLDER CLAUDE CODE IS GIVEN THE RULES ALONE (0.3.29): the hook is written the way the hands' is, which is known to
+  // be read from HANDS_HOOK_MIN on. A settings file an older one could not read whole would lose it the rules.
+  await ok('a Claude Code older than the hands\' own floor, or one whose version is not known, is given no hook: the rules alone, as before', async () => {
+    for (const [i, version] of ['2.1.294', 'not a version'].entries()) {
+      const log = join(base, `old-client-${i}.log`);
+      const st = createStore(join(base, `config-old-client-${i}`));
+      st.setConfig({ signIn: true });
+      // (the engine asks the program its version with this process's own environment, as the checks below do)
+      process.env.FAKE_CLAUDE_VERSION = version;
+      const old = createEngine({ store: st, consent, env: { ...env, FAKE_CLAUDE_VERSION: version, FAKE_CLAUDE_LOG: log }, bins: { claude: FAKE } });
+      try {
+        assert.equal((await old.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+        const r = await old.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+        assert.equal(r.ok, true, r.error);
+        const sp = await until(() => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes(r.providerSessionId)) : null), 'its spawn');
+        const { file, json } = settingsOf(sp);
+        assert.deepEqual(json, denyRules(st.dir), version);
+        assert.equal(json.hooks, undefined);
+        assert.deepEqual(readdirSync(dirname(file)), ['settings.json'], 'no hook file beside it');
+        await old.handle({ cmd: 'session.stop', sid: r.sid });
+      } finally { old.shutdown(); process.env.FAKE_CLAUDE_VERSION = '2.1.332'; }
+    }
+  });
+
   await ok('an older Claude Code (before onFailure "block"), or one whose version cannot be read, is not given the hands: said, nothing started', async () => {
     const notices = [];
     const un = engine.subscribe((e) => { if (e.type === 'notice') notices.push(e); });

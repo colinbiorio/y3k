@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, COMPACT_ENV, COMPACT_KEEP, KEEP_HOOK_SOURCE, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, COMPACT_ENV, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -130,6 +130,7 @@ await ok('what to keep when Claude Code makes room by itself: a hook for automat
   assert.match(KEEP_HOOK_SOURCE, /^\/\/ y3kode: what to keep when Claude Code makes room by itself/);
   assert.ok(KEEP_HOOK_SOURCE.includes(JSON.stringify(COMPACT_KEEP)));
   assert.ok(COMPACT_KEEP.length < 10000, 'Claude Code takes ten thousand characters of it at most');
+  assert.equal(KEEP_HOOK_MIN, '2.1.295', 'the hands\' own floor: the same way of writing a hook');
 });
 
 await ok('signed in: no API key (it would win); never another provider\'s key; never the parent session', () => {

@@ -358,6 +358,10 @@ export const COMPACT_KEEP = 'Keep what matters to continuing this one conversati
 export const KEEP_HOOK_FILE = 'compact-keep.mjs';
 export const KEEP_HOOK_SOURCE = `// y3kode: what to keep when Claude Code makes room by itself (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(COMPACT_KEEP)});\n`;
 export const KEEP_HOOK_TIMEOUT_S = 10;
+// Only a Claude Code known to read a hook written this way is given one: the hands' own floor (hands.mjs
+// HANDS_HOOK_MIN; tried on 2.1.332). An older one, or one whose version is not known, is given the rules alone, as
+// before: a settings file it could not read whole would lose it the rules that keep it out of the keys' folders.
+export const KEEP_HOOK_MIN = HANDS_HOOK_MIN;
 // the hook as a session's settings name it: { command, args } (hookCommand) → the PreCompact entry, or null
 export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
 export const COMPACT_MIN = 100_000;
@@ -937,9 +941,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
     // their own, gone with the session like the rest.
     // (and what to keep when Claude Code makes room by itself, 0.3.29: a file of its own, run as the hands' hook is)
-    const keepFile = tempFile(tmpDir, KEEP_HOOK_FILE, KEEP_HOOK_SOURCE);
-    files.push(keepFile);
-    const compact = hookCommand(keepFile.path, { env });
+    let compact = null;
+    if (versionAtLeast(opts.version, KEEP_HOOK_MIN)) {
+      const keepFile = tempFile(tmpDir, KEEP_HOOK_FILE, KEEP_HOOK_SOURCE);
+      files.push(keepFile);
+      compact = hookCommand(keepFile.path, { env });
+    }
     let settings;
     if (opts.hands) {
       // (the engine has checked this Claude Code can be the hands, handsReady; never the rules without the hook)

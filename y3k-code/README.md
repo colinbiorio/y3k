@@ -72,8 +72,9 @@ middle of a turn if it must, 33,000 tokens before the room is full, and kode
 asks first, between turns, saying what to keep. When Claude Code makes room
 by itself it is told the same (0.3.29): what to keep, and, in the middle of a
 task, to say what was being done and what remains (a hook on its automatic
-compactions only, in the conversation's own settings; with hooks off, or no
-way to run it, the summary is Claude Code's own). You choose the room under the
+compactions only, in the conversation's own settings, for Claude Code 2.1.295
+or newer; with hooks off, an older Claude Code, or no way to run it, the
+summary is Claude Code's own). You choose the room under the
 context ring: 150k, 200k, 300k, 500k, or the whole window as before. A smaller
 room spends your plan slower and forgets detail sooner. It holds from the next
 time a conversation starts; a room you set outside y3k is left alone. Kept in
