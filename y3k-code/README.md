@@ -152,6 +152,18 @@ computer or its network, by address, or by a name that stands for one when the
 engine asks (your browser asks again by itself, so that last check keeps the
 plain case and is not a lock).
 
+**The hands, tried for real.** The tests drive a fake Claude Code; what the
+hands may do rests on what the real one does with their settings. From a
+clone, `node scripts/hands-trial.mjs --go` runs this engine against the
+Claude Code on the computer, in a repository and a remote made for it in the
+temporary folder, and says what happened. On 9 Dec 2026, with Claude Code
+2.1.332 in auto mode: a harmless command ran by itself; a push asked, and the
+ask reached the engine; a no stopped it and a yes let it through; a push
+inside `sh -c` asked too; the `.env` file was read neither by the Read tool
+(the rule) nor by `cat` (the hook, in its own words). It spends a little of
+your plan (about eight short turns). Run it again after Claude Code changes,
+and before the hook or the rules do.
+
 From a clone:
 
 ```
