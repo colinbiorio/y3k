@@ -114,7 +114,10 @@ export function denyRules(configDir, { hands = null, platform = osPlatform(), ho
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
-  for (const d of dirs) for (const t of ['Read', 'Edit', 'Write']) rules.push(`${t}(${rootPattern(d, platform)}/**)`);
+  // (9 Dec 2026: Read and Edit alone. Claude Code warns at every start that a `Write(path)` deny rule is never matched,
+  // seven lines of it here, checked with 2.1.332; an Edit rule is the one every tool that changes a file answers to,
+  // Write among them: code.claude.com/docs/en/permissions.)
+  for (const d of dirs) for (const t of ['Read', 'Edit']) rules.push(`${t}(${rootPattern(d, platform)}/**)`);
   // y3k's own tool, the orb (orb.mjs), is never asked about: it moves the orb
   // beside the chat and touches nothing on the computer
   // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the

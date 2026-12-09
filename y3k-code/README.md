@@ -39,19 +39,22 @@ sends is shown in the room as its own, and is in the activity record. It
 works with the page closed, in the mode chosen for the conversation; in ask
 or plan it waits for you at the first question. One press switches it off;
 it pauses, and says so, when three of its own turns fail in a row or when you
-stop the conversation. Remembered in `config.json` (`keep`).
+stop the conversation. Going back to an earlier message takes the switch with
+you: it keeps the conversation gone back, never the one you left. Remembered
+in `config.json` (`keep`).
 
 **After a limit, it goes on by itself (0.3.27).** Narrower than keep going,
 and only where you said so (`wake.mjs`). When your plan's limit stops a
 conversation you are working in and keep going is not on for it, kode says so
 where you type, with the reset time, and offers *Go on by itself then*:
 always, just this time, or no. Then, at the reset (plus 20 seconds; a quarter
-of an hour on when no reset is known), the engine sends keep going's "go on"
-once, drawn as its own line, picking the conversation up first if it has
-ended. "Always" is kept here for your account (`config.json` `wake`, by the
+of an hour on when no reset is known), the engine sends one line of its own
+(to go on from where the limit stopped it, to a clean point, and to say so and
+stop if everything was done), drawn as its own, picking the conversation up
+first if it has ended. "Always" is kept here for your account (`config.json` `wake`, by the
 account's hash), so it acts with every page closed; *ask me each time* turns
-it back. A line of yours before the reset, stopping the conversation, keep
-going switched on for it, or *cancel* calls it off. It never speaks for your
+it back. A line of yours before the reset, stopping the conversation, going
+back in it, keep going switched on for it, or *cancel* calls it off. It never speaks for your
 presence's hands, and after three of its own lines are refused in a row it
 asks again instead of going on.
 
@@ -122,7 +125,10 @@ to your mode (a card, or auto mode's own review), and an address long enough to
 carry what the presence knows always asks. It can **look** at a public page as a picture (`look.mjs`:
 a Chrome-family browser already on the computer, headless and signed out, every
 request it makes checked, one at a time, 25 seconds at most). `browser.open`
-opens a public page in your own browser, where you are signed in.
+opens a public page in your own browser, where you are signed in: never this
+computer or its network, by address, or by a name that stands for one when the
+engine asks (your browser asks again by itself, so that last check keeps the
+plain case and is not a lock).
 
 From a clone:
 

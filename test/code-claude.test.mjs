@@ -98,8 +98,11 @@ await ok('keys and cloud credentials are denied to every session', () => {
   const d = denyRules('/cfg', { platform: 'darwin', home: '/Users/c' }).permissions.deny;
   // anchored at the root (8 Dec 2026): in a --settings file a single leading slash is that file's own folder, and the
   // rules written so before matched nothing (code.claude.com/docs/en/permissions, "Where a pattern anchors")
-  assert.ok(d.includes('Read(//Users/c/.ssh/**)') && d.includes('Write(//Users/c/.aws/**)') && d.includes('Read(//cfg/**)'));
-  for (const r of d) assert.match(r, /^(Read|Edit|Write)\(\/\//, `anchored: ${r}`);
+  assert.ok(d.includes('Read(//Users/c/.ssh/**)') && d.includes('Edit(//Users/c/.aws/**)') && d.includes('Read(//cfg/**)') && d.includes('Edit(//cfg/**)'));
+  for (const r of d) assert.match(r, /^(Read|Edit)\(\/\//, `anchored: ${r}`);
+  // (9 Dec 2026) never a Write(path) rule: Claude Code does not match one, and says so at every start; Edit is the
+  // rule its Write tool answers to
+  assert.equal(d.length, 14, 'two for each of the six folders of keys, and y3kode\'s own');
 });
 
 await ok('signed in: no API key (it would win); never another provider\'s key; never the parent session', () => {
