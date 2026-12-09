@@ -450,7 +450,10 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   const burn = createBurn({ dir: store.dir, home: env.HOME || homedir(), now });
   // (keep going never keeps, nor picks up, a hands conversation: the presence's hands are reached for from its room
   // while the person is there, and a switch speaking for them while they are away has no business there)
-  const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit,
+  // (9 Dec 2026) the conversations the person is going back in at this moment (session.rewind, from its start until
+  // the new one is up or has failed): neither keep going nor the wake picks one up or speaks to it meanwhile
+  const goingBack = new Set();
+  const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit, held: (sid) => goingBack.has(sid),
     row: (sid) => { const r = isSid(sid) ? indexRead().find((x) => x.sid === sid && !x.lost && !isHands(x)) : null; return r ? { cwd: r.cwd, provider: r.provider } : null; },
     revive: reviveFor, send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), ...keep });
   // AFTER A LIMIT, GO ON BY ITSELF (wake.mjs, 0.3.27): narrower than keep going, and only where the person said so —
@@ -463,7 +466,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (!row) return { ok: false, error: 'no conversation to pick up' };
       return startSession({ provider: row.provider, cwd: row.cwd, resumeId: row.providerSessionId, resumeOf: row.sid, self: null, ownerH: row.ownerH || null });
     },
-    send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), hold: (s) => holdForKeep(s, 'wake'), ...wake });
+    send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), hold: (s, still) => holdForKeep(s, 'wake', still), held: (sid) => goingBack.has(sid), ...wake });
   function reviveFor(k) {
     const rows = indexRead();
     const row = rows.find((r) => r.sid === k.sid && r.providerSessionId && !r.lost && !isHands(r))
@@ -736,7 +739,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // Each is said in the room when it happens.
   // `who` (9 Dec 2026): 'wake' when the line is the one that goes on after a limit (wake.mjs), so the room is told
   // who is speaking; anything else is keep going, in the words it always had.
-  async function holdForKeep(s, who = 'keep') {
+  // `still()` (9 Dec 2026): whether the line this is for is still to go; a hold called off half way (the person's own
+  // line landed while rapid was being put down) puts down no more.
+  async function holdForKeep(s, who = 'keep', still = () => true) {
     const a = s.adapter;
     const wake = who === 'wake';
     if (s.fastAsked && typeof a?.setFast === 'function') {
@@ -745,11 +750,15 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       s.emit({ type: 'notice', level: 'info', code: 'fast-off', text: `Rapid is off: ${wake ? 'going on after the limit' : 'keep going'} runs at standard speed, so nothing it does is billed to your usage credits. Turn rapid on again when you are back.` });
       audit.write('fast.set', { sid: s.sid, on: false, by: wake ? 'wake' : 'keep' });
     }
+    if (!still()) return;
     if (s.ultraChoice && !s.ultraHeld && typeof a?.setUltracode === 'function') {
-      await Promise.resolve(a.setUltracode(false)).catch(() => null);
+      // (9 Dec 2026, a reader's find) held is said BEFORE the switch is waited for: a line of the person's landing
+      // while it is on its way sees it held and gives ultracode back for that very line (send, giveBack), where it
+      // used to run without what they chose; and nothing is then said of a hold that is already over.
       s.ultraHeld = true;
-      s.emit({ type: 'notice', level: 'info', code: 'ultracode-held', text: `Ultracode is off while ${wake ? 'it goes on by itself after the limit' : 'keep going speaks for you'}, so no workflow runs while you are away. Your next message turns it back on.` });
+      await Promise.resolve(a.setUltracode(false)).catch(() => null);
       audit.write('ultracode.set', { sid: s.sid, on: false, by: wake ? 'wake' : 'keep' });
+      if (s.ultraHeld) s.emit({ type: 'notice', level: 'info', code: 'ultracode-held', text: `Ultracode is off while ${wake ? 'it goes on by itself after the limit' : 'keep going speaks for you'}, so no workflow runs while you are away. Your next message turns it back on.` });
     }
   }
   async function giveBack(s) {
@@ -785,8 +794,16 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // page sends, and a page that left it out would otherwise let the presence's words opt into ultracode.
   async function send(s, text, attachments, handoff, auto = null, self = null, from = null) {
     const room = from === 'room';
-    if (auto) await holdForKeep(s, auto);
-    else if (s.ultraHeld && !room) await giveBack(s);
+    // THE PERSON'S LINE COMES FIRST (9 Dec 2026, a reader's find and its kin). A line of theirs is counted the moment
+    // it arrives, and calls off what waited for a reset at once: before, only once it was drawn, after its own
+    // switches had been waited for, so the wake's line could follow it. And a line said for them (keep going's, the
+    // wake's) that finds, once rapid and ultracode are put down, that they spoke meanwhile, is not sent.
+    if (!auto) { s.spoke = (s.spoke | 0) + 1; waker.cancel(s.sid, 'back'); }
+    const mark = s.spoke | 0;
+    if (auto) {
+      await holdForKeep(s, auto, () => (s.spoke | 0) === mark);
+      if ((s.spoke | 0) !== mark) return { ok: false, code: 'spoke', error: 'You spoke first: your own line is the one answered.' };
+    } else if (s.ultraHeld && !room) await giveBack(s);
     const first = !s.sentFirst;
     s.sentFirst = true;
     if (first && handoff && !s.self) s.handoff = handoffBlock(handoff);
@@ -1202,6 +1219,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       if (at != null && !(A.isSessionId(at) && psid && A.isSessionId(psid))) return { ok: false, error: 'Nothing to go back to.' };
       if (cut != null && !(Number.isInteger(cut) && cut >= 0)) return { ok: false, error: 'Nothing to go back to.' };
       if (was && ['running', 'waiting'].includes(was.adapter.state)) return { ok: false, error: 'It is still working — stop it first (Esc), then go back.', code: 'busy' };
+      // (from here until the new one is up, or has failed, keep going and the wake leave this conversation alone:
+      // goingBack. Without it the switch's own clock could come due in those seconds, and pick up or speak to the
+      // conversation being left; a reader's find, 9 Dec 2026)
+      goingBack.add(sid);
+      try {
       const r = await startSession({ provider, cwd, mode: was?.mode || rec?.mode, model: model || undefined, title: was?.title || rec?.title || undefined,
         ...(at != null ? { resumeId: psid, fork: true, resumeAt: at } : {}), resumeOf: sid, priorCut: cut ?? 0, back: true, ownerH: ctx.ownerH });
       if (!r.ok) return r;
@@ -1223,6 +1245,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       keeper.follow(sid, r.sid);
       if (was && sessions.has(sid)) { audit.write('session.stop', { sid, why: 'went back' }); was.adapter.stop(); }
       return r;
+      } finally { goingBack.delete(sid); }
     },
     'permission.answer': async ({ sid, requestId, decision, scope, message }) => {
       const { s, error } = live(sid);

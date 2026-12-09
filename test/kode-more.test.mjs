@@ -195,6 +195,55 @@ await ok('before the line that goes on after a limit, rapid and ultracode are pu
   r.done();
 });
 
+// THE PERSON'S LINE COMES FIRST (9 Dec 2026). Putting rapid and ultracode down takes a moment (here the fake takes
+// 300 ms to answer a switch), and a line of the person's can land in it. It is the one answered: the line said for
+// them does not go, ultracode is given back for their very line, and no more is put down for a line that is off.
+await ok('the person speaks while ultracode is being put down for the wake: their line alone goes, with ultracode given back, and nothing is said of a hold already over', async () => {
+  const r = await room('wake-spoke', { FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: '400', FAKE_CLAUDE_FLAG_MS: '300' }, { wake: { graceMs: 100, retryMs: 500, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'wake.set', always: true })).ok, true);
+  const before = r.flagsSent().length;
+  await r.say('go on', 2);   // refused by the plan's limit: armed for the reset
+  await r.until(() => r.flagsSent().slice(before).some((f) => f.ultracode === false));   // the hold, on its way
+  await r.say('I am back', 3);
+  await tick(500);
+  assert.deepEqual(r.flagsSent().slice(before), [{ ultracode: false }, { ultracode: true }], 'ultracode was not given back for the person\'s own line, or was put down again');
+  assert.deepEqual(r.mine('message.user').map((e) => e.auto || 'person'), ['person', 'person', 'person'], 'the wake\'s line went as well as the person\'s');
+  assert.ok(!r.mine('notice').some((e) => e.code === 'ultracode-held'), 'said of a hold that was already over');
+  r.done();
+});
+
+await ok('the person speaks while rapid is being put down for the wake: nothing more is put down, and the wake\'s line does not go', async () => {
+  const r = await room('wake-spoke-rapid', { FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: '400', FAKE_CLAUDE_FLAG_MS: '300' }, { wake: { graceMs: 100, retryMs: 500, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setFast', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  assert.equal((await r.cmd({ cmd: 'wake.set', always: true })).ok, true);
+  const before = r.flagsSent().length;
+  await r.say('go on', 2);
+  await r.until(() => r.flagsSent().slice(before).some((f) => f.fastMode === false));   // rapid, on its way down
+  await r.say('I am back', 3);
+  await tick(500);
+  assert.deepEqual(r.flagsSent().slice(before), [{ fastMode: false }], 'ultracode was put down for a line that was already called off');
+  assert.deepEqual(r.mine('message.user').map((e) => e.auto || 'person'), ['person', 'person', 'person']);
+  r.done();
+});
+
+await ok('the person speaks while ultracode is being put down for keep going: keep going\'s line does not go, theirs does', async () => {
+  const r = await room('keep-spoke', { FAKE_CLAUDE_FLAG_MS: '300' }, { keep: { graceMs: 100, idleMs: 300, retryMs: 500, restartMs: 200, busyMs: 150 } });
+  await r.say('hello', 1);
+  assert.equal((await r.cmd({ cmd: 'session.setUltracode', sid: r.st.sid, on: true })).ok, true);
+  const before = r.flagsSent().length;
+  assert.equal((await r.cmd({ cmd: 'keep.set', on: true, sid: r.st.sid })).ok, true);
+  await r.until(() => r.flagsSent().slice(before).some((f) => f.ultracode === false));   // its hold, on its way
+  await r.say('I am back', 2);
+  assert.deepEqual(r.mine('message.user').map((e) => e.auto || 'person'), ['person', 'person'], 'keep going\'s line went as well, ahead of the person\'s');
+  assert.deepEqual(r.flagsSent().slice(before), [{ ultracode: false }, { ultracode: true }]);
+  await r.cmd({ cmd: 'keep.set', on: false });
+  r.done();
+});
+
 console.log('\nthe plan\'s limits, and usage credits:');
 
 await ok('usage credits as get_usage says them: on or off, why off, spent and cap, read only', async () => {

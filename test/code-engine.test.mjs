@@ -6,10 +6,10 @@
 // (terminal and approval page, first answer wins).
 import assert from 'node:assert';
 import { PassThrough } from 'node:stream';
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, statSync, rmSync, symlinkSync, realpathSync, readdirSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, statSync, rmSync, symlinkSync, realpathSync, readdirSync, existsSync, chmodSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { validateCommand, COMMANDS, EVENTS, MODES } from '../y3k-code/protocol.mjs';
 import { createBus, createCoalescer, COALESCED } from '../y3k-code/bus.mjs';
 import { createStore } from '../y3k-code/store.mjs';
@@ -902,7 +902,7 @@ await aok('workspace.files: a trusted folder\'s file names, matched to what is t
 // and revives the conversation after the engine restarts.
 console.log('\nkeep going:');
 {
-  const { GO_ON, FREE_REIGN, RESTARTED, LIMIT_TEXT, limitUntil } = await import('../y3k-code/keep.mjs');
+  const { GO_ON, FREE_REIGN, RESTARTED, LIMIT_TEXT, limitUntil, createKeeper } = await import('../y3k-code/keep.mjs');
   const FAKE = join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'claude.mjs');
   const none = join(base, 'not-installed');
   const repo = realpathSync(mkdtempSync(join(base, 'keep-')));
@@ -1032,6 +1032,61 @@ console.log('\nkeep going:');
     assert.equal(live.filter((e) => e.type === 'message.user' && e.auto === 'keep').length, 0, 'and spoken to');
     const k = engine.hello().keep;
     assert.deepEqual([k.on, k.sid, k.paused], [true, back.sid, null]);
+    await engine.handle({ cmd: 'keep.set', on: false });
+    await engine.handle({ cmd: 'session.stop', sid: back.sid });
+    engine.shutdown();
+    await tick(300);
+  });
+
+  // WHILE THE PERSON IS GOING BACK (9 Dec 2026, a second reader's find). The new conversation takes a moment to come
+  // up, and the switch is moved only then: in those seconds its own clock could come due, and it spoke to (or picked
+  // up) the conversation being left. It looks again instead (keep.mjs `held`, engine.mjs goingBack).
+  await aok('the switch on its own: a conversation the person is going back in is left alone until that is done', async () => {
+    const sessions = new Map([['s1', { sid: 's1', cwd: '/x', provider: 'claude', adapter: { state: 'idle' } }]]);
+    const sent = [];
+    let going = true;
+    const keeper = createKeeper({ config: () => ({}), setConfig: () => {}, emit: () => {}, sessions, revive: async () => ({ ok: false }), send: async (s) => { sent.push(s.sid); },
+      held: (sid) => going && sid === 's1', idleMs: 40, busyMs: 60, restartMs: 40, graceMs: 10, retryMs: 50 });
+    assert.equal(keeper.set({ on: true, sid: 's1' }).ok, true);
+    await tick(260);
+    assert.deepEqual(sent, [], 'it spoke to a conversation the person was going back in');
+    assert.equal(keeper.status().waiting?.reason, 'idle', 'still waiting, to look again');
+    going = false;
+    await until(() => sent.length === 1, 1000);
+    assert.deepEqual(sent, ['s1']);
+    keeper.dispose();
+  });
+
+  await aok('going back takes a moment: the switch\'s clock coming due meanwhile neither speaks to the conversation left nor picks it up', async () => {
+    // a Claude Code whose gone-back conversation takes 700 ms to come up
+    const SLOW = join(base, 'slow-back-claude.mjs');
+    writeFileSync(SLOW, `#!/usr/bin/env node
+if (process.argv.includes('--fork-session')) await new Promise((r) => setTimeout(r, 700));
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`);
+    chmodSync(SLOW, 0o755);
+    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-slow')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0' }, bins: { ...bins, claude: SLOW },
+      keep: { ...clocks, idleMs: 150, busyMs: 120 } });
+    const live = [];
+    engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const st = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto' });
+    assert.equal(st.ok, true, st.error);
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'hello' });
+    await until(() => live.some((e) => e.type === 'turn.ended' && e.sid === st.sid));
+    const at = live.find((e) => e.type === 'turn.ended' && e.sid === st.sid).lastUuid;
+    // the switch goes on (its clock: 150 ms), and the person goes back at once (700 ms to come up)
+    assert.equal((await engine.handle({ cmd: 'keep.set', on: true, sid: st.sid })).ok, true);
+    const t0 = Date.now();
+    const back = await engine.handle({ cmd: 'session.rewind', sid: st.sid, at, cut: 1 });
+    assert.equal(back.ok, true, back.error);
+    assert.ok(Date.now() - t0 >= 600, 'the going back was not slow enough for the clock to come due in it');
+    const kept = () => live.filter((e) => e.type === 'message.user' && e.auto === 'keep');
+    assert.deepEqual(kept().filter((e) => e.sid === st.sid), [], 'it spoke to the conversation being left');
+    assert.equal(engine.hello().keep.sid, back.sid);
+    // and then it goes on in the conversation gone back to, as the switch means
+    await until(() => kept().some((e) => e.sid === back.sid), 3000);
+    assert.equal(live.filter((e) => e.type === 'session.started').length, 2, 'two conversations: the one left, and the one gone back to');
     await engine.handle({ cmd: 'keep.set', on: false });
     await engine.handle({ cmd: 'session.stop', sid: back.sid });
     engine.shutdown();

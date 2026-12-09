@@ -497,6 +497,53 @@ await ok('on its way in a live conversation: the person\'s line, a stop or a can
   w.dispose();
 });
 
+await ok('the hold is told whether the line is still to go; one that moved while the hold was put down is let go, never left on its way', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const sent = [], stood = [], said = [];
+  let release = null, ask = null;
+  const w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: (e) => said.push(e), config: () => ({ wake: { always: { '': true } } }), setConfig: () => {},
+    hold: async (x, still) => { ask = still; stood.push(still()); await new Promise((r) => { release = r; }); stood.push(still()); }, send: async (x) => { sent.push(x.sid); } });
+  const x = { sid: 'm'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+  sessions.set(x.sid, x);
+  w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" });
+  const fired = c.to(c.now() + KEEP_RETRY_MS + 1);
+  await until(() => release, 'the hold under way');
+  // the conversation goes on under a new id while the hold is put down (nothing in the engine does this today)
+  const next = { sid: 'n'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+  sessions.set(next.sid, next);
+  w.follow(x.sid, next.sid);
+  release();
+  await fired; await tick(30);
+  assert.deepEqual(stood, [true, false], 'still to go when the hold began; not once it had moved');
+  assert.equal(typeof ask, 'function');
+  assert.deepEqual(sent, [], 'no line: it is not sent to a conversation it did not pick up itself');
+  assert.deepEqual(w.status().entries, [], 'and nothing is left on its way');
+  assert.equal(said.at(-1).why, 'moved');
+  w.dispose();
+});
+
+await ok('a conversation the person is going back in is left alone: it looks again, and goes when that is done', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const sent = [];
+  let going = true;
+  const w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: () => {}, config: () => ({ wake: { always: { '': true } } }), setConfig: () => {},
+    held: (sid) => going, send: async (x) => { sent.push(x.sid); } });
+  const x = { sid: 'g'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+  sessions.set(x.sid, x);
+  w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" });
+  await c.to(c.now() + KEEP_RETRY_MS + 1);
+  await tick(30);
+  assert.deepEqual(sent, [], 'it spoke to a conversation the person was going back in');
+  assert.deepEqual(w.status().entries.map((e) => e.state), ['armed'], 'still armed, to look again');
+  going = false;
+  await c.to(c.now() + 10 * 60_000);
+  await tick(30);
+  assert.deepEqual(sent, [x.sid]);
+  w.dispose();
+});
+
 await ok('its notices name the account whose conversation it was, so only that account\'s pages hear them', async () => {
   const c = clockOf(1_000_000);
   const sessions = new Map();

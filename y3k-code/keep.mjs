@@ -67,7 +67,9 @@ export function limitUntil(ev) {
   return near.length ? Math.max(...near.map((w) => w.resetsAt)) : Math.min(...all.map((w) => w.resetsAt));
 }
 
-export function createKeeper({ config, setConfig, now = () => Date.now(), emit, notice = () => {}, sessions, row = () => null, revive, send, audit = null,
+// held(sid): the person is doing something with that conversation right now that the switch must not walk into
+// (going back in it, until the new one is up: engine.mjs session.rewind): it looks again, as when a turn is running.
+export function createKeeper({ config, setConfig, now = () => Date.now(), emit, notice = () => {}, sessions, row = () => null, revive, send, audit = null, held = () => false,
   graceMs = KEEP_GRACE_MS, idleMs = KEEP_IDLE_MS, retryMs = KEEP_RETRY_MS, restartMs = KEEP_RESTART_MS, busyMs = KEEP_BUSY_MS, fails = KEEP_FAILS } = {}) {
   const off = () => ({ on: false, sid: null, cwd: null, provider: null, since: null, waiting: null, paused: null, fails: 0 });
   let st = off();
@@ -110,6 +112,9 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     timer = null;
     if (disposed || !st.on || st.paused) return;
     const reason = st.waiting?.reason || 'idle';
+    // (9 Dec 2026) the person is going back in it at this moment: look again, rather than pick up or speak to the
+    // conversation they are leaving (the switch is moved once the one gone back to is up)
+    if (held(st.sid)) { wait(now() + busyMs, reason); return; }
     let s = sessions.get(st.sid);
     // its turn is still on, or it waits on the person (a permission, a question): look again; it spoke over an
     // open card before (a second reader, 2026-11-08), where the README says it waits for you at the first question

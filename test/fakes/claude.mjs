@@ -386,7 +386,14 @@ rl.on('line', (line) => {
       // (FAKE_CLAUDE_MODELS: the list a real Claude Code offers, as JSON in its own shape, for a picker to be seen with)
       case 'initialize': return ok(m.request_id, { models: process.env.FAKE_CLAUDE_MODELS ? JSON.parse(process.env.FAKE_CLAUDE_MODELS)
         : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], account: { subscriptionType: 'max' }, ...fastState() });
-      case 'apply_flag_settings': Object.assign(flags, r.settings || {}); return ok(m.request_id);
+      // (FAKE_CLAUDE_FLAG_MS: take that long to answer a switch, so a test can act while one is on its way)
+      case 'apply_flag_settings': {
+        Object.assign(flags, r.settings || {});
+        const ms = Number(process.env.FAKE_CLAUDE_FLAG_MS) || 0;
+        if (!ms) return ok(m.request_id);
+        setTimeout(() => ok(m.request_id), ms);
+        return undefined;
+      }
       case 'get_settings': {
         const U = process.env.FAKE_CLAUDE_ULTRA || '';
         const asked = flags.ultracode === true;

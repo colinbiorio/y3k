@@ -36,9 +36,11 @@ export const WAKE_RECENT_MS = 120_000;    // the plan refused this recently: a t
 // createWaker → { onEvent, arm, cancel, setAlways, status, stopped, follow, init, dispose }
 // keeping(sid): keep going is on for that conversation. revive(sid): pick an ended conversation up → { ok, sid }.
 // send(s, text, attachments, handoff, auto): engine.mjs send. setTimer/clearTimer: for tests, a clock of their own.
-// hold(s): what the engine puts down before a line that is not the person's (rapid, ultracode: engine.mjs holdForKeep).
+// hold(s, still): what the engine puts down before a line that is not the person's (rapid, ultracode: engine.mjs
+// holdForKeep); still() says whether the line is still to go, so a hold called off half way puts down no more.
+// held(sid): the person is going back in that conversation right now (engine.mjs session.rewind): it looks again.
 export function createWaker({ config = () => ({}), setConfig = () => {}, now = () => Date.now(), emit = () => {}, notice = () => {}, sessions = new Map(),
-  ownerOf = () => null, keeping = () => false, revive = async () => ({ ok: false }), send = async () => ({ ok: true }), hold = async () => {}, audit = null,
+  ownerOf = () => null, keeping = () => false, revive = async () => ({ ok: false }), send = async () => ({ ok: true }), hold = async () => {}, held = () => false, audit = null,
   graceMs = KEEP_GRACE_MS, retryMs = KEEP_RETRY_MS, busyMs = KEEP_BUSY_MS, restartMs = KEEP_RESTART_MS, fails = WAKE_FAILS,
   setTimer = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return t; }, clearTimer = (t) => clearTimeout(t) } = {}) {
   const limits = new Map();      // sid → { resetsAt, at, rejected }: what the plan last said for it
@@ -124,6 +126,9 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     if (disposed || !p) return;
     if (!p.by) { pending.delete(sid); say(sid, 'reset'); return; }   // an offer nobody took
     if (keeping(sid)) { cancel(sid, 'keep'); return; }
+    // (9 Dec 2026) the person is going back in it at this moment: look again when that is done (a going back that
+    // comes up calls this off; one that does not leaves it as it was)
+    if (held(sid)) { p.until = now() + busyMs; schedule(sid); persist(); say(sid); return; }
     let s = sessions.get(sid);
     const live = !!s && s.adapter?.state !== 'ended';
     // (the presence's hands are never woken, whatever armed it: keep.mjs's rule. 8 Dec 2026)
@@ -155,14 +160,20 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
       // (9 Dec 2026) what the person chose for their own lines is put down before this one goes, which can take a
       // moment (rapid, ultracode); a line of theirs landing in that moment still calls this off, as on the way up.
       // Before, the entry was gone by then, and their line was followed by this one.
-      try { await hold(s); } catch { /* send holds again, and says what it could not */ }
-      if (pending.get(sid) !== p) return;   // called off meanwhile: cancel() has said so
+      try { await hold(s, () => pending.get(sid) === p); } catch { /* send holds again, and says what it could not */ }
+      if (pending.get(sid) !== p) {
+        // called off meanwhile: cancel() has said so. Or it moved with the conversation under a new id while the
+        // hold was put down (nothing does that today): then it is let go there, never left on its way for good.
+        for (const [k, v] of [...pending]) if (v === p) { pending.delete(k); unschedule(k); audit?.write('wake.cancel', { sid: k, why: 'moved' }); say(k, 'moved'); }
+        return;
+      }
       pending.delete(sid);   // one line for the refusal: taken now, whatever follows
     }
     ours.add(s.sid);
     audit?.write('wake.send', { sid: s.sid, ...(s.sid !== sid ? { of: sid } : {}), by: p.by });
     say(sid, 'sent');
-    try { await send(s, WAKE_LINE, [], null, 'wake'); }
+    // (a line that did not go, the person having spoken first: the turn that follows is theirs, not one of its own)
+    try { const r = await send(s, WAKE_LINE, [], null, 'wake'); if (r && r.ok === false) ours.delete(s.sid); }
     catch (e) { ours.delete(s.sid); notice(`It could not go on by itself: ${String(e?.message || e).slice(0, 200)}`, 'error', 'wake', whose(s.sid)); }
   }
 
