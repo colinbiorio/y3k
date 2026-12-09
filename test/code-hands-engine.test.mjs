@@ -494,6 +494,10 @@ try {
     const un = engine.subscribe((e) => { if (e.type === 'browser.opened') heard.push(e); });
     const r = await engine.handle({ cmd: 'browser.open', url: 'https://www.instagram.com/direct/inbox/?secret=1' });
     assert.deepEqual(r, { ok: true, host: 'www.instagram.com' });
+    // what the site sends (src/open-sites.js, #208): this command, this field, at this version and later, ok: true opened
+    const sites = await import('../src/open-sites.js');
+    assert.ok(versionAtLeast(VERSION, sites.ENGINE_OPENS), `the site waits for ${sites.ENGINE_OPENS}, this engine is ${VERSION}`);
+    assert.match(readFileSync(new URL('../src/open-sites.js', import.meta.url), 'utf8'), /cmd\(\{ cmd: 'browser\.open', url: u \}\)/);
     assert.deepEqual(opened, ['https://www.instagram.com/direct/inbox/?secret=1']);
     await until(() => heard.length, 'the event');
     assert.deepEqual({ type: heard[0].type, host: heard[0].host }, { type: 'browser.opened', host: 'www.instagram.com' });
