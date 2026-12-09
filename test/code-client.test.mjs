@@ -4978,6 +4978,17 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       await settle();
       assert.deepEqual(asked('wake.set').map((o) => o.always), [true, false]);
       assert.equal(globalThis.localStorage.getItem('y3k.consent.kode-wake'), null, 'this browser still answers always without asking');
+      // a browser that remembers "always" (another account's, or before "ask me each time" on another device) is not
+      // taken for it: the engine says always is off for this account, so the sheet is shown
+      globalThis.localStorage.setItem('y3k.consent.kode-wake', 'always');
+      const sets = asked('wake.set').length;
+      offered(); tick();
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      assert.ok(document.querySelector('div.consent-card'), 'the browser\'s remembered always answered for the account');
+      document.querySelector('div.consent-card button.consent-cancel').click();
+      await settle();
+      assert.equal(asked('wake.set').length, sets, 'always turned on with no sheet');
       // what it sends is drawn as its own, never the person's
       // (the wake's own line since 8 Dec, y3k-code/wake.mjs WAKE_LINE; drawn by its auto mark, not its words)
       cv._feed({ sid, type: 'message.user', text: '[after the limit] The plan\'s limit has reset. Go on from where it stopped you.', auto: 'wake' });

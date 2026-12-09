@@ -1532,6 +1532,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return h('div.cv-hint.cv-wake', h('span.cv-small', `The plan's limit is reached.${w.resetsAt ? ` It resets at ${resetAt(w.resetsAt)}.` : ''}`), h('span.cv-grow'), go);
   }
   async function chooseWake(s) {
+    // (8 Dec 2026) "always" is the engine's, kept for the account; this browser's remembered answer is never taken
+    // for it (another account here, or "ask me each time" said on another device): unless the engine says always is
+    // on for this account, the sheet is shown
+    const st = await cmd({ cmd: 'wake.status' }).catch(() => null);
+    if (!(st?.ok && st.always === true)) forgetConsent('kode-wake');
     const answer = await consent({ kind: 'kode-wake', title: 'Go on by itself when the limit resets?', note: WAKE_NOTE, always: 'always', once: 'just this time', cancel: 'no' });
     if (answer == null) return;   // closed without an answer
     const r = answer === 'always' ? await cmd({ cmd: 'wake.set', always: true })
