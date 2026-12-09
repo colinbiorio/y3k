@@ -59,11 +59,13 @@ export function describe(kind, d = {}) {
     // this computer says yes, every time
     // a long run of spaces or tabs is said, not drawn, so it cannot push a tail out of sight (a second reader, 2026-11-08)
     case 'shell.run': return `Run this in ${shown(d.folder)}?\n  ${shown(d.command).replace(/[ \t]{4,}/g, (m) => ` [${m.length} ${/\t/.test(m) ? 'blanks' : 'spaces'}] `)}`;
-    // the presence's hands from its room (0.3.27): asked once for each folder, before its first line from the room
+    // the presence's hands from its room (0.3.27): asked once for each folder and account, before its first line from
+    // the room. (9 Dec 2026, a reader's two: it said "for this folder" when the yes is kept for the account too; and
+    // "merging", when a merge on this computer changes nothing anyone else sees and is not asked about: on GitHub.)
     case 'hands.room': {
       const who = d.name ? shown(d.name) : 'Your presence';
       return [`Let ${who} use ${d.label ? shown(d.label) : 'this coding tool'} in ${shown(d.folder)}, from its room?`,
-        `While you talk with it on yearthreethousand.com, it can read and change the code here, run commands, read the web and look at pages, on your plan. Pushing, merging, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see. A script or a renamed program could still get past that check and push with your own sign-in, which for a site that deploys on push changes it live. Branch protection on your main branch is the only lock that holds. Asked once for this folder.`].join('\n');
+        `While you talk with it on yearthreethousand.com, it can read and change the code here, run commands, read the web and look at pages, on your plan. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see. A script or a renamed program could still get past that check and push with your own sign-in, which for a site that deploys on push changes it live. Branch protection on your main branch is the only lock that holds. Asked once for this folder and this account.`].join('\n');
     }
     default: return `${kind}: ${spelled(JSON.stringify(d))}`;
   }

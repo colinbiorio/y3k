@@ -567,6 +567,46 @@ export function handsVerdict(command, keep = null, cwd = null) {
     /(^|[^\w-])(vercel|netlify|fly|flyctl|wrangler|firebase|heroku|render)\b[^;&|\n]*?\s(deploy|deploys|--prod)(\s|$)/i,
   ];
   if (BACKSTOP.some((re) => re.test(flat))) return ask(say.maybe);
+  // AND THE WORDS THEMSELVES, WHATEVER THE PROGRAM (9 Dec 2026, a reader's list of ordinary spellings nothing above
+  // knew: gcloud app deploy, serverless deploy, railway up, npx gh-pages -d dist, docker buildx build --push, dotnet
+  // nuget push, eas submit, fastlane release, aws s3 sync, kubectl apply, terraform apply). The programs that put
+  // things live come and go; their words change less. So, in each simple command that is not plainly a reading one
+  // (grep, cat, echo; and git and gh, whose own rules are above): a word that says deploy or publish; "release",
+  // where it is not a flag's value (-c Release is how a build is named); a flag that pushes or publishes; and the few
+  // that say it some other way. It asks, never denies: a false alarm costs one card.
+  const READS = new Set(['git', 'gh', 'hub', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'cat', 'bat', 'less', 'more', 'head', 'tail', 'echo', 'printf', 'ls',
+    'find', 'fd', 'sed', 'awk', 'wc', 'sort', 'uniq', 'cut', 'tr', 'jq', 'yq', 'man', 'which', 'type', 'file', 'stat', 'diff', 'cmp', 'tree', 'du', 'cd', 'pushd',
+    'mkdir', 'touch', 'test', 'rm', 'cp', 'mv', 'ln', 'chmod', 'open', 'code', 'vim', 'vi', 'nano']);
+  const OTHERWISE = [
+    /^railway\s+(.*\s)?up(\s|$)/, /^eas\s+(.*\s)?(submit|update)(\s|$)/, /^surge(\s|$)/, /^fastlane\s+\S/, /^amplify\s+(.*\s)?push(\s|$)/,
+    /^(kubectl|oc)\s+(.*\s)?(apply|replace|delete|create|patch|set|rollout|scale)(\s|$)/, /^helm\s+(.*\s)?(install|upgrade|rollback|uninstall)(\s|$)/,
+    /^(terraform|tofu)\s+(.*\s)?(apply|destroy)(\s|$)/, /^pulumi\s+(.*\s)?(up|destroy)(\s|$)/,
+    /^aws\s+(.*\s)?s3\s+(sync|cp|mv|rm)\s.*s3:\/\//, /^aws\s+(.*\s)?(update-function-code|update-service|start-deployment|create-invalidation)(\s|$)/,
+    /^(gsutil|gcloud\s+storage)\s+(.*\s)?(rsync|cp|mv|rm)\s.*gs:\/\//, /^(dotnet\s+)?nuget\s+push(\s|$)/, /^pod\s+trunk\s+push(\s|$)/,
+    /^(rsync|scp|sftp)\s(.*\s)?[\w.-]+@[\w.-]+:/, /^((pnpm|yarn)\s+dlx\s+|npm\s+exec\s+(--\s+)?)?gh-pages(\s|$)/,
+  ];
+  for (const seg of flat.split(/[;&|\n]+/)) {
+    let ws = seg.trim().split(/\s+/).filter(Boolean);
+    // what comes before the program: the shell's own words, a variable set for it, and the wrappers that run another
+    for (;;) {
+      if (!ws.length) break;
+      if (RESERVED.has(ws[0]) || /^[A-Za-z_]\w*=/.test(ws[0])) { ws = ws.slice(1); continue; }
+      const b = base(ws[0]);
+      if (WRAP.has(b)) { ws = ws.slice(options(ws, 1, VALUED[b] || [])); continue; }
+      break;
+    }
+    if (!ws.length || READS.has(base(ws[0]))) continue;
+    if (OTHERWISE.some((re) => re.test([base(ws[0]), ...ws.slice(1)].join(' ').toLowerCase()))) return ask(say.maybe);
+    // (kubectl's "deploy" is a kind of thing it lists and describes: its own words, just above, are what change one)
+    if (['kubectl', 'oc'].includes(base(ws[0]))) continue;
+    for (let i = 1; i < ws.length; i++) {
+      const w = ws[i].toLowerCase();
+      if (/^--(push|publish|deploy)(=|$)/.test(w)) return ask(say.maybe);
+      if (w.startsWith('-')) continue;
+      if (/(^|[.:_-])(deploy|deploys|publish)$/.test(w)) return ask(say.maybe);
+      if (/(^|[.:_-])release$/.test(w) && !ws[i - 1].startsWith('-')) return ask(say.maybe);
+    }
+  }
   return null;
 }
 

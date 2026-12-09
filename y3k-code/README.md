@@ -105,8 +105,8 @@ on the home screen can reach for a Claude Code conversation of its own while
 the talk goes on: a *hands* conversation (`session.start` with `hands`), with
 its memory, never taken for kode's own, never kept going. A line it writes
 there arrives `from: 'room'`, and only after you say yes on this computer, once
-for each folder (`hands.room`); so does any other line into it. Its settings
-are its own (`hands.mjs`): pushing, merging, publishing and deploying are made
+for each folder and account (`hands.room`); so does any other line into it. Its settings
+are its own (`hands.mjs`): pushing, merging on GitHub, publishing and deploying are made
 to ask you first, in the usual spellings and many unusual ones (rules, plus a
 hook on every Bash, PowerShell and Monitor command that reads it as the shell
 would, asks about what it cannot read, and, as a backstop, asks whenever the

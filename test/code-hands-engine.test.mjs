@@ -72,13 +72,15 @@ await ok('the memory\'s frame for the hands says the person is in the room and t
   assert.equal(selfBlock(s, { again: true, room: true }), selfBlock(s, { again: true }), 'the memory again is the memory again');
 });
 
-await ok('the computer\'s question: once for each folder, naming the tool and the folder, and what always asks first, and why', () => {
+await ok('the computer\'s question: once for each folder and account, naming the tool and the folder, and what asks first, and why', () => {
   assert.ok(KINDS.includes('hands.room'));
   const text = describe('hands.room', { name: 'Orion', label: 'Claude Code', folder: '/Users/colin/y3k' });
   const [head, more] = text.split('\n');
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
-  assert.match(more, /Pushing, merging, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A script or a renamed program could still get past that check and push with your own sign-in, which for a site that deploys on push changes it live\. Branch protection on your main branch is the only lock that holds\. Asked once for this folder\.$/);
+  assert.match(more, /Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A script or a renamed program could still get past that check and push with your own sign-in, which for a site that deploys on push changes it live\. Branch protection on your main branch is the only lock that holds\. Asked once for this folder and this account\.$/);
+  // (a merge on this computer changes nothing anyone else sees, and is not asked about: the words say which merging)
+  assert.equal(handsVerdict('git merge dev'), null);
   assert.ok(!/real lock/.test(more), 'the sign-in is what lets a push through, never a lock against it');
   assert.ok(!/always ask|however/.test(text), 'no promise the check cannot keep');
   assert.equal(text.split('\n').length, 2, 'a message and its detail, as the desktop dialog shows them');
@@ -142,6 +144,25 @@ const QUIET = [
   'echo {a,b}', 'find . -exec grep -l x {} \\;', 'env FOO=1 node x.mjs', 'time npm test', 'git config user.name', 'alias ll="ls -la"', '$EDITOR README.md', 'npx eslint .',
   'source ./venv/bin/activate', 'docker build .', 'cargo build',
 ];
+// THE WORDS THEMSELVES, WHATEVER THE PROGRAM (9 Dec 2026): a reader's list of ordinary spellings that got no card, and
+// their kin. Each asks, plainly; and beside them, what the same words do not ask about.
+const WORDS = [
+  'gcloud app deploy', 'gcloud --project=x run deploy svc --source .', 'serverless deploy', 'sls deploy --stage prod', 'npx serverless deploy', 'railway up', 'railway up --detach',
+  'npx gh-pages -d dist', 'gh-pages -d dist', 'pnpm dlx gh-pages -d dist', 'docker buildx build --push .', 'docker buildx build --push -t me/app .', 'dotnet nuget push x.nupkg', 'nuget push x.nupkg',
+  'eas submit', 'eas update --branch production', 'fastlane release', 'fastlane ios beta', 'aws s3 sync dist s3://bucket', 'aws s3 cp index.html s3://bucket/index.html',
+  'aws lambda update-function-code --function-name f --zip-file fileb://f.zip', 'aws cloudformation deploy --template-file t.yml --stack-name s', 'kubectl apply -f k8s/', 'kubectl -n prod rollout restart deploy/web',
+  'helm upgrade web ./chart', 'terraform apply', 'terraform apply -auto-approve', 'tofu apply', 'pulumi up', 'sam deploy --guided', 'cdk deploy', 'amplify publish', 'amplify push',
+  'hugo deploy', 'mkdocs gh-deploy', 'mix hex.publish', './gradlew publish', 'mvn deploy', 'expo publish', 'ng deploy', 'heroku container:release web', 'make release', 'make publish',
+  'python manage.py deploy', 'node tools.mjs deploy', 'rsync -av dist/ colin@server.example.com:/var/www/', 'scp -r dist colin@server.example.com:/var/www', 'gsutil rsync -r dist gs://bucket',
+  'x=$(serverless deploy)', 'if serverless deploy; then echo ok; fi', 'STAGE=prod serverless deploy', 'sudo -u www /usr/local/bin/serverless deploy', 'cd app && terraform apply', 'surge dist', 'yarn release', 'tool --verbose deploy',
+];
+const WORDS_QUIET = [
+  'cargo build --release', 'cargo run --release', 'dotnet build -c Release', 'cmake --build build --config Release', 'swift build -c release', 'xcodebuild -configuration Release',
+  'flutter build apk --release', 'docker build -t app:release .', 'kubectl get pods', 'kubectl describe deploy web', 'kubectl logs deploy/web', 'helm template web ./chart', 'terraform plan', 'terraform init',
+  'aws s3 ls', 'aws sts get-caller-identity', 'rsync -a src/ dest/', 'scp notes.txt /tmp/', 'grep -r deploy .', 'rg publish src/', 'cd deploy', 'ls publish', 'cat deploy.md', 'mkdir release',
+  'pytest tests/test_deploy.py', 'node test/deploy.test.mjs', 'eas build', 'railway status', 'docker compose up -d', 'git log --grep=deploy', 'git checkout release', 'git branch -d deploy', 'echo deploy',
+  'npm install gh-pages', 'npm install release-it', 'npx prettier --write src/deploy.ts', 'pulumi preview', 'gcloud config list', 'serverless info', 'cp -r dist /tmp/release', 'rm -rf publish',
+];
 // what reads a saved sign-in is never run by the hands (a push or a merge could be done with it, past every card)
 const CREDS = ['gh auth token', 'gh auth status -t', 'gh auth status --show-token', 'git credential fill', 'printf "host=github.com\\n" | git credential fill',
   'git credential-osxkeychain get', 'security find-internet-password -s github.com -w',
@@ -151,6 +172,9 @@ await ok('pushing, merging, publishing and deploying ask, however they are spell
   for (const c of ASKS) assert.equal(handsVerdict(c)?.decision, 'ask', c);
   for (const c of QUIET) assert.equal(handsVerdict(c), null, c);
   for (const c of PLAIN) assert.equal(handsVerdict(c)?.decision, 'ask', c);
+  for (const c of WORDS) assert.equal(handsVerdict(c)?.decision, 'ask', c);
+  for (const c of WORDS_QUIET) assert.equal(handsVerdict(c), null, c);
+  assert.deepEqual(handsVerdict('gcloud app deploy'), { decision: 'ask', reason: 'This may push, merge, publish or deploy, so your presence\'s hands ask you first.' });
   // where only the backstop found it, the card says so plainly
   for (const c of ['cat notes.md # then vercel --prod', "echo 'heroku deploy'"]) {
     assert.deepEqual(handsVerdict(c), { decision: 'ask', reason: 'This may push, merge, publish or deploy, so your presence\'s hands ask you first.' }, c);
