@@ -373,6 +373,14 @@ await ok('a conversation is started with a room of 200,000 tokens unless the per
   assert.equal((await spawnOf(c, 'room-whole')).compactWindow, null);
   assert.equal(c.engine.hello().compact.window, 0);
   c.done();
+  // a size written into the file by hand that Claude Code would not take is not one: the room is the usual one, and said so
+  for (const [i, bad] of [50000, -5, 1e21, '300000', null, 250000.5].entries()) {
+    createStore(join(base, `cfg-room-bad${i}`)).setConfig({ compact: { window: bad } });
+    const e = await room(`room-bad${i}`);
+    assert.equal(e.engine.hello().compact.window, 200000, String(bad));
+    assert.equal((await spawnOf(e, `room-bad${i}`)).compactWindow, '200000', String(bad));
+    e.done();
+  }
   // set outside y3k (the engine's own environment): left as it is, and said so
   const d = await room('room-theirs', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '500000' });
   assert.equal((await spawnOf(d, 'room-theirs')).compactWindow, '500000');

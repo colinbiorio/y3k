@@ -1115,7 +1115,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (key === panel.key) return;
     panel.key = key;
     const el = contextPanel({
-      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: S.compact,
+      // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
+      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null,
       onToggle: () => { panel.details = !panel.details; renderPanel(); },
       // the room: the engine keeps it, and says it back (compact.changed) to every page
       onRoom: async (window) => {
@@ -1140,7 +1141,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const had = panelFocus();
     swap(panel.el, [...el.childNodes]);
     if (had) {
-      const want = had === 'compact' ? [...panel.el.querySelectorAll('.cx-btn')].find((b) => !b.classList.contains('cx-more')) : had === 'shell' ? null : panel.el.querySelector('.' + had);
+      const want = had === 'compact' ? [...panel.el.querySelectorAll('.cx-btn')].find((b) => !b.classList.contains('cx-more')) : had === 'shell' ? null
+        : had.startsWith('room:') ? [...panel.el.querySelectorAll('.cx-roomopt')].find((b) => b.textContent === had.slice(5)) : panel.el.querySelector('.' + had);
       // gone, or not to be pressed now (Compact once a turn starts): the head
       (want && !want.disabled ? want : panel.el.querySelector('.cx-head') || panel.el).focus();
     }
@@ -1150,7 +1152,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function panelFocus() {
     const a = document.activeElement;
     if (!a || a === panel.el || !panel.el?.contains(a)) return null;
-    return a.classList.contains('cx-head') ? 'cx-head' : a.classList.contains('cx-more') ? 'cx-more' : a.classList.contains('cx-btn') ? 'compact' : 'shell';
+    // (a room option by its own words, 0.3.28: the keyboard goes back to the option it was on)
+    return a.classList.contains('cx-head') ? 'cx-head' : a.classList.contains('cx-more') ? 'cx-more' : a.classList.contains('cx-roomopt') ? 'room:' + a.textContent
+      : a.classList.contains('cx-btn') ? 'compact' : 'shell';
   }
   // fixed, under the ring, its right edge on the toolbar's right edge
   function placePanel() {

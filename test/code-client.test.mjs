@@ -752,6 +752,18 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   assert.ok(Array.from(theirs.querySelectorAll('button.cx-roomopt')).every((b) => b.disabled && b.getAttribute('aria-pressed') === 'false'), 'set outside y3k: shown, and left alone');
   assert.match(theirs.textContent, /set outside y3k: 500k/);
   assert.equal(cp.contextPanel({ ctx, limits }).querySelector('div.cx-room'), null, 'an engine with no such setting: nothing is drawn');
+  // what is in force, where the buttons do not say it: a room chosen that is not among them; and the room this
+  // conversation was really given, where that is another (it began before the choice, or a setting of Claude Code's
+  // own decides)
+  const odd = cp.contextPanel({ ctx: { used: 30000, limit: 250000, percent: 12 }, limits, room: { window: 250000, own: null, choices: [150000, 200000] } });
+  assert.match(odd.querySelector('div.cx-roomhead').textContent, /^Makes room atnow 250k$/);
+  assert.ok(Array.from(odd.querySelectorAll('button.cx-roomopt')).every((b) => b.getAttribute('aria-pressed') === 'false'));
+  const other = cp.contextPanel({ ctx, limits, room: { window: 200000, own: null, choices: [150000, 200000] } });
+  assert.match(other.querySelector('div.cx-roomhead').textContent, /^Makes room atthis conversation: 1M$/, 'this one began with the whole window');
+  assert.equal(roomy.querySelector('div.cx-roomhead').textContent, 'Makes room atthis conversation: 1M');
+  assert.equal(cp.contextPanel({ ctx: { used: 30000, limit: 200000, percent: 15 }, limits, room: { window: 200000, own: null, choices: [150000, 200000] } }).querySelector('div.cx-roomhead').textContent, 'Makes room at', 'as chosen: nothing more to say');
+  assert.equal(cp.contextPanel({ ctx: { used: null, limit: 1e6 }, limits, room: { window: 200000, own: null, choices: [150000, 200000] } }).querySelector('div.cx-roomhead').textContent, 'Makes room at', 'before its first reading: nothing is claimed');
+  assert.equal(roomy.querySelectorAll('button.cx-btn.cx-roomopt').length, 0, 'never the Compact button\'s kind: the keyboard is kept by what a control is');
 });
 
 await ok('the cost says who pays: a Claude plan covers it, an API key is billed, unknown stays as it was', () => {
@@ -2325,6 +2337,16 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       opt.click();
       await settle();
       assert.deepEqual(asked('compact.set').map((o) => o.window), [300000]);
+      // the keyboard stays on the room option through the redraw its own choice causes: it was taken for the Compact
+      // button, and the keyboard put there, one Enter from compacting (a reader, 9 Dec 2026)
+      const opt2 = Array.from(el.querySelectorAll('button.cx-roomopt')).find((b) => b.textContent === '500k');
+      opt2.focus();
+      cv._feed({ type: 'compact.changed', window: 500000, own: null, choices: [150000, 200000, 300000, 500000], default: 200000 });
+      tick();
+      assert.equal(document.activeElement.textContent, '500k', 'the keyboard left the option that was chosen');
+      assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true', 'and it shows as chosen');
+      assert.equal(asked('session.send').length, 0);
+      el.focus();
       // Escape closes it, and the keyboard goes back to the ring
       press(document.activeElement, 'Escape');
       assert.equal($('div.cx-panel'), null);

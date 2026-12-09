@@ -5091,7 +5091,9 @@ body.in-code .home-panel-head { display: none; }
 .cx-room { margin-top: 14px; }
 .cx-roomhead { display: flex; align-items: baseline; gap: 10px; color: #e7e9ee; font-size: 0.82rem; }
 .cx-roomopts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.cx-roomopt { height: 26px; padding: 0 10px; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.cx-roomopt { height: 26px; padding: 0 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.78rem; color: #e7e9ee; font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
+.cx-roomopt:hover:not(:disabled) { background: rgba(255, 255, 255, 0.11); }
 .cx-roomopt.on { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.34); }
 .cx-roomopt:disabled { opacity: 0.5; cursor: default; }
 .cx-roomnote { margin-top: 8px; font-size: 0.76rem; line-height: 1.4; }

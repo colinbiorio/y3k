@@ -460,7 +460,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // here on (adapters/claude.mjs COMPACT_ENV). The person's choice in kode, kept in config.json (`compact`); 200,000
   // until they choose; 0 leaves it to Claude Code. `own`: set outside y3k, in the engine's own environment: left alone.
   const compactOwn = () => (env[claude.COMPACT_ENV] ? String(env[claude.COMPACT_ENV]).slice(0, 24) : null);
-  const compactWindow = () => { const c = store.config().compact; return c && Number.isInteger(c.window) ? c.window : COMPACT_DEFAULT; };
+  // (a size written into the file by hand that Claude Code would not take is not one: said as it is in force)
+  const compactWindow = () => { const w = store.config().compact?.window; return w === 0 || (Number.isInteger(w) && w >= claude.COMPACT_MIN && w <= claude.COMPACT_MAX) ? w : COMPACT_DEFAULT; };
   const compactStatus = () => ({ window: compactWindow(), own: compactOwn(), choices: COMPACT_CHOICES, default: COMPACT_DEFAULT });
   const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit, held: (sid) => goingBack.has(sid),
     row: (sid) => { const r = isSid(sid) ? indexRead().find((x) => x.sid === sid && !x.lost && !isHands(x)) : null; return r ? { cwd: r.cwd, provider: r.provider } : null; },
