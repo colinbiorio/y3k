@@ -60,6 +60,21 @@ back in it, keep going switched on for it, or *cancel* calls it off. It never sp
 presence's hands, and after three of its own lines are refused in a row it
 asks again instead of going on.
 
+**It makes room sooner (0.3.28).** Every step of a turn re-reads the whole
+conversation, so the conversation's size is what a turn costs. Left alone in
+these sessions, Claude Code makes room only when the model's window is nearly
+full: 967,000 tokens of a million. Measured on one long conversation here
+(11,291 steps over five weeks), the middle step re-read 390,000 tokens, and
+re-reading was three quarters of what the plan was spent on. So every
+conversation kode starts is given a room of 200,000 tokens (Claude Code's own
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW`): Claude Code makes room by itself, in the
+middle of a turn if it must, 33,000 tokens before the room is full, and kode
+asks first, between turns, saying what to keep. You choose the room under the
+context ring: 150k, 200k, 300k, 500k, or the whole window as before. A smaller
+room spends your plan slower and forgets detail sooner. It holds from the next
+time a conversation starts; a room you set outside y3k is left alone. Kept in
+`config.json` (`compact`).
+
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
 fetches that version from the site it was started for, checks it is y3kode at

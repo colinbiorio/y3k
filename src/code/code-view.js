@@ -262,6 +262,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // the reset it comes back with asks this hello once more, fresh.
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
+    S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
     offerUpdate(r);
@@ -439,8 +440,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function maybeCompact(s, e) {
     if (!s || s.state !== 'idle' || s.closing || viewingSid) return;
     if (e?.t && Date.now() - e.t > COMPACT_FRESH_MS) return;
-    const p = s.usage?.context?.percent;
-    if (!(p >= COMPACT_AT)) return;
+    // (y3kode 0.3.28) the window it is measured against is the room chosen for it (the engine's `compact`), and Claude
+    // Code makes room by itself, in the middle of a turn if it must, a little before that room is full (`threshold`).
+    // The page asks first, between turns and with what to keep said: at nine tenths of that threshold, or COMPACT_AT
+    // percent of the room, whichever comes sooner.
+    const c = s.usage?.context;
+    if (!(c?.percent >= COMPACT_AT || (c?.threshold > 0 && c?.used >= 0.9 * c.threshold))) return;
     if (Date.now() - lastAsked(s) < COMPACT_AGAIN_MS) return;
     compacted.set(s.sid, Date.now());
     pref('y3k-code:compacted', `${s.sid}:${Date.now()}`);
@@ -1106,12 +1111,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const limits = s.usage.limits || lastLimits();
     const busy = s.state === 'running';
     // everything it draws; the minute too, for "Resets in N min"
-    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, limits?.windows || null, Math.floor(Date.now() / 60000)]);
+    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, limits?.windows || null, S.compact, Math.floor(Date.now() / 60000)]);
     if (key === panel.key) return;
     panel.key = key;
     const el = contextPanel({
-      ctx: s.usage.context, limits, plan, open: panel.details, busy,
+      // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
+      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null,
       onToggle: () => { panel.details = !panel.details; renderPanel(); },
+      // the room: the engine keeps it, and says it back (compact.changed) to every page
+      onRoom: async (window) => {
+        const r = await cmd({ cmd: 'compact.set', window });
+        if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
+        // (its answer says the room as it now is; so does compact.changed, to this page and every other)
+        if (Array.isArray(r.choices)) { S.compact = { window: r.window | 0, own: r.own || null, choices: r.choices, default: r.default | 0 }; renderPanel(); }
+      },
       onCompact: async () => {
         closePanel(true);
         const r = await cmd({ cmd: 'session.send', sid: s.sid, text: '/compact' });
@@ -1128,7 +1141,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const had = panelFocus();
     swap(panel.el, [...el.childNodes]);
     if (had) {
-      const want = had === 'compact' ? [...panel.el.querySelectorAll('.cx-btn')].find((b) => !b.classList.contains('cx-more')) : had === 'shell' ? null : panel.el.querySelector('.' + had);
+      const want = had === 'compact' ? [...panel.el.querySelectorAll('.cx-btn')].find((b) => !b.classList.contains('cx-more')) : had === 'shell' ? null
+        : had.startsWith('room:') ? [...panel.el.querySelectorAll('.cx-roomopt')].find((b) => b.textContent === had.slice(5)) : panel.el.querySelector('.' + had);
       // gone, or not to be pressed now (Compact once a turn starts): the head
       (want && !want.disabled ? want : panel.el.querySelector('.cx-head') || panel.el).focus();
     }
@@ -1138,7 +1152,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function panelFocus() {
     const a = document.activeElement;
     if (!a || a === panel.el || !panel.el?.contains(a)) return null;
-    return a.classList.contains('cx-head') ? 'cx-head' : a.classList.contains('cx-more') ? 'cx-more' : a.classList.contains('cx-btn') ? 'compact' : 'shell';
+    // (a room option by its own words, 0.3.28: the keyboard goes back to the option it was on)
+    return a.classList.contains('cx-head') ? 'cx-head' : a.classList.contains('cx-more') ? 'cx-more' : a.classList.contains('cx-roomopt') ? 'room:' + a.textContent
+      : a.classList.contains('cx-btn') ? 'compact' : 'shell';
   }
   // fixed, under the ring, its right edge on the toolbar's right edge
   function placePanel() {

@@ -733,6 +733,37 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   assert.match(rows[4].textContent, /System tools \(deferred\)22\.1k—/);
   assert.equal(byText(open, 'BUTTON', 'Hide breakdown').length, 1);
   assert.ok(byText(cp.contextPanel({ ctx, limits, busy: true }), 'BUTTON', 'Compact session')[0].disabled, 'no compacting mid-turn');
+  // THE ROOM (y3kode 0.3.28): how full it gets before it makes room, chosen here
+  let chose = null;
+  const roomy = cp.contextPanel({ ctx, limits, room: { window: 200000, own: null, choices: [150000, 200000, 300000, 500000] }, onRoom: (n) => { chose = n; } });
+  const opts = Array.from(roomy.querySelectorAll('button.cx-roomopt'));
+  assert.deepEqual(opts.map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['150k', 'false'], ['200k', 'true'], ['300k', 'false'], ['500k', 'false'], ['whole window', 'false']]);
+  assert.match(roomy.textContent, /Makes room at/);
+  assert.match(roomy.textContent, /a smaller room spends your plan slower, and forgets detail sooner\. It holds from the next time a conversation starts\./);
+  opts[1].click();
+  assert.equal(chose, null, 'the one already chosen asks nothing');
+  opts[2].click();
+  assert.equal(chose, 300000);
+  opts[4].click();
+  assert.equal(chose, 0, 'the whole window: left to Claude Code');
+  const whole = cp.contextPanel({ ctx, limits, room: { window: 0, own: null, choices: [150000, 200000] } });
+  assert.equal(Array.from(whole.querySelectorAll('button.cx-roomopt')).find((b) => b.getAttribute('aria-pressed') === 'true').textContent, 'whole window');
+  const theirs = cp.contextPanel({ ctx, limits, room: { window: 200000, own: '500000', choices: [150000, 200000] } });
+  assert.ok(Array.from(theirs.querySelectorAll('button.cx-roomopt')).every((b) => b.disabled && b.getAttribute('aria-pressed') === 'false'), 'set outside y3k: shown, and left alone');
+  assert.match(theirs.textContent, /set outside y3k: 500k/);
+  assert.equal(cp.contextPanel({ ctx, limits }).querySelector('div.cx-room'), null, 'an engine with no such setting: nothing is drawn');
+  // what is in force, where the buttons do not say it: a room chosen that is not among them; and the room this
+  // conversation was really given, where that is another (it began before the choice, or a setting of Claude Code's
+  // own decides)
+  const odd = cp.contextPanel({ ctx: { used: 30000, limit: 250000, percent: 12 }, limits, room: { window: 250000, own: null, choices: [150000, 200000] } });
+  assert.match(odd.querySelector('div.cx-roomhead').textContent, /^Makes room atnow 250k$/);
+  assert.ok(Array.from(odd.querySelectorAll('button.cx-roomopt')).every((b) => b.getAttribute('aria-pressed') === 'false'));
+  const other = cp.contextPanel({ ctx, limits, room: { window: 200000, own: null, choices: [150000, 200000] } });
+  assert.match(other.querySelector('div.cx-roomhead').textContent, /^Makes room atthis conversation: 1M$/, 'this one began with the whole window');
+  assert.equal(roomy.querySelector('div.cx-roomhead').textContent, 'Makes room atthis conversation: 1M');
+  assert.equal(cp.contextPanel({ ctx: { used: 30000, limit: 200000, percent: 15 }, limits, room: { window: 200000, own: null, choices: [150000, 200000] } }).querySelector('div.cx-roomhead').textContent, 'Makes room at', 'as chosen: nothing more to say');
+  assert.equal(cp.contextPanel({ ctx: { used: null, limit: 1e6 }, limits, room: { window: 200000, own: null, choices: [150000, 200000] } }).querySelector('div.cx-roomhead').textContent, 'Makes room at', 'before its first reading: nothing is claimed');
+  assert.equal(roomy.querySelectorAll('button.cx-btn.cx-roomopt').length, 0, 'never the Compact button\'s kind: the keyboard is kept by what a control is');
 });
 
 await ok('the cost says who pays: a Claude plan covers it, an API key is billed, unknown stays as it was', () => {
@@ -2297,6 +2328,25 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       tick();
       assert.match(el.textContent, /92k \/ 200k \(46%\)/);
       assert.equal(document.activeElement, el, 'not moved to its head');
+      // the room (y3kode 0.3.28): drawn once the engine says it has one; a choice goes to the engine
+      assert.equal(el.querySelector('div.cx-room'), null, 'an engine that has said nothing of it');
+      cv._feed({ type: 'compact.changed', window: 200000, own: null, choices: [150000, 200000, 300000, 500000], default: 200000 });
+      tick();
+      const opt = Array.from(el.querySelectorAll('button.cx-roomopt')).find((b) => b.textContent === '300k');
+      assert.ok(opt, 'the room is drawn in the panel that is open');
+      opt.click();
+      await settle();
+      assert.deepEqual(asked('compact.set').map((o) => o.window), [300000]);
+      // the keyboard stays on the room option through the redraw its own choice causes: it was taken for the Compact
+      // button, and the keyboard put there, one Enter from compacting (a reader, 9 Dec 2026)
+      const opt2 = Array.from(el.querySelectorAll('button.cx-roomopt')).find((b) => b.textContent === '500k');
+      opt2.focus();
+      cv._feed({ type: 'compact.changed', window: 500000, own: null, choices: [150000, 200000, 300000, 500000], default: 200000 });
+      tick();
+      assert.equal(document.activeElement.textContent, '500k', 'the keyboard left the option that was chosen');
+      assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true', 'and it shows as chosen');
+      assert.equal(asked('session.send').length, 0);
+      el.focus();
       // Escape closes it, and the keyboard goes back to the ring
       press(document.activeElement, 'Escape');
       assert.equal($('div.cx-panel'), null);
@@ -4657,6 +4707,29 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     tick();
     await settle();
     assert.equal(asked('session.send').length, 1, 'asked once; the coder takes a moment to do it');
+    cv.close();
+    delete window.y3kCode;
+  });
+
+  await ok('the view: with a room chosen, it asks to make room before Claude Code would by itself, at nine tenths of where that is (y3kode 0.3.28)', async () => {
+    const asked = bridge();
+    const cv = await viewWith('compact-room', { toast: () => {} });
+    cv.open();
+    await settle();
+    tick();
+    cv._feed({ sid: 'cr', type: 'session.started', provider: 'claude', cwd: '/tmp/cr', mode: 'ask', providerSessionId: U(81) });
+    cv._feed({ sid: 'cr', type: 'session.state', state: 'idle' });
+    cv._feed({ sid: 'cr', type: 'usage.context', used: 140000, limit: 200000, percent: 70, threshold: 167000 });
+    tick();
+    await settle();
+    assert.equal(asked('session.send').length, 0, '140k, and Claude Code would make room at 167k: not yet');
+    cv._feed({ sid: 'cr', type: 'usage.context', used: 151000, limit: 200000, percent: 76, threshold: 167000 });
+    cv._feed({ sid: 'cr', type: 'session.state', state: 'idle' });
+    tick();
+    await settle();
+    const sent = asked('session.send');
+    assert.equal(sent.length, 1, '151k: nine tenths of the way there, and still under 80% of the room');
+    assert.match(sent[0].text, /^\/compact Keep what matters to continuing this one conversation/);
     cv.close();
     delete window.y3kCode;
   });

@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, COMPACT_ENV, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,6 +103,15 @@ await ok('keys and cloud credentials are denied to every session', () => {
   // (9 Dec 2026) never a Write(path) rule: Claude Code does not match one, and says so at every start; Edit is the
   // rule its Write tool answers to
   assert.equal(d.length, 14, 'two for each of the six folders of keys, and y3kode\'s own');
+});
+
+await ok('the room: Claude Code is told how full a conversation gets before it makes room; a size it would not take is not passed; one the person set is left alone', () => {
+  assert.equal(COMPACT_ENV, 'CLAUDE_CODE_AUTO_COMPACT_WINDOW');
+  assert.equal(claudeEnv({}, { auth: 'subscription', compactWindow: 200000 })[COMPACT_ENV], '200000');
+  assert.ok(!(COMPACT_ENV in claudeEnv({}, { auth: 'subscription' })), 'none asked for: left to Claude Code');
+  for (const bad of [0, null, 99999, 1000001, 150000.5, '200000']) assert.ok(!(COMPACT_ENV in claudeEnv({}, { auth: 'subscription', compactWindow: bad })), String(bad));
+  assert.equal(claudeEnv({ [COMPACT_ENV]: '500000' }, { auth: 'subscription', compactWindow: 200000 })[COMPACT_ENV], '500000', 'the person\'s own');
+  assert.equal(claudeEnv({}, { auth: 'subscription', compactWindow: 200000, hands: true })[COMPACT_ENV], '200000', 'the presence\'s hands too');
 });
 
 await ok('signed in: no API key (it would win); never another provider\'s key; never the parent session', () => {

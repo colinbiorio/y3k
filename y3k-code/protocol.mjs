@@ -55,6 +55,8 @@ export const EVENTS = [
   // after a limit, go on by itself (wake.mjs, 0.3.27): a refusal offered, armed for its reset, or called off (each
   // conversation's own: sent only to its account's pages)
   'wake.changed',
+  // the room (0.3.28): how full a conversation gets before it makes room, as the person chose it
+  'compact.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -102,6 +104,8 @@ export const COMMANDS = {
   'wake.set': { always: B(true) },
   'wake.arm': { sid: S(64) },
   'wake.cancel': { sid: S(64) },
+  // the room (0.3.28): tokens, 100,000 or more; 0 leaves it to Claude Code
+  'compact.set': { window: N(true) },
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},

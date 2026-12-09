@@ -77,7 +77,8 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // plan:   'Max' | 'Pro' | null
 // open:   whether the breakdown is showing
 // busy:   a turn is running (no compacting mid-turn)
-export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, onToggle, onCompact, now = Date.now() } = {}) {
+// room:   { window, own, choices } | null — how full a conversation gets before it makes room (y3kode 0.3.28)
+export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, onToggle, onCompact, onRoom, now = Date.now() } = {}) {
   const parts = Array.isArray(ctx?.breakdown) ? ctx.breakdown.filter((p) => p && typeof p.tokens === 'number') : [];
   const limit = ctx?.limit || null;
   const used = ctx?.used ?? null;
@@ -108,6 +109,34 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
     h('span.cx-muted', free ? `${fmtTokens(free.tokens)} until auto-compact` : ''),
     compact);
 
+  // HOW FULL IT GETS BEFORE IT MAKES ROOM (y3kode 0.3.28). Every step of a turn re-reads the whole conversation, so its
+  // size is what a turn costs; left alone, Claude Code waits until the model's whole window is nearly full. The person
+  // chooses the room here; it holds for conversations started from then on. `room`: { window, own, choices } from the
+  // engine (null from one that has no such setting, or for a coder that is not Claude Code: nothing is drawn).
+  // What is in force is said where the buttons do not say it: a room set outside y3k (`own`, shown and left alone); one
+  // chosen that is not among the buttons; and the room this conversation was really given, where that is another (it
+  // began before the choice; a setting of Claude Code's own decides, whose settings outrank the engine's word: tried
+  // with 2.1.332; or the model's window is smaller).
+  // (its buttons are their own kind, never .cx-btn: the panel keeps the keyboard by what a control is, and a room
+  // option taken for the Compact button put the keyboard there, one Enter from compacting. A reader, 9 Dec 2026.)
+  const roomNotes = [];
+  if (room?.own) roomNotes.push(`set outside y3k: ${Number.isFinite(Number(room.own)) ? fmtTokens(Number(room.own)) : room.own}`);
+  else if (room?.window) {
+    if (!(room.choices || []).includes(room.window)) roomNotes.push(`now ${fmtTokens(room.window)}`);
+    if (used != null && limit && limit !== room.window) roomNotes.push(`this conversation: ${fmtTokens(limit)}`);
+  }
+  const roomRow = room && Array.isArray(room.choices) ? h('div.cx-room',
+    h('div.cx-roomhead', h('span.cx-roomname', 'Makes room at'), roomNotes.length ? h('span.cx-muted', roomNotes.join(' · ')) : null),
+    h('div.cx-roomopts', { role: 'group', 'aria-label': 'How full the conversation gets before it makes room' },
+      ...[...room.choices, 0].map((n) => {
+        const on = !room.own && (room.window | 0) === n;
+        const b = h('button.cx-roomopt' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(on), disabled: !!room.own,
+          title: n ? `Make room when the conversation nears ${fmtTokens(n)} tokens` : 'Leave it to Claude Code: the model\'s whole window' }, n ? fmtTokens(n) : 'whole window');
+        b.addEventListener('click', () => { if (!on) onRoom?.(n); });
+        return b;
+      })),
+    h('div.cx-muted.cx-roomnote', 'Every step re-reads the whole conversation: a smaller room spends your plan slower, and forgets detail sooner. It holds from the next time a conversation starts.')) : null;
+
   // the plan
   const ws = (limits?.windows || []).filter((w) => w && w.utilization != null);
   const plansec = ws.length ? h('div.cx-plan',
@@ -123,7 +152,7 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
   more.addEventListener('click', () => onToggle?.());
 
   return h('div.cx-panel', { role: 'dialog', 'aria-label': 'Context window and plan usage' },
-    h('div.cx-ctx', head, bar, rows, foot),
+    h('div.cx-ctx', head, bar, rows, foot, roomRow),
     h('div.cx-rule'),
     plansec,
     parts.length ? more : null);

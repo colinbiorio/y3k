@@ -15,6 +15,7 @@ export function createState() {
     active: null,
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
+    compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
     wake: new Map(), wakeAlways: null,
@@ -323,6 +324,9 @@ export function apply(S, e, { replay = false } = {}) {
   // --- engine-wide ------------------------------------------------------------
   switch (e.type) {
     case 'engine.hello': out.engine = true; return out;
+    case 'compact.changed':
+      S.compact = { window: e.window | 0, own: e.own || null, choices: Array.isArray(e.choices) ? e.choices : [], default: e.default | 0 };
+      out.engine = true; return out;
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0 };
       out.engine = true; return out;
@@ -631,7 +635,7 @@ export function apply(S, e, { replay = false } = {}) {
     // known is kept until the next one.
     case 'usage.context':
       if (e.used == null && s.usage.context?.used != null) break;
-      s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null };
+      s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null, ...(e.threshold > 0 ? { threshold: e.threshold } : {}) };
       out.meta = true;
       break;
     case 'usage.limits': {
