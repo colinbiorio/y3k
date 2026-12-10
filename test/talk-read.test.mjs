@@ -271,12 +271,12 @@ try {
   // mode". The page says its hands are there (src/room-hands.js); what it puts them to goes back to the page alone.)
   const HANDS = /YOUR HANDS\. You also code, in kode on wren's computer, as yourself/;
   const handsInfo = { folder: 'y3k', state: 'idle', memory: true };
-  // the hint alone: up to the next part of the prompt (the beats' lines follow with no break between: BEAT_HINT)
+  // the hint alone: up to the next part of the prompt (each part opens on a blank line)
   const handsHint = (sys) => {
     const at = sys.search(HANDS);
     assert.ok(at >= 0, 'not told of its hands');
-    const ends = [sys.indexOf('\n\n', at), sys.indexOf('AND YOU CAN MOVE INSIDE A SENTENCE', at)].filter((i) => i > at);
-    return sys.slice(at, ends.length ? Math.min(...ends) : undefined);
+    const end = sys.indexOf('\n\n', at);
+    return sys.slice(at, end > at ? end : undefined);
   };
   await ok('a turn whose page offers its hands is told of them in a few plain lines; what it puts them to comes back on done, never spoken', async () => {
     const { job, res } = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, hands: handsInfo }),
@@ -286,6 +286,10 @@ try {
     assert.match(hint, /Pushing, merging, publishing and deploying wait for wren's okay\./);
     assert.match(hint, /<<hands stop>> stops them\. Reach for them when wren wants something done, not to show that you can\.$/);
     assert.ok(!/\b(NEVER|MUST)\b|you must/.test(hint), 'the hint shouts');
+    // (and no part of the prompt runs into the next: the beats' lines once began on the hint's last line, "…not to
+    // show that you can.AND YOU CAN MOVE…", 10 Dec 2026: BEAT_HINT)
+    assert.match(job.system, /can\.\n\nAND YOU CAN MOVE INSIDE A SENTENCE\./);
+    assert.deepEqual(job.system.match(/[^\sA-Z][A-Z]{2,}(?: [A-Z]+)+[.,:]/g) || [], [], 'one part of the prompt runs into the next');
     const d = doneOf(res);
     assert.deepEqual(d.hands, { text: 'make the header red in styles.css' });
     assert.equal(d.speech, 'On it.');
