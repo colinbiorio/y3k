@@ -417,7 +417,16 @@ rmSync(base, { recursive: true, force: true });
     assert.deepEqual(t.files, [{ path: '/w/a.js', added: 2, removed: 1 }]);
     assert.equal(t.ms, 2500, 'the tool\'s own duration before the stamps');
     assert.equal(t.tokens, 1500);
-    assert.equal(t.reread, 800, 'what it read again from the cache, apart from the tokens');
+    assert.equal(t.reread, null, 'Codex\'s cached input is inside its input and only the last step\'s: no re-read said for it');
+    // Claude Code's is the whole turn's and apart from the input: said, one turn's to one turn
+    const cl = feed(T, 'cl', [
+      { type: 'session.started', provider: 'claude', cwd: '/w', mode: 'ask' },
+      { type: 'turn.started', t: 1 }, { type: 'usage.turn', inputTokens: 8, outputTokens: 130, cacheRead: 2246131, cacheWrite: 951, costUsd: null, durationMs: 29952 },
+      { type: 'turn.ended', status: 'success', t: 30000 },
+      { type: 'turn.started', t: 31000 }, { type: 'usage.turn', inputTokens: 4, outputTokens: 16, cacheRead: 748285, cacheWrite: 182, costUsd: null, durationMs: 2838 },
+      { type: 'turn.ended', status: 'success', t: 34000 },
+    ]);
+    assert.deepEqual(cl.items.filter((i) => i.kind === 'turn-sum').map((i) => [i.tokens, i.reread, i.cwrite]), [[138, 2246131, 951], [20, 748285, 182]]);
     assert.equal(t.cost, null, 'nothing said, nothing shown');
     // a turn the tool said nothing about leaves no line; a failed one has its own
     const y = feed(T, 'cy', [

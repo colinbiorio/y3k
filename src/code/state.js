@@ -667,8 +667,12 @@ export function apply(S, e, { replay = false } = {}) {
       if (e.fast) s.usage.fastTurns = (s.usage.fastTurns | 0) + 1;   // a rapid turn: billed to usage credits (the cost chip)
       if (s.turn) {
         s.turn.tin += e.inputTokens | 0; s.turn.tout += e.outputTokens | 0;
-        // the conversation read again from the cache (2026-12-10): most of what a long one costs
-        s.turn.cread += Number(e.cacheRead) || 0; s.turn.cwrite += Number(e.cacheWrite) || 0;
+        // the conversation read again from the cache (2026-12-10): most of what a long one costs.
+        // Claude Code's alone: its count is the whole turn's and apart from the input. Codex's
+        // adapter sends the last step's cached input, already inside its input, and OpenCode's
+        // adds the cache to its input, so theirs would say the same tokens twice (owed: the
+        // adapters, in a y3kode release).
+        if (s.provider === 'claude') { s.turn.cread += Number(e.cacheRead) || 0; s.turn.cwrite += Number(e.cacheWrite) || 0; }
         if (e.durationMs > 0) s.turn.ms = e.durationMs;
         if (e.apiMs > 0) s.turn.apiMs += e.apiMs;   // the model's own time (turnRate)
       }
