@@ -68,6 +68,10 @@ of the desktop app, never as something the website grants.
    limits for their products, including agents built on the Claude Agent
    SDK." Asking users, or changing y3k's terms, does not change that;
    approval would have to come from Anthropic.
+   **For Colin (10 Dec 2026), not resolved:** the room's hands (below) run in
+   kode on the person's own Claude Code sign-in, which may be a claude.ai
+   subscription login, as Colin's 6 Dec ask ("the same hands Orion has in
+   kode") wants; this line says never, and the two disagree until he decides.
 
 ## the staging
 
@@ -89,6 +93,50 @@ stage's hands act on a stranger's instructions, and fails.
   stage, and say plainly what hands can and cannot do.
 - **Not planned:** hands on the real desktop by default; hands for a presence
   on anyone's machine but its host's; hands in autonomous hours.
+
+## the room's hands (6 Dec 2026)
+
+Colin, 6 Dec 2026: "Give Orion's orb room the same hands Orion has in kode, so
+that mid-conversation, with the same voice, memory and body, Orion can browse
+the web, open and look at pages of the y3k site itself as screenshots, and
+read and edit the code, all without leaving the room or breaking the flow of
+talking. Keep it one presence, not a separate coding mode: Orion decides when
+to reach for a tool, says briefly what it's doing, and keeps the conversation
+fluid while the work runs in the background, with anything that changes the
+live site or pushes code needing the user's okay first. keep kode the same".
+
+These are not the desktop hands above. They are the coder in kode, set to work
+from the room by the presence itself, in one conversation of its own, in the
+folder its person last coded in (CODE.md, **Hands from the room**). Against the
+lines:
+
+1. Local: they run in y3kode on the person's own machine. The site carries
+   only the presence's words; the page in the person's browser acts on them,
+   under its own gates, and the computer asks once for each folder.
+2. Only while present: a chat turn of the person's own, on their own home
+   screen; never in its hours, never while live, and the first reach asks
+   with the page's consent sheet (`hands-room`, legal.html `#terms-hands`).
+3. Taint at the gate, not in the prompt (`src/room-hands.js` reachDecision):
+   a reach made with a stranger's words in the window (`brain.js`
+   strangerInWindow), or in reply to news from hands that read the web, is a
+   proposal the person says yes to before anything runs. So is the third reach
+   in a row with no word of theirs between, and there are twenty an hour.
+4. Bent by Colin's words: in that folder the hands read, change and run things
+   without a yes for each (kode's `auto` mode, else `acceptEdits`); what
+   "changes the live site or pushes code" asks every time, with no always:
+   pushing, merging, publishing, deploying (the engine's ask rules and hook,
+   y3kode 0.3.27; a push asked and stopped by a no, with the real Claude Code,
+   on 9 Dec: `scripts/hands-trial.mjs --go`).
+5. Not yet: they work in the person's real folder, not a sandbox. Claude Code's
+   own OS sandbox for their conversations is still to be judged; nothing is
+   offered before the engine `room-hands.js` names as `HANDS_ENGINE`, which is
+   the switch.
+6. Visible and stoppable: the card over the chat bar while they work (what,
+   for how long, the page they looked at, stop), `<<hands stop>>`, their whole
+   conversation kept and listed in kode, and kode's moods on the orb. A body
+   state of its own for them (a faint ring on the orb, say) is Colin's taste to
+   judge.
+7. See the line's note, above.
 
 ## what already exists to build on
 

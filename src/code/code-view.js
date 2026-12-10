@@ -10,7 +10,8 @@
 
 import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
-import { waitForVersion, setLiveModel } from '../own-brain.js';
+import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
+import { HANDS_ENGINE } from '../room-hands.js';
 import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
 import { guessHeight } from './render/sizes.js';
@@ -278,7 +279,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
           // stays on the conversation that is running. With nothing here for
           // it, the lines below took the room for empty and continued the
           // conversation BEFORE it, beside the one at work.
-          if (!S.sessions.has(live.sid) && live.cwd) apply(S, { sid: live.sid, type: 'session.started', provider: live.provider, cwd: live.cwd, mode: live.mode, title: live.title, t: live.started }, { replay: true });
+          if (!S.sessions.has(live.sid) && live.cwd) apply(S, { sid: live.sid, type: 'session.started', provider: live.provider, cwd: live.cwd, mode: live.mode, title: live.title, t: live.started, ...(live.hands ? { hands: true } : {}) }, { replay: true });
         }
       }
       const s = S.sessions.get(live.sid);
@@ -300,6 +301,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // (one on screen stays there, saying it has ended, with its Resume)
       apply(S, { sid, type: 'session.ended', reason: 'exited' }, { replay: true });
     }
+    // (the hands' turn ended with it: the room's card is told, as the stream would have told it)
+    if (handsRun && S.sessions.get(handsRun.sid)?.state === 'ended') handsTick({ type: 'session.ended', sid: handsRun.sid });
     // THE ENGINE CAME BACK NEW (an update; a crash and its restart): the
     // conversation on screen ended with the old one, and it is still the
     // conversation (CODE.md line 8) — it goes on, as the lines below pick it
@@ -307,8 +310,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // folders. It used to stay on screen saying "Stopped. Continue it", and
     // the folders' one button started a new one (2026-11-01).
     if (fresh && S.active && !viewingSid && S.sessions.get(S.active)?.state === 'ended') S.active = null;
-    if (!S.active) { const l = liveSessions(S).filter((x) => !x.closing); if (l.length) S.active = l[l.length - 1].sid; }
-    if (!S.active && !home.wantsFolders && !unread) continueLast();   // (not awaited: an engine that never answers must not hold the hello)
+    // (the presence's hands, live or not, are never the one taken up here)
+    if (!S.active) { const l = liveSessions(S).filter((x) => !x.closing && !x.hands); if (l.length) S.active = l[l.length - 1].sid; }
+    // (connected for the presence's hands alone, kode's conversation is not picked up behind the person: it waits for
+    // kode itself, ownTurn)
+    if (!S.active && !home.wantsFolders && !unread) { if (handsOnly) pickUpOwed = true; else continueLast(); }   // (not awaited: an engine that never answers must not hold the hello)
     schedule('engine'); schedule('meta'); rebuildTranscript();
   }
 
@@ -346,8 +352,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     home.continuing = true;   // (the folders are not shown while it is picked up: renderHome)
     if (ui) redrawHome();
     continuing = (async () => {
-      // (a second opinion: marked by the engine since 0.3.12, known by the title /compare gave it before)
-      const rows = ((await list()) || []).filter((x) => x && x.providerSessionId && !x.live && !x.aside && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
+      // (a second opinion: marked by the engine since 0.3.12, known by the title /compare gave it before;
+      // the presence's hands, marked since 0.3.27, are never the conversation picked up here)
+      const rows = ((await list()) || []).filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
       // newest first; one the coder has no transcript of is passed over for
       // the one before it (LOST, below) — each tried once, a few at most. An
       // engine that knows already (0.3.9: the row marked `lost`, or a resume
@@ -662,19 +669,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (kept && (have.has(e.sid) || e.type === 'session.started')) have.set(e.sid, Math.max(have.get(e.sid) || 0, e.seq || 0));
     if (settling.has(e.sid) && (e.type === 'session.ready' || e.type === 'session.ended')) settling.get(e.sid)();
     if (out.engine) engineDirty = true;
-    if (forVoice(e)) {
+    // (the presence's hands are never voiced here: what they found goes back to
+    // the room, and the presence says it there in its own voice, handsTick)
+    if (forVoice(e) && !S.sessions.get(e.sid)?.hands) {
       const s = S.sessions.get(e.sid);
       const it = s?.byKey.get('m:' + e.id);
       const b = it?.blocks.find((x) => x.i === (e.block | 0));
       if (it && b && it.parentUid == null) voicer.block({ item: it, block: b, where: s.cwd ? folderName(s.cwd) : '' });
     }
-    // (a start played back — the stream's backlog, a file — never takes the screen)
-    if (out.sid && !S.active && !viewingSid && e.type === 'session.started' && !late) S.active = out.sid;
+    // (a start played back — the stream's backlog, a file — never takes the screen;
+    // nor do the presence's hands, ever: they are not the conversation here)
+    if (out.sid && !S.active && !viewingSid && e.type === 'session.started' && !late && !e.hands) S.active = out.sid;
     // A CONTINUATION OF THE CONVERSATION ON SCREEN IS THE CONVERSATION: the
     // engine revived it on its own (keep going, after a restart or an end),
     // and the room follows it under its new id, as it follows its own resume.
     if (out.sid && e.type === 'session.started' && !late && !viewingSid && e.prior && e.prior === S.active && S.active !== out.sid) showSession(out.sid);
-    if (e.type === 'session.started' && out.sid) home.wantsFolders = false;
+    if (e.type === 'session.started' && out.sid && !e.hands) home.wantsFolders = false;
     const here = !!out.sid && out.sid === currentSession()?.sid;
     // A session not on screen changes only its own state: its state, its question,
     // its unread light. Its words, and its meta events too (a subagent's
@@ -694,7 +704,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       for (const it of out.changed) dirty.add(it);
       if (e.type === 'subagent.progress' && e.taskId) agentDirty.add(e.taskId);
     } else if (out.sid && out.changed.length && !wasUnread) tabsDirty = true;
-    onNeedsYou(needsYou(S));
+    // (the hands' asks are answered on the room's card, not in kode: they do not light kode's door)
+    onNeedsYou([...S.sessions.values()].some((x) => x.waiting > 0 && !x.hands));
     if (!late && (e.type === 'usage.context' || e.type === 'turn.ended' || e.type === 'session.state')) maybeCompact(S.sessions.get(e.sid), e);
     if (e.type === 'turn.ended' && !late && globalThis.document?.visibilityState === 'hidden') tab.done = true;
     markTab();
@@ -702,7 +713,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (e.type === 'session.ended') offerNoteBack(S.sessions.get(e.sid));
     if (e.type === 'turn.ended' && !late) rememberTurn(S.sessions.get(e.sid), e);
     if (homeRun && !late && e.sid) homeTick(e);   // a line said from the home screen, followed there (runFromSite)
-    if (e.type === 'turn.ended' && !late && e.sid && e.sid === currentSession()?.sid && mic.release && mic.loop && !mic.target) speakReply(currentSession());
+    // a line the presence wrote in its room, followed there (handsFromRoom); the computer's asks have no session
+    if (handsRun && !late && (e.sid || e.type === 'consent.pending' || e.type === 'consent.resolved')) handsTick(e);
+    // (and kode's note that they are at work, or done, is redrawn with them)
+    if (e.sid && S.sessions.get(e.sid)?.hands && /^(session\.(started|ended|state)|turn\.(started|ended)|permission\.)/.test(e.type)) engineDirty = true;
+    if (e.type === 'turn.ended' && !late && e.sid && e.sid === currentSession()?.sid && !currentSession()?.hands && mic.release && mic.loop && !mic.target) speakReply(currentSession());
     frame();
   }
 
@@ -917,6 +932,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   // --- the frame ------------------------------------------------------------------
   function open() {
+    ownTurn();   // (kode's conversation, put off while only the presence's hands were connected, is picked up now)
     connect();
     // Already open: a pairing link that arrived since (main.js, hashchange)
     // is still this screen's to act on.
@@ -1451,7 +1467,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       later.addEventListener('click', () => { pref(UPDATE_LATER, offer.version); offer = null; renderChrome(); });
       banners.push(h('div.cv-note.cv-update', `y3kode ${hello?.version || ''} is answering, and ${offer.version} is out. `, go, ' · ', later));
     }
-    if (viewingSid && s) banners.push(h('div.cv-note', 'A past session, read-only. ', resumeButton(s)));
+    if (viewingSid && s?.hands) banners.push(handsNote(s, true));
+    else if (viewingSid && s) banners.push(h('div.cv-note', 'A past session, read-only. ', resumeButton(s)));
+    // the presence's hands at work here from its room (handsFromRoom): said, with a look one press away
+    const hw = viewingSid ? null : handsAtWork();
+    if (hw) banners.push(handsNote(hw, false));
     // BURN (0.3.17): while the switch is on, a strip says what the unattended turn is doing, and opens
     // to a read-only feed of it (what it said, which tools it ran), refreshed every few seconds
     if (S.burn?.on) banners.push(burnStrip(S.burn));
@@ -3285,7 +3305,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   const told = new Set();
   function offerNoteBack(s) {
-    if (!s || told.has(s.sid) || !companion() || !link?.sendBack || !s.usage.turns) return;
+    // (the presence's own hands are not told about: what they did went back to the room as it happened)
+    if (!s || s.hands || told.has(s.sid) || !companion() || !link?.sendBack || !s.usage.turns) return;
     if (pref('y3k-code:noteback') === 'always') { told.add(s.sid); link.sendBack(draftBack(s)).then((r) => toast(r.ok ? `told ${companion()?.name}` : r.error)); return; }
     s.noteBack = { text: draftBack(s) };
     if (currentSession()?.sid === s.sid) renderDock();
@@ -3806,16 +3827,231 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (done) homeRun = null;
     try { run.onTick?.(snap); } catch { /* the card's own trouble is the card's */ }
   }
-  // the turn's reply, as it would be said aloud: its prose, the code taken out
-  function replyOf(s) {
+  // the turn's reply, as it would be said aloud: its prose, the code taken out (the hands' is longer: handsTick)
+  function replyOf(s, max = 500) {
     const parts = [];
     for (let i = s.items.length - 1; i >= 0; i--) {
       const it = s.items[i];
       if (it.kind === 'user') break;
       if (it.kind === 'assistant' && it.parentUid == null) parts.unshift((it.blocks || []).filter((b) => b.kind === 'text' && b.text).map((b) => b.text).join('\n\n'));
     }
-    return spokenProse(parts.filter(Boolean).join('\n\n'), 500);
+    return spokenProse(parts.filter(Boolean).join('\n\n'), max);
   }
+
+  // THE PRESENCE'S HANDS, FROM ITS ROOM (Colin, 6 Dec 2026: "Give Orion's orb room the same hands Orion has in kode,
+  // so that mid-conversation, with the same voice, memory and body, Orion can browse the web, open and look at pages
+  // of the y3k site itself as screenshots, and read and edit the code, all without leaving the room or breaking the
+  // flow of talking ... keep kode the same"). A line the presence writes in its room (<<hands: …>>, main.js) goes to
+  // a conversation of its own here, never kode's: one for the account, marked as the hands by the engine (0.3.27:
+  // session.start hands, session.send from 'room'), begun in the folder of kode's conversation and kept, so the next
+  // reach goes on in it. It is never the conversation on screen (S.active), never the one picked up (continueLast),
+  // never voiced (take); kode shows it read-only (showHands) and lists it among the running ones (fullList). It works
+  // in auto where the tool offers it, else accept edits, on the orb screen's model, effort and ultracode (own-brain.js
+  // roomModel, roomEffort, roomUltracode). Its turn is followed for the room's card (room-hands.js) as runFromSite's
+  // is for the home screen's: what it is doing, an ask that waits on the person, the page it looked at, and how it
+  // ended, which the presence then says in its own voice. The page only asks: the engine keeps the hands' own rules
+  // (pushing, merging, publishing and deploying ask; the computer's own yes for the room, once a folder).
+  // → { ok, sid, project } | { ok: false, why: empty · busy · unpaired · offline · old · nofolder · declined · refused, error? }
+  let handsRun = null;      // { sid, text, at, skip, onTick, web, shot, question }
+  let handsGoing = false;   // a reach on its way, before its line is sent
+  let handsOnly = false;    // connected for the hands alone: kode's conversation is not picked up for them (doHello)
+  let pickUpOwed = false;   // ...and is picked up when kode itself is opened or spoken to (ownTurn)
+  const handsSet = new Map();   // sid → { model, effort } last asked of it from here
+  const handsKey = () => `y3k-code:hands:${companion()?.handle || ''}`;
+  function keptHands() {
+    try { const k = JSON.parse(pref(handsKey()) || 'null'); return k && typeof k.sid === 'string' && typeof k.cwd === 'string' ? k : null; } catch { return null; }
+  }
+  function keepHands(s) {
+    if (!s?.sid || !s.cwd || !companion()) return;
+    pref(handsKey(), JSON.stringify({ sid: s.sid, cwd: s.cwd, ...(s.providerSessionId ? { providerSessionId: s.providerSessionId } : {}) }));
+  }
+  // kode's own turn: what was put off while the page was connected for the hands alone is done now
+  function ownTurn() {
+    if (!handsOnly) return;
+    handsOnly = false;
+    if (pickUpOwed && !S.active && transport && S.conn === 'connected') { pickUpOwed = false; continueLast(); }
+  }
+  // the folder of kode's conversation: the one here, else the newest kode holds (never the hands' own, nor a second opinion)
+  async function handsFolder() {
+    const a = activeSession(S);
+    if (a?.cwd && !a.hands) return a.cwd;
+    const r = await cmd({ cmd: 'session.list' }).catch(() => null);
+    const rows = Array.isArray(r?.sessions) ? r.sessions : [];
+    return rows.find((x) => x && typeof x.cwd === 'string' && x.cwd && !x.hands && !x.aside && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))))?.cwd || null;
+  }
+  const handsMode = () => ((S.providers.find((p) => p.id === 'claude')?.modes || MODES).includes('auto') ? 'auto' : 'acceptEdits');
+  // the hands' conversation in that folder: the one kept, live or picked up again, else a new one
+  async function handsConversation(cwd) {
+    const k = keptHands();
+    if (k && k.cwd === cwd) {
+      const had = S.sessions.get(k.sid);
+      if (had?.hands && had.state !== 'ended' && !had.closing) return had;
+      const r = await cmd({ cmd: 'session.resume', provider: 'claude', cwd, sid: k.sid, ...(k.providerSessionId ? { providerSessionId: k.providerSessionId } : {}), hands: true }).catch(() => null);
+      if (r?.code === 'too-many') return { ok: false, why: 'refused', error: refusedWhy(r, undefined, 'claude') };
+      if (r?.ok && r.sid) {
+        const s = (await settled(r.sid)) || S.sessions.get(r.sid);
+        if (s && s.state !== 'ended') {
+          s.hands = true;
+          keepHands(s);
+          // (picked up, it works in the folder's remembered mode: the hands' own is asked for again)
+          if (s.mode !== handsMode()) await cmd({ cmd: 'session.setMode', sid: s.sid, mode: handsMode() }).catch(() => null);
+          return s;
+        }
+      }
+      // gone, lost, or kode's: a new one, below
+    }
+    const want = { model: roomModel('claude') || 'default', effort: roomEffort() };
+    const r = await cmd({ cmd: 'session.start', provider: 'claude', cwd, mode: handsMode(), hands: true,
+      ...(want.model !== 'default' ? { model: want.model } : {}), ...(want.effort ? { effort: want.effort } : {}) }).catch(() => null);
+    if (!r?.ok || !r.sid) return { ok: false, why: 'refused', error: r ? refusedWhy(r, 'Your hands could not begin.', 'claude') : undefined };
+    const s = (await settled(r.sid)) || S.sessions.get(r.sid);
+    if (!s || s.state === 'ended') return { ok: false, why: 'refused', error: s?.ended?.detail ? String(s.ended.detail).slice(0, 300) : undefined };
+    s.hands = true;
+    handsSet.set(s.sid, { model: want.model, effort: want.effort });
+    keepHands(s);
+    return s;
+  }
+  // the orb screen's choices, asked of the hands where they differ from what they were last asked from here
+  // (effort back to the default cannot be asked of a live conversation: the engine takes levels only)
+  async function handsChoose(s) {
+    const want = { model: roomModel('claude') || 'default', effort: roomEffort(), ultra: roomUltracode() };
+    const had = { ...(handsSet.get(s.sid) || {}) };
+    if (want.model !== had.model) { const r = await cmd({ cmd: 'session.setModel', sid: s.sid, model: want.model }).catch(() => null); if (r?.ok) had.model = want.model; }
+    if (want.effort && want.effort !== had.effort) { const r = await cmd({ cmd: 'session.setEffort', sid: s.sid, effort: want.effort }).catch(() => null); if (r?.ok) had.effort = want.effort; }
+    handsSet.set(s.sid, had);
+    const u = s.ultracode;
+    if (u && u.available === false && want.ultra) return;
+    if (u ? !!u.requested !== want.ultra : want.ultra) await cmd({ cmd: 'session.setUltracode', sid: s.sid, on: want.ultra }).catch(() => null);
+  }
+  async function handsFromRoom(text, onTick) {
+    const t = String(text || '').replace(/^[\s/]+/, '').trim().slice(0, 2400);   // (a line starting "/" would go to Claude Code as a command)
+    if (!t) return { ok: false, why: 'empty' };
+    if (handsRun || handsGoing) return { ok: false, why: 'busy' };
+    handsGoing = true;
+    try {
+      if (!transport && !root) handsOnly = true;
+      connect();
+      // (whose page this is, learned first where the site knows it: connect waits for it, three seconds at most)
+      for (let i = 0; i < 40 && !transport && bindAsk === 'asking'; i++) await new Promise((r) => setTimeout(r, 100));
+      connect();
+      if (!transport) return { ok: false, why: 'unpaired' };
+      for (let i = 0; i < 150 && !(hello && S.conn === 'connected'); i++) await new Promise((r) => setTimeout(r, 100));
+      if (!hello || S.conn !== 'connected') return { ok: false, why: 'offline' };
+      if (helloRun) await helloRun.catch(() => {});
+      if (!versionAtLeast(hello.version, HANDS_ENGINE) || hello.hands !== true) return { ok: false, why: 'old', version: hello.version || null };
+      if (!companion()) return { ok: false, why: 'unpaired' };
+      const cwd = await handsFolder();
+      if (!cwd) return { ok: false, why: 'nofolder' };
+      const s = await handsConversation(cwd);
+      if (!s?.sid) return s || { ok: false, why: 'refused' };
+      await handsChoose(s);
+      // followed from before it is sent, as runFromSite's is
+      const run = { sid: s.sid, text: t, at: Date.now(), skip: s.state === 'running' || s.state === 'waiting' ? 1 : 0, onTick: typeof onTick === 'function' ? onTick : null, web: false, shot: null };
+      handsRun = run;
+      const r = await cmd({ cmd: 'session.send', sid: s.sid, text: t, from: 'room' }).catch(() => null);
+      if (!r?.ok) {
+        if (handsRun === run) handsRun = null;
+        return { ok: false, why: r?.code === 'declined' ? 'declined' : 'refused', error: r ? refusedWhy(r, undefined, 'claude') : undefined };
+      }
+      if (handsRun === run) handsTick();
+      return { ok: true, sid: run.sid, project: folderName(s.cwd) };
+    } finally { handsGoing = false; }
+  }
+  // what reads the web: the web's own tools, the look, a command that fetches
+  const LOOK_TOOL = 'mcp__y3k__look';
+  const handsWeb = (e) => e.kind === 'web' || /^(WebFetch|WebSearch)$/.test(String(e.name || '')) || e.name === LOOK_TOOL
+    || (/^(Bash|PowerShell)$/.test(String(e.name || '')) && /\b(curl|wget|Invoke-WebRequest|iwr)\b|https?:\/\//i.test(String(e.input?.command || '').slice(0, 4000)));
+  const SHOT = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+  function handsTick(e) {
+    const run = handsRun;
+    if (!run) return;
+    // the conversation going on under a new id is still these hands
+    if (e?.type === 'session.started' && e.prior && e.prior === run.sid && e.sid) { run.sid = e.sid; const n = S.sessions.get(e.sid); if (n) { n.hands = true; keepHands(n); } }
+    if (e?.sid && e.sid !== run.sid) return;
+    const s = S.sessions.get(run.sid);
+    if (!s) return;
+    if (e?.type === 'look.shot' && typeof e.thumb === 'string' && e.thumb.length <= 200000 && SHOT.test(e.thumb)) {
+      run.shot = { thumb: e.thumb, host: String(e.host || '').slice(0, 200), title: String(e.title || '').slice(0, 200) };
+      run.web = true;
+    }
+    if (e?.type === 'tool.call' && handsWeb(e)) run.web = true;
+    let done = null;
+    if (e?.type === 'turn.ended') {
+      let u = null;
+      for (let i = s.items.length - 1; i >= 0 && !u; i--) if (s.items[i].kind === 'user') u = s.items[i];
+      const ours = !!u && lineOf(u.text) === lineOf(run.text);
+      if (!ours && run.skip > 0) run.skip -= 1;
+      else done = { ...(turnToRemember(s, e.status) || { project: folderName(s.cwd), ask: run.text, did: '', files: [], outcome: e.status === 'success' ? 'done' : e.status === 'interrupted' ? 'stopped' : 'failed' }), reply: replyOf(s, 1500) };
+    } else if (e?.type === 'session.ended') {
+      done = { project: folderName(s.cwd), ask: run.text, did: '', files: [], outcome: s.ended?.reason === 'stopped' ? 'stopped' : 'failed', reply: '' };
+    }
+    const req = done ? null : openRequest(s);
+    // a question of theirs is answered nowhere on the page (kode shows them read-only): the room's card offers stop,
+    // and the presence, told it, asks the person in words (room-hands.js cueWords)
+    if (req?.kind === 'question') run.question = String(req.questions?.[0]?.question || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (done) { done.web = run.web; done.shot = run.shot; if (run.question) done.question = run.question; }
+    const snap = { sid: run.sid, project: folderName(s.cwd), at: s.turn?.at || run.at, doing: done ? '' : nowDoing(s),
+      request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question',
+        ...(req.kind === 'question' && run.question ? { question: run.question } : {}) } : null,
+      shot: run.shot, web: run.web,
+      // the computer asking first (its yes for the room, once a folder), said on the card: it is answered there, not here
+      computer: [...S.consent.values()].some((c) => c && (c.kind === 'hands.room' || c.kind === 'folder.trust')),
+      done };
+    if (done) { handsRun = null; keepHands(s); }
+    try { run.onTick?.(snap); } catch { /* the card's own trouble is the card's */ }
+  }
+  async function handsAnswer(requestId, decision) {
+    const sid = handsRun?.sid;
+    if (!sid || !requestId) return { ok: false };
+    const r = await cmd({ cmd: 'permission.answer', sid, requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: 'once' }).catch(() => null);
+    return { ok: !!r?.ok, error: r?.error };
+  }
+  // the turn, never the conversation, as Esc stops it in the room
+  async function handsStop() {
+    const sid = handsRun?.sid;
+    if (!sid) return { ok: false };
+    const r = await cmd({ cmd: 'session.interrupt', sid }).catch(() => null);
+    return { ok: !!r?.ok, error: r?.error };
+  }
+  // off (no conversation of the hands running) · idle · working · waiting (on the person); memory: they carry the
+  // presence's own memory, as kode's conversations do when ONE ORION is on here (withSelf; the engine carries it
+  // from 0.3.26, older than the hands)
+  function handsState() {
+    const k = keptHands();
+    const run = handsRun;
+    const s = S.sessions.get(run?.sid || k?.sid || '');
+    const folder = s?.cwd ? folderName(s.cwd) : k ? folderName(k.cwd) : '';
+    const memory = !!companion() && !!link?.self && selfPref() === 'on';
+    if (!run) return { state: s?.hands && s.state !== 'ended' ? 'idle' : 'off', folder, sid: s?.sid || null, memory };
+    const req = s ? openRequest(s) : null;
+    return { state: req ? 'waiting' : 'working', folder, sid: run.sid, doing: s ? nowDoing(s) : '', secs: Math.max(0, Math.round((Date.now() - (s?.turn?.at || run.at)) / 1000)), memory };
+  }
+  // The hands' conversation in kode, read-only: what they did, as it happened (the dock is shut on it; "back" leaves it)
+  async function showHands() {
+    const sid = handsRun?.sid || keptHands()?.sid;
+    if (!sid || !ui) return false;
+    if (!S.sessions.has(sid)) await loadInto(sid).catch(() => false);
+    const s = S.sessions.get(sid);
+    if (!s) return false;
+    s.hands = true;
+    viewingSid = sid; s.unread = false;
+    rebuildTranscript(); renderChrome(); renderDock();
+    return true;
+  }
+  function leaveHands() { viewingSid = null; rebuildTranscript(); renderChrome(); renderDock(); }
+  // said in kode while the hands work there, with a look at them one press away; and over their conversation, read-only
+  const handsName = () => companion()?.name || DEFAULT_PRESENCE_NAME;
+  function handsNote(s, viewing) {
+    if (viewing) {
+      const back = h('button.cv-link', { type: 'button' }, 'back');
+      back.addEventListener('click', () => leaveHands());
+      return h('div.cv-note.cv-handsnote', `${handsName()}'s hands, from the room: read-only here. `, back);
+    }
+    const look = h('button.cv-link', { type: 'button' }, 'look');
+    look.addEventListener('click', () => { showHands(); });
+    return h('div.cv-note.cv-handsnote', `${handsName()}'s hands are at work from the room, in ${folderName(s.cwd)}. `, look);
+  }
+  const handsAtWork = () => [...S.sessions.values()].find((x) => x.hands && (x.state === 'running' || x.state === 'waiting')) || null;
   // THE ORB, THROUGH THE ROOM (4 Dec 2026; styles.css, THE CONVERSATION SCROLLS NATIVELY). The conversation takes the
   // pointer over the whole room now, so a press in a gap between the bubbles lands on the scroller. It is the orb's
   // still: handed to its canvas with the real pointer's id, which the canvas captures (body.js), so the moves and the
@@ -4620,7 +4856,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       const stop = h('button.btn', { type: 'button', 'aria-label': `Stop ${x.title || folderName(x.cwd) || 'this session'}` }, 'Stop');
       stop.addEventListener('click', async () => { if (await stopSession(x)) redrawHome(); });
       return h('div.cv-fullrow', h('i.cv-live.' + (x.waiting ? 'ask' : x.state === 'running' ? 'run' : 'ok')),
-        h('span.cv-fulltitle', x.title || 'new session'), h('span.muted.cv-small', `${AGENT_NAME[x.provider] || x.provider} · ${folderName(x.cwd)}`), stop);
+        h('span.cv-fulltitle', x.hands ? `${handsName()}'s hands` : x.title || 'new session'), h('span.muted.cv-small', `${AGENT_NAME[x.provider] || x.provider} · ${folderName(x.cwd)}`), stop);
     });
     return rows.length ? h('div.cv-card.cv-full', rows) : null;
   }
@@ -4992,13 +5228,21 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // for the site: is anything running (the broadcast lock asks this)
     busy: () => liveSessions(S).length > 0,
     // a line said to the conversation from elsewhere on the site (social.kodeSay)
-    say: (text) => sayFromSite(text),
+    // (both are kode's own: what the hands put off is picked up first, ownTurn)
+    say: (text) => { ownTurn(); return sayFromSite(text); },
     // ...or said from the home screen and followed there, the room left shut (social.kodeRun, main.js homeRun)
-    run: (text, onTick) => runFromSite(text, onTick),
+    run: (text, onTick) => { ownTurn(); return runFromSite(text, onTick); },
     answer: (sid, requestId, decision) => answerFromSite(sid, requestId, decision),
     // ...and stopped from there, as Esc in the room stops it (the turn, never the session)
     stop: (sid) => cmd({ cmd: 'session.interrupt', sid }).then((r) => ({ ok: !!r?.ok, error: r?.error })),
     homeRunning: () => !!homeRun,
+    // the presence's hands, reached for from its room (social.kodeHands, room-hands.js): a line for them, followed
+    // there; their ask answered there, once; their turn stopped; where they are; and their conversation, shown here
+    hands: (text, onTick) => handsFromRoom(text, onTick),
+    handsAnswer: (requestId, decision) => handsAnswer(requestId, decision),
+    handsStop: () => handsStop(),
+    handsState: () => handsState(),
+    showHands: () => showHands(),
     // a caption the house would have drawn over the room (main.js showCaption): a message here instead
     caption: (text, who) => caption(text, who),
     // the conversation as Markdown (/export), and the engine's hello, for the tests

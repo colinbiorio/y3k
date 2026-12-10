@@ -139,5 +139,6 @@ export function createHomeRun({ run, answer, stop, openKode, onDone, doc = globa
     if (!r?.ok && mine === seq) close();
     return r || { ok: false, why: 'refused' };
   }
-  return { start, close, get open() { return !!el; }, _snap: () => snap };
+  // working: its card is up and the run has not ended (the card has no ✕ until it has; room-hands.js waits on it)
+  return { start, close, get open() { return !!el; }, get working() { return !!el && !snap?.done; }, _snap: () => snap };
 }

@@ -368,6 +368,9 @@ export function apply(S, e, { replay = false } = {}) {
       if (!s.startedAt) s.startedAt = e.t || Date.now();
       Object.assign(s, { provider: e.provider, cwd: e.cwd, mode: e.mode || s.mode, model: e.model || s.model, effort: e.effort || s.effort, providerSessionId: e.providerSessionId || s.providerSessionId, title: e.title || s.title });
       if (e.named) s.named = true;
+      // the presence's hands (y3kode 0.3.27): a conversation reached for from
+      // its room, never taken for the conversation here (code-view.js handsFromRoom)
+      if (e.hands) s.hands = true;
       // continuing another session (Continue it, or gone back to before a
       // message): which one, and up to which of the person's messages — the
       // view draws that conversation above this one (code-view.js linkPrior)

@@ -96,7 +96,8 @@ await ok('only the coder\'s own finished words are voiced: not its thinking, a s
   assert.equal(forVoice({ ...said, parentCallId: 'call_task' }), false, 'a subagent\'s');
   assert.equal(forVoice({ ...said, history: true }), false, 'said once already, when it was new');
   const view = readFileSync(new URL('../src/code/code-view.js', import.meta.url), 'utf8');
-  assert.match(view, /if \(forVoice\(e\)\) \{/, 'the view asks it of each event');
+  // …save the presence's hands, whose words go back to the room, to be said there in its own voice (room-hands.js)
+  assert.match(view, /if \(forVoice\(e\) && !S\.sessions\.get\(e\.sid\)\?\.hands\) \{/, 'the view asks it of each event, and not of the hands\'');
 });
 
 await ok('the slider: five ranks, remembered, Friend by default', () => {
