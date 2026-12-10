@@ -152,6 +152,27 @@ computer or its network, by address, or by a name that stands for one when the
 engine asks (your browser asks again by itself, so that last check keeps the
 plain case and is not a lock).
 
+**A message is words (0.3.30).** The hands write commit messages and pull
+request bodies, and the hook used to read them as commands: "make the publish
+step safer" asked about a publish nobody was making. Now what git's and gh's own
+message flags carry (`git commit`, `tag`, `merge`, `notes` and `stash` with
+`-m`; `gh pr`, `issue` and `release` with `--title`, `--body` and `--notes`) is
+taken out before the hook reads the line, but only where it is plainly words to
+every reading: a quoted string with nothing in it the shell would run, or a
+here-document given to `cat` (`"$(cat <<'EOF' … EOF)"`) with nothing in it the
+shells read two ways, in a line whose every command is one of a few that cannot
+change what another runs. The bash of macOS (3.2, which is also `/bin/sh`) reads
+such a here-document as code three times over, to find where `$( … )` ends, to
+expand it, and to expand braces, and a message made for it can end the `$(`
+early and run what follows. So the hook follows bash 3.2's own scan and takes a
+message out only where it ends at the same place the grammar does. Each rule
+was tried in the shells on a Mac (bash 3.2, sh and zsh 5.9); the tests run 2,000
+seeded messages through them, and taking out any one of eighteen guards makes a
+test fail (the ban on control characters is caution: bash 3.2 doubles two of
+them as it scans, and nothing was seen to come of it). Anything else is read
+whole, as before, and the backstop still reads all that is left. bash 4 and 5
+were not tried.
+
 **The hands, tried for real.** The tests drive a fake Claude Code; what the
 hands may do rests on what the real one does with their settings. From a
 clone, `node scripts/hands-trial.mjs --go` runs this engine against the

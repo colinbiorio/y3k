@@ -10,7 +10,7 @@
 // Every outside thing is a stand-in (test/fakes/claude.mjs); no real browser is opened and no model is called.
 import assert from 'node:assert';
 import { request } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,6 +99,19 @@ await ok('the commands carry it: hands on a start or a pick-up, a line from the 
 
 console.log('\nthe okay before anything goes live, in words:');
 
+// A MESSAGE GIVEN AS "$(cat <<'EOF' … EOF⏎)" IS CODE AFTER ALL TO THE BASH OF macOS (3.2, /bin/bash and /bin/sh), tried
+// 10 Dec 2026: a line joined to the next by its backslash, a `)` or a backtick that ends the $( early, a backtick inside
+// "…" that reads on to the next backtick, a brace that makes a line EOF, a comment that hides a `)` from one of its
+// readings and not the other, an EOF that is not the delimiter's line; each would run the `git push` inside it. (And a
+// here-document that is expanded, or run.)
+const msg = (body, d = "'EOF'") => `git commit -m "$(cat <<${d}\n${body}\nEOF\n)"`;
+const BASH32 = [
+  msg('E\\\nOF\ngit push'), msg(')"; git push; echo "'), msg(') `git push`'), msg('"\nE{,x}OF\ngit push\n"'), msg(`'"' '\${' '$('\ngit push`),
+  msg('# (\n)`git push`'), msg("'('\n)`git push`"), msg('"`"\n)`git push`"`'), msg('$(git push)', 'EOF'), msg('`git push`', 'EOF'),
+  "git commit -m \"$(cat <<'EOF'\nmsg\n EOF\n)\" ; echo '\nEOF\n)\" ; git push ; echo '", msg('"`"`"\n)"; git push; # `'),
+  msg('fix\n\tEOF\ngit push', "-'EOF'"),
+];
+
 const ASKS = [
   // the usual spellings, and the ones a Bash rule misses (code.claude.com/docs/en/permissions, "What a Bash rule doesn't match")
   'git push', 'git push origin main', 'git -C . push origin main', 'git -c push.default=current push origin main', '/usr/bin/git push', '\\git push',
@@ -130,9 +143,19 @@ const ASKS = [
   "gh alias set --shell p 'git push'", "ruby -e 'system \"git push origin main\"'", "perl -e 'system \"git push origin main\"'",
   'sh -c "$(echo Z2l0IHB1c2g= | base64 -d)"', "eval \"$(printf 'git push')\"", 'bash -c "$CMD"', 'make deploy', 'just ship', 'task release:prod', './deploy.sh', 'bash deploy.sh',
   'curl -X POST https://api.render.com./deploy/srv-1',
+  // WHAT A MESSAGE FLAG CARRIES IS TAKEN OUT ONLY WHERE IT IS PLAINLY WORDS (10 Dec 2026): not a git alias's or a rebase's
+  // command, not another program's here-document, not a `cat` that is not cat; and never what bash 3.2 reads as code
+  "git -c 'alias.ci=!git push' ci", "git rebase -x 'git push' main", "gh codespace ssh -- -t 'git push'",
+  "node -e \"$(cat <<'EOF'\nrequire('child_process').execSync('git push')\nEOF\n)\"", "cat <<'EOF' | node\nrequire('child_process').execSync('git push')\nEOF",
+  "alias cat=sh; git commit -m \"$(cat <<'EOF'\ngit push\nEOF\n)\"", "PATH=./bin:$PATH; git commit -m \"$(cat <<'EOF'\ngit push\nEOF\n)\"",
+  "cat() { sh; }; git commit -m \"$(cat <<'EOF'\ngit push\nEOF\n)\"", ...BASH32,
+  // (bash's `hash -p` and zsh's `hash cat=` make the message's cat a shell, in the same line: tried, 10 Dec 2026)
+  "hash -p /bin/sh cat; git commit -m \"$(cat <<'EOF'\ngit push\nEOF\n)\"", "hash cat=/bin/sh; git commit -m \"$(cat <<'EOF'\ngit push\nEOF\n)\"",
 ];
 // the backstop's false alarms: the words appear, nothing pushes; it asks plainly, one card, never a refusal
-const PLAIN = ['echo "git push"', 'grep -rn "git push" .', "echo 'npm publish'", 'cat notes.md # then vercel --prod', 'printf "%s" "gh pr merge"', "echo 'heroku deploy'"];
+const PLAIN = ['echo "git push"', 'grep -rn "git push" .', "echo 'npm publish'", 'cat notes.md # then vercel --prod', 'printf "%s" "gh pr merge"', "echo 'heroku deploy'",
+  // (only what a message flag carries is taken out; the word after any other flag stays, and is read)
+  'git commit -m x --author "git push <a@b.c>"', 'gh pr comment 5 --body x --repo "git push"'];
 const QUIET = [
   'git status', 'git log --oneline -5', 'git diff', 'git commit -m "fix the push button"', 'git add -A', 'git fetch', 'git pull', 'npm test', 'npm run build',
   'npm run test:ship-time', 'node test/look.test.mjs', 'node scripts/ship-notes.mjs', 'gh pr view 12', 'gh pr list', 'gh api repos/o/r/pulls', 'gh api -X GET repos/o/r -f per_page=5',
@@ -157,6 +180,8 @@ const WORDS = [
   'x=$(serverless deploy)', 'if serverless deploy; then echo ok; fi', 'STAGE=prod serverless deploy', 'sudo -u www /usr/local/bin/serverless deploy', 'cd app && terraform apply', 'surge dist', 'yarn release',
   // a line handed to a shell is read as its own commands; a line continued; a flag with its number attached
   'bash -lc "cd app && serverless deploy"', "sh -c 'terraform apply'", 'serverless \\\n  deploy --stage prod', 'make -j4 release', 'echo building; serverless deploy',
+  // after a flag that takes no word, the next word is read as a word (10 Dec 2026; before, this was the cost of the rule)
+  'tool --verbose deploy', 'tool -v deploy', 'tool --no-color publish',
 ];
 const WORDS_QUIET = [
   'cargo build --release', 'cargo run --release', 'dotnet build -c Release', 'cmake --build build --config Release', 'swift build -c release', 'xcodebuild -configuration Release',
@@ -171,9 +196,23 @@ const WORDS_QUIET = [
   "git tag -a v1 -m \"$(cat <<'EOF'\n- the publish step is safer\n- deploy notes\nEOF\n)\"",
   "cat > notes.md <<'EOF'\nHow we deploy the site\nthen publish\nEOF", "python3 - <<'PY'\nprint('deploy')\nPY", '# deploy later\nls', 'node build.mjs # before the deploy',
   'echo "we publish on fridays"; ls', 'node --test --test-name-pattern publish', 'pytest -k deploy', 'xcodebuild -configuration Release', 'go build -tags release', 'node test/wake.test.mjs 2>&1 | tail -5',
-  // (and this one is the cost of that last rule, said in hands.mjs: a flag that takes no word, before the verb)
-  'tool --verbose deploy',
+  // WHAT A MESSAGE FLAG CARRIES IS TAKEN OUT WHERE IT IS PLAINLY WORDS (10 Dec 2026): after git's and gh's own message
+  // flags, a quoted string or a here-document; and a test runner's filter is not the package manager's verb
+  msg('make the publish step safer'), 'git commit -m "make the publish step safer"', 'git commit -m "fix\n\nmake the publish step safer"',
+  'git commit -am "make the publish step safer"', msg("make the 'publish' step safer (see the deploy notes)"),
+  msg('fix the wake\n\nnpm publish waits for the card'), 'git commit -m "fix the wake\n\nnpm publish waits for the card"',
+  "gh pr comment 5 --body \"$(cat <<'EOF'\nmake the release notes\nEOF\n)\"", 'gh pr comment 5 --body "make the release notes"',
+  "gh pr comment 5 --body \"$(cat <<'EOF'\nfix the wake\n\ngit push happens later\nEOF\n)\"", "git tag -a v2 -m \"$(cat <<'EOF'\nmake publish safer\nEOF\n)\"",
+  msg('a list, with commas.\n\n# a heading, with a reason\n- é, and 🤖 (a robot)\n\tnpm publish waits'), 'npm run test -- --grep publish', 'npm test -- --grep deploy',
+  // (a line that only looks like the end is not the end, to any of the shells)
+  msg('the end is not here\n EOF\nnpm publish waits for the card'),
 ];
+// and where a message is not plainly words to every reading, or its word goes on after it, it is read as it was before,
+// and its words can ask
+const WHOLE = [msg("don't double the wake\n\nnpm publish waits for the card"), msg('fix the wake (closes #5)\n\nnpm publish waits for the card'),
+  msg('step (one\n\nnpm publish waits for the card'), msg('fix {a,b}\n\nnpm publish waits for the card'), msg('costs $5\n\nnpm publish waits for the card'),
+  msg('a\\b\n\nnpm publish waits for the card'), msg('fix the wake\n\nnpm publish waits for the card', 'EOF'),
+  msg('fix the wake\n\nnpm publish waits for the card') + 'x'];
 // what reads a saved sign-in is never run by the hands (a push or a merge could be done with it, past every card)
 const CREDS = ['gh auth token', 'gh auth status -t', 'gh auth status --show-token', 'git credential fill', 'printf "host=github.com\\n" | git credential fill',
   'git credential-osxkeychain get', 'security find-internet-password -s github.com -w',
@@ -185,6 +224,7 @@ await ok('pushing, merging, publishing and deploying ask, however they are spell
   for (const c of PLAIN) assert.equal(handsVerdict(c)?.decision, 'ask', c);
   for (const c of WORDS) assert.equal(handsVerdict(c)?.decision, 'ask', c);
   for (const c of WORDS_QUIET) assert.equal(handsVerdict(c), null, c);
+  for (const c of WHOLE) assert.equal(handsVerdict(c)?.decision, 'ask', c);
   assert.deepEqual(handsVerdict('gcloud app deploy'), { decision: 'ask', reason: 'This may push, merge, publish or deploy, so your presence\'s hands ask you first.' });
   // where only the backstop found it, the card says so plainly
   for (const c of ['cat notes.md # then vercel --prod', "echo 'heroku deploy'"]) {
@@ -200,6 +240,43 @@ await ok('pushing, merging, publishing and deploying ask, however they are spell
   assert.match(handsVerdict("echo 'git push' | sh").reason, /^This runs something that cannot be read before it runs/);
   for (const c of CREDS) assert.equal(handsVerdict(c)?.decision, 'deny', c);
   assert.match(handsVerdict('gh auth token').reason, /reads a saved sign-in or password, so the hands leave it to the person/);
+});
+
+await ok('a here-document message is taken out only where every shell here reads it as the same words, tried in them, seeded', () => {
+  // bash 3.2 and sh, and zsh, where they are; each is given only `cat`, so a line that ran would not be found. A message
+  // is made of the pieces each reading takes its own way, with a `git push` line in it: where the check says nothing, every
+  // shell must print the message whole, and nothing else.
+  const shells = [['/bin/bash'], ['/bin/sh'], ['/bin/zsh', '-f']].filter(([sh]) => existsSync(sh));
+  if (process.platform === 'win32' || !shells.length) return;
+  const bin = mkdtempSync(join(tmpdir(), 'hands-sh-'));
+  try {
+    symlinkSync(existsSync('/bin/cat') ? '/bin/cat' : '/usr/bin/cat', join(bin, 'cat'));
+    const locales = [{}, ...(process.env.LANG ? [{ LANG: process.env.LANG }] : [])];
+    let seed = 20261210;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
+    const TOK = [['a', 24], [' ', 12], ['\n', 8], ['make the publish step', 4], ['(', 4], [')', 4], ["'", 3], ['"', 3], ['`', 2], ['#', 3], [',', 3],
+      ['.', 2], ['\t', 2], ['EOF', 2], ['\nEOF\n', 1], ['\n EOF\n', 1], ['\nEOF \n', 1], ['\n\tEOF\n', 1], [')"', 1], ['"$(', 1], ['<<', 1], [';', 1],
+      ['|', 1], ['&', 1], ['*', 1], ['~', 1], ['!', 1], ['\u00e9', 1], ['\u{1F916}', 1], ['{a,b}', 1], ['E{,x}OF', 1], ['\\', 1], ['$', 1], ['$(', 1], ['\x01', 1]];
+    const total = TOK.reduce((n, [, w]) => n + w, 0);
+    const pick = () => { let r = rnd() * total; for (const [t, w] of TOK) if ((r -= w) < 0) return t; return 'a'; };
+    const part = () => { let t = ''; for (let i = Math.floor(rnd() * 12); i > 0; i--) t += pick(); return t; };
+    let quiet = 0;
+    for (let c = 0; c < 2000; c++) {
+      const body = part() + '\ngit push\n' + part();
+      const dash = rnd() < 0.2 ? '-' : '', r = rnd(), q = r < 0.7 ? "'" : r < 0.9 ? '"' : '';
+      const word = `"$(cat <<${dash}${q}EOF${q}\n${body}\nEOF\n)"`;
+      if (handsVerdict(`git commit -m ${word}`)) continue;
+      quiet += 1;
+      const want = body.split('\n').map((l) => (dash ? l.replace(/^\t+/, '') : l)).join('\n').replace(/\n+$/, '') + '|T';
+      for (const [sh, ...flags] of shells) for (const loc of locales) {
+        const run = spawnSync(sh, [...flags, '-c', `printf '%s' ${word}; printf '|T'`], { env: { PATH: bin, ...loc }, cwd: bin, timeout: 5000, encoding: 'utf8' });
+        assert.equal(run.stdout, want, `${sh} ${loc.LANG ?? 'C'}: ${JSON.stringify(word)}`);
+        assert.equal(run.stderr, '', `${sh} ${loc.LANG ?? 'C'}: ${JSON.stringify(word)}`);
+      }
+    }
+    assert.ok(quiet >= 150, `only ${quiet} were taken out: the trial would prove little`);
+    for (const c of BASH32) assert.equal(handsVerdict(c)?.decision, 'ask', c);
+  } finally { rmSync(bin, { recursive: true, force: true }); }
 });
 
 await ok('the keys\' folders, y3kode\'s own and where the look\'s browsers live are never named by a command, however the path is written', () => {
@@ -947,8 +1024,8 @@ try {
     un();
   });
 
-  await ok('the engine is 0.3.29 (the hands\' part came with 0.3.27), and its package says so', () => {
-    assert.equal(VERSION, '0.3.29');
+  await ok('the engine is 0.3.30 (the hands\' part came with 0.3.27), and its package says so', () => {
+    assert.equal(VERSION, '0.3.30');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {
