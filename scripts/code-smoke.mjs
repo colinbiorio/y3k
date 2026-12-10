@@ -226,6 +226,13 @@ try {
   const drawnX = await page.evaluate(() => { const e = window.Y3K.body.eye().proj; return ((1 - e[8]) / 2) * innerWidth; });
   check('the orb is drawn at the middle of the window', Math.abs(drawnX - geo.vw / 2) < 6, JSON.stringify({ drawnX, vw: geo.vw }));
 
+  // ONE ORION (#205, 6 Dec) asks once whether the presence codes as itself; this run says
+  // "Not now", the path where orion writes the coder a note instead (with a yes there is no
+  // one to write to: code-view.js askForNote)
+  await page.waitForSelector('.cv-selfask', { timeout: 10000 });
+  check('kode asks once whether orion codes as itself', /be the one who codes here\?/.test(await page.textContent('.cv-selfask')));
+  await page.click('.cv-selfask .btn:not(.btn-allow)');
+  await page.waitForFunction(() => !document.querySelector('.cv-selfask'), null, { timeout: 5000 });
   // orion writes the coder a note; it waits, editable, for the first message
   await page.waitForSelector('.cv-notecard:not(.writing) .cv-noteta', { timeout: 10000 });
   const noteShown = await page.inputValue('.cv-notecard .cv-noteta');
