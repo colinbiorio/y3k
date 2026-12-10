@@ -5043,6 +5043,7 @@ body.in-code .home-panel-head { display: none; }
 .code-root .it.sys.cv-turnsum::after { display: none; }
 .cv-turnsum > i { flex: 1; min-width: 16px; height: 1px; background: linear-gradient(90deg, transparent, rgba(220, 225, 235, 0.16), transparent); }
 .cv-turnsumtext { flex: 0 1 auto; min-width: 0; text-align: center; }
+.cv-turnsumtext > span, .cv-turnsumtext > button { white-space: nowrap; }   /* a part breaks between parts, never inside ("41.7k re-read") */
 .cv-pane .cv-turnfiles { padding: 0; border: 0; background: none; cursor: pointer; text-decoration: underline dotted rgba(220, 225, 235, 0.35); text-underline-offset: 3px; }
 .cv-pane .cv-turnfiles:hover { color: #e7e9ee; }
 

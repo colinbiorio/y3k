@@ -469,6 +469,11 @@ function turnSum(it, ctx) {
     } else parts.push(h('span', { title: list }, kids));
   }
   if (it.tokens) parts.push(h('span', { title: `${(it.tin || 0).toLocaleString()} in, ${(it.tout || 0).toLocaleString()} out, as the coding tool reported them` }, `${fmtTokens(it.tokens)} tokens`));
+  // WHAT IT READ AGAIN (2026-12-10). Every step of a turn reads the whole
+  // conversation again, from the cache; the tool counts that apart from the
+  // tokens above, and in a long conversation it is most of the cost (measured
+  // 9 Dec: three quarters). Said beside the tokens so the weight is seen.
+  if (it.reread) parts.push(h('span.cv-reread', { title: `${it.reread.toLocaleString()} tokens of the conversation read again from the cache this turn${it.cwrite ? `, and ${it.cwrite.toLocaleString()} newly written to it` : ''}, as the coding tool reported them. Every step reads the whole conversation again, so a long one costs most here. A smaller room, under the context ring, keeps it down.` }, `${fmtTokens(it.reread)} re-read`));
   // how fast it wrote (state.js turnRate): marked ~ when the tool gave only the
   // turn's whole length, tools included, which undercounts the model
   if (it.tps) parts.push(h('span', { title: it.tpsRough ? 'Output tokens over the whole turn, tools included: the model itself wrote faster.' : 'Output tokens over the time the model spent writing, as the coding tool timed it.' }, `${it.tpsRough ? '~' : ''}${Math.round(it.tps)} tok/s`));

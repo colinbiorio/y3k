@@ -138,7 +138,7 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForSelector('.cv-list .it.cv-turnsum', { timeout: T(20000) });
   const sum = await page.textContent('.cv-list .it.cv-turnsum');
-  check('under its reply: how long, its file, its tokens, its cost, who pays', /^Worked \S+ · 1 file \+1 −1 · \d[\d.]*k? tokens( · \d+ tok\/s)? · \$\d+\.\d\d covered$/.test(sum || ''), sum);
+  check('under its reply: how long, its file, its tokens, its cost, who pays', /^Worked \S+ · 1 file \+1 −1 · \d[\d.]*k? tokens( · \d[\d.]*[kM]? re-read)?( · \d+ tok\/s)? · \$\d+\.\d\d covered$/.test(sum || ''), sum);
   check('and only one', (await page.$$('.cv-list .it.cv-turnsum')).length === 1);
   check('no working line once it has landed', !(await page.$('.cv-working')));
   await shot('1-turn-summary');

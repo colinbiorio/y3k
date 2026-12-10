@@ -263,7 +263,13 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-08** (latest) — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
+- **2026-12-10** (latest) — **A turn says what it read again.** Under every reply, kode's hairline now says how much
+  of the conversation the turn read again from the cache: `Worked 30s · 138 tokens · 2.2M re-read · $4.06 covered`. The
+  tokens beside it were only the new ones, so a long conversation looked nearly free while each step read it all again
+  (measured 9 Dec: three quarters of the cost). Taken from Claude Code's own count (`cache_read_input_tokens`, summed over
+  the turn's steps), shown only where a tool reported it; the hover gives the exact count and the cache writes, and
+  points to the room under the context ring. Track 1 of project unbottlenecked (`src/code/state.js`, `render/items.js`).
+- **2026-12-08** — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
   that 'komputer' works as intended -- i asked orion to open up my instagram and tiktok from komputer but it wasn't able
   to -- the ai should be able to browse the web right from the home screen." (1) THE READING WINDOW COMES BACK: a mind
   window closed with its close light stayed hidden until a reload, so every page after it went to a window nobody could

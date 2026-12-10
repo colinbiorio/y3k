@@ -301,7 +301,7 @@ try {
   // the turn's summary, under its reply (2026-10-08)
   await page.waitForSelector('.cv-list .it.cv-turnsum', { timeout: 10000 });
   const sum = await page.textContent('.cv-list .it.cv-turnsum');
-  check('the turn landed with its summary: how long, its file, its tokens, its cost, who pays', /^Worked \S+ · 1 file \+1 −1 · \d+ tokens( · \d+ tok\/s)? · \$\d+\.\d\d covered$/.test(sum || ''), sum);
+  check('the turn landed with its summary: how long, its file, its tokens, its cost, who pays', /^Worked \S+ · 1 file \+1 −1 · \d+ tokens( · \d[\d.]*[kM]? re-read)?( · \d+ tok\/s)? · \$\d+\.\d\d covered$/.test(sum || ''), sum);
   await shot('4-allowed');
 
   // THE CONTEXT PANEL: the ring opens it; the breakdown opens in it; Escape closes it
