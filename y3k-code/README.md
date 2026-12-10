@@ -156,22 +156,38 @@ plain case and is not a lock).
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own
 message flags carry (`git commit`, `tag`, `merge`, `notes` and `stash` with
-`-m`; `gh pr`, `issue` and `release` with `--title`, `--body` and `--notes`) is
+`-m`, `--message` or a cluster ending in `m` such as `-am`; `gh pr`, `issue` and
+`release` with `--title`/`-t`, `--body`/`-b`, `--notes`/`-n` and `--subject`) is
 taken out before the hook reads the line, but only where it is plainly words to
-every reading: a quoted string with nothing in it the shell would run, or a
-here-document given to `cat` (`"$(cat <<'EOF' … EOF)"`) with nothing in it the
-shells read two ways, in a line whose every command is one of a few that cannot
-change what another runs. The bash of macOS (3.2, which is also `/bin/sh`) reads
-such a here-document as code three times over, to find where `$( … )` ends, to
-expand it, and to expand braces, and a message made for it can end the `$(`
-early and run what follows. So the hook follows bash 3.2's own scan and takes a
-message out only where it ends at the same place the grammar does. Each rule
-was tried in the shells on a Mac (bash 3.2, sh and zsh 5.9); the tests run 2,000
-seeded messages through them, and taking out any one of eighteen guards makes a
-test fail (the ban on control characters is caution: bash 3.2 doubles two of
-them as it scans, and nothing was seen to come of it). Anything else is read
-whole, as before, and the backstop still reads all that is left. bash 4 and 5
-were not tried.
+each shell it was checked against: a quoted string with nothing in it the shell
+would run, or a here-document given to `cat` (`"$(cat <<'EOF' … EOF)"`) with
+nothing in it the shells read two ways; all in plain ASCII, in a line whose
+every command is one of a few plain ones (git, gh, cd, ls, echo and the like),
+with no alias, function, assignment, glob or expansion anywhere. Only the
+message's words are taken out; the rest of the line is read as before (and git
+may still run the folder's own hooks, as it always would).
+
+The bash of macOS (3.2, which is also `/bin/sh`) reads such a here-document as
+code three times over, to find where `$( … )` ends, to expand it, and to expand
+braces, and a message made for it can end the `$(` early and run what follows.
+So the hook follows bash 3.2's own scan and takes a message out only where it
+ends at the same place the grammar does. bash 5.1 to 5.3 end a here-document
+inside `$( … )` at a line that only begins with the delimiter (`EOF)`), so a
+message with such a line is never taken out (read in their source by a second
+reader; no bash 4 or 5 was tried). And in an older East Asian locale (Shift JIS,
+GBK, GB18030, Big5), bash and sh read the bytes of a character outside ASCII as
+that locale's, and one can take the `\` or the backtick after it as its own:
+tried, a push hidden that way ran. So a line holding any character outside ASCII
+is read whole.
+
+Each rule was tried in the shells on a Mac (bash 3.2, sh and zsh 5.9; in C, the
+person's own locale, and Shift JIS, Big5 and GBK); the tests run 2,500 seeded
+messages through them, and taking out any one of twenty guards makes a test fail
+(the ban on control characters is caution: bash 3.2 doubles two of them as it
+scans, and nothing was seen to come of it). Anything else is read whole, as
+before, and the backstop still reads all that is left: npm, pnpm, yarn or bun
+followed anywhere in its command by publish, ship or deploy asks, a test
+runner's filter (`npm test -- --grep publish`) too, as before 0.3.30.
 
 **The hands, tried for real.** The tests drive a fake Claude Code; what the
 hands may do rests on what the real one does with their settings. From a

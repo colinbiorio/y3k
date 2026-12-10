@@ -562,6 +562,11 @@ export function handsVerdict(command, keep = null, cwd = null) {
   const GH_SAYS = new Set(['pr create', 'pr edit', 'pr comment', 'pr review', 'pr merge', 'issue create', 'issue edit', 'issue comment', 'release create', 'release edit']);
   const GIT_OWN = ['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--exec-path', '--list-cmds', '--attr-source'];
   const prose = (src) => {
+    // AND ONLY IN PLAIN ASCII (a second reader, 10 Dec 2026). Where the person's locale is an older East Asian one (Shift
+    // JIS, GBK, GB18030, Big5), bash and sh read the bytes of a character outside ASCII as characters of that locale, and
+    // one of those can take the byte after it, a `\` or a backtick, as its own: "Á\"" is closed where it looks escaped,
+    // and a backtick is no backtick. So a line holding any character outside ASCII is read whole, as before.
+    if (/[^\x00-\x7f]/.test(src)) return src;
     const n = src.length, cuts = [];
     // bash 3.2's scan of "$( … )" from i, just inside it, on text with no backslash, `$` or brace in it → the index of
     // the `)` it ends at, or -1 where this reading is not sure of it. Quotes and backticks are passed over whole and
@@ -593,7 +598,12 @@ export function handsVerdict(command, keep = null, cwd = null) {
         const e = src.indexOf('\n', j);
         const line = src.slice(j, e < 0 ? n : e);
         j = e < 0 ? n : e + 1;
-        if ((m[1] ? line.replace(/^\t+/, '') : line) === d) break;   // the line that ends it, exactly as the shell's
+        const bare = m[1] ? line.replace(/^\t+/, '') : line;
+        if (bare === d) break;   // the line that ends it, exactly as the shell's
+        // and a line that only begins as that one does is not followed at all: inside "$( … )" bash 5.1 ends a
+        // here-document at `EOF)`, and 5.2 and 5.3 at any line that begins with the delimiter and a `)`, with what
+        // follows on that line live (read in their source by a second reader, 10 Dec 2026; there is no bash 5 here to try)
+        if (bare.startsWith(d)) return -1;
       }
       const close = /^[ \t\n]*\)"/.exec(src.slice(j, j + 200));
       if (!close) return -1;
@@ -703,8 +713,11 @@ export function handsVerdict(command, keep = null, cwd = null) {
     /(^|[^\w-])git(\s+-{1,2}[\w.-]+(=\S*)?(\s+[^\s-]\S*)?)*\s+(push|send-pack)(\s|$)/i,
     /(^|[^\w.-])git-(push|send-pack|http-push)\b/i,
     /(^|[^\w-])gh\b[^;&|\n]*?\s(merge|workflow\s+run|release\s+(?!list\b|view\b|download\b)[a-z]+|repo\s+sync)(\s|$)/i,
-    // (the package manager's own verb, or the script it is told to run: `npm test -- --grep publish` publishes nothing)
-    /(^|[^\w-])(npm|pnpm|yarn|bun)(\s+-{1,2}[\w.-]+(=\S*)?(\s+[^\s-]\S*)?)*\s+((run|run-script)(\s+-{1,2}[\w.-]+(=\S*)?)*\s+)?(publish|ship|deploy)(\s|$)/i,
+    // (broad on purpose: publish, ship or deploy anywhere after the package manager, before the shell breaks the line.
+    // A narrower reading, only its own verb or the script it is told to run, let `npm run --loglevel silent ship`,
+    // `pnpm run --reporter silent ship` and `yarn workspace y3k ship` through (a second reader, 10 Dec 2026), as an
+    // option's value, a workspace or a filter can stand between them. So `npm test -- --grep publish` asks, as before.)
+    /(^|[^\w-])(npm|pnpm|yarn|bun)\b[^;&|\n]*?\s(publish|ship|deploy)(\s|$)/i,
     /(^|[^\w-])ship\.mjs\b/i,
     /(^|[^\w-])(vercel|netlify|fly|flyctl|wrangler|firebase|heroku|render)\b[^;&|\n]*?\s(deploy|deploys|--prod)(\s|$)/i,
   ];
