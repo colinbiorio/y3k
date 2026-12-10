@@ -1272,6 +1272,126 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
 
   // THE PICKER (Colin, 29 Nov 2026: "the first click on the model dropdown should only list the top model tiers -- a
   // second click or 'more models' option lists a longer, scrollable list of all offered models from your provider")
+  // THE ROOM'S HANDS, KODE'S SIDE (s4; a second reader, 10 Dec 2026: the page's half had no test of its own). A made-up
+  // engine at 0.3.31 that carries the hands: it keeps each command, answers it, and plays its events back over the
+  // bridge's stream, as y3kode does. Kode's own conversation is in /tmp/h, never picked up (no transcript to pick up).
+  const handsEngine = ({ live = [], loads = {} } = {}) => {
+    const sent = [];
+    let emit = null, n = 1;
+    let seq = Math.max(0, ...Object.values(loads).flat().map((e) => e.seq || 0));   // (the stream goes on from what a load hands over)
+    const ev = (e) => emit?.({ epoch: 'E1', seq: ++seq, t: Date.now(), ...e });
+    window.y3kCode = {
+      cmd: async (o) => {
+        sent.push(o);
+        if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.31', hands: true, sessions: live };
+        if (o.cmd === 'session.list') return { ok: true, sessions: [{ sid: 'k1', provider: 'claude', cwd: '/tmp/h', title: 'kode work' }] };
+        if (o.cmd === 'session.load') return loads[o.sid] ? { ok: true, live: true, events: loads[o.sid] } : { ok: false };
+        if (o.cmd === 'session.start') {
+          const sid = `h${++n}`;
+          setTimeout(() => { ev({ sid, type: 'session.started', provider: 'claude', cwd: o.cwd, mode: o.mode, hands: !!o.hands }); ev({ sid, type: 'session.ready' }); }, 0);
+          return { ok: true, sid };
+        }
+        if (o.cmd === 'session.send') {
+          setTimeout(() => { ev({ sid: o.sid, type: 'message.user', text: o.text }); ev({ sid: o.sid, type: 'turn.started' }); }, 0);
+          return { ok: true };
+        }
+        return { ok: true };
+      },
+      onEvent: (cb) => { emit = cb; return () => { emit = null; }; },
+      since: async () => [],
+    };
+    return { sent: (c) => sent.filter((o) => o.cmd === c), ev };
+  };
+  const handsStore = (kept) => {
+    const had = 'localStorage' in globalThis, real = globalThis.localStorage;
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    return () => { if (had) globalThis.localStorage = real; else delete globalThis.localStorage; delete window.y3kCode; };
+  };
+  const handsTill = async (pred, ms = 3000) => { const t0 = Date.now(); while (!pred() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 10)); return pred(); };
+  const handsLink = { companion: () => ({ name: 'Nova', handle: 'ada' }), talk: () => {} };
+
+  await ok('the hands, kode\'s side: their own conversation, never the one here; one thing at a time; their ask answered once; a page fetched marks their news as the web\'s; the next line goes to the same conversation', async () => {
+    const kept = new Map();
+    const undo = handsStore(kept);
+    try {
+      const eng = handsEngine();
+      const cv = await viewWith('handsA', { link: handsLink, settleMs: 300 });
+      const ticks = [];
+      const first = cv.hands('look at the home page', (snap) => ticks.push(snap));
+      // a second line while the first is still on its way: not begun
+      assert.deepEqual(await cv.hands('and the about page'), { ok: false, why: 'busy' });
+      const r = await first;
+      assert.ok(r.ok && /^h\d+$/.test(r.sid) && r.project === 'h', JSON.stringify(r));
+      const start = eng.sent('session.start');
+      assert.equal(start.length, 1);
+      assert.ok(start[0].hands === true && start[0].cwd === '/tmp/h' && start[0].provider === 'claude', JSON.stringify(start[0]));
+      assert.deepEqual(eng.sent('session.send').map((o) => [o.sid, o.text, o.from]), [[r.sid, 'look at the home page', 'room']]);
+      assert.deepEqual(JSON.parse(kept.get('y3k-code:hands:ada')), { sid: r.sid, cwd: '/tmp/h' }, 'kept for this presence');
+      await settle(5);
+      assert.ok(!cv._state.active, 'the hands\' conversation is never the one kode shows');
+      // ...and while they work, nothing more is begun
+      assert.deepEqual(await cv.hands('a third thing'), { ok: false, why: 'busy' });
+      assert.equal(eng.sent('session.send').length, 1);
+      assert.equal(cv.handsState().state, 'working');
+      // their ask, answered from the room: this once, never always
+      assert.deepEqual(await cv.handsAnswer('q1', 'allow'), { ok: true, error: undefined });
+      assert.deepEqual(eng.sent('permission.answer').map((o) => [o.sid, o.requestId, o.decision, o.scope]), [[r.sid, 'q1', 'allow', 'once']]);
+      // a page fetched: their news is the web's
+      eng.ev({ sid: r.sid, type: 'tool.call', id: 't1', name: 'WebFetch', input: { url: 'https://example.com/' } });
+      eng.ev({ sid: r.sid, type: 'turn.ended', status: 'success' });
+      assert.ok(await handsTill(() => ticks.some((s) => s.done)), 'done');
+      const done = ticks.find((s) => s.done).done;
+      assert.equal(done.web, true, JSON.stringify(done));
+      assert.equal(done.outcome, 'done');
+      assert.equal(cv.handsState().state, 'idle');
+      // the next line goes to the same conversation, not a new one
+      const again = await cv.hands('now the footer');
+      assert.ok(again.ok && again.sid === r.sid, JSON.stringify(again));
+      assert.equal(eng.sent('session.start').length, 1);
+      assert.deepEqual(eng.sent('session.send').map((o) => o.sid), [r.sid, r.sid]);
+      // stopped from the room: the turn, never the conversation
+      assert.deepEqual(await cv.handsStop(), { ok: true, error: undefined });
+      assert.deepEqual(eng.sent('session.interrupt').map((o) => o.sid), [r.sid]);
+      assert.equal(eng.sent('session.close').length, 0);
+    } finally { undo(); }
+  });
+
+  await ok('the hands, kode\'s side, after a reload or from another tab: at something already, nothing is begun or sent into it; kode shows them read-only, never "ended", never "Continue it"', async () => {
+    const kept = new Map([['y3k-code:hands:ada', JSON.stringify({ sid: 'h1', cwd: '/tmp/h', providerSessionId: 'p' })]]);
+    const undo = handsStore(kept);
+    try {
+      const eng = handsEngine({
+        live: [{ sid: 'h1', provider: 'claude', cwd: '/tmp/h', state: 'running', hands: true }],
+        loads: { h1: [
+          { epoch: 'E1', seq: 1, sid: 'h1', type: 'session.started', provider: 'claude', cwd: '/tmp/h', mode: 'auto', hands: true, providerSessionId: 'p' },
+          { epoch: 'E1', seq: 2, sid: 'h1', type: 'session.ready' },
+          { epoch: 'E1', seq: 3, sid: 'h1', type: 'message.user', text: 'from the other tab' },
+          { epoch: 'E1', seq: 4, sid: 'h1', type: 'turn.started' },
+        ] },
+      });
+      const cv = await viewWith('handsB', { link: handsLink, settleMs: 300 });
+      assert.deepEqual(await cv.hands('look at the home page'), { ok: false, why: 'busy' });
+      assert.equal(eng.sent('session.send').length, 0, 'nothing sent into it');
+      for (const c of ['session.start', 'session.resume', 'session.setModel', 'session.setEffort', 'session.setMode', 'session.setUltracode']) assert.equal(eng.sent(c).length, 0, c);
+      assert.equal(cv.handsState().state, 'working');
+      assert.ok(!cv._state.active);
+      // kode opened on them: read-only, and what they are at is not called an end
+      cv.open(); await settle(10); tick();
+      assert.equal(await cv.showHands(), true);
+      tick(); await settle(); tick();
+      const text = () => room().textContent;
+      assert.match(text(), /Nova's hands, from the room: read-only here/);
+      assert.doesNotMatch(text(), /has ended/);
+      assert.doesNotMatch(text(), /Continue it/);
+      // ...nor once they have ended
+      eng.ev({ sid: 'h1', type: 'session.ended', reason: 'exited' });
+      await settle(); tick();
+      assert.doesNotMatch(text(), /Continue it/);
+      assert.equal(cv.handsState().state, 'off');
+      cv.close();
+    } finally { undo(); }
+  });
+
   await ok('the picker: the first click is each family\'s newest and the model on now; "More models" is every model by family; a pick sets it by the tool\'s own name; Codex by its own families', async () => {
     const asked = bridge();
     // (a pick fires the select's own 'change', as a browser's does; the stand-in has no dispatchEvent of its own)

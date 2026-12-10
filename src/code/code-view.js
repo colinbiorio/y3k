@@ -3125,8 +3125,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     arrange(d.box, [slash.items.length ? slash.wrap : shortcuts.open ? shortcuts.el : null, d.orbit, who, d.clip, d.pick, canHear ? d.mic : null, d.ta, d.follow, d.act]);   // the menu's wrap, its list inside
     pourIn(d.box);
 
-    keyed(d.foot, ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,
-      () => (ended ? endedBar(s) : h('div.cv-hint', h('span.cv-modehint.m-' + (s.mode || 'ask'), MODE_INFO[s.mode]?.long || ''), h('span.muted', ' · shift+tab to change · ? for shortcuts'))));
+    // (the hands' conversation, looked at from here, is theirs: no "has ended", no way to take it up as kode's own; the
+    // banner over it says whose it is and leads back. A second reader, 10 Dec 2026)
+    const handsLook = !!viewingSid && !!s.hands;
+    keyed(d.foot, handsLook ? `hands|${s.sid}` : ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,
+      () => (handsLook ? h('div.cv-hint') : ended ? endedBar(s) : h('div.cv-hint', h('span.cv-modehint.m-' + (s.mode || 'ask'), MODE_INFO[s.mode]?.long || ''), h('span.muted', ' · shift+tab to change · ? for shortcuts'))));
     arrange(ui.dock, [d.strip.firstChild ? d.strip : null, d.chips.el, chatHost ? null : d.box, d.foot.el]);
   }
 
@@ -3510,7 +3513,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
 
   function resumeButton(s) {
-    if (!s.providerSessionId) return null;
+    if (!s.providerSessionId || s.hands) return null;   // (the hands' conversation is never taken up as kode's)
     const b = h('button.cv-link', { type: 'button' }, 'Continue it');
     b.addEventListener('click', async () => {
       if (lost.has(s.providerSessionId)) { goOnBefore(); return; }
@@ -3944,6 +3947,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (!cwd) return { ok: false, why: 'nofolder' };
       const s = await handsConversation(cwd);
       if (!s?.sid) return s || { ok: false, why: 'refused' };
+      // at something already that this page is not following (another tab's, or from before a reload): one thing at a
+      // time, and nothing is changed or sent into it (a second reader, 10 Dec 2026)
+      if (s.state === 'running' || s.state === 'waiting') return { ok: false, why: 'busy' };
       await handsChoose(s);
       // followed from before it is sent, as runFromSite's is
       const run = { sid: s.sid, text: t, at: Date.now(), skip: s.state === 'running' || s.state === 'waiting' ? 1 : 0, onTick: typeof onTick === 'function' ? onTick : null, web: false, shot: null };
@@ -4022,7 +4028,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const s = S.sessions.get(run?.sid || k?.sid || '');
     const folder = s?.cwd ? folderName(s.cwd) : k ? folderName(k.cwd) : '';
     const memory = !!companion() && !!link?.self && selfPref() === 'on';
-    if (!run) return { state: s?.hands && s.state !== 'ended' ? 'idle' : 'off', folder, sid: s?.sid || null, memory };
+    // (with no run of this page's, the conversation itself says it is at something: begun in another tab, or before a
+    // reload. A second reader, 10 Dec 2026)
+    if (!run) {
+      const busy = !!s?.hands && (s.state === 'running' || s.state === 'waiting');
+      return { state: busy ? (openRequest(s) ? 'waiting' : 'working') : s?.hands && s.state !== 'ended' ? 'idle' : 'off', folder, sid: s?.sid || null, memory };
+    }
     const req = s ? openRequest(s) : null;
     return { state: req ? 'waiting' : 'working', folder, sid: run.sid, doing: s ? nowDoing(s) : '', secs: Math.max(0, Math.round((Date.now() - (s?.turn?.at || run.at)) / 1000)), memory };
   }
