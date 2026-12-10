@@ -234,6 +234,9 @@ console.log('\nCodex, with the person\'s own sign-in:');
     const ctx = ev.filter((e) => e.type === 'usage.context').pop();
     assert.equal(ctx.limit, 400000);
     assert.equal(ctx.used, 5200);
+    // the turn's own tokens (2026-12-10): both calls, the new input apart from the cached
+    const ut = ev.filter((e) => e.type === 'usage.turn').pop();
+    assert.deepEqual([ut.inputTokens, ut.cacheRead, ut.outputTokens, ut.cacheApart], [5500, 2500, 300, true]);
     assert.equal(ev.filter((e) => e.type === 'usage.limits').pop().windows[0].utilization, 0.23, 'a sparse update merges');
     assert.equal(ev.filter((e) => e.type === 'turn.ended').pop().status, 'success');
   });

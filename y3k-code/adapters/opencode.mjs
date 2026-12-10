@@ -167,10 +167,13 @@ export function createMapper({ emit, cwd = '', sessionId = null, modelLimit = nu
         if (info.time?.completed && !m.ended) {
           m.ended = true;
           const tk = info.tokens || {};
+          // what the context holds: new input and the cache read together (OpenCode's `input` is
+          // the new part alone: its own total is input + output + reasoning + cache.read); the turn's
+          // tokens are the new part, and the cache read is said apart (cacheApart, 2026-12-10)
           const input = (tk.input | 0) + (tk.cache?.read | 0);
           const output = (tk.output | 0) + (tk.reasoning | 0);
           emit({ type: 'message.end', id: info.id, stopReason: info.finish || null });
-          if (!sub) emit({ type: 'usage.turn', inputTokens: input, outputTokens: output, cacheRead: tk.cache?.read | 0, cacheWrite: tk.cache?.write | 0, costUsd: info.cost ?? null, durationMs: 0, model: `${info.providerID}/${info.modelID}` });
+          if (!sub) emit({ type: 'usage.turn', inputTokens: tk.input | 0, outputTokens: output, cacheRead: tk.cache?.read | 0, cacheApart: true, cacheWrite: tk.cache?.write | 0, costUsd: info.cost ?? null, durationMs: 0, model: `${info.providerID}/${info.modelID}` });
           if (!sub && modelLimit && input + output) emit({ type: 'usage.context', used: input + output, limit: modelLimit, percent: Math.round((100 * (input + output)) / modelLimit), source: 'context' });
           // what a subagent spends is the session's spend too
           if (typeof info.cost === 'number') { cost += info.cost; emit({ type: 'usage.cost', totalUsd: cost, apiEquivalent: false }); }

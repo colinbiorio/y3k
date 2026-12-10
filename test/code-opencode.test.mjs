@@ -72,9 +72,11 @@ await ok('thinking and text stream, and each block is written down when it finis
   for (const d of of('message.delta')) assert.ok(of('message.start').some((s) => s.id === d.id), 'every delta belongs to a started message');
 });
 
-await ok('usage per step: cache reads count as input, reasoning as output; cost adds up', () => {
+await ok('usage per step: the new input, the cache read apart (2026-12-10), reasoning as output; cost adds up', () => {
   const u = of('usage.turn')[0];
-  assert.equal(u.inputTokens, 1200);
+  assert.equal(u.inputTokens, 1000, 'OpenCode\'s own total is input + output + reasoning + cache.read: its input is the new part');
+  assert.equal(u.cacheRead, 200);
+  assert.equal(u.cacheApart, true);
   assert.equal(u.outputTokens, 80);
   assert.equal(of('usage.context')[0].limit, 32768);
   const costs = of('usage.cost').map((e) => e.totalUsd);

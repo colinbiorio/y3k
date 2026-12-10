@@ -139,13 +139,26 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
         const used = u.last?.totalTokens ?? null;
         const limit = u.modelContextWindow ?? null;
         emit({ type: 'usage.context', used, limit, percent: used != null && limit ? Math.round((100 * used) / limit) : null, source: 'context' });
-        lastUsage = u.last || null;
+        // THE TURN'S OWN (2026-12-10): `last` is the latest model call alone and `total` the
+        // thread's, so the turn is the total's growth since it began; a turn that finds no total
+        // from before (a resumed thread) starts from the total less its first call. Codex counts
+        // cached input INSIDE inputTokens (OpenAI's way), so the new input is the difference.
+        if (u.total) {
+          // (a total smaller than where the turn began is a thread that started its count again)
+          if (!turnBase || (u.total.inputTokens | 0) < (turnBase.inputTokens | 0)) turnBase = u.last ? sub3(u.total, u.last) : u.total;
+          lastUsage = sub3(u.total, turnBase);
+          prevTotal = u.total;
+        } else lastUsage = u.last || null;
         return;
       }
       case 'account/rateLimits/updated': return onLimits(p.rateLimits, true);
       case 'turn/completed': {
         const t = p.turn || {};
-        if (lastUsage) emit({ type: 'usage.turn', inputTokens: lastUsage.inputTokens | 0, outputTokens: lastUsage.outputTokens | 0, cacheRead: lastUsage.cachedInputTokens | 0, cacheWrite: 0, costUsd: null, durationMs: t.durationMs | 0, model });
+        if (lastUsage) {
+          const cached = Math.max(0, lastUsage.cachedInputTokens | 0), input = Math.max(0, (lastUsage.inputTokens | 0) - cached);
+          emit({ type: 'usage.turn', inputTokens: input, outputTokens: lastUsage.outputTokens | 0, cacheRead: cached, cacheWrite: 0, cacheApart: true, costUsd: null, durationMs: t.durationMs | 0, model });
+        }
+        lastUsage = null; turnBase = prevTotal;   // a turn that heard nothing says nothing, not the last one's numbers
         emit({ type: 'turn.ended', turnId: t.id, status: t.status === 'completed' ? 'success' : t.status === 'interrupted' ? 'interrupted' : 'error', error: t.error?.message || null });
         turnId = null;
         setState('idle');
@@ -166,6 +179,8 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
     }
   }
   let lastUsage = null;
+  let prevTotal = null, turnBase = null;   // the thread's running total, and where this turn's began
+  const sub3 = (a, b) => ({ inputTokens: (a.inputTokens | 0) - (b.inputTokens | 0), cachedInputTokens: (a.cachedInputTokens | 0) - (b.cachedInputTokens | 0), outputTokens: (a.outputTokens | 0) - (b.outputTokens | 0) });
 
   function onLimits(rl, sparse) {
     if (!rl) return;

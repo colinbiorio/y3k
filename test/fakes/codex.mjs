@@ -55,7 +55,9 @@ async function turn(turnId, input) {
     note('item/completed', { threadId: thread, turnId, item: { ...change, status: 'completed' } });
   } else note('item/completed', { threadId: thread, turnId, item: { ...change, status: 'declined' } });
   note('turn/plan/updated', { threadId: thread, turnId, explanation: null, plan: [{ step: 'Read hello.txt', status: 'completed' }, { step: 'Change the word', status: 'inProgress' }] });
-  note('thread/tokenUsage/updated', { threadId: thread, turnId, tokenUsage: { total: { totalTokens: 5200, inputTokens: 5000, cachedInputTokens: 0, outputTokens: 200, reasoningOutputTokens: 50 }, last: { totalTokens: 5200, inputTokens: 5000, cachedInputTokens: 1000, outputTokens: 200, reasoningOutputTokens: 50 }, modelContextWindow: 400000 } });
+  // two model calls in the turn, the thread's total growing (cached input is inside inputTokens, as Codex counts)
+  note('thread/tokenUsage/updated', { threadId: thread, turnId, tokenUsage: { total: { totalTokens: 3100, inputTokens: 3000, cachedInputTokens: 0, outputTokens: 100, reasoningOutputTokens: 20 }, last: { totalTokens: 3100, inputTokens: 3000, cachedInputTokens: 0, outputTokens: 100, reasoningOutputTokens: 20 }, modelContextWindow: 400000 } });
+  note('thread/tokenUsage/updated', { threadId: thread, turnId, tokenUsage: { total: { totalTokens: 8300, inputTokens: 8000, cachedInputTokens: 2500, outputTokens: 300, reasoningOutputTokens: 70 }, last: { totalTokens: 5200, inputTokens: 5000, cachedInputTokens: 2500, outputTokens: 200, reasoningOutputTokens: 50 }, modelContextWindow: 400000 } });
   note('account/rateLimits/updated', { rateLimits: { primary: { usedPercent: 23, windowDurationMins: 300, resetsAt: 1790444400 } } });
   note('item/started', { threadId: thread, turnId, item: { id: 'm1', type: 'agentMessage', text: '' } });
   note('item/agentMessage/delta', { threadId: thread, turnId, itemId: 'm1', delta: 'Done — ' });

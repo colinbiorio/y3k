@@ -668,11 +668,11 @@ export function apply(S, e, { replay = false } = {}) {
       if (s.turn) {
         s.turn.tin += e.inputTokens | 0; s.turn.tout += e.outputTokens | 0;
         // the conversation read again from the cache (2026-12-10): most of what a long one costs.
-        // Claude Code's alone: its count is the whole turn's and apart from the input. Codex's
-        // adapter sends the last step's cached input, already inside its input, and OpenCode's
-        // adds the cache to its input, so theirs would say the same tokens twice (owed: the
-        // adapters, in a y3kode release).
-        if (s.provider === 'claude') { s.turn.cread += Number(e.cacheRead) || 0; s.turn.cwrite += Number(e.cacheWrite) || 0; }
+        // Claude Code's count is the whole turn's and apart from the input. Codex's and OpenCode's
+        // adapters before y3kode's next release put the cache inside the input (Codex's for the
+        // last step alone), so theirs would say the same tokens twice: only an engine that says
+        // `cacheApart` is believed for them.
+        if (s.provider === 'claude' || e.cacheApart === true) { s.turn.cread += Number(e.cacheRead) || 0; s.turn.cwrite += Number(e.cacheWrite) || 0; }
         if (e.durationMs > 0) s.turn.ms = e.durationMs;
         if (e.apiMs > 0) s.turn.apiMs += e.apiMs;   // the model's own time (turnRate)
       }
