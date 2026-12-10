@@ -128,9 +128,12 @@ lines:
    y3kode 0.3.27; a push asked and stopped by a no, with the real Claude Code,
    on 9 Dec: `scripts/hands-trial.mjs --go`).
 5. Not yet: they work in the person's real folder, not a sandbox. Claude Code's
-   own OS sandbox for their conversations is still to be judged; nothing is
-   offered before the engine `room-hands.js` names as `HANDS_ENGINE`, which is
-   the switch.
+   own OS sandbox for their conversations was tried on 10 Dec 2026 and is to be
+   switched on in y3kode 0.3.31 (local ports kept shut, so a command cannot
+   answer the engine's own approval page). Nothing is offered before the engine
+   `room-hands.js` names as `HANDS_ENGINE`, and before the engine's hello says
+   `hands: true`: the second is the engine's own switch, and it waits on
+   Colin's word on the line about subscription sign-ins (above).
 6. Visible and stoppable: the card over the chat bar while they work (what,
    for how long, the page they looked at, stop), `<<hands stop>>`, their whole
    conversation kept and listed in kode, and kode's moods on the orb. A body

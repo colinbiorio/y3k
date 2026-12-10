@@ -76,13 +76,13 @@ await ok('never spoken, never a colour: scrubbed whole or cut off, said around i
 
 console.log('\nwhen and how they go (src/room-hands.js):');
 
-await ok('THE SWITCH: offered only with kode paired, a y3kode that carries the hands at 0.3.30 or newer, on their own home screen, not live', () => {
-  assert.equal(HANDS_ENGINE, '0.3.30');
-  const yes = { paired: true, version: '0.3.30', hands: true, home: true, live: false };
+await ok('THE SWITCH: offered only with kode paired, a y3kode that carries the hands at 0.3.31 or newer, on their own home screen, not live', () => {
+  assert.equal(HANDS_ENGINE, '0.3.31');
+  const yes = { paired: true, version: '0.3.31', hands: true, home: true, live: false };
   assert.equal(handsOffered(yes), true);
-  assert.equal(handsOffered({ ...yes, version: '0.3.31' }), true);
+  assert.equal(handsOffered({ ...yes, version: '0.3.32' }), true);
   assert.equal(handsOffered({ ...yes, version: '0.4.0' }), true);
-  for (const [k, v] of [['version', '0.3.29'], ['version', '0.3.3'], ['version', '0.2.99'], ['version', null], ['version', ''], ['hands', false], ['hands', 'true'], ['hands', 1],
+  for (const [k, v] of [['version', '0.3.30'], ['version', '0.3.3'], ['version', '0.2.99'], ['version', null], ['version', ''], ['hands', false], ['hands', 'true'], ['hands', 1],
     ['paired', false], ['home', false], ['live', true]]) {
     assert.equal(handsOffered({ ...yes, [k]: v }), false, `${k}: ${JSON.stringify(v)}`);
   }
@@ -147,7 +147,7 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
   assert.deepEqual(notice('capped', { until: now + 25.5 * 60000 }), { tone: 'stopped', head: 'Orion\'s hands', line: 'Twenty times in an hour is the most. They can go again in 26 min.', note: '', yes: null, no: null, stop: false, close: true, shot: null });
   assert.deepEqual([notice('live').tone, notice('live').line], ['stopped', 'Not while the room is live: end the broadcast first.']);
   assert.deepEqual([notice('busy').tone, notice('busy').line], ['stopped', 'They are at something already: open kode to see it.']);
-  for (const [why, line] of [['nofolder', 'Open kode once and choose a folder for them to work in.'], ['old', 'They need y3kode 0.3.30 or newer: update y3kode.'],
+  for (const [why, line] of [['nofolder', 'Open kode once and choose a folder for them to work in.'], ['old', 'They need y3kode 0.3.31 or newer: update y3kode.'],
     ['offline', 'y3kode is not running on this computer.'], ['unpaired', 'Open kode once to connect it.'], ['declined', 'Your computer said no to them in this folder.'],
     ['refused', 'kode did not take it.']]) {
     assert.deepEqual([notice(why).tone, notice(why).line, notice(why).close], ['failed', line, true], why);
@@ -336,7 +336,7 @@ await ok('what kode did not take is not counted, toward the twenty or the run of
   down();
   const old = rig({ send: async () => ({ ok: false, why: 'old' }) });
   assert.equal(await old.hands.reach('x'), 'old');
-  assert.equal(q('hr-line').textContent, 'They need y3kode 0.3.30 or newer: update y3kode.');
+  assert.equal(q('hr-line').textContent, 'They need y3kode 0.3.31 or newer: update y3kode.');
   down();
   const thrown = rig({ send: async () => { throw new Error('gone'); } });
   assert.equal(await thrown.hands.reach('x'), 'refused');
@@ -482,7 +482,7 @@ await ok('THE SWITCH, in the page: what y3kode says of itself, asked once a minu
     const p = make({ env, handsOffered, engineCmd: async (c) => { asked.push(c); if (hello instanceof Error) throw hello; return hello; } });
     return { p, env, asked };
   };
-  const { p, env, asked } = page({ ok: true, version: '0.3.30', hands: true });
+  const { p, env, asked } = page({ ok: true, version: '0.3.31', hands: true });
   assert.equal(p.handsHere(), false, 'offered before y3kode had said it carries them');
   await settle();
   assert.equal(p.handsHere(), true);
@@ -495,7 +495,7 @@ await ok('THE SWITCH, in the page: what y3kode says of itself, asked once a minu
   }
   p.account = null;
   assert.equal(p.handsHere(), false, 'signed out');
-  for (const hello of [{ ok: true, version: '0.3.29', hands: true }, { ok: true, version: '0.3.30' }, { ok: true, version: '0.3.30', hands: 'yes' }, { ok: false, version: '0.3.30', hands: true }, new Error('offline')]) {
+  for (const hello of [{ ok: true, version: '0.3.30', hands: true }, { ok: true, version: '0.3.31' }, { ok: true, version: '0.3.31', hands: 'yes' }, { ok: false, version: '0.3.31', hands: true }, new Error('offline')]) {
     const o = page(hello);
     o.p.handsHere();
     await settle();

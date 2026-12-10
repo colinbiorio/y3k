@@ -34,10 +34,12 @@ import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 
 // THE SWITCH. The hands are offered in the room (the hint, the card, a
 // <<hands:>> acted on) only with a y3kode at least this new: the engine that
-// carries the hands' remaining safety items. Until a y3kode of this version is
-// out, nothing here is offered, and a <<hands: …>> in a reply does nothing.
+// runs the hands' conversations inside Claude Code's own OS sandbox (0.3.31,
+// tried 10 Dec 2026). The engine must also say `hands: true` in its hello, which
+// is its own switch. Until both, nothing here is offered, and a <<hands: …>> in
+// a reply does nothing.
 // (kode checks the same before it sends a line: code-view.js handsFromRoom.)
-export const HANDS_ENGINE = '0.3.30';
+export const HANDS_ENGINE = '0.3.31';
 export const HANDS_HOURLY = 20;   // reaches in an hour, at most (on this page: a reload starts the count again)
 export const HANDS_CHAIN = 2;     // reaches in a row with no word from the person; the next waits for their yes
 export const CUE_MAX = 1500;      // their words back, in the cue
