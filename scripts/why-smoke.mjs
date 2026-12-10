@@ -15,17 +15,13 @@ import { mkdtempSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadPlaywright } from './pw.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const shots = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null;
 const port = argv.includes('--port') ? Number(argv[argv.indexOf('--port') + 1]) : 47200 + Math.floor(Math.random() * 100);
 const PASSWORD = 'why-' + Math.random().toString(36).slice(2);
-async function loadPlaywright() {
-  try { return await import('playwright'); } catch { /* not local */ }
-  const g = execSync('npm root -g').toString().trim();
-  return import(pathToFileURL(join(g, 'playwright', 'index.mjs')).href);
-}
 let failures = 0;
 const check = (name, cond, detail = '') => { console.log(`${cond ? '  ✓' : '  ✗'} ${name}${!cond && detail ? ` (${detail})` : ''}`); if (!cond) failures++; };
 

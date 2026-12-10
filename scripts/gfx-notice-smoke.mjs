@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'node:net';
+import { loadPlaywright } from './pw.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -27,11 +28,6 @@ const SHOTS = arg('--shots');
 const WAIT_MS = Number(arg('--wait', 180000));
 const PASSWORD = 'notice-founder-' + Math.random().toString(36).slice(2);
 
-async function loadPlaywright() {
-  try { return await import('playwright'); } catch { /* not local */ }
-  const g = execSync('npm root -g').toString().trim();
-  return import(pathToFileURL(join(g, 'playwright', 'index.mjs')).href);
-}
 const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const T0 = Date.now();

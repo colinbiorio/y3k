@@ -151,8 +151,16 @@ try {
     await page.fill('#chat .cv-composer .cv-input, .cv-dock .cv-input', text);
     await page.keyboard.press('Enter');
     await page.waitForFunction((n) => document.querySelectorAll('.cv-list .it.us').length > n, before, { timeout: T(20000) });
-    // the turn's end: the stop button gives way to send again
-    await page.waitForFunction(() => !document.querySelector('#chat .cv-composer.running, .cv-dock .cv-composer.running'), null, { timeout: T(30000) });
+    // the turn's end: the stop button gives way to send again. The stand-in's first turn asks to
+    // edit (the folder is in ask mode): an empty Enter allows it, as a person would (10 Dec: the
+    // smoke waited on "Waiting on you" for good)
+    const end = Date.now() + T(30000);
+    for (;;) {
+      if (await page.evaluate(() => !document.querySelector('#chat .cv-composer.running, .cv-dock .cv-composer.running'))) break;
+      if (await page.$('.it.pm:not(.done)')) { await page.focus('#chat .cv-composer .cv-input, .cv-dock .cv-input'); await page.keyboard.press('Enter'); }
+      if (Date.now() > end) throw new Error('the turn did not end within ' + T(30000) + ' ms');
+      await new Promise((r) => setTimeout(r, 250));
+    }
   };
   const sw = (page, cls) => page.evaluate((c) => {
     const b = document.querySelector('.code-root .' + c);
