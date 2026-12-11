@@ -24,6 +24,7 @@ import { listRepos, clone as ghClone } from './github.mjs';
 import { checkServer, publicList } from './mcp.mjs';
 import { createOrb, ORB_SERVER } from './orb.mjs';
 import { THINKERS, thinkWithClaude } from './brain.mjs';
+import { thinkLocal } from './local.mjs';
 import { createComputer } from './computer.mjs';
 import { createBrowserOpen, openerFor } from './browser.mjs';
 import { createLook } from './look.mjs';
@@ -496,6 +497,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // ('brain.partial'). Gone when the turn ends; never more than two at once.
   const partials = new Map();
   async function think({ provider, system, prompt, model, effort, tag, image }) {
+    if (provider === 'local') return thinkOnFloor({ system, prompt, model, tag, image });
     const p = PROVIDERS[provider];
     if (!THINKERS.includes(provider)) return { ok: false, code: 'unsupported', error: `${p?.label || 'That tool'} cannot think for your presence yet: only Claude Code can, with no tools.` };
     if (!detected[provider]) await detectOne(provider);
@@ -523,6 +525,33 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     } finally {
       thinking--;
       // a turn that threw is over too: its words are not left "still coming" (a second reader, 2026-11-08)
+      if (keyed) partials.delete(keyed);
+    }
+  }
+
+  // THE FLOOR (local.mjs; track 2, s1, 2026-12-10): a turn on a model Ollama
+  // runs on this computer, plain chat with no tools, to 127.0.0.1 only. Asleep:
+  // the page does not ask for it yet (s2), and where Ollama is not running it
+  // answers 'no-local'. Asked once on this computer ('brain.local'), shares the
+  // two-at-a-time limit and the partials with the other thinkers.
+  async function thinkOnFloor({ system, prompt, model, tag, image }) {
+    if (typeof system !== 'string' || typeof prompt !== 'string') return { ok: false, code: 'failed', error: 'A turn needs its words.' };
+    if (!store.config().ownBrain?.local) {
+      if (!askingThink.has('local')) askingThink.set('local', ask('brain.local', {}).finally(() => askingThink.delete('local')));
+      if (!(await askingThink.get('local'))) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
+      store.setConfig({ ownBrain: { ...(store.config().ownBrain || {}), local: true } });
+    }
+    if (thinking >= 2) return { ok: false, code: 'busy', error: 'Your presence is already thinking twice over — try again in a moment.' };
+    thinking++;
+    const keyed = typeof tag === 'string' && tag ? tag : null;
+    try {
+      if (keyed) partials.set(keyed, '');
+      const port = Number.isInteger(store.config().localPort) ? store.config().localPort : undefined;
+      const r = await thinkLocal({ system, prompt, model, image, port, ...(keyed ? { onPart: (t) => partials.set(keyed, t) } : {}) });
+      audit.write('brain.complete', { provider: 'local', chars: prompt.length, ok: r.ok, code: r.code || null });
+      return r;
+    } finally {
+      thinking--;
       if (keyed) partials.delete(keyed);
     }
   }
@@ -1384,6 +1413,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       // the clients that can think for your presence (brain.mjs); a page asks
       // before offering a brain, since an older engine has none
       thinkers: THINKERS,
+      // the floor (local.mjs): this engine can think on a model Ollama runs here, when asked for provider 'local'
+      // (whether one is running is not looked at here: a turn that finds none says 'no-local')
+      floor: 'local',
       // what a turn can carry besides words: 'image', a camera frame (0.3.2+)
       senses: ['image'],
       // it can fetch a newer version of itself and restart on it (engine.update)
