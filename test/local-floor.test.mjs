@@ -15,7 +15,8 @@ let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 
 // a stand-in Ollama: /api/tags lists `models`; /api/chat streams `chunks` (or answers `status` with `error`)
-function fakeOllama({ models = [{ name: 'small:3b', size: 2e9 }, { name: 'big:8b', size: 5e9 }], chunks, status = 200, error, delayMs = 0, seen = [] } = {}) {
+// a stand-in Ollama: also `stallAfter` lines, then nothing more (a body that stops coming)
+function fakeOllama({ models = [{ name: 'small:3b', size: 2e9 }, { name: 'big:8b', size: 5e9 }, { name: 'm', size: 6e9 }], chunks, status = 200, error, delayMs = 0, stallAfter = null, seen = [] } = {}) {
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (d) => { body += d; });
@@ -26,8 +27,8 @@ function fakeOllama({ models = [{ name: 'small:3b', size: 2e9 }, { name: 'big:8b
       if (status !== 200) { res.writeHead(status, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ error })); }
       if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
       res.writeHead(200, { 'content-type': 'application/x-ndjson' });
-      for (const c of chunks) { res.write(JSON.stringify(c) + '\n'); await new Promise((r) => setTimeout(r, 5)); }
-      res.end();
+      for (const c of chunks.slice(0, stallAfter ?? chunks.length)) { res.write(JSON.stringify(c) + '\n'); await new Promise((r) => setTimeout(r, 5)); }
+      if (stallAfter == null) res.end();
     });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }), seen })));
@@ -94,10 +95,13 @@ await ok('asleep where there is no Ollama: a closed port is "no-local", said pla
 await ok('Ollama with no model is no floor yet; a model it lacks is "no-model"', async () => {
   const empty = await fakeOllama({ models: [], chunks: [] });
   try { assert.equal((await thinkLocal({ system: 's', prompt: 'p', port: empty.port })).code, 'no-local'); } finally { await empty.close(); }
-  const o = await fakeOllama({ status: 404, error: "model 'nope' not found" });
+  const o = await fakeOllama({ status: 404, error: "model 'm' not found" });
   try {
-    const r = await thinkLocal({ system: 's', prompt: 'p', model: 'nope', port: o.port });
+    const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: o.port });
     assert.equal(r.code, 'no-model'); assert.match(r.error, /not found/);
+    const n = await thinkLocal({ system: 's', prompt: 'p', model: 'nope', port: o.port });
+    assert.equal(n.code, 'no-model'); assert.match(n.error, /not a model held on this computer/);
+    assert.equal(o.seen.filter((x) => x.url === '/api/chat').length, 1, 'a name not held here is never sent');
   } finally { await o.close(); }
 });
 
@@ -117,16 +121,44 @@ await ok('a stream that stops before it is done is a failure, not a short answer
   try { const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: bad.port }); assert.equal(r.code, 'failed'); assert.equal(r.error, 'out of memory'); } finally { await bad.close(); }
 });
 
-await ok('a model too slow is stopped at the timeout', async () => {
+await ok('a model too slow is stopped at the timeout: a slow load is "failed", not "no Ollama"; so is a body that stops coming', async () => {
   const o = await fakeOllama({ chunks: words('m', ['late']), delayMs: 800 });
-  try { const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: o.port, timeoutMs: 150 }); assert.equal(r.ok, false); assert.match(r.error, /too long/); } finally { await o.close(); }
+  try { const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: o.port, timeoutMs: 150 }); assert.equal(r.ok, false); assert.equal(r.code, 'failed'); assert.match(r.error, /too long/); } finally { await o.close(); }
+  const s = await fakeOllama({ chunks: words('m', ['half', 'never']), stallAfter: 1 });
+  try {
+    const t0 = Date.now();
+    const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: s.port, timeoutMs: 300 });
+    assert.equal(r.code, 'failed'); assert.match(r.error, /too long/); assert.ok(Date.now() - t0 < 2000, 'the timeout covers reading the body');
+  } finally { await s.close(); }
 });
 
-await ok('a model name that is not one is not sent: the smallest held is used instead', async () => {
+await ok('only this computer, again: a cloud model Ollama serves through its local port is never chosen nor sent', async () => {
+  const o = await fakeOllama({ models: [{ name: 'gpt-oss:120b-cloud', size: 384 }, { name: 'stub', size: 300, remote_host: 'https://ollama.com:443', remote_model: 'x' }, { name: 'small:3b', size: 2e9 }], chunks: words('small:3b', ['ok']) });
+  try {
+    assert.deepEqual((await localStatus({ port: o.port })).models.map((m) => m.name), ['small:3b'], 'the stubs, smallest of all, are not listed');
+    const r = await thinkLocal({ system: 'memory', prompt: 'p', port: o.port });
+    assert.equal(r.ok, true); assert.equal(o.seen.find((x) => x.url === '/api/chat').body.model, 'small:3b');
+    for (const m of ['gpt-oss:120b-cloud', 'stub', 'deepseek-v3.1:671b-cloud']) assert.equal((await thinkLocal({ system: 'memory', prompt: 'p', model: m, port: o.port })).code, 'no-model', m);
+    assert.equal(o.seen.filter((x) => x.url === '/api/chat').length, 1, 'no turn ever went to a cloud model');
+  } finally { await o.close(); }
+});
+
+await ok("a thinking model's inline reasoning is not spoken; a turn of no words is a failure", async () => {
+  const o = await fakeOllama({ chunks: words('m', ['<think>The user', ' wants a hello.</think>', '\n\nHello.']) });
+  try {
+    const parts = [];
+    const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: o.port, onPart: (t) => parts.push(t) });
+    assert.equal(r.text, 'Hello.'); assert.deepEqual(parts, ['Hello.'], 'the reasoning never reached the page');
+  } finally { await o.close(); }
+  const e = await fakeOllama({ chunks: [{ model: 'm', message: { content: '', thinking: 'hmm' }, done: false }, ...words('m', [])] });
+  try { const r = await thinkLocal({ system: 's', prompt: 'p', model: 'm', port: e.port }); assert.equal(r.ok, false); assert.match(r.error, /no words/); } finally { await e.close(); }
+});
+
+await ok('a model name that is not one held here is refused, not sent', async () => {
   const o = await fakeOllama({ chunks: words('small:3b', ['ok']) });
   try {
-    await thinkLocal({ system: 's', prompt: 'p', model: 'x"; rm -rf /', port: o.port });
-    assert.equal(o.seen.find((s) => s.url === '/api/chat').body.model, 'small:3b');
+    assert.equal((await thinkLocal({ system: 's', prompt: 'p', model: 'x"; rm -rf /', port: o.port })).code, 'no-model');
+    assert.ok(!o.seen.some((s) => s.url === '/api/chat'));
   } finally { await o.close(); }
 });
 

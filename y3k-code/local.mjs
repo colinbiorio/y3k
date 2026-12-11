@@ -14,9 +14,15 @@
 // call anyway (`message.tool_calls`) is counted and dropped, never run.
 //
 // ONLY THIS COMPUTER. The address is 127.0.0.1, fixed: no host is taken from a
-// caller, a page or a setting, so a turn carrying a presence's memory never
-// leaves the machine. Only the port can be given (a test's fake server, or an
-// Ollama moved off 11434), and only as a number.
+// caller, a page or a setting. Only the port can be given (a test's fake server,
+// or an Ollama moved off 11434), and only as a number. But the address is not
+// enough: Ollama (0.12 on) also serves CLOUD models through the same local port
+// and forwards their turns to ollama.com, and such a model's entry is a stub of a
+// few hundred bytes, so "the smallest" would have picked it (an independent read,
+// 10 Dec). So a turn goes only to a model Ollama lists as held here: never one
+// whose entry names a remote (remote_host, remote_model) or whose name says cloud,
+// chosen or named. T-II: those are the marks Ollama uses as far as I know; a
+// later Ollama that marks them otherwise needs this list.
 //
 // ASLEEP. Nothing here is called unless the engine is asked for provider
 // 'local' and Ollama answers on the port: on a computer without Ollama the
@@ -37,6 +43,7 @@ const STATUS_MS = 1500;
 // (Ollama's own default, said here so a change to it is a choice)
 const KEEP_ALIVE = '5m';
 
+export const isRemote = (m) => !!(m && (m.remote_host || m.remote_model || /(^|[-:\/])cloud($|[-:])/i.test(String(m.name || m.model || ''))));
 const portOf = (p) => (Number.isInteger(p) && p > 0 && p < 65536 ? p : LOCAL_PORT);
 export const localUrl = (path, port) => `http://${LOCAL_HOST}:${portOf(port)}${path}`;
 
@@ -65,6 +72,7 @@ export async function localStatus({ port, fetchImpl = globalThis.fetch, timeoutM
     if (!r.ok) return { up: false, error: `Ollama answered ${r.status}` };
     const j = await r.json().catch(() => null);
     const models = (Array.isArray(j?.models) ? j.models : [])
+      .filter((m) => !isRemote(m))
       .map((m) => ({ name: String(m?.name || m?.model || ''), bytes: Number(m?.size) || 0 }))
       .filter((m) => m.name)
       .sort((a, b) => a.bytes - b.bytes);
@@ -93,6 +101,18 @@ export function lineOf(line) {
   };
 }
 
+// A thinking model (qwen3, deepseek-r1) may write its reasoning inline, in
+// <think>...</think> before its reply, on Ollama versions that do not set it
+// apart (`thinking`): that is not to be spoken. → the reply without it ('' while
+// the reasoning is still open).
+export function visible(said) {
+  const s = String(said);
+  const m = /^\s*<think>/.exec(s);
+  if (!m) return s;
+  const end = s.indexOf('</think>', m[0].length);
+  return end < 0 ? '' : s.slice(end + 8).replace(/^\s+/, '');
+}
+
 // How fast it wrote, from Ollama's own counts and clocks (nanoseconds) where it
 // gives them, else from the stream as it arrived; the same fields as brain.mjs
 // speedOf.
@@ -109,23 +129,26 @@ export function localSpeed(times, fin) {
 // One turn on the floor. → as brain.mjs thinkWithClaude, plus rung: 'local'.
 // model: one Ollama holds; without one, the smallest it holds.
 export async function thinkLocal({ system, prompt, model, port, onPart, image, timeoutMs = TIMEOUT_MS, fetchImpl = globalThis.fetch, now = () => performance.now() }) {
-  let use = typeof model === 'string' && /^[\w.:\/-]{1,120}$/.test(model) ? model : null;
-  if (!use) {
-    const st = await localStatus({ port, fetchImpl });
-    if (!st.up) return { ok: false, code: 'no-local', error: 'No model is running on this computer (Ollama is not answering).' };
-    if (!st.models.length) return { ok: false, code: 'no-local', error: 'Ollama is running on this computer but holds no model.' };
-    use = st.models[0].name;
-  }
+  // the model: one held here (never a cloud one, above); a name given that is
+  // not held here is refused, not passed on
+  const st = await localStatus({ port, fetchImpl });
+  if (!st.up) return { ok: false, code: 'no-local', error: 'No model is running on this computer (Ollama is not answering).' };
+  if (!st.models.length) return { ok: false, code: 'no-local', error: 'Ollama is running on this computer but holds no model of its own.' };
+  const named = typeof model === 'string' && model ? model : null;
+  if (named && !st.models.some((m) => m.name === named)) return { ok: false, code: 'no-model', error: `${named.slice(0, 120)} is not a model held on this computer.` };
+  const use = named || st.models[0].name;
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), timeoutMs);
   const times = { startAt: now(), firstAt: null, textAt: null, lastAt: null };
-  let said = '', fin = null, tools = 0, err = null;
+  let said = '', shown = '', fin = null, tools = 0, err = null;
   try {
     let r;
     try {
       r = await fetchImpl(localUrl('/api/chat', port), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(chatBody({ model: use, system, prompt })), signal: ac.signal });
     } catch (e) {
-      return { ok: false, code: 'no-local', error: ac.signal.aborted ? 'The model on this computer took too long.' : `Ollama is not answering on this computer (${String(e?.message || e).slice(0, 200)}).` };
+      // Ollama loads the model before it answers, so a timeout here is a slow load, not an absent Ollama
+      if (ac.signal.aborted) return { ok: false, code: 'failed', error: 'The model on this computer took too long.' };
+      return { ok: false, code: 'no-local', error: `Ollama is not answering on this computer (${String(e?.message || e).slice(0, 200)}).` };
     }
     if (!r.ok) {
       const body = await r.text().catch(() => '');
@@ -140,7 +163,11 @@ export async function thinkLocal({ system, prompt, model, port, onPart, image, t
       if (e.error) { err = e.error; return; }
       tools += e.tools;
       if (e.text || e.thinking) { const at = now(); times.firstAt ??= at; times.lastAt = at; if (e.text) times.textAt ??= at; }
-      if (e.text && said.length < MAX_TEXT) { said += e.text; try { onPart?.(said); } catch { /* a listener never breaks the turn */ } }
+      if (e.text && said.length < MAX_TEXT) {
+        said += e.text;
+        const v = visible(said);
+        if (v && v !== shown) { shown = v; try { onPart?.(v); } catch { /* a listener never breaks the turn */ } }
+      }
       if (e.done) fin = e.final;
     };
     const dec = new TextDecoder();
@@ -166,9 +193,11 @@ export async function thinkLocal({ system, prompt, model, port, onPart, image, t
   }
   if (err) return { ok: false, code: /not found/i.test(err) ? 'no-model' : 'failed', error: String(err).slice(0, 400) };
   if (!fin) return { ok: false, code: 'failed', error: 'The model on this computer stopped before it finished.' };
+  const text = visible(said);
+  if (!text.trim()) return { ok: false, code: 'failed', error: 'The model on this computer gave no words.' };
   const answered = typeof fin.model === 'string' && fin.model ? fin.model : use;
   return {
-    ok: true, rung: 'local', text: said.slice(0, MAX_TEXT), model: answered,
+    ok: true, rung: 'local', text: text.slice(0, MAX_TEXT), model: answered,
     usage: { in: Number(fin.prompt_eval_count) | 0, out: Number(fin.eval_count) | 0, cacheRead: 0, cacheWrite: 0 },
     speed: { ...localSpeed(times, fin), model: answered },
     // what the floor could not take or would not do, said rather than hidden
