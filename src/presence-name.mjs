@@ -45,3 +45,13 @@ export function checkPresenceName(s, { isFounder = false } = {}) {
   if (!isFounder && RESERVED.has(foldName(name))) return { error: 'That name is the house\'s own. Choose another.' };
   return { name };
 }
+
+// WHO ASKS ON KODE'S CARDS (10 Dec 2026; .scratch/one-orion plan E5, "cards say the presence's name"). When a
+// conversation carries the presence's memory (the person said yes to "<name> codes as itself", and this page started or
+// picked it up with that memory), the one asking leave to edit, asking a question or offering a plan is the presence,
+// so its cards say its name. Otherwise, or when the page cannot tell (a conversation it did not begin with the memory,
+// a page opened again), they name the tool, as before: the tool's name is never wrong, the presence's could be.
+export function cardName({ tool, presence, carries } = {}) {
+  const name = carries ? cleanPresenceName(presence) : '';
+  return name || tool || 'The coder';
+}

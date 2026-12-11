@@ -548,6 +548,16 @@ await ok('an open code fence is one text node that grows in place, and is colour
 
 const noCtx = { agentName: 'Claude', companionName: 'orion', canPass: false, passTo() {}, renderChild: (c) => renderItem(c, noCtx), answerPermission() {}, answerQuestion() {} };
 
+await ok('the cards say who asks: the presence by its name when the conversation carries its memory (10 Dec 2026), else the tool; "pass to" names the tool', () => {
+  const carried = { ...noCtx, cardName: 'Orion' };
+  const perm = { uid: 9150, kind: 'permission', tkind: 'bash', tool: 'Bash', input: { command: 'npm test' }, preview: { command: 'npm test', cwd: '/x' }, risk: 'run' };
+  assert.match(renderItem(perm, carried).querySelector('.pm-q').textContent, /^Orion wants to run a command$/);
+  assert.match(renderItem({ ...perm, uid: 9151 }, noCtx).querySelector('.pm-q').textContent, /^Claude wants to run a command$/, 'no cardName: the tool, as before');
+  assert.match(renderItem({ uid: 9152, kind: 'plan', text: 'do x', plan: 'do x' }, carried).querySelector('.pm-q').textContent, /^Orion has a plan$/);
+  const orion = renderItem({ uid: 9153, kind: 'orion', who: 'orion', text: 'try y' }, { ...carried, canPass: true });
+  assert.equal(orion.querySelector('button.pass').textContent, 'pass to Claude');
+});
+
 await ok('signed out: the fix as steps, with what to type set apart; the turn says it was not sent', () => {
   const el = renderItem({ uid: 9100, kind: 'notice', level: 'error', code: 'signed-out', text: 'x' }, noCtx);
   assert.ok(el.classList.contains('cv-signedout'));

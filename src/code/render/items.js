@@ -296,7 +296,7 @@ function permissionCard(it, ctx) {
     return b;
   });
   return h('div.it.pm.risk-' + (it.risk || 'read'),
-    h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.agentName} wants to ${verb}`), h('span.pm-risk', riskLabel(it.risk))),
+    h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.cardName || ctx.agentName} wants to ${verb}`), h('span.pm-risk', riskLabel(it.risk))),
     it.reason ? h('div.pm-reason.muted', String(it.reason)) : null,
     h('div.pm-what', what),
     h('div.pm-acts', allow, always, deny, note));
@@ -335,7 +335,7 @@ function questionCard(it, ctx) {
     }
     if (Object.keys(answers).length) ctx.answerQuestion(it, answers);
   });
-  return h('div.it.qs', h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.agentName} has a question`)), blocks, h('div.pm-acts', send));
+  return h('div.it.qs', h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.cardName || ctx.agentName} has a question`)), blocks, h('div.pm-acts', send));
 }
 
 function planCard(it, ctx) {
@@ -346,7 +346,7 @@ function planCard(it, ctx) {
   go.addEventListener('click', () => ctx.answerPermission(it, 'allow', 'once'));
   const back = h('button.btn.btn-deny', { type: 'button' }, 'Keep planning');
   back.addEventListener('click', () => ctx.answerPermission(it, 'deny', 'once', note.value.trim()));
-  return h('div.it.pl', h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.agentName} has a plan`)), body, h('div.pm-acts', go, back, note));
+  return h('div.it.pl', h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.cardName || ctx.agentName} has a plan`)), body, h('div.pm-acts', go, back, note));
 }
 
 // --- everything else ---------------------------------------------------------------

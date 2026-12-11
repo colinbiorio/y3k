@@ -32,7 +32,7 @@ import {
 import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { signInLine, toolOfLogin } from './sign-in.js';
 import { createVoicer, forVoice, getRank, setRank, rankName, rankLine, mask } from './voice.js';
-import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
+import { DEFAULT_PRESENCE_NAME, cardName } from '../presence-name.mjs';
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
 
@@ -618,7 +618,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   async function cmd(obj) {
     if (!transport) return { ok: false, error: 'Not connected to y3kode on this computer.', code: 'offline' };
-    return transport.cmd(await withSelf(obj));
+    const o = await withSelf(obj);
+    const r = await transport.cmd(o);
+    // a conversation begun or picked up with the presence's memory: its cards say the presence's name (ctx.cardName);
+    // not one found already running (`already`), which keeps whatever it began with
+    if (o?.self && r?.ok && r.sid && !r.already && (o.cmd === 'session.start' || o.cmd === 'session.resume')) carried.add(r.sid);
+    // a fork or a going back takes the memory its conversation held (y3k-code/engine.mjs: selves.get(resumeOf))
+    else if (r?.ok && r.sid && (o?.cmd === 'session.fork' || o?.cmd === 'session.rewind') && carried.has(o.sid)) carried.add(r.sid);
+    return r;
   }
 
   // `late`: an event that was held (see refreshHello, loadInto). Others with
@@ -2179,6 +2186,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // --- transcript ----------------------------------------------------------------------
   const ctx = {
     get agentName() { const s = currentSession(); return AGENT_NAME[s?.provider] || 'The coder'; },
+    // who asks on the permission, question and plan cards: the presence by its name when this conversation carries
+    // its memory (cardName), else the tool. "pass to" keeps the tool's name: it is the coder the words go to.
+    get cardName() { const s = currentSession(); return cardName({ tool: AGENT_NAME[s?.provider], presence: companion()?.name, carries: !!s && selfOn() && carried.has(s.sid) }); },
     get companionName() { return companion()?.name || 'your companion'; },
     get canPass() { return !!companion() && !viewingSid; },
     // "Pass to": copy words into the other composer — never sent on their own.
@@ -3352,6 +3362,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   let selfBind = null, bindAsk = 'no';
   let selfData = null, selfAt = 0;
   const selfSent = new Map();   // sid → the memory version that session last carried
+  const carried = new Set();     // sids this page began or picked up with the memory (cmd): its cards name the presence
   const selfKey = () => `y3k-code:self:${companion()?.handle || ''}`;
   const selfPref = () => pref(selfKey());   // 'on', 'off', or not asked yet
   const engineHasSelf = () => versionAtLeast(hello?.version, SELF_ENGINE);

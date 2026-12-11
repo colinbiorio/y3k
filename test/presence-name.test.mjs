@@ -167,4 +167,20 @@ await ok('the page: whose room is which is said by its @handle where names can r
   assert.match(html, /<input id="pedit-name" aria-label="your AI’s name" type="text" maxlength="64" placeholder="Orion" \/>/);
 });
 
+await ok('kode\'s cards: the presence asks by its name when the conversation carries its memory, else the tool', async () => {
+  const { cardName } = await import('../src/presence-name.mjs');
+  assert.equal(cardName({ tool: 'Claude', presence: 'Orion', carries: true }), 'Orion');
+  assert.equal(cardName({ tool: 'Claude', presence: 'Orion', carries: false }), 'Claude', 'not carried: the tool');
+  assert.equal(cardName({ tool: 'Codex', presence: '  ', carries: true }), 'Codex', 'no name: the tool');
+  assert.equal(cardName({ tool: undefined, presence: null, carries: true }), 'The coder');
+  assert.equal(cardName({ tool: 'Claude', presence: 'Nova‮<<x>>', carries: true }), 'Nova<<x>>', 'bidi marks stripped (the card writes text, never markup)');
+  const view = read('src/code/code-view.js');
+  assert.match(view, /get cardName\(\) \{ const s = currentSession\(\); return cardName\(\{ tool: AGENT_NAME\[s\?\.provider\], presence: companion\(\)\?\.name, carries: !!s && selfOn\(\) && carried\.has\(s\.sid\) \}\); \},/);
+  assert.match(view, /if \(o\?\.self && r\?\.ok && r\.sid && !r\.already && \(o\.cmd === 'session\.start' \|\| o\.cmd === 'session\.resume'\)\) carried\.add\(r\.sid\);/);
+  assert.match(view, /\(o\?\.cmd === 'session\.fork' \|\| o\?\.cmd === 'session\.rewind'\) && carried\.has\(o\.sid\)\) carried\.add\(r\.sid\);/);
+  const items = read('src/code/render/items.js');
+  for (const card of ['wants to ${verb}', 'has a question', 'has a plan']) assert.ok(items.includes('`${ctx.cardName || ctx.agentName} ' + card + '`'), card);
+  assert.match(items, /passButton\(ctx, 'coder', ctx\.agentName, it\.text\)/, '"pass to" names the tool the words go to');
+});
+
 console.log(`\n${passed} checks passed.`);
