@@ -30,8 +30,9 @@
 //           bands in the logarithm of the albedo), and Saturn's five mid-sized moons (Cassini VIMS' albedo spectra at
 //           zero phase, G. Filacchione et al., Icarus 375, 114803, 2022, through the same three bands), and Eris,
 //           Haumea and Makemake (their B-V and V-R less the Sun's, carried to the same three bands:
-//           scripts/solar/colours.py): null for the rest, owed (Phobos, Deimos, Iapetus' two faces, the five Uranian
-//           moons, Triton). Brightness is the albedo's job, not the colour's.
+//           scripts/solar/colours.py), and Phobos (Mars Express HRSC's albedos in three filters, S. Fornasier et
+//           al., arXiv 2403.12156, 2024, table 3, carried the same way): null for the rest, owed (Deimos, Iapetus'
+//           two faces, the five Uranian moons, Triton). Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are not on them: Titan's as the
 //           Huygens probe met its surface (M. Fulchignoni et al., Nature 438, 785, 2005: 1,467 hPa, 93.65 K),
@@ -137,7 +138,7 @@ export const BODIES = {
     rotation: 0.318910104370432,
     pole: { ra: [317.67071657, -0.10844326, 0], dec: [52.88627266, -0.06134706, 0], w: [35.1877444, 1128.84475928, 9.53613703121215e-9], terms: [190.72646643, 15917.10818695, 0, -1.78428399, -1.07516537, 1.42421769, 21.4689247, 31834.27934054, 0, 0.02212824, 0.00668626, -0.02273783, 332.86082793, 19139.89694742, 0, -0.01028251, -0.0064874, 0.00410711, 394.93256437, 38280.79631835, 0, -0.00475595, 0.00281576, 0.00631964, 189.6327156, 41215158.1842005, 12.711923222, 0, 0, -1.143] },
     albedo: 0.07,
-    color: null,
+    color: 0xfffef4,
   },
   deimos: {
     name: 'Deimos',

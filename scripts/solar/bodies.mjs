@@ -52,7 +52,12 @@ const BANDS = { mercury: [0.169, 0.142, (0.105 + 0.130) / 2], venus: [0.712, 0.6
   // of them, its blue 16% under its green; Haumea a little blue. The dwarfs' are relative (their albedo is above)
   mimas: [0.64551, 0.64866, 0.65020], enceladus: [0.87686, 0.89249, 0.89481], tethys: [0.74620, 0.74447, 0.73080],
   dione: [0.63990, 0.64706, 0.63250], rhea: [0.60562, 0.59979, 0.58342],
-  makemake: [1.05933, 1, 0.84366], eris: [1.02320, 1, 0.90303], haumea: [0.99198, 1, 1.02158] };
+  makemake: [1.05933, 1, 0.84366], eris: [1.02320, 1, 0.90303], haumea: [0.99198, 1, 1.02158],
+  // Phobos (10 December 2026): Mars Express HRSC, S. Fornasier et al., arXiv 2403.12156 (2024), table 3: the geometric
+  // albedos of their Hapke fit in the BL 444, GR 538 and RE 748 nm filters (0.0611, 0.0683, 0.0702), carried to the
+  // three centres in the logarithm of the albedo by scripts/solar/colours.py: a dark grey a shade warm, its blue 9%
+  // under its green. Its green, 0.068, is the 0.07 above
+  phobos: [0.06906, 0.06842, 0.06227] };
 const srgb = (x) => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055));
 const colour = (b) => { const m = Math.max(...b); return '0x' + b.map((x) => srgb(x / m).toString(16).padStart(2, '0')).join(''); };
 // Atmospheres: NASA planetary fact sheets. pressure in Pa at the surface (for the giants the 1 bar level, where
@@ -165,8 +170,9 @@ const head = `// bodies.js — WHAT EACH BODY IS: its pull, its size, how it tur
 //           bands in the logarithm of the albedo), and Saturn's five mid-sized moons (Cassini VIMS' albedo spectra at
 //           zero phase, G. Filacchione et al., Icarus 375, 114803, 2022, through the same three bands), and Eris,
 //           Haumea and Makemake (their B-V and V-R less the Sun's, carried to the same three bands:
-//           scripts/solar/colours.py): null for the rest, owed (Phobos, Deimos, Iapetus' two faces, the five Uranian
-//           moons, Triton). Brightness is the albedo's job, not the colour's.
+//           scripts/solar/colours.py), and Phobos (Mars Express HRSC's albedos in three filters, S. Fornasier et
+//           al., arXiv 2403.12156, 2024, table 3, carried the same way): null for the rest, owed (Deimos, Iapetus'
+//           two faces, the five Uranian moons, Triton). Brightness is the albedo's job, not the colour's.
 // atmosphere  NASA's fact sheets: pressure in Pa at the surface (for the giants the 1 bar level), scale height in
 //           km, temperature in K, the main gases by volume. Titan's and Triton's are not on them: Titan's as the
 //           Huygens probe met its surface (M. Fulchignoni et al., Nature 438, 785, 2005: 1,467 hPa, 93.65 K),

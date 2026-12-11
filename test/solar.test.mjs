@@ -397,9 +397,10 @@ ok('the table of bodies: each has its pull, its size, its parent; what is not me
     assert.ok(id === 'sun' ? b.parent === null : ORDER.includes(b.parent), id + ' has a parent that is here');
     if (b.kind === 'moon') assert.ok(ORDER.indexOf(b.parent) < ORDER.indexOf(id), 'a moon comes after its planet');
     // Titan's spectrum; Cassini's photometry of Jupiter's four (Mayorga et al. 2020); Cassini VIMS' spectra of Saturn's five
-    // mid-sized moons (Filacchione et al. 2022); the dwarfs' B-V and V-R (scripts/solar/colours.py)
-    const MEASURED = new Set(['titan', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'eris', 'haumea', 'makemake']);
-    assert.ok(b.kind === 'planet' || MEASURED.has(id) ? typeof b.color === 'number' : b.color === null, id + ': a colour only where it was measured (the planets, Titan, Jupiter\'s four, Saturn\'s five, the far dwarfs)');
+    // mid-sized moons (Filacchione et al. 2022); the dwarfs' B-V and V-R; Mars Express HRSC's Phobos (Fornasier et al.
+    // 2024) (scripts/solar/colours.py)
+    const MEASURED = new Set(['phobos', 'titan', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'eris', 'haumea', 'makemake']);
+    assert.ok(b.kind === 'planet' || MEASURED.has(id) ? typeof b.color === 'number' : b.color === null, id + ': a colour only where it was measured (the planets, Titan, Jupiter\'s four, Saturn\'s five, the far dwarfs, Phobos)');
     if (id !== 'sun') assert.ok(b.albedo > 0 && b.albedo <= 1, id + ' albedo');
   }
   near(BODIES.earth.rotation, 0.99726963, 1e-7, 'the Earth turns once in a sidereal day'); assert.ok(BODIES.venus.rotation < 0 && BODIES.uranus.rotation < 0 && BODIES.triton.rotation < 0, 'three turn backwards');
@@ -411,6 +412,7 @@ ok('the table of bodies: each has its pull, its size, its parent; what is not me
   assert.equal(BODIES.makemake.color, 0xfff9e7, 'Makemake reddish'); assert.equal(BODIES.eris.color, 0xfffcf1, 'Eris a pale cream'); assert.equal(BODIES.haumea.color, 0xfcfdff, 'Haumea a little blue');
   for (const id of ['mimas', 'enceladus', 'tethys', 'dione', 'rhea']) assert.ok(Math.min(...ch(id)) >= 250, id + ': white within 3%');
   assert.ok(ch('enceladus')[0] < ch('enceladus')[2] && ch('rhea')[0] > ch('rhea')[2], 'Enceladus the bluest, Rhea the warmest');
+  assert.equal(BODIES.phobos.color, 0xfffef4, 'Phobos a dark grey a shade warm (HRSC: blue 9% under green, red 1% over)');
   assert.equal(BODIES.earth.color, 0xe3efff, 'a pale blue dot'); assert.ok((BODIES.mars.color >> 16) > (BODIES.mars.color & 255) + 60, 'Mars is red'); assert.ok((BODIES.neptune.color & 255) > (BODIES.neptune.color >> 16) + 40, 'Neptune is blue');
   for (const id of ['jupiter', 'saturn', 'uranus', 'neptune']) for (const r of BODIES[id].rings) assert.ok(r.inner > BODIES[id].radii[0] && r.outer >= r.inner, id + ' ring ' + r.name);
   const sat = BODIES.saturn.rings.map((r) => r.name); assert.deepEqual(sat, ['D', 'C', 'B', 'Cassini division', 'A', 'F', 'G', 'E']);

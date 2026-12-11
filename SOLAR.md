@@ -1187,7 +1187,7 @@ read: said in its row, and in the map's own numbers (`globemaps.js`).
 | body | map | the map, and its credit | what is not true of it |
 |---|---|---|---|
 | Venus | none | none: no map (Venus' cloud tops are featureless to the eye); its albedo from NASA's planetary fact sheet and its colour from Mallama, Krobusek and Pavlov (2017), through bodies.js | a plain disc of its measured albedo and colour; Minnaert's k chosen 1, Lambert's, as Jupiter's (T-II); what the ultraviolet shows of its clouds, and its glory, are not in it |
-| Phobos | 1440 x 720, 311 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Mars - Phobos): NASA/JPL/USGS | a STOPGAP: a picture exposed by eye, made grey and put on Phobos' albedo (its colour, a dark grey, is owed); drawn on the ellipsoid of its three radii; its longitudes not checked against a known crater |
+| Phobos | 1440 x 720, 311 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Mars - Phobos): NASA/JPL/USGS | a STOPGAP: a picture exposed by eye, made grey and put on Phobos' albedo (its colour, HRSC's measured dark warm grey, since 10 December: the globe wears it); drawn on the ellipsoid of its three radii; its longitudes not checked against a known crater |
 | Deimos | 1440 x 720, 183 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Mars - Deimos): NASA/JPL/USGS | a STOPGAP: a picture exposed by eye, made grey and put on Deimos' albedo (its colour is owed); drawn on the ellipsoid of its three radii; its longitudes not checked |
 | Io | 1440 x 720, 196 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Io (A)): NASA/JPL/USGS | a STOPGAP for its pattern: its own yellows and reds kept, their saturation set so the disc's mean is Io's MEASURED colour (0xfff2cd: the picture was 2.3 times too saturated), on Io's albedo; its longitudes not checked |
 | Europa | 1440 x 720, 260 KB | NASA 3D Resources (github.com/nasa/NASA-3D-Resources, Images and Textures: Jupiter - Europa): NASA/JPL/USGS | a STOPGAP: made grey and contrasty, then given Europa's MEASURED colour whole (0xfffcf0); its red-brown lineae are not in a grey picture (owed: a map that keeps colour); its longitudes not checked |
@@ -1279,9 +1279,9 @@ times: those are owed on mains power):
   Saturn's rings and their shadow are the third slice.
 - **The moons' phase curves are the Moon's** (said, not measured: the icy moons' opposition surge is far steeper), and a
   light curve that turns with the face (Iapetus' two magnitudes, Pluto's third of one) comes from the map alone.
-- **The stopgaps** keep shape more than albedo, and grey stands where a colour is owed (Phobos, Deimos, Iapetus'
+- **The stopgaps** keep shape more than albedo, and grey stands where a colour is owed (Deimos, Iapetus'
   two faces, the Uranian moons, Triton; Jupiter's four have theirs, measured, since 1 December, and Saturn's five
-  mid-sized moons and the three far dwarfs since 2 December: "The colours of twelve moons and dwarfs", below). Their longitudes are
+  mid-sized moons and the three far dwarfs since 2 December, Phobos since 10 December: "The colours of twelve moons and dwarfs", below). Their longitudes are
   checked on Mimas (Herschel), Tethys (Odysseus), Dione (its bright cliffs), Pluto (Sputnik Planitia) and Charon
   (Mordor Macula); not on the NASA 3D Resources maps.
 - **Cassini's maps of Mimas, Enceladus, Tethys and Dione, and Triton's**, are photographs with their shading baked in,
@@ -1509,7 +1509,20 @@ had been written into `bodies.js` by hand, so running its generator would have t
 now, and `node scripts/solar/bodies.mjs` gives the committed file byte for byte. Likewise `base.py`, run again over
 every body, gives every other map byte for byte: only the five moons' pictures changed.
 
-**Still grey, owed** (each note says so): Phobos and Deimos; Iapetus' two faces (the leading face's red-brown wants a
+**Phobos, 10 December.** Mars Express' HRSC camera measured it in four absolutely calibrated filters; S. Fornasier,
+A. Wargnier, P. H. Hasselmann et al., "Phobos photometric properties from Mars Express HRSC observations" (arXiv
+2403.12156, 2024), table 3, give the geometric albedos of their Hapke (2012) fit to the disc-resolved photometry: BL
+(444 nm) 0.0611, GR (538 nm) 0.0683, RE (748 nm) 0.0702 (IR, 956 nm, 0.0770; no uncertainty is printed on these, the
+single-scattering albedos under them are good to 1.5-2%). Carried to the three centres in the logarithm of the albedo
+(`colours.py`, as Jupiter's four): 0.06906, 0.06842, 0.06227, so **0xfffef4**, a dark grey a shade warm: its blue 9%
+under its green, its red 1% over. Its green, 0.068, agrees with the fact sheet's 0.07 that the globe is held to. Its
+redness is mostly past 620 nm (their red unit's slope, 11.9% per 100 nm, is measured 550-800), where no band of ours
+looks; the eye sees it nearly grey, and so does this. Before, with no colour, it took sunlight's own (B-V 0.65,
+`planetColour`): white. The map is still the stopgap's picture.
+
+**Still grey, owed** (each note says so): Deimos (the same team's HRSC paper on it, A. Wargnier et al., arXiv
+2509.12804, 2025, has no albedo by filter: only that it is "slightly brighter than Phobos" in the blue and green, which
+gives no colour); Iapetus' two faces (the leading face's red-brown wants a
 spectrum at zero phase: VIMS' slopes for it are given as ranges over phase, G. Filacchione et al., Icarus 2012, and
 A. R. Hendrix et al.'s disc-integrated albedos, Icarus 300, 103, 2018, are behind a paywall, their open copy at INAF
 down for maintenance on 2 December); the five Uranian moons (E. Karkoschka's HST photometry, Icarus 2001, was not
@@ -1547,8 +1560,8 @@ Named so that nothing unmeasured is taken for done:
 - **Ceres**, and with it the asteroid belt, the comets and the Kuiper belt. A fit of the same kind as the
   moons' left Ceres 36" (70,000 km) off with forty terms: Jupiter pulls it about too richly for a small theory.
   It is not shipped. It wants a proper treatment (step 6).
-- **Colours** for Phobos, Deimos, Iapetus' two faces, the five Uranian moons and Triton (grey until then). The eight
-  planets, Titan, Jupiter's four, Saturn's five mid-sized moons and the three far dwarfs are computed from measured
+- **Colours** for Deimos, Iapetus' two faces, the five Uranian moons and Triton (grey until then). The eight
+  planets, Titan, Jupiter's four, Saturn's five mid-sized moons, the three far dwarfs and Phobos are computed from measured
   albedos ("The colours of twelve moons and dwarfs"). The colour within a face (a hemisphere's stain, a crater's ray)
   will come from real colour maps when each world is made.
 - **Magnitudes** of the moons and dwarf planets; Mars' markings.

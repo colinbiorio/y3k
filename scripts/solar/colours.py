@@ -62,6 +62,17 @@ MAYORGA = {
     'callisto': (0.149008, 0.182535, 0.182846),
 }
 
+# Phobos (10 Dec 2026): Mars Express HRSC, S. Fornasier, A. Wargnier, P. H. Hasselmann et al., "Phobos photometric
+# properties from Mars Express HRSC observations" (arXiv 2403.12156, 2024), table 3: the geometric albedos of the Hapke
+# (2012) fit to the disc-resolved photometry, in the BL, GR and RE filters at their central 444, 538 and 748 nm (table 2;
+# the IR, 956 nm, 0.0770, is not needed). The table gives no uncertainty on them; the single-scattering albedos under them
+# are good to 1.5-2%. Deimos is owed: Wargnier et al.'s HRSC paper on it (arXiv 2509.12804, 2025) gives no albedo by
+# filter, only that it is "slightly brighter than Phobos" in the blue and green.
+HRSC_NM = (444.0, 538.0, 748.0)
+HRSC = {
+    'phobos': (0.0611, 0.0683, 0.0702),
+}
+
 
 def loglin(points, x):
     """the spectrum between its points, straight in the logarithm of the albedo; held flat beyond its ends"""
@@ -119,7 +130,7 @@ def colour(b):
 
 if __name__ == '__main__':
     print(f"{'body':10} {'red':>7} {'green':>7} {'blue':>7}   r/g    b/g   colour")
-    rows = ([(k, from_filters(MAYORGA_NM, v)) for k, v in MAYORGA.items()] + [(k, through_bands(v)) for k, v in VIMS.items()]
+    rows = ([(k, from_filters(MAYORGA_NM, v)) for k, v in MAYORGA.items()] + [(k, from_filters(HRSC_NM, v)) for k, v in HRSC.items()] + [(k, through_bands(v)) for k, v in VIMS.items()]
             + [(k, from_photometry(v)) for k, v in PHOT.items()])
     for k, b in rows:
         print(f'{k:10} {b[0]:7.5f} {b[1]:7.5f} {b[2]:7.5f}  {b[0] / b[1]:.3f}  {b[2] / b[1]:.3f}  {colour(b)}')
