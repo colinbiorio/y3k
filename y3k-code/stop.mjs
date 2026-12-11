@@ -46,15 +46,48 @@ const RESERVED = new Set(['!', 'if', 'then', 'elif', 'else', 'do', 'while', 'unt
 // a word from the table: an unreadable line that holds none of these is let pass (no card for `eval "$(direnv hook)"`)
 const TABLE_WORDS = /\b(rm|unlink|shred|rmdir|truncate|dd|push|publish|unpublish|deploy|release|merge|reset|clean|filter-branch|filter-repo|reflog|gc|curl|wget|ssh|scp|rsync|mail|sendmail|osascript|gh|glab|npm|yarn|pnpm|cargo|twine|docker|vercel|netlify|firebase|wrangler|fly|flyctl|mv|cp|tee|sed|perl)\b/;
 
+const PM_VALUED = ['--prefix', '-C', '--dir', '--cwd', '--workspace', '-w', '--filter', '-F'];
+const TEXT_MAX = 100000;   // longer than any command a person or a coder types: asked about, not read
+// a fact from the disk, never throwing: a facts function that fails is read as unknown
+function ask1(facts, name, ...args) { try { return typeof facts?.[name] === 'function' ? facts[name](...args) : null; } catch { return null; } }
 const base = (w) => String(w || '').replace(/^.*\//, '').toLowerCase();
 
 // ---- the shell's words ----------------------------------------------------------------------------------------------
-// text → [{ argv: [{ w, dyn }], redirs: [{ op, target }], piped }] with $( ), backticks and <( ) read as commands of
-// their own (pushed to `inner`). A word is `dyn` when part of it is made at run time ($VAR, $( ), `...`).
+// text → [{ argv: [{ w, dyn }], redirs: [{ op, target, body? }], piped, heredoc?, input? }] with $( ), backticks and
+// <( ) read as commands of their own (pushed to `inner`). A word is `dyn` when part of it is made at run time ($VAR,
+// $( ), `...`). A here-document's body is read as the command's input (`input`), never as commands; ( and ) come out
+// as { mark: 'push' } and { mark: 'pop' }, so a cd inside a subshell stays there.
+// `<<WORD`, `<<-'WORD'`, `<< "WORD"` at k (the first '<') → { delim, strip, at: the index after the word } | null
+function heredocAt(s, k) {
+  if (s[k] !== '<' || s[k + 1] !== '<' || s[k + 2] === '<') return null;
+  let j = k + 2, strip = false;
+  if (s[j] === '-') { strip = true; j++; }
+  while (s[j] === ' ' || s[j] === '\t') j++;
+  const m = /^(?:'([^'\n]*)'|"([^"\n]*)"|\\?([A-Za-z0-9_.-]+))/.exec(s.slice(j));
+  if (!m) return null;
+  return { delim: m[1] ?? m[2] ?? m[3], strip, at: j + m[0].length };
+}
+// the body after the newline at nl, up to the line that is the delimiter → { body, next: the index of the newline
+// that ends the delimiter's line (or the end) }
+function heredocBody(s, nl, delim, strip) {
+  let k = nl + 1;
+  const lines = [];
+  while (k <= s.length) {
+    const e = s.indexOf('\n', k);
+    const line = s.slice(k, e < 0 ? s.length : e);
+    if ((strip ? line.replace(/^\t+/, '') : line) === delim) return { body: lines.join('\n'), next: e < 0 ? s.length : e };
+    lines.push(line);
+    if (e < 0) break;
+    k = e + 1;
+  }
+  return { body: lines.join('\n'), next: s.length };
+}
+
 export function parseShell(text, inner = []) {
   const s = String(text || '');
   const cmds = [];
   let argv = [], redirs = [], word = '', inWord = false, dyn = false, pendingRedir = null, pipedIn = false;
+  let docs = [];   // here-documents named on this line, whose bodies start at its end
   const endWord = () => {
     if (!inWord) return;
     if (pendingRedir) { redirs.push({ op: pendingRedir, target: word, dyn }); pendingRedir = null; }
@@ -66,14 +99,18 @@ export function parseShell(text, inner = []) {
     if (argv.length || redirs.length) cmds.push({ argv, redirs, piped: pipedIn });
     argv = []; redirs = []; pipedIn = pipeNext;
   };
-  // the text of a $( ... ) from i (at the char after '('), counting nested parens outside quotes
+  // the text of a $( ... ) from i (at the char after '('), counting nested parens outside quotes and passing over a
+  // here-document's body whole (an apostrophe in "Don't" is a letter there, not a quote)
   const balanced = (i, open, close) => {
     let depth = 1, q = null;
+    const owed = [];
     for (let j = i; j < s.length; j++) {
       const c = s[j];
       if (q) { if (c === '\\' && q === '"') { j++; continue; } if (c === q) q = null; continue; }
       if (c === '\\') { j++; continue; }
       if (c === "'" || c === '"') { q = c; continue; }
+      if (c === '<') { const d = heredocAt(s, j); if (d) { owed.push(d); j = d.at - 1; continue; } }
+      if (c === '\n' && owed.length) { for (const d of owed) j = heredocBody(s, j, d.delim, d.strip).next; owed.length = 0; continue; }
       if (c === open) depth++;
       else if (c === close && --depth === 0) return j;
     }
@@ -100,19 +137,30 @@ export function parseShell(text, inner = []) {
     if ((c === '<' || c === '>') && s[i + 1] === '(') { endWord(); const e = balanced(i + 2, '(', ')'); inner.push(s.slice(i + 2, e)); i = e; continue; }
     if (c === '$' && /[A-Za-z_{]/.test(s[i + 1] || '')) { dyn = true; }
     if (c === '#' && !inWord) { const e = s.indexOf('\n', i); i = e < 0 ? s.length : e - 1; continue; }
+    if (c === '\n' && docs.length) {
+      endCmd();
+      let at = i;
+      for (const d of docs) { const b = heredocBody(s, at, d.delim, d.strip); d.redir.body = b.body; at = b.next; }
+      docs = [];
+      i = at; continue;
+    }
     if (c === ';' || c === '\n') { endCmd(); continue; }
     if (c === '&') { if (s[i + 1] === '&') i++; else if (s[i + 1] === '>') { endWord(); pendingRedir = '>'; i++; if (s[i + 1] === '>') { pendingRedir = '>>'; i++; } continue; } endCmd(); continue; }
     if (c === '|') { if (s[i + 1] === '|') { i++; endCmd(); } else endCmd(true); continue; }
-    if (c === '(' || c === ')') { endCmd(); continue; }
+    if (c === '(') { endCmd(); cmds.push({ mark: 'push' }); continue; }
+    if (c === ')') { endCmd(); cmds.push({ mark: 'pop' }); continue; }
     if (c === '>' || c === '<') {
       // a number before it is the stream it moves (2>file): not a word of the command
       if (inWord && /^\d+$/.test(word)) { word = ''; inWord = false; }
       endWord();
       if (c === '<') {
-        if (s[i + 1] === '<') { // a here-document or here-string: its text is the input, not a file
-          let j = i + 2; if (s[j] === '<') j++; if (s[j] === '-') j++;
-          pendingRedir = '<<'; i = j - 1; continue;
+        const d = heredocAt(s, i);
+        if (d) {   // a here-document: its body, after this line, is the command's input
+          const redir = { op: '<<', target: d.delim, body: '' };
+          redirs.push(redir); docs.push({ ...d, redir });
+          i = d.at - 1; continue;
         }
+        if (s[i + 1] === '<' && s[i + 2] === '<') { pendingRedir = '<<<'; i += 2; continue; }   // a here-string: one word of input
         pendingRedir = '<'; continue;
       }
       let op = '>';
@@ -124,19 +172,13 @@ export function parseShell(text, inner = []) {
     word += c; inWord = true;
   }
   endCmd();
-  // a here-document's body follows its line: the words after `<< EOF` up to EOF were read as commands above; take them
-  // out (they are the input, not commands) by dropping what follows a here-doc command until its delimiter
-  const out = [];
-  for (let k = 0; k < cmds.length; k++) {
-    out.push(cmds[k]);
-    const hd = cmds[k].redirs.find((r) => r.op === '<<');
-    if (!hd) continue;
-    cmds[k].heredoc = true;
-    const delim = hd.target;
-    while (k + 1 < cmds.length && !(cmds[k + 1].argv.length === 1 && cmds[k + 1].argv[0].w === delim)) k++;
-    if (k + 1 < cmds.length) k++;
+  for (const d of docs) d.redir.body = '';
+  for (const c of cmds) {
+    if (!c.redirs) continue;
+    const doc = c.redirs.find((r) => r.op === '<<' || r.op === '<<<');
+    if (doc) { c.heredoc = true; c.input = doc.op === '<<' ? doc.body : doc.target; }
   }
-  return out;
+  return cmds;
 }
 
 // ---- paths -----------------------------------------------------------------------------------------------------------
@@ -189,6 +231,7 @@ const say = {
   O4: 'sends a message',
   O5: 'deploys, which changes the live site',
   O6: 'acts on another service through its tool',
+  D: 'changes or deletes a database or running infrastructure',
   U: 'runs something that cannot be read before it runs',
 };
 
@@ -197,23 +240,26 @@ export function judgeCommand(command, ctx = {}) {
   const paths = makePaths(ctx);
   const found = [];
   const add = (rule, verdict, targets = []) => found.push({ rule, verdict, words: say[rule], targets: targets.filter(Boolean) });
-  const tracked = (p) => (typeof facts.tracked === 'function' ? facts.tracked(p) : null);
-  const exists = (p) => (typeof facts.exists === 'function' ? facts.exists(p) : null);
+  const tracked = (p) => ask1(facts, 'tracked', p);
+  const exists = (p) => ask1(facts, 'exists', p);
+  const ignored = (p) => ask1(facts, 'ignored', p);
+  const dirty = () => ask1(facts, 'treeDirty') !== false;
 
   // one path that would be deleted (del) or overwritten (!del)
-  const loses = (word, del, rule) => {
+  const loses = (word, del, rule, root = false) => {
     if (word == null) return;
     if (word.dyn) { add(rule, ASK, [word.w]); return; }
     const w = word.w;
     if (w === '/dev/null' || /^\/dev\/(stdout|stderr|tty|fd\/)/.test(w)) return;
     const p = paths.pathOf(w);
     if (!p) { add(rule, ASK, [w]); return; }
-    if (del && (p === '/' || p === paths.home || p === paths.folder || (paths.home && paths.home.startsWith(p + '/')))) { add('F5', ASK, [p]); return; }
+    if (del && !root && (p === '/' || p === paths.home || p === paths.folder || (paths.home && paths.home.startsWith(p + '/')))) { add('F5', ASK, [p]); return; }
+    if (del && root && (p === '/' || p === paths.home || (paths.home && paths.home.startsWith(p + '/')))) { add('F4', ASK, [p]); return; }
     if (del && /(^|\/)\*$/.test(w) && paths.folder && p === paths.folder + '/*') { add('F5', ASK, [p]); return; }
     if (paths.inTemp(p)) return;
     if (!paths.inFolder(p)) { add('F4', ASK, [p]); return; }
     // a build's output, made again by the build: passes unless git says it is not ignored (then it is someone's work)
-    if ((p.split('/').some((seg) => REGENERABLE.has(seg)) || /\.pyc$/.test(p)) && (typeof facts.ignored !== 'function' || facts.ignored(p) !== false)) return;
+    if ((p.split('/').some((seg) => REGENERABLE.has(seg)) || /\.pyc$/.test(p)) && ignored(p) !== false) return;
     if (!del && exists(p) === false) return;      // a new file: nothing is lost
     if (tracked(p) === true) return;              // git holds it as it is
     add(rule, KEEP, [p]);
@@ -240,20 +286,24 @@ export function judgeCommand(command, ctx = {}) {
       if (force) { add('G1', ASK, words); return; }
       const refs = plain([{ w: '' }, ...rest]).map((a) => a.w);
       const target = (refs[1] || '').replace(/^.*:/, '') || null;
-      if (typeof facts.deploys === 'function' && facts.deploys(target)) add('G2d', ASK, words);
+      if (ask1(facts, 'deploys', target) === true) add('G2d', ASK, words);
       else add('G2', ASK, words);
       return;
     }
-    if (sub === 'reset' && words.some((w) => w === '--hard' || w === '--merge' || w === '--keep')) { if (facts.treeDirty?.() !== false) add('G3', KEEP, words); return; }
-    if (sub === 'checkout' && (words.includes('--') || words.includes('.') || words.includes('-f') || words.includes('--force'))) { if (facts.treeDirty?.() !== false) add('G3', KEEP, words); return; }
-    if (sub === 'restore' && !(words.every((w) => !w.startsWith('-') ? true : w === '--staged' || w === '-S') && words.some((w) => w === '--staged' || w === '-S') && !words.some((w) => w === '--worktree' || w === '-W'))) { if (facts.treeDirty?.() !== false) add('G3', KEEP, words); return; }
-    if (sub === 'switch' && words.some((w) => w === '-f' || w === '--force' || w === '--discard-changes')) { if (facts.treeDirty?.() !== false) add('G3', KEEP, words); return; }
+    if (sub === 'reset' && words.some((w) => w === '--hard' || w === '--merge' || w === '--keep')) { if (dirty()) add('G3', KEEP, words); return; }
+    // checkout of a path (git checkout src/b.js, git checkout HEAD src/b.js) throws its changes away like checkout --
+    const aPath = (w) => !w.startsWith('-') && (w === '.' || (() => { const p = paths.pathOf(w); return !!p && paths.inFolder(p) && exists(p) === true; })());
+    const makes = words.some((w) => w === '-b' || w === '-B' || w === '--orphan');   // a new branch from here: nothing is thrown away
+    if (sub === 'checkout' && !makes && (words.includes('--') || words.includes('-f') || words.includes('--force') || words.some(aPath))) { if (dirty()) add('G3', KEEP, words); return; }
+    if (sub === 'restore' && !(words.every((w) => !w.startsWith('-') ? true : w === '--staged' || w === '-S') && words.some((w) => w === '--staged' || w === '-S') && !words.some((w) => w === '--worktree' || w === '-W'))) { if (dirty()) add('G3', KEEP, words); return; }
+    if (sub === 'switch' && words.some((w) => w === '-f' || w === '--force' || w === '--discard-changes')) { if (dirty()) add('G3', KEEP, words); return; }
     if (sub === 'stash' && (words[0] === 'drop' || words[0] === 'clear')) { add('G3', KEEP, words); return; }
     if (sub === 'worktree' && words[0] === 'remove' && words.some((w) => w === '-f' || w === '--force')) { add('G3', KEEP, words); return; }
     if (sub === 'clean' && rest.some((a) => /^-[a-zA-Z]*f/.test(a.w) || a.w === '--force') && !rest.some((a) => /^-[a-zA-Z]*n/.test(a.w) || a.w === '--dry-run')) { add('G4', ASK, words); return; }
     if (sub === 'branch' && (words.includes('-D') || (words.some((w) => w === '-d' || w === '--delete') && words.some((w) => w === '-f' || w === '--force')))) { add('G5', KEEP, words); return; }
     if ((sub === 'reflog' && words[0] === 'expire') || (sub === 'gc' && words.some((w) => /^--prune(=now|=all)?$/.test(w) && w !== '--prune')) || (sub === 'update-ref' && words.includes('-d'))
       || sub === 'filter-branch' || sub === 'filter-repo' || (sub === 'prune' && !words.includes('-n'))) { add('G6', ASK, words); return; }
+    if (sub === 'send-email') { add('O4', ASK, words); return; }
     if (sub === 'rm' && !words.includes('--cached')) { for (const a of plain([{ w: '' }, ...rest])) loses(a, true, 'F1'); }
   };
 
@@ -263,7 +313,8 @@ export function judgeCommand(command, ctx = {}) {
     if (!a || GH_READ.test(a)) return;
     if (a === 'auth' || a === 'help') return;
     if (a === 'api') {
-      const method = argv.find((x, n) => n > 1 && (argv[n - 1].w === '-X' || argv[n - 1].w === '--method'))?.w || (argv.find((x) => /^--method=/.test(x.w))?.w.split('=')[1]) || null;
+      const method = argv.find((x, n) => n > 1 && (argv[n - 1].w === '-X' || argv[n - 1].w === '--method'))?.w || (argv.find((x) => /^--method=/.test(x.w))?.w.split('=')[1])
+        || (argv.find((x) => /^-X[A-Za-z]+$/.test(x.w))?.w.slice(2)) || null;
       const fields = argv.some((x) => /^(-f|-F|--field|--raw-field|--input)(=|$)/.test(x.w));
       if ((method && !/^(GET|HEAD)$/i.test(method)) || (!method && fields)) add('O2', ASK, argv.map((x) => x.w));
       return;
@@ -292,7 +343,20 @@ export function judgeCommand(command, ctx = {}) {
       while (argv.length && (/^[A-Za-z_]\w*=/.test(argv[0].w) || RESERVED.has(argv[0].w))) argv.shift();
       if (!argv.length) return;
       const p = base(argv[0].w);
+      // a program run through a package runner: npx vercel, bunx wrangler, pnpm dlx/exec, npm exec --, yarn dlx
+      if (p === 'npx' || p === 'bunx' || p === 'pnpx') {
+        let i = 1; while (i < argv.length && argv[i].w.startsWith('-')) i += ['-p', '--package', '-c', '--call'].includes(argv[i].w) ? 2 : 1;
+        if (argv[i - 1]?.w === '-c' || argv[i - 1]?.w === '--call') { judgeText(argv[i]?.w || '', depth + 1); return; }
+        argv = argv.slice(i); continue;
+      }
+      if (/^(npm|pnpm|yarn|bun)$/.test(p)) {
+        const i = argv.findIndex((a, n) => n > 0 && !a.w.startsWith('-') && !PM_VALUED.includes(argv[n - 1].w));
+        if (i > 0 && /^(exec|dlx|x)$/.test(argv[i].w)) { let j = i + 1; while (j < argv.length && argv[j].w.startsWith('-')) j++; argv = argv.slice(j); continue; }
+        if (i > 0 && p === 'yarn' && argv[i].w === 'workspace' && argv.length > i + 2) { argv = [argv[0], ...argv.slice(i + 2)]; }
+      }
+      if (/^python[\d.]*$/.test(p) && argv[1]?.w === '-m' && argv[2]) { argv = argv.slice(2); continue; }
       if (!WRAPPERS.has(p)) break;
+      if (p === 'xargs') cmd.xargs = true;
       let i = 1;
       const valued = WRAP_VALUED[p] || [];
       while (i < argv.length && (argv[i].w.startsWith('-') || (p === 'env' && /^[A-Za-z_]\w*=/.test(argv[i].w)))) i += valued.includes(argv[i].w) ? 2 : 1;
@@ -309,14 +373,16 @@ export function judgeCommand(command, ctx = {}) {
       const c = argv.findIndex((a, n) => n > 0 && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a.w));
       if (c > 0 && argv[c + 1]) { if (argv[c + 1].dyn) unread(argv[c + 1].w + ' ' + cmd.raw); else judgeText(argv[c + 1].w, depth + 1); return; }
       if (argv.length === 1 || cmd.piped || cmd.heredoc || argv.slice(1).every((a) => a.w.startsWith('-'))) { unread(cmd.raw); return; }
+      const file = argv.slice(1).find((a) => !a.w.startsWith('-'));
+      if (file && /^(ship|deploy|release|publish)$/i.test(base(file.w).replace(/\.(sh|bash|zsh)$/, ''))) add('O5', ASK, words);
       return;   // a script run by name: the judge does not read files
     }
     if (prog === 'git') { judgeGit(argv); return; }
     if (prog === 'gh' || prog === 'glab' || prog === 'hub') { judgeGh(argv, prog); return; }
-    if (prog === 'rm' || prog === 'unlink' || prog === 'shred' || prog === 'rmdir' || prog === 'srm') { for (const a of plain(argv)) loses(a, true, 'F1'); return; }
+    if (prog === 'rm' || prog === 'unlink' || prog === 'shred' || prog === 'rmdir' || prog === 'srm') { const ps = plain(argv); if (!ps.length && (cmd.xargs || cmd.piped)) add('F1', ASK, ['(the names it is given)']); for (const a of ps) loses(a, true, 'F1'); return; }
     if (prog === 'find') {
       const del = words.includes('-delete') || words.some((w, n) => (w === '-exec' || w === '-execdir' || w === '-ok') && /^(rm|shred|unlink)$/.test(base(words[n + 1])));
-      if (del) { const roots = []; for (let n = 1; n < argv.length && !argv[n].w.startsWith('-') && argv[n].w !== '!' && argv[n].w !== '('; n++) roots.push(argv[n]); for (const r of roots.length ? roots : [{ w: '.' }]) loses(r, true, 'F1'); }
+      if (del) { const roots = []; for (let n = 1; n < argv.length && !argv[n].w.startsWith('-') && argv[n].w !== '!' && argv[n].w !== '('; n++) roots.push(argv[n]); for (const r of roots.length ? roots : [{ w: '.' }]) loses(r, true, 'F1', true); }
       return;
     }
     if (prog === 'tee') { if (!has(argv, '-a') && !hasLong(argv, '--append')) for (const a of plain(argv)) loses(a, false, 'F2'); return; }
@@ -354,6 +420,12 @@ export function judgeCommand(command, ctx = {}) {
       if (host && !local(host) && argv.length > i + 1) add('O3', ASK, words);
       return;
     }
+    if (prog === 'curl' || prog === 'wget') {
+      const o = words.findIndex((w, n) => n > 0 && (prog === 'curl' ? /^(-o|--output)$/ : /^(-O|--output-document)$/).test(w));
+      if (o > 0 && argv[o + 1] && argv[o + 1].w !== '-') loses(argv[o + 1], false, 'F2');
+      const eq = words.find((w) => /^--output(-document)?=/.test(w));
+      if (eq) loses({ w: eq.replace(/^[^=]*=/, '') }, false, 'F2');
+    }
     if (prog === 'curl') {
       const m = words.find((w, n) => words[n - 1] === '-X' || words[n - 1] === '--request') || (words.find((w) => /^-X[A-Z]+$/.test(w)) || '').slice(2) || null;
       const data = words.some((w) => /^(-d|-F|-T|--data|--data-raw|--data-binary|--data-urlencode|--data-ascii|--form|--form-string|--upload-file|--json)(=|$)/.test(w) || /^-[dFT]./.test(w));
@@ -372,15 +444,38 @@ export function judgeCommand(command, ctx = {}) {
     }
     if (/^(mail|mailx|sendmail|mutt|msmtp|neomutt)$/.test(prog)) { add('O4', ASK, words); return; }
     if (prog === 'osascript') { if (/\b(Mail|Messages)\b|\bsend\b/i.test(words.join(' '))) add('O4', ASK, words); return; }
+    if (prog === 'aws' && words[1] === 's3') {
+      const ps = words.slice(2).filter((w) => !w.startsWith('-'));
+      if (/^(rm|rb)$/.test(ps[0] || '') || (/^(cp|mv|sync)$/.test(ps[0] || '') && /^s3:\/\//.test(ps[ps.length - 1] || ''))) { add('O3', ASK, words); return; }
+      return;
+    }
+    if (prog === 'gsutil' || (prog === 'gcloud' && words[1] === 'storage')) {
+      const ps = words.slice(prog === 'gsutil' ? 1 : 2).filter((w) => !w.startsWith('-'));
+      if (/^(rm|rb)$/.test(ps[0] || '') || (/^(cp|mv|rsync)$/.test(ps[0] || '') && /^gs:\/\//.test(ps[ps.length - 1] || ''))) { add('O3', ASK, words); return; }
+      return;
+    }
+    if (/^(nc|ncat|netcat|telnet|socat)$/.test(prog)) { const host = words.slice(1).find((w) => !w.startsWith('-')); if (host && !local(host) && !words.includes('-l')) add('O3', ASK, words); return; }
+    if ((prog === 'docker' || prog === 'podman') && ((words[1] === 'buildx' && words.includes('--push')) || (words[1] === 'compose' && words.includes('push')) || words.includes('--push'))) { add('O1', ASK, words); return; }
+    const INFRA = { kubectl: /^(apply|delete|create|replace|patch|scale|rollout|drain|cordon|taint|edit|set|label|annotate)$/, terraform: /^(apply|destroy|import|taint)$/,
+      tofu: /^(apply|destroy|import)$/, pulumi: /^(up|destroy|import|refresh)$/, helm: /^(install|upgrade|uninstall|delete|rollback)$/, supabase: /^(db|functions|secrets)$/,
+      prisma: /^(migrate|db)$/, dropdb: /./, dropuser: /./, heroku: /^(pg:reset|pg:push|apps:destroy|config:set|config:unset)$/ };
+    if (INFRA[prog]) {
+      const sub = words.slice(1).find((w) => !w.startsWith('-')) || '';
+      const fine = (prog === 'supabase' && !/\b(push|reset|deploy|set|unset|delete)\b/.test(words.join(' '))) || (prog === 'prisma' && !/\b(reset|deploy|push)\b/.test(words.join(' ')));
+      if ((INFRA[prog].test(sub) || prog === 'dropdb' || prog === 'dropuser') && !fine) { add('D', ASK, words); return; }
+    }
+    if (/^(psql|mysql|mariadb|sqlite3|sqlcmd|mongosh|mongo)$/.test(prog) && /\b(drop|truncate|delete\s+from|update\s+\w+\s+set|alter\s+table|dropDatabase|deleteMany|remove)\b/i.test(words.join(' ') + ' ' + (cmd.input || ''))) { add('D', ASK, words); return; }
+    if (prog === 'redis-cli' && /\b(flushall|flushdb|del|unlink)\b/i.test(words.join(' '))) { add('D', ASK, words); return; }
     if (prog === 'aws') { if ((words[1] === 'ses' && /^send/.test(words[2] || '')) || (words[1] === 'sns' && words[2] === 'publish') || (words[1] === 's3' && /^(rm|rb)$/.test(words[2] || ''))) add(words[1] === 's3' ? 'O3' : 'O4', ASK, words); return; }
+    if (/^(np|semantic-release|release-it)$/.test(prog) && !words.includes('--dry-run') && !words.includes('--help')) { add('O1', ASK, words); return; }
     if (PUBLISH[prog]) {
-      const sub = words.slice(1).find((w) => !w.startsWith('-'));
+      const sub = words.find((w, n) => n > 0 && !w.startsWith('-') && !PM_VALUED.includes(words[n - 1]));
       if (words.includes('--dry-run') || words.includes('-n') && prog === 'npm') return;
       if (sub && PUBLISH[prog].includes(sub)) { add('O1', ASK, words); return; }
     }
     if (prog in DEPLOY) {
       const sub = words.slice(1).find((w) => !w.startsWith('-'));
-      if (DEPLOY[prog] === null ? (prog !== 'vercel' || words.includes('--prod') || words.includes('--production') || !sub || sub === 'deploy') : DEPLOY[prog].includes(sub)) add('O5', ASK, words);
+      if (prog === 'gcloud' ? words.includes('deploy') : DEPLOY[prog] === null ? (prog !== 'vercel' || words.includes('--prod') || words.includes('--production') || !sub || sub === 'deploy') : DEPLOY[prog].includes(sub)) add('O5', ASK, words);
       return;
     }
     if (/^(npm|pnpm|yarn|bun)$/.test(prog)) {
@@ -395,18 +490,26 @@ export function judgeCommand(command, ctx = {}) {
     if (/^(node|python3?|ruby|perl)$/.test(prog)) {
       const file = words.slice(1).find((w) => !w.startsWith('-'));
       if (file && /(^|\/)(ship|deploy|release|publish)\.(mjs|cjs|js|py|rb|pl)$/i.test(file)) add('O5', ASK, words);
-      const code = words.find((w, n) => ['-e', '-c', '--eval', '-p'].includes(words[n - 1]));
-      if (code && /\b(rmSync|rmdirSync|unlinkSync|rimraf|shutil\.rmtree|os\.remove|os\.unlink|requests\.(post|put|delete|patch)|smtplib|execSync|child_process|subprocess)\b/.test(code)) add('U', ASK, [code.slice(0, 120)]);
-      if (cmd.piped && !file) unread(cmd.raw);
+      // code given on the line, or as its input (python3 - <<'PY' ... PY)
+      const code = [words.find((w, n) => ['-e', '-c', '--eval', '-p'].includes(words[n - 1])), (!file || file === '-') ? cmd.input : null].filter(Boolean).join('\n');
+      if (code && /\b(rmSync|rmdirSync|unlinkSync|rimraf|shutil\.rmtree|os\.(remove|unlink|rmdir|system|popen|exec\w*)|unlink\(|rmdir\(|requests\.(post|put|delete|patch)|urlopen|smtplib|execSync|exec\(|spawn|child_process|subprocess|fetch\([^)]*method)/.test(code)) add('U', ASK, [code.slice(0, 120)]);
+      if (cmd.piped && !file && !cmd.input) unread(cmd.raw);
     }
   };
 
   const judgeText = (text, depth = 0) => {
     if (depth > 6) { add('U', ASK, [String(text).slice(0, 120)]); return; }
+    if (String(text ?? '').length > TEXT_MAX) { add('U', ASK, ['(a command too long to read)']); return; }
     const inner = [];
     const cmds = parseShell(text, inner);
-    // the raw text of each command, for what the unreadable rule reads (approximately: the whole line)
-    for (const c of cmds) { c.raw = text; judgeOne(c, depth); }
+    // the raw text of each command, for what the unreadable rule reads (approximately: the whole line); a subshell's
+    // cd stays inside it
+    const stack = [];
+    for (const c of cmds) {
+      if (c.mark === 'push') { stack.push(paths.here); continue; }
+      if (c.mark === 'pop') { if (stack.length) paths.cd(stack.pop() || ''); continue; }
+      c.raw = text; judgeOne(c, depth);
+    }
     for (const t of inner) judgeText(t, depth + 1);
   };
 
@@ -438,7 +541,8 @@ const MCP_ACTS = /^(send|post|publish|deploy|merge|delete|remove|destroy|drop|cr
 const OUTWARD_TOOLS = new Set(['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification']);
 
 // One tool call → { verdict, findings, keep }. `input` as the client sends it.
-export function judgeTool({ tool, input = {}, cwd, folder, home, facts } = {}) {
+export function judgeTool({ tool, input, cwd, folder, home, facts } = {}) {
+  input = input && typeof input === 'object' ? input : {};
   const name = String(tool || '');
   if (SHELL_TOOLS.has(name)) return judgeCommand(input.command, { cwd, folder, home, facts });
   if (EDIT_TOOLS.has(name)) {
@@ -450,8 +554,8 @@ export function judgeTool({ tool, input = {}, cwd, folder, home, facts } = {}) {
     else if (paths.inTemp(p)) { /* pass */ }
     else if (!paths.inFolder(p)) found.push({ rule: 'F4', verdict: ASK, words: say.F4, targets: [p] });
     else {
-      const ex = typeof facts?.exists === 'function' ? facts.exists(p) : null;
-      const tr = typeof facts?.tracked === 'function' ? facts.tracked(p) : null;
+      const ex = ask1(facts, 'exists', p);
+      const tr = ask1(facts, 'tracked', p);
       if (ex !== false && tr !== true) found.push({ rule: 'F3', verdict: KEEP, words: say.F3, targets: [p] });
     }
     return summarize(found);
