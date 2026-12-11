@@ -66,7 +66,10 @@ for (let i = 0; i < 200; i++) { try { if ((await fetch(`${SITE}/api/health`)).ok
 
 const { chromium } = await loadPlaywright();
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+// bypassCSP: the smoke reads the redrawn photo back with fetch(blob:), which the site's own
+// connect-src (security.mjs) refuses; the page itself never fetches a blob, and nothing here
+// checks the policy (10 Dec: 'Failed to fetch')
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, bypassCSP: true });
 await ctx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => r.abort());
 const page = await ctx.newPage();
 page.setDefaultTimeout(180000);   // a shared machine, software GL: every action is slow
@@ -147,6 +150,10 @@ try {
   await page.click('#compose-post');
   await page.waitForFunction(() => !document.getElementById('compose-modal').classList.contains('open')).catch(() => {});
   check('the post went up', !(await page.evaluate(() => document.getElementById('compose-modal').classList.contains('open'))), await status());
+  // the post is a set, the photo first: the feed's slideshow shows one at a time, so the clip
+  // is drawn once the set is moved on to it (social.js postMedia, .media-nav.next)
+  await page.waitForSelector('.post-shot.many .media-nav.next').catch(() => {});
+  await page.evaluate(() => document.querySelector('.post-shot.many .media-nav.next')?.click());
   await page.waitForSelector('video[src^="/media/"]').catch(() => {});
   const played = await page.evaluate(async () => {
     const vids = [...document.querySelectorAll('video[src^="/media/"]')];
