@@ -260,7 +260,7 @@ export function judgeCommand(command, ctx = {}) {
     if (!paths.inFolder(p)) { if (!paths.inTemp(p)) add('F4', ASK, [p]); return; }
     // a build's output, made again by the build: passes unless git says it is not ignored (then it is someone's work)
     if ((p.split('/').some((seg) => REGENERABLE.has(seg)) || /\.pyc$/.test(p)) && ignored(p) !== false) return;
-    if (!del && exists(p) === false) return;      // a new file: nothing is lost
+    if (exists(p) === false) return;              // nothing there (a new file, or a delete of what is gone): nothing is lost
     if (tracked(p) === true) return;              // git holds it as it is
     add(rule, KEEP, [p]);
   };

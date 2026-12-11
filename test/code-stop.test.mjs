@@ -5,6 +5,10 @@ import assert from 'node:assert';
 import { judgeCommand, judgeTool, parseShell, STOP_RULES } from '../y3k-code/stop.mjs';
 import { createClaudeAdapter, stopHookAnswer, STOP_HOOK_ID } from '../y3k-code/adapters/claude.mjs';
 import { createKeeper, MAX_FILES, MAX_ENTRIES } from '../y3k-code/kept.mjs';
+import { createGitFacts } from '../y3k-code/stop-facts.mjs';
+import { createEngine } from '../y3k-code/engine.mjs';
+import { createStore } from '../y3k-code/store.mjs';
+import { fixedConsent } from '../y3k-code/consent.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, symlinkSync, readlinkSync, lstatSync } from 'node:fs';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
@@ -18,7 +22,7 @@ const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' +
 
 const FOLDER = '/Users/me/proj', HOME = '/Users/me';
 const TRACKED = new Set(['/Users/me/proj/src/a.js', '/Users/me/proj/README.md']);
-const EXISTS = new Set([...TRACKED, '/Users/me/proj/notes.txt', '/Users/me/proj/src/b.js', '/Users/me/proj/.env']);
+const EXISTS = new Set([...TRACKED, '/Users/me/proj/build2', '/Users/me/proj/build', '/Users/me/proj/notes.txt', '/Users/me/proj/src/b.js', '/Users/me/proj/.env']);
 const facts = {
   tracked: (p) => TRACKED.has(p),
   exists: (p) => EXISTS.has(p) || p.endsWith('/'),
@@ -135,7 +139,7 @@ await ok('inside wrappers, compounds, substitutions, sh -c and eval; the stronge
   assert.deepEqual(r.findings.map((f) => f.rule), ['G2', 'F1'], 'the strongest first, the copy still listed');
   assert.deepEqual(r.keep, ['/Users/me/proj/notes.txt']);
   assert.equal(v('cd /tmp && rm -rf x'), 'pass', 'a cd moves where paths land');
-  assert.equal(v('rm notes.txt', { ...ctx, cwd: '/tmp/proj', folder: '/tmp/proj' }), 'keep', 'a project under /tmp is still work: the folder before the temp exemption');
+  assert.equal(v('rm notes.txt', { ...ctx, cwd: '/tmp/proj', folder: '/tmp/proj', facts: { ...facts, exists: () => true, tracked: () => false } }), 'keep', 'a project under /tmp is still work: the folder before the temp exemption');
 });
 
 await ok('what cannot be read first asks, but only when it holds a word from the table', () => {
@@ -421,8 +425,8 @@ await ok('the keeper\'s independent read (11 Dec 2026): nine findings, each held
   const k = createKeeper({ dir: t.dir, folder: t.folder });
   // 1: a named link inside the folder: what it leads to is kept too
   writeFileSync(join(t.folder, 'real.txt'), 'the real one\n'); symlinkSync('real.txt', join(t.folder, 'ln'));
-  assert.equal(k.keep(['ln']), true);
-  assert.deepEqual(k.list().at(-1).files.map((f) => f.rel).sort(), ['ln', 'real.txt']);
+  const lw = k.write(['ln'], {}); assert.equal(lw.ok, true);
+  assert.deepEqual(k.list().find((m) => m.id === lw.id).files.map((f) => f.rel).sort(), ['ln', 'real.txt']);
   // 2: two keepers in one process, the same second: two entries
   const frozen = () => Date.parse('2026-12-11T00:00:00Z');
   const k1 = createKeeper({ dir: t.dir, folder: t.folder, now: frozen }), k2 = createKeeper({ dir: t.dir, folder: t.folder, now: frozen });
@@ -438,21 +442,21 @@ await ok('the keeper\'s independent read (11 Dec 2026): nine findings, each held
   assert.equal(k.keep(['dl']), false, 'a named link that leads out is asked about');
   // 5: a manifest naming another place is never where the keeper deletes or restores
   const victim = join(t.base, 'victim'); mkdirSync(victim);
-  const forged = join(t.dir, '20000101T000000-aaaaaaaaaaaa'); mkdirSync(join(forged, 'files'), { recursive: true });
+  const forged = join(t.dir, '20000101T000000000-aaaaaaaaaaaa'); mkdirSync(join(forged, 'files'), { recursive: true });
   writeFileSync(join(forged, 'manifest.json'), JSON.stringify({ id: '../victim', folder: t.folder, files: [{ rel: '../../victim/x', kind: 'file' }] }));
   assert.equal(k.restore('../victim').ok, false);
-  assert.equal(k.restore('20000101T000000-aaaaaaaaaaaa').ok, false, 'its paths step out: refused before anything moves');
+  assert.equal(k.restore('20000101T000000000-aaaaaaaaaaaa').ok, false, 'its paths step out: refused before anything moves');
   assert.ok(existsSync(victim));
   // 6: a folder on the way swapped for a link to elsewhere: refused, nothing written outside
   mkdirSync(join(t.folder, 'g/p'), { recursive: true }); writeFileSync(join(t.folder, 'g/p/f'), 'f');
-  assert.equal(k.keep(['g/p/f']), true);
-  const gid = k.list().at(-1).id;
+  const gw = k.write(['g/p/f'], {}); assert.equal(gw.ok, true);
+  const gid = gw.id;
   rmSync(join(t.folder, 'g'), { recursive: true }); symlinkSync(outside, join(t.folder, 'g'));
   assert.equal(k.restore(gid).ok, false);
   assert.ok(!existsSync(join(outside, 'p')), 'nothing written outside');
   // 7: a folder where a file was: refused whole, before anything moves
-  assert.equal(k.keep(['notes.txt']), true);
-  const nid = k.list().at(-1).id;
+  const nw = k.write(['notes.txt'], {}); assert.equal(nw.ok, true);
+  const nid = nw.id;
   rmSync(join(t.folder, 'notes.txt')); mkdirSync(join(t.folder, 'notes.txt'));
   const r7 = k.restore(nid);
   assert.equal(r7.ok, false); assert.equal(r7.before, undefined, 'no half-restore, no stray entry');
@@ -460,6 +464,72 @@ await ok('the keeper\'s independent read (11 Dec 2026): nine findings, each held
   for (let i = 0; i <= MAX_FILES; i++) mkdirSync(join(t.folder, 'empties', `d${i}`), { recursive: true });
   assert.equal(k.keep(['empties']), false);
   t.done();
+});
+
+
+console.log('what the stop knows of the disk (stop-facts.mjs), and the engine\'s switch:');
+
+await ok('the facts, from git and the disk: tracked as it is, changed, untracked, ignored, gone; the tree; which push deploys', () => {
+  const t = project();
+  const f = createGitFacts(t.folder);
+  writeFileSync(join(t.folder, '.gitignore'), 'build/\n');
+  assert.equal(f.tracked(join(t.folder, 'tracked.txt')), true);
+  assert.equal(f.treeDirty(), false);
+  writeFileSync(join(t.folder, 'tracked.txt'), 'v2\n');
+  assert.equal(f.tracked('tracked.txt'), false, 'changed: git does not hold it as it is');
+  assert.equal(f.treeDirty(), true);
+  assert.equal(f.tracked('notes.txt'), false, 'untracked');
+  assert.equal(f.tracked('/etc/hosts'), null, 'outside: not git\'s to say');
+  assert.equal(f.ignored('build/x.js'), true);
+  assert.equal(f.ignored('notes.txt'), false);
+  assert.equal(f.exists('notes.txt'), true);
+  assert.equal(f.exists('nope.txt'), false);
+  const branch = execFileSync('git', ['-C', t.folder, 'symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
+  assert.equal(f.deploys(null), false, 'no deployer here');
+  writeFileSync(join(t.folder, 'render.yaml'), 'services:\n  - type: web\n');
+  assert.equal(createGitFacts(t.folder).deploys(null), ['main', 'master'].includes(branch), 'the default branch, with render.yaml');
+  assert.equal(createGitFacts(t.folder).deploys('feature'), false);
+  writeFileSync(join(t.folder, 'render.yaml'), 'services:\n  - type: web\n    autoDeploy: false\n');
+  assert.equal(createGitFacts(t.folder).deploys('main'), false, 'autoDeploy off');
+  const plain = realpathSync(mkdtempSync(join(tmpdir(), 'y3k-nogit-')));
+  assert.equal(createGitFacts(plain).tracked(join(plain, 'x')), null, 'not a repo: unknown');
+  rmSync(plain, { recursive: true, force: true });
+  // the judge with real facts: an untracked file kept, a tracked one passed, a changed one kept
+  const ctx2 = { cwd: t.folder, folder: t.folder, home: '/nowhere', facts: createGitFacts(t.folder) };
+  assert.equal(judgeCommand('rm notes.txt', ctx2).verdict, 'keep');
+  assert.equal(judgeCommand('rm tracked.txt', ctx2).verdict, 'keep', 'changed since HEAD');
+  execFileSync('git', ['-C', t.folder, 'checkout', '-q', '--', 'tracked.txt']);
+  assert.equal(judgeCommand('rm tracked.txt', ctx2).verdict, 'pass', 'git holds it as it is');
+  mkdirSync(join(t.folder, 'build')); writeFileSync(join(t.folder, 'build', 'x.js'), 'x');
+  assert.equal(judgeCommand('rm -rf build', ctx2).verdict, 'pass', 'ignored build output');
+  assert.equal(judgeCommand('rm -f gone.txt', ctx2).verdict, 'pass', 'nothing there: nothing lost');
+  t.done();
+});
+
+await ok('the engine\'s switch: off by default (no hook, today\'s kode); on only by the config\'s stop.on, then the hook is registered', async () => {
+  const runEngine = async (on) => {
+    const t = project();
+    const LOG = join(t.base, 'fake.log');
+    const store = createStore(join(t.base, 'config'));
+    store.setConfig({ signIn: true, ...(on ? { stop: { on: true } } : {}) });
+    const engine = createEngine({ store, consent: fixedConsent(true), env: { ...process.env, STOP_FAKE_LOG: LOG, STOP_FAKE_TOOL: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push' } }), CLAUDE_CONFIG_DIR: join(t.base, 'claude') }, bins: { claude: join(ROOT, 'test', 'fakes', 'claude-stop.mjs') } });
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: t.folder }, { via: 'test' })).ok, true, 'trusted on the machine (the test\'s consent says yes)');
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: t.folder, mode: 'auto' }, { via: 'test' });
+    const log = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    for (let i = 0; i < 100 && !log().some((x) => x.in?.request?.subtype === 'initialize'); i++) await new Promise((res) => setTimeout(res, 30));
+    const hooks = log().find((x) => x.in?.request?.subtype === 'initialize')?.in.request.hooks || null;
+    if (r.sid) await engine.handle({ cmd: 'session.stop', sid: r.sid }, { via: 'test' }).catch(() => {});
+    await engine.shutdown?.();
+    t.done();
+    return { r, hooks };
+  };
+  const off = await runEngine(false);
+  assert.equal(off.r.ok, true, JSON.stringify(off.r));
+  assert.equal(off.hooks, null, 'asleep by default');
+  const on = await runEngine(true);
+  assert.equal(on.r.ok, true, JSON.stringify(on.r));
+  assert.deepEqual(on.hooks, { PreToolUse: [{ hookCallbackIds: [STOP_HOOK_ID], timeout: 15, onFailure: 'block' }] });
+  assert.ok(!/setConfig\(\{[^)]*\bstop\s*:/.test(readFileSync(join(ROOT, 'y3k-code', 'engine.mjs'), 'utf8')), 'nothing in the engine writes the switch');
 });
 
 console.log(`\n${passed} checks passed.`);

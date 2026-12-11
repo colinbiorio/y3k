@@ -26,12 +26,14 @@ import { randomUUID } from 'node:crypto';
 export const MAX_FILES = 500;          // files, links and folders together
 export const MAX_BYTES = 20 * 1024 * 1024;
 export const MAX_ENTRIES = 300;
-const ENTRY = /^\d{8}T\d{6}-[0-9a-f]{12}$/;   // an entry's folder name: the only names the keeper reads, prunes or restores
+const ENTRY = /^\d{8}T\d{9}-[0-9a-f]{12}$/;   // time to the ms, a counter, a random part: sorts in the order made   // an entry's folder name: the only names the keeper reads, prunes or restores
 
 const inside = (p, root) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
 const real = (p) => { try { return realpathSync(p); } catch { return null; } };
 // the real path of the nearest part of `p` that exists (so a folder swapped for a link to elsewhere is seen)
 const nearestReal = (p) => { let q = p; for (;;) { const r = real(q); if (r) return r; const up = dirname(q); if (up === q) return null; q = up; } };
+
+let made = 0;   // this process's entries, in order (two keepers in one millisecond still sort as made)
 
 export function createKeeper({ dir, folder, now = () => Date.now(), git = 'git' } = {}) {
   if (!dir || !folder) throw new Error('the keeper needs its own folder and the trusted folder');
@@ -97,7 +99,7 @@ export function createKeeper({ dir, folder, now = () => Date.now(), git = 'git' 
       }
       if (!gather(at, want, budget, seen)) return { ok: false, why: `more than ${MAX_FILES} files or ${MAX_BYTES / 1048576} MB, or unreadable` };
     }
-    const id = `${new Date(now()).toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')}-${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    const id = `${new Date(now()).toISOString().replace(/[-:.]/g, '').replace(/Z$/, '')}-${((made = (made + 1) % 65536)).toString(16).padStart(4, '0')}${randomUUID().replace(/-/g, '').slice(0, 8)}`;
     const base = join(dir, id);
     try {
       mkdirSync(dir, { recursive: true, mode: 0o700 });

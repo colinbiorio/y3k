@@ -31,6 +31,8 @@ import { createLife } from './life.mjs';
 import { createUpdater } from './update.mjs';
 import { createKeeper } from './keep.mjs';
 import { createWaker } from './wake.mjs';
+import { createKeeper as createCopyKeeper } from './kept.mjs';
+import { createGitFacts } from './stop-facts.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
@@ -461,6 +463,17 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // until they choose; 0 leaves it to Claude Code. `own`: set outside y3k, in the engine's own environment: left alone.
   const compactOwn = () => (env[claude.COMPACT_ENV] ? String(env[claude.COMPACT_ENV]).slice(0, 24) : null);
   // (a size written into the file by hand that Claude Code would not take is not one: said as it is in force)
+  // THE STOP BEFORE WHAT CANNOT BE UNDONE (CODE.md line 10; ASLEEP): on only when the config says `stop: { on: true }`,
+  // which nothing in y3kode sets yet: the person's word turns it on (the line's words and its consent are Colin's).
+  // Claude Code only, so far (adapters/claude.mjs opts.stop); each folder's copies in a keeper of its own, in
+  // y3kode's own folder, never the project's (kept.mjs).
+  const stopOn = () => store.config().stop?.on === true;
+  const keepers = new Map();
+  const stopFor = (folder) => {
+    let k = keepers.get(folder);
+    if (!k) { k = createCopyKeeper({ dir: join(store.dir, 'kept', createHash('sha256').update(folder).digest('hex').slice(0, 16)), folder }); keepers.set(folder, k); }
+    return { facts: createGitFacts(folder), keep: (paths, o) => k.keep(paths, o) };
+  };
   const compactWindow = () => { const w = store.config().compact?.window; return w === 0 || (Number.isInteger(w) && w >= claude.COMPACT_MIN && w <= claude.COMPACT_MAX) ? w : COMPACT_DEFAULT; };
   const compactStatus = () => ({ window: compactWindow(), own: compactOwn(), choices: COMPACT_CHOICES, default: COMPACT_DEFAULT });
   const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit, held: (sid) => goingBack.has(sid),
@@ -686,6 +699,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
         systemAppend: s.self ? selfBlock(s.self, { tool: p.label, room: s.hands }) : null,
         // the presence's hands (0.3.27): their own permissions (adapters/claude.mjs), for the Claude Code found here
         hands: s.hands ? { version: d.version || null } : null,
+        // the stop (asleep: stopOn() is false until the person's word)
+        stop: p.adapter === 'claude' && stopOn() ? stopFor(t.real) : null,
         // (the client's version, 0.3.29: what only a newer Claude Code is given, the hook that says what to keep)
         version: d.version || null,
         // where the conversation it resumes stands: the message it goes back

@@ -5,6 +5,9 @@
 // can_use_tool request (with one "always" suggestion, as Claude offers), anything else lets the tool "run"; then it
 // ends the turn. Every line it is sent, and what it decided, goes to STOP_FAKE_LOG.
 import { appendFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+if (args[0] === '--version') { process.stdout.write(`${process.env.STOP_FAKE_VERSION || '2.1.332'} (Claude Code)\n`); process.exit(0); }
+if (args[0] === 'auth') { process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max' }) + '\n'); process.exit(0); }
 const LOG = process.env.STOP_FAKE_LOG;
 const log = (o) => LOG && appendFileSync(LOG, JSON.stringify(o) + '\n');
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
