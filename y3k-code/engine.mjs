@@ -203,7 +203,7 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
 // opened (node:dns lookup, the default). An engine given its own opener asks
 // for no name unless it is given this too: a test never asks the network.
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
-const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
+const SHELL_DRAIN_MS = 500;   // after the shell exits, how long its output may still come (shell.run). 250 until 10 Dec 2026: on this Mac with a music app open, `sleep 0.1` in a child took 110-265 ms, so a late line was lost and code-reader failed on main
 
 export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null } = {}) {
   const bus = createBus();
