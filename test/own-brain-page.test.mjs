@@ -18,6 +18,8 @@
 // said with every turn, so another page of the account cannot override it.
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { FLOOR_PREF, floorRung, floorMark } from '../src/own-brain.js';
+import { cleanModel } from '../speed.mjs';
 import { ownChoice, ownChoiceFor, setOwnChoice, ownDeclined, mayDefault, claudeCodeStatus, startOwnBrain, updateY3kode, waitForVersion, lookAgain, ownState, ownLive, SIGNED_OUT_WORDS, SIGNED_OUT_HERE, readOwnFailure, recentOwnFailure, noteOwnFailure,
   roomPick, roomModel, setRoomModel, setLiveModel, liveModel, ownModel, MODEL_KEYS, noteAnswered, answeredModel,
   roomEffort, roomEffortPick, roomUltracode, setRoomEffort, EFFORTS, EFFORT_KEYS, heardModels,
@@ -679,6 +681,42 @@ await ok('the page that relays a turn thinks at the effort the turn asked; a lev
 });
 
 console.log('\nthe stream:');
+
+
+await ok('the floor, the page\'s half (track 2 s2, asleep): a turn stopped by the plan\'s limit is asked once of this computer\'s own model, only when the engine has a floor and the person chose it; its reply says so', async () => {
+  assert.equal(floorRung({ code: 'limit', hello: { floor: 'local' }, pref: 'on-limit' }), 'local');
+  assert.equal(floorRung({ code: 'limit', hello: { floor: 'local' }, pref: null }), null, 'not chosen: asleep (Colin\'s call 3)');
+  assert.equal(floorRung({ code: 'limit', hello: {}, pref: 'on-limit' }), null, 'an engine with no floor');
+  assert.equal(floorRung({ code: 'failed', hello: { floor: 'local' }, pref: 'on-limit' }), null, 'only the plan\'s limit');
+  assert.equal(cleanModel(floorMark('llama3.2:3b')), 'local/llama3.2:3b', 'a mark the site keeps');
+  assert.equal(cleanModel(floorMark('weird name/../x')), 'local/weirdname..x');
+  const run = async (pref) => {
+    const { ES, made } = fakeES();
+    const asked = [], posted = [];
+    const cmd = async (c) => {
+      if (c.cmd === 'engine.hello') return { ok: true, thinkers: ['claude'], floor: 'local' };
+      if (c.cmd === 'brain.partial') return { ok: true, done: true };
+      asked.push(c);
+      return c.provider === 'local' ? { ok: true, text: '[calm] from here', usage: { in: 1, out: 1 }, model: 'llama3.2:3b' } : { ok: false, code: 'limit', error: 'limit', resets: '3am' };
+    };
+    if (pref) store.set(FLOOR_PREF, pref); else store.delete(FLOOR_PREF);
+    const stop = startOwnBrain({ ES, timer: clock(), cmd, fetchFn: async (url, o) => { if (o?.body) posted.push({ url, body: JSON.parse(o.body) }); return {}; } });
+    await settle();
+    made[0].emit('job', { id: 'f'.repeat(32), provider: 'claude', system: 's', prompt: 'p' });
+    for (let i = 0; i < 5; i++) await settle();
+    stop();
+    store.delete(FLOOR_PREF);
+    return { asked, answer: posted.find((x) => !/\/part$/.test(x.url))?.body };
+  };
+  const off = await run(null);
+  assert.deepEqual(off.asked.map((c) => c.provider), ['claude'], 'asleep: only Claude, as today');
+  assert.equal(off.answer.ok, false);
+  const on = await run('on-limit');
+  assert.deepEqual(on.asked.map((c) => c.provider), ['claude', 'local']);
+  assert.equal(on.asked[1].prompt, 'p'); assert.equal(on.asked[1].system, 's'); assert.equal(on.asked[1].tag, 'f'.repeat(32));
+  assert.equal(on.answer.ok, true); assert.equal(on.answer.text, '[calm] from here');
+  assert.equal(on.answer.model, 'local/llama3.2:3b', 'the name under the wordmark says it came from this computer');
+});
 
 function fakeES() {
   const made = [];

@@ -269,6 +269,21 @@ export async function engineCmd(obj, { win = globalThis.window, pairing = savedP
   }
 }
 
+// THE FLOOR, THE PAGE'S HALF (track 2 s2, 11 Dec 2026; ASLEEP). When the plan's limit stops a turn (code 'limit':
+// every Claude model is out together until `resets`), the same turn is asked once more of the model that runs on this
+// computer (engine.mjs brain.complete provider 'local': Ollama, no tools, nothing leaves the machine), and its reply is
+// marked as that. Only when (1) the engine says it has a floor (hello `floor: 'local'`), and (2) the person chose it
+// (FLOOR_PREF = 'on-limit'), which nothing sets yet: whether the floor may speak in the room by itself during a limit
+// is Colin's call 3 (.scratch/unbottlenecked/track2-design.md). The engine still asks the computer once ('brain.local').
+export const FLOOR_PREF = 'y3k.floor';
+const floorPref = (win = globalThis.window) => { try { return (win?.localStorage || globalThis.localStorage)?.getItem(FLOOR_PREF) || null; } catch { return null; } };
+export function floorRung({ code, hello, pref } = {}) {
+  return code === 'limit' && hello?.floor === 'local' && pref === 'on-limit' ? 'local' : null;
+}
+// what the name under the wordmark says the reply came from: `local/<model>`, in the characters the site keeps
+// (speed.mjs cleanModel: a name with a space or a dot in the middle of words would be dropped, unmarked)
+export const floorMark = (m) => `local/${String(m || 'floor').replace(/[^\w.:@-]/g, '').slice(0, 60) || 'floor'}`;
+
 // Can the y3kode this page reaches think for a presence? An engine from before
 // 'brain.complete' does not list thinkers in its hello.
 const canThink = (hello, provider) => Array.isArray(hello?.thinkers) && hello.thinkers.includes(provider);
@@ -421,7 +436,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
     lastState = { state, why };
     tell(state, why);
   };
-  let es = null, stopped = false, wait = 0, seesHere = false;
+  let es = null, stopped = false, wait = 0, seesHere = false, helloNow = null;
   const later = (ms) => { timer.clear(wait); wait = timer.set(probe, ms); };
   const close = () => { if (es) { es.close(); es = null; } live = false; };
 
@@ -432,6 +447,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
     if (!h?.ok) { onState('error', h?.error || 'y3kode is not running on this computer.'); later(probeMs); return; }
     if (!canThink(h, provider)) { onState('error', 'This y3kode is older than the Claude Code connection. Update y3kode to use it.'); later(probeMs * 4); return; }
     seesHere = Array.isArray(h?.senses) && h.senses.includes('image');
+    helloNow = h;
     if (auto()) {
       if (declined) { onState('error', declined); return; }
       const no = notHere(h, provider);
@@ -525,6 +541,13 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
           else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE);
         }
         r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
+        // the plan's limit, and the person chose the floor: the same words, once, to this computer's own model (no
+        // picture: the floor is told it cannot see, as any y3kode that cannot is)
+        if (!r?.ok && !stopped && floorRung({ code: r?.code, hello: helloNow, pref: floorPref(win) })) {
+          const words = image ? String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE) : prompt;
+          const f = await cmd({ cmd: 'brain.complete', provider: 'local', system: job.system, prompt: words, tag: job.id });
+          if (f?.ok) r = { ...f, rung: 'local', model: floorMark(f.model), limitResets: r.resets || '' };
+        }
       } finally {
         streaming = false;
         if (napping) { partTimer.clear(napping); napping = 0; wake?.(); }   // nothing left waiting on the clock for a finished turn
