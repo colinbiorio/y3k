@@ -24,8 +24,9 @@ export function forgetAll(store = localStorage) {
   try { for (const k of Object.keys(store)) if (k.startsWith('y3k.consent.')) store.removeItem(k); } catch { /* */ }
 }
 
-/** → 'always' | 'once' | null. Remembered kinds answer 'always' without asking. */
-export function consent({ kind, title, note, always = 'always allow', once = 'allow just this time', cancel = 'cancel', doc = null, store = null } = {}) {
+/** → 'always' | 'once' | null. Remembered kinds answer 'always' without asking.
+ *  `terms`: the field in the terms that says the same, where the kind has its own (terms-hands, say). */
+export function consent({ kind, title, note, always = 'always allow', once = 'allow just this time', cancel = 'cancel', terms: field = 'terms', doc = null, store = null } = {}) {
   if (!kind) throw new Error('a consent has a kind');
   doc ??= globalThis.document; store ??= globalThis.localStorage;
   if (remembered(kind, store)) return Promise.resolve('always');
@@ -40,7 +41,7 @@ export function consent({ kind, title, note, always = 'always allow', once = 'al
     const bCancel = el('button', 'login-alt consent-cancel', cancel); bCancel.type = 'button';
     const bOnce = el('button', 'login-alt consent-once', once); bOnce.type = 'button';
     const bAlways = el('button', 'create-go consent-always', always); bAlways.type = 'button';
-    const terms = el('a', 'consent-terms', 'the terms say the same'); terms.href = '/legal.html#terms'; terms.target = '_blank'; terms.rel = 'noopener';
+    const terms = el('a', 'consent-terms', 'the terms say the same'); terms.href = /^terms(-[a-z]+)*$/.test(String(field)) ? '/legal.html#' + field : '/legal.html#terms'; terms.target = '_blank'; terms.rel = 'noopener';
     acts.append(bCancel, bOnce);
     if (always !== false) acts.append(bAlways);   // a question with no 'always' (kode from anywhere: a permission every time)
     card.append(h, p, acts, terms);

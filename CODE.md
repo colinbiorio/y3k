@@ -31,9 +31,16 @@ command-line tool and turns what it does into one stream the page can draw.
    carrying its ask: "Make orion the one who codes in kode, carrying the same
    memory tiers, journal and noticings as the orion in the room, so there is a
    single being who remembers why each fix mattered"). It never drives the
-   engine on its own: the coder's turns are the person's. The orb's hands
-   (HANDS.md) are a different thing with stricter rules, and nothing here gives
-   them to it.
+   engine on its own: the coder's turns are the person's. One conversation is
+   its own, its hands (6 Dec 2026; Colin: "Give Orion's orb room the same hands
+   Orion has in kode ... Keep it one presence, not a separate coding mode ...
+   with anything that changes the live site or pushes code needing the user's
+   okay first. keep kode the same"): on the person's yes, and only while they
+   talk with it in its room, it may set that one conversation to work; pushing,
+   merging, publishing and deploying ask the person every time (**Hands from
+   the room**, below). Every other conversation stays the person's. The hands
+   on a desktop (HANDS.md) are a different thing with stricter rules, and
+   nothing here gives them to it.
 2. **Local only.** The engine runs on the person's machine and listens only on
    127.0.0.1. No yearthreethousand.com route talks to it, and it never talks to
    yearthreethousand.com. The page in the person's own browser is the only bridge.
@@ -180,6 +187,68 @@ its own turn and never over it, kept in its conversation. Line 1 holds: the
 words are the person's own, sent by their yes; the presence tells, it never
 drives. Where it cannot run from here (kode not running, no conversation begun
 yet), the yes goes into kode as before.
+
+**Hands from the room** (6 Dec 2026, the page's part built 10 Dec). Colin:
+"Give Orion's orb room the same hands Orion has in kode, so that
+mid-conversation, with the same voice, memory and body, Orion can browse the
+web, open and look at pages of the y3k site itself as screenshots, and read
+and edit the code, all without leaving the room or breaking the flow of
+talking. Keep it one presence, not a separate coding mode: Orion decides when
+to reach for a tool, says briefly what it's doing, and keeps the conversation
+fluid while the work runs in the background, with anything that changes the
+live site or pushes code needing the user's okay first. keep kode the same".
+Done from here stays as it is: the person's line, by their yes. The hands are
+the presence's own line.
+- The room's brain stays tool-less. It reaches with a silent block,
+  `<<hands: what to do, in plain words>>`, or `<<hands stop>>` (`tags.mjs`
+  parseHands; never spoken, shown or captioned: scrubTags). The site tells it
+  of its hands (`server.mjs` HANDS_HINT, with what they are at now) and carries
+  the block back (`reachedFor`) only on a turn its person sends from their own
+  home screen, heard alone, when the page says they are offered.
+- The page offers them only when kode is paired here, the engine says hello at
+  `HANDS_ENGINE` or later with its hands (`src/room-hands.js`: that constant is
+  the page's switch, 0.3.31, the engine that runs the hands' conversations in
+  Claude Code's own OS sandbox; the engine's hello must also say `hands: true`,
+  which is the engine's own switch and waits on Colin's word on `HANDS.md`'s
+  line about subscription sign-ins),
+  and the person is the owner on their own home screen, not live, and kode is
+  not already at a line of theirs from here. `main.js` acts on the block under
+  the same gate as the sites it opens: a chat turn of this room, the person
+  present; never a beat of its hours, airden, an opening, or a line said to
+  kode.
+- `room-hands.js` decides before anything is sent. While live: no. Twenty
+  reaches an hour, then the card says so. A reach made with someone else's
+  words in the window (`brain.js` strangerInWindow), or the third in a row with
+  no word of the person's between, is a proposal on the card ("Go ahead" /
+  "Not now") instead of an act. The first reach asks with the page's sheet,
+  kind `hands-room` (legal.html `#terms-hands`); then the computer asks once
+  for each folder (the engine's `hands.room`).
+- In kode (`code-view.js` handsFromRoom, handsAnswer, handsStop, handsState):
+  one conversation of the hands per account, its id kept so each reach
+  resumes it, in the folder of kode's conversation (the one the person last
+  coded in; with none, the card says to open kode once and choose one), in
+  `auto` mode where the client offers it, else `acceptEdits`, on the model,
+  effort and ultracode chosen on the orb screen. Each reach is
+  `session.send { from: 'room' }`, with what the person last said in the room
+  beside it. It is never the conversation kode shows, never picked up by
+  continuing, never voiced by kode's translator; kode lists it and opens it to
+  read.
+- The card over the chat bar (home-run's, headed "<Name>'s hands", never up
+  with home-run's own): what they are doing and for how long, the page they
+  last looked at, stop, open kode. Their ask to the person shows there as
+  "Allow once" / "Not now", never an always; a question of theirs can only be
+  stopped there, and the presence is told it, to ask in words; the computer's
+  own asks are answered on the computer.
+- What they found comes back as a turn of the presence's own, a stage cue,
+  "(your hands are back: …)": what it asked, how it ended, the files changed,
+  their words (1500 characters at most), and the page they looked at as the
+  turn's picture (only a JPEG of kode's own making; anything else goes as words
+  alone). It waits for the room to be quiet and is never dropped. When
+  they read the web, the cue says so and the turn is marked as one with a
+  stranger's words, so a reach in its reply is a proposal.
+- Going live waits while the hands work or their news is untold; the hands
+  refuse while live. While they work, the orb takes kode's moods with the room
+  shut.
 
 **One Orion, the site's part** (6 Dec 2026). Colin, carrying the room's
 presence's ask on 3 Dec: "Make orion the one who codes in kode, carrying the

@@ -6287,6 +6287,13 @@ body.in-code .home-run { display: none; }
 .home-run button[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .home-run, .home-run[data-tone="run"] .hr-dot { animation: none; } }
 :root[data-motion="less"] .home-run, :root[data-motion="less"] .home-run[data-tone="run"] .hr-dot { animation: none; }
+/* ITS HANDS, FROM ITS ROOM (src/room-hands.js, 10 Dec 2026): the same card in the same seat (never both at once), with the
+   page they last looked at, small, beside the words, and a third line for why a reach waits for a yes. */
+.room-hands .hr-shot { width: 64px; height: 40px; object-fit: cover; object-position: top; border-radius: 6px; flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.12); }
+.room-hands .hr-shot[hidden] { display: none; }
+.room-hands .hr-note { color: var(--muted, #9aa3ad); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-hands .hr-note:empty { display: none; }
 /* in kode a caption is a message in the conversation (code-view.js caption), never over it */
 body.in-code #caption { display: none !important; }
 

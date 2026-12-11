@@ -540,6 +540,9 @@ function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
   const make = new Function('d', `
     const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, browsesHere } = d;
     let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '', dictation = null;
+    // its hands are not offered in this rig (room-hands.test.mjs has them), and so bring nothing back
+    let lastSaid = '', roomHands = null;
+    const handsHere = () => false, tryHandsBack = () => false;
     const stopVoiceMode = () => { voiceMode = false; };
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, mode: 'host' };

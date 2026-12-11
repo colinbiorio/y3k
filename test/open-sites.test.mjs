@@ -267,8 +267,9 @@ await ok('a reply\'s sites are opened after it is said, from its person\'s own h
   const main = read('src/main.js');
   const h = main.slice(main.indexOf('async function handle('), main.indexOf('// --- The opening moment'));
   // (7 Dec 2026: not only the turn that brought a page, but every turn whose window still holds one,
-  // brain.js strangerInWindow; and a turn not asked in their own words)
-  assert.match(h, /const stranger = !!page\?\.page \|\| strangerInWindow\(\);/);
+  // brain.js strangerInWindow; and a turn not asked in their own words; since 10 Dec, a turn that tells
+  // what its hands brought back from the web, `foreign`: src/room-hands.js)
+  assert.match(h, /const stranger = !!page\?\.page \|\| foreign \|\| strangerInWindow\(\);/);
   // (and since the review's second round: a site opens on its own only when their words this turn name it, open-sites.js namedIn)
   assert.match(h, /const said = text && !text\.startsWith\('\('\) \? text : '';/);
   assert.match(h, /if \(roomGen === gen && browse && r\?\.open\?\.length && !r\.local && !r\.seeded\) openSites\.open\(r\.open, \{ said \}\);/);

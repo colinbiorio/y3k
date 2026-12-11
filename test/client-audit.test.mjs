@@ -64,6 +64,8 @@ const ACCOUNT_STATE = {
   // ultracode's "always", given on the orb screen's own sheet (room-choice.js) or on kode's (code-view.js), and rapid's
   // were its sheet ever to keep one: the next person is asked for themselves (review, 7 Dec 2026)
   'y3k.consent.room-ultracode': 'always', 'y3k.consent.kode-ultracode': 'always', 'y3k.consent.kode-rapid': 'always',
+  // the "always" for the hands the room reaches for (room-hands.js, 6 Dec 2026): the next person is asked for themselves
+  'y3k.consent.hands-room': 'always',
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
   'y3k.lichess': '{"token":"lip_a"}', 'y3k.lichess.bot': '{"token":"lip_bot"}', 'y3k.lichess.pkce': '{}',
@@ -123,8 +125,10 @@ await ok('every name the client keeps a key or the hours under is one sign-out f
   assert.match(read('src/main.js'), /consent\(\{ kind: 'room-ultracode',/);
   assert.match(read('src/code/code-view.js'), /consent\(\{ kind: 'kode-ultracode',/);
   assert.match(read('src/code/code-view.js'), /consent\(\{ kind: 'kode-rapid',/);
+  // (and the room's hands, asked on the first reach: src/main.js, through room-hands.js)
+  assert.match(read('src/main.js'), /consent\(\{ kind: 'hands-room',/);
   assert.match(read('src/consent.js'), /const KEY = \(kind\) => `y3k\.consent\.\$\{kind\}`;/);
-  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
+  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
     assert.ok(list.includes(`'${k}'`), k + ' is not forgotten on sign-out');
   }
   assert.ok(list.includes('KEYS_KEY'), 'the kept keys are not forgotten on sign-out');
@@ -1118,9 +1122,10 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // strangerInWindow since 7 Dec: each turn asks whether its window holds a
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow } = d;
-  // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn)
-  let busy = false, roomGen = 0, hostAside = null, queued = []; const camOwners = new Set();
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false } = d;
+  // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
+  // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js)
+  let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '', roomHands = null; const camOwners = new Set();
   const room = d.room;
   ${fnOf('handle')}
   return { handle };

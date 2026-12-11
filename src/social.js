@@ -114,6 +114,27 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   }
   const kodeAnswer = (sid, requestId, decision) => (codeView ? codeView.answer(sid, requestId, decision) : Promise.resolve({ ok: false }));
   const kodeStop = (sid) => (codeView ? codeView.stop(sid) : Promise.resolve({ ok: false }));
+  // ...AND THE PRESENCE'S HANDS, FROM ITS ROOM (main.js, room-hands.js, 2026-12-10): the same one controller, made here
+  // if kode was never opened, and the line the presence wrote run in a conversation of the hands' own, followed in the
+  // room (code-view.js handsFromRoom). Kode is not opened for it.
+  async function kodeHands(text, onTick) {
+    if (!codeView) {
+      try {
+        const { createCodeView } = await import('./code/code-view.js');
+        codeView = codeView || createCodeView({ toast: toastOnce, getAccount, onNeedsYou, link: code });
+      } catch { return { ok: false, why: 'load' }; }
+    }
+    return codeView.hands(text, onTick);
+  }
+  const kodeHandsAnswer = (requestId, decision) => (codeView ? codeView.handsAnswer(requestId, decision) : Promise.resolve({ ok: false }));
+  const kodeHandsStop = () => (codeView ? codeView.handsStop() : Promise.resolve({ ok: false }));
+  const kodeHandsState = () => (codeView ? codeView.handsState() : { state: 'off' });
+  // ...and their conversation in kode, read-only there
+  async function kodeShowHands() {
+    if (view !== 'code') showView('code');
+    for (let i = 0; i < 100 && !codeView?.isOpen(); i++) await new Promise((r) => setTimeout(r, 50));
+    return codeView ? codeView.showHands() : false;
+  }
   // An amber dot on the laptop while a coding session waits for an answer,
   // wherever you are in the house.
   const onNeedsYou = (on) => $('nav-code')?.classList.toggle('needs-you', !!on);
@@ -1621,5 +1642,5 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd, avatarStyle };
+  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd, avatarStyle };
 }

@@ -90,8 +90,9 @@ const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels',
   // on with no sheet, spending their plan several times faster on a yes they
   // never gave (review, 7 Dec 2026). An account's yes leaves with the account.
   // Rapid's sheet keeps none (it asks every time); its name is here so one
-  // never could.
-  'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid'];
+  // never could. The presence's hands from its room (room-hands.js, 10 Dec
+  // 2026) are the account's yes in the same way.
+  'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room'];
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
 export function forgetAccount() {
@@ -471,9 +472,15 @@ function reachOf(p) {
     ...(['down', 'up', 'top', 'bottom'].includes(p.scroll) ? { scroll: p.scroll } : {}),
     ...(p.readMore === true ? { readMore: true } : {}),
     ...(open.length ? { open } : {}),
-    // (the site also says `held`, that its memory holds someone else's words:
-    // nothing here acts on it. Without their tap only what their own words
-    // decide is done, whatever the memory holds: reading.js, open-sites.js)
+    // what it put its hands to (src/room-hands.js), sent only when this page offered them
+    ...(p.hands?.stop === true ? { hands: { stop: true } }
+      : typeof p.hands?.text === 'string' && p.hands.text.trim() ? { hands: { text: p.hands.text.slice(0, 1200) } } : {}),
+    // `held`: the site says its memory holds someone else's words (memory.mjs
+    // keepsOthersWords). Reading and opening sites do not need it: without
+    // their tap only what their own words decide is done there, whatever the
+    // memory holds (reading.js, open-sites.js). The hands do: a reach written
+    // with such a memory in its prompt waits for their yes (main.js handle).
+    ...(p.held === true ? { held: true } : {}),
   };
 }
 // A TURN THAT BROUGHT A PAGE HOLDS SOMEONE ELSE'S WORDS (6 Dec 2026). The page
@@ -481,8 +488,9 @@ function reachOf(p) {
 // came with (main.js pageTurn), but the turn that read it, and the reply it
 // was answered with, are marked: for as long as they are in the window a turn
 // sends, that turn's context holds a stranger's words. Whatever acts on a
-// turn's say-so (the hands, coming) asks this first: such a turn may talk
-// about what it read, not act on it.
+// turn's say-so (the hands: room-hands.js) asks this first: such a turn may
+// talk about what it read, not act on it. (`foreign`: a turn that carries
+// another's words some other way, its hands' news, is marked the same.)
 export const strangerInWindow = () => history.slice(-11).some((m) => m.stranger === true);
 const strangerIf = (page) => (page ? { stranger: true } : {});
 
@@ -545,9 +553,9 @@ function localZone() {
 // (own-relay.mjs).
 const ASK_MS = 400000;
 
-// extra: { browse, page } as respondStream's (its fallback), below
-export async function respond(text, image, paint, presence, { browse = false, page = null } = {}) {
-  const stranger = strangerIf(page);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
+// extra: { browse, page, hands, foreign } as respondStream's (its fallback), below
+export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, foreign = false } = {}) {
+  const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
 
@@ -565,6 +573,8 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (browse) body.browse = true;          // asked from its person's own home screen: it may read
       if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
+      if (browse && foreign) body.foreign = true;   // someone else's words without a page (its hands' news): what it keeps is marked (server.mjs carriesOthers)
+      if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
@@ -752,10 +762,14 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // stranger's words (strangerInWindow), and the page itself is never kept.
 // cue: the short note that came with it (reading.js pageCue), said after
 // whatever the person said meanwhile, and kept in the page's place.
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '' } = {}) {
+// hands: what its hands are doing, when this page offers them (room-hands.js
+// handsInfo). foreign: this turn carries someone else's words without a page
+// (its hands' news), and is marked as one that brought a page; the site is
+// told, so that what it keeps marks the memory (server.mjs carriesOthers).
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
-  const stranger = strangerIf(page);   // this turn and its reply are marked when it brought a page (strangerInWindow)
+  const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
   const cfg = getBrainConfig();
   const canBrain = cfg?.key || (await ownReady());
   // WHAT THE PERSON ALREADY GOT (2026-10-08). A stream that failed after its
@@ -780,6 +794,8 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
       if (browse) body.browse = true;
       if (page) body.page = page;
+      if (browse && foreign) body.foreign = true;
+      if (browse && hands) body.hands = hands;
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
@@ -842,7 +858,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------

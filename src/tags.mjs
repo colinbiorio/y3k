@@ -128,7 +128,7 @@ export function scrubTags(s) {
     // a prefix of a known bare block, so honest math like '1 << 4' survives.
     .replace(/<<[\w ]{0,20}$/, (frag) => {
       const inner = frag.slice(2).trim().toLowerCase();
-      return ['work done', 'rest', 'done', 'read more', 'take'].some((k) => k.startsWith(inner)) ? '' : frag;
+      return ['work done', 'rest', 'done', 'read more', 'take', 'hands stop'].some((k) => k.startsWith(inner)) ? '' : frag;
     })
     // A TIME MARK, IF IT EVER COMES BACK. The person's turns arrive prefixed with
     // "(3h ago)" so the presence can feel the gaps; nothing asks it to copy that,
@@ -1249,6 +1249,39 @@ export function parseOpen(s) {
   return out;
 }
 
+// <<hands: what to do, in plain words>> — its hands at work while it talks
+// (10 Dec 2026). Colin, 6 Dec: "Give Orion's orb room the same hands Orion has
+// in kode ... Orion decides when to reach for a tool, says briefly what it's
+// doing, and keeps the conversation fluid while the work runs in the
+// background". The words go to kode's hands conversation on its person's
+// computer (src/room-hands.js), as a line of their own; <<hands stop>> (or
+// <<hands: stop>>) stops the turn they are on. The first block in a reply
+// only. → { text } (one line, block and fence markers taken out, held to
+// HANDS_MAX characters), { stop: true }, or null. Never spoken: scrubTags
+// takes it out with every other block, and stripHands keeps its words from
+// being read as colours.
+// Linear by construction: the words are one class, each character in exactly
+// one of its three ways (no '<<' or '>>' inside), so a block that never closes
+// costs one pass to the next '<<', and closable() cuts at the last '>>' first.
+export const HANDS_MAX = 1200;
+const HANDS_BLOCK = /<<\s*hands(?:\s+stop\s*|\s*:\s*(?!\s)((?:[^<>]|<(?!<)|>(?!>))+))>>/i;
+const HANDS_BLOCKS = /<<\s*hands(?:\s+stop\s*|\s*:\s*(?!\s)(?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+export function parseHands(s) {
+  const m = closable(String(s || '')).match(HANDS_BLOCK);
+  if (!m) return null;
+  if (m[1] === undefined) return { stop: true };
+  const text = m[1].replace(/```|"""/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, HANDS_MAX).trim();
+  if (!text) return null;
+  if (/^stop[.!]?$/i.test(text)) return { stop: true };
+  return { text };
+}
+export function stripHands(s) {
+  const t = String(s || '');
+  const shut = closable(t);
+  return shut.replace(HANDS_BLOCKS, '') + t.slice(shut.length);
+}
+
 // --- The world: leading a society, leaving a mark ------------------------------
 // <<go: north / the water / 700, 2960 / stay>> sets the society's course;
 // <<mark: path>> leaves a mark on home ground. Payload validation is light
@@ -1780,7 +1813,9 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         // liquid block does not collide today (none of mercury/glass/water/
         // light/easy/heavy ends in three hex characters at a word boundary);
         // this strip is what keeps that true of the next word anyone adds.
-        const region = stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt))))));
+        // (A hands block goes too: "make the top: #ff0000 band" is work for
+        // its hands, not a colour for its body.)
+        const region = stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt)))))));
         const a = parsePaint(region);
         if (a.length && onPaint) onPaint(a);
         // Whatever survives once every control block is scrubbed is speech that
@@ -1791,8 +1826,8 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         if (tail) onText(tail);
       }
 
-      // …and where it reached (readsIn): the server decides whether this turn may go there
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post) };
+      // …and where it reached (readsIn), and what it put its hands to: the server decides whether this turn may go there
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post) };
     },
   };
 }

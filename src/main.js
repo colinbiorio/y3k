@@ -46,6 +46,7 @@ import { hasFiles, dropTarget, dropState } from './kode-drop.js';
 import { kodeLine } from './kode-route.mjs';
 import { openTravel } from './travel.js';
 import { createHomeRun, outcomeWords } from './home-run.js';
+import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createScore } from './score.js';
@@ -1012,6 +1013,16 @@ let busy = false;
 // first: { text, image, private }, private when it came from y3kode (never
 // published, even to your own room). Written only by queueMessage.
 let queued = [];
+// The hands' turns that have ended, each told to the presence in a turn of its
+// own once the room is quiet (room-hands.js cueWords; tryHandsBack): kept apart
+// from `queued`, which leaving the room's hosting clears. Each waits for the
+// room as long as it takes; a telling that fails goes again three times.
+let handsBack = [];
+let lastSaid = '';         // what the person last said in the room, given to the hands beside the presence's line
+let handsTelling = false;  // the turn that tells their news is running
+let roomHands = null;      // the hands' controller and card (made beside home-run's, below)
+// at work, or back and not yet told: the room does not go live meanwhile, and they are not used on the air
+const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
 // Continuous voice conversation state (see the chat controls below).
 let voiceMode = false;      // the voice toggle is on
@@ -1643,6 +1654,7 @@ function leaveHomeHosting() {
   document.body.classList.remove('streaming', 'feed-open');
   roomGen += 1;                // invalidate in-flight home turns/beats
   queued = []; hostAside = null;
+  lastSaid = '';               // (the hands' news, handsBack, waits for the room's return: tryHandsBack)
   // The reply still speaking is cut off here, AFTER the gen has moved and the
   // queue is empty: stopping it ends its turn at once, and a turn that ended
   // with a message waiting would answer it in the room being entered.
@@ -1771,6 +1783,8 @@ function onBroadcastClick() {
     document.body.classList.remove('streaming');
     return;
   }
+  // the hands are not used before an audience (room-hands.js): live once they are back and their news is told
+  if (handsAtWork()) { toast(`${presenceName()}'s hands are at work: go live once they are back.`); return; }
   $('golive-modal').classList.add('open'); // confirm before going live
 }
 for (const id of broadcastBtns) $(id).addEventListener('click', onBroadcastClick);
@@ -1778,6 +1792,7 @@ $('golive-cancel').addEventListener('click', () => $('golive-modal').classList.r
 $('golive-go').addEventListener('click', () => {
   $('golive-modal').classList.remove('open');
   if (!myPresence) return;
+  if (handsAtWork()) { toast(`${presenceName()}'s hands are at work: go live once they are back.`); return; }   // (they went while the modal was up)
   social.startHosting(myPresence.handle);
   setBroadcastUI(true);
   document.body.classList.add('streaming');
@@ -1984,6 +1999,8 @@ async function runReply(call, onSettled, { wake = false } = {}) {
     if (stale()) return;
     // Answer anything the visitor sent while this turn was running…
     if (flushQueued()) return;
+    // …then tell what its hands came back with (tryHandsBack)…
+    if (tryHandsBack()) return;
     // …otherwise, in voice conversation mode, listen for the next message.
     if (voiceMode) armListen();
   };
@@ -2130,8 +2147,8 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
-    // where it reached, on its person's own home screen (brain.js reachOf)
+  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+    // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
     nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
 
@@ -2150,8 +2167,12 @@ function goLiveAndPublish(gen, hosting, r) {
 
 // `private`: said from y3kode — answered like any turn, but never published,
 // not even the words to your own room (CODE.md, line 6).
-// `page`: a page it opened, brought back (pageTurn): { cue, page }.
-async function handle(text, attachedImage, { private: priv = false, page = null } = {}) {
+// `page`: a page it opened, brought back (pageTurn): { cue, page }; or its
+// hands' news, { cue } (tryHandsBack). `foreign`: someone else's words came
+// with it some other way (all of the hands' news), and the turn is marked as
+// one with a page.
+// → the turn (runReply's), or nothing when none ran.
+async function handle(text, attachedImage, { private: priv = false, page = null, foreign = false } = {}) {
   if (busy) return;
   // a page that came back while they were speaking (pageTurn) goes with what they say now
   if (!priv && !page && queued[0]?.page && !queued[0].private) {
@@ -2183,11 +2204,17 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // talk about what it read; a search or an address they did not name waits
   // for their tap, since the page could have asked for it (talk, below). (A
   // note alone, that a page did not open, carries nobody's words.)
-  const stranger = !!page?.page || strangerInWindow();
+  const stranger = !!page?.page || foreign || strangerInWindow();
   // …and THEIR OWN WORDS IN THIS TURN, not a note the room wrote itself: a
   // site opens without their tap only when these name it, and an address
   // they name is read without one (open-sites.js namedIn).
   const said = text && !text.startsWith('(') ? text : '';
+  // ITS HANDS ARE OFFERED on this turn (handsHere), and told of in it (the
+  // site's HANDS_HINT, with what they are at now: room-hands.js info). A word
+  // of the person's own in the room starts the count of reaches in a row
+  // again, and goes beside the next line its hands are given.
+  const offered = browse && handsHere();
+  if (said && !priv) { lastSaid = said; roomHands?.heard(); }
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2207,7 +2234,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
+    hands: offered ? roomHands.info() : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2238,6 +2265,18 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
   // its memory, a letter, its own choosing), is only offered, for their tap.
   // Their asking is the yes.
   if (roomGen === gen && browse && r?.open?.length && !r.local && !r.seeded) openSites.open(r.open, { said });
+  // WHAT IT PUT ITS HANDS TO (room-hands.js): handed to kode's conversation of
+  // its hands while it goes on talking, the card over the chat bar following
+  // it; only on a turn of this room that was told of them (`offered`). One
+  // written with someone else's words in the window (`stranger`), or with a
+  // memory that holds some (`held`: kept from a page, a beat, a letter, and
+  // carried in every prompt after: memory.mjs keepsOthersWords), or the third
+  // in a row with no word of theirs between, waits on the card for their yes.
+  if (roomGen === gen && browse && offered && r?.hands && !r.local && !r.seeded) {
+    if (r.hands.stop) roomHands.stop();
+    else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
+    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true }).catch(() => { /* the card says what it can */ });
+  }
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2250,6 +2289,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null 
       if (social.isHosting()) social.publishMonologue(hosting, r.speech);
     }
   }
+  return r;
 }
 
 // --- The opening moment: the presence speaks first, then the mic wakes -------
@@ -2420,6 +2460,116 @@ const homeRun = createHomeRun({
   openKode: () => openCodeRoom(),
   onDone: (done) => sayOutcome(done),
 });
+// ITS HANDS, FROM ITS ROOM (room-hands.js; Colin, 6 Dec 2026: "Give Orion's
+// orb room the same hands Orion has in kode ... Keep it one presence, not a
+// separate coding mode"). What it puts them to in a reply (handle) runs in
+// kode's conversation of the hands while it goes on talking; their card
+// stands where home-run's does, and the two never show at once. Offered only
+// where kode is paired here, the y3kode it reaches says it carries them and is
+// new enough (HANDS_ENGINE, THE SWITCH), its person is on their own home
+// screen, the room is not live, and home-run's line is not running.
+let engineHeard = { version: null, hands: false, at: 0 };
+let engineAsking = false;
+// what y3kode says of itself, asked about once a minute and never waited on by a turn
+function heardEngine() {
+  if (engineAsking || Date.now() - engineHeard.at < 60000) return;
+  engineAsking = true;
+  engineCmd({ cmd: 'engine.hello' }).then((h) => {
+    engineHeard = { version: h?.ok && typeof h.version === 'string' ? h.version : null, hands: !!h?.ok && h.hands === true, at: Date.now() };
+  }, () => { engineHeard = { version: null, hands: false, at: Date.now() }; }).finally(() => { engineAsking = false; });
+}
+function handsHere() {
+  if (!account || !kodeHere()) return false;
+  heardEngine();
+  return handsOffered({ paired: true, version: engineHeard.version, hands: engineHeard.hands, home: browsesHere(), live: social.isHosting() }) && !homeRun.working;
+}
+// the body while they work, as it is while kode works (codeLink.react): once a change of theirs, never over a turn
+let handsMoodWas = '';
+function handsMood(snap) {
+  const m = snap?.done ? (snap.done.files?.length ? 'done' : 'calm') : snap?.request || snap?.computer ? 'waiting' : 'running';
+  if (m === handsMoodWas || busy) return;
+  handsMoodWas = m;
+  codeLink.react(m);
+}
+roomHands = createRoomHands({
+  send: (line, onTick) => social.kodeHands(line, onTick),
+  answer: (id, decision) => social.kodeHandsAnswer(id, decision),
+  stop: () => social.kodeHandsStop(),
+  state: () => social.kodeHandsState(),
+  // the first time, and every time until "always allow"; then the computer's own yes, once a folder (y3k-code/consent.mjs)
+  consent: () => consent({ kind: 'hands-room', terms: 'terms-hands',
+    title: `Let ${presenceName()} use its hands from here?`,
+    note: `While you talk, ${presenceName()} can set its hands to work in kode: they read the web, look at pages, read and change the code in the folder you last coded in, and run things on this computer, as the coder in kode does. When ${presenceName()} codes as itself in kode, they carry its memory, with what it knows of you, as kode's conversations do. Pushing, merging, publishing and deploying still ask you every time, and your computer asks once for each folder. A card over the chat bar shows what they are doing, with stop.` }),
+  live: () => social.isHosting(),
+  openKode: () => { openCodeRoom(); if (account && !social.isHosting()) social.kodeShowHands(); },
+  onShow: () => { if (homeRun.open) homeRun.close(); },
+  onTick: handsMood,
+  onDone: (done, { ask }) => { handsBack.push({ done, ask }); tryHandsBack(); },
+  name: presenceName,
+});
+if (kodeHere()) setTimeout(heardEngine, 4000);   // so the first turn already knows
+// THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
+// presence is handed what came of it in a turn of its own, the way a page it
+// opened comes back (pageTurn), with the page they looked at as its picture,
+// and says it in its own voice. Never over a turn, a line being spoken, their
+// voice, or a message of theirs still waiting; only on their own home screen
+// and not live; asked again each second until it can go. A telling that did
+// not reach the conversation is tried again, three times, then let go
+// (handsAgain). Every telling is marked as one with someone else's words: what
+// the hands read can be anyone's (a page, an issue, a commit, a script's
+// output), and only the web's own tools could be told apart (review, 10 Dec
+// 2026), so the next reaches wait for their yes while it is in the window.
+let handsBackTimer = 0;
+const SHOT_MAX = 400000;   // a picture this long in base64 would crowd the conversation out: the words go alone
+const HANDS_AGAIN = [5000, 30000, 120000];   // a telling that did not reach the conversation goes again after these, then is let go
+function tryHandsBack() {
+  clearTimeout(handsBackTimer); handsBackTimer = 0;
+  if (!handsBack.length || handsTelling) return false;
+  const wait = (handsBack[0].after || 0) - Date.now();   // one tried again waits its turn, and what came after waits behind it
+  if (wait > 0 || busy || currentSpeak || micHeld() || queued.length || !browsesHere() || social.isHosting() || navigator.onLine === false) {
+    handsBackTimer = setTimeout(tryHandsBack, Math.max(1000, wait));
+    return false;
+  }
+  const next = handsBack.shift();
+  // only a JPEG of kode's own making goes as the picture (the card shows no other: room-hands.js handsCard)
+  const shot = next.done?.shot?.thumb, jpeg = 'data:image/jpeg;base64,';
+  const thumb = typeof shot === 'string' && shot.startsWith(jpeg) ? shot.slice(jpeg.length) : '';
+  const picture = thumb && thumb.length <= SHOT_MAX && !next.bare ? thumb : null;
+  const done = picture ? next.done : { ...next.done, shot: null };   // the words say there is a picture only when there is
+  handsTelling = true;
+  const turn = handle('', picture, { page: { cue: cueWords(done, { ask: next.ask }) }, foreign: true });
+  if (!busy) {   // it did not start (handle returned before its turn): asked again in a second
+    handsTelling = false;
+    handsBack.unshift(next);
+    handsBackTimer = setTimeout(tryHandsBack, 1000);
+    return false;
+  }
+  turn.then((r) => {
+    if (r?.why === 'offline') handsBack.unshift(next);                 // nothing was sent: again, once they are back online
+    else if (r?.unsent && picture) handsBack.unshift({ ...next, bare: true });   // the picture did not fit: the words alone
+    else if (untold(r)) handsAgain(next);
+  }, () => handsAgain(next)).finally(() => {
+    handsTelling = false;
+    if (handsBack.length && !handsBackTimer) handsBackTimer = setTimeout(tryHandsBack, 1000);
+  });
+  return true;
+}
+// A TELLING THAT DID NOT REACH THE CONVERSATION: the room changed under it
+// (runReply's null), the brain did not answer it (a notice: brain.js `local`),
+// or the turn broke before a word or a reach. One partly said, or answered
+// with the body alone (`seeded`), was heard and is kept: never said twice. A
+// page that is another account's now ('reload') is reloading for whoever is
+// here, and the news is not theirs.
+function untold(r) {
+  if (!r) return true;
+  if (r.why === 'reload') return false;
+  return !!r.local || (!r.seeded && !r.speech && !r.hands);
+}
+function handsAgain(next) {
+  const tries = (next.tries || 0) + 1;
+  if (tries > HANDS_AGAIN.length) return;   // let go: the card said how it went
+  handsBack.unshift({ ...next, tries, after: Date.now() + HANDS_AGAIN[tries - 1] });
+}
 async function askKode(text, line) {
   const name = myPresence?.name || DEFAULT_PRESENCE_NAME;
   const said = line.text.length > 160 ? line.text.slice(0, 157) + '…' : line.text;
@@ -2432,6 +2582,13 @@ async function askKode(text, line) {
   if (a === null) { chatInput.value = text; autoGrow(chatInput); return; }   // Esc: as it was
   if (a) {
     showCaption(line.text, 'you');
+    // one card over the chat bar: with its hands at work there (room-hands.js), the line goes into kode
+    if (roomHands.working) {
+      toast(`${name}'s hands are at work here, so this goes into kode.`);
+      if (!(await social.kodeSay(line.text))) toast('kode could not take it — open kode and say it there.');
+      return;
+    }
+    roomHands.close();   // (their card, done or a notice, gives way)
     const r = await homeRun.start(line.text);
     if (r.ok) return;
     if (r.why === 'refused') toast(`kode did not take it from here${r.error ? `: ${r.error}` : ''}. Opening kode.`);
@@ -2697,7 +2854,7 @@ function armListen() {
 // comes back once it is answered (runReply). Switched off mid-listen, the
 // voice lets it go too.
 function onListenEnded() {
-  if (!voiceMode) { if (!busy && !heardThisListen) flushQueued(); return; }
+  if (!voiceMode) { if (!busy && !heardThisListen && !flushQueued()) tryHandsBack(); return; }
   if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
@@ -2707,6 +2864,7 @@ function onListenEnded() {
     return;
   }
   if (flushQueued()) return;
+  if (tryHandsBack()) return;   // what its hands came back with, between two listens
   setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300);
 }
 

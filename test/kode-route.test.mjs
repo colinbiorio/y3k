@@ -63,7 +63,8 @@ ok('a consent card may have no always, and its cancel is an answer', () => {
 ok('the line is said in the room\'s own composer, to the coder, in the mode chosen there', () => {
   assert.match(social, /async function kodeSay\(text\) \{\n\s+if \(view !== 'code'\) showView\('code'\);/);
   assert.match(social, /twentyHear: \(t\) => twenty\.hear\(t\), kodeSay,/);
-  assert.match(view, /say: \(text\) => sayFromSite\(text\),/);
+  // (10 Dec 2026: kode's own turn first picks up what it put off while only the presence's hands were connected)
+  assert.match(view, /say: \(text\) => \{ ownTurn\(\); return sayFromSite\(text\); \},/);
   assert.match(view, /if \(continuing\) await continuing\.catch\(\(\) => false\);\n\s+const s = currentSession\(\);/, 'after the room has picked up where it was');
   assert.match(view, /talkTo = 'coder';\n\s+setDraft\(t\);\n\s+await send\(s, dockUi\.ta\);/, 'as if typed: the composer\'s own send');
   assert.ok(!/sayFromSite[\s\S]*setMode\(/.test(view.slice(view.indexOf('async function sayFromSite'), view.indexOf('function onWheel'))), 'the mode is never touched');
