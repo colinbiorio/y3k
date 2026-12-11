@@ -152,6 +152,24 @@ computer or its network, by address, or by a name that stands for one when the
 engine asks (your browser asks again by itself, so that last check keeps the
 plain case and is not a lock).
 
+**The stop before what cannot be undone (built, asleep; CODE.md line 10).** In
+any conversation with Claude Code, in every mode, auto included, the engine can
+stop the coder before something that cannot be undone. A judge (`stop.mjs`) reads
+each tool call as the shell would: an edit, delete or overwrite of what git does
+not hold is *kept* first, copied into the engine's own folder (`kept.mjs`, never
+inside the project; `restore` keeps the present before putting a copy back), and
+then goes on as the mode says; a push, a forced push, publishing, deploying, a
+change on GitHub, data or a message sent off the computer, a database or running
+infrastructure changed, anything outside the trusted folder, or a line it cannot
+read *asks*, on the usual card, which then offers no "always". It works through
+Claude Code's own hook (`initialize` hooks, blocking if the hook fails), so the
+ask reaches the person even in auto mode and the person's own allow rules cannot
+wave it through (`scripts/stop-trial.mjs --go` tries this against the real Claude
+Code). An unknown or older Claude Code is refused while it is on. It is **off**:
+only a settings file holding `"stop": { "on": true }` wakes it, and nothing here
+writes that; turning it on, and the words of line 10, are Colin's. Codex, Gemini
+CLI and OpenCode come later.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own
