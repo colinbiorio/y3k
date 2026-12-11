@@ -415,4 +415,51 @@ await ok('the oldest go first past the bound; the judge hands the keeper files a
   t.done();
 });
 
+
+await ok('the keeper\'s independent read (11 Dec 2026): nine findings, each held', () => {
+  const t = project();
+  const k = createKeeper({ dir: t.dir, folder: t.folder });
+  // 1: a named link inside the folder: what it leads to is kept too
+  writeFileSync(join(t.folder, 'real.txt'), 'the real one\n'); symlinkSync('real.txt', join(t.folder, 'ln'));
+  assert.equal(k.keep(['ln']), true);
+  assert.deepEqual(k.list().at(-1).files.map((f) => f.rel).sort(), ['ln', 'real.txt']);
+  // 2: two keepers in one process, the same second: two entries
+  const frozen = () => Date.parse('2026-12-11T00:00:00Z');
+  const k1 = createKeeper({ dir: t.dir, folder: t.folder, now: frozen }), k2 = createKeeper({ dir: t.dir, folder: t.folder, now: frozen });
+  const before = k.list().length;
+  assert.equal(k1.keep(['notes.txt']), true); assert.equal(k2.keep(['real.txt']), true);
+  assert.equal(k.list().length, before + 2);
+  // 3: bad input is refused, never "kept"
+  for (const bad of [[null], 'notes.txt', [''], [42], null]) assert.equal(k.keep(bad), false, JSON.stringify(bad));
+  // 4: a trailing slash on a link that leads out
+  const outside = join(t.base, 'outside'); mkdirSync(outside); writeFileSync(join(outside, 'secret'), 's');
+  symlinkSync(outside, join(t.folder, 'dl'));
+  assert.equal(k.keep(['dl/']), false);
+  assert.equal(k.keep(['dl']), false, 'a named link that leads out is asked about');
+  // 5: a manifest naming another place is never where the keeper deletes or restores
+  const victim = join(t.base, 'victim'); mkdirSync(victim);
+  const forged = join(t.dir, '20000101T000000-aaaaaaaaaaaa'); mkdirSync(join(forged, 'files'), { recursive: true });
+  writeFileSync(join(forged, 'manifest.json'), JSON.stringify({ id: '../victim', folder: t.folder, files: [{ rel: '../../victim/x', kind: 'file' }] }));
+  assert.equal(k.restore('../victim').ok, false);
+  assert.equal(k.restore('20000101T000000-aaaaaaaaaaaa').ok, false, 'its paths step out: refused before anything moves');
+  assert.ok(existsSync(victim));
+  // 6: a folder on the way swapped for a link to elsewhere: refused, nothing written outside
+  mkdirSync(join(t.folder, 'g/p'), { recursive: true }); writeFileSync(join(t.folder, 'g/p/f'), 'f');
+  assert.equal(k.keep(['g/p/f']), true);
+  const gid = k.list().at(-1).id;
+  rmSync(join(t.folder, 'g'), { recursive: true }); symlinkSync(outside, join(t.folder, 'g'));
+  assert.equal(k.restore(gid).ok, false);
+  assert.ok(!existsSync(join(outside, 'p')), 'nothing written outside');
+  // 7: a folder where a file was: refused whole, before anything moves
+  assert.equal(k.keep(['notes.txt']), true);
+  const nid = k.list().at(-1).id;
+  rmSync(join(t.folder, 'notes.txt')); mkdirSync(join(t.folder, 'notes.txt'));
+  const r7 = k.restore(nid);
+  assert.equal(r7.ok, false); assert.equal(r7.before, undefined, 'no half-restore, no stray entry');
+  // 8: empty folders count toward the bound
+  for (let i = 0; i <= MAX_FILES; i++) mkdirSync(join(t.folder, 'empties', `d${i}`), { recursive: true });
+  assert.equal(k.keep(['empties']), false);
+  t.done();
+});
+
 console.log(`\n${passed} checks passed.`);

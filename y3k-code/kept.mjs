@@ -19,21 +19,24 @@
 // restore can itself be undone.
 
 import { lstatSync, readdirSync, mkdirSync, copyFileSync, readlinkSync, symlinkSync, writeFileSync, readFileSync, rmSync, existsSync, chmodSync, realpathSync } from 'node:fs';
-import { join, relative, dirname, isAbsolute, sep } from 'node:path';
+import { join, relative, dirname, basename, isAbsolute, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 
-export const MAX_FILES = 500;
+export const MAX_FILES = 500;          // files, links and folders together
 export const MAX_BYTES = 20 * 1024 * 1024;
 export const MAX_ENTRIES = 300;
+const ENTRY = /^\d{8}T\d{6}-[0-9a-f]{12}$/;   // an entry's folder name: the only names the keeper reads, prunes or restores
 
 const inside = (p, root) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
 const real = (p) => { try { return realpathSync(p); } catch { return null; } };
+// the real path of the nearest part of `p` that exists (so a folder swapped for a link to elsewhere is seen)
+const nearestReal = (p) => { let q = p; for (;;) { const r = real(q); if (r) return r; const up = dirname(q); if (up === q) return null; q = up; } };
 
 export function createKeeper({ dir, folder, now = () => Date.now(), git = 'git' } = {}) {
   if (!dir || !folder) throw new Error('the keeper needs its own folder and the trusted folder');
   const root = real(folder) || folder;
-  if (inside(real(dir) || dir, root)) throw new Error('the keeper\'s folder must not be inside the project');
-  let seq = 0;
+  if (inside(nearestReal(dir) || dir, root)) throw new Error('the keeper\'s folder must not be inside the project');
 
   const gitState = () => {
     const run = (args) => { try { return execFileSync(git, ['-C', root, ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
@@ -48,40 +51,58 @@ export function createKeeper({ dir, folder, now = () => Date.now(), git = 'git' 
       note: 'commits git holds only until it prunes what nothing points at (about two weeks by default)' };
   };
 
-  // the files under a path, as [{ abs, rel, kind, size, mode, link }], within the bounds (null: past them)
-  const gather = (abs, out, budget) => {
+  // what is under a path (already known to be inside the folder), into `out`; false when past the bounds or unreadable
+  const gather = (abs, out, budget, seen) => {
+    if (seen.has(abs)) return true;
     let st;
-    try { st = lstatSync(abs); } catch { return true; }   // gone already: nothing to lose
+    try { st = lstatSync(abs); } catch (e) { return e.code === 'ENOENT'; }   // gone already: nothing to lose
+    seen.add(abs);
     const rel = relative(root, abs);
-    if (st.isSymbolicLink()) { out.push({ abs, rel, kind: 'link', size: 0, mode: st.mode, link: readlinkSync(abs) }); return ++budget.files <= MAX_FILES; }
+    const count = (bytes = 0) => { budget.files += 1; budget.bytes += bytes; return budget.files <= MAX_FILES && budget.bytes <= MAX_BYTES; };
+    if (st.isSymbolicLink()) { let link; try { link = readlinkSync(abs); } catch { return false; } out.push({ abs, rel, kind: 'link', size: 0, mode: st.mode, link }); return count(); }
     if (st.isDirectory()) {
-      for (const name of readdirSync(abs)) if (!gather(join(abs, name), out, budget)) return false;
-      if (!readdirSync(abs).length) out.push({ abs, rel, kind: 'dir', size: 0, mode: st.mode });
+      if (!count()) return false;
+      let names; try { names = readdirSync(abs); } catch { return false; }
+      if (names.length > MAX_FILES) return false;
+      if (!names.length) out.push({ abs, rel, kind: 'dir', size: 0, mode: st.mode });
+      for (const name of names) if (!gather(join(abs, name), out, budget, seen)) return false;
       return true;
     }
     if (!st.isFile()) return true;   // a socket or a device: not the person's work
-    budget.files += 1; budget.bytes += st.size;
-    if (budget.files > MAX_FILES || budget.bytes > MAX_BYTES) return false;
+    if (!count(st.size)) return false;
     out.push({ abs, rel, kind: 'file', size: st.size, mode: st.mode & 0o777 });
     return true;
   };
 
   const write = (paths, meta) => {
+    if (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string' || !p)) return { ok: false, why: 'not a list of paths' };
     const want = [];
     const budget = { files: 0, bytes: 0 };
-    for (const p of paths || []) {
-      if (typeof p !== 'string' || !p) continue;
-      const abs = isAbsolute(p) ? p : join(root, p);
-      // (the path as the shell would reach it: a link in the path resolved, so nothing outside the folder is copied)
+    const seen = new Set();
+    for (const p of paths) {
+      let abs = isAbsolute(p) ? p : join(root, p);
+      abs = abs.replace(/[\\/]+$/, '') || sep;   // `dl/` is the link dl, not what it leads to
+      // the path as the shell would reach it: its folder's real path, so nothing outside the folder is copied
       const parent = real(dirname(abs));
-      const at = parent ? join(parent, abs.slice(dirname(abs).length + 1)) : abs;
+      if (!parent) continue;   // its folder is not there: nothing to lose
+      const at = join(parent, basename(abs));
       if (!inside(at, root) || at === root) return { ok: false, why: 'outside the folder, or the folder itself' };
-      if (!gather(at, want, budget)) return { ok: false, why: `more than ${MAX_FILES} files or ${MAX_BYTES / 1048576} MB` };
+      // a named link: a write through it lands on what it leads to, so that is kept too (and one leading out is asked)
+      let isLink = false;
+      try { isLink = lstatSync(at).isSymbolicLink(); } catch {}
+      if (isLink) {
+        const to = real(at);
+        if (to && !inside(to, root)) return { ok: false, why: 'a link that leads outside the folder' };
+        if (to && to !== root && !gather(to, want, budget, seen)) return { ok: false, why: `more than ${MAX_FILES} files or ${MAX_BYTES / 1048576} MB` };
+      }
+      if (!gather(at, want, budget, seen)) return { ok: false, why: `more than ${MAX_FILES} files or ${MAX_BYTES / 1048576} MB, or unreadable` };
     }
-    const id = `${new Date(now()).toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')}-${process.pid}-${++seq}`;
+    const id = `${new Date(now()).toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')}-${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const base = join(dir, id);
     try {
-      mkdirSync(join(base, 'files'), { recursive: true, mode: 0o700 });
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      mkdirSync(base, { mode: 0o700 });   // fails if it exists: never two calls in one entry
+      mkdirSync(join(base, 'files'), { mode: 0o700 });
       for (const f of want) {
         const to = join(base, 'files', f.rel);
         mkdirSync(f.kind === 'dir' ? to : dirname(to), { recursive: true, mode: 0o700 });
@@ -98,15 +119,11 @@ export function createKeeper({ dir, folder, now = () => Date.now(), git = 'git' 
     return { ok: true, id };
   };
 
-  const list = () => {
-    if (!existsSync(dir)) return [];
-    return readdirSync(dir).filter((n) => existsSync(join(dir, n, 'manifest.json'))).sort()
-      .map((n) => { try { return JSON.parse(readFileSync(join(dir, n, 'manifest.json'), 'utf8')); } catch { return null; } }).filter(Boolean);
-  };
-  const prune = () => {
-    const all = list();
-    for (const m of all.slice(0, Math.max(0, all.length - MAX_ENTRIES))) rmSync(join(dir, m.id), { recursive: true, force: true });
-  };
+  // the entries by their folder names alone (sorted oldest first): no manifest is trusted for where it is
+  const names = () => { try { return readdirSync(dir).filter((n) => ENTRY.test(n) && existsSync(join(dir, n, 'manifest.json'))).sort(); } catch { return []; } };
+  const read = (n) => { if (!ENTRY.test(String(n))) return null; try { return { ...JSON.parse(readFileSync(join(dir, n, 'manifest.json'), 'utf8')), id: n }; } catch { return null; } };
+  const list = () => names().map(read).filter(Boolean);
+  const prune = () => { const all = names(); for (const n of all.slice(0, Math.max(0, all.length - MAX_ENTRIES))) rmSync(join(dir, n), { recursive: true, force: true }); };
 
   return {
     // → true when everything named is kept whole (the adapter's opts.stop.keep)
@@ -115,23 +132,39 @@ export function createKeeper({ dir, folder, now = () => Date.now(), git = 'git' 
     },
     write,
     list,
-    // put an entry's files back where they were, keeping what is there now first
+    // put an entry's files back where they were, keeping what is there now first; checked whole before anything moves
     restore(id) {
-      const m = list().find((x) => x.id === id);
+      const m = read(id);
       if (!m) return { ok: false, why: 'no such copy' };
       if (m.folder !== root) return { ok: false, why: 'kept from another folder' };
-      const before = write(m.files.map((f) => join(root, f.rel)), { tool: 'restore', of: id, git: false });
-      if (!before.ok) return { ok: false, why: `what is there now could not be kept first (${before.why})` };
-      for (const f of m.files) {
-        const to = join(root, f.rel);
-        if (!inside(to, root)) continue;
-        mkdirSync(dirname(to), { recursive: true });
-        if (f.kind === 'dir') { mkdirSync(to, { recursive: true }); continue; }
-        try { rmSync(to, { force: true }); } catch {}
-        if (f.kind === 'link') symlinkSync(f.link, to);
-        else { copyFileSync(join(dir, id, 'files', f.rel), to); try { chmodSync(to, f.mode); } catch {} }
+      const files = Array.isArray(m.files) ? m.files : [];
+      const bad = [];
+      for (const f of files) {
+        const rel = String(f?.rel || '');
+        const to = join(root, rel);
+        if (!rel || isAbsolute(rel) || rel.split(/[\\/]/).includes('..') || !inside(to, root) || to === root) { bad.push(rel || '(empty)'); continue; }
+        const r = nearestReal(dirname(to));
+        if (!r || !inside(r, root)) { bad.push(rel); continue; }   // a folder on the way now leads elsewhere
+        let st = null; try { st = lstatSync(to); } catch {}
+        if (st && st.isDirectory() && f.kind !== 'dir') bad.push(rel);   // a folder now stands where a file was
       }
-      return { ok: true, before: before.id };
+      if (bad.length) return { ok: false, why: `cannot put back safely: ${bad.slice(0, 5).join(', ')}` };
+      const before = write(files.map((f) => join(root, f.rel)), { tool: 'restore', of: id, git: false });
+      if (!before.ok) return { ok: false, why: `what is there now could not be kept first (${before.why})` };
+      const failed = [];
+      for (const f of files) {
+        const to = join(root, f.rel);
+        try {
+          mkdirSync(dirname(to), { recursive: true });
+          const r = real(dirname(to));
+          if (!r || !inside(r, root)) throw new Error('its folder leads outside');
+          if (f.kind === 'dir') { mkdirSync(to, { recursive: true }); continue; }
+          rmSync(to, { force: true });
+          if (f.kind === 'link') symlinkSync(f.link, to);
+          else { copyFileSync(join(dir, id, 'files', f.rel), to); try { chmodSync(to, f.mode); } catch {} }
+        } catch (e) { failed.push(`${f.rel}: ${String(e.message || e).slice(0, 80)}`); }
+      }
+      return failed.length ? { ok: false, partial: true, failed, before: before.id } : { ok: true, before: before.id };
     },
   };
 }
