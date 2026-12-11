@@ -16,6 +16,7 @@ export function createState() {
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
+    helpers: null,        // lighter helpers (2026-12-10): { model, own, choices } from the hello and helpers.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
     wake: new Map(), wakeAlways: null,
@@ -304,6 +305,13 @@ function answerOf(S, g, sid, now) {
 // the summary leaves it out). A total that went DOWN is not a running total
 // (a tool that reports each query on its own, or one that started counting
 // again), so it is taken as given rather than subtracted into a negative.
+// the helpers' choice as the engine says it (hello's `helpers`, helpers.changed, helpers.set's answer), or null
+export function helpersOf(e) {
+  if (!e || !Array.isArray(e.choices)) return null;
+  const choices = e.choices.filter((c) => typeof c === 'string');
+  return { model: choices.includes(e.model) ? e.model : null, own: typeof e.own === 'string' && e.own ? e.own : null, choices };
+}
+
 export function turnCost(from, to) {
   if (typeof to !== 'number' || !Number.isFinite(to)) return null;
   if (typeof from !== 'number' || !Number.isFinite(from) || to < from) return to;
@@ -326,6 +334,9 @@ export function apply(S, e, { replay = false } = {}) {
     case 'engine.hello': out.engine = true; return out;
     case 'compact.changed':
       S.compact = { window: e.window | 0, own: e.own || null, choices: Array.isArray(e.choices) ? e.choices : [], default: e.default | 0 };
+      out.engine = true; return out;
+    case 'helpers.changed':
+      S.helpers = helpersOf(e);
       out.engine = true; return out;
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0 };

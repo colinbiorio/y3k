@@ -263,7 +263,15 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-08** (latest) — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
+- **2026-12-10** (latest) — **Helpers on a lighter model, if you choose.** Under the context ring, below the room, a
+  row says what a helper (a subagent the coder sends out) runs on when it names no model: Claude Code decides, Sonnet,
+  Haiku, Opus, or the coder's model. Measured over two weeks of this Mac's transcripts, helpers were about a fifth of
+  all re-reading, almost all on the largest models. Left alone nothing is set, because setting Claude Code's
+  `CLAUDE_CODE_SUBAGENT_MODEL` at all turns off its own moves of some built-in helpers to lighter models (read from
+  2.1.332's source); never `_FORCE`, so a brief that names its model keeps it; a value set outside y3k is left alone
+  and said. y3kode: `helpers.set`, `helpers.changed`, the hello's `helpers` (adapters/claude.mjs HELPERS_ENV); it
+  ships with the next y3kode release. Notes: `~/y3k-code/.scratch/throughput/lighter-helpers.md`.
+- **2026-12-08** — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
   that 'komputer' works as intended -- i asked orion to open up my instagram and tiktok from komputer but it wasn't able
   to -- the ai should be able to browse the web right from the home screen." (1) THE READING WINDOW COMES BACK: a mind
   window closed with its close light stayed hidden until a reload, so every page after it went to a window nobody could

@@ -2466,6 +2466,28 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(document.activeElement.textContent, '500k', 'the keyboard left the option that was chosen');
       assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true', 'and it shows as chosen');
       assert.equal(asked('session.send').length, 0);
+      // lighter helpers (2026-12-10): drawn once the engine says them; Claude Code decides until the person chooses
+      assert.equal(el.querySelector('div.cx-helpers'), null, 'an engine that has said nothing of them');
+      cv._feed({ type: 'helpers.changed', model: null, own: null, choices: ['sonnet', 'haiku', 'opus', 'inherit'] });
+      tick();
+      const hrow = el.querySelector('div.cx-helpers');
+      assert.ok(hrow, 'the helpers\' row is drawn under the room');
+      assert.deepEqual(Array.from(hrow.querySelectorAll('button.cx-roomopt')).map((b) => [b.textContent, b.getAttribute('aria-pressed')]),
+        [['Claude Code decides', 'true'], ['Sonnet', 'false'], ['Haiku', 'false'], ['Opus', 'false'], ['the coder\'s model', 'false']]);
+      Array.from(hrow.querySelectorAll('button.cx-roomopt')).find((b) => b.textContent === 'Sonnet').click();
+      await settle();
+      assert.deepEqual(asked('helpers.set').map((o) => o.model), ['sonnet']);
+      cv._feed({ type: 'helpers.changed', model: 'sonnet', own: null, choices: ['sonnet', 'haiku', 'opus', 'inherit'] });
+      tick();
+      Array.from(el.querySelectorAll('div.cx-helpers button.cx-roomopt')).find((b) => b.textContent === 'Claude Code decides').click();
+      await settle();
+      assert.ok(!('model' in asked('helpers.set').at(-1)), 'back to Claude Code: no model sent');
+      // set outside y3k: said, and nothing to press
+      cv._feed({ type: 'helpers.changed', model: null, own: 'haiku', choices: ['sonnet', 'haiku', 'opus', 'inherit'] });
+      tick();
+      assert.match(el.querySelector('div.cx-helpers').textContent, /set outside y3k: haiku/);
+      assert.ok(Array.from(el.querySelectorAll('div.cx-helpers button.cx-roomopt')).every((b) => b.disabled));
+      assert.equal(asked('session.send').length, 0);
       el.focus();
       // Escape closes it, and the keyboard goes back to the ring
       press(document.activeElement, 'Escape');
