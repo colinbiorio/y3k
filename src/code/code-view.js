@@ -12,7 +12,7 @@ import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
-import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail } from './state.js';
+import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail, helpersOf } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
 import { guessHeight } from './render/sizes.js';
 import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
@@ -275,6 +275,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
     S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
+    S.helpers = helpersOf(r.helpers);   // lighter helpers (2026-12-10; an older engine has none: nothing is drawn)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
     offerUpdate(r);
@@ -1147,12 +1148,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const limits = s.usage.limits || lastLimits();
     const busy = s.state === 'running';
     // everything it draws; the minute too, for "Resets in N min"
-    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, s.usage.reread?.tokens || 0, limits?.windows || null, S.compact, S.awake, Math.floor(Date.now() / 60000)]);
+    const key = JSON.stringify([s.sid, panel.details, busy, plan, s.usage.context, s.usage.reread?.tokens || 0, limits?.windows || null, S.compact, S.helpers, S.awake, Math.floor(Date.now() / 60000)]);
     if (key === panel.key) return;
     panel.key = key;
     const el = contextPanel({
       // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
-      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null, reread: s.usage.reread || null,
+      ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null, reread: s.usage.reread || null, helpers: s.provider === 'claude' ? S.helpers : null,
       // staying awake while there is work (y3kode 0.3.52): the engine keeps the switch, and says it back to every page
       awake: S.awake,
       onAwake: async (on) => {
@@ -1168,6 +1169,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
         // (its answer says the room as it now is; so does compact.changed, to this page and every other)
         if (Array.isArray(r.choices)) { S.compact = { window: r.window | 0, own: r.own || null, choices: r.choices, default: r.default | 0 }; renderPanel(); }
+      },
+      // the helpers' model (2026-12-10): kept by the engine, and said back (helpers.changed) to every page
+      onHelpers: async (model) => {
+        const r = await cmd({ cmd: 'helpers.set', ...(model ? { model } : {}) });
+        if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
+        const next = helpersOf(r);
+        if (next) { S.helpers = next; renderPanel(); }
       },
       onCompact: async () => {
         closePanel(true);
