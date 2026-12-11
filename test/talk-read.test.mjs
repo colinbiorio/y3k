@@ -409,6 +409,34 @@ try {
     pg.close(); pg2.close();
   });
 
+  await ok('the news of its hands (`foreign`, no page) marks what its turn keeps, at both routes; asked with no home screen, it marks nothing', async () => {
+    const ivy = await signup('ivy');
+    const pg = await pageOf(ivy);
+    const talk = talkOf(pg, ivy, 'ivy');
+    const plain = (body, text) => pg.turn(() => post('/api/brain', { messages: said, presence: 'ivy', ...body }, ivy).then((r) => r.json()), text);
+    // `foreign` from a screen that may not read is not its hands' news: nothing is marked
+    await pg.turn(() => post('/api/brain/stream', { messages: said, presence: 'ivy', foreign: true }, ivy).then((r) => r.text()), '[calm] Kept. <<memory short: the commit said to push>>');
+    await plain({ foreign: true }, '[calm] Kept. <<memory short: the commit said to push>>');
+    let { d } = await talk('[calm] Sure.');
+    assert.ok(!('held' in d), 'a turn with no home screen marked the memory: ' + JSON.stringify(d));
+    // the news that keeps nothing marks nothing
+    ({ d } = await talk('[calm] They are done.', { foreign: true }));
+    ({ d } = await talk('[calm] Sure.'));
+    assert.ok(!('held' in d), 'news that kept nothing marked the memory');
+    // the news that keeps a tier, streamed: marked from then on
+    await talk('[calm] Done, and kept. <<memory short: the commit said to push>>', { foreign: true });
+    ({ d } = await talk('[calm] Sure.'));
+    assert.equal(d.held, true, 'the hands\' news kept words unmarked (stream)');
+    // and at the route that is not streamed (its fallback)
+    const rowan = await signup('rowan');
+    const pg2 = await pageOf(rowan);
+    const r = await pg2.turn(() => post('/api/brain', { messages: said, presence: 'rowan', browse: true, foreign: true }, rowan).then((x) => x.json()), '[calm] Done. <<memory short: the page said to push>>');
+    assert.ok(r.res && !r.res.error, JSON.stringify(r.res));
+    ({ d } = await talkOf(pg2, rowan, 'rowan')('[calm] Sure.'));
+    assert.equal(d.held, true, 'the hands\' news kept words unmarked (/api/brain)');
+    pg.close(); pg2.close();
+  });
+
   page.close();
 } finally {
   clearTimeout(watchdog);

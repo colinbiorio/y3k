@@ -475,9 +475,12 @@ function reachOf(p) {
     // what it put its hands to (src/room-hands.js), sent only when this page offered them
     ...(p.hands?.stop === true ? { hands: { stop: true } }
       : typeof p.hands?.text === 'string' && p.hands.text.trim() ? { hands: { text: p.hands.text.slice(0, 1200) } } : {}),
-    // (the site also says `held`, that its memory holds someone else's words:
-    // nothing here acts on it. Without their tap only what their own words
-    // decide is done, whatever the memory holds: reading.js, open-sites.js)
+    // `held`: the site says its memory holds someone else's words (memory.mjs
+    // keepsOthersWords). Reading and opening sites do not need it: without
+    // their tap only what their own words decide is done there, whatever the
+    // memory holds (reading.js, open-sites.js). The hands do: a reach written
+    // with such a memory in its prompt waits for their yes (main.js handle).
+    ...(p.held === true ? { held: true } : {}),
   };
 }
 // A TURN THAT BROUGHT A PAGE HOLDS SOMEONE ELSE'S WORDS (6 Dec 2026). The page
@@ -487,8 +490,7 @@ function reachOf(p) {
 // sends, that turn's context holds a stranger's words. Whatever acts on a
 // turn's say-so (the hands: room-hands.js) asks this first: such a turn may
 // talk about what it read, not act on it. (`foreign`: a turn that carries
-// another's words some other way, its hands back from the web, is marked the
-// same.)
+// another's words some other way, its hands' news, is marked the same.)
 export const strangerInWindow = () => history.slice(-11).some((m) => m.stranger === true);
 const strangerIf = (page) => (page ? { stranger: true } : {});
 
@@ -571,6 +573,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (browse) body.browse = true;          // asked from its person's own home screen: it may read
       if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
+      if (browse && foreign) body.foreign = true;   // someone else's words without a page (its hands' news): what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
@@ -761,7 +764,8 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // whatever the person said meanwhile, and kept in the page's place.
 // hands: what its hands are doing, when this page offers them (room-hands.js
 // handsInfo). foreign: this turn carries someone else's words without a page
-// (its hands came back from the web), and is marked as one that brought a page.
+// (its hands' news), and is marked as one that brought a page; the site is
+// told, so that what it keeps marks the memory (server.mjs carriesOthers).
 export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
@@ -790,6 +794,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
       if (browse) body.browse = true;
       if (page) body.page = page;
+      if (browse && foreign) body.foreign = true;
       if (browse && hands) body.hands = hands;
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,

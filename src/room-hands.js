@@ -21,10 +21,11 @@
 // its own (cueWords; main.js) and says how it went in its own voice.
 //
 // Not every reach goes at once. One written while someone else's words are in
-// the conversation (a page it read, its hands back from the web: brain.js
-// strangerInWindow), or the third in a row with no word from the person
-// between, waits on this card for their yes: the web's words are to tell,
-// never to follow, and the hands do not run on by themselves. Twenty in an
+// the conversation (a page it read, any news of its hands: brain.js
+// strangerInWindow) or in its memory (memory.mjs keepsOthersWords: `held`),
+// or the third in a row with no word from the person between, waits on this
+// card for their yes: the web's words are to tell, never to follow, and the
+// hands do not run on by themselves. Twenty in an
 // hour is the most. The first reach asks with the page's own sheet
 // (consent.js, kind 'hands-room'; legal.html#terms-hands), and the computer
 // then asks its own, once a folder (y3k-code/consent.mjs 'hands.room').

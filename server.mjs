@@ -4243,7 +4243,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, hands: handsAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // Marked here, before anything else touches the array: the scrub map and
@@ -4287,11 +4287,13 @@ const server = http.createServer(async (req, res) => {
       // review of the hands). A page brought back to a conversation, and every
       // beat of the komputer but the dance (the feed, its clippings, letters,
       // a page it opened, the titles of the places it has been, the world's
-      // other societies), carry words others wrote; what such a turn keeps
-      // marks the presence's memory as holding them (memory.mjs
-      // markOthersWords, in finish). `held`: the memory this turn's prompt
-      // carries was already marked (TALK_HINT, reachedFor).
-      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || (!!tendMode && tendMode !== 'dance'));
+      // other societies), carry words others wrote; so does its hands' news,
+      // which the page says is such a turn (`foreign`: src/main.js
+      // tryHandsBack). What such a turn keeps marks the presence's memory as
+      // holding them (memory.mjs markOthersWords, in finish). `held`: the
+      // memory this turn's prompt carries was already marked (TALK_HINT,
+      // reachedFor).
+      const carriesOthers = !!presence && ((browses && ((!!page && typeof page === 'object') || foreign === true)) || (!!tendMode && tendMode !== 'dance'));
       const held = !!presence && keepsOthersWords(presence.id);
       // Which brain takes this turn is decided here, once, in the order the
       // branches below take it: the visitor's own key, else their own sign-in
@@ -5025,7 +5027,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, hands: handsAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5041,9 +5043,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // from their own home screen, heard alone, not the opening line
       const browses = browse === true && !opening && codeHeardAlone(presence, null);
       const handsHere = browses ? handsFrom(handsAsked) : null;   // its hands (as at /api/brain)
-      // a page brought back carries someone else's words, and what its turn
-      // keeps marks the memory as holding them (as at /api/brain: carriesOthers)
-      const carriesOthers = !!presence && browses && !!page && typeof page === 'object';
+      // a page brought back, or its hands' news (`foreign`), carries someone
+      // else's words, and what its turn keeps marks the memory as holding them
+      // (as at /api/brain: carriesOthers)
+      const carriesOthers = !!presence && browses && ((!!page && typeof page === 'object') || foreign === true);
       const held = !!presence && keepsOthersWords(presence.id);
 
       const pExtra = presence

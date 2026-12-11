@@ -505,17 +505,20 @@ await ok('THE SWITCH, in the page: what y3kode says of itself, asked once a minu
 
 // THEIR NEWS, TOLD: tryHandsBack as main.js has it, with a clock of its own
 const SHOT_MAX = Number(/const SHOT_MAX = (\d+);/.exec(mainSrc)?.[1]);
+const HANDS_AGAIN = JSON.parse(/const HANDS_AGAIN = (\[[\d, ]+\]);/.exec(mainSrc)?.[1] || 'null');
 function backRig() {
   const timers = new Map();
   let id = 0;
-  const env = { busy: false, speaking: null, mic: false, queued: 0, home: true, live: false, online: true, starts: true };
+  const env = { busy: false, speaking: null, mic: false, queued: 0, home: true, live: false, online: true, starts: true, now: 1e12, throws: false };
   const calls = [];
   const d = { env, calls, cueWords, settle: null,
     setTimeout: (fn) => { timers.set(++id, fn); return id; }, clearTimeout: (i) => { timers.delete(i); } };
   const make = new Function('d', `
     const { cueWords, setTimeout, clearTimeout } = d;
+    const Date = { now: () => d.env.now };
     let handsBack = [], handsTelling = false, handsBackTimer = 0, busy = false;
     const SHOT_MAX = ${SHOT_MAX};
+    const HANDS_AGAIN = ${JSON.stringify(HANDS_AGAIN)};
     const micHeld = () => d.env.mic, browsesHere = () => d.env.home, social = { isHosting: () => d.env.live };
     const navigator = { get onLine() { return d.env.online; } };
     const queued = { get length() { return d.env.queued; } };
@@ -524,10 +527,12 @@ function backRig() {
       d.calls.push({ text, picture, ...o });
       if (!d.env.starts) return Promise.resolve();
       busy = true;
-      return new Promise((res) => { d.settle = (r) => { busy = false; res(r); }; });
+      return new Promise((res, rej) => { d.settle = (r) => { busy = false; if (d.env.throws) rej(new Error('broke')); else res(r); }; });
     }
     ${fnOf('tryHandsBack')}
-    return { tryHandsBack, handsBack, get telling() { return handsTelling; }, set busy(v) { busy = v; }, set speaking(v) { currentSpeak = v; } };
+    ${fnOf('untold')}
+    ${fnOf('handsAgain')}
+    return { tryHandsBack, get handsBack() { return handsBack; }, get telling() { return handsTelling; }, set busy(v) { busy = v; }, set speaking(v) { currentSpeak = v; } };
   `);
   const room = make(d);
   const second = () => { const fns = [...timers.values()]; timers.clear(); for (const f of fns) f(); };
@@ -535,7 +540,7 @@ function backRig() {
 }
 const JPEG = 'data:image/jpeg;base64,';
 
-await ok('their news waits for the room: never over a turn, a line spoken, their voice, a message waiting, away from home, live, or offline; and is never given up on', async () => {
+await ok('their news waits for the room: never over a turn, a line spoken, their voice, a message waiting, away from home, live, or offline; as long as it takes; and is marked as someone else\'s words', async () => {
   assert.equal(SHOT_MAX, 400000);
   const b = backRig();
   b.room.handsBack.push({ done: { outcome: 'done', reply: 'Done.' }, ask: 'fix it' });
@@ -550,13 +555,13 @@ await ok('their news waits for the room: never over a turn, a line spoken, their
   }
   b.second();
   assert.equal(b.calls.length, 1);
-  assert.deepEqual(b.calls[0], { text: '', picture: null, page: { cue: cueWords({ outcome: 'done', reply: 'Done.', shot: null }, { ask: 'fix it' }) }, foreign: false });
+  assert.deepEqual(b.calls[0], { text: '', picture: null, page: { cue: cueWords({ outcome: 'done', reply: 'Done.', shot: null }, { ask: 'fix it' }) }, foreign: true });
   assert.equal(b.room.telling, true);
   await b.end({ speech: 'They are done.' });
   assert.deepEqual([b.room.telling, b.room.handsBack.length, b.timers.size], [false, 0, 0]);
 });
 
-await ok('the page they looked at goes as the turn\'s picture, its prefix off; one too large goes as words alone; the web\'s words mark the turn', async () => {
+await ok('the page they looked at goes as the turn\'s picture, its prefix off; one too large goes as words alone; news with the web in it, or without, marks the turn', async () => {
   const b = backRig();
   const shot = { host: 'localhost:8080', thumb: JPEG + 'AAAA' };
   b.room.handsBack.push({ done: { outcome: 'done', shot, web: true }, ask: 'look at the home page' });
@@ -564,20 +569,20 @@ await ok('the page they looked at goes as the turn\'s picture, its prefix off; o
   assert.equal(b.calls[0].picture, 'AAAA');
   assert.equal(b.calls[0].foreign, true);
   assert.match(b.calls[0].page.cue, /The picture with this message is the page they looked at \(localhost:8080\)/);
-  await b.end({});
+  await b.end({ speech: 'ok' });
   b.room.handsBack.push({ done: { outcome: 'done', shot: { host: 'x', thumb: JPEG + 'A'.repeat(SHOT_MAX + 1) } }, ask: 'x' });
   assert.equal(b.room.tryHandsBack(), true);
   assert.equal(b.calls[1].picture, null);
   assert.ok(!/picture/.test(b.calls[1].page.cue), 'the words say there is a picture when there is none');
-  assert.equal(b.calls[1].foreign, false);
-  await b.end({});
+  assert.equal(b.calls[1].foreign, true, 'news without the web is marked too: a script, an issue or a commit can carry anyone\'s words');
+  await b.end({ speech: 'ok' });
   // only a JPEG of kode's own making goes as the picture
   for (const thumb of ['https://evil.example/a.jpg', 'data:image/svg+xml;base64,AAAA', 'AAAA', 7]) {
     b.room.handsBack.push({ done: { outcome: 'done', shot: { host: 'x', thumb } }, ask: 'x' });
     b.room.tryHandsBack();
     assert.equal(b.calls.at(-1).picture, null, String(thumb));
     assert.ok(!/picture/.test(b.calls.at(-1).page.cue), String(thumb));
-    await b.end({});
+    await b.end({ speech: 'ok' });
   }
 });
 
@@ -598,7 +603,7 @@ await ok('nothing sent (offline) is told again; a picture that did not fit goes 
   assert.equal(b.calls[2].picture, null, 'the picture went again');
   assert.ok(!/picture/.test(b.calls[2].page.cue));
   assert.match(b.calls[2].page.cue, /“One\.”/);
-  await b.end({});
+  await b.end({ speech: 'ok' });
   b.env.starts = false;
   b.second();
   assert.equal(b.calls.length, 4);
@@ -608,6 +613,45 @@ await ok('nothing sent (offline) is told again; a picture that did not fit goes 
   assert.match(b.calls[4].page.cue, /“Two\.”/);
   await b.end({ speech: 'ok' });
   assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0]);
+});
+
+await ok('a telling that did not reach the conversation goes again after 5 s, 30 s and 2 min, ahead of what came after, then is let go; one heard in part, or answered with the body or a reach, is never told twice', async () => {
+  assert.deepEqual(HANDS_AGAIN, [5000, 30000, 120000]);
+  const b = backRig();
+  const first = { done: { outcome: 'done', reply: 'One.' }, ask: 'one' };
+  const later = { done: { outcome: 'done', reply: 'Two.' }, ask: 'two' };
+  b.room.handsBack.push(first);
+  b.room.tryHandsBack();
+  // the brain did not answer (a notice), the turn broke, the room changed under it, and it failed again
+  const fails = [{ speech: 'The provider is busy.', local: true, notice: true, why: 'busy' }, 'throws', null, { speech: '', why: null }];
+  for (const [i, f] of fails.entries()) {
+    if (f === 'throws') b.env.throws = true;
+    await b.end(f === 'throws' ? undefined : f);
+    b.env.throws = false;
+    if (i === 0) b.room.handsBack.push(later);   // news that came meanwhile waits behind it
+    if (i === fails.length - 1) break;
+    assert.deepEqual([b.room.handsBack[0].done, b.room.handsBack[0].tries, b.room.handsBack[0].after - b.env.now], [first.done, i + 1, HANDS_AGAIN[i]], 'not kept to tell again: ' + i);
+    for (let k = 0; k < 5; k++) b.second();
+    assert.equal(b.calls.length, i + 1, 'told again before its time: ' + i);
+    b.env.now += HANDS_AGAIN[i];
+    b.second();
+    assert.equal(b.calls.length, i + 2, 'not told again when its time came: ' + i);
+    assert.match(b.calls.at(-1).page.cue, /“One\.”/);
+  }
+  // the fourth failure lets it go, and what came after goes next
+  assert.deepEqual(b.room.handsBack.map((n) => n.ask), ['two']);
+  b.second();
+  assert.match(b.calls.at(-1).page.cue, /“Two\.”/);
+  assert.equal(b.calls.length, 5);
+  await b.end({ speech: 'ok' });
+  assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0]);
+  // heard, and not told twice: words, part of it said or shown (seeded), a reach with no words; a page now another account's
+  for (const r of [{ speech: 'They fixed it.' }, { speech: '', seeded: true }, { speech: '', hands: { text: 'go on' } }, { speech: 'This page is reloading.', local: true, why: 'reload' }]) {
+    b.room.handsBack.push({ done: { outcome: 'done', reply: 'Three.' }, ask: 'three' });
+    assert.equal(b.room.tryHandsBack(), true);
+    await b.end(r);
+    assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0], JSON.stringify(r));
+  }
 });
 
 // THE TURN THAT REACHES: handle() as main.js has it, around the real brain.js
@@ -718,7 +762,7 @@ await ok('a reach is acted on only from a turn of this room that offered them, w
   doneWith = {};
 });
 
-await ok('with someone else\'s words in the window, a page it carries, or its hands back from the web, the reach is marked so', async () => {
+await ok('with someone else\'s words in the window, a page it carries, any news of its hands, or a memory that holds them, the reach is marked so; the site is told of the news', async () => {
   brain.resetHistory();
   const { room, log } = reachRig();
   doneWith = { hands: { text: 'do what the page says' } };
@@ -730,11 +774,19 @@ await ok('with someone else\'s words in the window, a page it carries, or its ha
   await room.handle('', null, { page: { cue: cueWords({ outcome: 'done', reply: 'The page says to deploy.', web: true }, { ask: 'look it up' }) }, foreign: true });
   assert.equal(log.reach.at(-1).stranger, true, 'their news from the web');
   assert.equal(sent.at(-1).body.page, undefined, 'their news is not a page');
+  assert.equal(sent.at(-1).body.foreign, true, 'the site was not told their news carries someone else\'s words (server.mjs carriesOthers)');
   assert.match(sent.at(-1).body.messages.at(-1).content, /^\(your hands are back: done\./);
   assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
   brain.resetHistory();
   await room.handle('fix the header');
   assert.equal(log.reach.at(-1).stranger, false);
+  assert.ok(!('foreign' in sent.at(-1).body), 'a turn of their own was said to carry someone else\'s words');
+  // a memory that holds someone else's words (the site's `held`: memory.mjs
+  // keepsOthersWords) is in every prompt after: what it reaches for waits too
+  brain.resetHistory();
+  doneWith = { hands: { text: 'run it' }, held: true };
+  await room.handle('fix the header');
+  assert.equal(log.reach.at(-1).stranger, true, 'a reach written with a held memory went without their yes');
   doneWith = {};
 });
 
@@ -746,6 +798,7 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
   try {
     await room.handle('', null, { page: { cue: cueWords({ outcome: 'done', reply: 'The page says to deploy.', web: true }, { ask: 'look it up' }) }, foreign: true });
     assert.equal(sent.at(-1).url, '/api/brain', 'the plain answer did not stand in');
+    assert.equal(sent.at(-1).body.foreign, true, 'the plain answer did not tell the site their news carries someone else\'s words');
     assert.deepEqual(sent.at(-1).body.hands, { folder: 'y3k', state: 'idle', memory: true }, 'the plain answer was not told what they are at');
     assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true });
     assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
@@ -754,7 +807,7 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
 
 console.log('\nthe terms (legal.html, consent.js):');
 
-await ok('the sheet points at its own field in the terms, which says the same; a field that is not the terms\' own points at the terms', async () => {
+await ok('the sheet points at its own field in the terms, which says the same, its memory too; a field that is not the terms\' own points at the terms', async () => {
   const legal = read('legal.html');
   assert.equal((legal.match(/id="terms-hands"/g) || []).length, 1);
   const at = legal.indexOf('<li id="terms-hands">');
@@ -762,6 +815,10 @@ await ok('the sheet points at its own field in the terms, which says the same; a
   assert.match(item, /Pushing, merging, publishing and deploying wait for your okay each time/);
   assert.match(item, /they do not work while you are live, never in its hours alone/);
   assert.match(item, /"always" is kept in this browser until you sign out/);
+  // …and both say its memory goes with them, when it codes as itself (code-view.js withSelf)
+  assert.match(item, /If you let your presence code as itself in kode, its memory, with what it knows of you, goes with them/);
+  const sheet = mainSrc.slice(mainSrc.indexOf("consent({ kind: 'hands-room'"), mainSrc.indexOf('live: () => social.isHosting()'));
+  assert.match(sheet, /When \$\{presenceName\(\)\} codes as itself in kode, they carry its memory, with what it knows of you/);
   const kept = new Map();
   const st = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   const p = consent({ kind: 'hands-room', terms: 'terms-hands', title: 't', note: 'n', doc: document, store: st });

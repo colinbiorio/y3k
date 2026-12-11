@@ -1015,7 +1015,8 @@ let busy = false;
 let queued = [];
 // The hands' turns that have ended, each told to the presence in a turn of its
 // own once the room is quiet (room-hands.js cueWords; tryHandsBack): kept apart
-// from `queued`, which leaving the room's hosting clears, and never given up on.
+// from `queued`, which leaving the room's hosting clears. Each waits for the
+// room as long as it takes; a telling that fails goes again three times.
 let handsBack = [];
 let lastSaid = '';         // what the person last said in the room, given to the hands beside the presence's line
 let handsTelling = false;  // the turn that tells their news is running
@@ -2167,8 +2168,9 @@ function goLiveAndPublish(gen, hosting, r) {
 // `private`: said from y3kode — answered like any turn, but never published,
 // not even the words to your own room (CODE.md, line 6).
 // `page`: a page it opened, brought back (pageTurn): { cue, page }; or its
-// hands' news, { cue } (tryHandsBack). `foreign`: that news has words from
-// the web in it, someone else's, and the turn is marked as one with a page.
+// hands' news, { cue } (tryHandsBack). `foreign`: someone else's words came
+// with it some other way (all of the hands' news), and the turn is marked as
+// one with a page.
 // → the turn (runReply's), or nothing when none ran.
 async function handle(text, attachedImage, { private: priv = false, page = null, foreign = false } = {}) {
   if (busy) return;
@@ -2266,12 +2268,14 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // WHAT IT PUT ITS HANDS TO (room-hands.js): handed to kode's conversation of
   // its hands while it goes on talking, the card over the chat bar following
   // it; only on a turn of this room that was told of them (`offered`). One
-  // written with someone else's words in the window (`stranger`), or the third
+  // written with someone else's words in the window (`stranger`), or with a
+  // memory that holds some (`held`: kept from a page, a beat, a letter, and
+  // carried in every prompt after: memory.mjs keepsOthersWords), or the third
   // in a row with no word of theirs between, waits on the card for their yes.
   if (roomGen === gen && browse && offered && r?.hands && !r.local && !r.seeded) {
     if (r.hands.stop) roomHands.stop();
     else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
-    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger }).catch(() => { /* the card says what it can */ });
+    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true }).catch(() => { /* the card says what it can */ });
   }
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
@@ -2495,7 +2499,7 @@ roomHands = createRoomHands({
   // the first time, and every time until "always allow"; then the computer's own yes, once a folder (y3k-code/consent.mjs)
   consent: () => consent({ kind: 'hands-room', terms: 'terms-hands',
     title: `Let ${presenceName()} use its hands from here?`,
-    note: `While you talk, ${presenceName()} can set its hands to work in kode: they read the web, look at pages, read and change the code in the folder you last coded in, and run things on this computer, as the coder in kode does. Pushing, merging, publishing and deploying still ask you every time, and your computer asks once for each folder. A card over the chat bar shows what they are doing, with stop.` }),
+    note: `While you talk, ${presenceName()} can set its hands to work in kode: they read the web, look at pages, read and change the code in the folder you last coded in, and run things on this computer, as the coder in kode does. When ${presenceName()} codes as itself in kode, they carry its memory, with what it knows of you, as kode's conversations do. Pushing, merging, publishing and deploying still ask you every time, and your computer asks once for each folder. A card over the chat bar shows what they are doing, with stop.` }),
   live: () => social.isHosting(),
   openKode: () => { openCodeRoom(); if (account && !social.isHosting()) social.kodeShowHands(); },
   onShow: () => { if (homeRun.open) homeRun.close(); },
@@ -2509,15 +2513,21 @@ if (kodeHere()) setTimeout(heardEngine, 4000);   // so the first turn already kn
 // opened comes back (pageTurn), with the page they looked at as its picture,
 // and says it in its own voice. Never over a turn, a line being spoken, their
 // voice, or a message of theirs still waiting; only on their own home screen
-// and not live; never given up on (asked again each second until it can go).
-// News with the web in it marks its turn as one with someone else's words.
+// and not live; asked again each second until it can go. A telling that did
+// not reach the conversation is tried again, three times, then let go
+// (handsAgain). Every telling is marked as one with someone else's words: what
+// the hands read can be anyone's (a page, an issue, a commit, a script's
+// output), and only the web's own tools could be told apart (review, 10 Dec
+// 2026), so the next reaches wait for their yes while it is in the window.
 let handsBackTimer = 0;
 const SHOT_MAX = 400000;   // a picture this long in base64 would crowd the conversation out: the words go alone
+const HANDS_AGAIN = [5000, 30000, 120000];   // a telling that did not reach the conversation goes again after these, then is let go
 function tryHandsBack() {
   clearTimeout(handsBackTimer); handsBackTimer = 0;
   if (!handsBack.length || handsTelling) return false;
-  if (busy || currentSpeak || micHeld() || queued.length || !browsesHere() || social.isHosting() || navigator.onLine === false) {
-    handsBackTimer = setTimeout(tryHandsBack, 1000);
+  const wait = (handsBack[0].after || 0) - Date.now();   // one tried again waits its turn, and what came after waits behind it
+  if (wait > 0 || busy || currentSpeak || micHeld() || queued.length || !browsesHere() || social.isHosting() || navigator.onLine === false) {
+    handsBackTimer = setTimeout(tryHandsBack, Math.max(1000, wait));
     return false;
   }
   const next = handsBack.shift();
@@ -2527,7 +2537,7 @@ function tryHandsBack() {
   const picture = thumb && thumb.length <= SHOT_MAX && !next.bare ? thumb : null;
   const done = picture ? next.done : { ...next.done, shot: null };   // the words say there is a picture only when there is
   handsTelling = true;
-  const turn = handle('', picture, { page: { cue: cueWords(done, { ask: next.ask }) }, foreign: !!next.done?.web });
+  const turn = handle('', picture, { page: { cue: cueWords(done, { ask: next.ask }) }, foreign: true });
   if (!busy) {   // it did not start (handle returned before its turn): asked again in a second
     handsTelling = false;
     handsBack.unshift(next);
@@ -2535,13 +2545,30 @@ function tryHandsBack() {
     return false;
   }
   turn.then((r) => {
-    if (r?.why === 'offline') handsBack.unshift(next);                 // nothing was sent: again
+    if (r?.why === 'offline') handsBack.unshift(next);                 // nothing was sent: again, once they are back online
     else if (r?.unsent && picture) handsBack.unshift({ ...next, bare: true });   // the picture did not fit: the words alone
-  }, () => {}).finally(() => {
+    else if (untold(r)) handsAgain(next);
+  }, () => handsAgain(next)).finally(() => {
     handsTelling = false;
     if (handsBack.length && !handsBackTimer) handsBackTimer = setTimeout(tryHandsBack, 1000);
   });
   return true;
+}
+// A TELLING THAT DID NOT REACH THE CONVERSATION: the room changed under it
+// (runReply's null), the brain did not answer it (a notice: brain.js `local`),
+// or the turn broke before a word or a reach. One partly said, or answered
+// with the body alone (`seeded`), was heard and is kept: never said twice. A
+// page that is another account's now ('reload') is reloading for whoever is
+// here, and the news is not theirs.
+function untold(r) {
+  if (!r) return true;
+  if (r.why === 'reload') return false;
+  return !!r.local || (!r.seeded && !r.speech && !r.hands);
+}
+function handsAgain(next) {
+  const tries = (next.tries || 0) + 1;
+  if (tries > HANDS_AGAIN.length) return;   // let go: the card said how it went
+  handsBack.unshift({ ...next, tries, after: Date.now() + HANDS_AGAIN[tries - 1] });
 }
 async function askKode(text, line) {
   const name = myPresence?.name || DEFAULT_PRESENCE_NAME;
