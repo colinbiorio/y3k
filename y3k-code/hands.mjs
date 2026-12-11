@@ -537,7 +537,158 @@ export function handsVerdict(command, keep = null, cwd = null) {
     return v;
   }
 
-  const parsed = commands(text, 0);
+  // PROSE IS NOT A COMMAND, TO ANY READING (10 Dec 2026). A commit's message and a pull request's title and body are
+  // words written for people, and the hands write many: "make the publish step safer" was read as `make … publish`,
+  // and a here-document's lines as commands of their own, each asking about a push nobody was making. So before any
+  // reading, the message given to git's and gh's own message flags (git commit, tag, merge, notes and stash -m; gh pr,
+  // issue and release --title, --body, --notes) is taken out where it is plainly words: a quoted string with nothing
+  // in it the shell would run, or lines given to cat through a here-document whose delimiter is quoted
+  // ("$(cat <<'EOF' … EOF)"). And only where the whole line is read with certainty: every command in it named plainly
+  // and one of a few that cannot change what another runs, with no assignment, alias, function, group, glob, comment,
+  // redirection (but 2>&1 and /dev/null) or expansion (but a plain $NAME) anywhere, so that what is taken out cannot be
+  // what runs: cat made an alias of sh, a PATH set before it, a git alias handed the words. Anything else, and the line
+  // is read whole, as before.
+  // THE BASH OF macOS (3.2, /bin/bash and /bin/sh) READS THAT HERE-DOCUMENT AS SHELL TEXT, three times, by three sets
+  // of rules (its source, and tried, 10 Dec 2026): the parser, to find where "$( … )" ends; the expansion, to find it
+  // again; and brace expansion, which reads every word that holds a `{`. Each takes the lines given to cat for code. So
+  // a `)` in the message ends the $( early, and what follows it is live (a `"` breaks out, a backtick runs); a line
+  // that ends in a backslash is joined to the next, so "E\" over "OF" becomes the line EOF and the lines after it run
+  // as commands; and to brace expansion a `"` in the message closes the word's quotes, so a line `E{,x}OF` becomes the
+  // line EOF too, with the same end. zsh reads it rightly. A here-document is taken out only where nothing in it is read
+  // two ways (no backslash, `$` or brace, and no control character) and the parser's scan, followed below, ends at the
+  // same `)` the shell's grammar does.
+  const CALM = new Set(['git', 'gh', 'cd', 'ls', 'pwd', 'echo', 'true', 'false', 'sleep', 'head', 'tail', 'wc', 'grep', 'date']);
+  const GIT_SAYS = new Set(['commit', 'tag', 'merge', 'notes', 'stash']);
+  const GH_SAYS = new Set(['pr create', 'pr edit', 'pr comment', 'pr review', 'pr merge', 'issue create', 'issue edit', 'issue comment', 'release create', 'release edit']);
+  const GIT_OWN = ['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--exec-path', '--list-cmds', '--attr-source'];
+  const prose = (src) => {
+    // AND ONLY IN PLAIN ASCII (a second reader, 10 Dec 2026). Where the person's locale is an older East Asian one (Shift
+    // JIS, GBK, GB18030, Big5), bash and sh read the bytes of a character outside ASCII as characters of that locale, and
+    // one of those can take the byte after it, a `\` or a backtick, as its own: "Á\"" is closed where it looks escaped,
+    // and a backtick is no backtick. So a line holding any character outside ASCII is read whole, as before.
+    if (/[^\x00-\x7f]/.test(src)) return src;
+    const n = src.length, cuts = [];
+    // bash 3.2's scan of "$( … )" from i, just inside it, on text with no backslash, `$` or brace in it → the index of
+    // the `)` it ends at, or -1 where this reading is not sure of it. Quotes and backticks are passed over whole and
+    // parentheses counted, by the parser and the expansion alike; but a `#` that begins a word starts a comment to the
+    // expansion and not to the parser, so a `#` with any of ( ) ' " ` after it on its line is not followed at all.
+    const bash32 = (i) => {
+      let depth = 1;
+      while (i < n) {
+        const c = src[i++];
+        if (c === '#') { const e = src.indexOf('\n', i); if (/[()'"`]/.test(src.slice(i, e < 0 ? n : e))) return -1; continue; }
+        if (c === '(') { depth++; continue; }
+        if (c === ')') { if (--depth === 0) return i - 1; continue; }
+        if (c === '\'' || c === '"' || c === '`') {
+          const k = src.indexOf(c, i);
+          if (k < 0 || (c === '"' && src.slice(i, k).includes('`'))) return -1;   // (a backtick in "…" is a scan of its own)
+          i = k + 1;
+        }
+      }
+      return -1;
+    };
+    // "$(cat <<'EOF'⏎ … ⏎EOF⏎)" starting at `at` → where it ends, or -1
+    const heredoc = (at) => {
+      const m = /^"\$\(cat[ \t]*<<(-?)[ \t]*(?:'([A-Za-z_][\w.-]*)'|"([A-Za-z_][\w.-]*)")[ \t]*\n/.exec(src.slice(at, at + 200));
+      if (!m) return -1;
+      const d = m[2] || m[3];
+      let j = at + m[0].length;
+      for (;;) {
+        if (j >= n) return -1;
+        const e = src.indexOf('\n', j);
+        const line = src.slice(j, e < 0 ? n : e);
+        j = e < 0 ? n : e + 1;
+        const bare = m[1] ? line.replace(/^\t+/, '') : line;
+        if (bare === d) break;   // the line that ends it, exactly as the shell's
+        // and a line that only begins as that one does is not followed at all: inside "$( … )" bash 5.1 ends a
+        // here-document at `EOF)`, and 5.2 and 5.3 at any line that begins with the delimiter and a `)`, with what
+        // follows on that line live (read in their source by a second reader, 10 Dec 2026; there is no bash 5 here to try)
+        if (bare.startsWith(d)) return -1;
+      }
+      const close = /^[ \t\n]*\)"/.exec(src.slice(j, j + 200));
+      if (!close) return -1;
+      const end = j + close[0].length;
+      // nothing in it read two ways: a backslash escapes and joins; each reading has rules of its own for what follows a
+      // `$`; a brace makes the word brace expansion's. (And control characters are kept out from caution: bash 3.2 marks
+      // two of them with escapes of its own as it scans, though none was read otherwise when tried, 10 Dec 2026.)
+      if (/[\\${}\x00-\x08\x0b-\x1f\x7f]/.test(src.slice(at + 2, end))) return -1;
+      return bash32(at + 3) === end - 2 ? end : -1;
+    };
+    // one word from i → { to, lit (its letters, or null where they are not known before it runs), doc }, or null
+    const word = (i) => {
+      if (src[i] === '"') {
+        const end = heredoc(i);
+        if (end > 0) return /^([ \t\n;&|]|$)/.test(src.slice(end, end + 1)) ? { to: end, lit: null, doc: true } : null;
+      }
+      let lit = '', known = true;
+      while (i < n) {
+        const c = src[i];
+        if (/[A-Za-z0-9_./:@%+,=~-]/.test(c)) { lit += c; i++; continue; }
+        if (c === '\'') { const k = src.indexOf('\'', i + 1); if (k < 0) return null; lit += src.slice(i + 1, k); i = k + 1; continue; }
+        if (c === '"') {
+          let k = i + 1;
+          for (; k < n && src[k] !== '"'; k++) {
+            const x = src[k];
+            if (x === '\\') { const y = src[k + 1] ?? ''; lit += '$`"\\'.includes(y) && y ? y : y === '\n' ? '' : x + y; k++; continue; }
+            if (x === '`') return null;
+            if (x === '$') { const v = /^\$[A-Za-z_]\w*/.exec(src.slice(k, k + 80)); if (!v || src[k + v[0].length] === '[') return null; known = false; k += v[0].length - 1; continue; }
+            lit += x;
+          }
+          if (k >= n) return null;
+          i = k + 1; continue;
+        }
+        if (c === '$' && /[A-Za-z_]/.test(src[i + 1] || '')) { known = false; i++; while (i < n && /\w/.test(src[i])) i++; if (src[i] === '[') return null; continue; }
+        if (/[ \t\n;&|]/.test(c)) break;
+        return null;
+      }
+      return { to: i, lit: known ? lit : null, doc: false };
+    };
+    // a simple command, read → false where the line cannot be read with certainty
+    let cmd = [];
+    const done = () => {
+      const ws = cmd;
+      cmd = [];
+      if (!ws.length) return true;
+      if (ws[0].lit == null || !CALM.has(ws[0].lit)) return false;
+      let says = null, after = ws.length;
+      if (ws[0].lit === 'git') {
+        let j = 1;
+        while (j < ws.length && ws[j].lit != null && ws[j].lit.startsWith('-')) j += GIT_OWN.includes(ws[j].lit) ? 2 : 1;
+        if (j < ws.length && ws.slice(1, j + 1).every((w) => w.lit != null) && GIT_SAYS.has(ws[j].lit)) { says = (f) => f === '--message' || /^-[A-Za-z]*m$/.test(f); after = j; }
+      } else if (ws[0].lit === 'gh') {
+        const subs = [];
+        let j = 1;
+        for (; j < ws.length && subs.length < 2; j++) {
+          const w = ws[j].lit;
+          if (w == null) break;
+          if (w.startsWith('-')) { if (['-R', '--repo', '--hostname'].includes(w)) { j++; if (ws[j]?.lit == null) break; } continue; }
+          subs.push(w);
+        }
+        if (subs.length === 2 && GH_SAYS.has(subs.join(' '))) { says = (f) => ['--title', '-t', '--body', '-b', '--notes', '-n', '--subject'].includes(f); after = j - 1; }
+      }
+      if (says) for (let k = after + 2; k < ws.length; k++) if (ws[k - 1].lit != null && says(ws[k - 1].lit)) cuts.push([ws[k].from, ws[k].to]);
+      return true;
+    };
+    let i = 0;
+    while (i < n) {
+      const c = src[i];
+      if (c === ' ' || c === '\t') { i++; continue; }
+      const r = /^(?:2>&1|(?:[12]?>|&>)\/dev\/null)(?=[ \t\n;&|]|$)/.exec(src.slice(i, i + 16));
+      if (r) { i += r[0].length; continue; }
+      if (c === '\n' || c === ';' || c === '&' || c === '|') { if (!done()) return src; i++; continue; }
+      const w = word(i);
+      if (!w) return src;
+      cmd.push({ from: i, ...w });
+      i = w.to;
+    }
+    if (!done()) return src;
+    let out = '', at = 0;
+    for (const [a, b] of cuts) { out += src.slice(at, a) + '\'\''; at = b; }
+    return out + src.slice(at);
+  };
+  const calm = prose(text);
+
+  const parsed = commands(calm, 0);
   // a .env file by the words as the shell takes them, a glob that could match one included (.en*, .[e]nv: a glob that
   // starts with a dot, as the shell matches dotfiles)
   for (const w of parsed.flat()) {
@@ -549,7 +700,7 @@ export function handsVerdict(command, keep = null, cwd = null) {
   // AND A PLAINER READING, for a command written inside another language's string (node -e "execSync('git push')",
   // python -c "subprocess.run(['git', 'push'])", ruby -e 'system "git push"'): quotes taken away, brackets and commas
   // as breaks, and read again from every word that names a program it knows
-  for (const seg of text.replace(/\\\n/g, ' ').replace(/["'\\]/g, ' ').split(/[;&|\n`(){}<>]+/)) {
+  for (const seg of calm.replace(/\\\n/g, ' ').replace(/["'\\]/g, ' ').split(/[;&|\n`(){}<>]+/)) {
     const ws = seg.split(/[\s,[\]]+/).filter(Boolean);
     take(judgeAll(ws, 0));
     for (let k = 1; k < ws.length; k++) if (KNOWN.has(base(ws[k]))) take(judgeAll(ws.slice(k), 0));
@@ -557,11 +708,15 @@ export function handsVerdict(command, keep = null, cwd = null) {
   if (found) return found;
   // THE BACKSTOP: the raw text, quotes, commas and brackets as spaces, for any word-pair that pushes, merges, publishes
   // or deploys. It asks, never denies, and says so plainly: the precise reading above found nothing to name.
-  const flat = text.replace(/[\\"'`,[\](){}]/g, ' ');
+  const flat = calm.replace(/[\\"'`,[\](){}]/g, ' ');
   const BACKSTOP = [
     /(^|[^\w-])git(\s+-{1,2}[\w.-]+(=\S*)?(\s+[^\s-]\S*)?)*\s+(push|send-pack)(\s|$)/i,
     /(^|[^\w.-])git-(push|send-pack|http-push)\b/i,
     /(^|[^\w-])gh\b[^;&|\n]*?\s(merge|workflow\s+run|release\s+(?!list\b|view\b|download\b)[a-z]+|repo\s+sync)(\s|$)/i,
+    // (broad on purpose: publish, ship or deploy anywhere after the package manager, before the shell breaks the line.
+    // A narrower reading, only its own verb or the script it is told to run, let `npm run --loglevel silent ship`,
+    // `pnpm run --reporter silent ship` and `yarn workspace y3k ship` through (a second reader, 10 Dec 2026), as an
+    // option's value, a workspace or a filter can stand between them. So `npm test -- --grep publish` asks, as before.)
     /(^|[^\w-])(npm|pnpm|yarn|bun)\b[^;&|\n]*?\s(publish|ship|deploy)(\s|$)/i,
     /(^|[^\w-])ship\.mjs\b/i,
     /(^|[^\w-])(vercel|netlify|fly|flyctl|wrangler|firebase|heroku|render)\b[^;&|\n]*?\s(deploy|deploys|--prod)(\s|$)/i,
@@ -577,12 +732,18 @@ export function handsVerdict(command, keep = null, cwd = null) {
   // request's body, a note written through a here-document: prose, many lines of it, and "deploy" is a word people
   // write. So a line's end or ; & | inside quotes begins nothing, and what a here-document feeds a program is left
   // out. A line handed to a shell to run (sh -c "...", eval "...") is read as its own commands. A comment says
-  // nothing. And the word after a flag that takes one is that flag's (-k deploy, --grep publish, -c Release): which
-  // leaves `tool --verbose deploy` unasked, where the flag takes none. This is a backstop for ordinary spellings, as
-  // the person is told; it is not what keeps a push from going out.
+  // nothing. And the word after a flag known to take one is that flag's (-k deploy, --grep publish, -c Release,
+  // -scheme Release); after any other flag a word is read as a word, so `tool --verbose deploy` asks (10 Dec 2026; it
+  // was left unasked, where every flag was taken to take one). This is a backstop for ordinary spellings, as the person
+  // is told; it is not what keeps a push from going out.
   const READS = new Set(['git', 'gh', 'hub', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'cat', 'bat', 'less', 'more', 'head', 'tail', 'echo', 'printf', 'ls',
     'find', 'fd', 'sed', 'awk', 'wc', 'sort', 'uniq', 'cut', 'tr', 'jq', 'yq', 'man', 'which', 'type', 'file', 'stat', 'diff', 'cmp', 'tree', 'du', 'cd', 'pushd',
     'mkdir', 'touch', 'test', 'rm', 'cp', 'mv', 'ln', 'chmod', 'open', 'code', 'vim', 'vi', 'nano']);
+  // the flags whose next word is theirs: the tests' and builds' names, patterns, outputs and kinds (exactly as written)
+  const TAKES = new Set(['-k', '-t', '-g', '-c', '-m', '-o', '-d', '-b', '-P', '-run', '-tags', '-configuration', '-scheme', '-target', '-sdk',
+    '-destination', '--grep', '--config', '--configuration', '--tag', '--tags', '--message', '--filter', '--name', '--title', '--body', '--label',
+    '--mode', '--target', '--profile', '--channel', '--output', '--out', '--outdir', '--out-dir', '--dir', '--dest', '--test-name-pattern',
+    '--testNamePattern', '--branch', '--build-type', '--variant', '--flavor', '--scheme', '--activate-profiles', '--preset']);
   const OTHERWISE = [
     /^railway\s+(.*\s)?up(\s|$)/, /^eas\s+(.*\s)?(submit|update)(\s|$)/, /^surge(\s|$)/, /^fastlane\s+\S/, /^amplify\s+(.*\s)?push(\s|$)/,
     /^(kubectl|oc)\s+(.*\s)?(apply|replace|delete|create|patch|set|rollout|scale)(\s|$)/, /^helm\s+(.*\s)?(install|upgrade|rollback|uninstall)(\s|$)/,
@@ -653,13 +814,13 @@ export function handsVerdict(command, keep = null, cwd = null) {
         const w = ws[i].toLowerCase();
         if (/^--(push|publish|deploy)(=|$)/.test(w)) return true;
         if (w.startsWith('-')) continue;
-        if (/^--?[A-Za-z][A-Za-z-]*$/.test(ws[i - 1])) continue;   // the word of a flag that takes one
+        if (TAKES.has(ws[i - 1])) continue;   // the word of a flag that takes one
         if (/(^|[.:_-])(deploy|deploys|publish|release)$/.test(w)) return true;
       }
     }
     return false;
   };
-  if (saysIt(text, 0)) return ask(say.maybe);
+  if (saysIt(calm, 0)) return ask(say.maybe);
   return null;
 }
 

@@ -36,7 +36,10 @@ async function room(name, extraEnv = {}, opts = {}) {
   const repo = realpathSync(mkdtempSync(join(base, name + '-')));
   writeFileSync(join(repo, 'hello.txt'), 'hello\nworld\n');
   const LOG = join(base, name + '.log');
-  const env = { ...process.env, CLAUDE_CONFIG_DIR: join(base, name + '-claude'), FAKE_CLAUDE_LOG: LOG, ...extraEnv };
+  // a room set where this run was started is not the person's own: kode gives every conversation it starts one (0.3.28),
+  // so these tests, run from inside one, would otherwise read it as set outside y3k
+  const { CLAUDE_CODE_AUTO_COMPACT_WINDOW: _room, ...outer } = process.env;
+  const env = { ...outer, CLAUDE_CONFIG_DIR: join(base, name + '-claude'), FAKE_CLAUDE_LOG: LOG, ...extraEnv };
   const engine = createEngine({ store: createStore(join(base, 'cfg-' + name)), consent: fixedConsent(true), env, bins, ...opts });
   const live = [];
   engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
@@ -314,8 +317,8 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   bare.done();
 });
 
-await ok('the engine is 0.3.29 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.29');
+await ok('the engine is 0.3.30 (rapid and ultracode came with 0.3.25)', () => {
+  assert.equal(VERSION, '0.3.30');
 });
 
 console.log('\nthe terms, and the sheets:');
