@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, COMPACT_ENV, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, HELPERS_ENV, HELPER_CHOICES, COMPACT_ENV, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,6 +112,13 @@ await ok('the room: Claude Code is told how full a conversation gets before it m
   for (const bad of [0, null, 99999, 1000001, 150000.5, '200000']) assert.ok(!(COMPACT_ENV in claudeEnv({}, { auth: 'subscription', compactWindow: bad })), String(bad));
   assert.equal(claudeEnv({ [COMPACT_ENV]: '500000' }, { auth: 'subscription', compactWindow: 200000 })[COMPACT_ENV], '500000', 'the person\'s own');
   assert.equal(claudeEnv({}, { auth: 'subscription', compactWindow: 200000, hands: true })[COMPACT_ENV], '200000', 'the presence\'s hands too');
+  // lighter helpers (2026-12-10): only what the person chose, never over their own, never FORCE
+  assert.equal(HELPERS_ENV, 'CLAUDE_CODE_SUBAGENT_MODEL');
+  assert.ok(!(HELPERS_ENV in claudeEnv({}, { auth: 'subscription' })), 'none chosen: Claude Code decides, and keeps its own moves');
+  for (const m of HELPER_CHOICES) assert.equal(claudeEnv({}, { auth: 'subscription', helperModel: m })[HELPERS_ENV], m);
+  for (const bad of ['claude-sonnet-5-5', '--model', '', 'SONNET', null, 3]) assert.ok(!(HELPERS_ENV in claudeEnv({}, { auth: 'subscription', helperModel: bad })), String(bad));
+  assert.equal(claudeEnv({ [HELPERS_ENV]: 'haiku' }, { auth: 'subscription', helperModel: 'sonnet' })[HELPERS_ENV], 'haiku', 'the person\'s own');
+  assert.ok(!('CLAUDE_CODE_SUBAGENT_MODEL_FORCE' in claudeEnv({}, { auth: 'subscription', helperModel: 'sonnet' })), 'a brief may still name its model');
 });
 
 await ok('what to keep when Claude Code makes room by itself: a hook for automatic compactions only, where there is a way to run it', () => {

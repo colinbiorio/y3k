@@ -364,11 +364,21 @@ export const KEEP_HOOK_TIMEOUT_S = 10;
 export const KEEP_HOOK_MIN = HANDS_HOOK_MIN;
 // the hook as a session's settings name it: { command, args } (hookCommand) → the PreCompact entry, or null
 export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
+// LIGHTER HELPERS, BY CHOICE (2026-12-10; ~/y3k-code/.scratch/throughput/lighter-helpers.md). A helper (the Agent
+// tool's subagent) that names no model runs on CLAUDE_CODE_SUBAGENT_MODEL when it is set, else on the coder's own.
+// Measured over 14 days of this Mac's transcripts: helpers were about a fifth of all re-reading, almost all on the
+// largest models. Read from Claude Code 2.1.332's own source: a helper or agent definition that names a model keeps
+// it (the call's `model`, then the definition's, then this variable), and setting it at all turns off Claude Code's
+// own server-chosen moves of its built-in helpers to other models. So nothing is set until the person chooses, and
+// never _FORCE: the coder may still give a hard brief the model it needs. One set outside y3k is left alone.
+export const HELPERS_ENV = 'CLAUDE_CODE_SUBAGENT_MODEL';
+export const HELPER_CHOICES = ['sonnet', 'haiku', 'opus', 'inherit'];   // Claude Code's own aliases, and its 'inherit'
 export const COMPACT_MIN = 100_000;
 export const COMPACT_MAX = 1_000_000;
 // `hands` (0.3.27): the presence's hands get less of it (handsEnv, below). A kode conversation's is as it was.
 // `compactWindow` (0.3.28): the room, in tokens; null leaves it to Claude Code.
-export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, compactWindow = null } = {}) {
+// `helperModel` (2026-12-10): one of HELPER_CHOICES, or null to leave the helpers to Claude Code.
+export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, compactWindow = null, helperModel = null } = {}) {
   const OTHER = /^(OPENAI_API_KEY|CODEX_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|OPENROUTER_API_KEY|DEEPSEEK_API_KEY|MOONSHOT_API_KEY|XAI_API_KEY|MISTRAL_API_KEY|GROQ_API_KEY|DASHSCOPE_API_KEY|ZHIPU_API_KEY)$/;
   const drop = auth === 'subscription' ? ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'] : [];
   const env = childEnv(base, { drop, dropPattern: OTHER });
@@ -376,6 +386,7 @@ export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, 
   const agents = totalMem ? workflowAgents(totalMem) : 16;
   if (agents < 16 && !env[WORKFLOW_AGENTS_ENV]) env[WORKFLOW_AGENTS_ENV] = String(agents);
   if (Number.isInteger(compactWindow) && compactWindow >= COMPACT_MIN && compactWindow <= COMPACT_MAX && !env[COMPACT_ENV]) env[COMPACT_ENV] = String(compactWindow);
+  if (HELPER_CHOICES.includes(helperModel) && !env[HELPERS_ENV]) env[HELPERS_ENV] = helperModel;
   return hands ? handsEnv(env) : env;
 }
 

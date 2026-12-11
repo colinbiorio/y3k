@@ -63,7 +63,7 @@ if (args[0] === 'auth') {
 const LOG = process.env.FAKE_CLAUDE_LOG;
 const log = (rec) => { if (LOG) appendFileSync(LOG, JSON.stringify(rec) + '\n'); };
 // (envNames: never the values, which may be keys; the one value kept is a count, the room Claude Code was given: 0.3.28)
-log({ kind: 'spawn', pid: process.pid, argv: args, envNames: Object.keys(process.env).sort(), cwd: process.cwd(), compactWindow: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW || null });
+log({ kind: 'spawn', pid: process.pid, argv: args, envNames: Object.keys(process.env).sort(), cwd: process.cwd(), compactWindow: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW || null, helperModel: process.env.CLAUDE_CODE_SUBAGENT_MODEL || null });
 
 // ONE TURN OF A PRESENCE'S THINKING (y3k-code/brain.mjs): `claude -p` with the
 // system prompt in a file and the conversation on stdin. Answers with one result

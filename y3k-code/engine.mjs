@@ -463,6 +463,12 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // (a size written into the file by hand that Claude Code would not take is not one: said as it is in force)
   const compactWindow = () => { const w = store.config().compact?.window; return w === 0 || (Number.isInteger(w) && w >= claude.COMPACT_MIN && w <= claude.COMPACT_MAX) ? w : COMPACT_DEFAULT; };
   const compactStatus = () => ({ window: compactWindow(), own: compactOwn(), choices: COMPACT_CHOICES, default: COMPACT_DEFAULT });
+  // LIGHTER HELPERS, BY CHOICE (adapters/claude.mjs HELPERS_ENV): the model a helper runs on when it names none, for
+  // every conversation started from here on. Kept in config.json (`helpers`); null until the person chooses, which
+  // leaves the helpers to Claude Code (and keeps its own lighter moves). `own`: set outside y3k: left alone.
+  const helpersOwn = () => (env[claude.HELPERS_ENV] ? String(env[claude.HELPERS_ENV]).slice(0, 60) : null);
+  const helperModel = () => { const m = store.config().helpers?.model; return claude.HELPER_CHOICES.includes(m) ? m : null; };
+  const helpersStatus = () => ({ model: helperModel(), own: helpersOwn(), choices: claude.HELPER_CHOICES });
   const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit, held: (sid) => goingBack.has(sid),
     row: (sid) => { const r = isSid(sid) ? indexRead().find((x) => x.sid === sid && !x.lost && !isHands(x)) : null; return r ? { cwd: r.cwd, provider: r.provider } : null; },
     revive: reviveFor, send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), ...keep });
@@ -678,7 +684,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     s.adapter = A.createAdapter({
       sid, cwd: t.real, emit: s.emit, audit, bin: d.bin, tmpDir: store.tmpDir, configDir: store.dir,
       // (the presence's hands are not handed what is named like a secret, 0.3.27: adapters/claude.mjs handsEnv)
-      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem, hands: !!hands, compactWindow: compactWindow() || null }),
+      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem, hands: !!hands, compactWindow: compactWindow() || null, helperModel: helperModel() }),
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
       // the person's connectors, and y3k's own: the orb (the presence's hands carry y3k's own alone, 0.3.27)
       opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(s.hands ? { mcpServers: {} } : store.mcp(), sid),
@@ -1165,6 +1171,17 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       emit({ type: 'compact.changed', ...compactStatus() });
       return { ok: true, ...compactStatus() };
     },
+    // lighter helpers (2026-12-10): a model for the helpers, or null to leave them to Claude Code; it holds for
+    // conversations started from now on
+    'helpers.set': async ({ model = null }) => {
+      if (!(model === null || claude.HELPER_CHOICES.includes(model))) {
+        return { ok: false, code: 'invalid', error: `One of ${claude.HELPER_CHOICES.join(', ')}, or none to leave the helpers to Claude Code.` };
+      }
+      store.setConfig({ helpers: { model } });
+      audit.write('helpers.set', { model });
+      emit({ type: 'helpers.changed', ...helpersStatus() });
+      return { ok: true, ...helpersStatus() };
+    },
     'burn.status': async () => burn.status(),
     'agents.list': async () => {
       const kode = new Map([...sessions.values()].filter((s) => s.providerSessionId).map((s) => [s.providerSessionId, s.title || 'kode conversation']));
@@ -1391,6 +1408,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       // the switch (keep.mjs): on, which conversation, what it waits for
       keep: keeper.status(),
       compact: compactStatus(),
+      helpers: helpersStatus(),
       // how many agents a workflow runs at once on this computer (0.3.25: the ultracode sheet says it)
       workflowAgents: claude.workflowAgents(totalMem),
       // the burn switch (burn.mjs, 0.3.16): set only from kode's button

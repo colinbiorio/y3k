@@ -56,7 +56,7 @@ export const EVENTS = [
   // conversation's own: sent only to its account's pages)
   'wake.changed',
   // the room (0.3.28): how full a conversation gets before it makes room, as the person chose it
-  'compact.changed',
+  'compact.changed', 'helpers.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -106,6 +106,7 @@ export const COMMANDS = {
   'wake.cancel': { sid: S(64) },
   // the room (0.3.28): tokens, 100,000 or more; 0 leaves it to Claude Code
   'compact.set': { window: N(true) },
+  'helpers.set': { model: S(20, false) },   // (none: leave the helpers to Claude Code)
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},

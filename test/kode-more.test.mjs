@@ -391,5 +391,38 @@ await ok('a conversation is started with a room of 200,000 tokens unless the per
   d.done();
 });
 
+// LIGHTER HELPERS, BY CHOICE (2026-12-10): the model a helper runs on when it names none. Setting it at all turns off
+// Claude Code's own lighter moves for its built-in helpers, so nothing is set until the person chooses.
+await ok('helpers: nothing set until the person chooses; a choice is kept, said to every page and given to the next conversation; one set outside y3k is left alone', async () => {
+  const spawned = (name) => { const f = join(base, name + '.log'); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool')) || null : null; };
+  const spawnOf = async (r, name) => { await r.until(() => spawned(name)); return spawned(name); };
+  const a = await room('helpers-default');
+  assert.equal((await spawnOf(a, 'helpers-default')).helperModel, null, 'left to Claude Code');
+  assert.deepEqual(a.engine.hello().helpers, { model: null, own: null, choices: ['sonnet', 'haiku', 'opus', 'inherit'] });
+  for (const model of ['claude-sonnet-5-5', 'SONNET', '', 'fast']) assert.equal((await a.cmd({ cmd: 'helpers.set', model })).code, 'invalid', model);
+  assert.equal(validateCommand({ cmd: 'helpers.set', model: 3 }).ok, false, 'a name');
+  const set = await a.cmd({ cmd: 'helpers.set', model: 'sonnet' });
+  assert.deepEqual([set.ok, set.model, set.own], [true, 'sonnet', null]);
+  assert.ok(a.live.some((e) => e.type === 'helpers.changed' && e.model === 'sonnet' && e.sid == null), 'said to every page');
+  assert.equal(JSON.parse(readFileSync(join(base, 'cfg-helpers-default', 'config.json'), 'utf8')).helpers.model, 'sonnet');
+  assert.ok((await a.cmd({ cmd: 'audit.tail', n: 30 })).entries.some((x) => x.kind === 'helpers.set' && x.model === 'sonnet'));
+  const back = await a.cmd({ cmd: 'helpers.set' });
+  assert.deepEqual([back.ok, back.model], [true, null], 'none: back to Claude Code');
+  a.done();
+  createStore(join(base, 'cfg-helpers-chosen')).setConfig({ helpers: { model: 'haiku' } });
+  const b = await room('helpers-chosen');
+  assert.equal((await spawnOf(b, 'helpers-chosen')).helperModel, 'haiku');
+  b.done();
+  createStore(join(base, 'cfg-helpers-bad')).setConfig({ helpers: { model: '--force' } });
+  const c = await room('helpers-bad');
+  assert.equal((await spawnOf(c, 'helpers-bad')).helperModel, null, 'a value written by hand that is not a choice is none');
+  assert.equal(c.engine.hello().helpers.model, null);
+  c.done();
+  const d = await room('helpers-theirs', { CLAUDE_CODE_SUBAGENT_MODEL: 'opus' });
+  assert.equal((await spawnOf(d, 'helpers-theirs')).helperModel, 'opus');
+  assert.equal(d.engine.hello().helpers.own, 'opus');
+  d.done();
+});
+
 rmSync(base, { recursive: true, force: true });
 console.log(`\n${passed} checks passed.`);
