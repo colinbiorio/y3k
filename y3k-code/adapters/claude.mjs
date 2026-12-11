@@ -917,12 +917,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   };
   async function onStopHook(id, r) {
     const input = r.input || {};
-    let { verdict, findings, keep } = judged(input.tool_name, input.tool_input, input.cwd);
+    let { verdict, findings, keep, keepGit } = judged(input.tool_name, input.tool_input, input.cwd);
     if (verdict === 'keep') {
       let kept = false;
       // (within the hook's own 15 s: a copy that takes longer is not waited for, and the call is asked about instead)
       const late = new Promise((res) => { const t = setTimeout(() => res('late'), STOP_KEEP_MS); t.unref?.(); });
-      try { kept = typeof opts.stop?.keep === 'function' && (await Promise.race([opts.stop.keep(keep, { sid, tool: input.tool_name, toolUseId: r.tool_use_id || input.tool_use_id || null }), late])) === true; } catch { kept = false; }
+      try { kept = typeof opts.stop?.keep === 'function' && (await Promise.race([opts.stop.keep(keep, { sid, git: !!keepGit, tool: input.tool_name, toolUseId: r.tool_use_id || input.tool_use_id || null }), late])) === true; } catch { kept = false; }
       if (kept) {
         const key = r.tool_use_id || input.tool_use_id;
         if (key) { keptIds.add(key); if (keptIds.size > 500) keptIds.delete(keptIds.values().next().value); } audit?.write('stop.kept', { sid, tool: input.tool_name, paths: keep.slice(0, 50) }); reply(id, {}); return; }

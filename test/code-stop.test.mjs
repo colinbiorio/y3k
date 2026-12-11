@@ -4,6 +4,9 @@
 import assert from 'node:assert';
 import { judgeCommand, judgeTool, parseShell, STOP_RULES } from '../y3k-code/stop.mjs';
 import { createClaudeAdapter, stopHookAnswer, STOP_HOOK_ID } from '../y3k-code/adapters/claude.mjs';
+import { createKeeper, MAX_FILES, MAX_ENTRIES } from '../y3k-code/kept.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, symlinkSync, readlinkSync, lstatSync } from 'node:fs';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -317,6 +320,99 @@ await ok('the second read\'s findings (11 Dec 2026): Claude Code\'s own moves pa
   const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'rm notes.txt' } }, stop: { facts: facts2 } });
   assert.match(r.card.stop.words, /could not be kept/, 'no keeper: asked, and the card says why');
   assert.deepEqual(r.card.suggestions, []);
+});
+
+
+console.log('the keeper (kept.mjs): what the stop copies first:');
+
+function project() {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'y3k-keeper-')));
+  const folder = join(base, 'proj'), dir = join(base, 'kept');
+  mkdirSync(folder);
+  const g = (...a) => execFileSync('git', ['-C', folder, ...a], { stdio: 'ignore' });
+  g('init', '-q'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
+  writeFileSync(join(folder, 'tracked.txt'), 'v1\n'); g('add', 'tracked.txt'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'add');
+  writeFileSync(join(folder, 'notes.txt'), 'my untracked work\n');
+  return { base, folder, dir, g, done: () => rmSync(base, { recursive: true, force: true }) };
+}
+
+await ok('a file kept, overwritten, and put back; the put-back keeps what was there first, so it can be undone too', () => {
+  const t = project();
+  const k = createKeeper({ dir: t.dir, folder: t.folder });
+  assert.equal(k.keep([join(t.folder, 'notes.txt')], { sid: 's1', tool: 'Bash' }), true);
+  writeFileSync(join(t.folder, 'notes.txt'), 'overwritten\n');
+  const [m] = k.list();
+  assert.equal(m.files[0].rel, 'notes.txt');
+  assert.equal(m.sid, 's1');
+  const r = k.restore(m.id);
+  assert.equal(r.ok, true);
+  assert.equal(readFileSync(join(t.folder, 'notes.txt'), 'utf8'), 'my untracked work\n');
+  const before = k.list().find((x) => x.id === r.before);
+  assert.equal(readFileSync(join(t.dir, before.id, 'files', 'notes.txt'), 'utf8'), 'overwritten\n', 'what was there before the put-back');
+  t.done();
+});
+
+await ok('a folder whole; a link kept as a link, never followed; a file already gone is nothing to lose', () => {
+  const t = project();
+  mkdirSync(join(t.folder, 'drafts/deep'), { recursive: true });
+  writeFileSync(join(t.folder, 'drafts/a.md'), 'a'); writeFileSync(join(t.folder, 'drafts/deep/b.md'), 'b');
+  symlinkSync('/etc/hosts', join(t.folder, 'drafts/hosts-link'));
+  const k = createKeeper({ dir: t.dir, folder: t.folder });
+  assert.equal(k.keep(['drafts', 'never-was.txt']), true);
+  const [m] = k.list();
+  assert.deepEqual(m.files.map((f) => [f.rel, f.kind]).sort(), [['drafts/a.md', 'file'], ['drafts/deep/b.md', 'file'], ['drafts/hosts-link', 'link']]);
+  assert.equal(readlinkSync(join(t.dir, m.id, 'files', 'drafts/hosts-link')), '/etc/hosts');
+  rmSync(join(t.folder, 'drafts'), { recursive: true });
+  assert.equal(k.restore(m.id).ok, true);
+  assert.equal(readFileSync(join(t.folder, 'drafts/deep/b.md'), 'utf8'), 'b');
+  assert.ok(lstatSync(join(t.folder, 'drafts/hosts-link')).isSymbolicLink());
+  t.done();
+});
+
+await ok('never outside the folder (nor through a link that leads out), never the folder itself, never past its bounds', () => {
+  const t = project();
+  const k = createKeeper({ dir: t.dir, folder: t.folder });
+  assert.equal(k.keep(['/etc/hosts']), false);
+  assert.equal(k.keep([t.folder]), false, 'the folder itself');
+  symlinkSync('/etc', join(t.folder, 'out'));
+  assert.equal(k.keep([join(t.folder, 'out', 'hosts')]), false, 'a link in the path that leads out');
+  mkdirSync(join(t.folder, 'many'));
+  for (let i = 0; i <= MAX_FILES; i++) writeFileSync(join(t.folder, 'many', `f${i}`), 'x');
+  assert.equal(k.keep(['many']), false, 'more files than the bound: not kept, so the person is asked');
+  assert.equal(k.list().length, 0, 'and nothing half-kept is left behind');
+  assert.throws(() => createKeeper({ dir: join(t.folder, '.kept'), folder: t.folder }), /must not be inside the project/);
+  t.done();
+});
+
+await ok('git\'s own state, when asked: the work tree\'s changes as a commit and every branch\'s tip, written only in the keeper', () => {
+  const t = project();
+  writeFileSync(join(t.folder, 'tracked.txt'), 'v2, not committed\n');
+  t.g('branch', 'side');
+  const k = createKeeper({ dir: t.dir, folder: t.folder });
+  assert.equal(k.keep([], { git: true }), true);
+  const [m] = k.list();
+  assert.match(m.git.changes, /^[0-9a-f]{40}$/);
+  assert.equal(Object.keys(m.git.branches).length, 2, 'both branches (whatever the first one is called here)');
+  assert.ok(m.git.branches.side, 'the side branch\'s tip');
+  const refs = execFileSync('git', ['-C', t.folder, 'for-each-ref'], { encoding: 'utf8' });
+  assert.ok(!/y3k/.test(refs), 'no ref written into the person\'s repo');
+  const shown = execFileSync('git', ['-C', t.folder, 'show', `${m.git.changes}:tracked.txt`], { encoding: 'utf8' });
+  assert.equal(shown, 'v2, not committed\n', 'the uncommitted change can be got back from the kept commit');
+  t.done();
+});
+
+await ok('the oldest go first past the bound; the judge hands the keeper files and git apart', () => {
+  const t = project();
+  let clock = Date.parse('2026-12-11T00:00:00Z');
+  const k = createKeeper({ dir: t.dir, folder: t.folder, now: () => (clock += 1000) });
+  for (let i = 0; i < MAX_ENTRIES + 3; i++) assert.equal(k.keep(['notes.txt']), true);
+  const all = k.list();
+  assert.equal(all.length, MAX_ENTRIES);
+  assert.ok(all[0].at > '2026-12-11T00:00:03', 'the first three are gone');
+  const j = judgeCommand('git reset --hard && rm notes.txt', ctx);
+  assert.deepEqual(j.keep, ['/Users/me/proj/notes.txt']);
+  assert.equal(j.keepGit, true);
+  t.done();
 });
 
 console.log(`\n${passed} checks passed.`);

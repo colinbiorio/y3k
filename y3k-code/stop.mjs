@@ -528,7 +528,10 @@ function summarize(found) {
     else { if (RANK[f.verdict] > RANK[had.verdict]) had.verdict = f.verdict; for (const t of f.targets) if (!had.targets.includes(t)) had.targets.push(t); }
   }
   const findings = [...byRule.values()].sort((a, b) => RANK[b.verdict] - RANK[a.verdict]);
-  return { verdict, findings, keep: findings.filter((f) => f.verdict === KEEP).flatMap((f) => f.targets) };
+  // what to keep: the files the F rules name (paths), and whether git's own state is to be kept (G3, G5: the keeper
+  // records the work tree's changes and every branch's tip)
+  const kept = findings.filter((f) => f.verdict === KEEP);
+  return { verdict, findings, keep: kept.filter((f) => f.rule[0] === 'F').flatMap((f) => f.targets), keepGit: kept.some((f) => f.rule[0] === 'G') };
 }
 
 // the tools a coding client calls, by their usual names (Claude Code's; the other adapters map theirs onto these)
