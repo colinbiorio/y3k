@@ -299,12 +299,6 @@ function answerOf(S, g, sid, now) {
   return a;
 }
 
-// THE COST OF ONE TURN, NEVER ESTIMATED. Claude Code and OpenCode report the
-// session's running total, so a turn's cost is the total after it less the
-// total before. A tool that said no total during the turn gives none (null:
-// the summary leaves it out). A total that went DOWN is not a running total
-// (a tool that reports each query on its own, or one that started counting
-// again), so it is taken as given rather than subtracted into a negative.
 // the helpers' choice as the engine says it (hello's `helpers`, helpers.changed, helpers.set's answer), or null
 export function helpersOf(e) {
   if (!e || !Array.isArray(e.choices)) return null;
@@ -312,6 +306,12 @@ export function helpersOf(e) {
   return { model: choices.includes(e.model) ? e.model : null, own: typeof e.own === 'string' && e.own ? e.own : null, choices };
 }
 
+// THE COST OF ONE TURN, NEVER ESTIMATED. Claude Code and OpenCode report the
+// session's running total, so a turn's cost is the total after it less the
+// total before. A tool that said no total during the turn gives none (null:
+// the summary leaves it out). A total that went DOWN is not a running total
+// (a tool that reports each query on its own, or one that started counting
+// again), so it is taken as given rather than subtracted into a negative.
 export function turnCost(from, to) {
   if (typeof to !== 'number' || !Number.isFinite(to)) return null;
   if (typeof from !== 'number' || !Number.isFinite(from) || to < from) return to;
