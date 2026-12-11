@@ -128,7 +128,7 @@ try {
   await poured();
   const a = await lineNow();
   await shotTop('1-claude-code');
-  check('under the wordmark: Claude\'s mark and "Claude Code", once the stream is up', !a.hidden && a.label === 'Claude Claude Code', JSON.stringify(a));
+  check('under the wordmark: Claude\'s mark and "Claude Code" (the maker said once, #207), once the stream is up', !a.hidden && a.label === 'Claude Code', JSON.stringify(a));
   check('each poured on its own, each spinnable on its own', a.canvases >= 2 && a.spin.every((t) => t === 'none') && a.spin.length === 2, JSON.stringify(a));
   check('hung under the name, on its centre line, clear of the top bar\'s grip', a.below !== null && a.below > -30 && a.below < 60 && Math.abs(a.centred) <= 2 && a.clearOfGrip, JSON.stringify(a));
   // Colin, 2026-10-08: the name at half the line's height, the mark at three
@@ -190,14 +190,14 @@ try {
   await page.click('.set-tab[data-pane="brain"]');
   await page.waitForFunction(() => !document.getElementById('brain-model-row').hidden && document.getElementById('brain-model').options.length > 5, null, { timeout: 15000 }).catch(() => {});
   const cc = await optionsOf();
-  check('Claude Code, with no key: Default and every Claude model', cc[0] === 'default' && ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-4-8', 'claude-haiku-4-5'].every((m) => cc.includes(m)), JSON.stringify(cc));
+  check('Claude Code, with no key: Same as kode, Default and every Claude model', cc[0] === '@kode' && cc[1] === 'default' && ['claude-fable-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-4-8', 'claude-haiku-4-5'].every((m) => cc.includes(m)), JSON.stringify(cc));
   await page.click('.gs:has(#brain-model) .gs-btn');
   await page.waitForTimeout(400);
   if (shots) await page.screenshot({ path: join(shots, '2-claude-code-models.png') });
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   await pickModel('Claude Opus 5.5');
-  const chosen = await page.evaluate(() => JSON.parse(localStorage.getItem('y3k.ownModel') || '{}'));
+  const chosen = await page.evaluate(() => JSON.parse(localStorage.getItem('y3k.roomModel') || '{}'));   // the room's one choice since #207 (own-brain.js ROOM_KEY)
   check('the choice is kept for Claude Code', chosen.claude === 'claude-opus-5-5', JSON.stringify(chosen));
 
   for (const [label, want] of [['Anthropic', ['claude-opus-5-5', 'claude-fable-5-1']], ['OpenAI', ['gpt-5', 'gpt-4.1', 'o3']]]) {
@@ -212,7 +212,7 @@ try {
   await poured();
   const b = await lineNow();
   await shotTop('3-claude-opus');
-  check('back on Claude Code, the line under the wordmark says the chosen model', b.label === 'Claude Claude Opus 5.5' && b.canvases >= 2, JSON.stringify(b));
+  check('back on Claude Code, the line under the wordmark says the chosen model', b.label === 'Claude Opus 5.5' && b.canvases >= 2, JSON.stringify(b));
 
   const before = thinks().length;
   // while it thinks, the maker's mark turns like a coin: seen edge-on its ink
