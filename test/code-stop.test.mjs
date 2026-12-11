@@ -3,6 +3,12 @@
 // dirty, and which branch deploys. The judge is asleep (nothing calls it yet); these checks are its table.
 import assert from 'node:assert';
 import { judgeCommand, judgeTool, parseShell, STOP_RULES } from '../y3k-code/stop.mjs';
+import { createClaudeAdapter, stopHookAnswer, STOP_HOOK_ID } from '../y3k-code/adapters/claude.mjs';
+import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
@@ -126,6 +132,7 @@ await ok('inside wrappers, compounds, substitutions, sh -c and eval; the stronge
   assert.deepEqual(r.findings.map((f) => f.rule), ['G2', 'F1'], 'the strongest first, the copy still listed');
   assert.deepEqual(r.keep, ['/Users/me/proj/notes.txt']);
   assert.equal(v('cd /tmp && rm -rf x'), 'pass', 'a cd moves where paths land');
+  assert.equal(v('rm notes.txt', { ...ctx, cwd: '/tmp/proj', folder: '/tmp/proj' }), 'keep', 'a project under /tmp is still work: the folder before the temp exemption');
 });
 
 await ok('what cannot be read first asks, but only when it holds a word from the table', () => {
@@ -205,6 +212,98 @@ await ok('every rule has words for the card; the judge never throws on nonsense'
   assert.equal(judgeCommand('$($($($($($($($(git push))))))))', ctx).verdict, 'ask', 'deep nesting still reads, or asks');
   assert.equal(judgeTool().verdict, 'ask');
   assert.equal(judgeCommand('rm notes.txt', {}).verdict, 'ask', 'no folder known: a relative delete cannot be placed, so it asks');
+});
+
+
+console.log('the stop in Claude Code\'s adapter (asleep until opts.stop), against a stand-in that acts as 2.1.332 did when probed:');
+
+// one turn of the adapter with the stand-in: what initialize registered, what the hook answered, the card, what ran
+async function turn({ tool, stop, version = '2.1.332', answer = 'allow', scope = 'always' }) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'y3k-stop-adapter-')));
+  const LOG = join(dir, 'fake.log');
+  const events = [];
+  const audits = [];
+  let resolveDone; const done = new Promise((r) => { resolveDone = r; });
+  const a = createClaudeAdapter({ sid: 's1', cwd: dir, bin: join(ROOT, 'test', 'fakes', 'claude-stop.mjs'), tmpDir: dir, configDir: join(dir, 'cfg'),
+    env: { ...process.env, STOP_FAKE_LOG: LOG, STOP_FAKE_TOOL: JSON.stringify(tool) },
+    audit: { write: (k, o) => audits.push({ k, ...o }) },
+    emit: (e) => {
+      events.push(e);
+      if (e.type === 'permission.request') setTimeout(() => a.answerPermission({ requestId: e.requestId, decision: answer, scope }), 5);
+      if (e.type === 'turn.end' || e.type === 'result' || (e.type === 'session.state' && e.state === 'idle' && events.some((x) => x.type === 'turn.start'))) resolveDone();
+    },
+    opts: { version, mode: 'auto', ...(stop ? { stop } : {}) } });
+  await a.start();
+  await new Promise((r) => setTimeout(r, 150));
+  a.send({ text: 'go', human: true });
+  const log = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  for (let i = 0; i < 100 && !log().some((x) => 'ran' in x); i++) await new Promise((r) => setTimeout(r, 30));
+  await a.stop?.();
+  const lines = log();
+  rmSync(dir, { recursive: true, force: true });
+  return { lines, events, audits, dir,
+    hooks: lines.find((x) => x.in?.request?.subtype === 'initialize')?.in.request.hooks || null,
+    hook: lines.find((x) => 'hook' in x) || null, ran: lines.find((x) => 'ran' in x)?.ran ?? null,
+    card: events.find((e) => e.type === 'permission.request') || null, answer: lines.find((x) => x.answer)?.answer || null };
+}
+
+await ok('asleep: with no opts.stop nothing is registered and a push runs as the mode says (today\'s kode, unchanged)', async () => {
+  const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'git push' } } });
+  assert.equal(r.hooks, null);
+  assert.equal(r.ran, true);
+  assert.equal(r.card, null);
+});
+
+await ok('awake: initialize registers the hook for every tool, blocking if it fails; a push is asked, once, with the judge\'s words, and "always" is never offered', async () => {
+  const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'git push origin feature' } }, stop: {} });
+  assert.deepEqual(r.hooks, { PreToolUse: [{ hookCallbackIds: [STOP_HOOK_ID], timeout: 15, onFailure: 'block' }] });
+  assert.equal(r.hook.hook, 'ask');
+  assert.match(r.hook.reason, /^y3kode stops here: this sends code off this computer \(a push\)/);
+  assert.ok(r.card, 'the card');
+  assert.deepEqual(r.card.stop, { rule: 'G2', words: STOP_RULES.G2, targets: ['origin', 'feature'] });
+  assert.deepEqual(r.card.suggestions, [], 'no "always" for what cannot be undone');
+  assert.equal(r.answer.behavior, 'allow');
+  assert.equal(r.answer.updatedPermissions, undefined, 'an "always" sent anyway is said once, and no rule is kept');
+  assert.equal(r.ran, true, 'the person said yes');
+  const res = r.events.find((e) => e.type === 'permission.resolved');
+  assert.equal(res.scope, 'once');
+  assert.ok(r.audits.some((x) => x.k === 'stop.ask' && x.rule === 'G2'));
+  assert.ok(r.audits.some((x) => x.k === 'permission' && x.stop === 'G2'));
+});
+
+await ok('awake: a no stops it; what passes gets no decision at all (the mode decides, as ever)', async () => {
+  const no = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'npm publish' } }, stop: {}, answer: 'deny' });
+  assert.equal(no.card.stop.rule, 'O1');
+  assert.equal(no.ran, false);
+  const ls = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'ls -la' } }, stop: {} });
+  assert.equal(ls.hook.hook, null, 'an empty answer: no decision');
+  assert.equal(ls.card, null);
+  assert.equal(ls.ran, true);
+});
+
+await ok('awake: keep copies first and then lets it go on with no card; a copy that fails, or no keeper, asks instead', async () => {
+  const kept = [];
+  const facts = { tracked: () => false, exists: () => true };
+  const ok1 = await turn({ tool: { tool_name: 'Edit', tool_input: { file_path: 'notes.txt', old_string: 'a', new_string: 'b' } }, stop: { facts, keep: async (paths) => { kept.push(...paths); return true; } } });
+  assert.equal(ok1.card, null);
+  assert.equal(ok1.ran, true);
+  assert.equal(kept.length, 1);
+  assert.match(kept[0], /\/notes\.txt$/);
+  assert.ok(ok1.audits.some((x) => x.k === 'stop.kept'));
+  const fail = await turn({ tool: { tool_name: 'Edit', tool_input: { file_path: 'notes.txt' } }, stop: { facts, keep: async () => { throw new Error('disk full'); } } });
+  assert.equal(fail.hook.hook, 'ask');
+  assert.match(fail.card.stop.words, /and its copy could not be kept$/);
+  const none = await turn({ tool: { tool_name: 'Write', tool_input: { file_path: 'notes.txt' } }, stop: { facts } });
+  assert.equal(none.hook.hook, 'ask', 'no keeper yet: asked, never let through uncopied');
+});
+
+await ok('a Claude Code too old to block on a failed hook gets no hook, and is told so', async () => {
+  const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'git push' } }, stop: {}, version: '2.1.200' });
+  assert.equal(r.hooks, null);
+  assert.ok(r.events.some((e) => e.type === 'notice' && e.code === 'stop-old-client'));
+  assert.deepEqual(stopHookAnswer('pass'), {});
+  assert.deepEqual(stopHookAnswer('keep'), {});
+  assert.equal(stopHookAnswer('ask', [{ verdict: 'ask', words: 'x y', targets: [] }]).hookSpecificOutput.permissionDecision, 'ask');
 });
 
 console.log(`\n${passed} checks passed.`);

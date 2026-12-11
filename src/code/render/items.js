@@ -295,9 +295,9 @@ function permissionCard(it, ctx) {
     b.addEventListener('click', () => ctx.answerPermission(it, 'allow', sg.scope || 'always'));
     return b;
   });
-  return h('div.it.pm.risk-' + (it.risk || 'read'),
+  return h('div.it.pm.risk-' + (it.risk || 'read') + (it.stop ? '.pm-stopped' : ''),
     h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.agentName} wants to ${verb}`), h('span.pm-risk', riskLabel(it.risk))),
-    it.reason ? h('div.pm-reason.muted', String(it.reason)) : null,
+    it.stop ? h('div.pm-stop', `This cannot be undone: it ${it.stop.words}. Only your yes lets it go on, this once.`) : it.reason ? h('div.pm-reason.muted', String(it.reason)) : null,
     h('div.pm-what', what),
     h('div.pm-acts', allow, always, deny, note));
 }

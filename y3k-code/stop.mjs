@@ -256,8 +256,8 @@ export function judgeCommand(command, ctx = {}) {
     if (del && !root && (p === '/' || p === paths.home || p === paths.folder || (paths.home && paths.home.startsWith(p + '/')))) { add('F5', ASK, [p]); return; }
     if (del && root && (p === '/' || p === paths.home || (paths.home && paths.home.startsWith(p + '/')))) { add('F4', ASK, [p]); return; }
     if (del && /(^|\/)\*$/.test(w) && paths.folder && p === paths.folder + '/*') { add('F5', ASK, [p]); return; }
-    if (paths.inTemp(p)) return;
-    if (!paths.inFolder(p)) { add('F4', ASK, [p]); return; }
+    // the trusted folder first: a project kept under /tmp is still someone's work; elsewhere, temp files are scratch
+    if (!paths.inFolder(p)) { if (!paths.inTemp(p)) add('F4', ASK, [p]); return; }
     // a build's output, made again by the build: passes unless git says it is not ignored (then it is someone's work)
     if ((p.split('/').some((seg) => REGENERABLE.has(seg)) || /\.pyc$/.test(p)) && ignored(p) !== false) return;
     if (!del && exists(p) === false) return;      // a new file: nothing is lost
@@ -551,8 +551,7 @@ export function judgeTool({ tool, input, cwd, folder, home, facts } = {}) {
     const paths = makePaths({ cwd, folder, home });
     const p = paths.pathOf(p0);
     if (!p) found.push({ rule: 'F4', verdict: ASK, words: say.F4, targets: [String(p0 || '')] });
-    else if (paths.inTemp(p)) { /* pass */ }
-    else if (!paths.inFolder(p)) found.push({ rule: 'F4', verdict: ASK, words: say.F4, targets: [p] });
+    else if (!paths.inFolder(p)) { if (!paths.inTemp(p)) found.push({ rule: 'F4', verdict: ASK, words: say.F4, targets: [p] }); }
     else {
       const ex = ask1(facts, 'exists', p);
       const tr = ask1(facts, 'tracked', p);

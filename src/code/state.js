@@ -541,7 +541,9 @@ export function apply(S, e, { replay = false } = {}) {
     }
 
     case 'permission.request': {
-      const it = item('permission', { requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null, resolved: null });
+      const it = item('permission', { requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null, resolved: null,
+        // (the stop before what cannot be undone: what it is, in plain words; said yes to once, CODE.md line 10)
+        ...(e.stop && typeof e.stop === 'object' ? { stop: { rule: String(e.stop.rule || '').slice(0, 8), words: String(e.stop.words || '').slice(0, 200) } } : {}) });
       s.byKey.set('p:' + e.requestId, it);
       const tool = e.callId ? s.byKey.get('t:' + e.callId) : null;
       place(s, it, tool?.parentUid ? findCallOf(s, tool.parentUid) : null);

@@ -5301,6 +5301,9 @@ body.in-code .home-panel-head { display: none; }
 .risk-write .pm-risk { background: rgba(201, 162, 255, 0.16); color: #dcc3ff; }
 .risk-network .pm-risk, .risk-mcp .pm-risk { background: rgba(143, 184, 255, 0.16); color: #bcd3ff; }
 .pm-reason { font-size: 0.82rem; }
+/* the stop before what cannot be undone (CODE.md line 10): one plain line, warm red, and the card's edge to match */
+.pm-stop { font-size: 0.84rem; color: #ff8f7a; }
+.it.pm.pm-stopped { border-color: rgba(255, 143, 122, 0.45); }
 .pm-what { display: flex; flex-direction: column; gap: 8px; }
 .pm-where { font-size: 0.76rem; }
 .pm-url { font-size: 0.84rem; overflow-wrap: anywhere; }
