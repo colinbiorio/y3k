@@ -694,6 +694,12 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   // waker); and the model as chosen ('opus', or null for the default), not the name Claude Code resolved it to
   const stepTo = (s, m) => (typeof s.adapter?.setModel === 'function' ? s.adapter.setModel(m) : { ok: false, error: 'this conversation cannot change its model' });
   const modelChosen = (s) => (typeof s.adapter?.chosenModel === 'function' ? s.adapter.chosenModel() : typeof s.adapter?.currentModel === 'function' ? s.adapter.currentModel() : undefined);
+  // LIGHTER HELPERS, BY CHOICE (adapters/claude.mjs HELPERS_ENV): the model a helper runs on when it names none, for
+  // every conversation started from here on. Kept in config.json (`helpers`); null until the person chooses, which
+  // leaves the helpers to Claude Code (and keeps its own lighter moves). `own`: set outside y3k: left alone.
+  const helpersOwn = () => (env[claude.HELPERS_ENV] ? String(env[claude.HELPERS_ENV]).slice(0, 60) : null);
+  const helperModel = () => { const m = store.config().helpers?.model; return claude.HELPER_CHOICES.includes(m) ? m : null; };
+  const helpersStatus = () => ({ model: helperModel(), own: helpersOwn(), choices: claude.HELPER_CHOICES });
   const keeper = createKeeper({ config: () => store.config(), setConfig: (k) => store.setConfig({ keep: k }), now, emit, notice, sessions, audit, held: (sid) => goingBack.has(sid),
     row: (sid) => { const r = isSid(sid) ? indexRead().find((x) => x.sid === sid && !x.lost && !isHands(x)) : null; return r ? { cwd: r.cwd, provider: r.provider } : null; },
     revive: reviveFor, send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto),
@@ -961,7 +967,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     s.adapter = A.createAdapter({
       sid, cwd: t.real, emit: s.emit, audit, bin: d.bin, tmpDir: store.tmpDir, configDir: store.dir,
       // (the presence's hands are not handed what is named like a secret, 0.3.27: adapters/claude.mjs handsEnv)
-      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem, hands: !!hands, compactWindow: compactWindow() || null }),
+      env: A.envFor(env, { auth: auth.method, apiKey: auth.key, homeDir: join(store.dir, 'homes', provider), totalMem, hands: !!hands, compactWindow: compactWindow() || null, helperModel: helperModel() }),
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
       // the person's connectors, and y3k's own: the orb (the presence's hands carry y3k's own alone, 0.3.27)
       opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(s.hands ? { mcpServers: {} } : store.mcp(), sid),
@@ -1489,6 +1495,17 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       awake.look();
       return { ok: true, ...awake.status() };
     },
+    // lighter helpers (2026-12-10): a model for the helpers, or null to leave them to Claude Code; it holds for
+    // conversations started from now on
+    'helpers.set': async ({ model = null }) => {
+      if (!(model === null || claude.HELPER_CHOICES.includes(model))) {
+        return { ok: false, code: 'invalid', error: `One of ${claude.HELPER_CHOICES.join(', ')}, or none to leave the helpers to Claude Code.` };
+      }
+      store.setConfig({ helpers: { model } });
+      audit.write('helpers.set', { model });
+      emit({ type: 'helpers.changed', ...helpersStatus() });
+      return { ok: true, ...helpersStatus() };
+    },
     'burn.status': async () => burn.status(),
     'agents.list': async () => {
       const kode = new Map([...sessions.values()].filter((s) => s.providerSessionId).map((s) => [s.providerSessionId, s.title || 'kode conversation']));
@@ -1742,6 +1759,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       compact: compactStatus(),
       // whether this computer is kept awake while there is work, and what for now (0.3.52, awake.mjs)
       awake: awake.status(),
+      helpers: helpersStatus(),
       // how many agents a workflow runs at once on this computer (0.3.25: the ultracode sheet says it)
       workflowAgents: claude.workflowAgents(totalMem),
       // the burn switch (burn.mjs, 0.3.16): set only from kode's button
