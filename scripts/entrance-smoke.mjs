@@ -114,7 +114,7 @@ try {
     const card = await page.evaluate(() => {
       const f = document.getElementById('login-form');
       const r = f.getBoundingClientRect();
-      const rows = [...f.children].filter((el) => getComputedStyle(el).display !== 'none' && !el.classList.contains('login-logo-wrap'))
+      const rows = [...f.children].filter((el) => getComputedStyle(el).display !== 'none' && !el.classList.contains('login-logo-wrap') && !el.matches('canvas.mercury-blob'))   // the card's poured skin is not a row
         .map((el) => ({ cls: el.className || el.tagName, delay: parseFloat(getComputedStyle(el).animationDelay) || 0, name: getComputedStyle(el).animationName }));
       return {
         mode: f.dataset.mode, what: f.querySelector('.login-what')?.textContent, skip: document.getElementById('login-skip').textContent,
