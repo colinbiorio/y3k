@@ -233,7 +233,7 @@ async function turn({ tool, stop, version = '2.1.332', answer = 'allow', scope =
       if (e.type === 'turn.end' || e.type === 'result' || (e.type === 'session.state' && e.state === 'idle' && events.some((x) => x.type === 'turn.start'))) resolveDone();
     },
     opts: { version, mode: 'auto', ...(stop ? { stop } : {}) } });
-  await a.start();
+  try { await a.start(); } catch (err) { rmSync(dir, { recursive: true, force: true }); return { refused: true, error: String(err.message), events, lines: [], ran: null, hooks: null, hook: null, card: null }; }
   await new Promise((r) => setTimeout(r, 150));
   a.send({ text: 'go', human: true });
   const log = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -297,13 +297,26 @@ await ok('awake: keep copies first and then lets it go on with no card; a copy t
   assert.equal(none.hook.hook, 'ask', 'no keeper yet: asked, never let through uncopied');
 });
 
-await ok('a Claude Code too old to block on a failed hook gets no hook, and is told so', async () => {
-  const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'git push' } }, stop: {}, version: '2.1.200' });
-  assert.equal(r.hooks, null);
-  assert.ok(r.events.some((e) => e.type === 'notice' && e.code === 'stop-old-client'));
+await ok('a Claude Code too old to block on a failed hook, or one whose version is unknown, is refused: never run without the stop', async () => {
+  for (const version of ['2.1.200', null]) {
+    const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'git push' } }, stop: {}, version });
+    assert.equal(r.refused, true, String(version));
+    assert.equal(r.ran, null, 'nothing started');
+    assert.ok(r.events.some((e) => e.type === 'notice' && e.code === 'stop-old-client'));
+  }
   assert.deepEqual(stopHookAnswer('pass'), {});
   assert.deepEqual(stopHookAnswer('keep'), {});
   assert.equal(stopHookAnswer('ask', [{ verdict: 'ask', words: 'x y', targets: [] }]).hookSpecificOutput.permissionDecision, 'ask');
+});
+
+
+await ok('the second read\'s findings (11 Dec 2026): Claude Code\'s own moves pass; a kept copy\'s card is an ordinary one', async () => {
+  const t = (tool) => judgeTool({ tool, input: {}, ...ctx }).verdict;
+  for (const n of ['SubagentHandback', 'ToolSearch', 'Skill', 'TaskStop', 'TaskOutput', 'EnterPlanMode']) assert.equal(t(n), 'pass', n);
+  const facts2 = { tracked: () => false, exists: () => true };
+  const r = await turn({ tool: { tool_name: 'Bash', tool_input: { command: 'rm notes.txt' } }, stop: { facts: facts2 } });
+  assert.match(r.card.stop.words, /could not be kept/, 'no keeper: asked, and the card says why');
+  assert.deepEqual(r.card.suggestions, []);
 });
 
 console.log(`\n${passed} checks passed.`);

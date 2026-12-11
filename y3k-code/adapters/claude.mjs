@@ -501,7 +501,8 @@ export function creditsOf(rl) {
 //         in every mode, auto included, and the person's own allow rules cannot wave it through (probed). Its card
 //         offers no "always": an irreversible step is said yes to once.
 export const STOP_HOOK_ID = 'y3k-stop';
-export const STOP_HOOK_MIN = HANDS_HOOK_MIN;   // onFailure 'block' (2.1.295)
+export const STOP_HOOK_MIN = HANDS_HOOK_MIN;
+const STOP_KEEP_MS = 12000;   // a copy is waited for this long, inside the hook's 15 s   // onFailure 'block' (2.1.295)
 export function stopHookAnswer(verdict, findings = []) {
   if (verdict !== 'ask') return {};
   const top = findings.find((f) => f.verdict === 'ask') || findings[0] || {};
@@ -905,25 +906,31 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     emit({ type: 'usage.limits', provider: 'claude', status: info.status || null, windows, ...(credits ? { credits } : {}) });
   }
 
-  // tool_use_id → what the judge said, for the card that follows an ask (no "always" on it)
-  const stops = new Map();
+  // what the judge says of a call, for the card that follows (read again there, not remembered: no ids to match, nothing
+  // to leak when an ask never becomes a card)
+  // the calls whose copy was kept (by tool_use_id: the hook's and the card's match, subagents' too, measured 11 Dec
+  // 2026): a card Claude shows for one of those anyway (the ask mode) is an ordinary card. Bounded.
+  const keptIds = new Set();
+  const judged = (name, input, at) => {
+    try { return judgeTool({ tool: name, input, cwd: at || cwd, folder: cwd, home: homedir(), facts: opts.stop?.facts }); }
+    catch { return { verdict: 'ask', findings: [{ rule: 'U', verdict: 'ask', words: 'could not be read by the stop', targets: [] }], keep: [] }; }
+  };
   async function onStopHook(id, r) {
     const input = r.input || {};
-    let verdict = 'ask', findings = [], keep = [];
-    try {
-      ({ verdict, findings, keep } = judgeTool({ tool: input.tool_name, input: input.tool_input, cwd: input.cwd || cwd, folder: cwd, home: homedir(), facts: opts.stop?.facts }));
-    } catch { verdict = 'ask'; findings = [{ rule: 'U', verdict: 'ask', words: 'could not be read by the stop', targets: [] }]; }
+    let { verdict, findings, keep } = judged(input.tool_name, input.tool_input, input.cwd);
     if (verdict === 'keep') {
       let kept = false;
-      try { kept = typeof opts.stop?.keep === 'function' && (await opts.stop.keep(keep, { sid, tool: input.tool_name, toolUseId: r.tool_use_id || input.tool_use_id || null })) === true; } catch { kept = false; }
-      if (kept) { audit?.write('stop.kept', { sid, tool: input.tool_name, paths: keep.slice(0, 50) }); reply(id, {}); return; }
+      // (within the hook's own 15 s: a copy that takes longer is not waited for, and the call is asked about instead)
+      const late = new Promise((res) => { const t = setTimeout(() => res('late'), STOP_KEEP_MS); t.unref?.(); });
+      try { kept = typeof opts.stop?.keep === 'function' && (await Promise.race([opts.stop.keep(keep, { sid, tool: input.tool_name, toolUseId: r.tool_use_id || input.tool_use_id || null }), late])) === true; } catch { kept = false; }
+      if (kept) {
+        const key = r.tool_use_id || input.tool_use_id;
+        if (key) { keptIds.add(key); if (keptIds.size > 500) keptIds.delete(keptIds.values().next().value); } audit?.write('stop.kept', { sid, tool: input.tool_name, paths: keep.slice(0, 50) }); reply(id, {}); return; }
       verdict = 'ask';
       findings = findings.map((f) => ({ ...f, verdict: 'ask', words: f.words + ', and its copy could not be kept' }));
     }
     if (verdict === 'ask') {
       const top = findings.find((f) => f.verdict === 'ask') || findings[0] || null;
-      const key = r.tool_use_id || input.tool_use_id;
-      if (key && top) stops.set(key, { rule: top.rule, words: top.words, targets: (top.targets || []).slice(0, 5) });
       audit?.write('stop.ask', { sid, tool: input.tool_name, rule: top?.rule || null });
     }
     reply(id, stopHookAnswer(verdict, findings));
@@ -959,8 +966,11 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         // folder's own .claude/settings.local.json, where kode would then push without asking. So each suggestion is
         // offered, and kept, for this session only.)
         // (a step the stop asked about is said yes to once: no suggestion is offered, so none can be kept)
-        const stop = (r.tool_use_id && stops.get(r.tool_use_id)) || null;
-        if (stop) stops.delete(r.tool_use_id);
+        // (anything the judge does not pass: a card for it never offers "always", whatever Claude suggests)
+        const j = opts.stop ? judged(name, input) : null;
+        const copied = !!r.tool_use_id && keptIds.delete(r.tool_use_id);
+        const top = j && j.verdict !== 'pass' && !(j.verdict === 'keep' && copied) ? (j.findings.find((f) => f.verdict === 'ask') || j.findings[0] || null) : null;
+        const stop = top ? { rule: top.rule, words: top.words + (j.verdict === 'keep' ? ', and its copy could not be kept' : ''), targets: (top.targets || []).slice(0, 5) } : null;
         const offered = stop ? [] : (r.permission_suggestions || []).map((s) => (opts.hands && s && typeof s === 'object' ? { ...s, destination: 'session' } : s));
         pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: offered, ...(stop ? { stop } : {}) });
         const suggestions = offered.map((s) => ({ label: suggestionLabel(s), scope: s.destination === 'session' ? 'session' : 'always', rule: s }));
@@ -1054,8 +1064,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       });
     };
     // (the stop's hook, asleep until opts.stop; never on a Claude Code too old to block on a hook that fails)
+    // (an unknown or older version is refused, never run without the stop: it would fail open, as the hands do not)
     const stopOn = !!opts.stop && versionAtLeast(opts.version, STOP_HOOK_MIN);
-    if (opts.stop && !stopOn) emit({ type: 'notice', level: 'info', code: 'stop-old-client', text: 'This Claude Code is too old for y3kode to stop it before something that cannot be undone. To update it, run claude update in Terminal.' });
+    if (opts.stop && !stopOn) {
+      whyNotUp = opts.version ? `This Claude Code (${opts.version}) is too old for y3kode to stop it before something that cannot be undone. To update it, run claude update in Terminal, then try again.`
+        : 'y3kode could not tell which Claude Code this is, so it cannot be sure to stop it before something that cannot be undone. Run claude update in Terminal, then try again.';
+      emit({ type: 'notice', level: 'error', code: 'stop-old-client', text: whyNotUp });
+      throw new Error(whyNotUp);
+    }
     const initialize = () => control({ subtype: 'initialize', ...(stopOn ? { hooks: { PreToolUse: [{ hookCallbackIds: [STOP_HOOK_ID], timeout: 15, onFailure: 'block' }] } } : {}) }, 20000).then((r) => {
       if (r.ok) fastFrom(r.response);
       if (r.ok && r.response?.models) emit({ type: 'provider.status', provider: 'claude', models: r.response.models.map((m) => ({ id: m.value, label: m.displayName, description: m.description, efforts: m.supportedEffortLevels || [], autoMode: !!m.supportsAutoMode, resolved: m.resolvedModel || '', ...(m.supportsFastMode ? { fast: true } : {}) })), account: r.response.account ? { type: r.response.account.subscriptionType || null } : null,

@@ -534,7 +534,11 @@ function summarize(found) {
 // the tools a coding client calls, by their usual names (Claude Code's; the other adapters map theirs onto these)
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 const SHELL_TOOLS = new Set(['Bash', 'Monitor', 'PowerShell']);
-const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'TodoWrite', 'Task', 'Agent', 'NotebookRead', 'BashOutput', 'KillShell', 'ExitPlanMode', 'AskUserQuestion']);
+const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'TodoWrite', 'Task', 'Agent', 'NotebookRead', 'BashOutput', 'KillShell', 'ExitPlanMode', 'AskUserQuestion',
+  // Claude Code's own moves, inside it (a subagent handing back, finding a tool, a skill's text, its tasks, plan mode): asking
+  // about these would stall a background subagent, whose ask may be refused (stop-probe FINDINGS)
+  'SubagentHandback', 'ToolSearch', 'Skill', 'TaskStop', 'TaskOutput', 'TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'EnterPlanMode',
+  'EnterWorktree', 'ExitWorktree', 'ListMcpResourcesTool', 'ReadMcpResourceTool', 'ListAgents']);
 // y3k's own tools on the orb server: the presence keeping a line in its own memory is not an outward act
 const OWN_MCP = /^mcp__y3k[\w-]*__(journal|noticed|recall|orb|look)$/;
 const MCP_ACTS = /^(send|post|publish|deploy|merge|delete|remove|destroy|drop|create|update|upload|reply|comment|email|mail|message|tweet|share|invite|pay|purchase|buy|transfer|charge|refund|cancel|archive|close|approve|write|edit|set|put|patch|push|release|submit|schedule|book)/i;
