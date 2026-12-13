@@ -108,6 +108,13 @@ export async function authStatus(bin, env) {
 // nothing outside the folder it works in is read by its file tools, with a shell command that reads there asking
 // first, in every mode (permissions.blockReadsOutsideWorkingDirectories, Claude Code 2.1.257 and later:
 // code.claude.com/docs/en/settings-reference): the person's other folders are not the hands' to read unasked.
+// Nor does a file tool change anything outside that folder (0.3.31), in every mode and with no question
+// (permissions.blockWritesOutsideWorkingDirectories, Claude Code 2.1.332; its own words: "Refuse file-tool writes
+// (Write, Edit, NotebookEdit) outside the working directories in every permission mode ... No allow rule lifts it").
+// The sandbox holds the commands and this holds the file tools, which auto mode left to Claude Code's own review.
+// Claude Code lets through what it keeps for the session itself (its plans, scratchpad and background jobs), refuses
+// a file-tool write to one of its settings files inside the folder too, and takes EnterWorktree and ExitWorktree
+// off the tools on offer.
 // hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every Bash, PowerShell and Monitor command,
 // for the spellings a rule misses, and on WebFetch and the look; a hook that cannot run blocks the call instead of
 // letting it through (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks
@@ -144,7 +151,8 @@ export function denyRules(configDir, { hands = null, compact = null, platform = 
   // (disableSkillShellExecution: code.claude.com/docs/en/settings-reference); and the connectors Claude Code fetches
   // from claude.ai are not theirs (disableClaudeAiConnectors; servers passed with --mcp-config, y3k's own, stay; the
   // person's other servers are left out by --strict-mcp-config, buildArgs strictMcp)
-  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true },
+  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true,
+    blockWritesOutsideWorkingDirectories: true },
     disableSkillShellExecution: true, disableClaudeAiConnectors: true,
     // (0.3.31) and every command they run is held in Claude Code's sandbox (handsSandbox, below)
     sandbox: handsSandbox({ ports: hands.ports, addresses: hands.addresses }) };
@@ -516,7 +524,9 @@ export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, 
 // it was pointed at (and only then), and the counts that only sound like a secret (MAX_THINKING_TOKENS). And Claude
 // Code is told to keep even those from the commands it runs (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB:
 // code.claude.com/docs/en/env-vars, "What the subprocess environment scrub removes"), so its sign-in stays its own.
-// git and gh go on with the sign-in they keep themselves (the keychain, `gh auth login`), and ask first as ever.
+// git and gh keep their own sign-in (the keychain, `gh auth login`), and a push or a gh call asks first as ever. Since
+// 0.3.31 neither sign-in is reached from inside the hands' sandbox (handsSandbox), so after the yes it fails there:
+// pushing is the engine's to do, at its own outward door (next).
 const CLOUD_SIGN_INS = [[/^CLAUDE_CODE_USE_(BEDROCK|MANTLE|ANTHROPIC_AWS)$/, /^AWS_/], [/^CLAUDE_CODE_USE_(VERTEX|ANTHROPIC_GOOGLE_CLOUD)$/, /^(GOOGLE|GCLOUD|CLOUDSDK)_/],
   [/^CLAUDE_CODE_USE_FOUNDRY$/, /^AZURE_/]];
 export function handsEnv(env) {

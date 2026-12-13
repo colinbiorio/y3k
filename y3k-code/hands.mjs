@@ -77,8 +77,10 @@ export const HANDS_WEB_TOOLS = ['WebFetch', LOOK_TOOL_ID];
 // THE HARNESS'S OWN WAYS OUT (8 Dec 2026): tools Claude Code may have that send something beyond this conversation (a
 // remote run, a message to another session or project, a notification). Where they exist by these names, the hands
 // ask first (the hook answers 'ask' for each); where they do not, the matcher matches nothing.
-export const HANDS_OUTWARD_TOOLS = ['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification'];
-const OUTWARD_REASON = 'This sends something beyond this conversation (a message, a notification, or a run somewhere else). Your presence\'s hands ask you first.';
+// (0.3.31: DesignSync too, which reads and changes the person's design projects on claude.ai through their own
+// sign-in there. It is on offer to a conversation started as the hands' are; asking was not tried with it for real.)
+export const HANDS_OUTWARD_TOOLS = ['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification', 'DesignSync'];
+const OUTWARD_REASON = 'This reaches beyond this conversation (a message, a notification, a run somewhere else, or your design projects on claude.ai). Your presence\'s hands ask you first.';
 export const WEB_ADDRESS_MAX = 160;   // its path, query and fragment together (a GitHub link to a line of a commit is about 140)
 export const WEB_HOST_MAX = 80;       // its host name (a real one is seldom past 40)
 

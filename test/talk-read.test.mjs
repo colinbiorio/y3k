@@ -283,7 +283,8 @@ try {
       '[calm orb] On it. <<hands: make the header red in styles.css>>');
     const hint = handsHint(job.system);
     assert.match(hint, /^YOUR HANDS\. You also code, in kode on wren's computer, as yourself, with your own memory: your hands\. Put <<hands: what to do, in plain words>> in a reply and they start on it in y3k while you go on talking\./);
-    assert.match(hint, /Pushing, merging, publishing and deploying wait for wren's okay\./);
+    // (0.3.31: what its hands cannot do is said before it sends them to do it: the sandbox, and no push from them yet)
+    assert.match(hint, /and run things\. What they run is held in a sandbox: they change files only in that folder, and cannot start a server on wren's computer or reach one\. A push or a pull request does not go through from them yet: they commit, and you tell wren what is ready to push\. Anything else that would publish or deploy waits for wren's okay\. When they finish, /);
     assert.match(hint, /<<hands stop>> stops them\. Reach for them when wren wants something done, not to show that you can\.$/);
     assert.ok(!/\b(NEVER|MUST)\b|you must/.test(hint), 'the hint shouts');
     // (and no part of the prompt runs into the next: the beats' lines once began on the hint's last line, "…not to

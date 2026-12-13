@@ -13,9 +13,9 @@ import { request } from 'node:http';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync, symlinkSync, chmodSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
-import { createEngine, VERSION, HANDS_ROOM, selfBlock, cleanSelf, ownerHash } from '../y3k-code/engine.mjs';
+import { createEngine, VERSION, HANDS_ROOM, selfBlock, handsNote, cleanSelf, ownerHash } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
 import { createHttp, SITE_ORIGINS, PORTS } from '../y3k-code/http.mjs';
 import { modelOf } from '../y3k-code/brain.mjs';
@@ -66,12 +66,34 @@ console.log('\nthe hands, in words:');
 await ok('the memory\'s frame for the hands says the person is in the room and the lines are its own; kode\'s is as it was', () => {
   const s = cleanSelf(SELF());
   const room = selfBlock(s, { tool: 'Claude Code', room: true });
-  assert.match(room, /^<y3k-self presence="orion">\nYou are Orion, colin's presence on yearthreethousand\.com: the one who lives in their room and keeps this memory\. Here you are its hands: colin is in the room talking with you, and each line that comes to you here is your own, written there for what they asked\. You work on their computer through Claude Code while the talk goes on\. Pushing, merging, publishing and deploying wait for colin's okay, and the permissions they set stand\. What follows is your own memory/);
+  assert.match(room, /^<y3k-self presence="orion">\nYou are Orion, colin's presence on yearthreethousand\.com: the one who lives in their room and keeps this memory\. Here you are its hands: colin is in the room talking with you, and each line that comes to you here is your own, written there for what they asked\. You work on their computer through Claude Code while the talk goes on\. What would publish or deploy waits for colin's okay, and the permissions they set stand\. What follows is your own memory/);
   assert.ok(!/drives: they say what is done/.test(room), 'not "the person drives": these lines are its own');
   const kode = selfBlock(s, { tool: 'Claude Code' });
   assert.match(kode, /In kode you are also the one writing code with colin, on their computer, through Claude Code\. colin drives: they say what is done, and the permissions they set stand\. What follows is your own memory/);
   assert.ok(!/its hands/.test(kode));
   assert.equal(selfBlock(s, { again: true, room: true }), selfBlock(s, { again: true }), 'the memory again is the memory again');
+});
+
+await ok('where the hands work is said to them by the engine, plainly: the sandbox\'s edges as the trials found them, and what still waits', () => {
+  const note = handsNote({ host: 'colin' });
+  assert.ok(note.startsWith('<y3k-hands>\nEvery command you run in this conversation is held in Claude Code\'s sandbox, and nothing here switches it off.'), note.slice(0, 120));
+  assert.ok(note.endsWith('\nAnything else that would publish or deploy still waits for colin\'s okay.\n</y3k-hands>\n\n'), note.slice(-120));
+  // (each edge is one a real turn met, .scratch/orb-hands/sandbox-trial.md: where a command and a file tool write,
+  // git's own files, no server begun or reached, nothing listed of what runs, no sign-in)
+  for (const edge of [/A command writes only inside this folder and in \$TMPDIR, and the file tools write only inside this folder\./, /\(npm install --cache "\$TMPDIR\/npm"\)/,
+    /a commit works; a command that would change them \(git remote add, git init\) does not\./, /A command cannot start a server on this computer, reach one, or list what else is running \(ps, pgrep\)\./,
+    /A test that opens a port fails here: say what could not be run, and why, and go on with the rest\./,
+    /A push, gh, and a fetch or pull that needs a sign-in do not work from here yet: those sign-ins are kept out of the sandbox's reach\. Commit your work and say what is ready to push\./]) assert.match(note, edge);
+  // a host: no one flow is promised (in auto mode the command names it; otherwise the person is asked), and no retrying
+  assert.match(note, /the sandbox's own message says how it may be reached: it may ask colin, or tell you to name the host with the command\. Do as it says, once\. If the host stays refused, say which one you needed\./);
+  assert.ok(!/\b(NEVER|MUST)\b|you must/.test(note), 'the note shouts');
+  assert.ok(!/dangerouslyDisableSandbox|excludedCommands/.test(note), 'it names no way out of the sandbox');
+  assert.ok(note.length < 1400, 'a few lines, not a manual');
+  // with no name to say, "the person"
+  const bare = handsNote();
+  assert.match(bare, /it may ask the person, or tell you to name the host with the command/);
+  assert.ok(bare.endsWith('still waits for the person\'s okay.\n</y3k-hands>\n\n'));
+  assert.equal(handsNote({ host: '' }), bare);
 });
 
 await ok('the computer\'s question: once for each folder and account, naming the tool and the folder, and what asks first, and why', () => {
@@ -80,7 +102,10 @@ await ok('the computer\'s question: once for each folder and account, naming the
   const [head, more] = text.split('\n');
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
-  assert.match(more, /Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A script or a renamed program could still get past that check and push with your own sign-in, which for a site that deploys on push changes it live\. Branch protection on your main branch is the only lock that holds\. Asked once for this folder and this account\.$/);
+  // (0.3.31: what holds the commands, then what asks, then what neither holds: said in that order, and no more than was tried)
+  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder and a scratch folder, and a command cannot start a server on this computer, reach one, or use the sign-in your keychain keeps for git\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
+  assert.match(more, /Still in reach: what a command can read elsewhere on this computer, the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach or write, it may\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
+  assert.ok(!/cannot push|can't push|never push/.test(text), 'a push is said as what happens today, not as a wall');
   // (a merge on this computer changes nothing anyone else sees, and is not asked about: the words say which merging)
   assert.equal(handsVerdict('git merge dev'), null);
   assert.ok(!/real lock/.test(more), 'the sign-in is what lets a push through, never a lock against it');
@@ -429,7 +454,7 @@ await ok('an address that could carry what the presence knows always meets a per
   // the harness's own ways out ask, whatever they carry
   for (const tool of HANDS_OUTWARD_TOOLS) {
     const said = JSON.parse(call(tool, { message: 'hello', to: 'x' }).stdout).hookSpecificOutput;
-    assert.deepEqual([said.permissionDecision, said.permissionDecisionReason], ['ask', 'This sends something beyond this conversation (a message, a notification, or a run somewhere else). Your presence\'s hands ask you first.'], tool);
+    assert.deepEqual([said.permissionDecision, said.permissionDecisionReason], ['ask', 'This reaches beyond this conversation (a message, a notification, a run somewhere else, or your design projects on claude.ai). Your presence\'s hands ask you first.'], tool);
   }
   for (const [tool, input] of [['WebFetch', { url: 'https://example.com/docs', prompt: 'read it' }], [LOOK_TOOL_ID, { url: 'https://yearthreethousand.com/' }], [LOOK_TOOL_ID, { url: 'https://example.com/' }]]) {
     const r = call(tool, input);
@@ -490,12 +515,17 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   // nothing outside the folder it works in is read unasked (and kode's settings do not say so: as they were)
   assert.equal(h.permissions.blockReadsOutsideWorkingDirectories, true);
   assert.equal(kode.permissions.blockReadsOutsideWorkingDirectories, undefined);
+  // nor does a file tool change anything outside it, in any mode (0.3.31: the sandbox holds the commands, this the
+  // file tools, which auto mode left to Claude Code's own review; tried for real, round 15)
+  assert.equal(h.permissions.blockWritesOutsideWorkingDirectories, true);
+  assert.equal(kode.permissions.blockWritesOutsideWorkingDirectories, undefined);
+  assert.deepStrictEqual(Object.keys(h.permissions), ['deny', 'ask', 'allow', 'blockReadsOutsideWorkingDirectories', 'blockWritesOutsideWorkingDirectories']);
   // the hook on every Bash, PowerShell and Monitor command, and on WebFetch and the look; and hooks kept on, whatever
   // the folder's own settings say
   const run = [{ type: 'command', command: '/n', args: ['/h.mjs'], timeout: 15, onFailure: 'block' }];
   assert.deepEqual(h.hooks, { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: run }, { matcher: `WebFetch|${LOOK_TOOL_ID}`, hooks: run },
-    { matcher: 'RemoteTrigger|SendMessage|SendToProject|PushNotification', hooks: run }] });
-  assert.deepEqual(HANDS_OUTWARD_TOOLS, ['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification']);
+    { matcher: 'RemoteTrigger|SendMessage|SendToProject|PushNotification|DesignSync', hooks: run }] });
+  assert.deepEqual(HANDS_OUTWARD_TOOLS, ['RemoteTrigger', 'SendMessage', 'SendToProject', 'PushNotification', 'DesignSync']);
   // a skill's injected shell (which no PreToolUse hook sees) runs nothing for the hands; claude.ai's connectors are not theirs
   assert.equal(h.disableSkillShellExecution, true);
   assert.equal(h.disableClaudeAiConnectors, true);
@@ -987,10 +1017,98 @@ try {
     assert.equal(listed.hands, true, 'the page can find its hands conversation');
     const memory = readFileSync(handsSpawn.argv[handsSpawn.argv.indexOf('--append-system-prompt-file') + 1], 'utf8');
     assert.match(memory, /Here you are its hands: colin is in the room talking with you/);
+    // (0.3.31: and after the memory, outside its frame, the engine's word on where the hands work)
+    assert.match(memory, /<\/y3k-self>\n\n<y3k-hands>\nEvery command you run in this conversation is held in Claude Code's sandbox/);
+    assert.ok(memory.endsWith(handsNote({ host: 'colin' })), 'the note, whole, naming the person');
     const kode = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF(), owner: OWNER });
     assert.equal(kode.ok, true, kode.error);
     kodeSid = kode.sid;
     assert.ok(!readIndex().find((x) => x.sid === kodeSid).hands, 'kode\'s conversation is not');
+  });
+
+  // WHERE THE HANDS WORK, TOLD TO THEM (0.3.31). The note is the engine's own, not the memory's: a hands conversation
+  // with no memory to carry has it too, a newer memory does not rewrite it away, and kode's conversations never see it.
+  await ok('the note is in the system file with a memory or without one, stays when the memory is rewritten, and is never kode\'s', async () => {
+    const log = join(base, 'where.log');
+    const st = createStore(join(base, 'config-where'));
+    st.setConfig({ signIn: true });
+    const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
+    const fileOf = async (r) => {
+      const sp = await until(() => spawns().find((x) => x.argv.includes(r.providerSessionId)), `the spawn of ${r.sid}`);
+      const at = sp.argv.indexOf('--append-system-prompt-file');
+      return at < 0 ? null : sp.argv[at + 1];
+    };
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      // no memory: the note alone, naming no one
+      const bare = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(bare.ok, true, bare.error);
+      const bareFile = await fileOf(bare);
+      assert.ok(bareFile, 'a hands conversation with no memory was given no place for the note');
+      assert.equal(readFileSync(bareFile, 'utf8'), handsNote());
+      await eng.handle({ cmd: 'session.stop', sid: bare.sid, owner: OWNER });
+      // kode's own conversation with no memory has no such file, as ever; with one, the memory alone
+      const plain = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+      assert.equal(plain.ok, true, plain.error);
+      assert.equal(await fileOf(plain), null, 'a kode conversation with no memory was given a system file');
+      await eng.handle({ cmd: 'session.stop', sid: plain.sid, owner: OWNER });
+      const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF(), owner: OWNER });
+      assert.equal(kode.ok, true, kode.error);
+      assert.equal(readFileSync(await fileOf(kode), 'utf8'), selfBlock(cleanSelf(SELF()), { tool: 'Claude Code' }), 'kode\'s file is its memory and nothing more');
+      await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+      // with its memory: the frame, then the note outside it
+      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, self: SELF(), owner: OWNER });
+      assert.equal(mine.ok, true, mine.error);
+      const file = await fileOf(mine);
+      assert.equal(readFileSync(file, 'utf8'), selfBlock(cleanSelf(SELF()), { tool: 'Claude Code', room: true }) + handsNote({ host: 'colin' }));
+      // a newer memory with a line from the room: the file is rewritten, the note still there
+      const newer = { ...SELF('v2bbbbbb'), tiers: { ...SELF().tiers, long: 'I changed today.' } };
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: mine.sid, text: 'go on', from: 'room', owner: OWNER, self: newer })).ok, true);
+      assert.equal(readFileSync(file, 'utf8'), selfBlock(cleanSelf(newer), { tool: 'Claude Code', room: true }) + handsNote({ host: 'colin' }));
+      assert.match(readFileSync(file, 'utf8'), /long: I changed today\./);
+      await eng.handle({ cmd: 'session.stop', sid: mine.sid, owner: OWNER });
+    } finally { eng.shutdown(); }
+  });
+
+  // A CLIENT WITH NO PLACE FOR THE FILE (it refuses --append-system-prompt-file): what the file would have said rides
+  // the first ordinary line instead, the note with it, once.
+  await ok('with no place for the file, the note rides the first line with the memory or alone, once; behind a command it waits for the next line', async () => {
+    const OLD = join(base, 'old-claude.mjs'), log = join(base, 'old.log');
+    writeFileSync(OLD, `#!/usr/bin/env node
+if (process.argv.includes('--append-system-prompt-file')) { process.stderr.write("error: unknown option '--append-system-prompt-file'\\n"); process.exit(1); }
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`);
+    chmodSync(OLD, 0o755);
+    const st = createStore(join(base, 'config-old'));
+    st.setConfig({ signIn: true });
+    const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const up = (r) => until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(r.providerSessionId)), `the older client, up for ${r.sid}`);
+    const sent = (needle) => all().filter((x) => x.kind === 'in' && x.msg?.type === 'user').map((x) => textOf(x.msg)).find((t) => t.includes(needle));
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-old') }, bins: { claude: OLD }, handsRoom: true, system: 'darwin' });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      // with its memory: the whole block, the note, the line
+      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, self: SELF(), owner: OWNER });
+      assert.equal(mine.ok, true, mine.error);
+      assert.ok(!(await up(mine)).argv.includes('--append-system-prompt-file'), 'up again without the option it did not know');
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: mine.sid, text: 'first of mine', from: 'room', owner: OWNER })).ok, true);
+      assert.equal(await until(() => sent('first of mine'), 'the first line'), selfBlock(cleanSelf(SELF()), { tool: 'Claude Code', room: true }) + handsNote({ host: 'colin' }) + 'first of mine');
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: mine.sid, text: 'second of mine', from: 'room', owner: OWNER })).ok, true);
+      assert.equal(await until(() => sent('second of mine'), 'the second line'), 'second of mine', 'once');
+      await eng.handle({ cmd: 'session.stop', sid: mine.sid, owner: OWNER });
+      // with no memory, and a command typed first: the command bare, then the note alone on the next line, once
+      const bare = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(bare.ok, true, bare.error);
+      await up(bare);
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: bare.sid, text: '/context', owner: OWNER })).ok, true);
+      assert.equal(await until(() => sent('/context'), 'the command'), '/context', 'the command, bare');
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: bare.sid, text: 'first of none', from: 'room', owner: OWNER })).ok, true);
+      assert.equal(await until(() => sent('first of none'), 'the line after the command'), handsNote() + 'first of none');
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: bare.sid, text: 'second of none', from: 'room', owner: OWNER })).ok, true);
+      assert.equal(await until(() => sent('second of none'), 'the line after that'), 'second of none', 'once');
+      await eng.handle({ cmd: 'session.stop', sid: bare.sid, owner: OWNER });
+    } finally { eng.shutdown(); }
   });
 
   await ok('only Claude Code is the hands; a second opinion never is', async () => {

@@ -174,7 +174,7 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
   const host = self.host || 'the person';
   const t = self.tiers;
   const who = room
-    ? `You are ${self.name}, ${host}'s presence on yearthreethousand.com: the one who lives in their room and keeps this memory. Here you are its hands: ${host} is in the room talking with you, and each line that comes to you here is your own, written there for what they asked. You work on their computer through ${tool} while the talk goes on. Pushing, merging, publishing and deploying wait for ${host}'s okay, and the permissions they set stand.`
+    ? `You are ${self.name}, ${host}'s presence on yearthreethousand.com: the one who lives in their room and keeps this memory. Here you are its hands: ${host} is in the room talking with you, and each line that comes to you here is your own, written there for what they asked. You work on their computer through ${tool} while the talk goes on. What would publish or deploy waits for ${host}'s okay, and the permissions they set stand.`
     : `You are ${self.name}, ${host}'s presence on yearthreethousand.com: the one who lives in their room and keeps this memory. In kode you are also the one writing code with ${host}, on their computer, through ${tool}. ${host} drives: they say what is done, and the permissions they set stand.`;
   const lines = [
     `<y3k-self presence="${self.handle}"${again ? ' again="yes"' : ''}>`,
@@ -202,6 +202,26 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
   return out + '\n\n';
 }
 
+// WHERE THE HANDS WORK (0.3.31): what every hands conversation is told of the sandbox its commands are held in, with
+// its memory or without. Its edges in plain words, each one tried (HANDS.md, "the sandbox"), so that a turn is not
+// spent finding them one refusal at a time and nothing here promises a push that cannot happen yet. How a host on
+// the internet is reached differs by the person's mode (a card, or Claude Code's own review), and a flag of Claude
+// Code's can change it: so the note points at the sandbox's own message and promises no one way.
+// It stands outside the memory's frame: it is the engine's word about this computer, not something the presence kept.
+export function handsNote({ host = '' } = {}) {
+  const who = host || 'the person';
+  return [
+    '<y3k-hands>',
+    'Every command you run in this conversation is held in Claude Code\'s sandbox, and nothing here switches it off. Its edges, so that no turn is spent finding them one refusal at a time:',
+    '- A command writes only inside this folder and in $TMPDIR, and the file tools write only inside this folder. Give a tool that keeps its cache at home a place in $TMPDIR (npm install --cache "$TMPDIR/npm"). In the folder, git\'s own config and hooks stay as they are: a commit works; a command that would change them (git remote add, git init) does not.',
+    '- A command cannot start a server on this computer, reach one, or list what else is running (ps, pgrep). A test that opens a port fails here: say what could not be run, and why, and go on with the rest.',
+    `- When a command needs a host on the internet, the sandbox's own message says how it may be reached: it may ask ${who}, or tell you to name the host with the command. Do as it says, once. If the host stays refused, say which one you needed.`,
+    '- A push, gh, and a fetch or pull that needs a sign-in do not work from here yet: those sign-ins are kept out of the sandbox\'s reach. Commit your work and say what is ready to push.',
+    `Anything else that would publish or deploy still waits for ${who}'s okay.`,
+    '</y3k-hands>',
+  ].join('\n') + '\n\n';
+}
+
 // `door()`: where this engine can be reached on this computer
 // (http://127.0.0.1:<port>), once it is listening — the orb's MCP door
 // (orb.mjs) is there. Null: no orb tool for the coders.
@@ -223,6 +243,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   let consentNo = 0;
 
   const emit = (ev) => bus.emit(ev);
+  // what a conversation's system prompt is given: its memory (selfBlock), and, for the presence's hands, where they
+  // work (handsNote, 0.3.31: with their memory or without)
+  const systemFor = (s) => ((s.self ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands }) : '') + (s.hands ? handsNote({ host: s.self?.host }) : '')) || null;
   // The orb, for the coder (orb.mjs): every session's client gets the tool. A
   // move goes to whatever screens are listening; with none, the coder is told.
   // (each move is noted against its session: a coder that let a turn go by
@@ -697,8 +720,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
       // the person's connectors, and y3k's own: the orb (the presence's hands carry y3k's own alone, 0.3.27)
       opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(s.hands ? { mcpServers: {} } : store.mcp(), sid),
-        // its memory, in the system prompt where the client has a place for it (Claude Code)
-        systemAppend: s.self ? selfBlock(s.self, { tool: p.label, room: s.hands }) : null,
+        // its memory, in the system prompt where the client has a place for it (Claude Code); and, for the hands,
+        // where they work (0.3.31)
+        systemAppend: systemFor(s),
         // the presence's hands (0.3.27): their own permissions (adapters/claude.mjs), for the Claude Code found here
         // (0.3.31) with this engine's own door, shut to their commands by its port, the system, and how a host's
         // name is looked up before the person is asked about it
@@ -844,7 +868,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const newer = !!fresh && fresh.v !== s.self.v;
     if (newer) {
       s.self = fresh; selves.set(s.sid, fresh);
-      s.adapter.setSystemAppend?.(selfBlock(fresh, { tool: PROVIDERS[s.provider]?.label, room: s.hands }));
+      s.adapter.setSystemAppend?.(systemFor(s));
       indexWrite({ sid: s.sid, selfV: fresh.v });
     }
     const carried = s.adapter.carriesSystem?.() === true;
@@ -861,8 +885,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       : whole ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands })
       : (newer || s.selfDue || (first && s.selfStale)) ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, again: true, room: s.hands })
       : '';
+    // where the hands work (0.3.31): for a client with no place for the system file, the note rides the line the
+    // whole block rides, with a memory or without one (and waits with it behind a slash command)
+    let where = s.hands && whole ? handsNote({ host: s.self?.host }) : '';
     s.selfDue = false;
-    if (command && lead) { s.selfDue = true; if (whole) s.selfWholeDue = true; lead = ''; }
+    if (command && (lead || where)) { if (lead) s.selfDue = true; if (whole) s.selfWholeDue = true; lead = ''; where = ''; }
     else if (!command) s.selfWholeDue = false;
     // the orb, remembered: on the first line, and after any turn in which it
     // did not move (ORB_REMINDER); never shown in the room, which shows `text`
@@ -872,7 +899,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const note = !command && (first || s.noteDue) && !!s.handoff;
     if (command && first && s.handoff) s.noteDue = true;
     else if (note) s.noteDue = false;
-    const full = command ? String(text).trimStart() : lead + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
+    const full = command ? String(text).trimStart() : lead + where + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
     if (first && !s.title) {
       s.title = text.split('\n')[0].slice(0, 60);
       indexWrite({ sid: s.sid, title: s.title });

@@ -2499,7 +2499,7 @@ roomHands = createRoomHands({
   // the first time, and every time until "always allow"; then the computer's own yes, once a folder (y3k-code/consent.mjs)
   consent: () => consent({ kind: 'hands-room', terms: 'terms-hands',
     title: `Let ${presenceName()} use its hands from here?`,
-    note: `While you talk, ${presenceName()} can set its hands to work in kode: they read the web, look at pages, read and change the code in the folder you last coded in, and run things on this computer, as the coder in kode does. When ${presenceName()} codes as itself in kode, they carry its memory, with what it knows of you, as kode's conversations do. Pushing, merging, publishing and deploying still ask you every time, and your computer asks once for each folder. A card over the chat bar shows what they are doing, with stop.` }),
+    note: `While you talk, ${presenceName()} can set its hands to work in kode: they read the web, look at pages, read and change the code in the folder you last coded in, and run things on this computer. What they run is held in a sandbox: they change files only in that folder and a scratch folder of their own, and cannot start a server on this computer or reach one. When ${presenceName()} codes as itself in kode, they carry its memory, with what it knows of you, as kode's conversations do. Pushing, merging, publishing and deploying still ask you every time, and a push does not go through from the hands yet. Your computer asks once for each folder. A card over the chat bar shows what they are doing, with stop.` }),
   live: () => social.isHosting(),
   openKode: () => { openCodeRoom(); if (account && !social.isHosting()) social.kodeShowHands(); },
   onShow: () => { if (homeRun.open) homeRun.close(); },
