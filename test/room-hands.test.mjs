@@ -161,6 +161,20 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
   for (const thumb of ['https://evil.example/a.jpg', 'javascript:alert(1)', 'data:image/svg+xml;base64,AAAA', 7]) assert.equal(run({ shot: { thumb } }).shot, null, String(thumb));
   assert.deepEqual(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push origin main' } }),
     { tone: 'ask', head: 'Orion\'s hands ask to use Bash: git push origin main', line: 'Allow it this once?', note: '', yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null });
+  // a host a command of theirs asks to reach (y3kode 0.3.31): a yes lasts the conversation, and neither the line nor
+  // the button says "once"; any other ask reads as it always has, whatever else rides on it
+  assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } }),
+    { tone: 'ask', head: 'Orion\'s hands ask to reach example.com', line: 'A yes lasts for the rest of this conversation.', note: '', yes: 'Allow', no: 'Not now', stop: true, close: false, shot: null });
+  for (const host of ['', undefined, null]) {
+    assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach somewhere odd', lasts: 'session', host } }),
+      { tone: 'ask', head: 'Orion\'s hands ask to use the network: Reach somewhere odd', line: 'A yes lasts for the rest of this conversation.', note: '', yes: 'Allow', no: 'Not now', stop: true, close: false, shot: null }, String(host));
+  }
+  for (const lasts of [undefined, null, '', 'once', 'always', true, 1, 'Session', ['session']]) {
+    assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push origin main', lasts, host: 'example.com' } }),
+      { tone: 'ask', head: 'Orion\'s hands ask to use Bash: git push origin main', line: 'Allow it this once?', note: '', yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null }, String(lasts));
+  }
+  assert.deepStrictEqual([run({ request: { kind: 'plan', requestId: 'p1', lasts: 'session', host: 'example.com' } }).line, run({ request: { kind: 'plan', requestId: 'p1', lasts: 'session', host: 'example.com' } }).yes], ['Go ahead with it?', 'Go ahead']);
+  assert.deepStrictEqual(run({ request: { kind: 'question', requestId: 'q1', question: 'Which branch?', lasts: 'session', host: 'example.com' } }).yes, null);
   assert.deepEqual(run({ request: { kind: 'plan', requestId: 'p1' } }).head, 'Orion\'s hands have a plan ready');
   assert.deepEqual([run({ request: { kind: 'plan', requestId: 'p1' } }).yes, run({ request: { kind: 'plan', requestId: 'p1' } }).no], ['Go ahead', 'Not now']);
   assert.deepEqual(run({ request: { kind: 'question', requestId: 'q1', question: 'Which branch?' } }),
@@ -232,6 +246,15 @@ await ok('it goes: the sheet asked, the line handed to kode with what they last 
   q('hr-no').click();
   await settle();
   assert.deepEqual(r.log.answered.at(-1), ['r2', 'deny']);
+  // a host a command of theirs asks to reach: the card says how long a yes lasts, and the yes goes as any yes does
+  r.tick({ project: 'y3k', at: T - 42000, request: { kind: 'permission', requestId: 'h3', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } });
+  assert.deepStrictEqual([card().dataset.tone, q('hr-head').textContent, q('hr-line').textContent, q('hr-yes').textContent, q('hr-no').textContent],
+    ['ask', 'Orion\'s hands ask to reach example.com', 'A yes lasts for the rest of this conversation.', 'Allow', 'Not now']);
+  assert.ok(!q('hr-yes').disabled && !q('hr-no').disabled && !q('hr-yes').hidden, 'a new ask is answered afresh');
+  assert.deepStrictEqual([r.hands.state(), r.hands.info().doing], ['waiting', 'the network: Reach example.com']);
+  q('hr-yes').click();
+  await settle();
+  assert.deepStrictEqual(r.log.answered.at(-1), ['h3', 'allow']);
   q('hr-open').click();
   assert.equal(r.log.opened, 1);
   r.tick({ project: 'y3k', done: { outcome: 'done', did: 'The header is red.', files: ['styles.css'] }, shot: { thumb: 'data:image/jpeg;base64,AAAA' } });
@@ -242,7 +265,7 @@ await ok('it goes: the sheet asked, the line handed to kode with what they last 
   assert.deepEqual(r.log.done[0], [{ outcome: 'done', did: 'The header is red.', files: ['styles.css'] }, { ask: 'fix the header' }]);
   r.tick({ project: 'y3k', done: { outcome: 'done' } });
   assert.equal(r.log.done.length, 1, 'told twice');
-  assert.equal(r.log.ticks.length, 4, 'the body heard a tick of a turn that had ended');
+  assert.equal(r.log.ticks.length, 5, 'the body heard a tick of a turn that had ended');
   assert.deepEqual([r.hands.working, r.hands.state()], [false, 'idle']);
   q('hr-close').click();
   assert.equal(card(), undefined);

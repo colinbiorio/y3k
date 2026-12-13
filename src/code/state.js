@@ -541,7 +541,9 @@ export function apply(S, e, { replay = false } = {}) {
     }
 
     case 'permission.request': {
-      const it = item('permission', { requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null, resolved: null });
+      const it = item('permission', { requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null,
+        // (a host a command asks to reach, y3kode 0.3.31: a yes lasts the conversation, and every card says so: askedHost)
+        lasts: e.lasts === 'session' ? 'session' : null, resolved: null });
       s.byKey.set('p:' + e.requestId, it);
       const tool = e.callId ? s.byKey.get('t:' + e.callId) : null;
       place(s, it, tool?.parentUid ? findCallOf(s, tool.parentUid) : null);
@@ -757,6 +759,20 @@ export const liveSessions = (S) => [...S.sessions.values()].filter((s) => s.stat
 
 // The open card the keyboard answers: the newest unanswered one. `waiting`
 // counts the open cards, so a session asking nothing is not walked at all.
+// A HOST A COMMAND ASKS TO REACH (y3kode 0.3.31). Where Claude Code's sandbox keeps commands off the network it asks
+// before a host it was not told of, and a yes to one lasts the conversation, not the one command. The engine says so
+// on the ask (`lasts: 'session'`), and each card that shows it says so in plain words instead of "this once": the
+// room's own (render/items.js permissionCard), the home screen's (home-run.js) and the one over the presence's chat
+// bar (room-hands.js). An older y3kode never sends `lasts`, and its cards read as they always have.
+// The host is shown as one only when it reads as one, a name or an address and nothing else: anything odd falls back
+// to the card as it was, with the request shown whole. A long one is shown by its end, which says whose it is.
+export const HOST_SHOWN = 80;
+export function askedHost(it) {
+  const host = it && it.lasts === 'session' && typeof it.input?.host === 'string' ? it.input.host : '';
+  return host.length <= 255 && /^[A-Za-z0-9._:-]+$/.test(host) ? host : '';
+}
+export const hostTail = (host, max = HOST_SHOWN) => (host.length <= max ? host : '…' + host.slice(-(max - 1)));
+
 export function openRequest(s) {
   if (!s || !s.waiting) return null;
   let found = null;

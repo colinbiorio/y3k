@@ -13,6 +13,7 @@ import { langOf, highlight } from './highlight.js';
 import { fmtTokens } from './context-panel.js';
 import { usdText, resetText } from './meters.js';
 import { LOGIN } from '../sign-in.js';
+import { askedHost, hostTail } from '../state.js';
 
 // How Claude Code ends a turn the plan's limit refused ("You've hit your usage limit · resets 4pm", "Claude AI usage
 // limit reached", a 429): y3k-code/keep.mjs LIMIT_TEXT, which reads it the same way, narrowed to what a turn says.
@@ -267,10 +268,12 @@ function riskLabel(r) { return r === 'exec' ? 'runs a command' : r === 'write' ?
 
 function permissionCard(it, ctx) {
   const p = it.preview || {};
-  const verb = it.tkind === 'bash' ? 'run a command' : it.tkind === 'edit' ? `edit ${short(p.path || it.input?.file_path)}` : it.tkind === 'write' ? `${p.diff?.[0]?.created ? 'create' : 'write'} ${short(p.path || it.input?.file_path)}`
+  // a host a command asks to reach (y3kode 0.3.31): a yes lasts the conversation, so the card says so (state.js askedHost)
+  const host = askedHost(it);
+  const verb = host ? `reach ${hostTail(host)}` : it.tkind === 'bash' ? 'run a command' : it.tkind === 'edit' ? `edit ${short(p.path || it.input?.file_path)}` : it.tkind === 'write' ? `${p.diff?.[0]?.created ? 'create' : 'write'} ${short(p.path || it.input?.file_path)}`
     : it.tkind === 'web' ? 'use the web' : it.tkind === 'mcp' ? `use ${it.tool.replace(/^mcp__/, '').replace(/__/, ' · ')}` : `use ${it.tool}`;
   if (it.resolved) {
-    const said = it.resolved === 'allow' ? (it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
+    const said = it.resolved === 'allow' ? (it.lasts === 'session' && it.scope === 'session' ? 'Allowed for this conversation' : it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
     return h('div.it.pm.done.pm-' + it.resolved, icon(it.resolved === 'allow' ? 'check' : 'close'), h('span', `${said}: ${verb}`));
   }
   // what would happen, first
@@ -281,11 +284,13 @@ function permissionCard(it, ctx) {
     what.push(h('div.tl-cmd.pm-cmd', h('span.tl-prompt', '$'), h('code.cm', String(p.command || it.input?.command || ''))));
     what.push(h('div.pm-where.muted', `in ${p.cwd || ''}${p.background ? ' · keeps running in the background' : ''}`));
   }
-  if (it.tkind === 'web') what.push(h('div.pm-url', p.url || p.query || ''));
+  if (host) what.push(h('div.pm-url', host));
+  else if (it.tkind === 'web') what.push(h('div.pm-url', p.url || p.query || ''));
   if (!what.length) what.push(codeBlock(JSON.stringify(it.input || {}, null, 2), 'json', { copy: false }));
 
   const note = h('input.pm-note', { type: 'text', placeholder: 'tell it why, or what to do instead (optional)', maxlength: 4000 });
-  const allow = h('button.btn.btn-allow', { type: 'button', title: 'Enter' }, 'Allow', h('kbd', '⏎'));
+  // (the plain yes is sent as it always is; where a yes lasts the conversation, the button says that it does)
+  const allow = h('button.btn.btn-allow', { type: 'button', title: 'Enter' }, it.lasts === 'session' ? 'Allow for this conversation' : 'Allow', h('kbd', '⏎'));
   allow.addEventListener('click', () => ctx.answerPermission(it, 'allow', 'once'));
   const deny = h('button.btn.btn-deny', { type: 'button', title: 'Esc' }, 'Decline', h('kbd', 'esc'));
   deny.addEventListener('click', () => ctx.answerPermission(it, 'deny', 'once', note.value.trim()));

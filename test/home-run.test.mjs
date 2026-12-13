@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installDom } from './fakes/mini-dom.mjs';
-import { clock, cardText, outcomeWords, createHomeRun } from '../src/home-run.js';
+import { clock, cardText, outcomeWords, createHomeRun, LASTS_LINE } from '../src/home-run.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -83,6 +83,45 @@ await ok('it stands while kode works, puts the coder\'s question with its two an
   assert.ok(!q('hr-close').hidden, 'now it can be closed');
   tick({ sid: 's1', project: 'y3k', done: { outcome: 'done' } });
   assert.equal(done.length, 1, 'the presence hears it once');
+  q('hr-close').click();
+  assert.equal(card(), undefined, 'closed');
+});
+await ok('a host a command asks to reach (y3kode 0.3.31): a yes lasts the conversation, and the card says so, never "this once"; any other ask reads as it always has', () => {
+  assert.equal(LASTS_LINE, 'A yes lasts for the rest of this conversation.');
+  assert.deepStrictEqual(cardText({ project: 'y3k', request: { kind: 'permission', requestId: 'r1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } }),
+    { tone: 'ask', head: 'kode asks to reach example.com', line: LASTS_LINE, answer: ['Allow', 'Decline'] });
+  // a host the page would not show as one (code/state.js askedHost): the ask's own title, and still not "this once"
+  for (const host of ['', undefined, null]) {
+    assert.deepStrictEqual(cardText({ request: { kind: 'permission', requestId: 'r1', tool: 'SandboxNetworkAccess', title: 'SandboxNetworkAccess: Allow network connection to somewhere odd?', lasts: 'session', host } }),
+      { tone: 'ask', head: 'kode asks to use SandboxNetworkAccess: Allow network connection to somewhere odd?', line: LASTS_LINE, answer: ['Allow', 'Decline'] }, String(host));
+  }
+  // only an ask that says so: anything else is this once, with a host named or not (an older y3kode never says it)
+  for (const lasts of [undefined, null, '', 'once', 'always', true, 1, 'Session', ['session']]) {
+    assert.deepStrictEqual(cardText({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: npm test', lasts, host: 'example.com' } }),
+      { tone: 'ask', head: 'kode asks to use Bash: npm test', line: 'Allow it this once?', answer: ['Allow', 'Decline'] }, String(lasts));
+  }
+  // a plan and a question are as they were, whatever rides on them
+  assert.deepStrictEqual(cardText({ request: { kind: 'plan', requestId: 'r2', lasts: 'session', host: 'example.com' } }),
+    { tone: 'ask', head: 'kode has a plan ready', line: 'Go ahead with it, or keep planning?', answer: ['Go ahead', 'Keep planning'] });
+  assert.deepStrictEqual(cardText({ request: { kind: 'question', requestId: 'r3', lasts: 'session', host: 'example.com' } }),
+    { tone: 'ask', head: 'kode has a question for you', line: 'Open kode to answer it.', answer: null });
+});
+await ok('the card on the page, for a host: its line and its buttons, and the yes goes as any yes does', async () => {
+  let tick = null;
+  const answered = [];
+  const hr = createHomeRun({
+    run: async (text, onTick) => { tick = onTick; onTick({ sid: 's7', project: 'y3k', at: 1000, doing: '', request: null, done: null }); return { ok: true, sid: 's7', project: 'y3k' }; },
+    answer: async (sid, requestId, decision) => { answered.push([sid, requestId, decision]); return { ok: true }; },
+    now: () => 31000,
+  });
+  await hr.start('fetch the release notes');
+  tick({ sid: 's7', project: 'y3k', at: 1000, doing: 'Waiting on you', request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' }, done: null });
+  assert.deepStrictEqual([card().dataset.tone, q('hr-head').textContent, q('hr-line').textContent, q('hr-yes').hidden, q('hr-yes').textContent, q('hr-no').textContent],
+    ['ask', 'kode asks to reach example.com', 'A yes lasts for the rest of this conversation.', false, 'Allow', 'Decline']);
+  q('hr-yes').click();
+  await new Promise((res) => setTimeout(res, 0));
+  assert.deepStrictEqual(answered, [['s7', 'h1', 'allow']]);
+  tick({ sid: 's7', project: 'y3k', at: 1000, doing: '', request: null, done: { outcome: 'done', did: 'Read.', reply: 'Read.', project: 'y3k' } });
   q('hr-close').click();
   assert.equal(card(), undefined, 'closed');
 });
