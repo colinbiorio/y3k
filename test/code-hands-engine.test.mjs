@@ -79,19 +79,22 @@ await ok('where the hands work is said to them by the engine, plainly: the sandb
   assert.ok(note.startsWith('<y3k-hands>\nEvery command you run in this conversation is held in Claude Code\'s sandbox, and nothing here switches it off.'), note.slice(0, 120));
   assert.ok(note.endsWith('\nAnything else that would publish or deploy still waits for colin\'s okay.\n</y3k-hands>\n\n'), note.slice(-120));
   // (each edge is one a real turn met, .scratch/orb-hands/sandbox-trial.md: where a command and a file tool write,
-  // git's own files, no server begun or reached, nothing listed of what runs, no sign-in)
+  // git's own files, what is read, no server begun or reached, nothing listed of what runs, no sign-in)
   for (const edge of [/A command writes only inside this folder and in \$TMPDIR, and the file tools write only inside this folder\./, /\(npm install --cache "\$TMPDIR\/npm"\)/,
-    /a commit works; a command that would change them \(git remote add, git init\) does not\./, /A command cannot start a server on this computer, reach one, or list what else is running \(ps, pgrep\)\./,
+    /a commit works; a command that would change them \(git remote add, git init\) does not\./,
+    /Reading is held too: the file tools read inside this folder, and a command can also read the system's own files, but not the rest of colin's home folder\. If what you need is there, say so\./,
+    /A command cannot start a server on this computer, reach one, or list what else is running \(ps, pgrep\)\./,
     /A test that opens a port fails here: say what could not be run, and why, and go on with the rest\./,
     /A push, gh, and a fetch or pull that needs a sign-in do not work from here yet: those sign-ins are kept out of the sandbox's reach\. Commit your work and say what is ready to push\./]) assert.match(note, edge);
   // a host: no one flow is promised (in auto mode the command names it; otherwise the person is asked), and no retrying
   assert.match(note, /the sandbox's own message says how it may be reached: it may ask colin, or tell you to name the host with the command\. Do as it says, once\. If the host stays refused, say which one you needed\./);
   assert.ok(!/\b(NEVER|MUST)\b|you must/.test(note), 'the note shouts');
   assert.ok(!/dangerouslyDisableSandbox|excludedCommands/.test(note), 'it names no way out of the sandbox');
-  assert.ok(note.length < 1400, 'a few lines, not a manual');
+  assert.ok(note.length < 1500, 'a few lines, not a manual');
   // with no name to say, "the person"
   const bare = handsNote();
   assert.match(bare, /it may ask the person, or tell you to name the host with the command/);
+  assert.match(bare, /but not the rest of the person's home folder\./);
   assert.ok(bare.endsWith('still waits for the person\'s okay.\n</y3k-hands>\n\n'));
   assert.equal(handsNote({ host: '' }), bare);
 });
@@ -103,9 +106,12 @@ await ok('the computer\'s question: once for each folder and account, naming the
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
   // (0.3.31: what holds the commands, then what asks, then what neither holds: said in that order, and no more than was tried)
-  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder and a scratch folder, and a command cannot start a server on this computer, reach one, or use the sign-in your keychain keeps for git\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
-  assert.match(more, /Still in reach: what a command can read elsewhere on this computer, the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach or write, it may\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
+  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder and a scratch folder, and a command cannot start a server on this computer, reach one, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
+  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
   assert.ok(!/cannot push|can't push|never push/.test(text), 'a push is said as what happens today, not as a wall');
+  // (13 Dec, the real run with the folder under the home folder: a command is kept out of the home folder, so the
+  // words no longer say it can read "elsewhere on this computer")
+  assert.ok(!/read elsewhere on/.test(text), 'what a command reads is said as the run found it');
   // (a merge on this computer changes nothing anyone else sees, and is not asked about: the words say which merging)
   assert.equal(handsVerdict('git merge dev'), null);
   assert.ok(!/real lock/.test(more), 'the sign-in is what lets a push through, never a lock against it');

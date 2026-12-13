@@ -838,6 +838,11 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   assert.match(item, /Pushing, merging, publishing and deploying wait for your okay each time/);
   assert.match(item, /they do not work while you are live, never in its hours alone/);
   assert.match(item, /"always" is kept in this browser until you sign out/);
+  // (0.3.31: what the hands read is said as the real run found it on 13 Dec, with the folder under the home folder)
+  assert.match(item, /Its file tools read and change files only in that folder too\. Outside that folder a command does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file is one we saw\)\./);
+  assert.match(item, /what they let Claude Code reach, read or write the hands may/);
+  assert.match(item, /What a command can read outside your home folder \(the system's own files, say\), and a key written into the folder's own files, are still within their reach\./);
+  assert.ok(!/read elsewhere on/.test(item), 'the terms say what a command reads as the run found it');
   // …and both say its memory goes with them, when it codes as itself (code-view.js withSelf)
   assert.match(item, /If you let your presence code as itself in kode, its memory, with what it knows of you, goes with them/);
   const sheet = mainSrc.slice(mainSrc.indexOf("consent({ kind: 'hands-room'"), mainSrc.indexOf('live: () => social.isHosting()'));

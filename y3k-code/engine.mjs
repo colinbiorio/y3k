@@ -214,6 +214,7 @@ export function handsNote({ host = '' } = {}) {
     '<y3k-hands>',
     'Every command you run in this conversation is held in Claude Code\'s sandbox, and nothing here switches it off. Its edges, so that no turn is spent finding them one refusal at a time:',
     '- A command writes only inside this folder and in $TMPDIR, and the file tools write only inside this folder. Give a tool that keeps its cache at home a place in $TMPDIR (npm install --cache "$TMPDIR/npm"). In the folder, git\'s own config and hooks stay as they are: a commit works; a command that would change them (git remote add, git init) does not.',
+    `- Reading is held too: the file tools read inside this folder, and a command can also read the system's own files, but not the rest of ${who}'s home folder. If what you need is there, say so.`,
     '- A command cannot start a server on this computer, reach one, or list what else is running (ps, pgrep). A test that opens a port fails here: say what could not be run, and why, and go on with the rest.',
     `- When a command needs a host on the internet, the sandbox's own message says how it may be reached: it may ask ${who}, or tell you to name the host with the command. Do as it says, once. If the host stays refused, say which one you needed.`,
     '- A push, gh, and a fetch or pull that needs a sign-in do not work from here yet: those sign-ins are kept out of the sandbox\'s reach. Commit your work and say what is ready to push.',
