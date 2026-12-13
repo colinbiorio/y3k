@@ -10,20 +10,22 @@
 // Every outside thing is a stand-in (test/fakes/claude.mjs); no real browser is opened and no model is called.
 import assert from 'node:assert';
 import { request } from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, statSync, readdirSync, symlinkSync, chmodSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
-import { createEngine, VERSION, selfBlock, cleanSelf, ownerHash } from '../y3k-code/engine.mjs';
+import { createEngine, VERSION, HANDS_ROOM, selfBlock, cleanSelf, ownerHash } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
-import { createHttp, SITE_ORIGINS } from '../y3k-code/http.mjs';
+import { createHttp, SITE_ORIGINS, PORTS } from '../y3k-code/http.mjs';
 import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
-import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE } from '../y3k-code/adapters/claude.mjs';
-import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE } from '../y3k-code/hands.mjs';
+import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE,
+  handsSandbox, ownAddresses, handsLoose, handsSettingsFiles, HANDS_LOOSE_KEYS, HANDS_SETTINGS_MAX, HOST_NEARBY, HOST_LASTS, HOST_UNREAD, createAdapter } from '../y3k-code/adapters/claude.mjs';
+import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
+  hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
@@ -216,8 +218,7 @@ const WORDS_QUIET = [
   msg('make the publish step safer'), 'git commit -m "make the publish step safer"', 'git commit -m "fix\n\nmake the publish step safer"',
   'git commit -am "make the publish step safer"', msg("make the 'publish' step safer (see the deploy notes)"),
   msg('fix the wake\n\nnpm publish waits for the card'), 'git commit -m "fix the wake\n\nnpm publish waits for the card"',
-  "gh pr comment 5 --body \"$(cat <<'EOF'\nmake the release notes\nEOF\n)\"", 'gh pr comment 5 --body "make the release notes"',
-  "gh pr comment 5 --body \"$(cat <<'EOF'\nfix the wake\n\ngit push happens later\nEOF\n)\"", "git tag -a v2 -m \"$(cat <<'EOF'\nmake publish safer\nEOF\n)\"",
+  "git tag -a v2 -m \"$(cat <<'EOF'\nmake publish safer\nEOF\n)\"",
   msg('a list, with commas.\n\n# a heading, with a reason\n- one, and two (a robot)\n\tnpm publish waits'),
   // (a line that only looks like the end is not the end, to any of the shells)
   msg('the end is not here\n EOF\nnpm publish waits for the card'),
@@ -230,6 +231,16 @@ const WHOLE = [msg("don't double the wake\n\nnpm publish waits for the card"), m
   msg('fix the wake\n\nnpm publish waits for the card') + 'x',
   msg('a list, with commas.\n\n# a heading, with a reason\n- é, and 🤖 (a robot)\n\tnpm publish waits'), 'git commit -m "fix the wake — npm publish waits"',
   msg('fix the wake\nEOF is not the end\n\nnpm publish waits for the card')];
+// WHAT IS POSTED ON GITHUB FOR EVERYONE ASKS (0.3.31, 13 Dec 2026): a comment, a review, an issue, a gist are public
+// the moment they are made, and nothing takes them back from who was told. Reading says nothing, as before. And the
+// words a comment carries are still only words: it asks for being a post (the reason says so), not for what it says.
+const POSTS = ['gh pr comment 5 --body "make the release notes"', "gh pr comment 5 --body \"$(cat <<'EOF'\nmake the release notes\nEOF\n)\"",
+  "gh pr comment 5 --body \"$(cat <<'EOF'\nfix the wake\n\ngit push happens later\nEOF\n)\"", 'gh pr edit 5 --title "x"', 'gh pr review 5 --approve', 'gh pr close 5', 'gh pr reopen 5', 'gh pr ready 5',
+  'gh pr lock 5', 'gh pr update-branch 5', 'gh pr revert 5', 'gh issue create --title "t" --body "b"', 'gh issue comment 3 --body "hello"', 'gh issue close 3', 'gh issue edit 3 --add-label bug',
+  'gh issue reopen 3', 'gh issue delete 3', 'gh issue transfer 3 o/r', 'gh issue pin 3', 'gh issue develop 3', 'gh gist create notes.md', 'gh gist edit abc', 'gh gist delete abc',
+  'gh -R o/r pr comment 5 --body "x"', 'gh pr -R o/r comment 5 --body x', 'cd app && gh issue comment 3 -b hi', 'x=$(gh pr comment 5 -b hi)', 'bash -lc "gh pr comment 5 -b hi"'];
+const POSTS_QUIET = ['gh pr', 'gh issue', 'gh gist', 'gh pr --help', 'gh pr view 12', 'gh pr list', 'gh pr status', 'gh pr checks 5', 'gh pr diff 5', 'gh pr checkout 5', 'gh issue list', 'gh issue view 3',
+  'gh issue status', 'gh gist list', 'gh gist view abc', 'gh gist clone abc', 'gh pr view 5 --comments', 'gh pr list --search "comment"', 'gh issue list --label "close"'];
 // what reads a saved sign-in is never run by the hands (a push or a merge could be done with it, past every card)
 const CREDS = ['gh auth token', 'gh auth status -t', 'gh auth status --show-token', 'git credential fill', 'printf "host=github.com\\n" | git credential fill',
   'git credential-osxkeychain get', 'security find-internet-password -s github.com -w',
@@ -242,6 +253,8 @@ await ok('pushing, merging, publishing and deploying ask, however they are spell
   for (const c of WORDS) assert.equal(handsVerdict(c)?.decision, 'ask', c);
   for (const c of WORDS_QUIET) assert.equal(handsVerdict(c), null, c);
   for (const c of WHOLE) assert.equal(handsVerdict(c)?.decision, 'ask', c);
+  for (const c of POSTS) assert.deepEqual(handsVerdict(c), { decision: 'ask', reason: 'This changes something on GitHub. Your presence\'s hands ask you first.' }, c);
+  for (const c of POSTS_QUIET) assert.equal(handsVerdict(c), null, c);
   assert.deepEqual(handsVerdict('gcloud app deploy'), { decision: 'ask', reason: 'This may push, merge, publish or deploy, so your presence\'s hands ask you first.' });
   // where only the backstop found it, the card says so plainly
   for (const c of ['cat notes.md # then vercel --prod', "echo 'heroku deploy'"]) {
@@ -512,14 +525,284 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
 });
 
 await ok('the hands only on a Claude Code that has all of it: too old, unknown, or no way to run the hook, and they are not started', () => {
-  assert.equal(handsReady({ version: '2.1.332' }), null);
-  const old = handsReady({ version: '2.1.283' });
+  const mac = { platform: 'darwin', read: () => null };   // (the person's own settings are never read by a test)
+  assert.equal(handsReady({ version: '2.1.332', ...mac }), null);
+  const old = handsReady({ version: '2.1.283', ...mac });
   assert.equal(old.code, 'old-client');
   assert.match(old.error, /^Your presence's hands need Claude Code 2\.1\.295 or newer, which can be made to ask you before anything is pushed or deployed \(this one is 2\.1\.283\)\. To update it, run claude update in Terminal, then try again\.$/);
-  assert.equal(handsReady({ version: null }).code, 'old-client', 'a version it cannot read is not taken for a new one');
-  const none = handsReady({ version: '2.1.332', hook: () => null });
+  assert.equal(handsReady({ version: null, ...mac }).code, 'old-client', 'a version it cannot read is not taken for a new one');
+  const none = handsReady({ version: '2.1.332', hook: () => null, ...mac });
   assert.equal(none.code, 'no-hook');
   assert.match(none.error, /need Node\.js on this computer to read each command before it runs/);
+});
+
+// ── y3kode 0.3.31: the sandbox ────────────────────────────────────────────────────────────────────────────────────
+await ok('the hands\' settings hold the sandbox whole: nothing runs outside it, nothing weaker, this computer\'s own doors shut by port and by name', () => {
+  const theirs = '/Users/c/.claude/settings.json';
+  const h = denyRules('/cfg', { hands: { ports: [50123], addresses: ['192.168.1.20', '[fe80::1]'], settings: theirs }, platform: 'darwin', home: '/Users/c', env: {} });
+  assert.deepStrictEqual(Object.keys(h), ['permissions', 'disableSkillShellExecution', 'disableClaudeAiConnectors', 'sandbox']);
+  assert.deepStrictEqual(h.sandbox, {
+    enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false,
+    enableWeakerNestedSandbox: false, allowNestedUserNamespaces: false, enableWeakerNetworkIsolation: false, allowAppleEvents: false,
+    filesystem: { disabled: false },
+    network: { allowLocalBinding: false, allowAllUnixSockets: false,
+      deniedDomains: ['*:47821', '*:47822', '*:47823', '*:47824', '*:47825', '*:47826', '*:47827', '*:47828', '*:47829', '*:47830', '*:50123',
+        'localhost', '*.localhost', '127.0.0.1', '0.0.0.0', '::1', '::', '192.168.1.20', '[fe80::1]'] },
+  });
+  // by name, what is never in it: a command taken out of the sandbox, a host opened unasked, a socket or a service of
+  // this computer's, another proxy in place of Claude Code's (which would not read the list above), more to write or read
+  for (const k of ['excludedCommands', 'ignoreViolations', 'ripgrep', 'credentials']) assert.ok(!(k in h.sandbox), k);
+  for (const k of ['allowedDomains', 'allowUnixSockets', 'allowMachLookup', 'httpProxyPort', 'socksProxyPort', 'tlsTerminate', 'strictAllowlist']) assert.ok(!(k in h.sandbox.network), k);
+  assert.deepStrictEqual(Object.keys(h.sandbox.filesystem), ['disabled'], 'no allowWrite, no allowRead: the folder it works in, and what the rules keep');
+  // the engine's own ports first, by number, whatever the name: the lock on its door (http.mjs PORTS)
+  assert.deepStrictEqual(PORTS, [47821, 47822, 47823, 47824, 47825, 47826, 47827, 47828, 47829, 47830]);
+  assert.deepStrictEqual(h.sandbox.network.deniedDomains.slice(0, PORTS.length), PORTS.map((p) => `*:${p}`));
+  assert.deepStrictEqual(HANDS_SANDBOX_NEARBY, ['localhost', '*.localhost', '127.0.0.1', '0.0.0.0', '::1', '::']);
+  const bare = [...PORTS.map((p) => `*:${p}`), ...HANDS_SANDBOX_NEARBY];
+  assert.deepStrictEqual(handsSandbox().network.deniedDomains, bare, 'with no door and no address known, the ports and the names all the same');
+  assert.deepStrictEqual(handsSandbox({ ports: 'x', addresses: 7 }), handsSandbox(), 'what is not a list is no list');
+  assert.deepStrictEqual(handsSandbox({ ports: [50123, 50123, 47821, 0, -1, 70000, 1.5, '80', null], addresses: ['10.0.0.5', '10.0.0.5', '', null, 5, '127.0.0.1'] }).network.deniedDomains,
+    [...PORTS.map((p) => `*:${p}`), '*:50123', ...HANDS_SANDBOX_NEARBY, '10.0.0.5'], 'each port and each address once; what is not one is left out');
+  // the settings that hold it are not the hands' to change: the person's own file, and the folder's two
+  const deny = h.permissions.deny;
+  assert.ok(deny.includes('Edit(//Users/c/.claude/settings.json)'), 'their own file');
+  for (const r of ['Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)']) assert.ok(HANDS_DENY.includes(r) && deny.includes(r), r);
+  assert.ok(!denyRules('/cfg', { hands: {}, platform: 'darwin', home: '/Users/c', env: {} }).permissions.deny.includes('Edit(//Users/c/.claude/settings.json)'), 'no path given, no rule for one');
+  // every hands' settings carry it, with a hook or without; kode's never do
+  assert.deepStrictEqual(denyRules('/cfg', { hands: {}, platform: 'darwin' }).sandbox, handsSandbox());
+  assert.deepStrictEqual(denyRules('/cfg', { hands: { hook: { command: '/n', args: ['/h.mjs'] } }, platform: 'darwin' }).sandbox, handsSandbox());
+  assert.ok(!('sandbox' in denyRules('/cfg')) && !('sandbox' in denyRules('/cfg', { compact: { command: '/n', args: ['/k.mjs'] } })), 'kode\'s commands run as they always have');
+});
+
+await ok('this computer\'s own addresses, as the sandbox\'s list reads them: each once, the loopback left to the names, the furthest-reaching first', () => {
+  const nets = {
+    lo0: [{ address: '127.0.0.1', family: 'IPv4' }, { address: '::1', family: 'IPv6' }, { address: 'fe80::1%lo0', family: 'IPv6' }],
+    en0: [{ address: 'fe80::18C2:1%en0', family: 'IPv6' }, { address: '192.168.1.20', family: 'IPv4' }, { address: '2600:1700:AB::1', family: 'IPv6' }, { address: '192.168.1.20', family: 'IPv4' }],
+    utun0: [{ address: 'not an address' }, {}, null],
+    bad: null,
+  };
+  assert.deepStrictEqual(ownAddresses(nets), ['192.168.1.20', '[2600:1700:ab::1]', '[fe80::1]', '[fe80::18c2:1]']);
+  assert.deepStrictEqual(ownAddresses(nets, 2), ['192.168.1.20', '[2600:1700:ab::1]'], 'cut, the link-local ones go first');
+  assert.deepStrictEqual(ownAddresses({}), []);
+  assert.deepStrictEqual(ownAddresses(null), []);
+  // (this computer's real ones: only their shape is checked, never printed)
+  const real = ownAddresses();
+  assert.ok(Array.isArray(real) && real.length <= 64);
+  for (const a of real) assert.match(a, /^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:.]+\])$/);
+  assert.ok(!real.includes('127.0.0.1') && !real.includes('[::1]'));
+  assert.equal(new Set(real).size, real.length);
+  assert.deepStrictEqual(handsSandbox({ addresses: real }).network.deniedDomains.slice(PORTS.length + HANDS_SANDBOX_NEARBY.length), real, 'carried onto the list as they are');
+});
+
+await ok('a setting of the person\'s own that would open the sandbox is found and named: in their file or the folder\'s two; one that cannot be read counts as one', () => {
+  const env = { CLAUDE_CONFIG_DIR: '/h/.claude' };
+  const [user, shared, local] = ['/h/.claude/settings.json', '/w/.claude/settings.json', '/w/.claude/settings.local.json'];
+  assert.deepStrictEqual(handsSettingsFiles({ cwd: '/w', env }), [user, shared, local]);
+  assert.deepStrictEqual(handsSettingsFiles({ env }), [user]);
+  const from = (files) => (p) => (p in files ? files[p] : null);
+  const loose = (files, cwd = '/w') => handsLoose({ cwd, env, read: from(files) });
+  const nest = (key, v) => key.split('.').reduceRight((inner, k) => ({ [k]: inner }), v);
+  assert.equal(loose({}), null, 'no settings anywhere');
+  assert.equal(loose({ [user]: '{}', [shared]: '{"permissions":{"allow":["Bash(ls)"]}}', [local]: '{"sandbox":{"enabled":true}}' }), null);
+  assert.deepStrictEqual(HANDS_LOOSE_KEYS, ['sandbox.excludedCommands', 'sandbox.network.allowUnixSockets', 'sandbox.network.allowMachLookup',
+    'sandbox.network.httpProxyPort', 'sandbox.network.socksProxyPort', 'sandbox.filesystem.allowRead']);
+  const SET = { 'sandbox.excludedCommands': ['gh *'], 'sandbox.network.allowUnixSockets': ['/var/run/docker.sock'], 'sandbox.network.allowMachLookup': ['com.apple.x'],
+    'sandbox.network.httpProxyPort': 8080, 'sandbox.network.socksProxyPort': 0, 'sandbox.filesystem.allowRead': ['~/.ssh'] };
+  assert.deepStrictEqual(Object.keys(SET), HANDS_LOOSE_KEYS, 'one for each key');
+  for (const [key, v] of Object.entries(SET)) for (const file of [user, shared, local]) assert.deepStrictEqual(loose({ [file]: JSON.stringify(nest(key, v)) }), { file, key }, `${key} in ${file}`);
+  // any value that is set counts: a port of 0, a word, an object (their meaning is Claude Code's to read, not ours to guess)
+  for (const v of [0, 1, '', 'x', true, {}, ['x']]) assert.deepStrictEqual(loose({ [user]: JSON.stringify(nest('sandbox.network.socksProxyPort', v)) }), { file: user, key: 'sandbox.network.socksProxyPort' }, JSON.stringify(v));
+  // and set to nothing is not set
+  for (const v of [[], null, false]) for (const key of HANDS_LOOSE_KEYS) assert.equal(loose({ [user]: JSON.stringify(nest(key, v)) }), null, `${key}: ${JSON.stringify(v)}`);
+  for (const odd of [{ sandbox: {} }, { sandbox: null }, { sandbox: 'x' }, { sandbox: [] }, { sandbox: { network: 5 } }, { sandbox: { network: ['httpProxyPort'] } }, { sandbox: { filesystem: [] } }, {}, [], [nest('sandbox.excludedCommands', ['x'])], 5, null]) {
+    assert.equal(loose({ [user]: JSON.stringify(odd) }), null, JSON.stringify(odd));
+  }
+  // the first file that holds one is named; in one file, the first key in the list's order
+  assert.deepStrictEqual(loose({ [user]: JSON.stringify(nest('sandbox.network.httpProxyPort', 1)), [local]: JSON.stringify(nest('sandbox.excludedCommands', ['x'])) }), { file: user, key: 'sandbox.network.httpProxyPort' });
+  assert.deepStrictEqual(loose({ [user]: '{}', [local]: JSON.stringify(nest('sandbox.excludedCommands', ['x'])) }), { file: local, key: 'sandbox.excludedCommands' });
+  assert.deepStrictEqual(loose({ [user]: JSON.stringify({ sandbox: { filesystem: { allowRead: ['/x'] }, excludedCommands: ['x'] } }) }), { file: user, key: 'sandbox.excludedCommands' });
+  // with no folder, their own file alone is read
+  assert.equal(handsLoose({ env, read: from({ [local]: JSON.stringify(nest('sandbox.excludedCommands', ['x'])) }) }), null);
+  // a byte-order mark does not hide one
+  assert.deepStrictEqual(loose({ [user]: '\uFEFF' + JSON.stringify(nest('sandbox.excludedCommands', ['x'])) }), { file: user, key: 'sandbox.excludedCommands' });
+  // what the hands' own file pins, or Claude Code itself bounds, does not stop them (said in HANDS.md)
+  assert.equal(loose({ [user]: JSON.stringify({ sandbox: { enabled: false, allowUnsandboxedCommands: true, enableWeakerNetworkIsolation: true, ignoreViolations: { '*': ['/x'] },
+    network: { allowedDomains: ['example.com'], allowLocalBinding: true, allowAllUnixSockets: true }, filesystem: { allowWrite: ['/x'], denyRead: ['/y'] } }, permissions: { allow: ['Bash(*)'], deny: ['Read(./x)'] } }) }), null);
+  // a file that is there and cannot be read stops them, and says so (key: null)
+  assert.deepStrictEqual(handsLoose({ cwd: '/w', env, read: (p) => { if (p === shared) throw new Error('EACCES'); return null; } }), { file: shared, key: null });
+  // one that is not JSON: only if it names a key, or could spell one another way (a backslash, for a more forgiving reader)
+  assert.deepStrictEqual(loose({ [local]: '{ "sandbox": { "excludedCommands": ["gh *"], } }' }), { file: local, key: null }, 'a trailing comma, and a key named');
+  assert.deepStrictEqual(loose({ [local]: '// mine\n{ sandbox: { network: { allowUnixSockets: ["/s"] } } }' }), { file: local, key: null });
+  assert.deepStrictEqual(loose({ [local]: '{ "sandbox": { "exclu\\u0064edCommands": ["gh *"], } }' }), { file: local, key: null }, 'the key spelled with an escape');
+  assert.deepStrictEqual(loose({ [local]: '{ "hooks": "C:\\\\x", }' }), { file: local, key: null });
+  assert.deepStrictEqual(loose({ [local]: '{"sandbox":{"exclu\\u0064edCommands":["gh *"]}}' }), { file: local, key: 'sandbox.excludedCommands' }, 'in plain JSON an escape is read as JSON reads it');
+  assert.equal(loose({ [local]: '{ not json at all' }), null, 'one that names none says nothing of the sandbox, whoever reads it');
+  assert.equal(loose({ [local]: '' }), null);
+  // and a broken file sooner does not hide a loosening later
+  assert.deepStrictEqual(loose({ [user]: '{ not json', [local]: JSON.stringify(nest('sandbox.network.allowUnixSockets', ['/s'])) }), { file: local, key: 'sandbox.network.allowUnixSockets' });
+});
+
+await ok('their settings as they really are on a disk: none, harmless, loosening, broken, a folder in a file\'s place, too large, locked, a link that goes round, their folder locked', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'y3k-loose-'));
+  try {
+    const home = join(dir, 'home'), work = join(dir, 'work');
+    const env = { CLAUDE_CONFIG_DIR: home };
+    const [user, shared, local] = [join(home, 'settings.json'), join(work, '.claude', 'settings.json'), join(work, '.claude', 'settings.local.json')];
+    assert.equal(handsLoose({ cwd: work, env }), null, 'no folders at all');
+    mkdirSync(home);
+    mkdirSync(join(work, '.claude'), { recursive: true });
+    assert.equal(handsLoose({ cwd: work, env }), null, 'folders, no files');
+    writeFileSync(user, JSON.stringify({ permissions: { allow: ['Bash(ls)'] }, model: 'opus' }));
+    writeFileSync(shared, JSON.stringify({ sandbox: { enabled: true, network: { allowedDomains: ['example.com'] } } }));
+    writeFileSync(local, '{}');
+    assert.equal(handsLoose({ cwd: work, env }), null, 'harmless files');
+    writeFileSync(local, JSON.stringify({ sandbox: { network: { allowUnixSockets: ['/var/run/docker.sock'] } } }));
+    assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: local, key: 'sandbox.network.allowUnixSockets' });
+    assert.equal(handsLoose({ env }), null, 'with no folder, the folder\'s files are not read');
+    assert.deepStrictEqual(handsReady({ version: '2.1.332', platform: 'darwin', cwd: work, env }).code, 'loose-sandbox', 'and the start reads them itself');
+    assert.equal(handsReady({ version: '2.1.332', platform: 'darwin', env }), null);
+    writeFileSync(local, '{}');
+    writeFileSync(shared, '{ "sandbox": { "excludedCommands": ["gh *"], } }');
+    assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: shared, key: null });
+    writeFileSync(shared, '{ not json at all');
+    assert.equal(handsLoose({ cwd: work, env }), null);
+    writeFileSync(shared, '[]');
+    assert.equal(handsLoose({ cwd: work, env }), null);
+    // a folder where the file would be: it is there, and it cannot be read
+    rmSync(shared);
+    mkdirSync(shared);
+    assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: shared, key: null });
+    rmSync(shared, { recursive: true });
+    // a file where the folder would be: no settings there at all
+    rmSync(join(work, '.claude'), { recursive: true });
+    writeFileSync(join(work, '.claude'), 'not a folder');
+    assert.equal(handsLoose({ cwd: work, env }), null);
+    rmSync(join(work, '.claude'));
+    mkdirSync(join(work, '.claude'));
+    // too large to be read is not read
+    assert.equal(HANDS_SETTINGS_MAX, 2_000_000);
+    writeFileSync(user, ' '.repeat(HANDS_SETTINGS_MAX - 2) + '{}');
+    assert.equal(handsLoose({ cwd: work, env }), null, 'at the limit: read');
+    writeFileSync(user, ' '.repeat(HANDS_SETTINGS_MAX - 1) + '{}');
+    assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: user, key: null }, 'one byte past it: not read, and so not trusted');
+    // locked against this very account (not when the suite runs as root, which reads anything)
+    writeFileSync(user, '{}');
+    if (process.getuid?.() !== 0) {
+      chmodSync(user, 0o000);
+      try { assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: user, key: null }); } finally { chmodSync(user, 0o600); }
+    }
+    assert.equal(handsLoose({ cwd: work, env }), null);
+    // a link that goes round on itself: it is there, and it cannot be read
+    rmSync(user);
+    symlinkSync('settings.json', user);
+    assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: user, key: null }, 'a link to itself');
+    rmSync(user);
+    // a link to nothing: no settings there, as Claude Code finds none
+    symlinkSync(join(dir, 'nowhere.json'), user);
+    assert.equal(handsLoose({ cwd: work, env }), null, 'a link to nothing');
+    rmSync(user);
+    // their folder itself locked: what is in it cannot be known, so it is not trusted
+    writeFileSync(user, '{}');
+    if (process.getuid?.() !== 0) {
+      chmodSync(home, 0o000);
+      try { assert.deepStrictEqual(handsLoose({ cwd: work, env }), { file: user, key: null }, 'a locked folder'); } finally { chmodSync(home, 0o700); }
+    }
+    assert.equal(handsLoose({ cwd: work, env }), null);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+await ok('the hands only where their sandbox was tried: a Mac, the Claude Code it was tried with or newer, and settings of the person\'s own that leave it whole', () => {
+  assert.deepStrictEqual(HANDS_SANDBOX_PLATFORMS, ['darwin']);
+  assert.equal(HANDS_SANDBOX_MIN, '2.1.332');
+  assert.ok(versionAtLeast(HANDS_SANDBOX_MIN, HANDS_HOOK_MIN), 'the sandbox\'s floor is not below the hook\'s');
+  const mac = { platform: 'darwin', read: () => null };
+  for (const version of ['2.1.332', '2.1.333', '2.2.0', '3.0.0']) assert.equal(handsReady({ version, ...mac }), null, version);
+  const NO_SANDBOX = { ok: false, code: 'no-sandbox', error: 'Your presence\'s hands work only on a Mac for now: that is where what they run has been tried and is kept inside the folder they work in. Kode works here as it always has.' };
+  for (const platform of ['linux', 'win32', 'freebsd', 'Darwin', '', null]) for (const version of ['2.1.332', '2.1.200', null]) assert.deepStrictEqual(handsReady({ version, platform, read: () => null }), NO_SANDBOX, `${platform} ${version}`);
+  for (const version of ['2.1.295', '2.1.300', '2.1.331']) {
+    assert.deepStrictEqual(handsReady({ version, ...mac }), { ok: false, code: 'old-client',
+      error: `Your presence's hands need Claude Code 2.1.332 or newer, which keeps what they run inside the folder they work in (this one is ${version}). To update it, run claude update in Terminal, then try again.` });
+  }
+  // (below the hook's own floor, or not known: the older sentence, as before)
+  assert.match(handsReady({ version: '2.1.294', ...mac }).error, /need Claude Code 2\.1\.295 or newer, which can be made to ask you/);
+  assert.match(handsReady({ version: null, ...mac }).error, /need Claude Code 2\.1\.295 or newer, which can be made to ask you/);
+  // their settings: read where Claude Code reads them, their own file first, then the folder's two
+  const env = { CLAUDE_CONFIG_DIR: '/h/.claude' };
+  const seen = [];
+  const reader = (files) => (p) => { seen.push(p); return p in files ? files[p] : null; };
+  assert.equal(handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', env, read: reader({}) }), null);
+  assert.deepStrictEqual(seen, ['/h/.claude/settings.json', '/w/.claude/settings.json', '/w/.claude/settings.local.json']);
+  assert.deepStrictEqual(handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', env, read: reader({ '/w/.claude/settings.local.json': '{"sandbox":{"excludedCommands":["gh *"]}}' }) }),
+    { ok: false, code: 'loose-sandbox', file: '/w/.claude/settings.local.json', key: 'sandbox.excludedCommands',
+      error: 'Your presence\'s hands were not started: a setting of your own Claude Code (sandbox.excludedCommands, in /w/.claude/settings.local.json) loosens what keeps their commands inside the folder they work in. Kode works as it always has.' });
+  assert.deepStrictEqual(handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', env, read: () => { throw new Error('EACCES'); } }),
+    { ok: false, code: 'loose-sandbox', file: '/h/.claude/settings.json', key: null,
+      error: 'Your presence\'s hands were not started: they could not read your Claude Code settings at /h/.claude/settings.json, so they cannot tell that their commands would stay inside the folder they work in. Kode works as it always has.' });
+  // the order: the system, the Claude Code, the hook, and only then their settings (never read for a start refused sooner)
+  let reads = 0;
+  const open = () => { reads += 1; return '{"sandbox":{"network":{"httpProxyPort":8080}}}'; };
+  assert.equal(handsReady({ version: '2.1.332', platform: 'linux', cwd: '/w', env, read: open }).code, 'no-sandbox');
+  assert.equal(handsReady({ version: '2.1.331', platform: 'darwin', cwd: '/w', env, read: open }).code, 'old-client');
+  assert.equal(handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', env, read: open, hook: () => null }).code, 'no-hook');
+  assert.equal(reads, 0);
+  assert.equal(handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', env, read: open }).code, 'loose-sandbox');
+  assert.equal(reads, 1, 'the first file that opens it is enough');
+});
+
+await ok('the hosts a command lists for itself: one on this computer or its network stops it, a list that cannot be read stops it, public ones are Claude Code\'s to weigh', () => {
+  const NEAR = { decision: 'deny', reason: 'Your presence\'s hands reach public hosts only: this command lists one that is this computer or its own network.' };
+  const UNREAD = { decision: 'deny', reason: 'Your presence\'s hands could not read the hosts this command lists for itself, so it was not run.' };
+  for (const list of [undefined, null, [], ['example.com'], ['example.com:443'], ['*.example.com'], ['EXAMPLE.com'], [' example.com '], ['example.com.'], ['93.184.216.34'], ['93.184.216.34:8080'],
+    ['[2606:2800:220:1:248:1893:25c8:1946]'], ['[2606:2800:220:1:248:1893:25c8:1946]:443'], ['github.com', 'registry.npmjs.org', 'api.github.com:443'], ['xn--bcher-kva.example'], ['_dmarc.example.com'],
+    Array.from({ length: 100 }, (_, i) => `h${i}.example.com`), [`${'a'.repeat(256)}.com`]]) assert.equal(hostsVerdict(list), null, JSON.stringify(list)?.slice(0, 80));
+  // this computer and its network, however the entry spells it (the look's own reading: look.mjs)
+  for (const h of ['localhost', 'localhost:47821', 'LOCALHOST', 'LocalHost:80', 'x.localhost', '*.localhost', 'localhost.',
+    '127.0.0.1', '127.0.0.1:47821', ' 127.0.0.1 ', '127.0.0.1.', '127.1', '2130706433', '0x7f.1', '017700000001', '0177.0.0.1', '0', '0.0.0.0',
+    '[::1]', '[::1]:8080', '[0:0:0:0:0:0:0:1]', '[::]', '[::ffff:127.0.0.1]', '[::ffff:7f00:1]', '[::127.0.0.1]', '[64:ff9b::7f00:1]', '[::ffff:192.168.1.1]',
+    '10.0.0.5', '192.168.1.1:80', '172.16.3.4', '169.254.169.254', '100.64.0.1', '224.0.0.1', '255.255.255.255', '[fe80::1]', '[fec0::1]', '[fd00::1]', '[ff02::1]',
+    'router', '-', 'printer.local', '*.local', 'nas.lan', '*.lan', 'box.home.arpa', 'intranet.internal', '*.internal']) {
+    assert.deepStrictEqual(hostsVerdict([h]), NEAR, h);
+    assert.deepStrictEqual(hostsVerdict(['example.com', h]), NEAR, `after a public one: ${h}`);
+    assert.deepStrictEqual(hostsVerdict([h, 'example.com']), NEAR, `before a public one: ${h}`);
+  }
+  // not a list of hosts as Claude Code writes one: not guessed at
+  for (const list of ['example.com', {}, 5, true, [5], [null], [undefined], [true], [['example.com']], ['exa mple.com'], ['exa\nmple.com'], ['http://example.com'], ['example.com/path'], ['user@example.com'], ['a,b.com'],
+    ['example.com:'], ['example.com:999999'], ['example.com:80:80'], [''], [' '], ['*'], ['*.'], ['*.*.example.com'], ['.'], ['..'], ['.example.com'], ['example..com'], ['[::1'], ['::1'], ['[zz::1]'], ['[1::2::3]'], ['bücher.example'],
+    [`${'a'.repeat(257)}.com`], Array.from({ length: 101 }, (_, i) => `h${i}.example.com`), ['example.com', 5], ['example.com', 'exa mple.com']]) assert.deepStrictEqual(hostsVerdict(list), UNREAD, JSON.stringify(list)?.slice(0, 80));
+  // the first entry that stops it gives the reason
+  assert.deepStrictEqual(hostsVerdict(['localhost', 5]), NEAR);
+  assert.deepStrictEqual(hostsVerdict([5, 'localhost']), UNREAD);
+  // through the hook itself, as Claude Code runs it: the list comes on the Bash call's own input (tried for real, auto mode)
+  assert.ok(HANDS_HOOK_SOURCE.includes(hostsVerdict.toString()), 'the hook carries this very reading');
+  const dir = mkdtempSync(join(tmpdir(), 'y3k-hook-hosts-'));
+  try {
+    const file = join(dir, HOOK_FILE);
+    writeFileSync(file, HANDS_HOOK_SOURCE, { mode: 0o600 });
+    const { command, args } = hookCommand(file, { electron: undefined, keep: { home: '/Users/colin', paths: ['/Users/colin/.ssh'] } });
+    const said = (tool_name, tool_input) => {
+      const r = spawnSync(command, args, { input: JSON.stringify({ session_id: 's', hook_event_name: 'PreToolUse', cwd: '/Users/colin/y3k', permission_mode: 'auto', tool_name, tool_input, tool_use_id: 't' }), encoding: 'utf8', timeout: 15000 });
+      assert.equal(r.status, 0, r.stderr);
+      return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null;
+    };
+    const deny = (reason) => ({ hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason });
+    const CURL = 'curl -sS https://example.com';
+    assert.equal(said('Bash', { command: CURL, description: 'fetch' }), null, 'no list: nothing to say');
+    assert.equal(said('Bash', { command: CURL, description: 'fetch', allowed_domains: ['example.com'] }), null, 'a public host: nothing to say');
+    assert.deepStrictEqual(said('Bash', { command: 'curl -sS http://127.0.0.1:47821/approve', allowed_domains: ['127.0.0.1:47821'] }), deny(NEAR.reason), 'the engine\'s own door, listed');
+    assert.deepStrictEqual(said('Bash', { command: 'npm test', allowed_domains: ['example.com', 'localhost'] }), deny(NEAR.reason), 'whatever the command\'s own words');
+    assert.deepStrictEqual(said('Bash', { command: CURL, allowed_domains: 'example.com' }), deny(UNREAD.reason));
+    assert.deepStrictEqual(said('Bash', { command: CURL, allowed_domains: ['example.com/x'] }), deny(UNREAD.reason));
+    // a push still asks with a public list beside it, and is stopped outright with a nearby one
+    assert.equal(said('Bash', { command: 'git push origin main', allowed_domains: ['github.com'] }).permissionDecision, 'ask');
+    assert.deepStrictEqual(said('Bash', { command: 'git push origin main', allowed_domains: ['192.168.1.7'] }), deny(NEAR.reason), 'even what would only have asked');
+    // a command already refused keeps its own reason
+    const kept = said('Bash', { command: 'cat .env', allowed_domains: ['localhost'] });
+    assert.equal(kept.permissionDecision, 'deny');
+    assert.notEqual(kept.permissionDecisionReason, NEAR.reason);
+    // a watch and a PowerShell command are read alike
+    assert.deepStrictEqual(said('Monitor', { command: 'tail -f log', allowed_domains: ['10.0.0.5'] }), deny(NEAR.reason));
+    assert.deepStrictEqual(said('PowerShell', { command: 'Get-Date', allowed_domains: ['localhost'] }), deny(NEAR.reason));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 await ok('keep going never follows a conversation into the hands, nor speaks to the hands it reaches', async () => {
@@ -565,8 +848,19 @@ const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base
 const opened = [];
 const openUrl = async (url) => { opened.push(url); return { ok: true }; };
 // (and the names it asks for before opening, the test's own: one stands for an address on the network)
-const lookupName = async (name) => (name === 'home.example.net' ? [{ address: '192.168.1.1', family: 4 }] : [{ address: '93.184.216.34', family: 4 }]);
-const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl, lookupName });
+// (0.3.31: each name asked for is kept, and one is slow to answer, for a question withdrawn meanwhile)
+const looked = [];
+const lookupName = async (name) => {
+  looked.push(name);
+  if (name === 'lag.example.net') await new Promise((r) => setTimeout(r, 300));
+  return name === 'home.example.net' ? [{ address: '192.168.1.1', family: 4 }] : [{ address: '93.184.216.34', family: 4 }];
+};
+// (0.3.31: the hands are awake in this engine, on a Mac whatever the computer the suite runs on. The real engine's are
+// asleep until the word is given: HANDS_ROOM, and the checks of it below.)
+// (The engine hands this system on to the adapter, which asks once more as it starts. On a Mac the adapter's own
+// reading of the system is the same, so there the handing-on shows only off a Mac, where every hands start in this
+// file needs it; that the adapter goes by what it is told is checked on its own, below: "asks once more".)
+const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl, lookupName, handsRoom: true, system: 'darwin' });
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
@@ -871,7 +1165,16 @@ try {
     // (and what to keep when Claude Code makes room by itself, 0.3.29: the hands' conversations are told too)
     const keeping = json.hooks.PreCompact[0].hooks[0];
     assert.ok(keeping.args.some((x) => x.endsWith(KEEP_HOOK_FILE)));
-    assert.deepEqual(json, denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath, JSON.stringify(handsKeep(store.dir))] } }, compact: { command: keeping.command, args: keeping.args } }));
+    // (0.3.31: with the sandbox: this engine's own door by the port it really got, this computer's own addresses, and
+    // the person's own Claude Code settings file kept from the hands' file tools)
+    const theirs = join(env.CLAUDE_CONFIG_DIR, 'settings.json');
+    assert.deepEqual(json, denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath, JSON.stringify(handsKeep(store.dir))] }, ports: [port], addresses: ownAddresses(), settings: theirs },
+      compact: { command: keeping.command, args: keeping.args } }));
+    assert.deepEqual(json.sandbox, handsSandbox({ ports: [port], addresses: ownAddresses() }));
+    assert.equal(json.sandbox.enabled, true);
+    assert.equal(json.sandbox.allowUnsandboxedCommands, false);
+    assert.ok(port > 0 && json.sandbox.network.deniedDomains.includes(`*:${port}`), 'the port the door really got, shut');
+    assert.ok(json.permissions.deny.includes(`Edit(${rootPattern(theirs)})`), 'their settings file, kept');
     assert.equal(json.disableAllHooks, false);
     assert.equal(json.hooks.PreToolUse[0].matcher, 'Bash|PowerShell|Monitor');
     assert.ok(handsKeep(store.dir).paths.includes(store.dir), 'y3kode\'s own folder, where this very hook is, kept out');
@@ -1049,8 +1352,307 @@ try {
     un();
   });
 
-  await ok('the engine is 0.3.30 (the hands\' part came with 0.3.27), and its package says so', () => {
-    assert.equal(VERSION, '0.3.30');
+  console.log('\n0.3.31, the sandbox, through the engine:');
+
+  await ok('asleep: y3kode as it ships neither offers the hands nor starts them, new or picked up again, whatever is asked of it; kode is as it was', async () => {
+    assert.equal(HANDS_ROOM, false, 'the word has not been given');
+    assert.match(readFileSync(join(ROOT, 'y3k-code', 'engine.mjs'), 'utf8'), /^export const HANDS_ROOM = false;$/m, 'a constant in the source: no setting, no variable');
+    // nothing that starts the real engine passes the word: in y3kode's own folder only the engine names it
+    const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.name === 'node_modules' ? [] : d.isDirectory() ? sources(join(dir, d.name)) : /\.(mjs|cjs|js|json)$/.test(d.name) ? [join(dir, d.name)] : []));
+    const naming = sources(join(ROOT, 'y3k-code')).filter((f) => /handsRoom|HANDS_ROOM/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(join(ROOT, 'y3k-code').length + 1));
+    assert.deepStrictEqual(naming, ['engine.mjs']);
+    // (a store of its own: first an engine whose hands are awake, to leave a hands conversation behind)
+    const log = join(base, 'asleep.log');
+    const st = createStore(join(base, 'config-asleep'));
+    st.setConfig({ signIn: true });
+    const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
+    const rows = () => { try { return readFileSync(join(st.sessionsDir, 'index.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+    const mine = { ...env, FAKE_CLAUDE_LOG: log };
+    const awake = createEngine({ store: st, consent, env: mine, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    let old;
+    try {
+      assert.equal(awake.hello().hands, true);
+      assert.equal((await awake.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      old = await awake.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(old.ok, true, old.error);
+      await until(() => spawns().find((x) => x.argv.includes(old.providerSessionId)), 'its spawn');
+      await awake.handle({ cmd: 'session.stop', sid: old.sid, owner: OWNER });
+      await until(() => rows().some((x) => x.sid === old.sid && x.ended), 'ended');
+    } finally { awake.shutdown(); }
+    assert.ok(rows().some((x) => x.sid === old.sid && x.hands === true), 'a hands conversation is in the store');
+    const OFF = { ok: false, code: 'hands-off', error: 'Your presence\'s hands are not switched on in this version of y3kode yet. Kode works as it always has.' };
+    // as it ships; and nothing but the word itself is the word: not a truthy value, not a variable, not a setting
+    st.setConfig({ hands: true, handsOn: true, sandbox: true });
+    for (const [what, more] of [['as it ships', {}], ['a one', { handsRoom: 1 }], ['the word as text', { handsRoom: 'true' }], ['an object', { handsRoom: { on: true } }], ['nothing', { handsRoom: undefined }], ['null', { handsRoom: null }]]) {
+      const asleep = createEngine({ store: st, consent, env: { ...mine, HANDS_ROOM: 'true', Y3K_HANDS_ROOM: '1', Y3K_HANDS: '1', Y3KODE_HANDS: 'on' }, bins: { claude: FAKE }, system: 'darwin', ...more });
+      try {
+        assert.equal(asleep.hello().hands, false, what);
+        assert.equal(asleep.hello().version, '0.3.31');
+        const before = spawns().length;
+        for (const mode of ['ask', 'auto']) assert.deepStrictEqual(await asleep.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode, hands: true, owner: OWNER }), OFF, `${what}, ${mode}`);
+        // the one left from before is not picked up, as the hands or as kode's
+        assert.deepStrictEqual(await asleep.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, sid: old.sid, owner: OWNER }), OFF, `${what}: by its session`);
+        assert.deepStrictEqual(await asleep.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: old.providerSessionId, owner: OWNER }), OFF, `${what}: by the coder's own id`);
+        assert.equal(spawns().length, before, 'nothing spawned');
+        if (what === 'as it ships') {
+          const kode = await asleep.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+          assert.equal(kode.ok, true, kode.error);
+          await until(() => spawns().find((x) => x.argv.includes(kode.providerSessionId)), 'kode\'s spawn');
+          assert.ok(!('hands' in asleep.hello().sessions.find((x) => x.sid === kode.sid)), 'kode\'s conversation is kode\'s');
+          // a line from the room has no hands to take it
+          assert.equal((await asleep.handle({ cmd: 'session.send', sid: kode.sid, text: 'hello', from: 'room', owner: OWNER })).code, 'not-hands');
+          await asleep.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+        }
+      } finally { asleep.shutdown(); }
+    }
+  });
+
+  await ok('a setting of the person\'s own Claude Code that opens the sandbox: the hands are not started, said plainly with the file and the setting; kode goes on; taken out, they start', async () => {
+    const notices = [];
+    const un = engine.subscribe((e) => { if (e.type === 'notice') notices.push(e); });
+    const theirs = join(env.CLAUDE_CONFIG_DIR, 'settings.json');
+    const had = existsSync(join(repo, '.claude'));
+    const local = join(repo, '.claude', 'settings.local.json');
+    mkdirSync(dirname(theirs), { recursive: true });
+    mkdirSync(dirname(local), { recursive: true });
+    assert.ok(!existsSync(theirs) && !existsSync(local), 'none yet');
+    // (the folder's file is named as the engine knows the folder: by its real path)
+    const localReal = join(realpathSync(repo), '.claude', 'settings.local.json');
+    try {
+      for (const [file, named, body, key] of [
+        [theirs, theirs, JSON.stringify({ sandbox: { excludedCommands: ['gh *'] } }), 'sandbox.excludedCommands'],
+        [local, localReal, JSON.stringify({ permissions: { allow: ['Bash(ls)'] }, sandbox: { network: { allowUnixSockets: ['/var/run/docker.sock'] } } }), 'sandbox.network.allowUnixSockets'],
+        [theirs, theirs, '{ "sandbox": { "excludedCommands": [], }, }', null]]) {
+        writeFileSync(file, body);
+        const before = sessionSpawns().length;
+        const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+        assert.deepStrictEqual(r, { ok: false, code: 'loose-sandbox', file: named, key, error: key
+          ? `Your presence's hands were not started: a setting of your own Claude Code (${key}, in ${named}) loosens what keeps their commands inside the folder they work in. Kode works as it always has.`
+          : `Your presence's hands were not started: they could not read your Claude Code settings at ${named}, so they cannot tell that their commands would stay inside the folder they work in. Kode works as it always has.` });
+        assert.equal(sessionSpawns().length, before, 'nothing spawned');
+        await until(() => notices.some((n) => n.code === 'loose-sandbox' && n.text === r.error && n.level === 'error'), 'said in a notice');
+        const kode = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+        assert.equal(kode.ok, true, 'kode goes on as before, with their settings as they are');
+        await engine.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+        rmSync(file);
+      }
+      // their settings that leave the sandbox whole do not stop the hands
+      writeFileSync(theirs, JSON.stringify({ model: 'opus', permissions: { deny: ['Read(./secrets/**)'] }, sandbox: { network: { allowedDomains: ['example.com'] } } }));
+      const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(r.ok, true, r.error);
+      await spawnOf(r);
+      await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    } finally {
+      rmSync(theirs, { force: true });
+      rmSync(had ? local : join(repo, '.claude'), { recursive: true, force: true });
+      un();
+    }
+  });
+
+  await ok('the adapter asks once more as it starts, before anything is written (their settings may have changed since the engine asked): each reason stops it, nothing written, nothing started; ready, it starts', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'y3k-start-')));
+    try {
+      const home = join(dir, 'home'), work = join(dir, 'work'), tmp = join(dir, 'tmp'), conf = join(dir, 'conf'), log = join(dir, 'log.jsonl');
+      for (const d of [home, work, tmp, conf]) mkdirSync(d);
+      const mine = { PATH: process.env.PATH, HOME: dir, CLAUDE_CONFIG_DIR: home, FAKE_CLAUDE_LOG: log, FAKE_CLAUDE_VERSION: '2.1.332' };
+      const heard = [];
+      const make = (hands) => createAdapter({ sid: 'start-test', cwd: work, emit: (e) => heard.push(e), audit: null, bin: FAKE, tmpDir: tmp, configDir: conf, env: mine, opts: { mode: 'ask', version: '2.1.332', hands } });
+      const hands = { version: '2.1.332', ports: [], platform: 'darwin' };
+      const untouched = (what) => { assert.deepStrictEqual(readdirSync(tmp), [], what + ': nothing written'); assert.equal(existsSync(log), false, what + ': nothing started'); };
+      const refused = async (h, said, what) => {
+        await assert.rejects(() => make(h).start(), (err) => { assert.equal(err.message, said, what); return true; });
+        untouched(what);
+      };
+      // their own settings open the sandbox; then the folder's; then one that cannot be read
+      const theirs = join(home, 'settings.json'), local = join(work, '.claude', 'settings.local.json');
+      writeFileSync(theirs, JSON.stringify({ sandbox: { excludedCommands: ['gh *'] } }));
+      await refused(hands, `Your presence's hands were not started: a setting of your own Claude Code (sandbox.excludedCommands, in ${theirs}) loosens what keeps their commands inside the folder they work in. Kode works as it always has.`, 'their own');
+      rmSync(theirs);
+      mkdirSync(dirname(local));
+      writeFileSync(local, JSON.stringify({ sandbox: { network: { allowUnixSockets: ['/var/run/docker.sock'] } } }));
+      await refused(hands, `Your presence's hands were not started: a setting of your own Claude Code (sandbox.network.allowUnixSockets, in ${local}) loosens what keeps their commands inside the folder they work in. Kode works as it always has.`, 'the folder\'s');
+      rmSync(local);
+      mkdirSync(theirs);
+      await refused(hands, `Your presence's hands were not started: they could not read your Claude Code settings at ${theirs}, so they cannot tell that their commands would stay inside the folder they work in. Kode works as it always has.`, 'unread');
+      rmSync(theirs, { recursive: true });
+      // a system that is not a Mac, and a Claude Code older than the sandbox was tried with: as the adapter was told
+      await refused({ ...hands, platform: 'linux' }, handsReady({ version: '2.1.332', platform: 'linux', env: mine }).error, 'not a Mac');
+      await refused({ ...hands, version: '2.1.331' }, handsReady({ version: '2.1.331', platform: 'darwin', env: mine }).error, 'an older Claude Code');
+      assert.match(handsReady({ version: '2.1.332', platform: 'linux', env: mine }).error, /only on a Mac/);
+      assert.match(handsReady({ version: '2.1.331', platform: 'darwin', env: mine }).error, /2\.1\.332 or newer/);
+      // kode's own conversation is not asked any of it
+      writeFileSync(theirs, JSON.stringify({ sandbox: { excludedCommands: ['gh *'] } }));
+      const k = make(null);
+      assert.match((await k.start()).providerSessionId, /^[0-9a-f-]{36}$/);
+      k.stop();
+      await until(() => heard.some((e) => e.type === 'session.ended'), 'kode\'s end');
+      rmSync(theirs);
+      rmSync(log, { force: true });
+      heard.length = 0;
+      // and ready, the hands' start: its settings written, the sandbox in them
+      const a = make(hands);
+      assert.match((await a.start()).providerSessionId, /^[0-9a-f-]{36}$/);
+      const spawned = await until(() => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn') : null), 'the hands\' spawn');
+      const at = spawned.argv[spawned.argv.indexOf('--settings') + 1];
+      assert.ok(at.startsWith(tmp + '/'), 'its settings, in the folder it was given');
+      assert.equal(JSON.parse(readFileSync(at, 'utf8')).sandbox.enabled, true);
+      a.stop();
+      await until(() => heard.some((e) => e.type === 'session.ended'), 'the hands\' end');
+      assert.deepStrictEqual(readdirSync(tmp), [], 'gone with the conversation');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  await ok('on a system where the sandbox has not been tried, the engine does not offer the hands and does not start them: said plainly; kode goes on', async () => {
+    const log = join(base, 'linux.log');
+    const st = createStore(join(base, 'config-linux'));
+    st.setConfig({ signIn: true });
+    const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
+    const notices = [];
+    for (const system of ['linux', 'win32']) {
+      const other = createEngine({ store: st, consent, env: { ...env, FAKE_CLAUDE_LOG: log }, bins: { claude: FAKE }, handsRoom: true, system });
+      const un = other.subscribe((e) => { if (e.type === 'notice') notices.push(e); });
+      try {
+        assert.equal(other.hello().hands, false, system);
+        assert.equal((await other.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+        const before = spawns().length;
+        const r = await other.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+        assert.deepStrictEqual(r, { ok: false, code: 'no-sandbox', error: 'Your presence\'s hands work only on a Mac for now: that is where what they run has been tried and is kept inside the folder they work in. Kode works here as it always has.' });
+        assert.equal(spawns().length, before, 'nothing spawned');
+        await until(() => notices.some((n) => n.code === 'no-sandbox' && n.text === r.error), 'said in a notice');
+        const kode = await other.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+        assert.equal(kode.ok, true, kode.error);
+        await other.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+      } finally { un(); other.shutdown(); }
+    }
+  });
+
+  await ok('a host a hands\' command asks to reach: a card that says a yes lasts the conversation and offers nothing kept; this computer and its network get a no and no card', async () => {
+    const cards = [], resolved = [], ends = [];
+    const un = engine.subscribe((e) => { if (e.type === 'permission.request') cards.push(e); if (e.type === 'permission.resolved') resolved.push(e); if (e.type === 'turn.ended') ends.push(e); });
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+    assert.equal(r.ok, true, r.error);
+    const sp = await spawnOf(r);
+    const answers = () => logged().filter((x) => x.kind === 'host-answer' && x.pid === sp.pid);
+    const mine = () => cards.filter((c) => c.sid === r.sid);
+    const turns = () => ends.filter((e) => e.sid === r.sid).length;
+    const said = (card) => resolved.find((x) => x.sid === card.sid && x.requestId === card.requestId);
+    const reach = async (what) => assert.equal((await engine.handle({ cmd: 'session.send', sid: r.sid, text: `reach ${what}`, from: 'room', owner: OWNER })).ok, true);
+    const answer = async (card, decision, scope) => assert.equal((await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: card.requestId, decision, ...(scope ? { scope } : {}), owner: OWNER })).ok, true);
+    let done = 0, shown = 0;
+    const turnDone = async () => { done += 1; await until(() => turns() === done, `turn ${done}`); };
+    // a public host: the card, in the hands' own words
+    await reach('example.com');
+    const card = await until(() => mine()[0], 'the card');
+    shown += 1;
+    assert.deepStrictEqual([card.tool, card.kind, card.title, card.input, card.preview, card.suggestions, card.risk, card.reason, card.blockedPath, card.lasts, card.callId],
+      ['the network', 'web', 'Reach example.com', { host: 'example.com' }, { url: 'example.com', query: null }, [], 'network', HOST_LASTS, null, 'session', '00000000-0000-4000-8000-000000000001']);
+    assert.equal(HOST_LASTS, 'If you allow it, the commands in this conversation can reach this host until the conversation ends.');
+    assert.equal(answers().length, 0, 'answered before the person did');
+    // (the button may say "once": Claude Code's sandbox keeps a host's yes for the conversation, and so it is said)
+    await answer(card, 'allow', 'once');
+    await until(() => answers().length === 1, 'the yes');
+    assert.deepStrictEqual(answers()[0].answer, { behavior: 'allow', updatedInput: { host: 'example.com' } }, 'the yes alone: no rule saved anywhere');
+    assert.deepStrictEqual([(await until(() => said(card), 'resolved')).decision, said(card).scope, said(card).by], ['allow', 'session', 'user']);
+    await turnDone();
+    // an "always" from a page that still offers one is this conversation's, and Claude Code's own offer (a rule in the person's settings) is never taken
+    await reach('registry.npmjs.org');
+    const second = await until(() => mine()[1], 'the second card');
+    shown += 1;
+    assert.deepStrictEqual([second.title, second.input, second.suggestions], ['Reach registry.npmjs.org', { host: 'registry.npmjs.org' }, []]);
+    await answer(second, 'allow', 'always');
+    await until(() => answers().length === 2, 'the yes');
+    assert.deepStrictEqual(answers()[1].answer, { behavior: 'allow', updatedInput: { host: 'registry.npmjs.org' } });
+    assert.equal((await until(() => said(second), 'resolved')).scope, 'session');
+    await turnDone();
+    // a no is a no; a public address, written as Claude Code writes one (no brackets), is a card like any other
+    for (const host of ['tracker.example.org', '2606:2800:220:1:248:1893:25c8:1946', '93.184.216.34']) {
+      await reach(host);
+      const c = await until(() => mine()[shown], `the card for ${host}`);
+      shown += 1;
+      assert.deepStrictEqual([c.title, c.input, c.preview], [`Reach ${host}`, { host }, { url: host, query: null }]);
+      await answer(c, 'deny');
+      await until(() => answers().length === shown, 'the no');
+      assert.equal(answers()[shown - 1].answer.behavior, 'deny');
+      assert.deepStrictEqual([(await until(() => said(c), 'resolved')).decision, said(c).scope], ['deny', 'once']);
+      await turnDone();
+    }
+    // this computer, its network, a name that stands for an address there: a no at once, in plain words, and no card
+    const NEAR = [['127.0.0.1', 'address'], ['localhost', 'address'], ['0.0.0.0', 'address'], ['::1', 'address'], ['::', 'address'], ['::ffff:127.0.0.1', 'address'], ['192.168.1.7', 'address'], ['10.0.0.5', 'address'],
+      ['169.254.169.254', 'address'], ['fe80::1', 'address'], ['printer.local', 'address'], ['router', 'address'], ['LOCALHOST', 'address'], ['home.example.net', 'name']];
+    // one that cannot be read as a host is not guessed at, and never put on a card
+    const ODD = ['example.com/x', 'user@example.com', 'exa$mple.com', 'example..com', '.example.com', '[::1]', 'example.com:443', `${'a'.repeat(300)}.com`, '(none)'];
+    assert.equal(HOST_NEARBY, 'Your presence\'s hands reach public hosts only: that address is this computer or its own network.');
+    assert.equal(HOST_UNREAD, 'Your presence\'s hands could not read the host this command asked to reach, so it was not reached.');
+    let n = answers().length;
+    for (const [host, message] of [...NEAR.map(([h]) => [h, HOST_NEARBY]), ...ODD.map((h) => [h, HOST_UNREAD])]) {
+      await reach(host);
+      await until(() => answers().length === n + 1, `the no for ${host}`);
+      assert.deepStrictEqual(answers()[n].answer, { behavior: 'deny', message }, host);
+      n += 1;
+      await turnDone();
+      assert.equal(mine().length, shown, `a card for ${host}`);
+    }
+    // the record: the person's answers as they were kept, the engine's own with why
+    const audit = (await engine.handle({ cmd: 'audit.tail', n: 400 })).entries.filter((a) => a.kind === 'permission' && a.sid === r.sid);
+    assert.deepStrictEqual(audit.filter((a) => a.by !== 'engine').map((a) => [a.tool, a.decision, a.scope, a.input.host]), [['SandboxNetworkAccess', 'allow', 'session', 'example.com'], ['SandboxNetworkAccess', 'allow', 'session', 'registry.npmjs.org'],
+      ['SandboxNetworkAccess', 'deny', 'once', 'tracker.example.org'], ['SandboxNetworkAccess', 'deny', 'once', '2606:2800:220:1:248:1893:25c8:1946'], ['SandboxNetworkAccess', 'deny', 'once', '93.184.216.34']]);
+    assert.deepStrictEqual(audit.filter((a) => a.by === 'engine').map((a) => [a.tool, a.decision, a.scope, a.why, a.input.host]),
+      [...NEAR.map(([h, why]) => ['SandboxNetworkAccess', 'deny', 'once', why, h]), ...ODD.map((h) => ['SandboxNetworkAccess', 'deny', 'once', 'unread', h === '(none)' ? '' : h.slice(0, 300)])]);
+    // withdrawn while its name is still being asked for: no card, and no answer to a question no longer asked
+    looked.length = 0;
+    await reach('lag.example.net and withdraw');
+    const gone = await until(() => logged().find((x) => x.kind === 'host-withdrawn' && x.pid === sp.pid), 'withdrawn');
+    await turnDone();
+    await new Promise((res) => setTimeout(res, 450));   // (past the name's own answer)
+    assert.deepStrictEqual(looked, ['lag.example.net'], 'its name was being asked for');
+    assert.equal(mine().length, shown, 'a card for what was withdrawn');
+    assert.ok(!logged().some((x) => x.kind === 'in' && x.pid === sp.pid && x.msg?.type === 'control_response' && x.msg.response?.request_id === gone.id), 'an answer to a question that was withdrawn');
+    assert.equal(answers().length, n);
+    // and the conversation goes on
+    await reach('example.org');
+    const after = await until(() => mine()[shown], 'a card after it');
+    shown += 1;
+    assert.equal(after.title, 'Reach example.org');
+    await answer(after, 'deny');
+    await turnDone();
+    // stopped while a name is being asked for: nothing comes of it afterwards
+    looked.length = 0;
+    await reach('lag.example.net');
+    await until(() => looked.includes('lag.example.net'), 'its name asked for');
+    await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    await new Promise((res) => setTimeout(res, 450));
+    assert.equal(mine().length, shown, 'a card after the conversation was stopped');
+    // kode's own conversation (where the person's own settings switch Claude Code's sandbox on): Claude Code's question
+    // and its offer as they are, this computer's addresses the person's to allow, and the card told how long a plain yes lasts
+    const k = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+    assert.equal(k.ok, true, k.error);
+    const ksp = await spawnOf(k);
+    const kAnswers = () => logged().filter((x) => x.kind === 'host-answer' && x.pid === ksp.pid);
+    const kCards = () => cards.filter((c) => c.sid === k.sid);
+    const offer = (host) => ({ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: `domain:${host}` }], behavior: 'allow', destination: 'userSettings' });
+    assert.equal((await engine.handle({ cmd: 'session.send', sid: k.sid, text: 'reach 127.0.0.1', owner: OWNER })).ok, true);
+    const kc = await until(() => kCards()[0], 'kode\'s card');
+    assert.deepStrictEqual([kc.tool, kc.kind, kc.risk, kc.title, kc.input, kc.lasts], ['SandboxNetworkAccess', 'other', 'network', 'Allow network connection to 127.0.0.1?', { host: '127.0.0.1' }, 'session']);
+    assert.deepStrictEqual(kc.suggestions.map((x) => [x.scope, x.rule]), [['always', offer('127.0.0.1')]]);
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: k.sid, requestId: kc.requestId, decision: 'allow', scope: 'once', owner: OWNER })).ok, true);
+    await until(() => kAnswers().length === 1, 'kode\'s yes');
+    assert.deepStrictEqual(kAnswers()[0].answer, { behavior: 'allow', updatedInput: { host: '127.0.0.1' } });
+    assert.equal((await until(() => said(kc), 'resolved')).scope, 'session', 'a plain yes to a host lasts the conversation, and is said so');
+    await until(() => ends.filter((e) => e.sid === k.sid).length === 1, 'its turn');
+    // kode's "always" is the person's, saved as Claude Code offered it, and recorded as that
+    assert.equal((await engine.handle({ cmd: 'session.send', sid: k.sid, text: 'reach example.org', owner: OWNER })).ok, true);
+    const kc2 = await until(() => kCards()[1], 'kode\'s second card');
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: k.sid, requestId: kc2.requestId, decision: 'allow', scope: 'always', owner: OWNER })).ok, true);
+    await until(() => kAnswers().length === 2, 'kode\'s always');
+    assert.deepStrictEqual(kAnswers()[1].answer, { behavior: 'allow', updatedInput: { host: 'example.org' }, updatedPermissions: [offer('example.org')] });
+    assert.equal((await until(() => said(kc2), 'resolved')).scope, 'always');
+    await until(() => ends.filter((e) => e.sid === k.sid).length === 2, 'its turn');
+    await engine.handle({ cmd: 'session.stop', sid: k.sid, owner: OWNER });
+    un();
+  });
+
+  await ok('the engine is 0.3.31 (the hands\' part came with 0.3.27, their sandbox with 0.3.31), and its package says so', () => {
+    assert.equal(VERSION, '0.3.31');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

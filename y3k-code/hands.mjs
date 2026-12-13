@@ -56,7 +56,11 @@ export const HANDS_ASK = [
   'Bash(gh pr merge *)', 'Bash(gh pr create *)', 'Bash(gh api *)', 'Bash(gh release *)', 'Bash(gh workflow run *)',
   'Bash(npm publish *)', 'Bash(npm run ship *)', 'Bash(node *ship.mjs*)', 'Bash(render *)',
 ];
-export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)'];
+// (0.3.31: and Claude Code's own settings files, in the folder or anywhere, are not the hands' to change: they are
+// what holds the sandbox, and Claude Code reads a change to one while a conversation runs. The person's own file,
+// wherever it is kept, is added beside these: adapters/claude.mjs denyRules, `hands.settings`.)
+export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)',
+  'Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)'];
 // The folders and files under the home folder that hold keys and sign-ins: never read or changed by the hands (by
 // their file tools, adapters/claude.mjs denyRules; by a command that names one, handsVerdict's `keep`). Kode's own
 // list (the first six) is unchanged; the hands add GitHub's CLI sign-in and the files tokens are kept in.
@@ -877,7 +881,8 @@ export function hostsVerdict(list) {
     if (typeof raw !== 'string' || raw.length > 260) return no(unread);
     let s = raw.trim().toLowerCase();
     if (s.startsWith('*.')) s = s.slice(2);
-    const m = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::\d{1,5})?$/.exec(s);
+    // a name is labels joined by single dots (an empty label is not a name: '..', 'a..b'), one closing dot allowed
+    const m = /^(\[[0-9a-f:.]+\]|[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?)(?::\d{1,5})?$/.exec(s);
     if (!m) return no(unread);
     let name;
     try { name = new URL(`http://${m[1]}/`).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, ''); } catch { return no(unread); }

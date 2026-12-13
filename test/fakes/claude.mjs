@@ -42,6 +42,10 @@
 // "look at <address>" asks its host whether y3k's look tool may open that
 // address (a can_use_tool, as Claude Code sends for a tool no rule allows) and
 // records the answer it got.
+// "reach <host>" asks its host whether a command the sandbox holds may reach a host no list names: the question as
+// Claude Code 2.1.332 sent it in the real trial of 13 Dec 2026 (tool_name SandboxNetworkAccess, the host alone, its
+// own offer to save a WebFetch rule in the person's settings), the answer kept. "reach <host> and withdraw" takes the
+// question back at once, as when the command is stopped while it waits.
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -208,6 +212,28 @@ async function turn(text) {
     const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
     log({ kind: 'look-answer', pid: process.pid, url: lookAt[1], answer });
     out({ type: 'assistant', message: { id: `msg_look_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Looked.' : 'Not looked at.' }] }, parent_tool_use_id: null, session_id: sessionId });
+    out({ ...ev[RESULT] });
+    return;
+  }
+  // "reach <host>": may a command reach it? (the sandbox's own question, 2.1.332)
+  const reach = /(?:^|\n)reach (\S+)( and withdraw)?(?=\s|$)/.exec(text);
+  if (reach) {
+    if (turns === 1) out({ ...ev.find((e) => e.type === 'system' && e.subtype === 'init'), permissionMode: mode });
+    // ("reach (none)": the question with no host in it at all)
+    const host = reach[1] === '(none)' ? undefined : reach[1];
+    const req = { type: 'control_request', request_id: `host-${turns}`, request: { subtype: 'can_use_tool', tool_name: 'SandboxNetworkAccess', display_name: 'SandboxNetworkAccess', input: host === undefined ? {} : { host },
+      permission_suggestions: [{ type: 'addRules', rules: [{ toolName: 'WebFetch', ruleContent: `domain:${host}` }], behavior: 'allow', destination: 'userSettings' }],
+      tool_use_id: `00000000-0000-4000-8000-${String(turns).padStart(12, '0')}`, description: `Allow network connection to ${host}?` } };
+    out(req);
+    if (reach[2]) {
+      out({ type: 'control_cancel_request', request_id: req.request_id });
+      log({ kind: 'host-withdrawn', pid: process.pid, host, id: req.request_id });
+      out({ ...ev[RESULT] });
+      return;
+    }
+    const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
+    log({ kind: 'host-answer', pid: process.pid, host, id: req.request_id, answer });
+    out({ type: 'assistant', message: { id: `msg_host_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Reached.' : 'Not reached.' }] }, parent_tool_use_id: null, session_id: sessionId });
     out({ ...ev[RESULT] });
     return;
   }
