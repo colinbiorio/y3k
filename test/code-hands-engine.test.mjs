@@ -25,7 +25,7 @@ import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
 import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE,
   handsSandbox, ownAddresses, handsLoose, handsSettingsFiles, HANDS_LOOSE_KEYS, HANDS_SETTINGS_MAX, HOST_NEARBY, HOST_LASTS, HOST_UNREAD, createAdapter } from '../y3k-code/adapters/claude.mjs';
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
-  hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY } from '../y3k-code/hands.mjs';
+  hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
@@ -106,8 +106,8 @@ await ok('the computer\'s question: once for each folder and account, naming the
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
   // (0.3.31: what holds the commands, then what asks, then what neither holds: said in that order, and no more than was tried)
-  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder and a scratch folder, and a command cannot start a server on this computer, reach one, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
-  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
+  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder and a scratch folder, and a command cannot start a server on this computer, reach one by this computer's names and addresses, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
+  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may, and a hook, status line or plugin you set up in Claude Code runs outside the sandbox on what it does\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
   assert.ok(!/cannot push|can't push|never push/.test(text), 'a push is said as what happens today, not as a wall');
   // (13 Dec, the real run with the folder under the home folder: a command is kept out of the home folder, so the
   // words no longer say it can read "elsewhere on this computer")
@@ -565,7 +565,7 @@ await ok('the hands only on a Claude Code that has all of it: too old, unknown, 
   assert.equal(handsReady({ version: '2.1.332', ...mac }), null);
   const old = handsReady({ version: '2.1.283', ...mac });
   assert.equal(old.code, 'old-client');
-  assert.match(old.error, /^Your presence's hands need Claude Code 2\.1\.295 or newer, which can be made to ask you before anything is pushed or deployed \(this one is 2\.1\.283\)\. To update it, run claude update in Terminal, then try again\.$/);
+  assert.match(old.error, /^Your presence's hands need Claude Code 2\.1\.332 or newer, which keeps what they run inside the folder they work in \(this one is 2\.1\.283\)\. To update it, run claude update in Terminal, then try again\.$/);
   assert.equal(handsReady({ version: null, ...mac }).code, 'old-client', 'a version it cannot read is not taken for a new one');
   const none = handsReady({ version: '2.1.332', hook: () => null, ...mac });
   assert.equal(none.code, 'no-hook');
@@ -603,6 +603,12 @@ await ok('the hands\' settings hold the sandbox whole: nothing runs outside it, 
   const deny = h.permissions.deny;
   assert.ok(deny.includes('Edit(//Users/c/.claude/settings.json)'), 'their own file');
   for (const r of ['Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)']) assert.ok(HANDS_DENY.includes(r) && deny.includes(r), r);
+  // (after an independent read: and the parts of a folder's .claude/ that tell Claude Code what to run; not all of it)
+  assert.deepStrictEqual(HANDS_CONFIG_DIRS, ['skills', 'agents', 'commands', 'hooks']);
+  for (const r of ['Edit(**/.claude/skills/**)', 'Edit(//**/.claude/skills/**)', 'Edit(**/.claude/agents/**)', 'Edit(//**/.claude/agents/**)',
+    'Edit(**/.claude/commands/**)', 'Edit(//**/.claude/commands/**)', 'Edit(**/.claude/hooks/**)', 'Edit(//**/.claude/hooks/**)']) assert.ok(HANDS_DENY.includes(r) && deny.includes(r), r);
+  assert.equal(HANDS_DENY.length, 18);
+  assert.ok(!HANDS_DENY.some((r) => /\.claude\/(\*\*|worktrees)/.test(r)), 'Claude Code\'s worktrees live in .claude/: that is left to the hands');
   assert.ok(!denyRules('/cfg', { hands: {}, platform: 'darwin', home: '/Users/c', env: {} }).permissions.deny.includes('Edit(//Users/c/.claude/settings.json)'), 'no path given, no rule for one');
   // every hands' settings carry it, with a hook or without; kode's never do
   assert.deepStrictEqual(denyRules('/cfg', { hands: {}, platform: 'darwin' }).sandbox, handsSandbox());
@@ -624,10 +630,10 @@ await ok('this computer\'s own addresses, as the sandbox\'s list reads them: eac
   // (this computer's real ones: only their shape is checked, never printed)
   const real = ownAddresses();
   assert.ok(Array.isArray(real) && real.length <= 64);
-  for (const a of real) assert.match(a, /^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:.]+\])$/);
+  assert.ok(real.every((a) => /^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:.]+\])$/.test(a)), 'each reads as an address (a failure here prints none of them)');
   assert.ok(!real.includes('127.0.0.1') && !real.includes('[::1]'));
   assert.equal(new Set(real).size, real.length);
-  assert.deepStrictEqual(handsSandbox({ addresses: real }).network.deniedDomains.slice(PORTS.length + HANDS_SANDBOX_NEARBY.length), real, 'carried onto the list as they are');
+  assert.ok(JSON.stringify(handsSandbox({ addresses: real }).network.deniedDomains.slice(PORTS.length + HANDS_SANDBOX_NEARBY.length)) === JSON.stringify(real), 'carried onto the list as they are (a failure here prints none of them)');
 });
 
 await ok('a setting of the person\'s own that would open the sandbox is found and named: in their file or the folder\'s two; one that cannot be read counts as one', () => {
@@ -759,11 +765,22 @@ await ok('the hands only where their sandbox was tried: a Mac, the Claude Code i
     assert.deepStrictEqual(handsReady({ version, ...mac }), { ok: false, code: 'old-client',
       error: `Your presence's hands need Claude Code 2.1.332 or newer, which keeps what they run inside the folder they work in (this one is ${version}). To update it, run claude update in Terminal, then try again.` });
   }
-  // (below the hook's own floor, or not known: the older sentence, as before)
-  assert.match(handsReady({ version: '2.1.294', ...mac }).error, /need Claude Code 2\.1\.295 or newer, which can be made to ask you/);
-  assert.match(handsReady({ version: null, ...mac }).error, /need Claude Code 2\.1\.295 or newer, which can be made to ask you/);
+  // (below the hook's own floor, or not known: the same one floor is named, so nobody is told to update twice)
+  for (const version of ['2.1.294', '2.1.283', '2.0.0']) assert.equal(handsReady({ version, ...mac }).error, `Your presence's hands need Claude Code 2.1.332 or newer, which keeps what they run inside the folder they work in (this one is ${version}). To update it, run claude update in Terminal, then try again.`);
+  assert.equal(handsReady({ version: null, ...mac }).error, 'Your presence\'s hands need Claude Code 2.1.332 or newer, which keeps what they run inside the folder they work in. To update it, run claude update in Terminal, then try again.');
+  for (const version of [null, '2.1.294', '2.1.331']) assert.ok(!/2\.1\.295/.test(handsReady({ version, ...mac }).error), 'the hook\'s own floor is never the one said');
   // their settings: read where Claude Code reads them, their own file first, then the folder's two
   const env = { CLAUDE_CONFIG_DIR: '/h/.claude' };
+  // (a CLAUDE_CONFIG_DIR that is not a whole path: nobody guesses which folder it is read against; their settings count as unread)
+  for (const dir of ['.claude', 'rel/.claude', './x', '../x']) {
+    const none = [];
+    assert.deepStrictEqual(handsLoose({ cwd: '/w', env: { CLAUDE_CONFIG_DIR: dir }, read: (p) => { none.push(p); return null; } }), { file: join(dir, 'settings.json'), key: null }, dir);
+    assert.deepStrictEqual(none, [], 'and nothing is read');
+    const r = handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', hook: () => 'node x', env: { CLAUDE_CONFIG_DIR: dir }, read: () => null });
+    assert.equal(r.code, 'loose-sandbox', dir);
+    assert.match(r.error, /could not read your Claude Code settings at /);
+  }
+  assert.equal(handsLoose({ cwd: '/w', env: { CLAUDE_CONFIG_DIR: '' }, read: () => null }), null, 'not set: their home\'s own, as before');
   const seen = [];
   const reader = (files) => (p) => { seen.push(p); return p in files ? files[p] : null; };
   assert.equal(handsReady({ version: '2.1.332', platform: 'darwin', cwd: '/w', env, read: reader({}) }), null);
@@ -810,6 +827,9 @@ await ok('the hosts a command lists for itself: one on this computer or its netw
   assert.deepStrictEqual(hostsVerdict([5, 'localhost']), UNREAD);
   // through the hook itself, as Claude Code runs it: the list comes on the Bash call's own input (tried for real, auto mode)
   assert.ok(HANDS_HOOK_SOURCE.includes(hostsVerdict.toString()), 'the hook carries this very reading');
+  // THE LIMIT, pinned so that a change to it is a choice (HANDS.md, "what it does not hold"): no name is looked up here,
+  // so a public name that points at a nearby address reads as public. The engine looks a name up before its card.
+  for (const h of ['192.168.1.1.nip.io', '127.0.0.1.nip.io', 'localtest.me', 'printer.corp']) assert.equal(hostsVerdict([h]), null, h);
   const dir = mkdtempSync(join(tmpdir(), 'y3k-hook-hosts-'));
   try {
     const file = join(dir, HOOK_FILE);
@@ -1427,7 +1447,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   await ok('an older Claude Code (before onFailure "block"), or one whose version cannot be read, is not given the hands: said, nothing started', async () => {
     const notices = [];
     const un = engine.subscribe((e) => { if (e.type === 'notice') notices.push(e); });
-    for (const [v, said] of [['2.1.283', /this one is 2\.1\.283/], ['unknown', /^Your presence's hands need Claude Code 2\.1\.295 or newer, which can be made to ask you before anything is pushed or deployed\. To update it/]]) {
+    for (const [v, said] of [['2.1.283', /this one is 2\.1\.283/], ['unknown', /^Your presence's hands need Claude Code 2\.1\.332 or newer, which keeps what they run inside the folder they work in\. To update it/]]) {
       process.env.FAKE_CLAUDE_VERSION = v;
       await engine.handle({ cmd: 'provider.refresh' });
       const spawnsBefore = sessionSpawns().length;

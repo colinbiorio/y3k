@@ -285,6 +285,9 @@ export const handsSettingsFiles = ({ cwd = null, env = process.env } = {}) => [j
 export function handsLoose({ cwd = null, env = process.env, read = readSettings } = {}) {
   const set = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== false);
   const at = (o, path) => path.split('.').reduce((x, k) => (x && typeof x === 'object' && !Array.isArray(x) ? x[k] : undefined), o);
+  // (a CLAUDE_CONFIG_DIR that is not a whole path: which folder Claude Code would read it against is not ours to guess,
+  //  so their settings count as unread)
+  if (env?.CLAUDE_CONFIG_DIR && !isAbsolute(String(env.CLAUDE_CONFIG_DIR))) return { file: join(String(env.CLAUDE_CONFIG_DIR), 'settings.json'), key: null };
   for (const file of handsSettingsFiles({ cwd, env })) {
     let text;
     try { text = read(file); } catch { return { file, key: null }; }
@@ -312,9 +315,7 @@ export function handsReady({ version, env = process.env, hook = (p) => hookComma
   if (!HANDS_SANDBOX_PLATFORMS.includes(platform)) {
     return { ok: false, code: 'no-sandbox', error: 'Your presence\'s hands work only on a Mac for now: that is where what they run has been tried and is kept inside the folder they work in. Kode works here as it always has.' };
   }
-  if (!versionAtLeast(version, HANDS_HOOK_MIN)) {
-    return { ok: false, code: 'old-client', error: `Your presence's hands need Claude Code ${HANDS_HOOK_MIN} or newer, which can be made to ask you before anything is pushed or deployed${version ? ` (this one is ${version})` : ''}. To update it, run claude update in Terminal, then try again.` };
-  }
+  // (one floor is named, the sandbox's: a test keeps it at or above the hook's own, HANDS_HOOK_MIN, so nobody updates twice)
   if (!versionAtLeast(version, HANDS_SANDBOX_MIN)) {
     return { ok: false, code: 'old-client', error: `Your presence's hands need Claude Code ${HANDS_SANDBOX_MIN} or newer, which keeps what they run inside the folder they work in${version ? ` (this one is ${version})` : ''}. To update it, run claude update in Terminal, then try again.` };
   }

@@ -147,7 +147,7 @@ lines:
 
 ## the sandbox (y3kode 0.3.31, 13 Dec 2026)
 
-Every command a hands conversation runs is held by Claude Code's own OS
+Every command the hands themselves run is held by Claude Code's own OS
 sandbox (macOS seatbelt). The engine writes it into the settings file it hands
 that conversation (`y3k-code/adapters/claude.mjs` denyRules, handsSandbox).
 The hands need a Mac and Claude Code 2.1.332 or newer, and do not start
@@ -158,15 +158,21 @@ none failed). Each check that could pass by itself has a control beside it.
 
 **What holds**
 
-- Nothing runs outside it. The sandbox fails closed (`failIfUnavailable`),
-  has no way out (`allowUnsandboxedCommands: false`), no command is taken out
-  of it and no host is opened beforehand.
+- Nothing the hands themselves run is outside it: each command of theirs, and
+  the Monitor tool's. The sandbox fails closed (`failIfUnavailable`), has no
+  way out (`allowUnsandboxedCommands: false`), no command is taken out of it
+  and no host is opened beforehand. What the person's own Claude Code setup
+  runs is not held by it (the first line of what it does not hold).
 - Writing. A command writes only in the working folder and its scratch folder
   (`$TMPDIR`). In the folder, git's config and hooks and Claude Code's own
   settings files stay as they are: a commit works; `git remote add`,
   `git config` and `git init` do not. The file tools are held to the folder
   too (`permissions.blockWritesOutsideWorkingDirectories`; without it, in auto
   mode, the Write tool made a file outside the folder and nobody was asked).
+  The parts of a folder's `.claude/` that tell Claude Code what to run
+  (`skills`, `agents`, `commands`, `hooks`) are not the hands' to write (deny
+  rules, `HANDS_CONFIG_DIRS`: by the rules' words, not tried with the real
+  program yet).
 - Reading. The file tools read only in the folder
   (`permissions.blockReadsOutsideWorkingDirectories`), and with that setting
   the sandbox keeps a command out of the person's home folder. Refused, from a
@@ -190,8 +196,10 @@ none failed). Each check that could pass by itself has a control beside it.
 - Hosts. The site's own are reached without a question. Any other: outside
   auto mode a card asks the person, host by host, and a yes lasts the
   conversation; in auto mode Claude Code's own review decides, and there is no
-  card. A host that reads as another device nearby is refused, by the hook
-  (which reads the hosts a command lists for itself) and by the engine's card.
+  card. A host whose name or address reads as this computer or another device
+  nearby is refused: in auto mode by the hook, which reads the hosts a command
+  lists for itself and looks no name up; outside it by the engine, which
+  looks the name up before the card is shown (the limits are below).
 - The tools that send something outward ask first: RemoteTrigger, SendMessage,
   SendToProject, PushNotification, DesignSync (the last was not tried for
   real).
@@ -201,6 +209,14 @@ none failed). Each check that could pass by itself has a control beside it.
 
 **What it does not hold**
 
+- What the person's own Claude Code setup runs. A hook, a status line or a
+  plugin set up in their settings, or already in the folder's
+  `.claude/settings.json`, is run by Claude Code itself, outside the sandbox,
+  on what the hands do: a hook that formats a file after each edit runs the
+  formatter on a file the hands wrote, with the config they wrote beside it.
+  By Claude Code's own account of hooks, not tried; the start does not look
+  for them. It is the first thing to settle before the hands are woken
+  (below).
 - Reading outside the home folder: the system's own files, and other places on
   the disk. And whatever else the sandbox lets through in the home folder for
   tools to work: that list was not written out, and a tool that lives in a
@@ -212,20 +228,50 @@ none failed). Each check that could pass by itself has a control beside it.
 - The public internet in auto mode, on Claude Code's own review (a WebSocket
   the Monitor tool opens to a public host is the same).
 - The person's own Claude Code settings. What they deny stays denied; what
-  they let Claude Code write, read or reach, the hands may (the working
-  directories they add count). Six values there would open the sandbox itself
-  (`HANDS_LOOSE_KEYS`): while one is set, or the file cannot be read, the
-  hands do not start (`loose-sandbox`), and the start says which. Managed
-  settings, and a change made in the middle of a conversation, are not seen.
-  The hands cannot change those files.
-- The network nearby. A device on the same network is refused by a reading of
-  its name and address: a check, not a lock, and an address that changes in
-  the middle of a conversation is not followed.
+  they let Claude Code write, read or reach, the hands may: the folders they
+  add (`sandbox.filesystem.allowWrite`, added working directories, Edit allow
+  rules; one that names the home folder opens it), and the hosts they allow
+  (`allowedDomains`, a `WebFetch(domain:…)` allow rule, one that an "always
+  allow" saved included: reached without a question, the deny list still
+  first). Six values there would open the sandbox itself
+  (`HANDS_LOOSE_KEYS`): while one is set, or the file cannot be read, or
+  `CLAUDE_CONFIG_DIR` is not a whole path, the hands do not start
+  (`loose-sandbox`), and the start says which. Managed settings, and a change
+  made in the middle of a conversation, are not seen. The hands cannot change
+  those files.
+- The network nearby. A device on the same network, and this computer's other
+  ports, are refused by a reading of the name and address: a check, not a
+  lock. In auto mode no name is looked up, so a public name that points at a
+  nearby address (`192.168.1.1.nip.io`, `localtest.me`) reads as public (the
+  tests pin that, so that a change is a choice); so do 6to4 addresses,
+  198.18.0.0/15 and another device's global IPv6 address. Outside auto mode
+  the engine looks the name up before the card, and lets the card through
+  when the lookup fails. An address that changes in the middle of a
+  conversation is not followed.
 - Work that needs what is shut: a test that opens a port, `git init`, a change
   to git's config, `ps`. `npm install` needs its cache in the scratch folder
   (`--cache "$TMPDIR/npm"`).
 - Other systems: macOS only, for now. And a working folder with a hidden
   folder in its path is refused by the engine before any of this.
+
+**Before the hands are woken** (from an independent read of 0.3.31, 13 Dec)
+
+- The person's own hooks, status line and plugins (the first line above). To
+  choose between: start the hands on y3k's settings alone (Claude Code has a
+  `--setting-sources` flag; not tried, and the folder's and the person's own
+  rules would then no longer apply to them), refuse the start while any is
+  set, or say so and ask. Colin's call.
+- To try with the real Claude Code: a folder's own hook during a hands
+  conversation, and a write into `.claude/skills`, `agents`, `commands` and
+  `hooks` by the file tools and by a command.
+- Auto mode: the hook looks a name up before it lets a host through, as the
+  engine does before a card.
+- A card that changes under the cursor: a short pause before a new ask's
+  buttons answer (the room's card, the home screen's, kode's own). The card
+  is painted in the same step the ask arrives, so what is left is the time a
+  person takes to see it.
+- Whether Claude Code shows the model the deny list, which holds this
+  computer's addresses.
 
 **Next (0.3.32): the outward door.** The engine itself carries out the push
 and opens the pull request, after the person's yes on a card that shows where

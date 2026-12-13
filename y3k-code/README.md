@@ -193,7 +193,7 @@ before, and the backstop still reads all that is left: npm, pnpm, yarn or bun
 followed anywhere in its command by publish, ship or deploy asks, a test
 runner's filter (`npm test -- --grep publish`) too, as before 0.3.30.
 
-**The hands' sandbox (0.3.31).** Every command a hands conversation runs is
+**The hands' sandbox (0.3.31).** Every command the hands themselves run is
 held by Claude Code's own OS sandbox, written into the settings the engine
 hands it (`adapters/claude.mjs` handsSandbox): on, failing closed, with no way
 out, no command taken out of it and no host opened beforehand. A command writes
@@ -211,7 +211,10 @@ yes: they commit and say what is ready, and the engine carrying the push out
 itself is next (0.3.32). The y3k site is reached without a question; any other
 host asks you on a card (a yes lasts the conversation), or in auto mode is left
 to Claude Code's own review; a host that reads as a device on your own network
-is refused, by a check that is not a lock. The hands need a Mac and Claude Code
+is refused, by a reading of its name that is not a lock (in auto mode a public
+name that points at one is not caught). What your own Claude Code setup runs (a
+hook, a status line, a plugin) is run outside the sandbox, on what the hands
+do: HANDS.md lists what is to settle before the hands are woken. The hands need a Mac and Claude Code
 2.1.332 or newer and do not start without both, nor while your own Claude Code
 settings open the sandbox (six values, `HANDS_LOOSE_KEYS`; the start says
 which) or cannot be read. What those settings let Claude Code reach, read or

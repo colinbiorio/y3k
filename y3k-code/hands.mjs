@@ -59,8 +59,13 @@ export const HANDS_ASK = [
 // (0.3.31: and Claude Code's own settings files, in the folder or anywhere, are not the hands' to change: they are
 // what holds the sandbox, and Claude Code reads a change to one while a conversation runs. The person's own file,
 // wherever it is kept, is added beside these: adapters/claude.mjs denyRules, `hands.settings`.)
+// And the parts of a folder's .claude/ that tell Claude Code what to run: a skill, an agent or a command can carry
+// hooks and tools of its own, and a hook's script is run outside the sandbox. Not all of .claude/: Claude Code keeps
+// its worktrees there. (By the rules' words; not tried with the real program yet: HANDS.md, before the hands are woken.)
+export const HANDS_CONFIG_DIRS = ['skills', 'agents', 'commands', 'hooks'];
 export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)',
-  'Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)'];
+  'Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)',
+  ...HANDS_CONFIG_DIRS.flatMap((d) => [`Edit(**/.claude/${d}/**)`, `Edit(//**/.claude/${d}/**)`])];
 // The folders and files under the home folder that hold keys and sign-ins: never read or changed by the hands (by
 // their file tools, adapters/claude.mjs denyRules; by a command that names one, handsVerdict's `keep`). Kode's own
 // list (the first six) is unchanged; the hands add GitHub's CLI sign-in and the files tokens are kept in.
