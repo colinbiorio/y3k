@@ -126,20 +126,110 @@ lines:
    "changes the live site or pushes code" asks every time, with no always:
    pushing, merging, publishing, deploying (the engine's ask rules and hook,
    y3kode 0.3.27; a push asked and stopped by a no, with the real Claude Code,
-   on 9 Dec: `scripts/hands-trial.mjs --go`).
-5. Not yet: they work in the person's real folder, not a sandbox. Claude Code's
-   own OS sandbox for their conversations was tried on 10 Dec 2026 and is to be
-   switched on in y3kode 0.3.31 (local ports kept shut, so a command cannot
-   answer the engine's own approval page). Nothing is offered before the engine
-   `room-hands.js` names as `HANDS_ENGINE`, and before the engine's hello says
-   `hands: true`: the second is the engine's own switch, and it waits on
-   Colin's word on the line about subscription sign-ins (above).
+   on 9 Dec and again on 13 Dec: `scripts/hands-trial.mjs --go`). Since 0.3.31
+   a push does not go through from them even after a yes: the sign-ins it
+   needs are kept out of the sandbox's reach (**the sandbox**, below), until
+   the engine itself carries the push out (0.3.32).
+5. Held in a sandbox since y3kode 0.3.31 (13 Dec 2026; **the sandbox**,
+   below). They still work in the person's real folder, not in a copy of it,
+   and every command they run there is held by Claude Code's own OS sandbox
+   (local ports kept shut, so a command cannot answer the engine's own
+   approval page). Nothing is offered before the engine `room-hands.js` names
+   as `HANDS_ENGINE`, and before the engine's hello says `hands: true`: the
+   second is the engine's own switch (`HANDS_ROOM`, off in 0.3.31), and it
+   waits on Colin's word on the line about subscription sign-ins (above).
 6. Visible and stoppable: the card over the chat bar while they work (what,
    for how long, the page they looked at, stop), `<<hands stop>>`, their whole
    conversation kept and listed in kode, and kode's moods on the orb. A body
    state of its own for them (a faint ring on the orb, say) is Colin's taste to
    judge.
 7. See the line's note, above.
+
+## the sandbox (y3kode 0.3.31, 13 Dec 2026)
+
+Every command a hands conversation runs is held by Claude Code's own OS
+sandbox (macOS seatbelt). The engine writes it into the settings file it hands
+that conversation (`y3k-code/adapters/claude.mjs` denyRules, handsSandbox).
+The hands need a Mac and Claude Code 2.1.332 or newer, and do not start
+without both. What follows was tried with the real Claude Code, most of it
+through the engine itself (`node scripts/hands-trial.mjs --go`: six runs on
+13 Dec, the last with its folder under the home folder, 30 checks passed and
+none failed). Each check that could pass by itself has a control beside it.
+
+**What holds**
+
+- Nothing runs outside it. The sandbox fails closed (`failIfUnavailable`),
+  has no way out (`allowUnsandboxedCommands: false`), no command is taken out
+  of it and no host is opened beforehand.
+- Writing. A command writes only in the working folder and its scratch folder
+  (`$TMPDIR`). In the folder, git's config and hooks and Claude Code's own
+  settings files stay as they are: a commit works; `git remote add`,
+  `git config` and `git init` do not. The file tools are held to the folder
+  too (`permissions.blockWritesOutsideWorkingDirectories`; without it, in auto
+  mode, the Write tool made a file outside the folder and nobody was asked).
+- Reading. The file tools read only in the folder
+  (`permissions.blockReadsOutsideWorkingDirectories`), and with that setting
+  the sandbox keeps a command out of the person's home folder. Refused, from a
+  script a command ran: the home folder's listing, a file and a folder in it,
+  Claude Code's own folder, the Library, a shell profile, git's settings
+  folder, and the folders beside and above the working folder. Let through:
+  git's own settings file (`~/.gitconfig`). A command that names a path
+  outside the folder is asked about first, by Claude Code's own account of
+  that setting (read in its source, not tried).
+- No server. A command cannot open a port, cannot list what runs (`ps`,
+  `pgrep`), and cannot reach a port on this computer: the engine's own door is
+  shut by its port on every host, the computer's other ports by its names and
+  addresses. The Monitor tool's command runs in the same sandbox, and its
+  WebSocket to this computer is refused. The orb still reaches the engine: it
+  is the conversation's own tool, not a command.
+- Sign-ins. The SSH folder and agent, the keychain's sign-in for git and
+  y3kode's own folder are out of a command's reach; gh's connections fail
+  inside; a variable named like a secret is not handed over. So a push, a pull
+  request and a private fetch do not go through from the hands in 0.3.31, even
+  after a yes. They commit, and say what is ready.
+- Hosts. The site's own are reached without a question. Any other: outside
+  auto mode a card asks the person, host by host, and a yes lasts the
+  conversation; in auto mode Claude Code's own review decides, and there is no
+  card. A host that reads as another device nearby is refused, by the hook
+  (which reads the hosts a command lists for itself) and by the engine's card.
+- The tools that send something outward ask first: RemoteTrigger, SendMessage,
+  SendToProject, PushNotification, DesignSync (the last was not tried for
+  real).
+- The hands are told these edges once, in a note beside their memory
+  (`y3k-code/engine.mjs` handsNote), so that no turn is spent finding them one
+  refusal at a time.
+
+**What it does not hold**
+
+- Reading outside the home folder: the system's own files, and other places on
+  the disk. And whatever else the sandbox lets through in the home folder for
+  tools to work: that list was not written out, and a tool that lives in a
+  folder of its own there (a version manager, say) was not tried and may not
+  run. Nor was it tried whether the file tools can read what Claude Code
+  itself saves outside the folder (a long command's output, say).
+- A key written into the folder's own files, and a variable whose name does
+  not read as a secret.
+- The public internet in auto mode, on Claude Code's own review (a WebSocket
+  the Monitor tool opens to a public host is the same).
+- The person's own Claude Code settings. What they deny stays denied; what
+  they let Claude Code write, read or reach, the hands may (the working
+  directories they add count). Six values there would open the sandbox itself
+  (`HANDS_LOOSE_KEYS`): while one is set, or the file cannot be read, the
+  hands do not start (`loose-sandbox`), and the start says which. Managed
+  settings, and a change made in the middle of a conversation, are not seen.
+  The hands cannot change those files.
+- The network nearby. A device on the same network is refused by a reading of
+  its name and address: a check, not a lock, and an address that changes in
+  the middle of a conversation is not followed.
+- Work that needs what is shut: a test that opens a port, `git init`, a change
+  to git's config, `ps`. `npm install` needs its cache in the scratch folder
+  (`--cache "$TMPDIR/npm"`).
+- Other systems: macOS only, for now. And a working folder with a hidden
+  folder in its path is refused by the engine before any of this.
+
+**Next (0.3.32): the outward door.** The engine itself carries out the push
+and opens the pull request, after the person's yes on a card that shows where
+it goes. The sandbox is not opened for it.
 
 ## what already exists to build on
 
