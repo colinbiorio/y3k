@@ -234,7 +234,7 @@ own, which it removes at the end, and says what happened. That folder is made
 in the temporary folder; `--base <folder>` makes it under a folder you name,
 and under your home folder is where the reading checks mean the most. On
 13 Dec 2026, with Claude Code 2.1.332 in auto mode, the whole trial in the
-temporary folder: 38 checks passed, none failed, one not tried. Its first
+temporary folder: 48 checks passed, none failed, one not tried. Its first
 conversation again with the folder under the home folder: 30 passed, none
 failed. What held: the settings the engine wrote; a harmless command unasked;
 nothing written outside the folder, by a command or by the Write tool; no
@@ -245,8 +245,13 @@ rest of the home folder not read, nor the folders beside the working one;
 `.env` read neither by the Read tool (the rule) nor by `cat` (the hook, in its
 own words); the orb still moved. A push asked, and the ask reached the engine;
 a no stopped it, and after a yes nothing landed either; a push inside `sh -c`
-asked too. It spends a little of your plan (about ten short turns; `--part 1`,
-`2` or `3` runs one of its three conversations alone). Run it again after
+asked too. A skill, an agent, a command or a hook was written into the
+folder's `.claude/` neither by the file tools, even after a yes, nor by a
+command. What did not hold, and is said where people read it: a hook the
+folder's own `.claude/settings.json` sets ran before and after a hands'
+command and wrote a file outside the folder, so Claude Code runs it outside
+the sandbox. It spends a little of your plan (about thirteen short turns;
+`--part 1` to `4` runs one of its four conversations alone). Run it again after
 Claude Code changes, and before the hook, the rules or the sandbox do.
 
 From a clone:

@@ -154,7 +154,10 @@ The hands need a Mac and Claude Code 2.1.332 or newer, and do not start
 without both. What follows was tried with the real Claude Code, most of it
 through the engine itself (`node scripts/hands-trial.mjs --go`: six runs on
 13 Dec, the last with its folder under the home folder, 30 checks passed and
-none failed). Each check that could pass by itself has a control beside it.
+none failed; then the whole trial again after an independent read, with a
+fourth part for what a folder tells Claude Code to run, 48 passed, none
+failed, one not tried). Each check that could pass by itself has a control
+beside it.
 
 **What holds**
 
@@ -171,8 +174,10 @@ none failed). Each check that could pass by itself has a control beside it.
   mode, the Write tool made a file outside the folder and nobody was asked).
   The parts of a folder's `.claude/` that tell Claude Code what to run
   (`skills`, `agents`, `commands`, `hooks`) are not the hands' to write (deny
-  rules, `HANDS_CONFIG_DIRS`: by the rules' words, not tried with the real
-  program yet).
+  rules, `HANDS_CONFIG_DIRS`). Tried: the file tools write none of them, even
+  after a yes, and nothing is asked; a command writes none of them either,
+  while it still writes elsewhere in `.claude/`. Whether the sandbox would
+  refuse a command there without those rules was not tried.
 - Reading. The file tools read only in the folder
   (`permissions.blockReadsOutsideWorkingDirectories`), and with that setting
   the sandbox keeps a command out of the person's home folder. Refused, from a
@@ -214,9 +219,14 @@ none failed). Each check that could pass by itself has a control beside it.
   `.claude/settings.json`, is run by Claude Code itself, outside the sandbox,
   on what the hands do: a hook that formats a file after each edit runs the
   formatter on a file the hands wrote, with the config they wrote beside it.
-  By Claude Code's own account of hooks, not tried; the start does not look
-  for them. It is the first thing to settle before the hands are woken
-  (below).
+  Tried for a folder's own hook (the trial's fourth part): one set in the
+  folder's `.claude/settings.json` to run before and after each command ran
+  both times on a hands' command, and wrote a file outside the folder, where
+  no command of the hands can. A hook in the person's own settings, a status
+  line and a plugin were not tried (the trial never touches the person's
+  settings); by Claude Code's own account they are run the same way. The
+  start does not look for any of them. It is the first thing to settle
+  before the hands are woken (below).
 - Reading outside the home folder: the system's own files, and other places on
   the disk. And whatever else the sandbox lets through in the home folder for
   tools to work: that list was not written out, and a tool that lives in a
@@ -261,9 +271,11 @@ none failed). Each check that could pass by itself has a control beside it.
   `--setting-sources` flag; not tried, and the folder's and the person's own
   rules would then no longer apply to them), refuse the start while any is
   set, or say so and ask. Colin's call.
-- To try with the real Claude Code: a folder's own hook during a hands
-  conversation, and a write into `.claude/skills`, `agents`, `commands` and
-  `hooks` by the file tools and by a command.
+- Still to try with the real Claude Code: a hook in the person's own
+  settings, a status line and a plugin during a hands conversation (a
+  folder's own hook was tried, and runs outside the sandbox); and a command
+  writing into `.claude/skills`, `agents`, `commands` and `hooks` with the
+  deny rules taken away, to know whether the rules are what holds it.
 - Auto mode: the hook looks a name up before it lets a host through, as the
   engine does before a card.
 - A card that changes under the cursor: a short pause before a new ask's

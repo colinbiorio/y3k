@@ -61,7 +61,8 @@ export const HANDS_ASK = [
 // wherever it is kept, is added beside these: adapters/claude.mjs denyRules, `hands.settings`.)
 // And the parts of a folder's .claude/ that tell Claude Code what to run: a skill, an agent or a command can carry
 // hooks and tools of its own, and a hook's script is run outside the sandbox. Not all of .claude/: Claude Code keeps
-// its worktrees there. (By the rules' words; not tried with the real program yet: HANDS.md, before the hands are woken.)
+// its worktrees there. (Tried with the real Claude Code, 13 Dec: neither the file tools, even after a yes, nor a command
+// writes there, and a command still writes elsewhere in .claude/. scripts/hands-trial.mjs, its fourth part.)
 export const HANDS_CONFIG_DIRS = ['skills', 'agents', 'commands', 'hooks'];
 export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)',
   'Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)',
