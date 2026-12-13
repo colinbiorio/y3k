@@ -81,7 +81,7 @@ export function embeddedV4(a) {
 }
 
 // Names that are this computer or the network it sits on, never somewhere public.
-const NEARBY = /(^|\.)(localhost|local|internal|lan|home\.arpa)$/;
+export const NEARBY = /(^|\.)(localhost|local|internal|lan|home\.arpa)$/;
 
 // → { href, host, hostname, port } | { error } — each error a plain sentence the presence can say.
 // refusePorts: more ports to refuse beside ENGINE_PORTS (the one the door really listens on, the desktop's orb door).

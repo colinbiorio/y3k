@@ -31,12 +31,25 @@
 
 import { resolveBin } from './proc.mjs';
 import { LOOK_TOOL_ID } from './orb.mjs';
+import { isPrivateV4, isPrivateAddr, embeddedV4, NEARBY } from './look.mjs';
 
 // onFailure: "block" came with Claude Code 2.1.295 (and exec form, `args`, with 2.1.139): an older one is not given
 // the hands at all (adapters/claude.mjs handsReady), since its rules alone would miss the unusual spellings
 export const HANDS_HOOK_MIN = '2.1.295';
 export const HOOK_FILE = 'hands-hook.mjs';
 export const HOOK_TIMEOUT_S = 15;
+
+// THE SANDBOX (0.3.31). Every command the hands run is run inside Claude Code's own sandbox (adapters/claude.mjs
+// handsSandbox): it writes only in the folder it works in, and it reaches the network only through the sandbox's own
+// proxy. The hook above reads a command's words; the sandbox holds whatever the words did not say.
+// Tried for real with Claude Code 2.1.332 on a Mac (the seatbelt), fourteen rounds: an older one, or another system,
+// is not given the hands at all (handsReady), since what holds there has not been tried.
+export const HANDS_SANDBOX_MIN = '2.1.332';
+export const HANDS_SANDBOX_PLATFORMS = ['darwin'];
+// This computer by its own names: never reached by a command of the hands, whatever the port. (The engine's own
+// ports are shut by number beside these, whatever the name: that is the lock. These keep the computer's other doors
+// shut too: a database, a dev server, another program's page.) '::' is the address that means "any of mine".
+export const HANDS_SANDBOX_NEARBY = ['localhost', '*.localhost', '127.0.0.1', '0.0.0.0', '::1', '::'];
 
 export const HANDS_ASK = [
   'Bash(git push *)', 'Bash(git * push)', 'Bash(git * push *)',
@@ -446,6 +459,11 @@ export function handsVerdict(command, keep = null, cwd = null) {
       if (a === 'release' && b && !['list', 'view', 'download'].includes(b)) return ask(say.publish);
       if ((a === 'workflow' && b === 'run') || (a === 'run' && b === 'rerun')) return ask(say.deploy);
       if (a === 'repo' && ['create', 'sync', 'delete', 'rename', 'archive', 'edit'].includes(b)) return ask(say.github);
+      // (0.3.31) what is posted in public in the person's name, or changes what others see: a comment, a review, an
+      // issue, a gist, a pull request closed or reopened. Anything but the subcommands that only read.
+      if (a === 'pr' && b && !['checkout', 'checks', 'diff', 'list', 'status', 'view'].includes(b)) return ask(say.github);
+      if (a === 'issue' && b && !['list', 'status', 'view'].includes(b)) return ask(say.github);
+      if (a === 'gist' && b && !['clone', 'list', 'view'].includes(b)) return ask(say.github);
       return null;
     }
     if (['npm', 'pnpm', 'yarn', 'bun'].includes(prog)) {
@@ -842,10 +860,44 @@ export function webVerdict(url, max = WEB_ADDRESS_MAX, hostMax = WEB_HOST_MAX) {
 // argument is what it keeps the hands out of (handsVerdict's `keep`), as JSON; one it cannot read fails it too.
 // (Bash, PowerShell and Monitor all carry the command as tool_input.command; a Monitor watching a WebSocket has none.
 // WebFetch and the look carry an address, tool_input.url.)
+// THE HOSTS A COMMAND LISTS FOR ITSELF (0.3.31). In auto mode Claude Code lets a command name the hosts it needs
+// (the Bash tool's `allowed_domains`), reviews the list with the command, and opens the sandbox to them for that one
+// command: nobody is asked. The sandbox's own deny list still holds whatever is listed (the engine's ports, this
+// computer's names and addresses: tried, round 14); this reads the list for the rest of the person's own network, by
+// the look's own rules (look.mjs checkLookUrl), and stops a command that lists a host there, or a list that cannot
+// be read. A public host is left to Claude Code's own review. A reading of the words, not a lock: a public name can
+// still stand for an address on the network (the sandbox itself refuses one that stands for this computer).
+// → null, or { decision: 'deny', reason }.
+export function hostsVerdict(list) {
+  if (list === undefined || list === null) return null;
+  const no = (reason) => ({ decision: 'deny', reason });
+  const unread = 'Your presence\'s hands could not read the hosts this command lists for itself, so it was not run.';
+  if (!Array.isArray(list) || list.length > 100) return no(unread);
+  for (const raw of list) {
+    if (typeof raw !== 'string' || raw.length > 260) return no(unread);
+    let s = raw.trim().toLowerCase();
+    if (s.startsWith('*.')) s = s.slice(2);
+    const m = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::\d{1,5})?$/.exec(s);
+    if (!m) return no(unread);
+    let name;
+    try { name = new URL(`http://${m[1]}/`).hostname.replace(/^\[|\]$/g, '').replace(/\.$/, ''); } catch { return no(unread); }
+    const literal = /^\d+\.\d+\.\d+\.\d+$/.test(name) || name.includes(':');
+    if (!name || (literal ? isPrivateAddr(name) : (!name.includes('.') || NEARBY.test(name)))) {
+      return no('Your presence\'s hands reach public hosts only: this command lists one that is this computer or its own network.');
+    }
+  }
+  return null;
+}
+
 export const HANDS_HOOK_SOURCE = `// y3kode: your presence's hands ask before anything goes live (written by the engine; gone with the session).
 const handsVerdict = ${handsVerdict.toString()};
 const WEB_ADDRESS_MAX = ${WEB_ADDRESS_MAX}, WEB_HOST_MAX = ${WEB_HOST_MAX};
 const webVerdict = ${webVerdict.toString()};
+${isPrivateV4.toString()}
+${embeddedV4.toString()}
+${isPrivateAddr.toString()}
+const NEARBY = ${NEARBY.toString()};
+const hostsVerdict = ${hostsVerdict.toString()};
 const WEB = ${JSON.stringify(HANDS_WEB_TOOLS)};
 const OUTWARD = ${JSON.stringify(HANDS_OUTWARD_TOOLS)};
 const keep = process.argv[2] ? JSON.parse(process.argv[2]) : null;
@@ -859,6 +911,8 @@ process.stdin.on('end', () => {
   if (OUTWARD.includes(e && e.tool_name)) v = { decision: 'ask', reason: ${JSON.stringify(OUTWARD_REASON)} };
   else if (WEB.includes(e && e.tool_name)) v = webVerdict(given.url);
   else if (typeof given.command === 'string') v = handsVerdict(given.command, keep, typeof e.cwd === 'string' ? e.cwd : null);
+  // the hosts a command lists for itself: one on this computer or its network stops it, whatever the words said
+  if (!OUTWARD.includes(e && e.tool_name) && !WEB.includes(e && e.tool_name) && !(v && v.decision === 'deny')) v = hostsVerdict(given.allowed_domains) || v;
   if (v) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: v.decision, permissionDecisionReason: v.reason } }));
   process.exit(0);
 });
