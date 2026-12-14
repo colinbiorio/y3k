@@ -6,7 +6,9 @@
 // runFromSite: the conversation picked up where it was, in the mode chosen
 // there). This card stands over the chat bar while it works: what it is
 // doing and for how long; the coder's own question, when it has one, to
-// allow or decline this once (anything else it asks is answered in kode);
+// allow or decline this once (anything else it asks is answered in kode;
+// a host a command asks to reach is allowed for the conversation, and the
+// card says that instead: LASTS_LINE);
 // and when the turn ends, how it went, handed to the presence to say in its
 // own voice (main.js sayOutcome). While it works, "stop" stops the turn as
 // Esc in the room does (CODE.md line 5: visible, stoppable). "open kode" is
@@ -21,6 +23,13 @@ export function clock(ms) {
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
+// Where a yes lasts longer than the one thing asked (a host a command asks to
+// reach, y3kode 0.3.31: Claude Code's sandbox keeps the yes until the
+// conversation ends; code/state.js askedHost), the cards say so in these
+// words, never "this once". The card over the presence's chat bar says the
+// same (room-hands.js).
+export const LASTS_LINE = 'A yes lasts for the rest of this conversation.';
+
 // What the card says for one of runFromSite's snapshots:
 //   { tone: run · ask · done · stopped · failed, head, line, answer: [allow, decline] labels or null }
 export function cardText(snap, now = Date.now()) {
@@ -33,6 +42,7 @@ export function cardText(snap, now = Date.now()) {
   }
   const q = snap.request;
   if (q) {
+    if (q.kind === 'permission' && q.lasts === 'session') return { tone: 'ask', head: q.host ? `kode asks to reach ${q.host}` : `kode asks to use ${q.title || q.tool || 'a tool'}`, line: LASTS_LINE, answer: ['Allow', 'Decline'] };
     if (q.kind === 'permission') return { tone: 'ask', head: `kode asks to use ${q.title || q.tool || 'a tool'}`, line: 'Allow it this once?', answer: ['Allow', 'Decline'] };
     if (q.kind === 'plan') return { tone: 'ask', head: 'kode has a plan ready', line: 'Go ahead with it, or keep planning?', answer: ['Go ahead', 'Keep planning'] };
     return { tone: 'ask', head: 'kode has a question for you', line: 'Open kode to answer it.', answer: null };

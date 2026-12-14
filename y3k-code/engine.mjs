@@ -34,11 +34,12 @@ import { createWaker } from './wake.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
+import { HANDS_SANDBOX_PLATFORMS } from './hands.mjs';
 import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.30';   // 0.3.30: the hands read a message as words — what git's and gh's own message flags carry (git commit, tag, merge, notes and stash -m; gh pr, issue and release --title, --body, --notes) is taken out before the hook reads a command, only where it is plainly words to every reading: a quoted string, or "$(cat <<'EOF' … EOF)" that the bash of macOS (3.2: its parser, its expansion and its brace expansion) and zsh all end at the same place, in a line whose every command is a calm one; anything else is read whole, as before, and the backstop still reads all that is left (hands.mjs prose, bash32)   // 0.3.29: when Claude Code makes room by itself it is told what to keep — a PreCompact hook, for automatic compactions only, in every conversation's own settings, printing kode's words for it and one sentence more for the middle of a task (adapters/claude.mjs COMPACT_KEEP, KEEP_HOOK_SOURCE; for a Claude Code from KEEP_HOOK_MIN on, the hands' own floor: an older one is given the rules alone; where it cannot run, or hooks are off, the summary is Claude Code's own)   // 0.3.28: it makes room sooner — how full a conversation gets before Claude Code makes room is set for every conversation kode starts (adapters/claude.mjs COMPACT_ENV, Claude Code's own CLAUDE_CODE_AUTO_COMPACT_WINDOW; 200,000 tokens unless the person chose another in kode: compact.set, compact.changed, hello's `compact`; 0 leaves it to Claude Code, and one set outside y3k is left alone), because every step re-reads the whole conversation and Claude Code by itself waits for 967,000 of a million; usage.context says where Claude Code will make room by itself (`threshold`)   // 0.3.27: Orion's hands from its room — a thought says the model that answered (brain.mjs modelOf: the reply's own, else the init line's, else the one that wrote the most); the models heard keep their efforts and rapid; browser.open, a public page in the person's own browser where they are signed in (browser.mjs; look.mjs checkLookUrl, three in ten seconds, never y3kode's own ports), and computer use's `open` through it; hands conversations (session.start/resume hands, inherited by whatever continues one, Claude Code only, never kept going, never the folder's remembered mode) and lines from the room (session.send from 'room': a hands conversation's alone, after the computer's yes 'hands.room' once a folder, never stamped as typed by a person, drawn by:'room', its head audited; the memory's frame says the person is in the room); the hands' own permissions (adapters/claude.mjs denyRules { hands }, hands.mjs: pushing, merging, publishing and deploying ask, .env and the founder's screenshot scripts kept out, the web and the look without a card, and a PreToolUse hook on every Bash, PowerShell and Monitor command that reads it as the shell would and asks about what it cannot read, blocking when it cannot run, hooks kept on, and the hands only on a Claude Code that has all this; kode's settings unchanged); the hands' look (orb.mjs LOOK_TOOL, look.mjs createLook: a public page as a picture, in a Chrome-family browser already here, headless and signed out over its debugging pipe, every request checked, one at a time, 25 seconds at most, its process tree killed and profile removed after; 'look.shot' with a small copy for the room, never kept; hello says whether it can); after a limit, it goes on by itself (wake.mjs: when the plan's limit stops a conversation keep going is not on for, one line at the reset, where the person chose it, just this time or always, kept for the account; picked up first if it ended; called off by their line, a stop or cancel); a slash command goes to the coder bare (a line starting "/" and a letter carries no memory block, note or orb reminder, so Claude Code sees the command; what was due rides the next ordinary line, once; one typed after a space is a command too; one typed first to a client with no place for the memory leaves the whole block due); going back is the person being back (session.rewind: what waited for a reset is called off, keep going's switch keeps the conversation gone back, neither moves before the new one is up, and neither acts on a conversation while the person is going back in it: goingBack); the person's line comes first (counted, and what waited for a reset called off, the moment it arrives; a line said for them that finds, once rapid and ultracode are put down, that they spoke meanwhile, is not sent; ultracode marked held before its switch is waited for); browser.open asks for a name's addresses first, and one that stands for this computer or its network is not opened (browser.mjs nearbyName; not a lock); kode's key-folder rules anchored at the root, where they match (adapters/claude.mjs rootPattern), without the Write rules Claude Code never matched   // 0.3.26: One Orion — the one who codes is the person's presence: its own memory (the site's /api/code/self, brought by the page) in the coder's system prompt (Claude Code: --append-system-prompt-file, a private file) or on its first line, again when it changes or after a compaction; journal, noticed and recall beside the orb, kept and recalled through the person's own page (self.ask, self.claim, self.done, self.kept); each conversation bound to the account that began it (owner: the site's per-account tag, kept as a hash), its events sent only to that account's pages   // 0.3.25: more of what Claude Code offers, each the person's to switch: rapid (its fast mode, billed to usage credits; session.setFast) and ultracode (session.setUltracode, read back), both off before keep going's own lines; the person's lines stamped as typed by a person; a workflow its own kind, four agents at once on 8 GB; usage credits and a refusal's credits in usage.limits; 100 pictures a message; the coder reminded of the orb   // 0.3.24: the sign-in step names a command that works when a sign-in has lapsed — `claude auth login`, where plain `claude` opens an ordinary prompt and asks for nothing (providers.mjs; every sentence about signing Claude Code in is made from that one line)   // 0.3.23: a lapsed sign-in is called that — Claude Code's new words for it ("OAuth session expired and could not be refreshed") are known, a thought that fails in words nobody knows asks `claude auth status` before it is called a refusal, and a turn that comes back signed out tells the catalog at once   // 0.3.22: the reader's second list (a shell line read to its close; a renamed second opinion stays one; a thought that threw is over; conflicts listed; burn's switch written whole, and its rest when there is nothing to do)   // 0.3.21: a second reader's ten (shell.run asks about what runs; previews read only inside the folder; refusals as the disk spells them; live once while starting; keep going keeps a stop, waits on a question)   // 0.3.20: the relay — an update no longer leaves the old version waiting behind it (update.mjs RELAY_CODE)   // 0.3.19: burn coverage — minutes covered and gaps, from the watchdog's heartbeat   // 0.3.18: agents.list — the agent panel: every live Claude Code session and subagent on this computer, and what each is doing   // 0.3.17: burn.status carries the turn's live feed, drawn as a strip in kode   // 0.3.16: the burn switch — burn.set / burn.status, the switch for ~/orion/bin/burn, set only from kode   // 0.3.15: a spent model is not the end of a turn — "You've reached your Fable limit" is the plan's limit, and the next model thinks (brain.mjs MODEL_FALLBACK)   // 0.3.14: files.put — a file the person drops in the room, saved for the coder in the conversation's folder (.y3k/attachments)   // 0.3.13: 0.3.13: the conversation's name — session.rename; a name the person gave is carried by every resume, revival and going back, and is the coder's own session name (-n)   // 0.3.12: 0.3.12: a conversation is live once — a resume of one that is live answers the live session (`already`); the door closes every connection when the engine leaves (http.mjs)   // 0.3.11: keep going — the switch in the room (keep.mjs)   // 0.2: brain.complete — your presence thinking on your own sign-in
+export const VERSION = '0.3.31';   // 0.3.31: the hands' sandbox — every command a hands conversation runs is held by Claude Code's own sandbox (adapters/claude.mjs handsSandbox): nothing written outside the folder it works in, no command let out of it, no host opened beforehand, this engine's own door shut by its port and this computer by its names and addresses; tried for real, fourteen rounds, on macOS with Claude Code 2.1.332, so the hands are for a Mac and that Claude Code or newer (handsReady), and are not started while the person's own Claude Code settings would open the sandbox (handsLoose); a host a command wants is a card that says a yes lasts the conversation (askHost, `lasts`), and one on this computer or its network is refused without one; the hook reads the hosts a command lists for itself and asks before a public gh post (hands.mjs hostsVerdict, handsVerdict); Claude Code's own settings files are not the hands' to change. THE ROOM'S HANDS STAY ASLEEP in this version: the hello says hands false and no hands conversation is started (HANDS_ROOM, below) until Colin's word on HANDS.md's line 7   // 0.3.30: the hands read a message as words — what git's and gh's own message flags carry (git commit, tag, merge, notes and stash -m; gh pr, issue and release --title, --body, --notes) is taken out before the hook reads a command, only where it is plainly words to every reading: a quoted string, or "$(cat <<'EOF' … EOF)" that the bash of macOS (3.2: its parser, its expansion and its brace expansion) and zsh all end at the same place, in a line whose every command is a calm one; anything else is read whole, as before, and the backstop still reads all that is left (hands.mjs prose, bash32)   // 0.3.29: when Claude Code makes room by itself it is told what to keep — a PreCompact hook, for automatic compactions only, in every conversation's own settings, printing kode's words for it and one sentence more for the middle of a task (adapters/claude.mjs COMPACT_KEEP, KEEP_HOOK_SOURCE; for a Claude Code from KEEP_HOOK_MIN on, the hands' own floor: an older one is given the rules alone; where it cannot run, or hooks are off, the summary is Claude Code's own)   // 0.3.28: it makes room sooner — how full a conversation gets before Claude Code makes room is set for every conversation kode starts (adapters/claude.mjs COMPACT_ENV, Claude Code's own CLAUDE_CODE_AUTO_COMPACT_WINDOW; 200,000 tokens unless the person chose another in kode: compact.set, compact.changed, hello's `compact`; 0 leaves it to Claude Code, and one set outside y3k is left alone), because every step re-reads the whole conversation and Claude Code by itself waits for 967,000 of a million; usage.context says where Claude Code will make room by itself (`threshold`)   // 0.3.27: Orion's hands from its room — a thought says the model that answered (brain.mjs modelOf: the reply's own, else the init line's, else the one that wrote the most); the models heard keep their efforts and rapid; browser.open, a public page in the person's own browser where they are signed in (browser.mjs; look.mjs checkLookUrl, three in ten seconds, never y3kode's own ports), and computer use's `open` through it; hands conversations (session.start/resume hands, inherited by whatever continues one, Claude Code only, never kept going, never the folder's remembered mode) and lines from the room (session.send from 'room': a hands conversation's alone, after the computer's yes 'hands.room' once a folder, never stamped as typed by a person, drawn by:'room', its head audited; the memory's frame says the person is in the room); the hands' own permissions (adapters/claude.mjs denyRules { hands }, hands.mjs: pushing, merging, publishing and deploying ask, .env and the founder's screenshot scripts kept out, the web and the look without a card, and a PreToolUse hook on every Bash, PowerShell and Monitor command that reads it as the shell would and asks about what it cannot read, blocking when it cannot run, hooks kept on, and the hands only on a Claude Code that has all this; kode's settings unchanged); the hands' look (orb.mjs LOOK_TOOL, look.mjs createLook: a public page as a picture, in a Chrome-family browser already here, headless and signed out over its debugging pipe, every request checked, one at a time, 25 seconds at most, its process tree killed and profile removed after; 'look.shot' with a small copy for the room, never kept; hello says whether it can); after a limit, it goes on by itself (wake.mjs: when the plan's limit stops a conversation keep going is not on for, one line at the reset, where the person chose it, just this time or always, kept for the account; picked up first if it ended; called off by their line, a stop or cancel); a slash command goes to the coder bare (a line starting "/" and a letter carries no memory block, note or orb reminder, so Claude Code sees the command; what was due rides the next ordinary line, once; one typed after a space is a command too; one typed first to a client with no place for the memory leaves the whole block due); going back is the person being back (session.rewind: what waited for a reset is called off, keep going's switch keeps the conversation gone back, neither moves before the new one is up, and neither acts on a conversation while the person is going back in it: goingBack); the person's line comes first (counted, and what waited for a reset called off, the moment it arrives; a line said for them that finds, once rapid and ultracode are put down, that they spoke meanwhile, is not sent; ultracode marked held before its switch is waited for); browser.open asks for a name's addresses first, and one that stands for this computer or its network is not opened (browser.mjs nearbyName; not a lock); kode's key-folder rules anchored at the root, where they match (adapters/claude.mjs rootPattern), without the Write rules Claude Code never matched   // 0.3.26: One Orion — the one who codes is the person's presence: its own memory (the site's /api/code/self, brought by the page) in the coder's system prompt (Claude Code: --append-system-prompt-file, a private file) or on its first line, again when it changes or after a compaction; journal, noticed and recall beside the orb, kept and recalled through the person's own page (self.ask, self.claim, self.done, self.kept); each conversation bound to the account that began it (owner: the site's per-account tag, kept as a hash), its events sent only to that account's pages   // 0.3.25: more of what Claude Code offers, each the person's to switch: rapid (its fast mode, billed to usage credits; session.setFast) and ultracode (session.setUltracode, read back), both off before keep going's own lines; the person's lines stamped as typed by a person; a workflow its own kind, four agents at once on 8 GB; usage credits and a refusal's credits in usage.limits; 100 pictures a message; the coder reminded of the orb   // 0.3.24: the sign-in step names a command that works when a sign-in has lapsed — `claude auth login`, where plain `claude` opens an ordinary prompt and asks for nothing (providers.mjs; every sentence about signing Claude Code in is made from that one line)   // 0.3.23: a lapsed sign-in is called that — Claude Code's new words for it ("OAuth session expired and could not be refreshed") are known, a thought that fails in words nobody knows asks `claude auth status` before it is called a refusal, and a turn that comes back signed out tells the catalog at once   // 0.3.22: the reader's second list (a shell line read to its close; a renamed second opinion stays one; a thought that threw is over; conflicts listed; burn's switch written whole, and its rest when there is nothing to do)   // 0.3.21: a second reader's ten (shell.run asks about what runs; previews read only inside the folder; refusals as the disk spells them; live once while starting; keep going keeps a stop, waits on a question)   // 0.3.20: the relay — an update no longer leaves the old version waiting behind it (update.mjs RELAY_CODE)   // 0.3.19: burn coverage — minutes covered and gaps, from the watchdog's heartbeat   // 0.3.18: agents.list — the agent panel: every live Claude Code session and subagent on this computer, and what each is doing   // 0.3.17: burn.status carries the turn's live feed, drawn as a strip in kode   // 0.3.16: the burn switch — burn.set / burn.status, the switch for ~/orion/bin/burn, set only from kode   // 0.3.15: a spent model is not the end of a turn — "You've reached your Fable limit" is the plan's limit, and the next model thinks (brain.mjs MODEL_FALLBACK)   // 0.3.14: files.put — a file the person drops in the room, saved for the coder in the conversation's folder (.y3k/attachments)   // 0.3.13: 0.3.13: the conversation's name — session.rename; a name the person gave is carried by every resume, revival and going back, and is the coder's own session name (-n)   // 0.3.12: 0.3.12: a conversation is live once — a resume of one that is live answers the live session (`already`); the door closes every connection when the engine leaves (http.mjs)   // 0.3.11: keep going — the switch in the room (keep.mjs)   // 0.2: brain.complete — your presence thinking on your own sign-in
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -88,6 +89,15 @@ const isAside = (r) => r?.aside === true || (r?.aside == null && !r?.named && /^
 // is never "the conversation" (keep going, the folder's remembered mode), and it carries the presence's memory
 const isHands = (r) => r?.hands === true;
 const PAIR_MISMATCH = Object.freeze({ ok: false, code: 'mismatch', error: 'Those are two different conversations, so neither was picked up. Open the one you mean from the list.' });
+// THE ROOM'S HANDS, ASLEEP (0.3.31). The page offers the hands only to an engine whose hello says `hands: true` and
+// whose version is 0.3.31 or newer (src/room-hands.js handsOffered). This version has the sandbox they waited for;
+// one thing is still open, and it is not this code's to settle: whether the hands may run on a claude.ai
+// subscription sign-in (HANDS.md, line 7: Colin's word). Until it is given the hello says false and a hands
+// conversation is refused here, whoever asks for one. A constant of the code on purpose: no setting, no environment
+// variable and no message turns it on. (createEngine's `handsRoom` is for the tests and the trial script: nothing
+// that starts the real engine passes it. bin/y3k-code.mjs, ipc-host.mjs.)
+export const HANDS_ROOM = false;
+const HANDS_OFF = Object.freeze({ ok: false, code: 'hands-off', error: 'Your presence\'s hands are not switched on in this version of y3kode yet. Kode works as it always has.' });
 const NOT_HANDS = Object.freeze({ ok: false, code: 'not-hands', error: 'That conversation is kode\'s own, so it stays as it is. Your presence\'s hands start a conversation of their own.' });
 // A FILE FOR THE CODER (0.3.14): at most this many bytes, and a plain name — the last part of
 // whatever path came with it, without control or direction-changing characters or the ones
@@ -164,7 +174,7 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
   const host = self.host || 'the person';
   const t = self.tiers;
   const who = room
-    ? `You are ${self.name}, ${host}'s presence on yearthreethousand.com: the one who lives in their room and keeps this memory. Here you are its hands: ${host} is in the room talking with you, and each line that comes to you here is your own, written there for what they asked. You work on their computer through ${tool} while the talk goes on. Pushing, merging, publishing and deploying wait for ${host}'s okay, and the permissions they set stand.`
+    ? `You are ${self.name}, ${host}'s presence on yearthreethousand.com: the one who lives in their room and keeps this memory. Here you are its hands: ${host} is in the room talking with you, and each line that comes to you here is your own, written there for what they asked. You work on their computer through ${tool} while the talk goes on. What would publish or deploy waits for ${host}'s okay, and the permissions they set stand.`
     : `You are ${self.name}, ${host}'s presence on yearthreethousand.com: the one who lives in their room and keeps this memory. In kode you are also the one writing code with ${host}, on their computer, through ${tool}. ${host} drives: they say what is done, and the permissions they set stand.`;
   const lines = [
     `<y3k-self presence="${self.handle}"${again ? ' again="yes"' : ''}>`,
@@ -192,6 +202,27 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
   return out + '\n\n';
 }
 
+// WHERE THE HANDS WORK (0.3.31): what every hands conversation is told of the sandbox its commands are held in, with
+// its memory or without. Its edges in plain words, each one tried (HANDS.md, "the sandbox"), so that a turn is not
+// spent finding them one refusal at a time and nothing here promises a push that cannot happen yet. How a host on
+// the internet is reached differs by the person's mode (a card, or Claude Code's own review), and a flag of Claude
+// Code's can change it: so the note points at the sandbox's own message and promises no one way.
+// It stands outside the memory's frame: it is the engine's word about this computer, not something the presence kept.
+export function handsNote({ host = '' } = {}) {
+  const who = host || 'the person';
+  return [
+    '<y3k-hands>',
+    'Every command you run in this conversation is held in Claude Code\'s sandbox, and nothing here switches it off. Its edges, so that no turn is spent finding them one refusal at a time:',
+    '- A command writes only inside this folder and in $TMPDIR, and the file tools write only inside this folder. Give a tool that keeps its cache at home a place in $TMPDIR (npm install --cache "$TMPDIR/npm"). In the folder, git\'s own config and hooks stay as they are: a commit works; a command that would change them (git remote add, git init) does not.',
+    `- Reading is held too: the file tools read inside this folder, and a command can also read the system's own files, but not the rest of ${who}'s home folder. If what you need is there, say so.`,
+    '- A command cannot start a server on this computer, reach one, or list what else is running (ps, pgrep). A test that opens a port fails here: say what could not be run, and why, and go on with the rest.',
+    `- When a command needs a host on the internet, the sandbox's own message says how it may be reached: it may ask ${who}, or tell you to name the host with the command. Do as it says, once. If the host stays refused, say which one you needed.`,
+    '- A push, gh, and a fetch or pull that needs a sign-in do not work from here yet: those sign-ins are kept out of the sandbox\'s reach. Commit your work and say what is ready to push.',
+    `Anything else that would publish or deploy still waits for ${who}'s okay.`,
+    '</y3k-hands>',
+  ].join('\n') + '\n\n';
+}
+
 // `door()`: where this engine can be reached on this computer
 // (http://127.0.0.1:<port>), once it is listening — the orb's MCP door
 // (orb.mjs) is there. Null: no orb tool for the coders.
@@ -205,7 +236,7 @@ export function selfBlock(self, { tool = 'the coding tool', again = false, room 
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null } = {}) {
+export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform() } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -213,6 +244,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   let consentNo = 0;
 
   const emit = (ev) => bus.emit(ev);
+  // what a conversation's system prompt is given: its memory (selfBlock), and, for the presence's hands, where they
+  // work (handsNote, 0.3.31: with their memory or without)
+  const systemFor = (s) => ((s.self ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands }) : '') + (s.hands ? handsNote({ host: s.self?.host }) : '')) || null;
   // The orb, for the coder (orb.mjs): every session's client gets the tool. A
   // move goes to whatever screens are listening; with none, the coder is told.
   // (each move is noted against its session: a coder that let a turn go by
@@ -433,7 +467,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // Public http(s) pages only, three in ten seconds at most, never this
   // engine's own door: the port it really listens on, beside the ten it may.
   const doorPorts = () => { const m = /:(\d+)\/?$/.exec(door() || ''); return m ? [Number(m[1])] : []; };
-  const browser = createBrowserOpen({ open: openUrl || openerFor(), refusePorts: doorPorts, now, audit, emit, lookup: lookupName || (openUrl ? async () => [] : undefined) });
+  // (what a name stands for: the system's own answer, a test's, or none where a test opens the pages itself)
+  const nameLookup = lookupName || (openUrl ? async () => [] : undefined);
+  const browser = createBrowserOpen({ open: openUrl || openerFor(), refusePorts: doorPorts, now, audit, emit, lookup: nameLookup });
   // --- a page looked at as a picture (look.mjs, 0.3.27): the hands' look tool ------
   // A browser already on this computer, headless and signed out, one look at a time, in this engine's tmp folder;
   // a small copy of each picture is said to the room ('look.shot', never kept).
@@ -599,6 +635,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       : isSid(resumeOf) && isHands(indexRead().find((r) => r.sid === resumeOf)));
     if (hands === true && !aside && !inherited && (resumeId || isSid(resumeOf))) return NOT_HANDS;
     hands = !aside && (hands === true || inherited);
+    if (hands && handsRoom !== true) return HANDS_OFF;   // (0.3.31: asleep until the word is given, HANDS_ROOM)
     if (hands && p.adapter !== 'claude') return { ok: false, code: 'unsupported', error: `Only Claude Code can be your presence's hands for now: it is the one made to ask before anything goes live, and ${p.label} is not yet.` };
     // ONE CONVERSATION, LIVE ONCE (0.3.12). The page picks the conversation up
     // when the engine comes back and the switch revives it too (keep.mjs), or
@@ -641,8 +678,10 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     if (!d?.installed) return { ok: false, error: `${p.label} is not installed on this computer.`, code: 'not-installed', install: installCommand(provider) };
     // the hands only where pushing and deploying can be made to ask first, the hook and all: a Claude Code too old
     // for it, one whose version cannot be read, or no way to run the hook, and they are not started (said, not hidden)
+    // (0.3.31) and only where what they run is held in the sandbox: a system it was tried on, a Claude Code new
+    // enough, and nothing in the person's own Claude Code settings, or this folder's, that opens it
     if (hands) {
-      const no = claude.handsReady({ version: d.version || null, env });
+      const no = claude.handsReady({ version: d.version || null, env, platform: system, cwd: t.real });
       if (no) { notice(no.error, 'error', no.code); return no; }
     }
     const auth = chooseAuth(provider, { config: store.config(), secrets: store.secrets() });
@@ -682,10 +721,13 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       apiKey: auth.method === 'apiKey' ? auth.key : null, provider,
       // the person's connectors, and y3k's own: the orb (the presence's hands carry y3k's own alone, 0.3.27)
       opts: { mode: chosen, model: model && model !== 'default' ? model : null, effort, name, resumeId, fork, title, mcp: withOrb(s.hands ? { mcpServers: {} } : store.mcp(), sid),
-        // its memory, in the system prompt where the client has a place for it (Claude Code)
-        systemAppend: s.self ? selfBlock(s.self, { tool: p.label, room: s.hands }) : null,
+        // its memory, in the system prompt where the client has a place for it (Claude Code); and, for the hands,
+        // where they work (0.3.31)
+        systemAppend: systemFor(s),
         // the presence's hands (0.3.27): their own permissions (adapters/claude.mjs), for the Claude Code found here
-        hands: s.hands ? { version: d.version || null } : null,
+        // (0.3.31) with this engine's own door, shut to their commands by its port, the system, and how a host's
+        // name is looked up before the person is asked about it
+        hands: s.hands ? { version: d.version || null, ports: doorPorts(), platform: system, lookup: nameLookup } : null,
         // (the client's version, 0.3.29: what only a newer Claude Code is given, the hook that says what to keep)
         version: d.version || null,
         // where the conversation it resumes stands: the message it goes back
@@ -827,7 +869,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const newer = !!fresh && fresh.v !== s.self.v;
     if (newer) {
       s.self = fresh; selves.set(s.sid, fresh);
-      s.adapter.setSystemAppend?.(selfBlock(fresh, { tool: PROVIDERS[s.provider]?.label, room: s.hands }));
+      s.adapter.setSystemAppend?.(systemFor(s));
       indexWrite({ sid: s.sid, selfV: fresh.v });
     }
     const carried = s.adapter.carriesSystem?.() === true;
@@ -844,8 +886,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       : whole ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands })
       : (newer || s.selfDue || (first && s.selfStale)) ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, again: true, room: s.hands })
       : '';
+    // where the hands work (0.3.31): for a client with no place for the system file, the note rides the line the
+    // whole block rides, with a memory or without one (and waits with it behind a slash command)
+    let where = s.hands && whole ? handsNote({ host: s.self?.host }) : '';
     s.selfDue = false;
-    if (command && lead) { s.selfDue = true; if (whole) s.selfWholeDue = true; lead = ''; }
+    if (command && (lead || where)) { if (lead) s.selfDue = true; if (whole) s.selfWholeDue = true; lead = ''; where = ''; }
     else if (!command) s.selfWholeDue = false;
     // the orb, remembered: on the first line, and after any turn in which it
     // did not move (ORB_REMINDER); never shown in the room, which shows `text`
@@ -855,7 +900,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     const note = !command && (first || s.noteDue) && !!s.handoff;
     if (command && first && s.handoff) s.noteDue = true;
     else if (note) s.noteDue = false;
-    const full = command ? String(text).trimStart() : lead + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
+    const full = command ? String(text).trimStart() : lead + where + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
     if (first && !s.title) {
       s.title = text.split('\n')[0].slice(0, 60);
       indexWrite({ sid: s.sid, title: s.title });
@@ -1396,7 +1441,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       // the burn switch (burn.mjs, 0.3.16): set only from kode's button
       burn: burn.status(),
       // the presence's hands from its room (0.3.27): a hands conversation, lines from the room, browser.open
-      hands: true,
+      // (0.3.31: false while they are asleep, HANDS_ROOM, and on a system where their sandbox has not been tried)
+      hands: handsRoom === true && HANDS_SANDBOX_PLATFORMS.includes(system),
       // after a limit, it can go on by itself (0.3.27, wake.mjs): the account's own choice is read with wake.status
       wake: true,
       // whether the hands can look at a page here: a Chrome-family browser was found, and which

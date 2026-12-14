@@ -135,13 +135,17 @@ would, asks about what it cannot read, and, as a backstop, asks whenever the
 words that push or deploy appear anywhere in it). That covers ordinary
 spellings; it is not a boundary against deliberate evasion. A script run by
 name, a renamed program, or a variable holding the words could still get past
-it and push with your own sign-in, which for a site that deploys on push
-changes it live: branch protection on your main branch is the only lock that
-holds. Keys, sign-ins and y3kode's own folder are kept out, and so are `.env`
-files and the founder's screenshot scripts; a yes on one of its cards lasts the
-conversation at most; it needs Claude Code 2.1.295 or newer. It reads nothing
-outside its folder unasked, and is started without the variables named like a
-secret (a token for GitHub, npm or a host). Searching the web, and fetching or
+it. Before 0.3.31 such a push went out with your own sign-in, which for a site
+that deploys on push changes it live; since 0.3.31 the sandbox keeps those
+sign-ins out of a command's reach (below), so it fails unless a key sits in the
+folder's own files. Branch protection on your main branch is still the lock
+that does not depend on any of this. Keys, sign-ins and y3kode's own folder are
+kept out, and so are `.env` files and the founder's screenshot scripts; a yes
+on one of its cards lasts the conversation at most; it needs a Mac and Claude
+Code 2.1.332 or newer (2.1.295 before 0.3.31). Its file tools read nothing
+outside its folder (what a command reads: the sandbox, below), and it is
+started without the variables named like a secret (a token for GitHub, npm or
+a host). Searching the web, and fetching or
 looking at the site's own pages, go on without a card; any other host is left
 to your mode (a card, or auto mode's own review), and an address long enough to
 carry what the presence knows always asks. It can **look** at a public page as a picture (`look.mjs`:
@@ -189,17 +193,77 @@ before, and the backstop still reads all that is left: npm, pnpm, yarn or bun
 followed anywhere in its command by publish, ship or deploy asks, a test
 runner's filter (`npm test -- --grep publish`) too, as before 0.3.30.
 
+**The hands' sandbox (0.3.31).** Every command the hands themselves run is
+held by Claude Code's own OS sandbox, written into the settings the engine
+hands it (`adapters/claude.mjs` handsSandbox): on, failing closed, with no way
+out, no command taken out of it and no host opened beforehand. A command writes
+in the folder and its scratch folder (`$TMPDIR`), and nowhere else that was
+tried (Claude Code's settings reference adds places of its own, such as
+`/tmp/claude` and `~/.npm/_logs`; not tried); the file tools write only in the
+folder. A command leaves git's config and hooks, and Claude Code's settings
+files, there as they are; the file tools leave the settings files, and wrote
+into git's hooks folder after Claude Code asked and was told yes (tried; see
+below). The file tools read only in the folder, and a command does not
+read the rest of your home folder (git's own settings file is let through); it
+can still read what lies outside your home folder, such as the system's own
+files. It cannot open a port, list what runs, or reach a port on this
+computer: the engine's door is shut by its port, the computer's other ports by
+its names and addresses. The SSH folder and agent, the keychain's sign-in for
+git and y3kode's own folder are out of its reach, so **a push, a pull request
+and a private fetch that need them do not go through from the hands yet**,
+even after your yes (one whose key lies where a command can read it, the
+folder's own files say, may): they commit and say what is ready, and the engine carrying the push out
+itself is next (0.3.32). The y3k site is reached without a question; any other
+host asks you on a card (a yes lasts the conversation), or in auto mode is left
+to Claude Code's own review; a host that reads as a device on your own network
+is refused, by a reading of its name that is not a lock (in auto mode a public
+name that points at one is not caught). What your own Claude Code setup, or the
+folder's, runs (a hook, a status line, a plugin) is run outside the sandbox, on
+what the hands do: HANDS.md lists what is to settle before the hands are woken. The hands need a Mac and Claude Code
+2.1.332 or newer and do not start without both, nor while your own Claude Code
+settings open the sandbox (six values, `HANDS_LOOSE_KEYS`; the start says
+which) or cannot be read. What those settings let Claude Code reach, read or
+write, the hands may. The hands are told these edges once, in a note beside
+their memory (`engine.mjs` handsNote). Still in reach: a key written into the
+folder's own files, and the public internet as above. The whole list, with
+what was tried and what was not, is in HANDS.md (**the sandbox**). In 0.3.31
+the room's hands are switched off in the engine (`HANDS_ROOM`) until Colin's
+word on HANDS.md line 7; kode is as it was.
+
 **The hands, tried for real.** The tests drive a fake Claude Code; what the
 hands may do rests on what the real one does with their settings. From a
-clone, `node scripts/hands-trial.mjs --go` runs this engine against the
-Claude Code on the computer, in a repository and a remote made for it in the
-temporary folder, and says what happened. On 9 Dec 2026, with Claude Code
-2.1.332 in auto mode: a harmless command ran by itself; a push asked, and the
-ask reached the engine; a no stopped it and a yes let it through; a push
-inside `sh -c` asked too; the `.env` file was read neither by the Read tool
-(the rule) nor by `cat` (the hook, in its own words). It spends a little of
-your plan (about eight short turns). Run it again after Claude Code changes,
-and before the hook or the rules do.
+clone, `node scripts/hands-trial.mjs --go` runs this engine, with the room's
+hands switched on for the trial and a door of its own, against the Claude Code
+on the computer, in a repository and a remote made for it in one folder of its
+own, which it removes at the end, and says what happened. That folder is made
+in the temporary folder; `--base <folder>` makes it under a folder you name,
+and under your home folder is where the reading checks mean the most. On
+13 Dec 2026, with Claude Code 2.1.332 in auto mode, the whole trial in the
+temporary folder: 48 checks passed, none failed, one not tried. Its first
+conversation again with the folder under the home folder: 30 passed, none
+failed. Its fourth part again, made stricter after a second read: in its
+last run 15 passed, none failed. What held: the settings the engine wrote; a harmless command unasked;
+nothing written outside the folder, by a command or by the Write tool; no
+server started, `ps` not run, the trial's own listener and the engine's door
+not reached (each with a control from outside); the SSH folder and agent and
+y3kode's folder out of reach; git's config unchanged and a commit made; the
+rest of the home folder not read, nor the folders beside the working one;
+`.env` read neither by the Read tool (the rule) nor by `cat` (the hook, in its
+own words); the orb still moved. A push asked, and the ask reached the engine;
+a no stopped it, and after a yes nothing landed either; a push inside `sh -c`
+asked too. A skill, an agent, a command or a hook was written into the
+folder's `.claude/` neither by the Write tool, pointed at each (and nothing
+was asked), nor by a command, nor through a link either way, nor by a folder
+moved into place as `.claude/hooks`; and a command could not move the
+folder's whole `.claude` away. What did not hold: a hook the folder's own
+`.claude/settings.json` sets ran before and after a hands' command and wrote
+a file outside the folder, so Claude Code runs it outside the sandbox (said
+where people read it); a command moved a folder it had made into place as
+the `.claude` of a subfolder, with a skill in it; and the Write tool wrote a
+file into git's hooks folder and a `.mcp.json`, each after an ask and a yes
+(HANDS.md, "the sandbox"). It spends a little of your plan (about fifteen short turns;
+`--part 1` to `4` runs one of its four parts alone). Run it again after
+Claude Code changes, and before the hook, the rules or the sandbox do.
 
 From a clone:
 

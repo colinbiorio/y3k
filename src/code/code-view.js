@@ -12,7 +12,7 @@ import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
-import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember } from './state.js';
+import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
 import { guessHeight } from './render/sizes.js';
 import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
@@ -3825,11 +3825,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const req = done ? null : openRequest(s);
     const snap = { sid: run.sid, project: folderName(s.cwd), at: s.turn?.at || run.at, doing: done ? '' : nowDoing(s),
-      request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question' } : null,
+      request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question', ...lastsOf(req) } : null,
       done };
     if (done) homeRun = null;
     try { run.onTick?.(snap); } catch { /* the card's own trouble is the card's */ }
   }
+  // an ask whose yes lasts the conversation (a host a command asks to reach, y3kode 0.3.31: state.js askedHost): the
+  // cards outside the room are told so, with the host as they may show it, and do not say "this once"
+  function lastsOf(req) { return req.kind === 'permission' && req.lasts === 'session' ? { lasts: 'session', host: hostTail(askedHost(req)) } : {}; }
   // the turn's reply, as it would be said aloud: its prose, the code taken out (the hands' is longer: handsTick)
   function replyOf(s, max = 500) {
     const parts = [];
@@ -3998,7 +4001,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (done) { done.web = run.web; done.shot = run.shot; if (run.question) done.question = run.question; }
     const snap = { sid: run.sid, project: folderName(s.cwd), at: s.turn?.at || run.at, doing: done ? '' : nowDoing(s),
       request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question',
-        ...(req.kind === 'question' && run.question ? { question: run.question } : {}) } : null,
+        ...(req.kind === 'question' && run.question ? { question: run.question } : {}), ...lastsOf(req) } : null,
       shot: run.shot, web: run.web,
       // the computer asking first (its yes for the room, once a folder), said on the card: it is answered there, not here
       computer: [...S.consent.values()].some((c) => c && (c.kind === 'hands.room' || c.kind === 'folder.trust')),

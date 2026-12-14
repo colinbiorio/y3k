@@ -16,7 +16,10 @@
 // they work, where home-run's stands (the two never show at once: main.js):
 // what they are doing and for how long, stop, open kode; an ask of theirs, to
 // allow this once or not (never an "always" from here: a push, a merge, a
-// publish or a deploy asks every time, y3k-code/hands.mjs); the page they
+// publish or a deploy asks every time, y3k-code/hands.mjs; the one ask whose
+// yes lasts longer is a host a command of theirs asks to reach, y3kode
+// 0.3.31, allowed until the conversation ends, and the card says that instead
+// of "once": home-run.js LASTS_LINE); the page they
 // looked at, small. When their turn ends the presence is told in a turn of
 // its own (cueWords; main.js) and says how it went in its own voice.
 //
@@ -30,7 +33,7 @@
 // (consent.js, kind 'hands-room'; legal.html#terms-hands), and the computer
 // then asks its own, once a folder (y3k-code/consent.mjs 'hands.room').
 import { versionAtLeast } from './life.js';
-import { clock } from './home-run.js';
+import { clock, LASTS_LINE } from './home-run.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 
 // THE SWITCH. The hands are offered in the room (the hint, the card, a
@@ -133,6 +136,8 @@ export function handsCard(view, now = Date.now(), name = DEFAULT_PRESENCE_NAME) 
     return { ...c, tone: d.outcome === 'done' ? 'done' : d.outcome === 'stopped' ? 'stopped' : 'failed', head, line: oneLine(d.did, 280), close: true, shot };
   }
   const q = s.request;
+  // (a host a command of theirs asks to reach: a yes lasts the conversation, so neither the line nor the button says "once")
+  if (q?.kind === 'permission' && q.lasts === 'session') return { ...c, tone: 'ask', head: q.host ? `${hands} ask to reach ${oneLine(q.host, 120)}` : `${hands} ask to use ${oneLine(q.title || q.tool || 'a tool', 120)}`, line: LASTS_LINE, yes: 'Allow', no: 'Not now', stop: true, shot };
   if (q?.kind === 'permission') return { ...c, tone: 'ask', head: `${hands} ask to use ${oneLine(q.title || q.tool || 'a tool', 120)}`, line: 'Allow it this once?', yes: 'Allow once', no: 'Not now', stop: true, shot };
   if (q?.kind === 'plan') return { ...c, tone: 'ask', head: `${hands} have a plan ready`, line: 'Go ahead with it?', yes: 'Go ahead', no: 'Not now', stop: true, shot };
   if (q) return { ...c, tone: 'ask', head: `${hands} have a question`, line: q.question ? `“${oneLine(q.question, 220)}”` : '', note: `Stop them, and ${name} can ask you in words.`, stop: true, shot };
@@ -327,7 +332,8 @@ export function createRoomHands({ send, answer, stop, state: kodeState, consent,
       try { onDone?.(snap.done, { ask }); } catch { /* the presence's own trouble */ }
     }
   }
-  // the hands' ask, answered from the card: this once, or not now (never always)
+  // the hands' ask, answered from the card: this once, or not now (never always; a host's yes lasts the conversation,
+  // as its card says, and that is kept by the engine, not asked for here)
   async function answerAsk(decision) {
     const q = going?.snap?.request;
     if (!q?.requestId || q.kind === 'question') return { ok: false };

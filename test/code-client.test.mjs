@@ -12,7 +12,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as engineProto from '../y3k-code/protocol.mjs';
 import * as pageProto from '../src/code/protocol.js';
-import { createState, apply, needsYou, openRequest, activeSession, turnCost, nowDoing, turnToRemember } from '../src/code/state.js';
+import { createState, apply, needsYou, openRequest, activeSession, turnCost, nowDoing, turnToRemember, askedHost, hostTail, HOST_SHOWN } from '../src/code/state.js';
 import { createStore } from '../y3k-code/store.mjs';
 import { _resetCatalog } from '../src/models.js';
 import { createEngine } from '../y3k-code/engine.mjs';
@@ -595,6 +595,96 @@ await ok('a turn stopped part way leaves no foreground tool "running" (one sent 
   apply(S, { type: 'turn.ended', sid, status: 'interrupted', t: T + 500 });
   assert.equal(c1.status, 'stopped', 'stopped with its turn'); assert.equal(c2.status, 'running', 'the background one goes on');
   assert.equal(s.items.find((i) => i.kind === 'turn-end').at, T + 500);
+});
+
+await ok('a host a command asks to reach (y3kode 0.3.31): its card says what a yes lasts; an engine that says nothing of it, a host that does not read as one, and a long one', () => {
+  const S = createState(), sid = 'sh';
+  apply(S, { type: 'session.started', sid, title: 't' });
+  const WHY = 'If you allow it, the commands in this conversation can reach this host until the conversation ends.';
+  const PREVIEW = 'as the engine previews it';
+  const ask = (requestId, extra = {}) => {
+    apply(S, { type: 'permission.request', sid, requestId, callId: null, tool: 'the network', kind: 'web', title: 'Reach example.com', input: { host: 'example.com' }, preview: { url: PREVIEW, query: null },
+      suggestions: [], risk: 'network', reason: WHY, lasts: 'session', ...extra });
+    return S.sessions.get(sid).byKey.get('p:' + requestId);
+  };
+  const text = (el, sel) => el.querySelector(sel).textContent;
+  const sent = [];
+  const ctx = { ...noCtx, answerPermission: (i, d, sc) => sent.push([i.requestId, d, sc]) };
+  // the hands' card
+  const it = ask('h1');
+  assert.equal(it.lasts, 'session');
+  assert.equal(askedHost(it), 'example.com');
+  let el = renderItem(it, ctx);
+  assert.equal(text(el, 'span.pm-q'), 'Claude wants to reach example.com');
+  assert.equal(text(el, 'span.pm-risk'), 'uses the network');
+  assert.equal(text(el, 'div.pm-reason'), WHY);
+  assert.equal(text(el, 'div.pm-url'), 'example.com', 'the host itself, not what was previewed');
+  assert.equal(text(el, 'button.btn-allow'), 'Allow for this conversation⏎');
+  assert.equal(el.querySelectorAll('button.btn-always').length, 0);
+  el.querySelector('button.btn-allow').click();
+  assert.deepStrictEqual(sent, [['h1', 'allow', 'once']], 'the yes is sent as it always is: the engine records what it lasts');
+  apply(S, { type: 'permission.resolved', sid, requestId: 'h1', decision: 'allow', scope: 'session' });
+  assert.equal(text(renderItem(it, noCtx), 'span'), 'Allowed for this conversation: reach example.com');
+  // kode's own (Claude Code's question): what it offers to remember stays, and a yes that was saved reads as saved
+  const k = ask('h2', { tool: 'SandboxNetworkAccess', kind: 'other', title: 'Allow network connection to example.com?', reason: null, suggestions: [{ label: 'Always allow WebFetch(domain:example.com)', scope: 'always', rule: {} }] });
+  el = renderItem(k, ctx);
+  assert.equal(text(el, 'span.pm-q'), 'Claude wants to reach example.com');
+  assert.equal(el.querySelector('div.pm-reason'), null);
+  assert.equal(text(el, 'button.btn-allow'), 'Allow for this conversation⏎');
+  assert.equal(text(el, 'button.btn-always'), 'Always allow WebFetch(domain:example.com)');
+  el.querySelector('button.btn-always').click();
+  assert.deepStrictEqual(sent[1], ['h2', 'allow', 'always']);
+  apply(S, { type: 'permission.resolved', sid, requestId: 'h2', decision: 'allow', scope: 'always' });
+  assert.equal(text(renderItem(k, noCtx), 'span'), 'Allowed, and remembered: reach example.com');
+  // a plain yes to it that the engine kept only for the conversation
+  const k2 = ask('h2b', { tool: 'SandboxNetworkAccess', kind: 'other' });
+  apply(S, { type: 'permission.resolved', sid, requestId: 'h2b', decision: 'allow', scope: 'session' });
+  assert.equal(text(renderItem(k2, noCtx), 'span'), 'Allowed for this conversation: reach example.com');
+  // declined; and one answered with nothing said of what it lasts
+  const d = ask('h3');
+  apply(S, { type: 'permission.resolved', sid, requestId: 'h3', decision: 'deny' });
+  assert.equal(text(renderItem(d, noCtx), 'span'), 'Declined: reach example.com');
+  const once = ask('h4');
+  apply(S, { type: 'permission.resolved', sid, requestId: 'h4', decision: 'allow' });
+  assert.equal(text(renderItem(once, noCtx), 'span'), 'Allowed: reach example.com');
+  // an engine that says nothing of what a yes lasts (before 0.3.31), or says something else: the card as it always was
+  for (const [n, lasts] of [undefined, null, true, 'always', 'once', 'Session', '', ['session']].entries()) {
+    const o = ask('o' + n, { lasts });
+    assert.equal(o.lasts, null, String(lasts));
+    assert.equal(askedHost(o), '', String(lasts));
+    const oe = renderItem(o, noCtx);
+    assert.equal(text(oe, 'span.pm-q'), 'Claude wants to use the web');
+    assert.equal(text(oe, 'div.pm-url'), PREVIEW);
+    assert.equal(text(oe, 'button.btn-allow'), 'Allow⏎');
+  }
+  apply(S, { type: 'permission.resolved', sid, requestId: 'o0', decision: 'allow', scope: 'session' });
+  assert.equal(text(renderItem(S.sessions.get(sid).byKey.get('p:o0'), noCtx), 'span'), 'Allowed, and remembered: use the web', 'as it read before');
+  // a host that does not read as one is not shown as one: the card as it was, and what a yes lasts said all the same
+  for (const [n, host] of ['exa mple.com', 'example.com/x', '<b>', 'a‮b.com', 'é.com', '[::1]', '', 7, null, undefined, ['example.com'], 'a'.repeat(256)].entries()) {
+    const o = ask('x' + n, { input: { host } });
+    assert.equal(askedHost(o), '', String(host));
+    const oe = renderItem(o, noCtx);
+    assert.equal(text(oe, 'span.pm-q'), 'Claude wants to use the web', String(host));
+    assert.equal(text(oe, 'div.pm-url'), PREVIEW);
+    assert.equal(text(oe, 'button.btn-allow'), 'Allow for this conversation⏎');
+  }
+  assert.equal(askedHost(ask('x-none', { input: undefined })), '');
+  assert.equal(askedHost(null), '');
+  // the names and addresses a host may be
+  for (const host of ['::1', '2001:db8::1', 'example.com:8443', 'EXAMPLE.com', 'xn--bcher-kva.example', '10.0.0.1', 'a'.repeat(255)]) assert.equal(askedHost(ask('v:' + host, { input: { host } })), host);
+  // a long one is shown by its end, which says whose it is; whole under the head, where there is room
+  const long = 'a'.repeat(100) + '.example.com';
+  const L = ask('l1', { input: { host: long } });
+  assert.equal(askedHost(L), long);
+  assert.equal(HOST_SHOWN, 80);
+  assert.equal(hostTail(long), '…' + long.slice(-79));
+  assert.equal(hostTail(long).length, 80);
+  assert.equal(hostTail('b'.repeat(80)), 'b'.repeat(80), 'at the limit: whole');
+  assert.equal(hostTail('b'.repeat(81)), '…' + 'b'.repeat(79));
+  assert.equal(hostTail(''), '');
+  const le = renderItem(L, noCtx);
+  assert.equal(text(le, 'span.pm-q'), 'Claude wants to reach …' + long.slice(-79));
+  assert.equal(text(le, 'div.pm-url'), long);
 });
 
 await ok('a reply keeps its element for its whole life; thinking grows in place', () => {
@@ -1333,6 +1423,22 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual(await cv.hands('a third thing'), { ok: false, why: 'busy' });
       assert.equal(eng.sent('session.send').length, 1);
       assert.equal(cv.handsState().state, 'working');
+      // a host a command asks to reach (y3kode 0.3.31): the tick says what a yes lasts, and the host by its name
+      eng.ev({ sid: r.sid, type: 'permission.request', requestId: 'q0', callId: null, tool: 'the network', kind: 'web', title: 'Reach example.com', input: { host: 'example.com' }, preview: { url: 'example.com', query: null },
+        suggestions: [], risk: 'network', reason: 'If you allow it, the commands in this conversation can reach this host until the conversation ends.', lasts: 'session' });
+      assert.ok(await handsTill(() => ticks.some((s) => s.request)), 'asked');
+      assert.deepStrictEqual(ticks.find((s) => s.request).request, { kind: 'permission', requestId: 'q0', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' });
+      eng.ev({ sid: r.sid, type: 'permission.resolved', requestId: 'q0', decision: 'allow', scope: 'session' });
+      assert.ok(await handsTill(() => !ticks[ticks.length - 1].request), 'answered');
+      // a long one is handed out by its end, which says whose it is (state.js hostTail): the cards outside the room
+      // cut what they are handed by its start, and would show the part anyone can choose
+      const farHost = 'a'.repeat(100) + '.example.com';
+      eng.ev({ sid: r.sid, type: 'permission.request', requestId: 'q00', callId: null, tool: 'the network', kind: 'web', title: 'Reach a far one', input: { host: farHost }, preview: { url: farHost, query: null },
+        suggestions: [], risk: 'network', reason: 'If you allow it, the commands in this conversation can reach this host until the conversation ends.', lasts: 'session' });
+      assert.ok(await handsTill(() => ticks[ticks.length - 1].request?.requestId === 'q00'), 'asked again');
+      assert.equal(ticks[ticks.length - 1].request.host, '…' + farHost.slice(-79));
+      eng.ev({ sid: r.sid, type: 'permission.resolved', requestId: 'q00', decision: 'allow', scope: 'session' });
+      assert.ok(await handsTill(() => !ticks[ticks.length - 1].request), 'answered again');
       // their ask, answered from the room: this once, never always
       assert.deepEqual(await cv.handsAnswer('q1', 'allow'), { ok: true, error: undefined });
       assert.deepEqual(eng.sent('permission.answer').map((o) => [o.sid, o.requestId, o.decision, o.scope]), [[r.sid, 'q1', 'allow', 'once']]);
@@ -4397,10 +4503,22 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       ev(10, { type: 'permission.resolved', requestId: 'r1', decision: 'allow' });
       ev(11, { type: 'tool.result', callId: 'c1', status: 'ok', output: { text: 'ok' } });
       await until(() => !last()?.request);
-      ev(12, { type: 'message.start', id: 'm9' });
-      ev(13, { type: 'message.block', id: 'm9', block: 0, kind: 'text', text: 'The far plane is **fixed**: it was clipping at 500 m.\n\n```js\nfar = 5000;\n```\nThe tests pass.' });
-      ev(14, { type: 'message.end', id: 'm9' });
-      ev(15, { type: 'turn.ended', status: 'success' });
+      // a host a command asks to reach (y3kode 0.3.31): the snapshot says what a yes lasts, and the host by its name;
+      // one that does not read as a host is not named as one
+      ev(12, { type: 'permission.request', requestId: 'r2', callId: null, tool: 'SandboxNetworkAccess', kind: 'other', title: 'Allow network connection to registry.npmjs.org?', input: { host: 'registry.npmjs.org' }, preview: {}, suggestions: [], risk: 'network', lasts: 'session' });
+      await until(() => last()?.request);
+      assert.deepStrictEqual(last().request, { kind: 'permission', requestId: 'r2', tool: 'SandboxNetworkAccess', title: 'SandboxNetworkAccess: Allow network connection to registry.npmjs.org?', lasts: 'session', host: 'registry.npmjs.org' });
+      ev(13, { type: 'permission.resolved', requestId: 'r2', decision: 'allow', scope: 'session' });
+      await until(() => !last()?.request);
+      ev(14, { type: 'permission.request', requestId: 'r3', callId: null, tool: 'SandboxNetworkAccess', kind: 'other', title: 'Allow network connection?', input: { host: 'not a host' }, preview: {}, suggestions: [], risk: 'network', lasts: 'session' });
+      await until(() => last()?.request);
+      assert.deepStrictEqual(last().request, { kind: 'permission', requestId: 'r3', tool: 'SandboxNetworkAccess', title: 'SandboxNetworkAccess: Allow network connection?', lasts: 'session', host: '' });
+      ev(15, { type: 'permission.resolved', requestId: 'r3', decision: 'deny' });
+      await until(() => !last()?.request);
+      ev(16, { type: 'message.start', id: 'm9' });
+      ev(17, { type: 'message.block', id: 'm9', block: 0, kind: 'text', text: 'The far plane is **fixed**: it was clipping at 500 m.\n\n```js\nfar = 5000;\n```\nThe tests pass.' });
+      ev(18, { type: 'message.end', id: 'm9' });
+      ev(19, { type: 'turn.ended', status: 'success' });
       await until(() => last()?.done);
       const end = last().done;
       assert.deepEqual([end.outcome, end.project, end.ask], ['done', 'home', 'fix the far plane']);
@@ -4409,7 +4527,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(last().request, null);
       assert.equal(cv.homeRunning(), false, 'ended once');
       const n = ticks.length;
-      ev(16, { type: 'turn.started' });
+      ev(20, { type: 'turn.started' });
       await new Promise((res) => setTimeout(res, 30));
       assert.equal(ticks.length, n, 'what comes after is not followed');
     } finally { offline(); globalThis.fetch = realFetch; }

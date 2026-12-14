@@ -161,6 +161,25 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
   for (const thumb of ['https://evil.example/a.jpg', 'javascript:alert(1)', 'data:image/svg+xml;base64,AAAA', 7]) assert.equal(run({ shot: { thumb } }).shot, null, String(thumb));
   assert.deepEqual(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push origin main' } }),
     { tone: 'ask', head: 'Orion\'s hands ask to use Bash: git push origin main', line: 'Allow it this once?', note: '', yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null });
+  // a host a command of theirs asks to reach (y3kode 0.3.31): a yes lasts the conversation, and neither the line nor
+  // the button says "once"; any other ask reads as it always has, whatever else rides on it
+  assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } }),
+    { tone: 'ask', head: 'Orion\'s hands ask to reach example.com', line: 'A yes lasts for the rest of this conversation.', note: '', yes: 'Allow', no: 'Not now', stop: true, close: false, shot: null });
+  for (const host of ['', undefined, null]) {
+    assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach somewhere odd', lasts: 'session', host } }),
+      { tone: 'ask', head: 'Orion\'s hands ask to use the network: Reach somewhere odd', line: 'A yes lasts for the rest of this conversation.', note: '', yes: 'Allow', no: 'Not now', stop: true, close: false, shot: null }, String(host));
+  }
+  // ...the picture of the page they looked at stays beside it, as beside any ask
+  assert.equal(run({ shot: { thumb: 'data:image/jpeg;base64,AAAA' }, request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } }).shot, 'data:image/jpeg;base64,AAAA');
+  // ...and a host is one short line of the card whatever it was handed (the view hands it shaped and cut: code/state.js askedHost, hostTail)
+  assert.equal(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach somewhere', lasts: 'session', host: 'a.example\n\nb.example ' + 'c'.repeat(300) } }).head,
+    'Orion\'s hands ask to reach a.example b.example ' + 'c'.repeat(99) + '…');
+  for (const lasts of [undefined, null, '', 'once', 'always', true, 1, 'Session', ['session']]) {
+    assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push origin main', lasts, host: 'example.com' } }),
+      { tone: 'ask', head: 'Orion\'s hands ask to use Bash: git push origin main', line: 'Allow it this once?', note: '', yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null }, String(lasts));
+  }
+  assert.deepStrictEqual([run({ request: { kind: 'plan', requestId: 'p1', lasts: 'session', host: 'example.com' } }).line, run({ request: { kind: 'plan', requestId: 'p1', lasts: 'session', host: 'example.com' } }).yes], ['Go ahead with it?', 'Go ahead']);
+  assert.deepStrictEqual(run({ request: { kind: 'question', requestId: 'q1', question: 'Which branch?', lasts: 'session', host: 'example.com' } }).yes, null);
   assert.deepEqual(run({ request: { kind: 'plan', requestId: 'p1' } }).head, 'Orion\'s hands have a plan ready');
   assert.deepEqual([run({ request: { kind: 'plan', requestId: 'p1' } }).yes, run({ request: { kind: 'plan', requestId: 'p1' } }).no], ['Go ahead', 'Not now']);
   assert.deepEqual(run({ request: { kind: 'question', requestId: 'q1', question: 'Which branch?' } }),
@@ -232,6 +251,15 @@ await ok('it goes: the sheet asked, the line handed to kode with what they last 
   q('hr-no').click();
   await settle();
   assert.deepEqual(r.log.answered.at(-1), ['r2', 'deny']);
+  // a host a command of theirs asks to reach: the card says how long a yes lasts, and the yes goes as any yes does
+  r.tick({ project: 'y3k', at: T - 42000, request: { kind: 'permission', requestId: 'h3', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } });
+  assert.deepStrictEqual([card().dataset.tone, q('hr-head').textContent, q('hr-line').textContent, q('hr-yes').textContent, q('hr-no').textContent],
+    ['ask', 'Orion\'s hands ask to reach example.com', 'A yes lasts for the rest of this conversation.', 'Allow', 'Not now']);
+  assert.ok(!q('hr-yes').disabled && !q('hr-no').disabled && !q('hr-yes').hidden, 'a new ask is answered afresh');
+  assert.deepStrictEqual([r.hands.state(), r.hands.info().doing], ['waiting', 'the network: Reach example.com']);
+  q('hr-yes').click();
+  await settle();
+  assert.deepStrictEqual(r.log.answered.at(-1), ['h3', 'allow']);
   q('hr-open').click();
   assert.equal(r.log.opened, 1);
   r.tick({ project: 'y3k', done: { outcome: 'done', did: 'The header is red.', files: ['styles.css'] }, shot: { thumb: 'data:image/jpeg;base64,AAAA' } });
@@ -242,7 +270,7 @@ await ok('it goes: the sheet asked, the line handed to kode with what they last 
   assert.deepEqual(r.log.done[0], [{ outcome: 'done', did: 'The header is red.', files: ['styles.css'] }, { ask: 'fix the header' }]);
   r.tick({ project: 'y3k', done: { outcome: 'done' } });
   assert.equal(r.log.done.length, 1, 'told twice');
-  assert.equal(r.log.ticks.length, 4, 'the body heard a tick of a turn that had ended');
+  assert.equal(r.log.ticks.length, 5, 'the body heard a tick of a turn that had ended');
   assert.deepEqual([r.hands.working, r.hands.state()], [false, 'idle']);
   q('hr-close').click();
   assert.equal(card(), undefined);
@@ -815,10 +843,28 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   assert.match(item, /Pushing, merging, publishing and deploying wait for your okay each time/);
   assert.match(item, /they do not work while you are live, never in its hours alone/);
   assert.match(item, /"always" is kept in this browser until you sign out/);
+  // (0.3.31: what the hands read is said as the real run found it on 13 Dec, with the folder under the home folder)
+  assert.match(item, /a command changes files only in that folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(its settings reference names a second scratch folder and npm's log folder\), cannot start a server on your computer/);
+  assert.match(item, /Its file tools read and change files only in that folder too\. Outside that folder a command does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file is one we saw\)\./);
+  assert.match(item, /what they let Claude Code reach, read or write the hands may/);
+  // (after an independent read: the limits are said. A name is read, not looked up, in auto mode; their own hooks run outside)
+  assert.match(item, /cannot start a server on your computer or reach one by your computer's names and the addresses it had when that conversation began, and cannot use the sign-in/);
+  assert.match(item, /that is a reading of the name and not a lock, and in auto mode a public name that points at such a device is not caught\./);
+  assert.match(item, /A hook, status line or plugin that you, or the folder, set up in Claude Code is run by Claude Code outside the sandbox, on what the hands do\./);
+  assert.match(item, /What a command can read outside your home folder \(the system's own files, say\), and a key written into the folder's own files, are still within their reach\./);
+  assert.ok(!/read elsewhere on/.test(item), 'the terms say what a command reads as the run found it');
+  // (13 Dec, before the merge: a push is said to fail only as far as that was tried; one whose key a command can read may go through)
+  assert.match(item, /so a push, a pull request and a private fetch that need it do not go through from the hands yet; one whose key lies where a command can read it \(that folder's own files, say\) may\./);
+  assert.ok(!/fetch do not go through/.test(item), 'the terms do not say a push fails whatever its key');
   // …and both say its memory goes with them, when it codes as itself (code-view.js withSelf)
   assert.match(item, /If you let your presence code as itself in kode, its memory, with what it knows of you, goes with them/);
   const sheet = mainSrc.slice(mainSrc.indexOf("consent({ kind: 'hands-room'"), mainSrc.indexOf('live: () => social.isHosting()'));
   assert.match(sheet, /When \$\{presenceName\(\)\} codes as itself in kode, they carry its memory, with what it knows of you/);
+  // (after an independent read: the sheet says no more than holds, and that the person's own Claude Code settings apply)
+  assert.match(sheet, /they change files only in that folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and cannot start a server on this computer, or reach one by this computer's names and addresses\. Your own Claude Code settings still apply: what they let Claude Code reach or write, the hands may, and a hook that you, or the folder, set up in Claude Code runs outside the sandbox on what they do\. When/);
+  assert.ok(!/scratch folder of their own/.test(sheet), 'the scratch folder is shared with Claude Code\'s other conversations');
+  assert.match(sheet, /still ask you every time, and a push that needs one of your sign-ins \(the keychain's, an SSH key\) does not go through from the hands yet; one whose key lies in that folder's own files may\./);
+  assert.ok(!/a push does not go through/.test(sheet), 'the sheet does not say a push fails whatever its key');
   const kept = new Map();
   const st = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   const p = consent({ kind: 'hands-room', terms: 'terms-hands', title: 't', note: 'n', doc: document, store: st });

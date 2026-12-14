@@ -23,17 +23,19 @@
 // strictMcp. Kode never does.)
 
 import { randomUUID } from 'node:crypto';
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { resolve as resolvePath, isAbsolute, join, dirname } from 'node:path';
-import { homedir, platform as osPlatform } from 'node:os';
+import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
 import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
-import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
-import { playwrightCaches, SECRETISH } from '../look.mjs';
-import { SITE_ORIGINS } from '../http.mjs';
+import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
+import { playwrightCaches, SECRETISH, checkLookUrl } from '../look.mjs';
+import { nearbyName } from '../browser.mjs';
+import { SITE_ORIGINS, PORTS } from '../http.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
 // calls the mode that asks; newer CLIs name it 'manual' on the command line.)
@@ -106,6 +108,13 @@ export async function authStatus(bin, env) {
 // nothing outside the folder it works in is read by its file tools, with a shell command that reads there asking
 // first, in every mode (permissions.blockReadsOutsideWorkingDirectories, Claude Code 2.1.257 and later:
 // code.claude.com/docs/en/settings-reference): the person's other folders are not the hands' to read unasked.
+// Nor does a file tool change anything outside that folder (0.3.31), in every mode and with no question
+// (permissions.blockWritesOutsideWorkingDirectories, Claude Code 2.1.332; its own words: "Refuse file-tool writes
+// (Write, Edit, NotebookEdit) outside the working directories in every permission mode ... No allow rule lifts it").
+// The sandbox holds the commands and this holds the file tools, which auto mode left to Claude Code's own review.
+// Claude Code lets through what it keeps for the session itself (its plans, scratchpad and background jobs), refuses
+// a file-tool write to one of its settings files inside the folder too, and takes EnterWorktree and ExitWorktree
+// off the tools on offer.
 // hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every Bash, PowerShell and Monitor command,
 // for the spellings a rule misses, and on WebFetch and the look; a hook that cannot run blocks the call instead of
 // letting it through (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks
@@ -133,14 +142,20 @@ export function denyRules(configDir, { hands = null, compact = null, platform = 
   for (const d of HANDS_KEEP_DIRS) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(join(home, d), platform)}/**)`);
   for (const f of HANDS_KEEP_FILES) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(join(home, f), platform)})`);
   if (configDir) for (const t of ['Read', 'Edit']) kept.push(`${t}(${rootPattern(configDir, platform)}/**)`);
+  // (0.3.31) and the settings that hold their sandbox are not theirs to change: the person's own Claude Code
+  // settings file (`hands.settings`), and the folder's (HANDS_DENY)
+  if (hands.settings) kept.push(`Edit(${rootPattern(hands.settings, platform)})`);
   const programs = browserHomes({ platform, home, env }).map((d) => `Edit(${rootPattern(d, platform)}/**)`);
   const deny = [...kept, ...HANDS_DENY, ...(platform === 'win32' ? HANDS_DENY.filter((r) => r.startsWith('Bash(')).map((r) => r.replace(/^Bash\(/, 'PowerShell(')) : []), ...programs];
   // (8 Dec 2026) a skill's injected shell commands do not pass a PreToolUse hook, so the hands run none
   // (disableSkillShellExecution: code.claude.com/docs/en/settings-reference); and the connectors Claude Code fetches
   // from claude.ai are not theirs (disableClaudeAiConnectors; servers passed with --mcp-config, y3k's own, stay; the
   // person's other servers are left out by --strict-mcp-config, buildArgs strictMcp)
-  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true },
-    disableSkillShellExecution: true, disableClaudeAiConnectors: true };
+  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true,
+    blockWritesOutsideWorkingDirectories: true },
+    disableSkillShellExecution: true, disableClaudeAiConnectors: true,
+    // (0.3.31) and every command they run is held in Claude Code's sandbox (handsSandbox, below)
+    sandbox: handsSandbox({ ports: hands.ports, addresses: hands.addresses }) };
   if (hands.hook?.command) {
     out.disableAllHooks = false;
     const run = () => [{ type: 'command', command: hands.hook.command, args: hands.hook.args || [], timeout: HOOK_TIMEOUT_S, onFailure: 'block' }];
@@ -185,20 +200,144 @@ export function handsKeep(configDir, { platform = osPlatform(), home = homedir()
     ...browserHomes({ platform, home, env }).filter((d) => d !== '/Applications')];
   return { home, paths };
 }
-// Whether this Claude Code can be the hands: one new enough to block on a hook that cannot run (HANDS_HOOK_MIN),
-// and a way to run the hook. → null, or { code, error } said as the reason the hands were not started.
-export function handsReady({ version, env = process.env, hook = (p) => hookCommand(p, { env }) } = {}) {
-  if (!versionAtLeast(version, HANDS_HOOK_MIN)) {
-    return { ok: false, code: 'old-client', error: `Your presence's hands need Claude Code ${HANDS_HOOK_MIN} or newer, which can be made to ask you before anything is pushed or deployed${version ? ` (this one is ${version})` : ''}. To update it, run claude update in Terminal, then try again.` };
+// THE HANDS' SANDBOX (0.3.31). Claude Code's own (code.claude.com/docs/en/sandboxing), switched on for a hands
+// conversation and no other: every command the hands run is held by the system itself inside the folder they work in
+// (nothing written outside it, the keys' folders not read) and reaches no host that nothing has let it reach. Tried
+// for real on macOS with Claude Code 2.1.332, fourteen rounds (13 Dec 2026); each line is one of them, or the
+// client's own words:
+//  - `failIfUnavailable`: a Claude Code that cannot start its sandbox runs nothing, rather than running it loose.
+//  - `allowUnsandboxedCommands: false`: a command cannot ask to run outside it, and with it Claude Code ignores what
+//    a folder's own settings would open (commands taken out, hosts, sockets).
+//  - No command is taken out of it (no excludedCommands) and no host is opened beforehand (no allowedDomains). So a
+//    push, gh and a private fetch do not work from the hands yet: they are the engine's to run after the person's
+//    yes (the outward door, next), never a hole in this.
+//  - THE ENGINE'S OWN DOOR IS SHUT BY PORT. The engine answers on this computer (http.mjs PORTS, or the port it
+//    really got: `ports`), and its approval page can be read and answered there. `*:<port>` in deniedDomains refuses
+//    that port at every host, however the host is spelled, and the deny list is read before everything that allows:
+//    the person's yes to a host, a host their own settings allow, a command's own list.
+//  - THIS COMPUTER'S OTHER PORTS, BY ITS NAMES: localhost, 127.0.0.1, ::1, the addresses that mean "here", and the
+//    addresses of this computer's own network cards (`addresses`: ownAddresses, read as the conversation starts).
+//    Claude Code itself refuses a name that stands for one of them. And no local port can be opened
+//    (allowLocalBinding false): a test that starts a server does not run in the hands.
+//  - The switches that would loosen it are written shut here, because this file outranks the person's own settings
+//    for a single value. Lists are added together across files instead: handsLoose, below, reads theirs.
+// What it does not lock: another device on the person's own network, reached by its address. That is read, not
+// locked (the hook's hostsVerdict, hands.mjs, and the host card, askHost below).
+export function handsSandbox({ ports = [], addresses = [] } = {}) {
+  const shut = [...new Set([...PORTS, ...(Array.isArray(ports) ? ports : [])].filter((p) => Number.isInteger(p) && p > 0 && p < 65536))];
+  const hosts = [...new Set([...HANDS_SANDBOX_NEARBY, ...(Array.isArray(addresses) ? addresses : []).filter((a) => typeof a === 'string' && a)])];
+  return {
+    enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false,
+    enableWeakerNestedSandbox: false, allowNestedUserNamespaces: false, enableWeakerNetworkIsolation: false, allowAppleEvents: false,
+    filesystem: { disabled: false },
+    network: { allowLocalBinding: false, allowAllUnixSockets: false, deniedDomains: [...shut.map((p) => `*:${p}`), ...hosts] },
+  };
+}
+// This computer's own addresses, as entries of that list: each network card's, an IPv6 one in its canonical spelling
+// and in brackets (the form the list reads: `[::1]`, tried). The ones that reach furthest first, should `max` cut it.
+export function ownAddresses(interfaces = networkInterfaces(), max = 64) {
+  const found = [];
+  for (const list of Object.values(interfaces || {})) {
+    for (const a of Array.isArray(list) ? list : []) {
+      const raw = String(a?.address || '').split('%')[0];
+      const v = isIP(raw);
+      if (!v) continue;
+      let host = raw;
+      if (v === 6) { try { host = new URL(`http://[${raw}]/`).hostname; } catch { continue; } }
+      if (host === '127.0.0.1' || host === '[::1]' || found.includes(host)) continue;   // (those two are on the list by name)
+      found.push(host);
+    }
+  }
+  const rank = (h) => (!h.startsWith('[') ? 0 : /^\[fe[89ab]/.test(h) ? 2 : 1);
+  return found.sort((a, b) => rank(a) - rank(b)).slice(0, max);
+}
+
+// WHAT IN THE PERSON'S OWN CLAUDE CODE SETTINGS WOULD OPEN THE HANDS' SANDBOX (0.3.31). The hands' file outranks
+// theirs for a single value, but lists are added together across files, and some of their values have none here to
+// outrank them. So a hands conversation is not started while their settings hold one of these (HANDS_LOOSE_KEYS):
+//   sandbox.excludedCommands            commands run outside the sandbox altogether (tried: even with the way out shut)
+//   sandbox.network.allowUnixSockets    a socket of this computer's (Docker's is the whole machine)
+//   sandbox.network.allowMachLookup     a service of this computer's, outside the sandbox
+//   sandbox.network.httpProxyPort, socksProxyPort   their own proxy in place of Claude Code's: the list above is not read by it
+//   sandbox.filesystem.allowRead        reading opened again inside what the rules keep (it outranks a deny)
+// Read: the person's own file (~/.claude/settings.json, or CLAUDE_CONFIG_DIR's), and the folder's two. Claude Code
+// says it ignores these values from a folder while this file sets allowUnsandboxedCommands false (its settings
+// schema, 2.1.332); they are read here anyway, a second look, since that was not tried in a folder it trusts.
+// A file that is there and cannot be read counts as one that opens it; one that is not JSON, only if it names a key
+// or could spell one another way (it holds a backslash: an escape, for a reader more forgiving than JSON's own).
+// NOT refused, and said in HANDS.md: where their settings already let Claude Code write (sandbox.filesystem.allowWrite,
+// Edit allow rules, added folders), and the hosts they allow (reached without a question; the deny list still first).
+// NOT seen: settings an organisation manages for the computer, and a change made while a conversation runs (the
+// hands cannot make one themselves: those files are kept from them, denyRules).
+export const HANDS_LOOSE_KEYS = ['sandbox.excludedCommands', 'sandbox.network.allowUnixSockets', 'sandbox.network.allowMachLookup',
+  'sandbox.network.httpProxyPort', 'sandbox.network.socksProxyPort', 'sandbox.filesystem.allowRead'];
+export const HANDS_SETTINGS_MAX = 2_000_000;
+function readSettings(path) {
+  let size;
+  try { size = statSync(path).size; } catch (err) { if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') return null; throw err; }
+  if (size > HANDS_SETTINGS_MAX) throw new Error('too large to read');
+  return readFileSync(path, 'utf8');
+}
+// The settings files Claude Code reads for a conversation in `cwd` that are the person's to write.
+export const handsSettingsFiles = ({ cwd = null, env = process.env } = {}) => [join(transcriptHome(env), 'settings.json'),
+  ...(cwd ? [join(cwd, '.claude', 'settings.json'), join(cwd, '.claude', 'settings.local.json')] : [])];
+// → null, or { file, key } (key null: the file is there and could not be read).  read(path) → its text, or null.
+export function handsLoose({ cwd = null, env = process.env, read = readSettings } = {}) {
+  const set = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== false);
+  const at = (o, path) => path.split('.').reduce((x, k) => (x && typeof x === 'object' && !Array.isArray(x) ? x[k] : undefined), o);
+  // (a CLAUDE_CONFIG_DIR that is not a whole path: which folder Claude Code would read it against is not ours to guess,
+  //  so their settings count as unread)
+  if (env?.CLAUDE_CONFIG_DIR && !isAbsolute(String(env.CLAUDE_CONFIG_DIR))) return { file: join(String(env.CLAUDE_CONFIG_DIR), 'settings.json'), key: null };
+  for (const file of handsSettingsFiles({ cwd, env })) {
+    let text;
+    try { text = read(file); } catch { return { file, key: null }; }
+    if (text === null || text === undefined) continue;
+    text = String(text);
+    let o;
+    try { o = JSON.parse(text.replace(/^\uFEFF/, '')); } catch {
+      if (text.includes('\\') || HANDS_LOOSE_KEYS.some((k) => text.includes(k.split('.').pop()))) return { file, key: null };
+      continue;
+    }
+    const key = HANDS_LOOSE_KEYS.find((k) => set(at(o, k)));
+    if (key) return { file, key };
+  }
+  return null;
+}
+
+// Whether this Claude Code can be the hands (0.3.31: and whether this computer and its settings can hold them):
+//  - a system where the sandbox has been tried (HANDS_SANDBOX_PLATFORMS);
+//  - a Claude Code new enough to block on a hook that cannot run (HANDS_HOOK_MIN), and new enough to be the one the
+//    sandbox was tried with (HANDS_SANDBOX_MIN);
+//  - a way to run the hook;
+//  - and nothing in the person's own settings that opens the sandbox (handsLoose; `cwd`: the folder, `read`: a test's).
+// → null, or { code, error } said as the reason the hands were not started.
+export function handsReady({ version, env = process.env, hook = (p) => hookCommand(p, { env }), platform = osPlatform(), cwd = null, read = undefined } = {}) {
+  if (!HANDS_SANDBOX_PLATFORMS.includes(platform)) {
+    return { ok: false, code: 'no-sandbox', error: 'Your presence\'s hands work only on a Mac for now: that is where what they run has been tried and is kept inside the folder they work in. Kode works here as it always has.' };
+  }
+  // (one floor is named, the sandbox's: a test keeps it at or above the hook's own, HANDS_HOOK_MIN, so nobody updates twice)
+  if (!versionAtLeast(version, HANDS_SANDBOX_MIN)) {
+    return { ok: false, code: 'old-client', error: `Your presence's hands need Claude Code ${HANDS_SANDBOX_MIN} or newer, which keeps what they run inside the folder they work in${version ? ` (this one is ${version})` : ''}. To update it, run claude update in Terminal, then try again.` };
   }
   if (!hook('/hands-hook.mjs')) {
     return { ok: false, code: 'no-hook', error: 'Your presence\'s hands need Node.js on this computer to read each command before it runs. Install it from nodejs.org, then try again.' };
+  }
+  const loose = handsLoose({ cwd, env, ...(read ? { read } : {}) });
+  if (loose) {
+    return { ok: false, code: 'loose-sandbox', file: loose.file, key: loose.key, error: loose.key
+      ? `Your presence's hands were not started: a setting of your own Claude Code (${loose.key}, in ${loose.file}) loosens what keeps their commands inside the folder they work in. Kode works as it always has.`
+      : `Your presence's hands were not started: they could not read your Claude Code settings at ${loose.file}, so they cannot tell that their commands would stay inside the folder they work in. Kode works as it always has.` };
   }
   return null;
 }
 
 // Values that reach the command line come from the page, so each must look like
 // what it claims to be — above all, never like a flag.
+// What a host ask of the hands is answered with when the address is this computer or its network (to Claude), and
+// what the card says of a yes (to the person).
+export const HOST_NEARBY = 'Your presence\'s hands reach public hosts only: that address is this computer or its own network.';
+export const HOST_LASTS = 'If you allow it, the commands in this conversation can reach this host until the conversation ends.';
+export const HOST_UNREAD = 'Your presence\'s hands could not read the host this command asked to reach, so it was not reached.';
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:\[\]-]{0,119}$/;
 export const isSessionId = (s) => typeof s === 'string' && SESSION_ID.test(s);
@@ -386,7 +525,9 @@ export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, 
 // it was pointed at (and only then), and the counts that only sound like a secret (MAX_THINKING_TOKENS). And Claude
 // Code is told to keep even those from the commands it runs (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB:
 // code.claude.com/docs/en/env-vars, "What the subprocess environment scrub removes"), so its sign-in stays its own.
-// git and gh go on with the sign-in they keep themselves (the keychain, `gh auth login`), and ask first as ever.
+// git and gh keep their own sign-in (the keychain, `gh auth login`), and a push or a gh call asks first as ever. Since
+// 0.3.31 neither sign-in is reached from inside the hands' sandbox (handsSandbox), so after the yes it fails there:
+// pushing is the engine's to do, at its own outward door (next).
 const CLOUD_SIGN_INS = [[/^CLAUDE_CODE_USE_(BEDROCK|MANTLE|ANTHROPIC_AWS)$/, /^AWS_/], [/^CLAUDE_CODE_USE_(VERTEX|ANTHROPIC_GOOGLE_CLOUD)$/, /^(GOOGLE|GCLOUD|CLOUDSDK)_/],
   [/^CLAUDE_CODE_USE_FOUNDRY$/, /^AZURE_/]];
 export function handsEnv(env) {
@@ -643,6 +784,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     if (t === 'control_cancel_request') {
       const id = e.request_id;
+      if (hostLooks.delete(id)) return;   // (a host ask withdrawn before its card: nothing was shown)
       if (pendingTheirs.has(id)) { pendingTheirs.delete(id); emit({ type: 'permission.resolved', requestId: id, decision: 'cancelled', by: 'cancelled' }); }
     }
   }
@@ -900,6 +1042,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         reply(id, { behavior: 'allow', updatedInput: input });
         return;
       }
+      if (opts.hands && name === 'SandboxNetworkAccess') {
+        askHost(id, r, input).catch(() => { if (hostLooks.delete(id) || pendingTheirs.delete(id)) reply(id, { behavior: 'deny', message: HOST_UNREAD }); });
+        return;
+      }
       if (name === 'AskUserQuestion') {
         pendingTheirs.set(id, { tool: name, input, kind: 'question', callId: r.tool_use_id });
         emit({ type: 'question.request', requestId: id, callId: r.tool_use_id || null, questions: (input.questions || []).map((q) => ({ header: q.header, question: q.question, multiSelect: !!q.multiSelect, options: (q.options || []).map((o) => ({ label: o.label, description: o.description || '' })) })) });
@@ -914,9 +1060,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         // folder's own .claude/settings.local.json, where kode would then push without asking. So each suggestion is
         // offered, and kept, for this session only.)
         const offered = (r.permission_suggestions || []).map((s) => (opts.hands && s && typeof s === 'object' ? { ...s, destination: 'session' } : s));
-        pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: offered });
+        // (a host the sandbox asks about, where the person's own settings switch one on: a yes lasts the conversation,
+        // and the card is of the network, whatever kind its tool reads as)
+        const lasts = name === 'SandboxNetworkAccess' ? 'session' : null;
+        pendingTheirs.set(id, { tool: name, input, kind, callId: r.tool_use_id, rules: offered, ...(lasts ? { lasts } : {}) });
         const suggestions = offered.map((s) => ({ label: suggestionLabel(s), scope: s.destination === 'session' ? 'session' : 'always', rule: s }));
-        emit({ type: 'permission.request', requestId: id, callId: r.tool_use_id || null, tool: r.display_name || name, kind, title: r.description || toolTitle(name, input), input, preview: call.preview || previewFor(name, input), suggestions, risk: riskOf(kind), reason: r.decision_reason || null, blockedPath: r.blocked_path || null });
+        emit({ type: 'permission.request', requestId: id, callId: r.tool_use_id || null, tool: r.display_name || name, kind, title: r.description || toolTitle(name, input), input, preview: call.preview || previewFor(name, input), suggestions, risk: lasts ? 'network' : riskOf(kind), reason: r.decision_reason || null, blockedPath: r.blocked_path || null, ...(lasts ? { lasts } : {}) });
       }
       setState(pendingTheirs.size ? 'waiting' : state);
       return;
@@ -925,6 +1074,43 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // declined at once and said out loud — never left hanging.
     reply(id, r.subtype === 'elicitation' ? { action: 'decline' } : { behavior: 'deny', message: 'Not available from y3kode yet.' });
     emit({ type: 'notice', level: 'info', code: 'unhandled-request', text: `Claude asked for something y3kode cannot show yet (${r.subtype}); it was declined.` });
+  }
+
+  // A HOST A COMMAND OF THE HANDS WANTS TO REACH (0.3.31). In their sandbox a command reaches no host that nothing
+  // has let it reach, and where the person is asked, Claude Code asks about each new one (`SandboxNetworkAccess`,
+  // input { host }: no port, an IPv6 address without brackets; a yes lasts the conversation. Tried, 13 Dec 2026).
+  // The card says that in plain words (`lasts: 'session'`) and offers nothing kept beyond it: Claude Code's own offer
+  // is a WebFetch rule saved in the person's settings, which is not what was asked.
+  // An address on this computer or its own network gets a no and no card: by how it is written (look.mjs
+  // checkLookUrl, as the look and the person's browser are held), then by what its name stands for (browser.mjs
+  // nearbyName). The deny list in the settings is the lock for this computer itself (handsSandbox); this is the
+  // reading for the rest of the person's network, and not a lock: the sandbox asks for the name again by itself.
+  const hostLooks = new Set();   // the requests whose host's name is being asked for (no card yet)
+  async function askHost(id, r, input) {
+    const host = typeof input.host === 'string' ? input.host.trim() : '';
+    const callId = r.tool_use_id || null;
+    hostLooks.add(id);
+    let why = null;
+    try {
+      // a host as Claude Code names one: an address, or labels joined by dots. Anything else is not guessed at, and
+      // so the card never shows words that only look like a host.
+      if (host.length > 300 || !(isIP(host) !== 0 || /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?$/i.test(host))) why = 'unread';
+      else {
+        const c = checkLookUrl(`http://${isIP(host) === 6 ? `[${host}]` : host}/`, { refusePorts: opts.hands.ports || [] });
+        if (c.error) why = 'address';
+        else if (await nearbyName(c.hostname, opts.hands.lookup)) why = 'name';
+      }
+    } catch { why = 'unread'; }
+    if (!hostLooks.delete(id)) return;   // withdrawn, or the conversation stopped, while the name was asked for
+    if (why) {
+      reply(id, { behavior: 'deny', message: why === 'unread' ? HOST_UNREAD : HOST_NEARBY });
+      audit?.write('permission', { sid, tool: 'SandboxNetworkAccess', decision: 'deny', scope: 'once', by: 'engine', why, input: { host: host.slice(0, 300) } });
+      return;
+    }
+    pendingTheirs.set(id, { tool: 'SandboxNetworkAccess', input, kind: 'web', callId, rules: [], lasts: 'session' });
+    emit({ type: 'permission.request', requestId: id, callId, tool: 'the network', kind: 'web', title: `Reach ${host}`, input: { host }, preview: { url: host, query: null }, suggestions: [],
+      risk: 'network', reason: HOST_LASTS, blockedPath: null, lasts: 'session' });
+    setState('waiting');
   }
 
   function suggestionLabel(s) {
@@ -936,6 +1122,13 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
 
   // --- lifecycle ---------------------------------------------------------------
   async function start() {
+    // (0.3.31, a hands conversation: asked once more whether this computer and the person's own settings can hold the
+    // hands, handsReady. The engine asked before it chose a sign-in, and those settings may have changed since. Asked
+    // before anything is written, so a start that is refused leaves nothing behind.)
+    if (opts.hands) {
+      const why = handsReady({ version: opts.hands.version, env, platform: opts.hands.platform, cwd });
+      if (why) throw new Error(why.error);
+    }
     // THE HANDS' OWN SETTINGS (0.3.27, a hands conversation only): their rules, and the hook that reads every
     // command as the shell would, for a Claude Code that blocks on a hook that fails (HANDS_HOOK_MIN; an older one
     // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
@@ -949,13 +1142,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     let settings;
     if (opts.hands) {
-      // (the engine has checked this Claude Code can be the hands, handsReady; never the rules without the hook)
-      const why = handsReady({ version: opts.hands.version, env });
-      if (why) throw new Error(why.error);
+      // (the engine has checked this Claude Code can be the hands, and the start has, above; never the rules without the hook)
       const hook = tempFile(tmpDir, HOOK_FILE, HANDS_HOOK_SOURCE);
       files.push(hook);
       const path = join(dirname(hook.path), 'settings.json');
-      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env, keep: handsKeep(configDir) }) }, compact })), { mode: 0o600 });
+      writeFileSync(path, JSON.stringify(denyRules(configDir, { hands: { hook: hookCommand(hook.path, { env, keep: handsKeep(configDir) }), ports: opts.hands.ports || [], addresses: ownAddresses(),
+        settings: join(transcriptHome(env), 'settings.json') }, compact })), { mode: 0o600 });
       settings = { path };
     } else {
       settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir, { compact })));
@@ -1031,6 +1223,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     settlePartial();
     for (const [id] of pendingTheirs) emit({ type: 'permission.resolved', requestId: id, decision: 'cancelled', by: 'cancelled' });
     pendingTheirs.clear();
+    hostLooks.clear();
     for (const [, fn] of pendingOurs) fn({ ok: false, error: 'ended' });
     pendingOurs.clear();
     for (const f of files) f.remove();
@@ -1154,7 +1347,11 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       response = { behavior: 'deny', message: message || 'The person declined this.' };
     }
     reply(requestId, response);
-    const kept = opts.hands && scope === 'always' ? 'session' : scope || 'once';
+    // what the yes really lasts, for the page and the record: the hands' "always" is this conversation's; a yes to a
+    // host lasts the conversation whatever the button said (Claude Code's sandbox keeps it so), unless it is kode's
+    // "always" with the rule Claude Code offered, which is saved as it always was
+    const saved = !opts.hands && scope === 'always' && !!p.rules?.length;
+    const kept = opts.hands && scope === 'always' ? 'session' : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : scope || 'once';
     emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
     audit?.write('permission', { sid, tool: p.tool, decision, scope: kept, input: p.input });
     if (!pendingTheirs.size && state === 'waiting') setState('running');
