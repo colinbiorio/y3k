@@ -127,9 +127,11 @@ lines:
    pushing, merging, publishing, deploying (the engine's ask rules and hook,
    y3kode 0.3.27; a push asked and stopped by a no, with the real Claude Code,
    on 9 Dec and again on 13 Dec: `scripts/hands-trial.mjs --go`). Since 0.3.31
-   a push does not go through from them even after a yes: the sign-ins it
-   needs are kept out of the sandbox's reach (**the sandbox**, below), until
-   the engine itself carries the push out (0.3.32).
+   a push that needs one of the person's sign-ins does not go through from
+   them even after a yes: those are kept out of the sandbox's reach (**the
+   sandbox**, below), until the engine itself carries the push out (0.3.32).
+   One whose key lies where a command can read it (the folder's own files,
+   say) may.
 5. Held in a sandbox since y3kode 0.3.31 (13 Dec 2026; **the sandbox**,
    below). They still work in the person's real folder, not in a copy of it,
    and every command they run there is held by Claude Code's own OS sandbox
@@ -184,8 +186,8 @@ round.
   "and some other folders"; its settings reference (read 13 Dec 2026, read
   once) gives them as paths such as `/tmp/claude` and `~/.npm/_logs`, neither
   tried here, and the words people read say so. In the folder a command
-  leaves git's config and
-  hooks and Claude Code's own settings files as they are: a commit works;
+  leaves git's config and hooks and Claude Code's own settings files as they
+  are: a commit works;
   `git remote add`, `git config` and `git init` do not. The file tools are
   held to the folder too (`permissions.blockWritesOutsideWorkingDirectories`;
   without it, in auto mode, the Write tool made a file outside the folder and
@@ -224,8 +226,12 @@ round.
 - Sign-ins. The SSH folder and agent, the keychain's sign-in for git and
   y3kode's own folder are out of a command's reach; gh's connections fail
   inside; a variable named like a secret is not handed over. So a push, a pull
-  request and a private fetch do not go through from the hands in 0.3.31, even
-  after a yes. They commit, and say what is ready.
+  request and a private fetch that need one of them do not go through from
+  the hands in 0.3.31, even after a yes (tried as far as a probe may: a push
+  to the trial's own remote, a folder on this computer, was answered yes and
+  nothing landed; a probe never makes a real push). One whose key lies where
+  a command can read it, the folder's own files say, would likely go through
+  after a yes: reasoned, not tried. They commit, and say what is ready.
 - Hosts. The site's own are reached without a question. Any other: outside
   auto mode a card asks the person, host by host, and a yes lasts the
   conversation; in auto mode Claude Code's own review decides, and there is no

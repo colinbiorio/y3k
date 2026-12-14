@@ -210,8 +210,9 @@ files. It cannot open a port, list what runs, or reach a port on this
 computer: the engine's door is shut by its port, the computer's other ports by
 its names and addresses. The SSH folder and agent, the keychain's sign-in for
 git and y3kode's own folder are out of its reach, so **a push, a pull request
-and a private fetch do not go through from the hands yet**, even after your
-yes: they commit and say what is ready, and the engine carrying the push out
+and a private fetch that need them do not go through from the hands yet**,
+even after your yes (one whose key lies where a command can read it, the
+folder's own files say, may): they commit and say what is ready, and the engine carrying the push out
 itself is next (0.3.32). The y3k site is reached without a question; any other
 host asks you on a card (a yes lasts the conversation), or in auto mode is left
 to Claude Code's own review; a host that reads as a device on your own network

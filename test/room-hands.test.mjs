@@ -853,6 +853,9 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   assert.match(item, /A hook, status line or plugin that you, or the folder, set up in Claude Code is run by Claude Code outside the sandbox, on what the hands do\./);
   assert.match(item, /What a command can read outside your home folder \(the system's own files, say\), and a key written into the folder's own files, are still within their reach\./);
   assert.ok(!/read elsewhere on/.test(item), 'the terms say what a command reads as the run found it');
+  // (13 Dec, before the merge: a push is said to fail only as far as that was tried; one whose key a command can read may go through)
+  assert.match(item, /so a push, a pull request and a private fetch that need it do not go through from the hands yet; one whose key lies where a command can read it \(that folder's own files, say\) may\./);
+  assert.ok(!/fetch do not go through/.test(item), 'the terms do not say a push fails whatever its key');
   // …and both say its memory goes with them, when it codes as itself (code-view.js withSelf)
   assert.match(item, /If you let your presence code as itself in kode, its memory, with what it knows of you, goes with them/);
   const sheet = mainSrc.slice(mainSrc.indexOf("consent({ kind: 'hands-room'"), mainSrc.indexOf('live: () => social.isHosting()'));
@@ -860,6 +863,8 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   // (after an independent read: the sheet says no more than holds, and that the person's own Claude Code settings apply)
   assert.match(sheet, /they change files only in that folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and cannot start a server on this computer, or reach one by this computer's names and addresses\. Your own Claude Code settings still apply: what they let Claude Code reach or write, the hands may, and a hook that you, or the folder, set up in Claude Code runs outside the sandbox on what they do\. When/);
   assert.ok(!/scratch folder of their own/.test(sheet), 'the scratch folder is shared with Claude Code\'s other conversations');
+  assert.match(sheet, /still ask you every time, and a push that needs one of your sign-ins \(the keychain's, an SSH key\) does not go through from the hands yet; one whose key lies in that folder's own files may\./);
+  assert.ok(!/a push does not go through/.test(sheet), 'the sheet does not say a push fails whatever its key');
   const kept = new Map();
   const st = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   const p = consent({ kind: 'hands-room', terms: 'terms-hands', title: 't', note: 'n', doc: document, store: st });
