@@ -1401,6 +1401,50 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     await engine.handle({ cmd: 'session.stop', sid: kodeSid, owner: OWNER });
   });
 
+  // (0.3.32; a reader's find, 14 Dec 2026: the checks of the arguments covered a new hands conversation only. Picked
+  // up, forked or gone back, a conversation is the hands by what the index says of the one it came from, and the
+  // adapter builds its line anew each time: each of those lines leaves the folder's own setup out too. The line is
+  // read by its place among the spawns: a picked-up conversation carries the same coder's id as the one it was.)
+  await ok('picked up, forked or gone back, the hands still start without the folder\'s own setup (0.3.32): --setting-sources user on every line, once', async () => {
+    const gone = (sid) => until(() => !engine.hello().sessions.some((x) => x.sid === sid), `the end of ${sid}`);
+    const line = async (what, ask, has, hasNot) => {
+      const before = sessionSpawns().length;
+      const r = await engine.handle({ ...ask, owner: OWNER });
+      assert.equal(r.ok, true, `${what}: ${r.error}`);
+      const sp = await until(() => sessionSpawns()[before], `${what}: its spawn`);
+      assert.ok(sp.argv.includes(r.providerSessionId), `${what}: not this conversation's line`);
+      assert.deepEqual(sp.argv.slice(-3), ['--strict-mcp-config', '--setting-sources', 'user'], what);
+      assert.equal(sp.argv.filter((a) => a === '--setting-sources').length, 1, `${what}: the option, once`);
+      for (const a of has) assert.ok(sp.argv.includes(a), `${what}: ${a}`);
+      for (const a of hasNot) assert.ok(!sp.argv.includes(a), `${what}: ${a} is there`);
+      assert.equal(readIndex().find((x) => x.sid === r.sid).hands, true, `${what}: no longer the hands in the index`);
+      assert.equal(engine.hello().sessions.find((x) => x.sid === r.sid)?.hands, true, `${what}: not live as the hands`);
+      return { sid: r.sid, psid: r.providerSessionId, sp };
+    };
+    const was = readIndex().find((x) => x.sid === hands);
+    assert.ok(was.hands && was.ended, 'the hands\' conversation of the tests above, ended');
+    await gone(hands);
+    // picked up by its session, the page not saying whose it is
+    const up = await line('picked up', { cmd: 'session.resume', provider: 'claude', cwd: repo, sid: hands }, ['--resume'], ['--fork-session', '--resume-session-at']);
+    assert.equal(up.sp.argv[up.sp.argv.indexOf('--resume') + 1], was.providerSessionId);
+    assert.equal(up.psid, was.providerSessionId, 'picked up, it is the same conversation of the coder\'s');
+    // forked from it (at most four conversations at once: each is let go, and waited for, before the next)
+    const fork = await line('forked', { cmd: 'session.fork', sid: up.sid }, ['--resume', '--fork-session'], ['--resume-session-at']);
+    assert.notEqual(fork.psid, was.providerSessionId, 'a fork is a conversation of its own');
+    await engine.handle({ cmd: 'session.stop', sid: fork.sid, owner: OWNER });
+    await gone(fork.sid);
+    // gone back to an earlier message: a fork cut at that message, and the one left is let go once the new one is up
+    const AT = '66666666-7777-4888-8999-aaaaaaaaaaaa';
+    const back = await line('gone back to an earlier message', { cmd: 'session.rewind', sid: up.sid, at: AT, cut: 1 }, ['--resume', '--fork-session', '--resume-session-at', AT], []);
+    assert.equal(back.sp.argv[back.sp.argv.indexOf('--resume-session-at') + 1], AT);
+    await gone(up.sid);
+    // gone back to before the first message: a new conversation, the hands by the one it came from
+    const fresh = await line('gone back to before the first message', { cmd: 'session.rewind', sid: back.sid, cut: 0 }, ['--session-id'], ['--resume', '--fork-session', '--resume-session-at']);
+    await gone(back.sid);
+    await engine.handle({ cmd: 'session.stop', sid: fresh.sid, owner: OWNER });
+    await gone(fresh.sid);
+  });
+
   console.log('\nthe okay before anything goes live, in the settings Claude Code is given:');
 
   const settingsOf = (sp) => { const f = sp.argv[sp.argv.indexOf('--settings') + 1]; return { file: f, json: JSON.parse(readFileSync(f, 'utf8')) }; };
