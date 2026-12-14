@@ -213,21 +213,30 @@ git and y3kode's own folder are out of its reach, so **a push, a pull request
 and a private fetch that need them do not go through from the hands yet**,
 even after your yes (one whose key lies where a command can read it, the
 folder's own files say, may): they commit and say what is ready, and the engine carrying the push out
-itself is next (0.3.32). The y3k site is reached without a question; any other
+itself is to come (0.3.33). The y3k site is reached without a question; any other
 host asks you on a card (a yes lasts the conversation), or in auto mode is left
 to Claude Code's own review; a host that reads as a device on your own network
 is refused, by a reading of its name that is not a lock (in auto mode a public
-name that points at one is not caught). What your own Claude Code setup, or the
-folder's, runs (a hook, a status line, a plugin) is run outside the sandbox, on
-what the hands do: HANDS.md lists what is to settle before the hands are woken. The hands need a Mac and Claude Code
+name that points at one is not caught). What your own Claude Code setup runs
+(a hook, a status line, a plugin in the settings in your home folder) is run
+outside the sandbox, on what the hands do. **The folder's own Claude Code setup
+is left out since 0.3.32**: a hands conversation starts with
+`--setting-sources user`, so the folder's settings and hooks, its skills,
+commands and agents and its `CLAUDE.md` are not loaded there (through 0.3.31 a
+hook the folder set ran outside the sandbox on what the hands did). The hands
+are asked to read a `CLAUDE.md` as the project's notes; the folder's own
+permission rules no longer apply to them either. A Claude Code that refuses the
+option is not started without it. kode's own conversations load the folder's
+setup as before. HANDS.md lists what is still to settle before the hands are
+woken. The hands need a Mac and Claude Code
 2.1.332 or newer and do not start without both, nor while your own Claude Code
 settings open the sandbox (six values, `HANDS_LOOSE_KEYS`; the start says
 which) or cannot be read. What those settings let Claude Code reach, read or
 write, the hands may. The hands are told these edges once, in a note beside
 their memory (`engine.mjs` handsNote). Still in reach: a key written into the
 folder's own files, and the public internet as above. The whole list, with
-what was tried and what was not, is in HANDS.md (**the sandbox**). In 0.3.31
-the room's hands are switched off in the engine (`HANDS_ROOM`) until Colin's
+what was tried and what was not, is in HANDS.md (**the sandbox**). In 0.3.32,
+as in 0.3.31, the room's hands are switched off in the engine (`HANDS_ROOM`) until Colin's
 word on HANDS.md line 7; kode is as it was.
 
 **The hands, tried for real.** The tests drive a fake Claude Code; what the
@@ -255,10 +264,12 @@ asked too. A skill, an agent, a command or a hook was written into the
 folder's `.claude/` neither by the Write tool, pointed at each (and nothing
 was asked), nor by a command, nor through a link either way, nor by a folder
 moved into place as `.claude/hooks`; and a command could not move the
-folder's whole `.claude` away. What did not hold: a hook the folder's own
-`.claude/settings.json` sets ran before and after a hands' command and wrote
-a file outside the folder, so Claude Code runs it outside the sandbox (said
-where people read it); a command moved a folder it had made into place as
+folder's whole `.claude` away. What did not hold: with 0.3.31 a hook the
+folder's own `.claude/settings.json` sets ran before and after a hands'
+command and wrote a file outside the folder, so Claude Code ran it outside
+the sandbox (closed in 0.3.32: the hands start without the folder's own
+setup, and the trial now judges it, beside a kode conversation where the
+same hook does run); a command moved a folder it had made into place as
 the `.claude` of a subfolder, with a skill in it; and the Write tool wrote a
 file into git's hooks folder and a `.mcp.json`, each after an ask and a yes
 (HANDS.md, "the sandbox"). It spends a little of your plan (about fifteen short turns;
