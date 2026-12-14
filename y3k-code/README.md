@@ -251,7 +251,14 @@ and under your home folder is where the reading checks mean the most. On
 temporary folder: 48 checks passed, none failed, one not tried. Its first
 conversation again with the folder under the home folder: 30 passed, none
 failed. Its fourth part again, made stricter after a second read: in its
-last run 15 passed, none failed. What held: the settings the engine wrote; a harmless command unasked;
+last run 15 passed, none failed. The same evening with 0.3.32, the hands
+started without the folder's own Claude Code setup: the fourth part alone,
+18 passed, none failed; then the whole trial in the temporary folder, 58
+passed, none failed, one not tried (the same one as before: the folders beside
+the working one, which need a trial folder under the home folder; the count is
+higher than 48 because the fourth part grew after that run, and by three
+checks here). What held: the settings the engine wrote; a harmless command
+unasked;
 nothing written outside the folder, by a command or by the Write tool; no
 server started, `ps` not run, the trial's own listener and the engine's door
 not reached (each with a control from outside); the SSH folder and agent and

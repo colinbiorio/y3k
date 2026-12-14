@@ -357,7 +357,11 @@ and none of the folder's.
   own settings set on every command left no mark, inside the folder or
   outside it, on any command of a hands conversation, while the same hook,
   planted the same way, ran before and after a command in a kode
-  conversation beside it. kode loads a folder's setup as it did.
+  conversation beside it. kode loads a folder's setup as it did. The whole
+  trial with the change, the same evening (13 Dec 2026): 58 passed, none
+  failed, one not tried (the folders beside the working one, which need a
+  trial folder under the home folder). What y3k hands over itself is loaded
+  as before: its hook still made a push ask, and the orb still moved.
 - What it costs. The folder's `CLAUDE.md`, its skills, commands and agents,
   and its own permission rules (its deny rules too) no longer apply to the
   hands. Their note asks them to read a `CLAUDE.md`, if there is one, before
