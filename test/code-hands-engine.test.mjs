@@ -22,7 +22,7 @@ import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
-import { denyRules, buildArgs, FORBIDDEN_ARGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE,
+import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE,
   handsSandbox, ownAddresses, handsLoose, handsSettingsFiles, HANDS_LOOSE_KEYS, HANDS_SETTINGS_MAX, HOST_NEARBY, HOST_LASTS, HOST_UNREAD, createAdapter } from '../y3k-code/adapters/claude.mjs';
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
   hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
@@ -90,7 +90,11 @@ await ok('where the hands work is said to them by the engine, plainly: the sandb
   assert.match(note, /the sandbox's own message says how it may be reached: it may ask colin, or tell you to name the host with the command\. Do as it says, once\. If the host stays refused, say which one you needed\./);
   assert.ok(!/\b(NEVER|MUST)\b|you must/.test(note), 'the note shouts');
   assert.ok(!/dangerouslyDisableSandbox|excludedCommands/.test(note), 'it names no way out of the sandbox');
-  assert.ok(note.length < 1500, 'a few lines, not a manual');
+  // (0.3.32) the folder's own Claude Code setup is not loaded for them: said once, with what to do about a CLAUDE.md
+  // (read it, as the project's notes), and placed before the last edge, the push
+  assert.match(note, /\n- This folder's own Claude Code setup is not loaded here: its hooks, skills, commands and agents, and its CLAUDE\.md\. If there is a CLAUDE\.md, read it before you change code, as the project's notes on how things are built and tested\.\n- A push, gh, and a fetch or pull /);
+  assert.equal(note.split('\n').filter((l) => l.startsWith('- ')).length, 6, 'six edges, one line each');
+  assert.ok(note.length < 1800, 'a few lines, not a manual');
   // with no name to say, "the person"
   const bare = handsNote();
   assert.match(bare, /it may ask the person, or tell you to name the host with the command/);
@@ -107,7 +111,7 @@ await ok('the computer\'s question: once for each folder and account, naming the
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
   // (0.3.31: what holds the commands, then what asks, then what neither holds: said in that order, and no more than was tried)
   assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and a command cannot start a server on this computer, reach one by this computer's names and addresses, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A push that needs one of your sign-ins \(the keychain's, an SSH key\) does not go through from here yet; one whose key lies where a command can read it \(this folder's own files, say\) may\. Still in reach: /);
-  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may, and a hook, status line or plugin that you, or this folder, set up in Claude Code runs outside the sandbox on what it does\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
+  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may, and a hook, status line or plugin you set up there runs outside the sandbox on what it does\. This folder's own Claude Code setup \(its settings and hooks, its skills, commands and agents, its CLAUDE\.md\) is not loaded for it\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
   assert.ok(!/cannot push|can't push|never push/.test(text), 'a push is said as what happens today, not as a wall');
   // (13 Dec, the real run with the folder under the home folder: a command is kept out of the home folder, so the
   // words no longer say it can read "elsewhere on this computer")
@@ -541,6 +545,22 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   assert.ok(buildArgs({ settingsPath: '/s.json', strictMcp: true }).includes('--strict-mcp-config'));
   assert.ok(!buildArgs({ settingsPath: '/s.json' }).includes('--strict-mcp-config'));
   assert.ok(!buildArgs({ settingsPath: '/s.json', strictMcp: 'yes' }).includes('--strict-mcp-config'), 'only a plain true');
+  // nor the folder's own Claude Code setup, for the hands (0.3.32): --setting-sources user, as two words, the form that
+  // was tried with the real Claude Code. Kode's command line never says so. Each exception has its own word, and
+  // neither is an option the adapter may drop to get a start (OPTIONAL_FLAGS): without it the folder's hooks would run.
+  const lean = buildArgs({ settingsPath: '/s.json', strictMcp: true, noFolderSetup: true });
+  assert.deepEqual(lean.slice(-3), ['--strict-mcp-config', '--setting-sources', 'user']);
+  assert.equal(lean.filter((a) => a === '--setting-sources').length, 1);
+  assert.ok(!lean.some((a) => /project|local/.test(a)), 'the folder\'s two sources are not named');
+  assert.ok(!buildArgs({ settingsPath: '/s.json' }).includes('--setting-sources'), 'kode\'s line');
+  assert.ok(!buildArgs({ settingsPath: '/s.json', strictMcp: true }).includes('--setting-sources'), 'its own word, not strictMcp\'s');
+  assert.deepEqual(buildArgs({ settingsPath: '/s.json', noFolderSetup: true }).slice(-3), ['/s.json', '--setting-sources', 'user'], 'nor strictMcp by its word');
+  for (const not of ['yes', 1, {}, 'user']) assert.ok(!buildArgs({ settingsPath: '/s.json', noFolderSetup: not }).includes('--setting-sources'), 'only a plain true');
+  assert.deepEqual(buildArgs({ settingsPath: '/s.json', strictMcp: true, noFolderSetup: true, skip: new Set(OPTIONAL_FLAGS) }).slice(-3), ['--strict-mcp-config', '--setting-sources', 'user'], 'kept when every optional flag is dropped');
+  for (const f of ['--setting-sources', '--strict-mcp-config']) {
+    assert.ok(!OPTIONAL_FLAGS.includes(f), f + ' is never dropped to get a start');
+    assert.ok(FORBIDDEN_ARGS.includes(f), f + ' reaches the line by its one named path alone');
+  }
   assert.deepEqual(HANDS_WEB_TOOLS, ['WebFetch', LOOK_TOOL_ID]);
   for (const m of h.hooks.PreToolUse) assert.match(m.matcher, /^[A-Za-z0-9_|]+$/, 'a list of exact names, as Claude Code reads a matcher with no other character');
   assert.equal(h.disableAllHooks, false);
@@ -1145,6 +1165,54 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     } finally { eng.shutdown(); }
   });
 
+  // A CLAUDE CODE THAT REFUSES --setting-sources (0.3.32). The option is what keeps the folder's own setup (its hooks
+  // above all) out of a hands conversation, so it is never one the adapter drops to get a start: the hands do not come
+  // up, the person is told why, and kode's conversation on the same client starts as it always has.
+  await ok('a Claude Code that refuses --setting-sources: the hands are not started again without it, and the person is told why; kode starts as ever', async () => {
+    const REFUSES = join(base, 'refuses-claude.mjs'), tries = join(base, 'refuses.tries'), log = join(base, 'refuses.log');
+    writeFileSync(REFUSES, `#!/usr/bin/env node
+import { appendFileSync } from 'node:fs';
+if (process.argv.includes('--permission-prompt-tool')) appendFileSync(${JSON.stringify(tries)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+if (process.argv.includes('--setting-sources')) { process.stderr.write("error: unknown option '--setting-sources'\\n"); process.exit(1); }
+await import(${JSON.stringify(pathToFileURL(FAKE).href)});
+`);
+    chmodSync(REFUSES, 0o755);
+    const st = createStore(join(base, 'config-refuses'));
+    st.setConfig({ signIn: true });
+    const tried = () => (existsSync(tries) ? readFileSync(tries, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-refuses') }, bins: { claude: REFUSES }, handsRoom: true, system: 'darwin' });
+    const heard = [];
+    const un = eng.subscribe((e) => { if (e.type === 'notice' || e.type === 'session.ended') heard.push(e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(mine.ok, true, mine.error);   // (a start answers before Claude Code is up: what came of it is told by events)
+      const end = await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === mine.sid), 'the hands\' conversation, ended');
+      assert.equal(end.reason, 'crashed');
+      assert.match(end.detail, /unknown option '--setting-sources'/);
+      const why = heard.filter((e) => e.type === 'notice' && e.sid === mine.sid);
+      assert.deepEqual(why.map((e) => [e.level, e.code]), [['error', 'no-folder-setup']], 'said once, and as nothing else');
+      assert.equal(why[0].text, 'This Claude Code refused the option that leaves a folder\'s own Claude Code setup out, so the hands were not started. Updating Claude Code may help: run claude update in Terminal, then try again.');
+      await new Promise((r) => setTimeout(r, 400));   // (time for a second try, had one been made)
+      assert.equal(tried().length, 1, 'the hands were started again');
+      assert.deepEqual(tried()[0].slice(-3), ['--strict-mcp-config', '--setting-sources', 'user']);
+      assert.ok(!heard.some((e) => e.code === 'old-client'), 'it was taken for an option to do without');
+      // nothing is held against this client: a kode conversation on it starts as ever, and never carried the option
+      const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+      const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+      assert.equal(kode.ok, true, kode.error);
+      const sp = await until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(kode.providerSessionId)), 'kode\'s conversation, up');
+      assert.ok(!sp.argv.includes('--setting-sources') && !sp.argv.includes('--strict-mcp-config'), 'kode\'s line carries neither');
+      assert.ok(!heard.some((e) => e.type === 'session.ended' && e.sid === kode.sid), 'kode\'s conversation ended');
+      await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+      // and the hands, asked again, are refused again: nothing was learned that would let them up without it
+      const again = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(again.ok, true, again.error);
+      await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === again.sid && e.reason === 'crashed'), 'the second hands\' conversation, ended');
+      assert.deepEqual(tried().map((a) => a.includes('--setting-sources')), [true, false, true], 'each start as it was asked: the hands with the option, kode without');
+    } finally { un(); eng.shutdown(); }
+  });
+
   await ok('only Claude Code is the hands; a second opinion never is', async () => {
     const r = await engine.handle({ cmd: 'session.start', provider: 'codex', cwd: repo, mode: 'ask', hands: true });
     assert.equal(r.code, 'unsupported', JSON.stringify(r));
@@ -1337,9 +1405,12 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.equal(readFileSync(hookPath, 'utf8'), HANDS_HOOK_SOURCE);
     for (const f of [file, hookPath]) assert.equal(statSync(f).mode & 0o777, 0o600, f);
     assert.ok(!sp.argv.some((a) => a.includes('handsVerdict')), 'nothing of it on the command line');
-    // (--strict-mcp-config is the hands' own exception: y3k's own server alone, never the person's other connectors)
-    for (const f of FORBIDDEN_ARGS) assert.ok(!sp.argv.includes(f) || f === '--strict-mcp-config', f);
+    // (the hands' own two exceptions: --strict-mcp-config, y3k's own server alone, never the person's other connectors;
+    //  and --setting-sources user, 0.3.32, the folder's own Claude Code setup left out and the person's own kept)
+    for (const f of FORBIDDEN_ARGS) assert.ok(!sp.argv.includes(f) || f === '--strict-mcp-config' || f === '--setting-sources', f);
     assert.ok(sp.argv.includes('--strict-mcp-config'));
+    assert.equal(sp.argv.filter((a) => a === '--setting-sources').length, 1);
+    assert.equal(sp.argv[sp.argv.indexOf('--setting-sources') + 1], 'user', 'the person\'s own settings stay; the folder\'s are left out');
     const mcpAt = sp.argv.indexOf('--mcp-config');
     assert.ok(mcpAt >= 0, 'y3k\'s own server (the door is up here)');
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(sp.argv[mcpAt + 1], 'utf8')).mcpServers), ['y3k'], 'the person\'s connectors handed to the hands');
@@ -1543,7 +1614,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       const asleep = createEngine({ store: st, consent, env: { ...mine, HANDS_ROOM: 'true', Y3K_HANDS_ROOM: '1', Y3K_HANDS: '1', Y3KODE_HANDS: 'on' }, bins: { claude: FAKE }, system: 'darwin', ...more });
       try {
         assert.equal(asleep.hello().hands, false, what);
-        assert.equal(asleep.hello().version, '0.3.31');
+        assert.equal(asleep.hello().version, '0.3.32');
         const before = spawns().length;
         for (const mode of ['ask', 'auto']) assert.deepStrictEqual(await asleep.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode, hands: true, owner: OWNER }), OFF, `${what}, ${mode}`);
         // the one left from before is not picked up, as the hands or as kode's
@@ -1807,8 +1878,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.31 (the hands\' part came with 0.3.27, their sandbox with 0.3.31), and its package says so', () => {
-    assert.equal(VERSION, '0.3.31');
+  await ok('the engine is 0.3.32 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32), and its package says so', () => {
+    assert.equal(VERSION, '0.3.32');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

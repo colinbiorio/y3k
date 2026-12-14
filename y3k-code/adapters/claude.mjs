@@ -19,8 +19,9 @@
 // The person's own configuration applies — their CLAUDE.md, memory, hooks and
 // connectors — so none of --safe-mode, --bare, --restricted, --strict-mcp-config
 // or --tools is ever passed, and neither is anything that skips permissions.
-// (The one exception: the presence's hands, 0.3.27, carry y3k's own server alone, --strict-mcp-config by buildArgs'
-// strictMcp. Kode never does.)
+// (The two exceptions, both for the presence's hands alone and each by one named path in buildArgs: they carry y3k's
+// own server alone, --strict-mcp-config by strictMcp, 0.3.27; and they are started without the folder's own Claude
+// Code setup, --setting-sources user by noFolderSetup, 0.3.32. The person's own settings stay. Kode passes neither.)
 
 import { randomUUID } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
@@ -423,7 +424,17 @@ const VALUED = new Set(['-n', '--effort', '--append-system-prompt-file']);   // 
 // `strictMcp` (0.3.27, the presence's hands only): only the servers passed here, y3k's own, never the person's other
 // connectors. It is one of the FORBIDDEN_ARGS for kode on purpose (kode carries the person's own configuration), so it
 // is added after that check, by this one named path alone.
-export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null, strictMcp = false } = {}) {
+// `noFolderSetup` (0.3.32, the presence's hands only): `--setting-sources user`, so Claude Code loads the person's own
+// settings and leaves out the folder's (its project and local sources): the folder's .claude/settings.json and
+// settings.local.json with their hooks, its skills, commands and agents, its CLAUDE.md. Why: a hook the folder itself
+// sets is run by Claude Code OUTSIDE the sandbox on what the hands do (tried on 13 Dec 2026, every run of the trial),
+// and the hands are sent into folders the person did not write. Tried with Claude Code 2.1.332, the hands' floor:
+// with the flag none of the folder's hooks ran and none of its skills, commands, agents or CLAUDE.md was loaded, at
+// the start, from a subfolder of a repository, or when a file in a subfolder with a .claude of its own was read; a
+// hook passed with --settings (y3k's own is) still ran. It is one of the FORBIDDEN_ARGS for kode (kode carries the
+// folder's setup as it always has), so it too is added after that check. And it is NOT one of the OPTIONAL_FLAGS: a
+// Claude Code that refused it would not be started again without it (the start fails instead).
+export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null, strictMcp = false, noFolderSetup = false } = {}) {
   if (model != null && !isModel(model)) throw new Error('bad model name');
   if (resumeId != null && !isSessionId(resumeId)) throw new Error('bad session id');
   if (sessionId != null && !isSessionId(sessionId)) throw new Error('bad session id');
@@ -447,6 +458,7 @@ export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resu
   if (systemAppendPath) args.push('--append-system-prompt-file', systemAppendPath);
   for (const a of args) if (FORBIDDEN_ARGS.some((f) => a === f || a.startsWith(f + '='))) throw new Error(`refusing to pass ${a}`);
   if (strictMcp === true) args.push('--strict-mcp-config');
+  if (noFolderSetup === true) args.push('--setting-sources', 'user');
   if (!skip || !skip.size) return args;
   const out = [];
   for (let i = 0; i < args.length; i++) {
@@ -1165,7 +1177,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const launch = () => {
       const skip = UNSUPPORTED.get(bin) || new Set();
-      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip, strictMcp: !!opts.hands });
+      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip, strictMcp: !!opts.hands, noFolderSetup: !!opts.hands });
       audit?.write('session.spawn', { sid, provider: 'claude', cwd, args });
       const me = child = spawnChild(bin, args, { cwd, env });
       let stderr = '';
@@ -1188,6 +1200,13 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
           initialize();
           for (const o of replay) write(o);
           return;
+        }
+        // the hands' line asks that the folder's own setup be left out (--setting-sources user, 0.3.32: buildArgs,
+        // noFolderSetup). A Claude Code that refuses the option is not started again without it (it is not one of the
+        // OPTIONAL_FLAGS above): the conversation ends here, and the person is told why in plain words.
+        if (!stopping && !heard && opts.hands && flag === '--setting-sources') {
+          whyNotUp = 'This Claude Code refused the option that leaves a folder\'s own Claude Code setup out, so the hands were not started. Updating Claude Code may help: run claude update in Terminal, then try again.';
+          emit({ type: 'notice', level: 'error', code: 'no-folder-setup', text: whyNotUp });
         }
         // going back needs a Claude Code that can: say what to do, not a crash
         if (!stopping && !heard && flag === '--resume-session-at') {
