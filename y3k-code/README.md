@@ -264,7 +264,9 @@ the working one, which need a trial folder under the home folder; the count is
 higher than 48 because the fourth part grew after that run, and by three
 checks here). On 14 Dec the fourth part again, with six hooks planted in the
 folder's two settings files where there had been one, and a second pair
-started in a subfolder of a repository: 24 passed, none failed. What held: the settings the engine wrote; a harmless command
+started in a subfolder of a repository: 24 passed, none failed; then the
+whole trial with that fourth part: 64 passed, none failed, the same one not
+tried. What held: the settings the engine wrote; a harmless command
 unasked;
 nothing written outside the folder, by a command or by the Write tool; no
 server started, `ps` not run, the trial's own listener and the engine's door
