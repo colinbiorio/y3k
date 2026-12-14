@@ -169,6 +169,11 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
     assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach somewhere odd', lasts: 'session', host } }),
       { tone: 'ask', head: 'Orion\'s hands ask to use the network: Reach somewhere odd', line: 'A yes lasts for the rest of this conversation.', note: '', yes: 'Allow', no: 'Not now', stop: true, close: false, shot: null }, String(host));
   }
+  // ...the picture of the page they looked at stays beside it, as beside any ask
+  assert.equal(run({ shot: { thumb: 'data:image/jpeg;base64,AAAA' }, request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } }).shot, 'data:image/jpeg;base64,AAAA');
+  // ...and a host is one short line of the card whatever it was handed (the view hands it shaped and cut: code/state.js askedHost, hostTail)
+  assert.equal(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach somewhere', lasts: 'session', host: 'a.example\n\nb.example ' + 'c'.repeat(300) } }).head,
+    'Orion\'s hands ask to reach a.example b.example ' + 'c'.repeat(99) + '…');
   for (const lasts of [undefined, null, '', 'once', 'always', true, 1, 'Session', ['session']]) {
     assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push origin main', lasts, host: 'example.com' } }),
       { tone: 'ask', head: 'Orion\'s hands ask to use Bash: git push origin main', line: 'Allow it this once?', note: '', yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null }, String(lasts));
@@ -839,10 +844,11 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   assert.match(item, /they do not work while you are live, never in its hours alone/);
   assert.match(item, /"always" is kept in this browser until you sign out/);
   // (0.3.31: what the hands read is said as the real run found it on 13 Dec, with the folder under the home folder)
+  assert.match(item, /a command changes files only in that folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(its settings reference names a second scratch folder and npm's log folder\), cannot start a server on your computer/);
   assert.match(item, /Its file tools read and change files only in that folder too\. Outside that folder a command does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file is one we saw\)\./);
   assert.match(item, /what they let Claude Code reach, read or write the hands may/);
   // (after an independent read: the limits are said. A name is read, not looked up, in auto mode; their own hooks run outside)
-  assert.match(item, /cannot start a server on your computer or reach one by your computer's names and addresses, and cannot use the sign-in/);
+  assert.match(item, /cannot start a server on your computer or reach one by your computer's names and the addresses it had when that conversation began, and cannot use the sign-in/);
   assert.match(item, /that is a reading of the name and not a lock, and in auto mode a public name that points at such a device is not caught\./);
   assert.match(item, /A hook, status line or plugin that you, or the folder, set up in Claude Code is run by Claude Code outside the sandbox, on what the hands do\./);
   assert.match(item, /What a command can read outside your home folder \(the system's own files, say\), and a key written into the folder's own files, are still within their reach\./);
@@ -852,7 +858,7 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   const sheet = mainSrc.slice(mainSrc.indexOf("consent({ kind: 'hands-room'"), mainSrc.indexOf('live: () => social.isHosting()'));
   assert.match(sheet, /When \$\{presenceName\(\)\} codes as itself in kode, they carry its memory, with what it knows of you/);
   // (after an independent read: the sheet says no more than holds, and that the person's own Claude Code settings apply)
-  assert.match(sheet, /they change files only in that folder and a scratch folder, and cannot start a server on this computer, or reach one by this computer's names and addresses\. Your own Claude Code settings still apply: what they let Claude Code reach or write, the hands may, and a hook you set up there runs outside the sandbox on what they do\. When/);
+  assert.match(sheet, /they change files only in that folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and cannot start a server on this computer, or reach one by this computer's names and addresses\. Your own Claude Code settings still apply: what they let Claude Code reach or write, the hands may, and a hook that you, or the folder, set up in Claude Code runs outside the sandbox on what they do\. When/);
   assert.ok(!/scratch folder of their own/.test(sheet), 'the scratch folder is shared with Claude Code\'s other conversations');
   const kept = new Map();
   const st = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };

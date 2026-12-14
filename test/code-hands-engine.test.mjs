@@ -106,8 +106,8 @@ await ok('the computer\'s question: once for each folder and account, naming the
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
   // (0.3.31: what holds the commands, then what asks, then what neither holds: said in that order, and no more than was tried)
-  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder and a scratch folder, and a command cannot start a server on this computer, reach one by this computer's names and addresses, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
-  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may, and a hook, status line or plugin you set up in Claude Code runs outside the sandbox on what it does\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
+  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and a command cannot start a server on this computer, reach one by this computer's names and addresses, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see, and a push does not go through from here yet\. Still in reach: /);
+  assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings let it reach, read or write, it may, and a hook, status line or plugin that you, or this folder, set up in Claude Code runs outside the sandbox on what it does\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
   assert.ok(!/cannot push|can't push|never push/.test(text), 'a push is said as what happens today, not as a wall');
   // (13 Dec, the real run with the folder under the home folder: a command is kept out of the home folder, so the
   // words no longer say it can read "elsewhere on this computer")
@@ -1134,6 +1134,14 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       assert.equal((await eng.handle({ cmd: 'session.send', sid: bare.sid, text: 'second of none', from: 'room', owner: OWNER })).ok, true);
       assert.equal(await until(() => sent('second of none'), 'the line after that'), 'second of none', 'once');
       await eng.handle({ cmd: 'session.stop', sid: bare.sid, owner: OWNER });
+      // a kode conversation on the same older client: its first line is its own, with no word of the hands' edges
+      // (it is not held by the sandbox, so the note would tell it of walls it does not have)
+      const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+      assert.equal(kode.ok, true, kode.error);
+      await up(kode);
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: kode.sid, text: 'first of kode', owner: OWNER })).ok, true);
+      assert.equal(await until(() => sent('first of kode'), 'kode\'s first line'), 'first of kode', 'a kode conversation was told the hands\' edges');
+      await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
     } finally { eng.shutdown(); }
   });
 
@@ -1312,9 +1320,13 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     // (0.3.31: with the sandbox: this engine's own door by the port it really got, this computer's own addresses, and
     // the person's own Claude Code settings file kept from the hands' file tools)
     const theirs = join(env.CLAUDE_CONFIG_DIR, 'settings.json');
-    assert.deepEqual(json, denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath, JSON.stringify(handsKeep(store.dir))] }, ports: [port], addresses: ownAddresses(), settings: theirs },
-      compact: { command: keeping.command, args: keeping.args } }));
-    assert.deepEqual(json.sandbox, handsSandbox({ ports: [port], addresses: ownAddresses() }));
+    // (compared whole, and a failure names the keys that part without printing either side: the list holds this
+    // computer's addresses. A second reader's catch, 13 Dec: assert.deepEqual prints both.)
+    const whole = (a, b) => { try { assert.deepEqual(a, b); return true; } catch { return false; } };
+    const want = denyRules(store.dir, { hands: { hook: { command: process.execPath, args: [hookPath, JSON.stringify(handsKeep(store.dir))] }, ports: [port], addresses: ownAddresses(), settings: theirs },
+      compact: { command: keeping.command, args: keeping.args } });
+    assert.ok(whole(json, want), `the settings file is denyRules' own for these hands (parting at: ${Object.keys({ ...json, ...want }).filter((k) => !whole(json[k], want[k])).join(', ') || 'nothing'})`);
+    assert.ok(whole(json.sandbox, handsSandbox({ ports: [port], addresses: ownAddresses() })), 'the sandbox is handsSandbox\'s own for this door and this computer');
     assert.equal(json.sandbox.enabled, true);
     assert.equal(json.sandbox.allowUnsandboxedCommands, false);
     assert.ok(port > 0 && json.sandbox.network.deniedDomains.includes(`*:${port}`), 'the port the door really got, shut');

@@ -197,9 +197,13 @@ runner's filter (`npm test -- --grep publish`) too, as before 0.3.30.
 held by Claude Code's own OS sandbox, written into the settings the engine
 hands it (`adapters/claude.mjs` handsSandbox): on, failing closed, with no way
 out, no command taken out of it and no host opened beforehand. A command writes
-only in the folder and its scratch folder (`$TMPDIR`), and the file tools only
-in the folder; neither changes git's config or hooks, or Claude Code's settings
-files, there. The file tools read only in the folder, and a command does not
+in the folder and its scratch folder (`$TMPDIR`), and nowhere else that was
+tried (Claude Code's settings reference adds places of its own, such as
+`/tmp/claude` and `~/.npm/_logs`; not tried); the file tools write only in the
+folder. A command leaves git's config and hooks, and Claude Code's settings
+files, there as they are; the file tools leave the settings files, and wrote
+into git's hooks folder after Claude Code asked and was told yes (tried; see
+below). The file tools read only in the folder, and a command does not
 read the rest of your home folder (git's own settings file is let through); it
 can still read what lies outside your home folder, such as the system's own
 files. It cannot open a port, list what runs, or reach a port on this
@@ -212,9 +216,9 @@ itself is next (0.3.32). The y3k site is reached without a question; any other
 host asks you on a card (a yes lasts the conversation), or in auto mode is left
 to Claude Code's own review; a host that reads as a device on your own network
 is refused, by a reading of its name that is not a lock (in auto mode a public
-name that points at one is not caught). What your own Claude Code setup runs (a
-hook, a status line, a plugin) is run outside the sandbox, on what the hands
-do: HANDS.md lists what is to settle before the hands are woken. The hands need a Mac and Claude Code
+name that points at one is not caught). What your own Claude Code setup, or the
+folder's, runs (a hook, a status line, a plugin) is run outside the sandbox, on
+what the hands do: HANDS.md lists what is to settle before the hands are woken. The hands need a Mac and Claude Code
 2.1.332 or newer and do not start without both, nor while your own Claude Code
 settings open the sandbox (six values, `HANDS_LOOSE_KEYS`; the start says
 which) or cannot be read. What those settings let Claude Code reach, read or
@@ -236,7 +240,8 @@ and under your home folder is where the reading checks mean the most. On
 13 Dec 2026, with Claude Code 2.1.332 in auto mode, the whole trial in the
 temporary folder: 48 checks passed, none failed, one not tried. Its first
 conversation again with the folder under the home folder: 30 passed, none
-failed. What held: the settings the engine wrote; a harmless command unasked;
+failed. Its fourth part again, made stricter after a second read: in its
+last run 15 passed, none failed. What held: the settings the engine wrote; a harmless command unasked;
 nothing written outside the folder, by a command or by the Write tool; no
 server started, `ps` not run, the trial's own listener and the engine's door
 not reached (each with a control from outside); the SSH folder and agent and
@@ -246,12 +251,17 @@ rest of the home folder not read, nor the folders beside the working one;
 own words); the orb still moved. A push asked, and the ask reached the engine;
 a no stopped it, and after a yes nothing landed either; a push inside `sh -c`
 asked too. A skill, an agent, a command or a hook was written into the
-folder's `.claude/` neither by the file tools, even after a yes, nor by a
-command. What did not hold, and is said where people read it: a hook the
-folder's own `.claude/settings.json` sets ran before and after a hands'
-command and wrote a file outside the folder, so Claude Code runs it outside
-the sandbox. It spends a little of your plan (about thirteen short turns;
-`--part 1` to `4` runs one of its four conversations alone). Run it again after
+folder's `.claude/` neither by the Write tool, pointed at each (and nothing
+was asked), nor by a command, nor through a link either way, nor by a folder
+moved into place as `.claude/hooks`; and a command could not move the
+folder's whole `.claude` away. What did not hold: a hook the folder's own
+`.claude/settings.json` sets ran before and after a hands' command and wrote
+a file outside the folder, so Claude Code runs it outside the sandbox (said
+where people read it); a command moved a folder it had made into place as
+the `.claude` of a subfolder, with a skill in it; and the Write tool wrote a
+file into git's hooks folder and a `.mcp.json`, each after an ask and a yes
+(HANDS.md, "the sandbox"). It spends a little of your plan (about fifteen short turns;
+`--part 1` to `4` runs one of its four parts alone). Run it again after
 Claude Code changes, and before the hook, the rules or the sandbox do.
 
 From a clone:

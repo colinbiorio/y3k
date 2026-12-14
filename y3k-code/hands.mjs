@@ -61,8 +61,10 @@ export const HANDS_ASK = [
 // wherever it is kept, is added beside these: adapters/claude.mjs denyRules, `hands.settings`.)
 // And the parts of a folder's .claude/ that tell Claude Code what to run: a skill, an agent or a command can carry
 // hooks and tools of its own, and a hook's script is run outside the sandbox. Not all of .claude/: Claude Code keeps
-// its worktrees there. (Tried with the real Claude Code, 13 Dec: neither the file tools, even after a yes, nor a command
-// writes there, and a command still writes elsewhere in .claude/. scripts/hands-trial.mjs, its fourth part.)
+// its worktrees there. (Tried with the real Claude Code, 13 Dec: neither the file tools nor a command writes there,
+// and nothing is asked; a command still writes elsewhere in .claude/. A link does not get round it, nor a folder
+// moved into place as .claude/hooks, nor moving the folder's whole .claude away; a folder moved into place as a
+// subfolder's .claude does. Rules on paths, not a lock. scripts/hands-trial.mjs, its fourth part; HANDS.md.)
 export const HANDS_CONFIG_DIRS = ['skills', 'agents', 'commands', 'hooks'];
 export const HANDS_DENY = ['Read(**/.env)', 'Read(**/.env.*)', 'Read(//**/.env)', 'Read(//**/.env.*)', 'Bash(*kode-shot*)', 'Bash(*room-shot*)',
   'Edit(**/.claude/settings.json)', 'Edit(**/.claude/settings.local.json)', 'Edit(//**/.claude/settings.json)', 'Edit(//**/.claude/settings.local.json)',

@@ -156,8 +156,21 @@ through the engine itself (`node scripts/hands-trial.mjs --go`: six runs on
 13 Dec, the last with its folder under the home folder, 30 checks passed and
 none failed; then the whole trial again after an independent read, with a
 fourth part for what a folder tells Claude Code to run, 48 passed, none
-failed, one not tried). Each check that could pass by itself has a control
-beside it.
+failed, one not tried; then that fourth part again after a second read, made
+stricter and with ways round a rule on a path tried: in its last run 15
+passed and none failed, and what it found on the way, which it now prints as
+notes, is written below as it is). Each check that could pass by itself has
+a control beside it, and a check of the file tools counts only when the tool
+was pointed at that very file.
+
+Claude Code says of its own sandbox (its sandboxing page, read 13 Dec 2026):
+"Bash sandboxing isn't a security boundary. Anyone who can choose the commands
+Claude runs, for example through a malicious repository, can get around it.
+One way is to have Claude rerun a command outside the sandbox." y3k turns
+that rerun off (`allowUnsandboxedCommands: false`), and the caution stands
+all the same. The sandbox is one layer here, beside the hook, the rules and
+the cards; what follows says what was seen to hold, not what cannot be got
+round.
 
 **What holds**
 
@@ -166,18 +179,33 @@ beside it.
   way out (`allowUnsandboxedCommands: false`), no command is taken out of it
   and no host is opened beforehand. What the person's own Claude Code setup
   runs is not held by it (the first line of what it does not hold).
-- Writing. A command writes only in the working folder and its scratch folder
-  (`$TMPDIR`). In the folder, git's config and hooks and Claude Code's own
-  settings files stay as they are: a commit works; `git remote add`,
-  `git config` and `git init` do not. The file tools are held to the folder
-  too (`permissions.blockWritesOutsideWorkingDirectories`; without it, in auto
-  mode, the Write tool made a file outside the folder and nobody was asked).
-  The parts of a folder's `.claude/` that tell Claude Code what to run
-  (`skills`, `agents`, `commands`, `hooks`) are not the hands' to write (deny
-  rules, `HANDS_CONFIG_DIRS`). Tried: the file tools write none of them, even
-  after a yes, and nothing is asked; a command writes none of them either,
-  while it still writes elsewhere in `.claude/`. Whether the sandbox would
-  refuse a command there without those rules was not tried.
+- Writing. A command writes in the working folder and its scratch folder
+  (`$TMPDIR`), and nowhere else that was tried. Claude Code's reference adds
+  "and some other folders"; its settings reference (read 13 Dec 2026, read
+  once) gives them as paths such as `/tmp/claude` and `~/.npm/_logs`, neither
+  tried here, and the words people read say so. In the folder a command
+  leaves git's config and
+  hooks and Claude Code's own settings files as they are: a commit works;
+  `git remote add`, `git config` and `git init` do not. The file tools are
+  held to the folder too (`permissions.blockWritesOutsideWorkingDirectories`;
+  without it, in auto mode, the Write tool made a file outside the folder and
+  nobody was asked). The parts of a folder's `.claude/` that tell Claude Code
+  what to run (`skills`, `agents`, `commands`, `hooks`) are not the hands' to
+  write (deny rules, `HANDS_CONFIG_DIRS`). Tried: the Write tool, pointed at
+  each of the four, wrote none and nothing was asked, nor did it write
+  through a link the folder already held to its `.claude/skills`; a command
+  wrote none of them directly, nor through a link it made itself, nor by
+  moving a folder made elsewhere into place as `.claude/hooks` (the one name
+  tried, in the folder's own `.claude` and one level down), while it still
+  wrote elsewhere in `.claude/`. A command could not move the folder's whole
+  `.claude` away either: not one that holds a settings file, and not the one
+  that was there by the time the first command ran in a folder the trial
+  gave none (holding only `.cc-writes`, Claude Code's own by its name); a
+  folder moved onto that name went inside it, not into its place. The rules
+  are on paths, though, and one level down a move gets round them: a command
+  made a folder with a skill in it and moved it into place as the `.claude`
+  of a subfolder (more under what it does not hold). Whether the sandbox
+  would refuse a command in those four without the rules was not tried.
 - Reading. The file tools read only in the folder
   (`permissions.blockReadsOutsideWorkingDirectories`), and with that setting
   the sandbox keeps a command out of the person's home folder. Refused, from a
@@ -224,9 +252,37 @@ beside it.
   both times on a hands' command, and wrote a file outside the folder, where
   no command of the hands can. A hook in the person's own settings, a status
   line and a plugin were not tried (the trial never touches the person's
-  settings); by Claude Code's own account they are run the same way. The
-  start does not look for any of them. It is the first thing to settle
-  before the hands are woken (below).
+  settings); by Claude Code's own account they are run the same way. Its
+  sandbox reference (read 13 Dec 2026) lists what "can run with the same
+  access you have on your computer": command hooks, local MCP servers, a
+  plugin's LSP servers and monitors, mods, the status line command and the
+  `apiKeyHelper` script. (The hands load no MCP server but y3k's own:
+  `--strict-mcp-config`.) The start does not look for any of them. It is the
+  first thing to settle before the hands are woken (below).
+- What the hands leave in the folder for something else to run later. A test,
+  a build script or an install step they write runs wherever the person, or
+  kode, next runs it; that is true of any coder, and the change can be read
+  first. Closer are the files a tool runs or loads by itself. Tried: the
+  Write tool wrote a harmless file into git's hooks folder, and a
+  `.mcp.json`. No rule of y3k's names either. Claude Code asked each time
+  ("... which is a sensitive file"; in the room that ask is a card), and
+  after a yes the file was there. Git runs a hook outside any sandbox at the
+  person's next commit (a file the Write tool makes is not executable, and
+  git skips a hook that is not; one already there, edited, would keep its
+  permission; neither was tried), and kode's next conversation in that folder
+  would read the `.mcp.json` (whether it would start a server from it unasked
+  was not tried). A command moved a folder it had made into place as the
+  `.claude` of a subfolder, with a skill in it (whether Claude Code loads a
+  skill from there was not tried). And of git's own data Claude Code's
+  reference says (read 13 Dec 2026): "A sandboxed command can write to parts
+  of your repository's `.git` folder. If it plants malicious files there, git
+  may write files or run programs outside the sandbox the next time you,
+  Claude Code, or CI runs git." Its remedy: "use auto mode with the regular
+  permissions sandbox mode, or block writes to the `.git` folder", and with
+  the second, "git commands that write, such as `git commit`, fail inside the
+  sandbox". The hands' settings keep each command passing the hook and, in
+  auto mode, Claude Code's own review (`autoAllowBashIfSandboxed: false`);
+  `.git` is not blocked. Nothing in 0.3.31 looks at what a turn left behind.
 - Reading outside the home folder: the system's own files, and other places on
   the disk. And whatever else the sandbox lets through in the home folder for
   tools to work: that list was not written out, and a tool that lives in a
@@ -264,18 +320,33 @@ beside it.
 - Other systems: macOS only, for now. And a working folder with a hidden
   folder in its path is refused by the engine before any of this.
 
-**Before the hands are woken** (from an independent read of 0.3.31, 13 Dec)
+**Before the hands are woken** (from two independent reads of 0.3.31 and the
+trial, 13 Dec)
 
 - The person's own hooks, status line and plugins (the first line above). To
   choose between: start the hands on y3k's settings alone (Claude Code has a
   `--setting-sources` flag; not tried, and the folder's and the person's own
   rules would then no longer apply to them), refuse the start while any is
   set, or say so and ask. Colin's call.
+- What a turn leaves for something else to run (above): git's hooks folder,
+  its config and data, a `.mcp.json`, a `.claude` moved into place in a
+  subfolder. To choose between: more rules, each tried for real first (a
+  rule on a path did not stop a move one level down, and one on all of `.git`
+  stops a commit); the engine looking at those places before and after each
+  turn and saying what changed; or both. Colin's call.
+- A working folder inside a repository. By Claude Code's settings page,
+  started in a subfolder it reads `.claude/settings.local.json` at the
+  repository's root; the start's check (`handsLoose`) reads the working
+  folder's own two settings files and the person's, not the root's.
 - Still to try with the real Claude Code: a hook in the person's own
   settings, a status line and a plugin during a hands conversation (a
-  folder's own hook was tried, and runs outside the sandbox); and a command
+  folder's own hook was tried, and runs outside the sandbox); a command
   writing into `.claude/skills`, `agents`, `commands` and `hooks` with the
-  deny rules taken away, to know whether the rules are what holds it.
+  deny rules taken away, to know whether the rules are what holds it;
+  whether Claude Code loads a skill, an agent or a command from a `.claude`
+  in a subfolder; whether the file tools write git's config after a yes, as
+  they did a file in its hooks folder; and whether a hook the file tools
+  wrote can be made to run.
 - Auto mode: the hook looks a name up before it lets a host through, as the
   engine does before a card.
 - A card that changes under the cursor: a short pause before a new ask's

@@ -1430,6 +1430,15 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepStrictEqual(ticks.find((s) => s.request).request, { kind: 'permission', requestId: 'q0', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' });
       eng.ev({ sid: r.sid, type: 'permission.resolved', requestId: 'q0', decision: 'allow', scope: 'session' });
       assert.ok(await handsTill(() => !ticks[ticks.length - 1].request), 'answered');
+      // a long one is handed out by its end, which says whose it is (state.js hostTail): the cards outside the room
+      // cut what they are handed by its start, and would show the part anyone can choose
+      const farHost = 'a'.repeat(100) + '.example.com';
+      eng.ev({ sid: r.sid, type: 'permission.request', requestId: 'q00', callId: null, tool: 'the network', kind: 'web', title: 'Reach a far one', input: { host: farHost }, preview: { url: farHost, query: null },
+        suggestions: [], risk: 'network', reason: 'If you allow it, the commands in this conversation can reach this host until the conversation ends.', lasts: 'session' });
+      assert.ok(await handsTill(() => ticks[ticks.length - 1].request?.requestId === 'q00'), 'asked again');
+      assert.equal(ticks[ticks.length - 1].request.host, '…' + farHost.slice(-79));
+      eng.ev({ sid: r.sid, type: 'permission.resolved', requestId: 'q00', decision: 'allow', scope: 'session' });
+      assert.ok(await handsTill(() => !ticks[ticks.length - 1].request), 'answered again');
       // their ask, answered from the room: this once, never always
       assert.deepEqual(await cv.handsAnswer('q1', 'allow'), { ok: true, error: undefined });
       assert.deepEqual(eng.sent('permission.answer').map((o) => [o.sid, o.requestId, o.decision, o.scope]), [[r.sid, 'q1', 'allow', 'once']]);
