@@ -190,6 +190,18 @@ await ok('a name that stands for this computer or its network is not opened; one
   assert.equal(await nearbyName('192.168.0.1', async () => { throw new Error('asked'); }), false);
 });
 
+// (0.3.36) the lookup can take seconds, and komputer may have been stopped, or a question come for the person, meanwhile
+await ok('a caller\'s last word is asked after the name is looked up, just before the page opens, and what it says is the answer', async () => {
+  const opened = [], audits = [], order = [];
+  const b = createBrowserOpen({ lookup: async () => { order.push('lookup'); return []; }, open: async (u) => { opened.push(u); return { ok: true }; }, audit: { write: (k, d) => audits.push({ k, ...d }) } });
+  const HOLD = { ok: false, code: 'question-open', error: 'A question is waiting.' };
+  assert.deepEqual(await b.open('https://www.instagram.com/', { via: 'computer', last: () => { order.push('last'); return HOLD; } }), HOLD);
+  assert.deepEqual([order, opened], [['lookup', 'last'], []], 'after the lookup, and nothing opened');
+  assert.deepEqual(audits.at(-1), { k: 'browser.open', host: 'www.instagram.com', ok: false, via: 'computer', why: 'question-open' });
+  assert.deepEqual(await b.open('https://www.instagram.com/', { via: 'computer', last: () => null }), { ok: true, host: 'www.instagram.com' });
+  assert.deepEqual(opened, ['https://www.instagram.com/'], 'a last word of nothing lets it open');
+});
+
 console.log('\na browser to look with:');
 
 // a disk of its own, for the finder: which paths exist, and what each folder holds

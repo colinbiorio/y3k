@@ -89,6 +89,7 @@ await ok('how it ended: said, with a close and no stop', () => {
     done: ['done', 'Done', 'It is open.'], asked: ['ask', 'Orion has a question', 'Which account?'],
     stopped: ['stopped', 'Stopped', 'It will not act again until you ask.'], declined: ['stopped', 'Not allowed', 'Your computer did not say yes.'],
     limit: ['stopped', 'Paused after 30 steps', 'So you can look. Ask again to go on.'], failed: ['failed', 'It could not go on', 'The screen could not be captured.'],
+    held: ['ask', 'A question is waiting for you', 'The screen could not be captured.'],   // (0.3.36: y3kode's words, whatever they are)
   };
   for (const [phase, [tone, head, line]] of Object.entries(want)) {
     const c = v(phase, { say: phase === 'done' ? 'It is open.' : phase === 'asked' ? 'Which account?' : '', error: 'The screen could not be captured.' });
@@ -98,6 +99,7 @@ await ok('how it ended: said, with a close and no stop', () => {
   assert.equal(v('done').line, 'Orion finished.');
   assert.equal(v('asked').line, 'Answer in the chat, then ask again.');
   assert.equal(v('failed').line, 'Something went wrong.');
+  assert.equal(v('held').line, 'Answer it, then ask again.');
   assert.equal(v('nonsense').tone, 'failed');
 });
 

@@ -73,7 +73,10 @@ export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], 
   const recent = [];   // when each of the last openings was asked for
   return {
     // `ownerH`: the account whose page asked; 'browser.opened' goes to that account's pages only (http.mjs, ipc-host.mjs)
-    async open(raw, { via = 'page', ownerH = null } = {}) {
+    // `last()`: the caller's last word, asked just before the page opens, after the name's lookup (which can take a few
+    // seconds): komputer's says whether it was stopped or a question came for the person meanwhile (0.3.36). What it
+    // says is the answer, and nothing opens.
+    async open(raw, { via = 'page', ownerH = null, last = null } = {}) {
       const c = checkLookUrl(raw, { refusePorts: refusePorts() });
       if (c.error) return { ok: false, code: 'refused', error: c.error };
       const t = now();
@@ -85,6 +88,8 @@ export function createBrowserOpen({ open = openerFor(), refusePorts = () => [], 
         audit?.write('browser.open', { host: c.host, ok: false, via, why: 'nearby' });
         return { ok: false, code: 'refused', error: 'Only public pages: that name stands for this computer or its own network.' };
       }
+      const held = typeof last === 'function' ? last() : null;
+      if (held) { audit?.write('browser.open', { host: c.host, ok: false, via, why: String(held.code || 'held') }); return held; }
       let r;
       try { r = await open(c.href); } catch (err) { r = { ok: false, error: String(err?.message || err).slice(0, 200) }; }
       audit?.write('browser.open', { host: c.host, ok: !!r?.ok, via });

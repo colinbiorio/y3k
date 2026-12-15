@@ -19,7 +19,8 @@ import { lineDiff, editPreview, writePreview, parseUnified, countChanges } from 
 import { refusalFor, inspectFolder, browse } from '../y3k-code/workspace.mjs';
 import { chooseAuth, checkKey, publicCatalog, authState, keyChoice, keyChosen, PROVIDERS } from '../y3k-code/providers.mjs';
 import { createConsentDesk, terminalConsent, fixedConsent, describe } from '../y3k-code/consent.mjs';
-import { createEngine } from '../y3k-code/engine.mjs';
+import { createEngine, OPENS, ANSWERS, trackAsks } from '../y3k-code/engine.mjs';
+import { WAITING } from '../y3k-code/computer.mjs';
 import { childEnv } from '../y3k-code/proc.mjs';
 import { toolKind, riskOf, capOutput } from '../y3k-code/adapters/base.mjs';
 
@@ -157,6 +158,97 @@ await aok('a running command\'s output is live only; the session on disk keeps i
   assert.ok(r.events.some((e) => e.type === 'tool.result' && e.callId === 'c1' && /world/.test(e.output.text)), 'the final output is');
   await engine.handle({ cmd: 'session.stop', sid: st.sid });
   engine.shutdown();
+});
+
+// KOMPUTER WAITS FOR THE PERSON (y3kode 0.3.36). Its clicks are real clicks, and one could answer a question meant for
+// the person: Allow on a card in kode or the room, on y3kode's approval page, on the app's own dialog. While any
+// question is waiting for their answer (a conversation's card; the engine's own asks), it does not act.
+// (This engine is never told yes for the computer itself, and its click has no picture to land on: nothing here clicks.)
+await aok('komputer does not act while a conversation\'s card, or y3kode\'s own question, waits for the person', async () => {
+  // every card that waits for the person counts (a plan and a question too, not only a permission), and what closes one
+  assert.deepEqual([...OPENS].sort(), ['permission.request', 'plan.proposed', 'question.request']);
+  assert.deepEqual([...ANSWERS].sort(), ['permission.resolved', 'question.resolved']);
+  for (const t of [...OPENS, ...ANSWERS]) assert.ok(EVENTS.includes(t) && !COALESCED.has(t), t);
+  // a conversation's cards, event by event: none outlive its end, even from a client that did not withdraw them
+  const cards = new Set();
+  for (const [type, requestId] of [['permission.request', 'p'], ['question.request', 'q'], ['plan.proposed', 'x'], ['permission.request', undefined], ['message.delta', 'm']]) trackAsks(cards, { type, requestId });
+  assert.deepEqual([...cards].sort(), ['p', 'q', 'x']);
+  trackAsks(cards, { type: 'permission.resolved', requestId: 'p' });
+  trackAsks(cards, { type: 'question.resolved', requestId: 'q' });
+  assert.deepEqual([...cards], ['x']);
+  trackAsks(cards, { type: 'session.ended', reason: 'crashed' });
+  assert.equal(cards.size, 0, 'none outlive its end');
+  // the engine's own asks and every card count (the page's own sheets do not), and komputer's opener asks the last
+  // check again after its lookup (look.test.mjs)
+  const engSrc = readFileSync(new URL('../y3k-code/engine.mjs', import.meta.url), 'utf8');
+  assert.ok(engSrc.includes('const questionOpen = () => asksOpen > 0 || [...sessions.values()].some((s) => s.asks?.size > 0);'), 'the engine\'s own asks and every card');
+  assert.ok(engSrc.includes("open: (url, ctx, last) => browser.open(url, { via: 'computer', ownerH: ctx?.ownerH || null, last }), busy: questionOpen });"), 'the opener gets the last check');
+  const repo = realpathSync(mkdtempSync(join(base, 'held-')));
+  writeFileSync(join(repo, 'hello.txt'), 'hello\nworld\n');
+  const none = join(base, 'not-installed');
+  const asked = [];
+  let answerPair = null;
+  const engine = createEngine({ store: createStore(join(base, 'cfg-held')),
+    consent: async (kind) => { asked.push(kind); if (kind === 'pair') return new Promise((r) => { answerPair = r; }); return kind !== 'computer.control'; },
+    bins: { codex: join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'codex.mjs'), claude: none, gemini: none, opencode: none } });
+  const live = [];
+  engine.subscribe((e) => live.push(e));
+  const act = () => engine.handle({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+  try {
+    if (process.platform !== 'darwin') { assert.equal((await act()).code, 'unsupported'); return; }
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const st = await engine.handle({ cmd: 'session.start', provider: 'codex', cwd: repo, mode: 'ask' });
+    assert.equal(st.ok, true, st.error);
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'change world to y3k' });
+    let card = null;
+    for (let i = 0; i < 400 && !(card = live.find((e) => e.type === 'permission.request' && e.sid === st.sid)); i++) await tick(20);
+    assert.ok(card, 'the coder asked the person');
+    const held = await act();
+    assert.deepEqual([held.ok, held.code, held.error], [false, 'question-open', WAITING]);
+    assert.ok(!asked.includes('computer.control'), 'not even asked for the computer: that would only add a question to the one waiting');
+    assert.ok(!live.some((e) => e.type === 'computer.action'), 'nothing shown, nothing done');
+    const seen = new Set([card.requestId]);
+    const nextCard = async () => {
+      let c = null;
+      for (let i = 0; i < 400 && !(c = live.find((e) => e.type === 'permission.request' && e.sid === st.sid && !seen.has(e.requestId))); i++) await tick(20);
+      if (c) seen.add(c.requestId);
+      return c;
+    };
+    await engine.handle({ cmd: 'permission.answer', sid: st.sid, requestId: card.requestId, decision: 'allow' });
+    const next = await nextCard();
+    assert.ok(next, 'the coder asks again in the same turn (its file change)');
+    assert.equal((await act()).code, 'question-open', 'and its next card holds it again');
+    await engine.handle({ cmd: 'permission.answer', sid: st.sid, requestId: next.requestId, decision: 'allow' });
+    for (let i = 0; i < 400 && !live.some((e) => e.type === 'turn.ended' && e.sid === st.sid); i++) await tick(20);
+    assert.ok([card, next].every((c) => live.some((e) => e.type === 'permission.resolved' && e.requestId === c.requestId)));
+    assert.equal((await act()).code, 'declined', 'both answered: the computer\'s own question comes next (and is told no here)');
+    assert.ok(asked.includes('computer.control'));
+    // y3kode's own question (a browser asking to pair, say), in the Terminal, on its approval page, in the app
+    const pairing = engine.ask('pair', { origin: 'https://yearthreethousand.com', agent: 'a browser' });
+    for (let i = 0; i < 100 && !answerPair; i++) await tick(5);
+    assert.ok(answerPair, 'the pairing is asked');
+    const asks = asked.filter((k) => k === 'computer.control').length;
+    assert.equal((await act()).code, 'question-open', 'held while y3kode itself asks');
+    assert.equal(asked.filter((k) => k === 'computer.control').length, asks, 'and not asked for the computer either');
+    answerPair(false);
+    assert.equal(await pairing, false);
+    assert.equal((await act()).code, 'declined', 'answered: nothing waits now');
+    // a conversation that ends takes its cards with it (its asks are withdrawn by its client; the engine forgets them too)
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'change world to y3k' });
+    const again = await nextCard();
+    assert.ok(again, 'it asked again');
+    assert.equal((await act()).code, 'question-open');
+    // (asked in the very moment it ends, before the engine lets go of the conversation: its client withdrew the card
+    // first, and the end clears whatever is left, a backstop for a client that does not)
+    let atEnd = null;
+    engine.subscribe((e) => { if (e.type === 'session.ended' && e.sid === st.sid && !atEnd) atEnd = act(); });
+    await engine.handle({ cmd: 'session.stop', sid: st.sid });
+    for (let i = 0; i < 400 && !atEnd; i++) await tick(20);
+    assert.ok(atEnd, 'it ended');
+    assert.equal((await atEnd).code, 'declined', 'its card went with it, the moment it ended');
+    await tick(5);
+    assert.equal((await act()).code, 'declined', 'and stays gone');
+  } finally { engine.shutdown(); }
 });
 
 // A CONVERSATION CLAUDE CODE HAS NO TRANSCRIPT OF (2026-10-29). A session

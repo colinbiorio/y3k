@@ -2194,8 +2194,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.35 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35), and its package says so', () => {
-    assert.equal(VERSION, '0.3.35');
+  await ok('the engine is 0.3.36 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, and komputer waits for the person with 0.3.36), and its package says so', () => {
+    assert.equal(VERSION, '0.3.36');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

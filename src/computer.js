@@ -25,6 +25,9 @@
 // room: the picture it looked at, a ring where it acts, its words, and a stop.
 // Until the computer has said yes (computer.mjs, again after ten idle
 // minutes), the window says where the question is. The page never answers it.
+// (y3kode 0.3.36) Nor does it act while any question is waiting for the
+// person: y3kode refuses the act ('question-open'), and the run ends there,
+// saying so, until they have answered it and ask again.
 
 export const FLAG = 'y3k.computer';
 export const MAX_STEPS = 30;
@@ -57,13 +60,14 @@ function absentLine(st, where) {
   if (st?.code === 'offline' || st?.code === 'unpaired') return 'I can only use the computer through the y3k app or y3kode on it. Open the y3k app, or start y3kode, and ask again.';
   return st?.error || 'y3kode does not know how to do that yet: update it in Settings → Brain.';
 }
-const FATAL = ['declined', 'stopped', 'no-access', 'unsupported'];
+const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open'];
 
 // where() says how this page reaches y3kode: 'app' (the y3k app) or
 // 'companion' (y3kode started on this computer, paired with the browser).
 // onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error? }
 // phase: asking · looking · thinking · acting, then one of done · asked ·
-// stopped · declined · limit · failed. shot is the last picture ({ image, w, h }).
+// stopped · declined · held · limit · failed. shot is the last picture ({ image, w, h }).
+// (held: a question was waiting for the person, so y3kode did not act.)
 export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS }) {
   let running = false;
   let stopNow = false;
@@ -78,7 +82,8 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
     // the window's trouble never stops the work
     const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...more }); } catch { /* the window's own */ } };
     const stopped = () => { onSay('Stopped.'); tell('stopped'); return { ok: false, stopped: true }; };
-    const failed = (line, code = '') => { onSay(line); tell(code === 'stopped' ? 'stopped' : code === 'declined' ? 'declined' : 'failed', { error: line }); return { ok: false }; };
+    const ENDED = { stopped: 'stopped', declined: 'declined', 'question-open': 'held' };
+    const failed = (line, code = '') => { onSay(line); tell(Object.hasOwn(ENDED, code) ? ENDED[code] : 'failed', { error: line }); return { ok: false }; };
     try {
       const st = await cmd({ cmd: 'computer.status' });
       if (!st?.ok) return failed(absentLine(st, via()));
