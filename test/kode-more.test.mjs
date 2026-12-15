@@ -317,8 +317,8 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
   bare.done();
 });
 
-await ok('the engine is 0.3.31 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.31');
+await ok('the engine is 0.3.32 (rapid and ultracode came with 0.3.25)', () => {
+  assert.equal(VERSION, '0.3.32');
 });
 
 console.log('\nthe terms, and the sheets:');
@@ -388,6 +388,9 @@ await ok('a conversation is started with a room of 200,000 tokens unless the per
   const d = await room('room-theirs', { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '500000' });
   assert.equal((await spawnOf(d, 'room-theirs')).compactWindow, '500000');
   assert.equal(d.engine.hello().compact.own, '500000');
+  // (what this Claude Code says of its models is kept in the room's own config when it comes. Wait for it: this is the
+  // last room, and its folder is removed two lines down. Met once on a busy machine, 13 Dec 2026: the write landed after.)
+  await d.until(() => d.live.some((e) => e.type === 'provider.status'));
   d.done();
 });
 

@@ -207,8 +207,9 @@ the presence's own line.
   home screen, heard alone, when the page says they are offered.
 - The page offers them only when kode is paired here, the engine says hello at
   `HANDS_ENGINE` or later with its hands (`src/room-hands.js`: that constant is
-  the page's switch, 0.3.31, the engine that runs the hands' conversations in
-  Claude Code's own OS sandbox; the engine's hello must also say `hands: true`,
+  the page's switch, 0.3.32, the engine that runs the hands' conversations in
+  Claude Code's own OS sandbox and starts them without the folder's own
+  Claude Code setup; the engine's hello must also say `hands: true`,
   which is the engine's own switch and waits on Colin's word on `HANDS.md`'s
   line about subscription sign-ins),
   and the person is the owner on their own home screen, not live, and kode is

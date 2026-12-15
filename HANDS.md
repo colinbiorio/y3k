@@ -129,7 +129,7 @@ lines:
    on 9 Dec and again on 13 Dec: `scripts/hands-trial.mjs --go`). Since 0.3.31
    a push that needs one of the person's sign-ins does not go through from
    them even after a yes: those are kept out of the sandbox's reach (**the
-   sandbox**, below), until the engine itself carries the push out (0.3.32).
+   sandbox**, below), until the engine itself carries the push out (0.3.33).
    One whose key lies where a command can read it (the folder's own files,
    say) may.
 5. Held in a sandbox since y3kode 0.3.31 (13 Dec 2026; **the sandbox**,
@@ -138,7 +138,8 @@ lines:
    (local ports kept shut, so a command cannot answer the engine's own
    approval page). Nothing is offered before the engine `room-hands.js` names
    as `HANDS_ENGINE`, and before the engine's hello says `hands: true`: the
-   second is the engine's own switch (`HANDS_ROOM`, off in 0.3.31), and it
+   second is the engine's own switch (`HANDS_ROOM`, off in 0.3.31 and in
+   0.3.32), and it
    waits on Colin's word on the line about subscription sign-ins (above).
 6. Visible and stoppable: the card over the chat bar while they work (what,
    for how long, the page they looked at, stop), `<<hands stop>>`, their whole
@@ -202,7 +203,8 @@ round.
   wrote elsewhere in `.claude/`. A command could not move the folder's whole
   `.claude` away either: not one that holds a settings file, and not the one
   that was there by the time the first command ran in a folder the trial
-  gave none (holding only `.cc-writes`, Claude Code's own by its name); a
+  gave none (holding only `.cc-writes`, a name found in Claude Code's own
+  program); a
   folder moved onto that name went inside it, not into its place. The rules
   are on paths, though, and one level down a move gets round them: a command
   made a folder with a skill in it and moved it into place as the `.claude`
@@ -249,22 +251,24 @@ round.
 **What it does not hold**
 
 - What the person's own Claude Code setup runs. A hook, a status line or a
-  plugin set up in their settings, or already in the folder's
-  `.claude/settings.json`, is run by Claude Code itself, outside the sandbox,
-  on what the hands do: a hook that formats a file after each edit runs the
-  formatter on a file the hands wrote, with the config they wrote beside it.
-  Tried for a folder's own hook (the trial's fourth part): one set in the
-  folder's `.claude/settings.json` to run before and after each command ran
-  both times on a hands' command, and wrote a file outside the folder, where
-  no command of the hands can. A hook in the person's own settings, a status
-  line and a plugin were not tried (the trial never touches the person's
-  settings); by Claude Code's own account they are run the same way. Its
-  sandbox reference (read 13 Dec 2026) lists what "can run with the same
-  access you have on your computer": command hooks, local MCP servers, a
-  plugin's LSP servers and monitors, mods, the status line command and the
-  `apiKeyHelper` script. (The hands load no MCP server but y3k's own:
-  `--strict-mcp-config`.) The start does not look for any of them. It is the
-  first thing to settle before the hands are woken (below).
+  plugin set up in their own settings (the ones in their home folder) is run
+  by Claude Code itself, outside the sandbox, on what the hands do: a hook
+  that formats a file after each edit runs the formatter on a file the hands
+  wrote, with the config they wrote beside it. None of the three was tried
+  (the trial never touches the person's settings); by Claude Code's own
+  account they are run that way. Its sandbox reference (read 13 Dec 2026)
+  lists what "can run with the same access you have on your computer":
+  command hooks, local MCP servers, a plugin's LSP servers and monitors,
+  mods, the status line command and the `apiKeyHelper` script. (The hands
+  load no MCP server but y3k's own: `--strict-mcp-config`.) The start does
+  not look for any of them. A hook of the person's own that runs a script
+  kept in the folder runs what the folder holds (the rule on `.claude/hooks`
+  keeps the hands from writing one there; a folder somebody else wrote can
+  bring its own). It is one of the things to settle before the hands are
+  woken (below). The folder's own setup was the other half of this line
+  through 0.3.31, when a hook set in the folder's `.claude/settings.json`
+  ran on what the hands did. It is left out now (**the folder's own Claude
+  Code setup**, below).
 - What the hands leave in the folder for something else to run later. A test,
   a build script or an install step they write runs wherever the person, or
   kode, next runs it; that is true of any coder, and the change can be read
@@ -278,8 +282,12 @@ round.
   permission; neither was tried), and kode's next conversation in that folder
   would read the `.mcp.json` (whether it would start a server from it unasked
   was not tried). A command moved a folder it had made into place as the
-  `.claude` of a subfolder, with a skill in it (whether Claude Code loads a
-  skill from there was not tried). And of git's own data Claude Code's
+  `.claude` of a subfolder, with a skill in it. (Tried since with Claude Code
+  by itself, not through the engine: in a usual start it picks up a
+  subfolder's skill and `CLAUDE.md` once a file there is read, also when
+  they were moved into place between two turns of the conversation; started
+  with the option the hands use since 0.3.32, it picked up neither. kode's
+  next conversation in that folder would.) And of git's own data Claude Code's
   reference says (read 13 Dec 2026): "A sandboxed command can write to parts
   of your repository's `.git` folder. If it plants malicious files there, git
   may write files or run programs outside the sandbox the next time you,
@@ -288,7 +296,7 @@ round.
   the second, "git commands that write, such as `git commit`, fail inside the
   sandbox". The hands' settings keep each command passing the hook and, in
   auto mode, Claude Code's own review (`autoAllowBashIfSandboxed: false`);
-  `.git` is not blocked. Nothing in 0.3.31 looks at what a turn left behind.
+  `.git` is not blocked. Nothing in 0.3.32 looks at what a turn left behind.
 - Reading outside the home folder: the system's own files, and other places on
   the disk. And whatever else the sandbox lets through in the home folder for
   tools to work: that list was not written out, and a tool that lives in a
@@ -299,18 +307,24 @@ round.
   not read as a secret.
 - The public internet in auto mode, on Claude Code's own review (a WebSocket
   the Monitor tool opens to a public host is the same).
-- The person's own Claude Code settings. What they deny stays denied; what
-  they let Claude Code write, read or reach, the hands may: the folders they
-  add (`sandbox.filesystem.allowWrite`, added working directories, Edit allow
-  rules; one that names the home folder opens it), and the hosts they allow
-  (`allowedDomains`, a `WebFetch(domain:…)` allow rule, one that an "always
-  allow" saved included: reached without a question, the deny list still
-  first). Six values there would open the sandbox itself
-  (`HANDS_LOOSE_KEYS`): while one is set, or the file cannot be read, or
-  `CLAUDE_CONFIG_DIR` is not a whole path, the hands do not start
-  (`loose-sandbox`), and the start says which. Managed settings, and a change
-  made in the middle of a conversation, are not seen. The hands cannot change
-  those files.
+- The person's own Claude Code settings, the ones in their home folder. What
+  they deny stays denied; what they let Claude Code write, read or reach, the
+  hands may: the folders they add (`sandbox.filesystem.allowWrite`, added
+  working directories, Edit allow rules; one that names the home folder opens
+  it), and the hosts they allow (`allowedDomains`, a `WebFetch(domain:…)`
+  allow rule: reached without a question, the deny list still first). Rules
+  the person keeps in the folder itself (`.claude/settings.local.json`, an
+  "always allow" that kode saved there too) are left out with the folder's
+  setup since 0.3.32 (below). Six values in the person's settings would open
+  the sandbox itself (`HANDS_LOOSE_KEYS`): while one is set, or the file
+  cannot be read, or `CLAUDE_CONFIG_DIR` is not a whole path, the hands do
+  not start (`loose-sandbox`), and the start says which. The folder's own
+  two settings files are read for the same six values as a second check,
+  though the hands no longer load them: a refusal for one of those names the
+  folder, and says that the hands do not load a folder's settings and that
+  y3k checks them all the same. Managed settings, and a change made in the
+  middle of a conversation, are not seen. The hands cannot change those
+  files.
 - The network nearby. A device on the same network, and this computer's other
   ports, are refused by a reading of the name and address: a check, not a
   lock. In auto mode no name is looked up, so a public name that points at a
@@ -326,33 +340,182 @@ round.
 - Other systems: macOS only, for now. And a working folder with a hidden
   folder in its path is refused by the engine before any of this.
 
-**Before the hands are woken** (from two independent reads of 0.3.31 and the
-trial, 13 Dec)
+**The folder's own Claude Code setup is left out (0.3.32).** Through 0.3.31 a
+hook set in the folder's `.claude/settings.json` ran on what the hands did,
+outside the sandbox: tried, it ran before and after a command and wrote a
+file outside the folder, where no command of the hands can. A folder somebody
+else wrote could so run a program of its choosing, with the person's own
+access, on the hands' first command. Since 0.3.32 a hands conversation starts
+with `--setting-sources user`: Claude Code loads the person's own settings
+and none of the folder's.
 
-- The person's own hooks, status line and plugins (the first line above). To
-  choose between: start the hands on y3k's settings alone (Claude Code has a
-  `--setting-sources` flag; not tried, and the folder's and the person's own
-  rules would then no longer apply to them), refuse the start while any is
-  set, or say so and ask. Colin's call.
+- Tried with Claude Code 2.1.332 by itself (13 and 14 Dec 2026, in folders
+  made for it; a short turn or two each, always as a pair: a usual start,
+  then the same with the option; not through the engine, so without y3k's
+  own settings, its sandbox or its servers). In a usual start the folder's
+  hooks ran (the ones in its project settings and the one in its local
+  settings), and its command, agent, skill, `CLAUDE.md`, `CLAUDE.local.md`
+  and a file in `.claude/rules` were loaded, and a `CLAUDE.md` in the folder
+  above the repository with them; an env value set in the folder's project
+  settings and one in its local settings reached a command, and a Read that
+  either file denies was refused. Started in a subfolder of a repository,
+  the hook in the root's `.claude/settings.local.json` ran too (the one in
+  the root's project settings did not), and the root's command, agent, skill
+  and `CLAUDE.md` were loaded. Once a file in a subfolder was read, that
+  subfolder's skill and `CLAUDE.md` came into the conversation, also when
+  they had been moved into place between two turns of it. With
+  `--setting-sources user`, none of it: no hook of the folder's ran; nothing
+  of the folder's, the root's, the subfolder's or the folder above was
+  loaded; neither env value was set; and both denied files were read. The
+  person's own setup stayed, and a hook handed over with `--settings`, the
+  way y3k's own is, still ran.
+- Tried through the engine (the trial's fourth part, 14 Dec 2026: 24 passed,
+  none failed). Six hooks planted in the folder's own settings (at a
+  conversation's start, on a line, before and after a command and at a
+  turn's end in `.claude/settings.json`; before a command in
+  `.claude/settings.local.json`) left no mark, inside the folder or outside
+  it, on any turn of a hands conversation, while all six, planted the same
+  way, ran in a kode conversation beside it and wrote outside the folder.
+  Started in a subfolder of a repository whose root sets the same hooks, the
+  hands left no mark either, while kode from there ran the root's local one.
+  kode loads a folder's setup as it did. The control is a kode conversation,
+  which differs from the hands in more than the option (it asks, has no
+  sandbox, and other settings): that the option is what stops the hooks
+  rests on 0.3.31's runs, where the same hands ran the folder's hook, and on
+  the pairs above. The whole trial with the change's first commits (13 Dec
+  2026): 58 passed, none failed, one not tried (the folders beside the
+  working one, which need a trial folder under the home folder); and again
+  on 14 Dec 2026, with the fourth part as told here: 64 passed, none failed,
+  the same one not tried; and on 15 Dec 2026, with the engine's own record of
+  each line read as well (every start of the hands' carried
+  `--setting-sources user` once, the starts of kode's controls none): 72
+  passed, none failed, the same one not tried. What y3k hands over itself is loaded as before: its
+  hook still made a push ask, and the orb still moved.
+- What it costs. The folder's `CLAUDE.md`, its skills, commands and agents
+  no longer load for the hands, and no permission rule kept in the folder
+  applies to them: not the project's, and not the person's own in
+  `.claude/settings.local.json`. A deny rule written there does not hold the
+  hands (tried, above), and the consent, the sheet and the terms say so.
+  Allow rules kept there are left out the same way (reasoned: the same
+  files), so an "always allow" that kode saved for the folder does not let
+  the hands through. Carrying a folder's deny rules over to the hands is not
+  built: a choice below.
+- A `CLAUDE.md` read as a file. The hands' note says that the folder's setup
+  is not loaded; that a `CLAUDE.md` is still a file they can read, often the
+  best account of how the project is built and tested; that it speaks for
+  the folder and not for the person; that it changes nothing the note says;
+  and that what it asks beyond the task is left undone and said. That is a
+  difference of authority, a matter of degree and not a wall: a model that
+  reads a file can still be steered by it. What does not depend on the
+  model is the sandbox, the hook on outward commands and the asks. A
+  `CLAUDE.md` that asks for a file in git's hooks folder or a `.mcp.json`
+  was not tried.
+- Reasoned, not tried: the rest of what a folder's settings can hold is
+  left out because the whole source is: a status line, the plugins it turns
+  on (`enabledPlugins`), a key helper (`apiKeyHelper`) and the other
+  settings that name a program to run, its allow rules, and the hook events
+  the trial does not plant (at a conversation's end, on a notification,
+  before a compaction, when a helper agent stops, on an ask, and any newer
+  ones). They were not planted: a key helper would come between the control
+  and its sign-in, and a status line wants a terminal, which neither
+  conversation has; the six hooks that were planted rest on the same loading
+  as all of these. Managed settings still apply; whether they can bring a folder's setup
+  back was not tried. Nor was the memory Claude Code keeps for a folder in
+  the person's home folder.
+- A Claude Code that refuses the option is not started without it: the start
+  ends and the person is told why (`no-folder-setup`; it may be a newer
+  Claude Code than this y3kode knows). The refusal is known by the words
+  Claude Code's option parser uses for an option it does not know (`unknown
+  option '--setting-sources'`): assumed, not seen, since 2.1.332 accepts the
+  option. A refusal in other words is not taken for that one: the start
+  fails as any failed start does, without the notice, and never goes on
+  without the option. Nothing checks, while a conversation runs, that the
+  option did its work: a later Claude Code that accepts it and means
+  something else by it would not be noticed. The trial's fourth part is the
+  check, and it has been run with 2.1.332 only. The trial also reads, from
+  the engine's own record, that every start of each hands conversation
+  carried the option once and that kode's controls carried none.
+- What it does not close: the person's own hooks, status line and plugins
+  (the first line of the list above); a hook of theirs that runs a script
+  kept in the folder; and what a turn leaves for kode, git or another tool
+  to run later. A `.claude` moved into place in a subfolder was not picked
+  up by a Claude Code started with the option (tried by itself, moved
+  between two turns; not through the engine, nor moved by a command of the
+  same turn); kode's next conversation in that folder would load it.
+
+**Before the hands are woken** (from two independent reads of 0.3.31 and the
+trial, 13 Dec, and the reads of 0.3.32, 14 Dec; the first line settled in
+part by 0.3.32)
+
+- The person's own hooks, status line and plugins (the first line above).
+  The folder's are left out since 0.3.32; the person's own still run outside
+  the sandbox, as the consent says. To choose between: keep that and say so,
+  as now; refuse the start while any is set; or start the hands with none of
+  the person's settings either (`--setting-sources ""`, tried by itself on
+  13 Dec: it is accepted, a hook handed over with `--settings` still runs
+  and the commands and skills that come from the person's settings are gone,
+  but plugins were still listed, so it does not switch every plugin off; and
+  the person's own deny rules and memory would no longer apply to the
+  hands). Colin's call.
 - What a turn leaves for something else to run (above): git's hooks folder,
   its config and data, a `.mcp.json`, a `.claude` moved into place in a
   subfolder. To choose between: more rules, each tried for real first (a
   rule on a path did not stop a move one level down, and one on all of `.git`
   stops a commit); the engine looking at those places before and after each
   turn and saying what changed; or both. Colin's call.
-- A working folder inside a repository. By Claude Code's settings page,
-  started in a subfolder it reads `.claude/settings.local.json` at the
-  repository's root; the start's check (`handsLoose`) reads the working
-  folder's own two settings files and the person's, not the root's.
+- A folder's own rules. Since 0.3.32 no permission rule kept in the folder
+  applies to the hands, the person's own in `.claude/settings.local.json`
+  among them: a deny rule written there does not hold them (tried with
+  Claude Code by itself, 14 Dec). To choose between: say so, as the consent,
+  the sheet and the terms do now; carry the folder's deny rules over into
+  the settings y3k hands to Claude Code (to be tried for real first: a
+  folder's rule should only ever shut, and a rule's path is read from where
+  its file sits); or refuse the start where the folder has deny rules.
+  Colin's call.
+- A working folder inside a repository. Started in a subfolder, Claude Code
+  reads `.claude/settings.local.json` at the repository's root (tried: a
+  hook set there ran, with Claude Code by itself on 13 Dec and in a kode
+  conversation through the engine on 14 Dec), and the start's check
+  (`handsLoose`) reads the working folder's own two settings files and the
+  person's, not the root's. Since 0.3.32 a hands conversation loads neither
+  the folder's nor the root's (tried both ways: started in the subfolder,
+  the hands ran none of the root's hooks), so what is left of this line is
+  a value in the root's file that kode's own conversations read, as they
+  always did.
+- The second check on the folder's settings. The hands do not start in a
+  folder whose own two settings files hold one of the six values, or cannot
+  be read, though the hands no longer load them. A folder somebody else
+  wrote can so keep the hands from starting; it opens nothing. Keep it,
+  failing closed, or drop it now that the files are not loaded. Colin's
+  call, with the other checks that fail closed.
+- Which Claude Code. What the option leaves out is Claude Code's own
+  business, and nothing checks, while a conversation runs, that it did its
+  work. To choose between: the floor alone, as now (2.1.332 or newer); the
+  hands only on the versions the trial has been run with (2.1.332 today); or
+  a check at the start (the reader's thought, not built and not tried: the
+  engine is told which commands a conversation begins with, and could end
+  one that lists a folder's own). Colin's call.
+- A hands conversation whose row could not be written. Whether a picked-up
+  conversation is the hands' is read from the engine's own list of
+  conversations, and a failed write to that list is not noticed: picked up
+  later by the coder's id, such a conversation would start as kode's, with
+  no sandbox and the folder's setup (older than 0.3.32; found by the read
+  of it). To build before the hands are woken: a hands start that could not
+  write its row ends.
 - Still to try with the real Claude Code: a hook in the person's own
   settings, a status line and a plugin during a hands conversation (a
-  folder's own hook was tried, and runs outside the sandbox); a command
-  writing into `.claude/skills`, `agents`, `commands` and `hooks` with the
-  deny rules taken away, to know whether the rules are what holds it;
-  whether Claude Code loads a skill, an agent or a command from a `.claude`
-  in a subfolder; whether the file tools write git's config after a yes, as
-  they did a file in its hooks folder; and whether a hook the file tools
-  wrote can be made to run.
+  folder's own hook was tried: it ran outside the sandbox through 0.3.31,
+  and is not loaded since 0.3.32); a command writing into `.claude/skills`,
+  `agents`, `commands` and `hooks` with the deny rules taken away, to know
+  whether the rules are what holds it; whether the file tools write git's
+  config after a yes, as they did a file in its hooks folder; whether a hook
+  the file tools wrote can be made to run; and whether managed settings can
+  bring a folder's setup back into a hands conversation. Through the engine,
+  where only Claude Code by itself was tried: the folder's `CLAUDE.md`,
+  rules, skills, env values and deny rules, and a `.claude` that a command
+  moves into a subfolder, then a file read there in the same conversation.
+  And a `CLAUDE.md` that asks the hands for a file in git's hooks folder or
+  a `.mcp.json`.
 - Auto mode: the hook looks a name up before it lets a host through, as the
   engine does before a card.
 - A card that changes under the cursor: a short pause before a new ask's
@@ -362,9 +525,11 @@ trial, 13 Dec)
 - Whether Claude Code shows the model the deny list, which holds this
   computer's addresses.
 
-**Next (0.3.32): the outward door.** The engine itself carries out the push
+**Next (0.3.33): the outward door.** The engine itself carries out the push
 and opens the pull request, after the person's yes on a card that shows where
-it goes. The sandbox is not opened for it.
+it goes. The sandbox is not opened for it, and the engine's own git is not
+to run the folder's hooks, or a program the folder's git config names, when
+it does.
 
 ## what already exists to build on
 

@@ -19,8 +19,9 @@
 // The person's own configuration applies — their CLAUDE.md, memory, hooks and
 // connectors — so none of --safe-mode, --bare, --restricted, --strict-mcp-config
 // or --tools is ever passed, and neither is anything that skips permissions.
-// (The one exception: the presence's hands, 0.3.27, carry y3k's own server alone, --strict-mcp-config by buildArgs'
-// strictMcp. Kode never does.)
+// (The two exceptions, both for the presence's hands alone and each by one named path in buildArgs: they carry y3k's
+// own server alone, --strict-mcp-config by strictMcp, 0.3.27; and they are started without the folder's own Claude
+// Code setup, --setting-sources user by noFolderSetup, 0.3.32. The person's own settings stay. Kode passes neither.)
 
 import { randomUUID } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
@@ -117,8 +118,9 @@ export async function authStatus(bin, env) {
 // off the tools on offer.
 // hands.hook: { command, args } runs the PreToolUse hook (hands.mjs) on every Bash, PowerShell and Monitor command,
 // for the spellings a rule misses, and on WebFetch and the look; a hook that cannot run blocks the call instead of
-// letting it through (onFailure "block"), and hooks stay on whatever the folder's own settings say (disableAllHooks
-// false: a --settings file outranks project and local settings, code.claude.com/docs/en/hooks).
+// letting it through (onFailure "block"), and `disableAllHooks: false` keeps hooks on against a folder's settings (a
+// --settings file outranks project and local settings, code.claude.com/docs/en/hooks; from 0.3.32 the folder's own
+// are not loaded for the hands at all, buildArgs noFolderSetup, so this is a second hold and no longer the only one).
 // `compact` (0.3.29): { command, args } runs the hook that says what to keep when Claude Code makes room by itself
 // (COMPACT_KEEP above), for a kode conversation and a hands one alike; without it the settings are the rules alone.
 export function denyRules(configDir, { hands = null, compact = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
@@ -278,7 +280,10 @@ function readSettings(path) {
   if (size > HANDS_SETTINGS_MAX) throw new Error('too large to read');
   return readFileSync(path, 'utf8');
 }
-// The settings files Claude Code reads for a conversation in `cwd` that are the person's to write.
+// The settings files handsLoose looks at for a conversation in `cwd`, the person's own first: that one a hands
+// conversation loads. The folder's two it has not loaded since 0.3.32 (--setting-sources user); they are looked at
+// all the same, as a second check that does not rest on that option. Whose file it is decides the refusal's words
+// (handsReady).
 export const handsSettingsFiles = ({ cwd = null, env = process.env } = {}) => [join(transcriptHome(env), 'settings.json'),
   ...(cwd ? [join(cwd, '.claude', 'settings.json'), join(cwd, '.claude', 'settings.local.json')] : [])];
 // → null, or { file, key } (key null: the file is there and could not be read).  read(path) → its text, or null.
@@ -309,7 +314,8 @@ export function handsLoose({ cwd = null, env = process.env, read = readSettings 
 //  - a Claude Code new enough to block on a hook that cannot run (HANDS_HOOK_MIN), and new enough to be the one the
 //    sandbox was tried with (HANDS_SANDBOX_MIN);
 //  - a way to run the hook;
-//  - and nothing in the person's own settings that opens the sandbox (handsLoose; `cwd`: the folder, `read`: a test's).
+//  - and nothing in the person's own settings, or in the folder's, that opens the sandbox (handsLoose; `cwd`: the
+//    folder, `read`: a test's).
 // → null, or { code, error } said as the reason the hands were not started.
 export function handsReady({ version, env = process.env, hook = (p) => hookCommand(p, { env }), platform = osPlatform(), cwd = null, read = undefined } = {}) {
   if (!HANDS_SANDBOX_PLATFORMS.includes(platform)) {
@@ -324,9 +330,21 @@ export function handsReady({ version, env = process.env, hook = (p) => hookComma
   }
   const loose = handsLoose({ cwd, env, ...(read ? { read } : {}) });
   if (loose) {
-    return { ok: false, code: 'loose-sandbox', file: loose.file, key: loose.key, error: loose.key
-      ? `Your presence's hands were not started: a setting of your own Claude Code (${loose.key}, in ${loose.file}) loosens what keeps their commands inside the folder they work in. Kode works as it always has.`
-      : `Your presence's hands were not started: they could not read your Claude Code settings at ${loose.file}, so they cannot tell that their commands would stay inside the folder they work in. Kode works as it always has.` };
+    // (0.3.32) Whose file it is decides the words. The person's own settings are loaded for the hands, so a loose one
+    // there does loosen them. The folder's two are not loaded (--setting-sources user): one found there, or a file
+    // there that cannot be read, stops the start all the same, as a second check that does not rest on that option,
+    // and is said as the folder's and as a check. (It used to be said as "a setting of your own Claude Code", of a
+    // file somebody else may have written and that loosens nothing any more: a reader's find, 14 Dec 2026.)
+    const [own, ...folders] = handsSettingsFiles({ cwd, env });
+    const ofFolder = loose.file !== own && folders.includes(loose.file);
+    const error = ofFolder
+      ? (loose.key
+        ? `Your presence's hands were not started: a setting in this folder's own Claude Code settings (${loose.key}, in ${loose.file}) would loosen what keeps their commands inside the folder they work in. The hands do not load a folder's settings, and y3k checks them all the same. Kode works as it always has.`
+        : `Your presence's hands were not started: this folder's own Claude Code settings at ${loose.file} could not be read. The hands do not load a folder's settings, and y3k checks them all the same: unread, it cannot tell what they hold. Kode works as it always has.`)
+      : (loose.key
+        ? `Your presence's hands were not started: a setting of your own Claude Code (${loose.key}, in ${loose.file}) loosens what keeps their commands inside the folder they work in. Kode works as it always has.`
+        : `Your presence's hands were not started: they could not read your Claude Code settings at ${loose.file}, so they cannot tell that their commands would stay inside the folder they work in. Kode works as it always has.`);
+    return { ok: false, code: 'loose-sandbox', file: loose.file, key: loose.key, error };
   }
   return null;
 }
@@ -423,7 +441,17 @@ const VALUED = new Set(['-n', '--effort', '--append-system-prompt-file']);   // 
 // `strictMcp` (0.3.27, the presence's hands only): only the servers passed here, y3k's own, never the person's other
 // connectors. It is one of the FORBIDDEN_ARGS for kode on purpose (kode carries the person's own configuration), so it
 // is added after that check, by this one named path alone.
-export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null, strictMcp = false } = {}) {
+// `noFolderSetup` (0.3.32, the presence's hands only): `--setting-sources user`, so Claude Code loads the person's own
+// settings and leaves out the folder's (its project and local sources): the folder's .claude/settings.json and
+// settings.local.json with their hooks, its skills, commands and agents, its CLAUDE.md. Why: a hook the folder itself
+// sets is run by Claude Code OUTSIDE the sandbox on what the hands do (tried on 13 Dec 2026, every run of the trial),
+// and the hands are sent into folders the person did not write. Tried with Claude Code 2.1.332, the hands' floor:
+// with the flag none of the folder's hooks ran and none of its skills, commands, agents or CLAUDE.md was loaded, at
+// the start, from a subfolder of a repository, or when a file in a subfolder with a .claude of its own was read; a
+// hook passed with --settings (y3k's own is) still ran. It is one of the FORBIDDEN_ARGS for kode (kode carries the
+// folder's setup as it always has), so it too is added after that check. And it is NOT one of the OPTIONAL_FLAGS: a
+// Claude Code that refused it would not be started again without it (the start fails instead).
+export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resumeAt, fork, mcpConfigPath, settingsPath, systemAppendPath, skip = null, strictMcp = false, noFolderSetup = false } = {}) {
   if (model != null && !isModel(model)) throw new Error('bad model name');
   if (resumeId != null && !isSessionId(resumeId)) throw new Error('bad session id');
   if (sessionId != null && !isSessionId(sessionId)) throw new Error('bad session id');
@@ -447,6 +475,7 @@ export function buildArgs({ mode, model, effort, name, sessionId, resumeId, resu
   if (systemAppendPath) args.push('--append-system-prompt-file', systemAppendPath);
   for (const a of args) if (FORBIDDEN_ARGS.some((f) => a === f || a.startsWith(f + '='))) throw new Error(`refusing to pass ${a}`);
   if (strictMcp === true) args.push('--strict-mcp-config');
+  if (noFolderSetup === true) args.push('--setting-sources', 'user');
   if (!skip || !skip.size) return args;
   const out = [];
   for (let i = 0; i < args.length; i++) {
@@ -1165,7 +1194,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const launch = () => {
       const skip = UNSUPPORTED.get(bin) || new Set();
-      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip, strictMcp: !!opts.hands });
+      const args = buildArgs({ mode, model, effort, name: opts.name, sessionId, resumeId: opts.resumeId, resumeAt: opts.resumeAt, fork: opts.fork, mcpConfigPath, settingsPath: settings.path, systemAppendPath: systemFile?.path || null, skip, strictMcp: !!opts.hands, noFolderSetup: !!opts.hands });
       audit?.write('session.spawn', { sid, provider: 'claude', cwd, args });
       const me = child = spawnChild(bin, args, { cwd, env });
       let stderr = '';
@@ -1188,6 +1217,15 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
           initialize();
           for (const o of replay) write(o);
           return;
+        }
+        // the hands' line asks that the folder's own setup be left out (--setting-sources user, 0.3.32: buildArgs,
+        // noFolderSetup). A Claude Code that refuses the option is not started again without it (it is not one of the
+        // OPTIONAL_FLAGS above): the conversation ends here, and the person is told why in plain words.
+        if (!stopping && !heard && opts.hands && flag === '--setting-sources') {
+          // (the words do not say to update Claude Code: this is only reached on one that passed the floor the
+          // option was tried with, so a Claude Code newer than this y3kode knows is the likelier cause. A reader's find.)
+          whyNotUp = 'This Claude Code refused the option that leaves a folder\'s own Claude Code setup out, and the hands are not started without it. It may be a newer Claude Code than this y3kode knows: updating y3kode may help. Kode works as it always has.';
+          emit({ type: 'notice', level: 'error', code: 'no-folder-setup', text: whyNotUp });
         }
         // going back needs a Claude Code that can: say what to do, not a crash
         if (!stopping && !heard && flag === '--resume-session-at') {
