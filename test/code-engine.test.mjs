@@ -890,6 +890,60 @@ await aok('the engine can take a question back: no, off the terminal (which says
   assert.match(said, /Answer in the approval window[\s\S]*taken back — no answer is needed now/);
 });
 
+await aok('a question taken back ends as no, whatever comes back after, and holds komputer until where it was asked lets it go', async () => {
+  const asked = [], withdrawn = [];
+  let answer = null;
+  const none = join(base, 'not-installed');
+  const bins = { codex: none, claude: none, gemini: none, opencode: none };
+  const engine = createEngine({ store: createStore(join(base, 'cfg-withdraw')),
+    // never a yes to the computer (a step is tried below while a question is open: it must not ask its own)
+    consent: (kind, d, meta) => { if (kind === 'computer.control') return Promise.resolve(false); asked.push(meta?.id); return new Promise((r) => { answer = r; }); },
+    withdraw: (id) => { withdrawn.push(id); }, bins });
+  const live = [];
+  engine.subscribe((e) => live.push(e));
+  const ctl = new AbortController();
+  const p = engine.ask('mcp.add', { name: 'x', command: 'y' }, { signal: ctl.signal });
+  await tick(5);
+  assert.equal(asked.length, 1);
+  ctl.abort();
+  assert.deepEqual(withdrawn, [asked[0]], 'where it was asked is told, by the question\'s id');
+  if (process.platform === 'darwin') {
+    const held = await engine.handle({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+    assert.equal(held.code, 'question-open', 'until it is let go it holds komputer, which asks nothing of its own');
+  }
+  assert.ok(!live.some((e) => e.type === 'consent.resolved'), 'not ended before it is let go');
+  answer(true);   // a dialog from before 0.3.38 stays open, and may yet be answered yes
+  assert.equal(await p, false, 'taken back is no');
+  const told = live.find((e) => e.type === 'consent.resolved' && e.id === asked[0]);
+  assert.deepEqual([told?.allowed, told?.takenBack], [false, true]);
+  // one answered before the abort keeps its answer, and nothing is taken back
+  const c2 = new AbortController();
+  const q = engine.ask('mcp.add', { name: 'x2', command: 'y' }, { signal: c2.signal });
+  await tick(5);
+  answer(true);
+  assert.equal(await q, true);
+  c2.abort();
+  assert.equal(withdrawn.length, 1, 'nothing open, nothing taken back');
+  assert.equal('takenBack' in live.find((e) => e.type === 'consent.resolved' && e.id === asked[1]), false);
+  // one already taken back is never asked
+  const pre = new AbortController();
+  pre.abort();
+  const r3 = engine.ask('mcp.add', { name: 'x3', command: 'y' }, { signal: pre.signal });
+  await tick(5);
+  assert.equal(asked.length, 2, 'never asked');
+  assert.equal(await r3, false);
+  // where it was asked is gone (its withdraw throws): still no, and the engine carries on
+  const gone = createEngine({ store: createStore(join(base, 'cfg-withdraw2')),
+    consent: () => new Promise((r) => { answer = r; }), withdraw: () => { throw new Error('where it was asked is gone'); }, bins });
+  const c4 = new AbortController();
+  const r4 = gone.ask('pair', {}, { signal: c4.signal });
+  await tick(5);
+  c4.abort();
+  answer(true);
+  assert.equal(await r4, false);
+  assert.equal((await gone.handle({ cmd: 'computer.status' })).ok, true);
+});
+
 // (0.3.38) komputer's stop takes back the question it opened on this computer, so the person need not say no there.
 // Never a click: nothing answers yes, there is no picture, and nothing looks.
 await aok('a stop takes back the computer\'s question: off the terminal and the approval page, and the run ends as stopped', async () => {

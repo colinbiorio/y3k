@@ -102,6 +102,12 @@ await ok('a stop takes back the computer\'s question: the app is asked to close 
   assert.equal(q.kind, 'computer.control');
   assert.equal((await call({ cmd: 'computer.stop' })).ok, true);
   await next((m) => m.type === 'consent.withdraw' && m.id === q.id);
+  // open until the app lets it go (one from before 0.3.38 leaves its dialog open: it holds komputer until answered)
+  let ended = false;
+  pending.then(() => { ended = true; });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(ended, false, 'the run waits for the app');
+  assert.ok(!toMain.some((m) => m.type === 'event' && m.event.type === 'consent.resolved' && m.event.takenBack), 'not ended yet');
   send({ type: 'consent', id: q.id, allowed: false });   // what the app answers for the dialog it closed
   assert.equal((await pending).code, 'stopped');
   const told = await next((m) => m.type === 'event' && m.event.type === 'consent.resolved' && m.event.takenBack === true);
