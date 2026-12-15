@@ -100,6 +100,10 @@ const PAIR_MISMATCH = Object.freeze({ ok: false, code: 'mismatch', error: 'Those
 export const HANDS_ROOM = false;
 const HANDS_OFF = Object.freeze({ ok: false, code: 'hands-off', error: 'Your presence\'s hands are not switched on in this version of y3kode yet. Kode works as it always has.' });
 const NOT_HANDS = Object.freeze({ ok: false, code: 'not-hands', error: 'That conversation is kode\'s own, so it stays as it is. Your presence\'s hands start a conversation of their own.' });
+// (0.3.33) Whether a conversation is the hands' is read back from its row in the engine's list, so a hands conversation
+// whose row could not be written is ended before its first line: picked up later by the coder's id, it would start as
+// kode's, with no sandbox and the folder's own setup (HANDS.md, "Before the hands are woken").
+const NO_ROW = Object.freeze({ ok: false, code: 'no-row', error: 'Your presence\'s hands were not started: y3kode could not write down that this conversation is theirs, so it was ended before its first line. Kode works as it always has.' });
 // A FILE FOR THE CODER (0.3.14): at most this many bytes, and a plain name — the last part of
 // whatever path came with it, without control or direction-changing characters or the ones
 // file systems refuse, at most 120 characters (the end kept, so the extension stays).
@@ -350,9 +354,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // --- the session index and each session's own event file ---------------------
   const indexFile = () => join(store.sessionsDir, 'index.jsonl');
   const eventsFile = (sid) => join(store.sessionsDir, `${sid}.jsonl`);
+  // (true when the row was written. For kode's conversations reloading is a convenience, and a row that could not be
+  // written goes unsaid; a hands conversation is ended without its first row: startSessionNow, NO_ROW)
   function indexWrite(rec) {
     if (rec?.ownerH) owners.set(rec.sid, rec.ownerH);
-    try { appendFileSync(indexFile(), JSON.stringify(rec) + '\n', { mode: 0o600 }); } catch { /* reloading is a convenience */ }
+    try { appendFileSync(indexFile(), JSON.stringify(rec) + '\n', { mode: 0o600 }); return true; } catch { return false; }
   }
   function indexRead() {
     if (!existsSync(indexFile())) return [];
@@ -767,7 +773,15 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // (a second opinion says so in the index: "the conversation" is never one of
     // them. It never did, so the page's "never a second opinion" had nothing to read.)
     // (and the presence's hands say so too, 0.3.27: keep going and kode's "the conversation" pass them over)
-    indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}), ...(s.ownerH ? { ownerH: s.ownerH } : {}), ...(s.hands ? { hands: true } : {}) });
+    const wrote = indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}), ...(s.ownerH ? { ownerH: s.ownerH } : {}), ...(s.hands ? { hands: true } : {}) });
+    // (0.3.33) the hands' row is what says, later, that this conversation is theirs: without it, it ends here, before
+    // its first line (nothing has been sent to it: the page has not been told its id). Its end is written as any other.
+    if (s.hands && !wrote) {
+      audit.write('session.stop', { sid, why: 'no-row' });
+      s.emit({ type: 'notice', level: 'error', code: 'no-row', text: NO_ROW.error });
+      try { Promise.resolve(s.adapter.stop()).catch(() => {}); } catch { /* it ends, or has */ }
+      return NO_ROW;
+    }
     // keep going keeps the conversation, under its new id (and so does what waits for a reset). Not when going back
     // (`back`, 9 Dec 2026): session.rewind says both itself, once the new one is up, so that one that does not start
     // leaves the switch, and what waited, with the conversation the person is left in.

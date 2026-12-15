@@ -1245,6 +1245,48 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     } finally { un(); eng.shutdown(); }
   });
 
+  // A HANDS CONVERSATION WHOSE ROW CANNOT BE WRITTEN (0.3.33). Whether a picked-up conversation is the hands' is read
+  // from the engine's own list, so one that could not be written down as theirs is ended before its first line; kode's
+  // conversation in the same state starts as ever (its row is a convenience).
+  await ok('a hands conversation whose row cannot be written is ended before its first line; kode starts as ever', async () => {
+    const log = join(base, 'norow.log');
+    const st = createStore(join(base, 'config-norow'));
+    st.setConfig({ signIn: true });
+    const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-norow') }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    const idx = join(st.sessionsDir, 'index.jsonl');
+    const heard = [];
+    const un = eng.subscribe((e) => { if (e.type === 'notice' || e.type === 'session.ended' || e.type === 'session.started') heard.push(e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      mkdirSync(st.sessionsDir, { recursive: true });
+      writeFileSync(idx, '');
+      chmodSync(idx, 0o400);   // (read, never written: the list is there, and takes no row)
+      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(mine.ok, false, 'the hands started without their row');
+      assert.equal(mine.code, 'no-row');
+      assert.equal(mine.sid, undefined, 'the page was given an id to send to');
+      assert.equal(mine.error, 'Your presence\'s hands were not started: y3kode could not write down that this conversation is theirs, so it was ended before its first line. Kode works as it always has.');
+      const said = heard.filter((e) => e.type === 'notice' && e.code === 'no-row');
+      assert.equal(said.length, 1, 'said once');
+      assert.equal(said[0].level, 'error');
+      assert.equal(said[0].text, mine.error);
+      assert.ok(said[0].sid, 'said in the conversation that was ended');
+      const end = await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === said[0].sid), 'the hands\' conversation, ended');
+      assert.equal(end.reason, 'stopped');
+      assert.ok(heard.some((e) => e.type === 'session.started' && e.sid === said[0].sid && e.hands === true), 'the hands were started at all (the test would prove nothing)');
+      assert.equal(all().filter((x) => x.kind === 'in' && x.msg?.type === 'user').length, 0, 'a line reached the hands\' conversation');
+      assert.equal(readFileSync(idx, 'utf8'), '', 'the list took a row after all');
+      // kode, in the same state, starts as it always has
+      const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+      assert.equal(kode.ok, true, kode.error);
+      await until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(kode.providerSessionId)), 'kode\'s conversation, up');
+      assert.equal(heard.filter((e) => e.code === 'no-row').length, 1, 'kode\'s conversation was told the hands\' refusal');
+      await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+      await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === kode.sid), 'kode\'s conversation, ended');
+    } finally { try { chmodSync(idx, 0o600); } catch { /* never made */ } un(); eng.shutdown(); }
+  });
+
   await ok('only Claude Code is the hands; a second opinion never is', async () => {
     const r = await engine.handle({ cmd: 'session.start', provider: 'codex', cwd: repo, mode: 'ask', hands: true });
     assert.equal(r.code, 'unsupported', JSON.stringify(r));
