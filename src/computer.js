@@ -19,6 +19,12 @@
 // Off unless switched on in Settings (localStorage 'y3k.computer' = '1'), and
 // started from the chat by a message beginning "do:" ("do: open my calendar"),
 // or said or typed as "use my computer to …".
+//
+// Shown as it goes (Colin, 6 Dec 2026: "show what it's doing from a y3k
+// window"): each step is told to onStep, and screen-card.js draws it in the
+// room: the picture it looked at, a ring where it acts, its words, and a stop.
+// Until the computer has said yes (computer.mjs, again after ten idle
+// minutes), the window says where the question is. The page never answers it.
 
 export const FLAG = 'y3k.computer';
 export const MAX_STEPS = 30;
@@ -36,24 +42,60 @@ export function goalOf(text) {
   return m ? m[1].trim().slice(0, 600) : null;
 }
 
-export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, maxSteps = MAX_STEPS }) {
+// The engine's words name "the y3k app". A y3kode started from Terminal is not
+// that app: macOS asks the app it runs in, so the words say so there.
+export function honestLine(res, where = 'app') {
+  const e = String(res?.error || '');
+  if (where !== 'companion') return e;
+  if (res?.code === 'no-picture' && /Screen Recording/.test(e)) return 'The screen could not be captured. Give the app y3kode runs in (Terminal, if you started it there) Screen Recording in System Settings → Privacy & Security, then ask again.';
+  if (res?.code === 'no-access') return 'macOS blocked it: give the app y3kode runs in (Terminal, if you started it there) Accessibility in System Settings → Privacy & Security, then ask again.';
+  return e;
+}
+// …and when there is no y3kode to reach at all
+function absentLine(st, where) {
+  if (st?.code === 'unpaired' && where === 'companion') return 'y3kode is not connected in this browser yet. Open kode once to connect it, then ask again.';
+  if (st?.code === 'offline' || st?.code === 'unpaired') return 'I can only use the computer through the y3k app or y3kode on it. Open the y3k app, or start y3kode, and ask again.';
+  return st?.error || 'y3kode does not know how to do that yet: update it in Settings → Brain.';
+}
+const FATAL = ['declined', 'stopped', 'no-access', 'unsupported'];
+
+// where() says how this page reaches y3kode: 'app' (the y3k app) or
+// 'companion' (y3kode started on this computer, paired with the browser).
+// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error? }
+// phase: asking · looking · thinking · acting, then one of done · asked ·
+// stopped · declined · limit · failed. shot is the last picture ({ image, w, h }).
+export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS }) {
   let running = false;
   let stopNow = false;
+  const via = () => { try { return where() === 'companion' ? 'companion' : 'app'; } catch { return 'app'; } };
 
   async function run(goal) {
     if (running) { onSay('I am already using the computer. Say "stop" to stop me first.'); return { ok: false }; }
     running = true; stopNow = false;
     onState('working');
     const steps = [];
+    let i = 0, shot = null;
+    // the window's trouble never stops the work
+    const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...more }); } catch { /* the window's own */ } };
+    const stopped = () => { onSay('Stopped.'); tell('stopped'); return { ok: false, stopped: true }; };
+    const failed = (line, code = '') => { onSay(line); tell(code === 'stopped' ? 'stopped' : code === 'declined' ? 'declined' : 'failed', { error: line }); return { ok: false }; };
     try {
       const st = await cmd({ cmd: 'computer.status' });
-      if (!st?.ok) { onSay(st?.code === 'offline' || st?.code === 'unpaired' ? 'I can only use the computer through the y3k app or y3kode on it. Open the y3k app and ask again.' : (st?.error || 'y3kode does not know how to do that yet: update it in Settings → Brain.')); return { ok: false }; }
-      if (!st.able) { onSay('Using the computer works on macOS for now.'); return { ok: false }; }
-      for (let i = 0; i < maxSteps; i++) {
-        if (stopNow) { onSay('Stopped.'); return { ok: false, stopped: true }; }
+      if (!st?.ok) return failed(absentLine(st, via()));
+      if (!st.able) return failed('Using the computer works on macOS for now.');
+      let asks = !st.granted;   // the first look asks on the computer (computer.mjs yes)
+      for (i = 0; i < maxSteps; i++) {
+        if (stopNow) return stopped();
+        tell(asks ? 'asking' : 'looking');
         const look = await cmd({ cmd: 'computer.look' });
-        if (!look?.ok) { onSay(look?.error || 'I could not see the screen.'); return { ok: false }; }
-        if (stopNow) { onSay('Stopped.'); return { ok: false, stopped: true }; }
+        asks = false;
+        if (stopNow) {   // stopped while the computer asked or looked: whatever it answered, the run is over and its picture not kept
+          if (look?.ok) { try { await cmd({ cmd: 'computer.stop' }); } catch { /* gone */ } }   // a yes given after the stop leaves no grant behind
+          return stopped();
+        }
+        if (!look?.ok) return failed(honestLine(look, via()) || 'I could not see the screen.', look?.code);
+        shot = { image: look.image, w: look.w, h: look.h };
+        tell('thinking');
         let r;
         try {
           r = await fetchFn('/api/computer/step', {
@@ -61,20 +103,22 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
             body: JSON.stringify({ goal, steps, image: look.image, w: look.w, h: look.h, ...keyFields() }),
           }).then((x) => x.json());
         } catch { r = null; }
-        if (!r?.ok) { onSay(r?.error || 'I could not think about the screen just now.'); return { ok: false }; }
+        if (!r?.ok) return failed(r?.error || 'I could not think about the screen just now.');
         const s = r.step;
         if (s.say) onSay(s.say);
-        if (s.action === 'done') return { ok: true, done: true };
-        if (s.action === 'ask') return { ok: true, asked: true };
-        if (stopNow) { onSay('Stopped.'); return { ok: false, stopped: true }; }
+        if (s.action === 'done') { tell('done', { say: s.say }); return { ok: true, done: true }; }
+        if (s.action === 'ask') { tell('asked', { say: s.say }); return { ok: true, asked: true }; }
+        if (stopNow) return stopped();
+        tell('acting', { act: { action: s.action, x: s.x, y: s.y, dy: s.dy, key: s.key, text: s.text, label: s.label, say: s.say } });
         const a = await cmd({ cmd: 'computer.act', action: s.action, ...(s.x != null ? { x: s.x } : {}), ...(s.y != null ? { y: s.y } : {}),
           ...(s.dy != null ? { dy: s.dy } : {}), ...(s.text ? { text: s.text } : {}), ...(s.key ? { key: s.key } : {}), ...(s.label ? { label: s.label } : {}) });
         steps.push({ did: `${s.action}${s.label ? ' ' + s.label : ''}${s.action === 'type' ? ` "${String(s.text).slice(0, 60)}"` : ''}${s.key ? ' ' + s.key : ''}`, ok: !!a?.ok, why: a?.error || '' });
-        if (!a?.ok && (a?.code === 'declined' || a?.code === 'stopped' || a?.code === 'no-access' || a?.code === 'unsupported')) { onSay(a.error || 'Stopped.'); return { ok: false }; }
+        if (!a?.ok && FATAL.includes(a?.code)) return failed(honestLine(a, via()) || 'Stopped.', a.code);
         // a moment for the screen to answer before the next picture
         await new Promise((go) => setTimeout(go, s.action === 'type' || s.action === 'key' ? 500 : 900));
       }
       onSay(`I stopped after ${maxSteps} steps so you can look. Ask again to go on.`);
+      tell('limit');
       return { ok: false, limit: true };
     } finally {
       running = false;

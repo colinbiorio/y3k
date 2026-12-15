@@ -6296,6 +6296,52 @@ body.in-code .home-run { display: none; }
 .room-hands .hr-shot[hidden] { display: none; }
 .room-hands .hr-note { color: var(--muted, #9aa3ad); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .room-hands .hr-note:empty { display: none; }
+/* WHAT IT DOES ON YOUR COMPUTER (src/screen-card.js, 15 Dec 2026): komputer's window. The picture of the screen it last
+   looked at, a ring where it is about to act, its words, and a stop. It stands in the top right of the room's opening (the
+   hole), clear of the orb and of the cards over the chat, and is not drawn in kode. The ring is placed in percent of the
+   picture, so the picture's box keeps the screen's own proportions (aspect-ratio and width, set from the shot). */
+.screen-card { position: fixed; z-index: 44; top: calc(var(--hole-t, 0px) + 48px); right: calc(var(--hole-r, 0px) + 12px);
+  width: min(380px, calc(100vw - var(--hole-l, 0px) - var(--hole-r, 0px) - 24px)); box-sizing: border-box;
+  max-height: calc(100vh - var(--hole-t, 0px) - var(--hole-b, 0px) - 60px); overflow-y: auto;   /* under the top grip (as .arrive-card), over the mind windows, under an invitation; never past the bottom bar */
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 20, 26, 0.78); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); color: #e8ebef; font-size: 13px; line-height: 1.35; animation: pane-in 0.25s ease both; }
+body.in-code .screen-card { display: none; }
+.screen-card .sc-pic { position: relative; max-width: 100%; margin: 0 auto; border-radius: 10px; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: #0b0c10; line-height: 0; }
+.screen-card .sc-pic[hidden] { display: none; }
+.screen-card .sc-shot { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: fill; }
+.screen-card .sc-ring { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid #ffbd2e; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 189, 46, 0.65); pointer-events: none;
+  animation: sc-ring 1.1s ease-out infinite; }
+.screen-card .sc-ring::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  border-radius: 50%; background: #ffbd2e; }
+.screen-card .sc-ring[hidden] { display: none; }
+@keyframes sc-ring { 0% { transform: scale(0.7); opacity: 1; } 100% { transform: scale(1.25); opacity: 0.55; } }
+.screen-card .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 0 2px 0 4px; }
+.screen-card .sc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }
+.screen-card[data-tone="run"] .sc-dot { animation: cv-pulse 1.4s ease-in-out infinite; }
+.screen-card[data-tone="ask"] .sc-dot { background: #ffbd2e; }
+.screen-card[data-tone="stopped"] .sc-dot { background: #6b7280; border-radius: 2px; }
+.screen-card[data-tone="failed"] .sc-dot { background: #ff8a9a; }
+.screen-card .sc-words { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; }
+.screen-card .sc-head { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the line is whole when it says where to answer, what it asks, or how it ended; clamped only while it works */
+.screen-card .sc-line { color: var(--muted, #9aa3ad); font-size: 12px; }
+.screen-card[data-tone="run"] .sc-line { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.screen-card .sc-note { color: var(--muted, #9aa3ad); font-size: 11px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.screen-card .sc-line:empty, .screen-card .sc-note:empty { display: none; }
+.screen-card .sc-acts { display: flex; flex-direction: column; gap: 6px; flex: none; align-items: flex-end; margin-left: auto; }
+.screen-card[data-tone="ask"] .sc-acts { flex-direction: row; }  /* the approval button and stop, side by side under the words */
+.screen-card button { font: inherit; font-size: 12px; color: #e8ebef; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.screen-card button:hover { background: rgba(255, 255, 255, 0.12); }
+.screen-card button:disabled { opacity: 0.5; cursor: default; }
+.screen-card .sc-approve { background: rgba(255, 189, 46, 0.16); border-color: rgba(255, 189, 46, 0.45); }
+.screen-card .sc-close { padding: 5px 8px; color: var(--muted, #9aa3ad); }
+.screen-card button[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .screen-card, .screen-card .sc-ring, .screen-card[data-tone="run"] .sc-dot { animation: none; } }
+:root[data-motion="less"] .screen-card, :root[data-motion="less"] .screen-card .sc-ring, :root[data-motion="less"] .screen-card[data-tone="run"] .sc-dot { animation: none; }
 /* in kode a caption is a message in the conversation (code-view.js caption), never over it */
 body.in-code #caption { display: none !important; }
 

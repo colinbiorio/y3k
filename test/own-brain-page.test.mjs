@@ -758,6 +758,13 @@ await ok('a picture that comes with a turn is handed to a y3kode that can see; o
   c = await run(null, MINE);
   assert.equal(c.image, undefined);
   assert.equal(c.prompt, '(A picture came with this message, one they chose to show you, but this connection carries text only, so you cannot see it.)\nTheir newest message:\nlook');
+  // komputer's picture of their screen (15 Dec 2026): the same, in its own words
+  const SCREEN = '(A picture comes with this message: their screen, as y3kode just captured it on their computer, not the camera.)\nTheir newest message:\nlook';
+  c = await run(['image'], SCREEN);
+  assert.equal(c.image, 'PICTURE'); assert.equal(c.prompt, SCREEN);
+  c = await run(null, SCREEN);
+  assert.equal(c.image, undefined);
+  assert.equal(c.prompt, '(A picture of their screen came with this message, but this connection carries text only, so you cannot see it.)\nTheir newest message:\nlook');
 });
 
 await ok('a turn the site let go of while y3kode thought (cancel) is not answered; the others are, and a cancel for nothing here keeps nothing', async () => {

@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS } from '../y3k-code/computer.mjs';
-import { createComputerUse, goalOf } from '../src/computer.js';
+import { createComputerUse, goalOf, honestLine } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
 import { KINDS, describe } from '../y3k-code/consent.mjs';
 
@@ -148,6 +148,131 @@ await ok('the loop stops when the presence asks, and when there is no y3kode or 
   const pc = pageWith([], { status: { ok: true, able: false } });
   await pc.use.run('x');
   assert.match(pc.said[0], /macOS/);
+});
+
+// KOMPUTER'S WINDOW (15 Dec 2026; Colin, 6 Dec: "show what it's doing from a y3k window"): the loop tells the
+// room's window each step as it happens (src/screen-card.js draws it). Nothing here answers the computer's yes.
+const watch = (steps, { status = { ok: true, able: true, granted: false }, look = { ok: true, image: 'img', w: 1280, h: 720 },
+  act = { ok: true }, where = 'app', brain, maxSteps, hook } = {}) => {
+  const views = [], said = [], cmds = [];
+  let use = null;
+  const cmd = async (o) => {
+    cmds.push(o.cmd);
+    if (o.cmd === 'computer.status') return status;
+    if (o.cmd === 'computer.look') return look;
+    if (o.cmd === 'computer.act') return act;
+    return { ok: true };
+  };
+  const fetchFn = async () => ({ json: brain || (async () => ({ ok: true, step: steps.shift() })) });
+  use = createComputerUse({ cmd, fetchFn, onSay: (s) => said.push(s), onStep: (v) => { views.push(v); hook?.(v, use); }, where: () => where, ...(maxSteps ? { maxSteps } : {}) });
+  return { views, said, cmds, use, phases: () => views.map((v) => v.phase) };
+};
+const SHOT_NO = { ok: false, code: 'no-picture', error: 'The screen could not be captured. Give the y3k app Screen Recording in System Settings → Privacy & Security.' };
+const ACCESS_NO = { ok: false, code: 'no-access', error: 'macOS blocked it: give the y3k app Accessibility in System Settings → Privacy & Security.' };
+
+await ok('the window hears each step: the computer asks first, then a look, a thought, the act with its place, and the end', async () => {
+  const p = watch([{ action: 'click', x: 640, y: 360, label: 'Calendar', say: 'opening it' }, { action: 'done', say: 'it is open' }]);
+  assert.equal((await p.use.run('open my calendar')).done, true);
+  assert.deepEqual(p.phases(), ['asking', 'thinking', 'acting', 'looking', 'thinking', 'done']);
+  assert.equal(p.views[0].shot, null, 'no picture before the first look');
+  const a = p.views[2];
+  assert.deepEqual([a.goal, a.i, a.max, a.act.action, a.act.x, a.act.y, a.act.label, a.act.say], ['open my calendar', 0, 30, 'click', 640, 360, 'Calendar', 'opening it']);
+  assert.deepEqual(a.shot, { image: 'img', w: 1280, h: 720 }, 'the picture the act was decided on');
+  assert.deepEqual([p.views[3].i, p.views[5].say], [1, 'it is open']);
+  // once the computer has said yes (a grant still fresh), the first step is a look, not a question
+  const g = watch([{ action: 'ask', say: 'which one?' }], { status: { ok: true, able: true, granted: true } });
+  assert.equal((await g.use.run('x')).asked, true);
+  assert.deepEqual(g.phases(), ['looking', 'thinking', 'asked']);
+  assert.equal(g.views[2].say, 'which one?');
+});
+
+await ok('the window hears how it ended: a no on the computer, a stop, the step limit, and trouble', async () => {
+  const no = watch([], { look: { ok: false, code: 'declined', error: 'Not allowed on the computer.' } });
+  await no.use.run('x');
+  assert.deepEqual(no.phases(), ['asking', 'declined']);
+  assert.deepEqual([no.said, no.views[1].error], [['Not allowed on the computer.'], 'Not allowed on the computer.']);
+  // stop pressed while it thinks: the decided act is never sent
+  const halt = watch([{ action: 'click', x: 1, y: 1, label: 'Send' }], { hook: (v, use) => { if (v.phase === 'thinking') use.stop(); } });
+  assert.equal((await halt.use.run('x')).stopped, true);
+  assert.deepEqual(halt.phases(), ['asking', 'thinking', 'stopped']);
+  assert.ok(!halt.cmds.includes('computer.act') && halt.cmds.includes('computer.stop'));
+  assert.ok(halt.said.includes('Stopped.'));
+  // stop pressed while the computer still asks (here just before the look is sent; on a computer, while it waits on the
+  // person's answer: the same branch): whatever it answers, the run is stopped, and a yes given after the stop is withdrawn
+  for (const answer of [{ ok: false, code: 'declined', error: 'Not allowed on the computer.' }, { ok: true, image: 'late', w: 1280, h: 720 }]) {
+    const late = watch([{ action: 'click', x: 1, y: 1, label: 'Send' }], { look: answer, hook: (v, use) => { if (v.phase === 'asking') use.stop(); } });
+    assert.equal((await late.use.run('x')).stopped, true, answer.code || 'a yes');
+    assert.deepEqual(late.phases(), ['asking', 'stopped']);
+    assert.equal(late.views[1].shot, null, 'the picture taken after the stop is not kept');
+    assert.deepEqual(late.said, ['Stopped.']);
+    assert.equal(late.cmds.filter((c) => c === 'computer.stop').length, answer.ok ? 2 : 1, 'a yes after the stop leaves no grant');
+    assert.ok(!late.cmds.includes('computer.act'));
+  }
+  // the engine's own stop (Esc on the computer) ends it the same way
+  const esc = watch([{ action: 'key', key: 'return' }], { act: { ok: false, code: 'stopped', error: 'Stopped.' }, status: { ok: true, able: true, granted: true } });
+  await esc.use.run('x');
+  assert.deepEqual(esc.phases(), ['looking', 'thinking', 'acting', 'stopped']);
+  const lim = watch([{ action: 'key', key: 'return' }], { maxSteps: 1, status: { ok: true, able: true, granted: true } });
+  assert.equal((await lim.use.run('x')).limit, true);
+  assert.deepEqual(lim.phases(), ['looking', 'thinking', 'acting', 'limit']);
+  assert.equal(lim.views[3].max, 1);
+  const busy = watch([], { brain: async () => ({ ok: false, error: 'it could not think about the screen just now' }) });
+  await busy.use.run('x');
+  assert.deepEqual(busy.phases(), ['asking', 'thinking', 'failed']);
+  assert.equal(busy.views[2].error, 'it could not think about the screen just now');
+});
+
+await ok('the permission words name the app y3kode runs in when it was started on the computer, not "the y3k app"', async () => {
+  assert.equal(honestLine(SHOT_NO, 'app'), SHOT_NO.error);
+  assert.equal(honestLine(ACCESS_NO), ACCESS_NO.error);
+  assert.match(honestLine(SHOT_NO, 'companion'), /^The screen could not be captured\. Give the app y3kode runs in \(Terminal, if you started it there\) Screen Recording in System Settings → Privacy & Security, then ask again\.$/);
+  assert.match(honestLine(ACCESS_NO, 'companion'), /^macOS blocked it: give the app y3kode runs in \(Terminal, if you started it there\) Accessibility in System Settings/);
+  for (const other of [{ ok: false, code: 'no-picture', error: 'Something else.' }, { ok: false, code: 'declined', error: 'Not allowed on the computer.' }]) {
+    assert.equal(honestLine(other, 'companion'), other.error);
+  }
+  assert.equal(honestLine(null, 'companion'), '');
+  const tab = watch([], { look: SHOT_NO, where: 'companion' });
+  await tab.use.run('x');
+  assert.match(tab.said[0], /Terminal, if you started it there/);
+  assert.equal(tab.views.at(-1).phase, 'failed');
+  assert.equal(tab.views.at(-1).error, tab.said[0]);
+  const app = watch([], { look: SHOT_NO, where: 'app' });
+  await app.use.run('x');
+  assert.equal(app.said[0], SHOT_NO.error);
+  const hands = watch([{ action: 'key', key: 'return' }], { act: ACCESS_NO, where: 'companion', status: { ok: true, able: true, granted: true } });
+  await hands.use.run('x');
+  assert.deepEqual(hands.phases(), ['looking', 'thinking', 'acting', 'failed']);
+  assert.match(hands.said.at(-1), /\(Terminal, if you started it there\) Accessibility/);
+});
+
+await ok('with no y3kode in reach, the words say what to do from where the person is', async () => {
+  const said = async (status, where) => { const p = watch([], { status, where }); await p.use.run('x'); assert.deepEqual(p.phases(), ['failed']); return p.said[0]; };
+  assert.equal(await said({ ok: false, code: 'unpaired' }, 'companion'), 'y3kode is not connected in this browser yet. Open kode once to connect it, then ask again.');
+  assert.match(await said({ ok: false, code: 'unpaired' }, 'app'), /through the y3k app or y3kode on it/);
+  assert.match(await said({ ok: false, code: 'offline' }, 'companion'), /start y3kode, and ask again/);
+  assert.equal(await said({ ok: false, error: 'Unknown command.' }, 'app'), 'Unknown command.');
+  assert.match(await said({ ok: false }, 'app'), /update it in Settings → Brain/);
+});
+
+await ok('the window\'s own trouble never stops the work, nor does not knowing how the page reaches y3kode', async () => {
+  const said = [];
+  let told = 0;
+  const use = createComputerUse({
+    cmd: async (o) => (o.cmd === 'computer.status' ? { ok: true, able: true } : o.cmd === 'computer.look' ? SHOT_NO : { ok: true }),
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done' } }) }), onSay: (s) => said.push(s),
+    onStep: () => { told += 1; throw new Error('the window broke'); }, where: () => { throw new Error('no idea'); },
+  });
+  await assert.doesNotReject(() => use.run('x'), 'the window\'s trouble stopped the work');
+  assert.equal(told, 2);
+  assert.deepEqual(said, [SHOT_NO.error], 'read as the app when unknown');
+  const fine = createComputerUse({
+    cmd: async (o) => (o.cmd === 'computer.status' ? { ok: true, able: true } : o.cmd === 'computer.look' ? { ok: true, image: 'i', w: 1, h: 1 } : { ok: true }),
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done', say: 'done anyway' } }) }), onSay: () => {},
+    onStep: () => { throw new Error('the window broke'); },
+  });
+  let end;
+  await assert.doesNotReject(async () => { end = await fine.run('x'); }, 'the window\'s trouble stopped the work');
+  assert.equal(end.done, true);
 });
 
 console.log(`\n${passed} checks passed.`);

@@ -38,6 +38,9 @@ const UNSEEN_LINE = '(A camera frame came with this message, but this connection
 // own-relay.mjs SHOWN / UNSHOWN: the same, of a picture the person attached
 const SHOWN_LINE = '(A picture comes with this message: one they chose to show you, not the camera.)';
 const UNSHOWN_LINE = '(A picture came with this message, one they chose to show you, but this connection carries text only, so you cannot see it.)';                       // how often a turn's words so far are read from y3kode and passed on                    // how often a page that cannot think yet looks for y3kode again
+// own-relay.mjs SCREEN / UNSCREEN: the same, of their screen (komputer's step)
+const SCREEN_LINE = '(A picture comes with this message: their screen, as y3kode just captured it on their computer, not the camera.)';
+const UNSCREEN_LINE = '(A picture of their screen came with this message, but this connection carries text only, so you cannot see it.)';
 const PICK_KEY = 'y3k.brainPick';          // the provider last chosen in Settings → Brain (settings.js PICK)
 const OWNER_KEY = 'y3k.owner';             // whose this browser is now: an account's id, or 'guest' (brain.js OWNER_KEY, claimBrowser)
 
@@ -522,7 +525,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
         let prompt = job.prompt, image = null;
         if (typeof job.image === 'string' && job.image) {
           if (seesHere) image = job.image;
-          else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE);
+          else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE).replace(SCREEN_LINE, UNSCREEN_LINE);
         }
         r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
       } finally {
