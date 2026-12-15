@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING } from '../y3k-code/computer.mjs';
+import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING, ASK_TYPE, LONG_TYPE } from '../y3k-code/computer.mjs';
 import { run as runProc } from '../y3k-code/proc.mjs';
 import { createComputerUse, goalOf, honestLine } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
@@ -589,6 +589,12 @@ await ok('(0.3.39) a keystroke still waiting on the first question of macOS ends
   assert.equal(opts[0].timeout, ACT_MS);
   ({ c } = make([ENDED]));
   assert.deepEqual(await c.act({ action: 'key', key: 'cmd+t' }), SAID, 'a key too');
+  // a longer text may only be slow to type: said as either, the run goes on, and it is no yes
+  assert.equal(ASK_TYPE, 200);
+  assert.equal(LONG_TYPE, 'That did not finish within 15 seconds: a long text can take that long, or macOS may be asking whether an app can control System Events (that answer is yours).');
+  ({ c } = make([ENDED, ENDED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'x'.repeat(ASK_TYPE + 1) }), { ok: false, code: 'failed', error: LONG_TYPE }, 'a long first text');
+  assert.deepEqual(await c.act({ action: 'type', text: 'x'.repeat(ASK_TYPE) }), SAID, 'a text at the bound, after it');
   // a keystroke that went through: macOS has said yes here, so one still running at its time is only slow
   ({ c } = make([{ code: 0, stdout: '', stderr: '' }, ENDED]));
   assert.deepEqual(await c.act({ action: 'key', key: 'return' }), { ok: true });

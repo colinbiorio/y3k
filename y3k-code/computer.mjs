@@ -44,7 +44,9 @@
 //    person first, and the keystroke waits on that question. A typing or key
 //    step still running at ACT_MS, before System Events has ever answered here,
 //    ends the run saying macOS may be asking (that question is the person's to
-//    answer, and a look and a click after it could land on it). A stop ends a
+//    answer, and a look and a click after it could land on it); a text longer
+//    than ASK_TYPE may only be slow to type, so it is said as either and the
+//    run goes on (ended, it would end every time). A stop ends a
 //    typing or key step still running, so a yes given to macOS after the stop
 //    types nothing.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
@@ -62,8 +64,11 @@ export const LOOK_MAX = 1280;               // the picture's longest side, in pi
 export const IDLE_MS = 10 * 60 * 1000;      // a yes left unused this long is asked again
 export const SHOW_MS = 420;                 // the cursor's flight before the action lands
 export const ACT_MS = 15000;                // the longest a step may run; then it is ended (0.3.39)
+export const ASK_TYPE = 200;                // a text longer than this may take ACT_MS to type on its own (0.3.39)
 // what it says when a typing or key step is still running at ACT_MS before System Events has ever answered here (0.3.39)
 export const ASKING = `That did not finish within ${ACT_MS / 1000} seconds. macOS may be asking whether the y3k app can control System Events: if it is, answer it yourself, then ask again.`;
+// …and when the step was typing a text longer than ASK_TYPE, which may only be slow (0.3.39)
+export const LONG_TYPE = `That did not finish within ${ACT_MS / 1000} seconds: a long text can take that long, or macOS may be asking whether an app can control System Events (that answer is yours).`;
 // what it says while a question is waiting for the person (0.3.36)
 export const WAITING = 'A question is waiting for your answer: on a card in y3k, or from y3kode on this computer. Nothing is clicked or typed while one is open, so the answer stays yours. Answer it, then ask again.';
 
@@ -268,7 +273,9 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
       // asks the person and the step waits on that question; before System Events has answered here that is the
       // likeliest reason, so the run ends (no-access) and says so, rather than looking again with macOS's question on
       // the screen. After that, it was only slow.
-      if (se && !typed) return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
+      if (se && !typed && (x.action === 'key' || x.text.length <= ASK_TYPE)) return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
+      // a longer text may only be slow to type: said as either, and the run goes on (ended, it would end every time)
+      if (se && !typed) return { ok: false, code: 'failed', error: LONG_TYPE };
       return { ok: false, code: 'failed', error: `That did not finish within ${ACT_MS / 1000} seconds.` };
     }
     if (r.code !== 0) {
