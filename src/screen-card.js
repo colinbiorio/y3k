@@ -23,7 +23,7 @@ export const PIC_H = 260;              // the tallest the picture is drawn (px):
 export const PIC_ROOM = 200;
 export const picWidth = (w, h) => `min(100%, ${Math.round((PIC_H * w) / h)}px, calc((100vh - var(--hole-t, 0px) - var(--hole-b, 0px) - ${PIC_ROOM}px) * ${+(w / h).toFixed(4)}))`;
 export const SHOT_MAX = 5_000_000;     // the server's own cap on the picture (server.mjs /api/computer/step)
-export const ENDS = new Set(['done', 'asked', 'stopped', 'declined', 'limit', 'failed']);
+export const ENDS = new Set(['done', 'asked', 'stopped', 'declined', 'held', 'limit', 'failed']);
 const RUN = new Set(['asking', 'looking', 'thinking', 'acting']);
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const AT = new Set(['click', 'double', 'right', 'move', 'scroll']);   // the actions that have a place on the picture
@@ -98,6 +98,8 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
     case 'asked': return { ...base, ...end, tone: 'ask', head: `${who} has a question`, line: say || 'Answer in the chat, then ask again.' };
     case 'stopped': return { ...base, ...end, tone: 'stopped', head: 'Stopped', line: 'It will not act again until you ask.' };
     case 'declined': return { ...base, ...end, tone: 'stopped', head: 'Not allowed', line: 'Your computer did not say yes.' };
+    // (y3kode 0.3.36) a question was waiting for the person, so nothing was clicked: theirs to answer, not a failure
+    case 'held': return { ...base, ...end, tone: 'ask', head: 'A question is waiting for you', line: oneLine(view?.error, 240) || 'Answer it, then ask again.' };
     case 'limit': return { ...base, ...end, tone: 'stopped', head: `Paused after ${max} steps`, line: 'So you can look. Ask again to go on.' };
     default: return { ...base, ...end, tone: 'failed', head: 'It could not go on', line: oneLine(view?.error, 240) || 'Something went wrong.' };
   }

@@ -52,7 +52,8 @@ export function describe(kind, d = {}) {
     case 'engine.update': return [`Update y3kode from ${shown(d.from)} to ${shown(d.to)}?`,
       `The new version is downloaded from ${shown(d.site)} and y3kode restarts with it. Coding sessions running now will stop.`].join('\n');
     case 'computer.control': return ['Let your orb use this computer?',
-      'It will see your main screen and move the mouse, click and type for you, one step at a time, with its cursor shown on the screen as it goes. Press Esc at any time to stop it. Asked again after ten idle minutes.'].join('\n');
+      // (0.3.36: true wherever it is asked, the app or a y3kode started in a Terminal: the cursor and Esc are the app's)
+      'It will see your main screen and move the mouse, click and type for you, one step at a time. Each step is shown in y3k before it happens, with a stop; in the y3k app its cursor is on the screen too, and Esc stops it. It does not click or type while a card in one of your conversations, or another question from y3kode, is waiting for your answer. Asked again after ten idle minutes.'].join('\n');
     case 'life.run': return ['Start a life on this computer?',
       'lucid runs here: Claude, on your own Claude sign-in, looks at a dreamed picture and decides what to do, about once every few seconds, and SD-Turbo dreams the next picture on this computer\'s graphics chip. Each moment uses your Claude plan. It rests when you stop it, or when no page has looked at it for ten minutes.'].join('\n');
     // the terminal's own line (0.3.10): what will run, where — the page asked,

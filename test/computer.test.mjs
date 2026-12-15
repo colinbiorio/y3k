@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS } from '../y3k-code/computer.mjs';
+import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING } from '../y3k-code/computer.mjs';
 import { createComputerUse, goalOf, honestLine } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
 import { KINDS, describe } from '../y3k-code/consent.mjs';
@@ -273,6 +273,146 @@ await ok('the window\'s own trouble never stops the work, nor does not knowing h
   let end;
   await assert.doesNotReject(async () => { end = await fine.run('x'); }, 'the window\'s trouble stopped the work');
   assert.equal(end.done, true);
+});
+
+// KOMPUTER WAITS FOR THE PERSON (0.3.36, 15 Dec 2026): while a question waits for the person's answer (a card in y3k,
+// or y3kode's own question on the computer), nothing is clicked, pressed or typed, so a click can never answer one.
+// A look on a yes it has is not held (a picture clicks nothing); with no yes standing it is held too, rather than ask
+// on top. (The engine's own test drives the real cards: code-engine.test.mjs.)
+const HELD = { ok: false, code: 'question-open', error: WAITING };
+const SAMPLE = { move: { x: 1, y: 1 }, click: { x: 1, y: 1 }, double: { x: 1, y: 1 }, right: { x: 1, y: 1 }, scroll: { x: 1, y: 1, dy: 3 },
+  type: { text: 'yes' }, key: { key: 'return' }, open: { url: 'https://example.com/' } };
+const hands = (over = {}) => {
+  const t = { events: [], log: [], audits: [], opened: [], asked: 0 };
+  t.c = createComputer({ ask: async () => { t.asked += 1; return true; }, emit: (e) => t.events.push(e), audit: { write: (k, d) => t.audits.push([k, d]) },
+    tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(t.log), wait: async () => {},
+    open: async (url) => { t.opened.push(url); return { ok: true, host: 'example.com' }; }, ...over });
+  t.shown = () => t.events.filter((e) => e.type === 'computer.action').length;
+  return t;
+};
+
+await ok('nothing is clicked, pressed, typed or opened while a question waits for the person, and it adds no question of its own', async () => {
+  let waiting = true;
+  const fresh = hands({ busy: () => waiting });
+  assert.deepEqual(await fresh.c.act({ action: 'key', key: 'return' }), HELD, 'held with no yes yet');
+  assert.deepEqual(await fresh.c.look(), HELD, 'a look too, with no yes yet: its question would come on top of the one waiting');
+  assert.equal(fresh.asked, 0, 'and its own question is not asked on top of the one waiting');
+  const t = hands({ busy: () => waiting });
+  waiting = false;
+  assert.equal((await t.c.look()).ok, true, 'nothing waiting: it asks, then looks');
+  waiting = true;   // a card comes
+  assert.equal((await t.c.look()).ok, true, 'a picture clicks nothing, so a look on the yes it has is not held');
+  assert.equal(t.asked, 1);
+  const before = t.log.length;
+  for (const action of ACTIONS) {
+    assert.ok(SAMPLE[action], `a new action (${action}) needs its line here`);
+    assert.deepEqual(await t.c.act({ action, ...SAMPLE[action] }), HELD, action);
+  }
+  assert.deepEqual([t.log.length, t.opened.length, t.asked, t.shown()], [before, 0, 1, 0], 'nothing ran, opened, was asked or was shown');
+  assert.deepEqual(t.audits.filter(([k]) => k === 'computer.held'), ACTIONS.map(() => ['computer.held', { why: 'question-open' }]), 'the record says why');
+  waiting = false;   // answered
+  assert.deepEqual(await t.c.act({ action: 'key', key: 'return' }), { ok: true });
+  assert.ok(t.log.slice(before).some((l) => l.startsWith('osascript')), 'then it acts');
+  assert.equal(t.asked, 1, 'on the yes it already had');
+});
+
+await ok('a question that comes while the computer asks, or while the act is shown, holds it too, and the act never lands', async () => {
+  let card = false;
+  const t = hands({ busy: () => card, ask: async () => { card = true; return true; } });
+  assert.deepEqual(await t.c.act({ action: 'key', key: 'return' }), HELD, 'a card came while the computer asked');
+  assert.deepEqual([t.log.length, t.shown()], [0, 0]);
+  card = false;
+  assert.deepEqual(await t.c.act({ action: 'key', key: 'return' }), { ok: true }, 'its yes stands once the card is answered');
+  for (const action of ['type', 'open']) {
+    let soon = false;
+    const s = hands({ busy: () => soon, wait: async () => { soon = true; } });
+    assert.deepEqual(await s.c.act({ action, ...SAMPLE[action] }), HELD, action + ': a card came while it was shown');
+    assert.equal(s.shown(), 1, 'it was shown');
+    assert.deepEqual([s.log.length, s.opened.length], [0, 0], 'but nothing was typed or opened');
+  }
+  // (and while its opener looks the page's name up, which can take seconds: the opener asks the last check again)
+  let late = false;
+  const o = hands({ busy: () => late, open: async (url, ctx, last) => { late = true; const h = last?.(); if (h) return h; o.opened.push(url); return { ok: true, host: 'example.com' }; } });
+  assert.deepEqual(await o.c.act({ action: 'open', ...SAMPLE.open }), HELD, 'a card came during the lookup');
+  const q = hands({ open: async (url, ctx, last) => { q.c.stop(); const h = last?.(); if (h) return h; q.opened.push(url); return { ok: true, host: 'example.com' }; } });
+  assert.deepEqual(await q.c.act({ action: 'open', ...SAMPLE.open }), { ok: false, code: 'stopped', error: 'Stopped.' }, 'stopped during the lookup');
+  assert.deepEqual([o.opened.length, q.opened.length], [0, 0], 'nothing opened');
+});
+
+await ok('a yes to the computer\'s question asked before a stop is no yes: stopped, nothing granted, and the next run asks afresh', async () => {
+  let answer = null, asked = 0;
+  const log = [];
+  const c = createComputer({ ask: () => { asked += 1; return new Promise((r) => { answer = r; }); }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(log), wait: async () => {} });
+  const first = c.look();
+  c.stop();
+  answer(true);
+  assert.deepEqual(await first, { ok: false, code: 'stopped', error: 'Stopped.' });
+  assert.deepEqual([c.status().granted, c.status().stopped, log.length], [false, true, 0], 'nothing granted, still stopped, nothing seen');
+  assert.equal((await c.act({ action: 'key', key: 'return' })).code, 'stopped');
+  const next = c.look();
+  assert.equal(asked, 2, 'asked afresh');
+  answer(true);
+  assert.equal((await next).ok, true, 'and that yes is a yes');
+  assert.deepEqual([c.status().granted, c.status().stopped], [true, false]);
+  const d = createComputer({ ask: () => new Promise((r) => { answer = r; }), emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {} });
+  const no = d.look();
+  d.stop();
+  answer(false);
+  assert.equal((await no).code, 'declined', 'a no after a stop is still a no');
+  // a new run that starts while the stopped run's question is still open waits for it, then asks its own
+  let jAsked = 0, jAnswer = null;
+  const fresh = () => createComputer({ ask: () => { jAsked += 1; return new Promise((r) => { jAnswer = r; }); }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {} });
+  const settle = async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); };
+  const j = fresh();
+  const old = j.look();
+  j.stop();
+  const next2 = j.look();
+  jAnswer(true);   // to the old question
+  assert.equal((await old).code, 'stopped', 'the old run stays stopped');
+  await settle();
+  assert.equal(jAsked, 2, 'the new run asks its own question');
+  const also = j.look();   // (another look while that one is open shares it)
+  jAnswer(true);
+  assert.equal((await next2).ok, true, 'and its yes is a yes');
+  await settle();
+  assert.equal(jAsked, 2, 'asked once for both');
+  assert.equal((await also).ok, true);
+  // (stopped as well while it waits, it is stopped, and asks nothing)
+  jAsked = 0;
+  const k = fresh();
+  const old2 = k.look();
+  k.stop();
+  const waits = k.look();
+  k.stop();
+  jAnswer(true);
+  assert.equal((await old2).code, 'stopped');
+  await settle();
+  assert.equal(jAsked, 1, 'no new question after the second stop');
+  assert.equal((await waits).code, 'stopped');
+});
+
+await ok('the computer\'s question says only what is true where it is asked: the cursor and Esc are the app\'s, and it waits for answers', () => {
+  const words = describe('computer.control');
+  assert.match(words, /in the y3k app its cursor is on the screen too, and Esc stops it/);
+  assert.match(words, /does not click or type while a card in one of your conversations, or another question from y3kode, is waiting for your answer/);
+  assert.doesNotMatch(words, /Press Esc at any time/);
+});
+
+await ok('the page: a question waiting for the person ends the run with y3kode\'s words, as held, and nothing more is done', async () => {
+  const steps = [{ action: 'click', x: 1, y: 1, label: 'Send' }, { action: 'done', say: 'sent' }];
+  const p = watch(steps, { act: HELD, status: { ok: true, able: true, granted: true } });
+  assert.equal((await p.use.run('send it')).ok, false);
+  assert.deepEqual(p.phases(), ['looking', 'thinking', 'acting', 'held']);
+  assert.deepEqual([p.said, p.views.at(-1).error], [[WAITING], WAITING]);
+  assert.equal(p.cmds.filter((c) => c === 'computer.act').length, 1);
+  assert.equal(steps.length, 1, 'no further step was thought');
+  const odd = watch([], { look: { ok: false, code: 'toString', error: 'Something else.' } });
+  await odd.use.run('x');
+  assert.deepEqual(odd.phases(), ['asking', 'failed'], 'a code named like a word of the language itself is plain trouble');
+  const first = watch([], { look: HELD });
+  assert.equal((await first.use.run('x')).ok, false);
+  assert.deepEqual([first.phases(), first.said], [['asking', 'held'], [WAITING]], 'a look held before its question ends the run as held too');
+  assert.equal(first.cmds.filter((c) => c === 'computer.act').length, 0);
 });
 
 console.log(`\n${passed} checks passed.`);

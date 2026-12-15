@@ -23,6 +23,14 @@
 //    and where), so the overlay can fly the orb's cursor there and say what it
 //    is about to do, and the audit log keeps the same line.
 //  - A stop is immediate and sticky: anything in flight is refused after it.
+//    (0.3.36) A question about the computer still open when it was stopped
+//    stays open on the computer, but a yes to it, given after the stop, is no
+//    yes: it grants nothing and does not undo the stop.
+//  - (0.3.36) It never acts while a question is waiting for the person's
+//    answer (busy: the engine's own asks, every conversation's cards, the push
+//    card). Its clicks are real clicks, and one could answer such a question
+//    for them. Checked before and after the yes, and again just before the
+//    action lands.
 //  - macOS first (screencapture, sips, CoreGraphics through osascript). Other
 //    systems say plainly that they are not supported yet.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
@@ -39,6 +47,8 @@ export const MAX_TYPE = 2000;
 export const LOOK_MAX = 1280;               // the picture's longest side, in pixels
 export const IDLE_MS = 10 * 60 * 1000;      // a yes left unused this long is asked again
 export const SHOW_MS = 420;                 // the cursor's flight before the action lands
+// what it says while a question is waiting for the person (0.3.36)
+export const WAITING = 'A question is waiting for your answer: on a card in y3k, or from y3kode on this computer. Nothing is clicked or typed while one is open, so the answer stays yours. Answer it, then ask again.';
 
 // macOS virtual key codes for the named keys a presence may press
 const KEYS = {
@@ -121,23 +131,42 @@ export function checkAction(a, shot) {
 }
 
 // open(url): the engine's one checked opener (browser.mjs), which says { ok } or why not; none, and `open` is refused.
-export function createComputer({ ask, emit, audit, tmpDir, os = process.platform, runner = run, open = null, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+// busy(): whether any question is waiting for the person's answer (the engine's questionOpen, 0.3.36).
+export function createComputer({ ask, emit, audit, tmpDir, os = process.platform, runner = run, open = null, busy = () => false, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   let granted = 0;          // when the yes was given (0: none)
   let lastUse = 0;
   let stopped = false;
+  let stops = 0;            // how many stops so far: a yes to a question asked before the latest one is no yes (0.3.36)
   let asking = null;
+  let askedAt = 0;          // the stops when the open question was asked
   let shot = null;          // the last picture's sizes: { w, h, screenW, screenH }
   const able = os === 'darwin';
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
 
+  const STOPPED = () => ({ ok: false, code: 'stopped', error: 'Stopped.' });
+  // → null when allowed, else what to answer: not allowed, or stopped (a yes to a question asked before a stop)
+  const standing = () => !!granted && now() - lastUse < IDLE_MS;   // a yes still good: nothing to ask
   async function yes() {
-    if (granted && now() - lastUse < IDLE_MS) return true;
+    if (standing()) return null;
     granted = 0;
-    if (!asking) asking = ask('computer.control', {}).finally(() => { asking = null; });
-    const ok = await asking;
-    if (ok) { granted = now(); lastUse = now(); stopped = false; }
-    return ok;
+    // (a question asked before the latest stop is the stopped run's: a new run waits for it, then asks its own, unless
+    // it is stopped too while it waits)
+    const entry = stops;
+    while (asking && askedAt !== stops) {
+      await asking;
+      if (stops !== entry) return STOPPED();
+    }
+    if (!asking) {
+      const before = stops;
+      askedAt = stops;
+      asking = ask('computer.control', {}).then((ok) => (ok !== true ? 'no' : before === stops ? 'yes' : 'stale')).finally(() => { asking = null; });
+    }
+    const said = await asking;
+    if (said === 'yes') { granted = now(); lastUse = now(); stopped = false; return null; }
+    return said === 'stale' ? STOPPED() : { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
   }
+  // a question waiting for the person: nothing is done, and the record says why
+  const waiting = () => { if (!busy()) return null; audit?.write('computer.held', { why: 'question-open' }); return { ok: false, code: 'question-open', error: WAITING }; };
 
   async function screenSize() {
     const r = await runner('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('AppKit'); const f=$.NSScreen.mainScreen.frame; JSON.stringify({w:f.size.width,h:f.size.height})"], { timeout: 8000 });
@@ -147,8 +176,12 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
 
   async function look() {
     if (!able) return NOT_HERE;
-    if (!(await yes())) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
-    if (stopped) return { ok: false, code: 'stopped', error: 'Stopped.' };
+    // (with no yes standing it would ask one, on top of a question already waiting; a picture alone clicks nothing, so a
+    // look on a yes it has goes on)
+    if (!standing()) { const held = waiting(); if (held) return held; }
+    const no = await yes();
+    if (no) return no;
+    if (stopped) return STOPPED();
     const dir = mkdtempSync(join(tmpDir, 'look-'));
     try {
       const f = join(dir, 'screen.jpg');
@@ -168,8 +201,13 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
 
   async function act(a, ctx = {}) {
     if (!able) return NOT_HERE;
-    if (stopped) return { ok: false, code: 'stopped', error: 'Stopped.' };
-    if (!(await yes())) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
+    if (stopped) return STOPPED();
+    const held = waiting();   // (asked first, it would only add a question to the one waiting)
+    if (held) return held;
+    const no = await yes();
+    if (no) return no;
+    const heldNow = waiting();   // (one may have come while it asked)
+    if (heldNow) return heldNow;
     const c = checkAction(a, shot);
     if (c.error) return { ok: false, code: 'invalid', error: c.error };
     const x = c.action;
@@ -178,9 +216,13 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     emit({ type: 'computer.action', action: x.action, x: x.x ?? null, y: x.y ?? null, label: x.label || '', text: x.action === 'type' ? x.text.slice(0, 80) : '', key: x.key || '' });
     audit?.write('computer.act', { action: x.action, x: x.x ?? null, y: x.y ?? null, chars: x.text?.length || 0, key: x.key || null, label: x.label });
     await wait(SHOW_MS);
-    if (stopped) return { ok: false, code: 'stopped', error: 'Stopped.' };
+    if (stopped) return STOPPED();
+    const heldLast = waiting();   // (or while it was shown)
+    if (heldLast) return heldLast;
     if (x.action === 'open') {
-      const o = await open(x.url, ctx);   // (whose page asked: what was opened is said to that account's pages only)
+      // (whose page asked: what was opened is said to that account's pages only; and the opener looks the name up
+      // first, which can take a few seconds, so it asks this last check again just before the page opens)
+      const o = await open(x.url, ctx, () => (stopped ? STOPPED() : waiting()));
       lastUse = now();
       return o?.ok ? { ok: true } : { ok: false, code: o?.code || 'failed', error: o?.error || 'The page did not open.' };
     }
@@ -195,7 +237,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   }
 
   function stop() {
-    stopped = true; granted = 0; shot = null;
+    stopped = true; granted = 0; shot = null; stops += 1;
     emit({ type: 'computer.stopped' });
     audit?.write('computer.stop', {});
     return { ok: true };

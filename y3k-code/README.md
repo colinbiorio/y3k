@@ -188,6 +188,29 @@ Claude Code's own ask for the tool is answered by a rule only the hands carry,
 so you are asked once, on the engine's card (and in auto mode Claude Code's
 review does not stand in for your yes).
 
+**Komputer waits for you (0.3.36).** Komputer is the presence using your
+computer from the room: it looks at your screen and moves the mouse, clicks,
+presses keys and types, one step at a time (`computer.mjs`), once this
+computer says yes. Its clicks are real, so one could press Allow on a question
+meant for you. Nothing is clicked, pressed, typed or opened while a question
+waits for your answer: the engine's own questions, every conversation's cards
+(permissions, questions, plans) and the push card. The page's own sheets are
+not counted (kode's offer to go on after a limit is an optional hint: counted,
+it would hold komputer for hours); the step's instructions guard them. It
+checks before it asks its own yes (so it never adds a question to the one
+waiting: a look with no yes standing waits too), after the yes, and again just
+before the step lands (a page to open: once more after its name is looked up).
+A look on a yes it already has still works, since a picture clicks nothing.
+The room is told why ("A question is waiting for you") and the run ends there:
+answer it, then ask again. A card that is never answered keeps it waiting until
+its conversation ends. A yes to the computer's question asked before you
+pressed stop is no yes: the run stays stopped and the next one asks afresh (a
+run started while that question is still open is held by it, like any other;
+and `computer.mjs` never lets a new run share it: wired to a `busy` that does
+not count it, a run would wait for it, then ask its own). The question's words are true wherever it is asked:
+the cursor on the screen and Esc belong to the y3k app; from a Terminal, the
+stop is the room's window; and it names what it waits for.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own
