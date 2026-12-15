@@ -28,6 +28,9 @@
 // (y3kode 0.3.36) Nor does it act while any question is waiting for the
 // person: y3kode refuses the act ('question-open'), and the run ends there,
 // saying so, until they have answered it and ask again.
+// (15 Dec 2026) A step that did not go through is said on the window too, and
+// stays said until the next step is shown; a run that breaks on this page ends
+// saying so, never frozen on its last step.
 
 export const FLAG = 'y3k.computer';
 export const MAX_STEPS = 30;
@@ -64,26 +67,31 @@ const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open
 
 // where() says how this page reaches y3kode: 'app' (the y3k app) or
 // 'companion' (y3kode started on this computer, paired with the browser).
-// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error? }
-// phase: asking · looking · thinking · acting, then one of done · asked ·
-// stopped · declined · held · limit · failed. shot is the last picture ({ image, w, h }).
+// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error?, missed? }
+// phase: asking · looking · thinking · acting · missed, then one of done ·
+// asked · stopped · declined · held · limit · failed. shot is the last picture ({ image, w, h }).
 // (held: a question was waiting for the person, so y3kode did not act.)
+// (missed: the act y3kode did not do, why, and its code, { act, why, code }: told at once, then
+// carried by every view after it until the next act is shown.)
 export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS }) {
   let running = false;
   let stopNow = false;
   const via = () => { try { return where() === 'companion' ? 'companion' : 'app'; } catch { return 'app'; } };
+  // the chat's and the room's own trouble never stops the work, nor changes how it ends
+  const say = (line) => { try { onSay(line); } catch { /* the chat's own */ } };
+  const state = (s) => { try { onState(s); } catch { /* the room's own */ } };
 
   async function run(goal) {
-    if (running) { onSay('I am already using the computer. Say "stop" to stop me first.'); return { ok: false }; }
+    if (running) { say('I am already using the computer. Say "stop" to stop me first.'); return { ok: false }; }
     running = true; stopNow = false;
-    onState('working');
+    state('working');
     const steps = [];
-    let i = 0, shot = null;
+    let i = 0, shot = null, missed = null;
     // the window's trouble never stops the work
-    const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...more }); } catch { /* the window's own */ } };
-    const stopped = () => { onSay('Stopped.'); tell('stopped'); return { ok: false, stopped: true }; };
+    const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...(missed ? { missed } : {}), ...more }); } catch { /* the window's own */ } };
+    const stopped = () => { say('Stopped.'); tell('stopped'); return { ok: false, stopped: true }; };
     const ENDED = { stopped: 'stopped', declined: 'declined', 'question-open': 'held' };
-    const failed = (line, code = '') => { onSay(line); tell(Object.hasOwn(ENDED, code) ? ENDED[code] : 'failed', { error: line }); return { ok: false }; };
+    const failed = (line, code = '') => { say(line); tell(Object.hasOwn(ENDED, code) ? ENDED[code] : 'failed', { error: line }); return { ok: false }; };
     try {
       const st = await cmd({ cmd: 'computer.status' });
       if (!st?.ok) return failed(absentLine(st, via()));
@@ -108,26 +116,35 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
             body: JSON.stringify({ goal, steps, image: look.image, w: look.w, h: look.h, ...keyFields() }),
           }).then((x) => x.json());
         } catch { r = null; }
+        if (stopNow) return stopped();   // stopped while it thought: whatever the answer, the person's stop is the end
         if (!r?.ok) return failed(r?.error || 'I could not think about the screen just now.');
         const s = r.step;
-        if (s.say) onSay(s.say);
+        if (s.say) say(s.say);
         if (s.action === 'done') { tell('done', { say: s.say }); return { ok: true, done: true }; }
         if (s.action === 'ask') { tell('asked', { say: s.say }); return { ok: true, asked: true }; }
         if (stopNow) return stopped();
-        tell('acting', { act: { action: s.action, x: s.x, y: s.y, dy: s.dy, key: s.key, text: s.text, label: s.label, say: s.say } });
+        const act = { action: s.action, x: s.x, y: s.y, dy: s.dy, key: s.key, text: s.text, label: s.label, say: s.say };
+        missed = null;   // a new step shown: the last one's trouble is behind it
+        tell('acting', { act });
         const a = await cmd({ cmd: 'computer.act', action: s.action, ...(s.x != null ? { x: s.x } : {}), ...(s.y != null ? { y: s.y } : {}),
           ...(s.dy != null ? { dy: s.dy } : {}), ...(s.text ? { text: s.text } : {}), ...(s.key ? { key: s.key } : {}), ...(s.label ? { label: s.label } : {}) });
         steps.push({ did: `${s.action}${s.label ? ' ' + s.label : ''}${s.action === 'type' ? ` "${String(s.text).slice(0, 60)}"` : ''}${s.key ? ' ' + s.key : ''}`, ok: !!a?.ok, why: a?.error || '' });
         if (!a?.ok && FATAL.includes(a?.code)) return failed(honestLine(a, via()) || 'Stopped.', a.code);
+        // one that did not go through: the presence reads why in its steps, and the person on the window
+        if (!a?.ok) { missed = { act, why: String(a?.error || ''), code: String(a?.code || '') }; tell('missed', { act }); }
         // a moment for the screen to answer before the next picture
         await new Promise((go) => setTimeout(go, s.action === 'type' || s.action === 'key' ? 500 : 900));
       }
-      onSay(`I stopped after ${maxSteps} steps so you can look. Ask again to go on.`);
+      say(`I stopped after ${maxSteps} steps so you can look. Ask again to go on.`);
       tell('limit');
       return { ok: false, limit: true };
+    } catch (e) {
+      // (an answer of an odd shape, say: the window is told, never left on its last step, and the console keeps what broke)
+      try { console.warn('[komputer] the run broke:', e); } catch { /* no console */ }
+      return failed('Something on this page went wrong, so I stopped. Ask again to go on.');
     } finally {
       running = false;
-      onState('idle');
+      state('idle');
     }
   }
 

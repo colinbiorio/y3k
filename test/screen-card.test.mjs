@@ -5,7 +5,8 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { installDom } from './fakes/mini-dom.mjs';
-import { screenCard, shotSrc, ringAt, actWords, createScreenCard, ENDS, PIC_H, SHOT_MAX, picWidth } from '../src/screen-card.js';
+import { screenCard, shotSrc, ringAt, actWords, missedWords, createScreenCard, ENDS, PIC_H, SHOT_MAX, picWidth } from '../src/screen-card.js';
+import { createComputerUse } from '../src/computer.js';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
@@ -103,6 +104,30 @@ await ok('how it ended: said, with a close and no stop', () => {
   assert.equal(v('nonsense').tone, 'failed');
 });
 
+await ok('a step y3kode did not do: said at once, with its why, and in the note until the next step is shown', () => {
+  const missed = { act: { action: 'click', x: 640, y: 400, label: 'Send' }, why: 'That position is not on the picture.', code: 'invalid' };
+  // sure only when y3kode turned it down before doing anything, or never had it
+  assert.equal(missedWords(missed), 'Clicking Send did not go through: That position is not on the picture.');
+  assert.equal(missedWords({ act: { action: 'key', key: 'return' }, why: '', code: 'unpaired' }), 'Pressing return did not go through.');
+  // one that broke while it ran, or whose answer was lost, may have been done in part
+  assert.equal(missedWords({ act: { action: 'type', text: 'hi' }, why: 'execution error:\u202e\n(-1728)', code: 'failed' }), 'Typing "hi" may not have gone through: execution error: (-1728)');
+  assert.equal(missedWords({ act: { action: 'click', label: 'Send' }, why: 'y3kode is not running on this computer.', code: 'offline' }), 'Clicking Send may not have gone through: y3kode is not running on this computer.');
+  assert.equal(missedWords({ act: { action: 'key', key: 'return' }, why: '' }), 'Pressing return may not have gone through.', 'no code: not sure');
+  for (const none of [null, undefined, 'x', 42]) assert.equal(missedWords(none), '');
+  assert.ok(missedWords({ act: { action: 'click' }, why: 'w'.repeat(500) }).length < 220);
+  const now = screenCard({ phase: 'missed', goal: 'send it', i: 2, max: 30, shot: SHOT, act: missed.act, missed }, { name: 'Orion' });
+  assert.deepEqual([now.tone, now.head, now.line, now.note, now.stop, now.close, now.approve, now.ring],
+    ['run', 'Orion is using your computer · step 3 of 30', missedWords(missed), 'Goal: send it', true, false, false, null]);
+  assert.equal(now.shot, 'data:image/jpeg;base64,' + JPG, 'the picture it acted on stays');
+  for (const phase of ['looking', 'thinking', 'done', 'asked', 'stopped', 'declined', 'held', 'limit', 'failed']) {
+    assert.equal(screenCard({ phase, goal: 'send it', i: 3, max: 30, missed }).note, missedWords(missed), phase);
+  }
+  assert.equal(screenCard({ phase: 'missed', goal: 'g', i: 0, max: 30 }).line, 'That step may not have gone through.');
+  // the next act's own words, as before
+  assert.equal(screenCard({ phase: 'acting', goal: 'g', i: 3, max: 30, act: { action: 'key', key: 'return' }, missed }).note, 'Goal: g');
+  assert.equal(ENDS.has('missed'), false, 'not an end');
+});
+
 installDom();
 const tick = () => new Promise((go) => setTimeout(go, 0));
 
@@ -159,15 +184,14 @@ await ok('the window: the approval button opens y3kode\'s window, and only while
   odd.close();
 });
 
-await ok('the window: stop is asked once, says so until the loop has stopped, then a close; it goes by itself after a while', async () => {
+await ok('the window: its stop is asked of the loop, says so until the loop has stopped, then a close; it goes by itself after a while', async () => {
   let stops = 0;
   const card = createScreenCard({ onStop: () => { stops += 1; }, keepMs: 20 });
   card.show({ phase: 'thinking', goal: 'g', i: 3, max: 30 });
   const halt = document.querySelector('.sc-stop'), shut = document.querySelector('.sc-close');
   assert.deepEqual([halt.hidden, shut.hidden], [false, true]);
   halt.click();
-  halt.click();
-  assert.equal(stops, 1, 'once');
+  assert.equal(stops, 1);
   assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…');
   assert.equal(halt.disabled, true);
   card.show({ phase: 'acting', goal: 'g', i: 3, max: 30, act: { action: 'key', key: 'return' } });
@@ -207,6 +231,91 @@ await ok('the window: a stop while the computer still asks says to answer no the
   card.close();
 });
 
+await ok('the window: a step that did not go through is said, the stop stays, and the next step clears it', () => {
+  const card = createScreenCard({ name: () => 'Orion' });
+  const act = { action: 'click', x: 320, y: 200, label: 'Send' };
+  const missed = { act, why: 'That position is not on the picture.', code: 'invalid' };
+  card.show({ phase: 'acting', goal: 'g', i: 0, max: 30, shot: SHOT, act });
+  card.show({ phase: 'missed', goal: 'g', i: 0, max: 30, shot: SHOT, act, missed });
+  const el = document.querySelector('#screen-card');
+  assert.equal(el.dataset.tone, 'run');
+  assert.equal(el.querySelector('.sc-line').textContent, 'Clicking Send did not go through: That position is not on the picture.');
+  assert.equal(el.querySelector('.sc-ring').hidden, true, 'no ring where nothing happened');
+  assert.deepEqual([el.querySelector('.sc-stop').hidden, el.querySelector('.sc-close').hidden], [false, true]);
+  card.show({ phase: 'looking', goal: 'g', i: 1, max: 30, shot: SHOT, missed });
+  assert.equal(el.querySelector('.sc-line').textContent, 'Looking at the screen…');
+  assert.equal(el.querySelector('.sc-note').textContent, 'Clicking Send did not go through: That position is not on the picture.');
+  card.show({ phase: 'acting', goal: 'g', i: 1, max: 30, shot: SHOT, act: { action: 'key', key: 'return' } });
+  assert.equal(el.querySelector('.sc-note').textContent, 'Goal: g');
+  // one that may have run in part says so
+  card.show({ phase: 'missed', goal: 'g', i: 1, max: 30, shot: SHOT, act: { action: 'type', text: 'hi' }, missed: { act: { action: 'type', text: 'hi' }, why: 'execution error', code: 'failed' } });
+  assert.equal(el.querySelector('.sc-line').textContent, 'Typing "hi" may not have gone through: execution error');
+  card.close();
+});
+
+await ok('the window: "stop" from the chat is its own stop: each is asked of the loop, Stopping… until the loop has stopped', () => {
+  let stops = 0;
+  const card = createScreenCard({ where: () => 'companion', onStop: () => { stops += 1; } });
+  assert.equal(card.stop(), false, 'no window: the caller stops the loop itself');
+  card.show({ phase: 'thinking', goal: 'g', i: 0, max: 30 });
+  assert.equal(card.stop(), true);
+  assert.equal(card.stop(), true, 'already stopping: still this window\'s');
+  assert.equal(stops, 2, 'each asked of the loop: a stop that did not reach y3kode is sent again by the next');
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…');
+  assert.equal(document.querySelector('.sc-stop').disabled, true, 'its own button once (a browser does not click a disabled button)');
+  card.show({ phase: 'missed', goal: 'g', i: 0, max: 30, act: { action: 'click', label: 'Send' }, missed: { act: { action: 'click', label: 'Send' }, why: 'no' } });
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…', 'a step told late still reads as stopping');
+  card.show({ phase: 'stopped', goal: 'g', i: 0, max: 30 });
+  assert.equal(card.stop(), false, 'an ended run is not stopped again');
+  assert.equal(stops, 2);
+  // while the computer asks: the words of its own stop, and the way to its question kept
+  card.show({ phase: 'asking', goal: 'g', i: 0, max: 30 });
+  assert.equal(card.stop(), true);
+  assert.equal(stops, 3);
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping… Your computer is still asking: say no there.');
+  assert.equal(document.querySelector('.sc-approve').hidden, false);
+  card.close();
+  assert.equal(card.stop(), false, 'closed: nothing to stop from here');
+  assert.equal(stops, 3);
+});
+
+await ok('the window and the loop together, wired as the room wires them: every "stop" reaches y3kode, Stopping… until the loop has stopped', async () => {
+  const sent = [];
+  let release, card = null;
+  const looked = new Promise((go) => { release = go; });
+  const use = createComputerUse({
+    cmd: async (o) => {
+      sent.push(o.cmd);
+      if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true };
+      if (o.cmd === 'computer.look') { await looked; return { ok: true, image: JPG, w: 1280, h: 800 }; }
+      return { ok: true };
+    },
+    fetchFn: async () => { throw new Error('not asked: it was stopped before it thought'); },
+    onStep: (v) => card.show(v),
+  });
+  card = createScreenCard({ name: () => 'Orion', onStop: () => { use.stop(); }, keepMs: 20 });   // main.js
+  // the room's chat line (main.js computerLine), as it is there but the caption
+  const chat = (text) => { if (use.running() && /^\s*(stop|stop it|enough)\s*[.!]?\s*$/i.test(text)) { if (!card.stop()) use.stop(); return true; } return false; };
+  const run = use.run('send it');
+  await tick();
+  assert.equal(document.querySelector('.sc-line').textContent, 'Looking at the screen…');
+  assert.equal(chat('stop'), true);
+  assert.equal(chat('Stop it.'), true);
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…');
+  assert.equal(document.querySelector('.sc-stop').disabled, true);
+  assert.equal(sent.filter((c) => c === 'computer.stop').length, 2, 'each stop sent');
+  release();
+  assert.equal((await run).stopped, true);
+  assert.equal(document.querySelector('.sc-head').textContent, 'Stopped');
+  assert.equal(document.querySelector('.sc-stop').hidden, true);
+  assert.equal(sent.filter((c) => c === 'computer.stop').length, 3, 'and the yes its look came back with is withdrawn');
+  assert.ok(!sent.includes('computer.act'));
+  assert.equal(use.running(), false);
+  assert.equal(chat('stop'), false, 'after the end, "stop" is the presence\'s to hear again');
+  card.close();
+  await tick();
+});
+
 await ok('the window: what is not a step is not shown', () => {
   const card = createScreenCard({});
   for (const v of [null, 'looking', 42, {}, { phase: 'nonsense' }]) card.show(v);
@@ -220,6 +329,8 @@ await ok('the room is wired to it: the loop tells the window, its stop stops the
   assert.match(main, /import \{ createScreenCard \} from '\.\/screen-card\.js';/);
   assert.match(main, /onStep: \(v\) => screenCard\.show\(v\),/);
   assert.match(main, /onStop: \(\) => \{ computerUse\.stop\(\); \},/);
+  // "stop" typed or said in the chat goes through the window, so it says Stopping… as for its own stop
+  assert.match(main, /if \(computerUse\.running\(\) && \/\^\\s\*\(stop\|stop it\|enough\)\\s\*\[\.!\]\?\\s\*\$\/i\.test\(text\)\) \{ if \(!screenCard\.stop\(\)\) computerUse\.stop\(\); showCaption\('stopping\.', 'y3k'\); return true; \}/);
   assert.match(main, /approve: \(\) => \{ const p = savedPairing\(\); if \(p\?\.port\) openApproval\(p\.port\); \},/);
   assert.match(main, /const computerVia = \(\) => \(hasDesktopBridge\(\) \? 'app' : 'companion'\);/);
   assert.match(read('styles.css'), /body\.in-code \.screen-card \{ display: none; \}/);
