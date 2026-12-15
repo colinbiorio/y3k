@@ -77,7 +77,7 @@ export const SHOW_MS = 420;                 // the cursor's flight before the ac
 export const ACT_MS = 15000;                // the longest a step may run (typing: more, by its length); then it is ended (0.3.39)
 export const TYPE_MS = 100;                 // a typing step's time grows by this for each character (0.3.39)
 export const TYPE_CHUNK = 20;               // text is typed this many characters at a time, so a stop ends typing at a piece's edge (0.3.39)
-export const ASK_HINT_MS = 3000;            // an empty keystroke unanswered this long may be waiting on macOS's question: the window over the screen says so (0.3.40)
+export const ASK_HINT_MS = 5000;            // an empty keystroke unanswered this long may be waiting on macOS's question: the window over the screen says so (0.3.40)
 export const HOLD_GRACE_MS = 2000;          // a step's end may be said this long after its time ran out (its command's exit) (0.3.40)
 // a step's own time: typing's grows with its length (0.3.39)
 export const stepMs = (x) => (x.action === 'type' ? ACT_MS + TYPE_MS * x.text.length : ACT_MS);

@@ -857,7 +857,7 @@ await ok("each shown step says its end and the most it can take, and an empty ke
   const HI = { action: 'type', text: 'hi' };
 
   // the most a step can take: its flight, an empty keystroke (an open sends none), its own time, and the grace
-  assert.equal(ASK_HINT_MS, 3000);
+  assert.equal(ASK_HINT_MS, 5000);
   assert.equal(HOLD_GRACE_MS, 2000);
   assert.equal(stepMs(HI), ACT_MS + 2 * TYPE_MS);
   assert.equal(stepMs({ action: 'click' }), ACT_MS);
@@ -948,6 +948,31 @@ await ok("each shown step says its end and the most it can take, and an empty ke
   assert.equal((await ended).code, 'stopped');
   assert.equal(hints().length, 0, 'taken back');
   assert.deepEqual(said(events), ['action:1', 'stopped', 'acted:1']);
+
+  // a hint, then the empty keystroke crashed: no answer, so nothing more is said; the next answer says it is over
+  answer = null;
+  ({ c, events } = make([() => new Promise((r) => { answer = r; }), OK, OK]));
+  const crashed = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  fire(hints()[0]);
+  answer({ code: null, stdout: '', stderr: '' });
+  assert.equal((await crashed).code, 'failed');
+  assert.deepEqual(said(events), ['action:1', 'asking:true', 'acted:1'], 'a crash is no answer');
+  assert.deepEqual(await c.act(HI), { ok: true });
+  assert.deepEqual(said(events).slice(3), ['action:2', 'asking:false', 'acted:2']);
+
+  // a hint, then macOS's refusal (-1743): an answer all the same, so the bar's words go back; the step is refused
+  answer = null;
+  ({ c, events } = make([() => new Promise((r) => { answer = r; })]));
+  const refused = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  fire(hints()[0]);
+  answer({ code: 1, stdout: '', stderr: 'execution error: Not authorized to send Apple events to System Events. (-1743)' });
+  const no = await refused;
+  assert.equal(no.code, 'no-access');
+  assert.equal(no.need, 'automation');
+  assert.equal(no.asking, undefined, 'refused, not asking');
+  assert.deepEqual(said(events), ['action:1', 'asking:true', 'asking:false', 'acted:1']);
 });
 
 console.log(`\n${passed} checks passed.`);
