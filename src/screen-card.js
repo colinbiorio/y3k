@@ -29,6 +29,9 @@ export const picWidth = (w, h) => `min(100%, ${Math.round((PIC_H * w) / h)}px, c
 export const SHOT_MAX = 5_000_000;     // the server's own cap on the picture (server.mjs /api/computer/step)
 export const ENDS = new Set(['done', 'asked', 'stopped', 'declined', 'held', 'limit', 'failed']);
 const RUN = new Set(['asking', 'looking', 'thinking', 'acting', 'missed']);
+// (15 Dec 2026) why a stop came, when it changes what the person does next: komputer switched off cannot be asked
+// again until it is switched on (computer.js createComputerChat)
+const STOPPED_BY = { 'switched off': 'Switched off: it will not act again until you switch it on and ask.' };
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const AT = new Set(['click', 'double', 'right', 'move', 'scroll']);   // the actions that have a place on the picture
 
@@ -130,7 +133,7 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
 // (0.3.38: y3kode takes it back itself; one from before that does not).
 export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = () => 'app', approve = () => {}, onStop = () => {},
   doc = globalThis.document, keepMs = 20000, stillAskingMs = 1500 } = {}) {
-  let el = null, view = null, gone = 0, stopping = false, shown = '';
+  let el = null, view = null, gone = 0, stopping = false, shown = '', stoppedBy = '';
   let late = false, lateT = 0;   // the stop has waited stillAskingMs (0.3.38)
   const unlate = () => { clearTimeout(lateT); lateT = 0; late = false; };
   const label = () => { try { return oneLine(name(), 40) || DEFAULT_PRESENCE_NAME; } catch { return DEFAULT_PRESENCE_NAME; } };
@@ -179,6 +182,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
       if (view.phase === 'asking' && late) c.line = 'Stopping… Your computer is still asking: say no there.';
       else { c.line = 'Stopping…'; c.approve = false; }
     }
+    if (view.phase === 'stopped' && stoppedBy) c.line = STOPPED_BY[stoppedBy];
     el.dataset.tone = c.tone;
     for (const [cls, text] of [['sc-head', c.head], ['sc-line', c.line], ['sc-note', c.note]]) if ($(cls).textContent !== text) $(cls).textContent = text;
     $('sc-approve').hidden = !c.approve;
@@ -200,11 +204,13 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
       ring.hidden = false;
     } else ring.hidden = true;
   }
-  // The stop: its own button, or "stop" typed or said in the chat (main.js computerLine). Each is asked of the loop (one
-  // that did not reach y3kode is sent again by the next); the window says Stopping… until the loop says it has.
+  // The stop: its own button, "stop" typed or said in the chat, or komputer switched off (computer.js
+  // createComputerChat, why 'switched off'). Each is asked of the loop (one that did not reach y3kode is sent again by
+  // the next); the window says Stopping… until the loop says it has, then why, when the why changes what comes next.
   // → true when this window shows a run, false when it shows none, so the caller stops the loop itself.
-  function stop() {
+  function stop(why) {
     if (!view || ENDS.has(view.phase)) return false;
+    if (Object.hasOwn(STOPPED_BY, String(why))) stoppedBy = String(why);
     if (!stopping) {
       stopping = true;
       paint();
@@ -217,6 +223,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     if (!v || typeof v !== 'object' || !(RUN.has(v.phase) || ENDS.has(v.phase))) return;
     clearTimeout(gone); gone = 0;
     if (ENDS.has(v.phase) || !view || ENDS.has(view.phase)) { stopping = false; unlate(); }   // the stop has landed, or a new run began
+    if (!view || ENDS.has(view.phase)) stoppedBy = '';   // a new run: the last one's why is behind it
     view = v;
     if (!el) build();
     paint();
@@ -226,7 +233,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     clearTimeout(gone); gone = 0;
     unlate();
     el?.remove();
-    el = null; view = null; stopping = false; shown = '';
+    el = null; view = null; stopping = false; shown = ''; stoppedBy = '';
   }
   return { show, close, stop, open: () => !!el, view: () => view };
 }

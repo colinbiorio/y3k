@@ -17,7 +17,7 @@ import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomMode
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
 import { modelName, modelsFor } from './models.js';
-import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
+import { createComputerUse, createComputerChat } from './computer.js';
 import { createScreenCard } from './screen-card.js';
 import { createModelMark, thinking, answeredBy, ownName } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
@@ -1157,6 +1157,9 @@ const codeLink = {
   talk(text) {
     const t = String(text || '').trim();
     if (!t) return;
+    // (15 Dec 2026) "stop" said to the presence here stops a komputer run going on, as in the room's chat (its window
+    // is hidden in kode)
+    if (computerChat.stopLine(t)) return;
     showCaption(t, 'you');
     // Marked private, so the chessboard leaves it out of the table talk: that
     // goes into the think prompt, and on Lichess the presence's answer to it
@@ -2421,8 +2424,8 @@ function runKommand(text) {
   return k;                                   // null: not a kommand at all
 }
 
-// YOUR ORB, USING YOUR COMPUTER (computer.js). "do: …" starts it, "stop" stops it,
-// and a window in the room shows each step as it goes (screen-card.js).
+// YOUR ORB, USING YOUR COMPUTER (computer.js). "do: …" starts it; "stop", or switching
+// it off in Settings, stops it; and a window in the room shows each step as it goes (screen-card.js).
 const computerVia = () => (hasDesktopBridge() ? 'app' : 'companion');
 const screenCard = createScreenCard({
   name: presenceName,
@@ -2438,16 +2441,11 @@ const computerUse = createComputerUse({
   onSay: (line) => { showCaption(line, 'y3k'); },
   onState: (s) => { if (s === 'working') { body.setMood('thinking'); setMoodTag('thinking'); } else { body.setMood('calm'); setMoodTag(currentMood); } },
 });
-function computerLine(text) {
-  if (!computerEnabled()) return false;
-  // (the window takes it as its own stop, so it says Stopping… too; with no run on it yet, the loop is stopped here)
-  if (computerUse.running() && /^\s*(stop|stop it|enough)\s*[.!]?\s*$/i.test(text)) { if (!screenCard.stop()) computerUse.stop(); showCaption('stopping.', 'y3k'); return true; }
-  const goal = goalOf(text);
-  if (!goal) return false;
-  showCaption(text, 'you');
-  computerUse.run(goal);
-  return true;
-}
+// (15 Dec 2026) The room's own lines for komputer (computer.js createComputerChat): "stop" stops a run going on whatever
+// the switch, through its window; "do: …" starts one while it is switched on; switched off in the middle of a run (in
+// Settings, or in another tab or window of this browser), it stops as "stop" stops it, and the window says why.
+const computerChat = createComputerChat({ use: computerUse, card: screenCard, caption: showCaption });
+function computerLine(text) { return computerChat.line(text); }
 
 // KODE FROM ANYWHERE ON THE SITE (Colin, 2026-10-30; src/kode-route.mjs).
 // The chat bar is the coder's own composer in the room (body.kode-chat); out
