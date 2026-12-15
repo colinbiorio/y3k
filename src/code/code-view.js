@@ -1545,6 +1545,21 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     + 'Just this time is for this conversation, this once; always is for every conversation of yours, from any device, until you choose ask me each time. '
     + 'A line of yours before the reset, stopping the conversation, or cancel calls it off. It never turns on usage credits, and it switches rapid off '
     + 'and holds ultracode before it speaks.';
+  // (y3kode 0.3.37) ONE MODEL'S OWN LIMIT: its own sheet, which names the move, and its own "always" (the one above
+  // does not cover a change of model). Its line, word for word: y3k-code/wake.mjs wakeStepLine
+  const MODEL_WORD = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+  function wakeStepNote(step) {
+    const F = MODEL_WORD[step.from] || step.from, T = MODEL_WORD[step.to] || step.to;
+    return `When one model's own limit stops a conversation here (${F}'s, now), y3kode on this computer can move it one step down, `
+      + 'as you would in the model picker (Fable, then Opus, then Sonnet, then Haiku), a few seconds after the refusal, and then send it one line, which says: '
+      + `"${F}'s own limit was reached, so y3kode moved this conversation to ${T}. Go on from where it stopped you: pick up any background work it cut off, and carry the task on to a clean point. If everything was already done, say so and stop." `
+      + 'That line spends your plan as it would if you wrote it, and it works with this page closed. It does not move the conversation back by itself: '
+      + 'the model picker shows the model, and you move it. '
+      + 'Just this time is for this conversation, this once; always is for every conversation of yours, from any device, until you choose ask me each time. '
+      + 'A line of yours before it goes, choosing a model yourself, stopping the conversation, or cancel calls it off. It never turns on usage credits, '
+      + 'and it switches rapid off and holds ultracode before it speaks.';
+  }
+  const stepOf = (x) => (x && typeof x === 'object' && MODEL_WORD[x.from] && MODEL_WORD[x.to] ? { from: x.from, to: x.to } : null);
   // "12:20 am" (and the day, when it is not within the day ahead)
   function resetAt(ms) {
     const t = at(ms).replace(/[\s\u202f]*([AaPp])\.?\s?[Mm]\.?$/, (m, x) => ` ${x.toLowerCase()}m`);
@@ -1555,24 +1570,35 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const r = await cmd({ cmd: 'wake.status' }).catch(() => null);
     if (!r?.ok) return;
     S.wakeAlways = !!r.always;
+    S.wakeSteps = !!r.steps;
     S.wake = new Map((r.entries || []).filter((x) => x && (x.state === 'offered' || x.state === 'armed'))
-      .map((x) => [x.sid, { state: x.state, resetsAt: x.resetsAt ?? null, until: x.until ?? null, by: x.by || null }]));
+      .map((x) => [x.sid, { state: x.state, resetsAt: x.resetsAt ?? null, until: x.until ?? null, by: x.by || null, step: stepOf(x.step) }]));
     schedule('meta');
   }
   function wakeLine(s, w) {
+    const step = stepOf(w.step);
     if (w.state === 'armed') {
       const off = h('button.cv-link', { type: 'button' }, 'cancel');
       off.addEventListener('click', async () => { const r = await cmd({ cmd: 'wake.cancel', sid: s.sid }); if (!r?.ok) toast(r?.error || 'It could not be called off just now.'); });
-      const each = w.by === 'always' || S.wakeAlways ? h('button.cv-link.muted', { type: 'button' }, 'ask me each time') : null;
+      const each = w.by === 'always' || S.wakeAlways || S.wakeSteps ? h('button.cv-link.muted', { type: 'button' }, 'ask me each time') : null;
       each?.addEventListener('click', async () => {
+        // (both: the reset's line and the step's)
         forgetConsent('kode-wake');
+        forgetConsent('kode-wake-step');
         const r = await cmd({ cmd: 'wake.set', always: false });
         if (!r?.ok) { toast(r?.error || 'y3kode could not change that just now.'); return; }
         S.wakeAlways = false;
+        S.wakeSteps = false;
         toast('It asks each time from now on. This one still goes on, unless you cancel it.');
         renderDock();
       });
-      return h('div.cv-hint.cv-wake.armed', h('span.cv-small', `Going on by itself at ${resetAt(w.until)}`), h('span.cv-grow'), off, each ? ' · ' : null, each);
+      return h('div.cv-hint.cv-wake.armed', h('span.cv-small', step ? `Moving to ${MODEL_WORD[step.to]} and going on, in a moment` : `Going on by itself at ${resetAt(w.until)}`),
+        h('span.cv-grow'), off, each ? ' · ' : null, each);
+    }
+    if (step) {
+      const on = h('button.cv-link', { type: 'button' }, `Go on, on ${MODEL_WORD[step.to]}`);
+      on.addEventListener('click', () => chooseWakeStep(s, step));
+      return h('div.cv-hint.cv-wake', h('span.cv-small', `${MODEL_WORD[step.from]}'s own limit is reached.`), h('span.cv-grow'), on);
     }
     const go = h('button.cv-link', { type: 'button' }, 'Go on by itself then');
     go.addEventListener('click', () => chooseWake(s));
@@ -1591,6 +1617,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       : await cmd({ cmd: 'wake.cancel', sid: s.sid });
     if (!r?.ok) { toast(r?.error || 'y3kode could not do that just now.'); return; }
     if (answer === 'always') S.wakeAlways = true;
+    renderDock();
+  }
+  // (0.3.37) the step's own sheet: the same three answers, its own "always" (kept by the engine as steps)
+  async function chooseWakeStep(s, step) {
+    const st = await cmd({ cmd: 'wake.status' }).catch(() => null);
+    if (!(st?.ok && st.steps === true)) forgetConsent('kode-wake-step');
+    const answer = await consent({ kind: 'kode-wake-step', title: `Go on by itself on ${MODEL_WORD[step.to]}?`, note: wakeStepNote(step), always: 'always', once: 'just this time', cancel: 'no' });
+    if (answer == null) return;   // closed without an answer
+    // (once: the step it showed is named, so a yes never arms more than this sheet said)
+    const r = answer === 'always' ? await cmd({ cmd: 'wake.set', always: true, step: true })
+      : answer === 'once' ? await cmd({ cmd: 'wake.arm', sid: s.sid, to: step.to })
+      : await cmd({ cmd: 'wake.cancel', sid: s.sid });
+    if (!r?.ok) { toast(r?.error || 'y3kode could not do that just now.'); return; }
+    if (answer === 'always') S.wakeSteps = true;
     renderDock();
   }
 
@@ -3075,7 +3115,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       () => selfAskCard(s) || keptCard(s) || noteCard(s) || noteBackCard(s) || rememberCard(s));
     // AFTER A LIMIT (y3kode 0.3.27): the plan's limit stopped this conversation, and it can go on by itself at the reset
     const wk = S.wake?.get(s.sid) || null;
-    keyed(d.wake, wk ? [s.sid, wk.state, wk.resetsAt, wk.until, wk.by, S.wakeAlways ? 'always' : ''].join('|') : null, () => wakeLine(s, wk));
+    keyed(d.wake, wk ? [s.sid, wk.state, wk.resetsAt, wk.until, wk.by, S.wakeAlways ? 'always' : '', S.wakeSteps ? 'steps' : '', wk.step ? `${wk.step.from}>${wk.step.to}` : ''].join('|') : null, () => wakeLine(s, wk));
     arrange(d.strip, [d.work.el, d.wake.el, d.todos.el, d.agents.el, d.card.el]);
 
     keyed(d.chips, attachments.length ? 'a' + attachVer : null, attachChips);

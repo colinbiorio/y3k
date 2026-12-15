@@ -13,8 +13,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, ownerHash } from '../y3k-code/engine.mjs';
-import { createWaker, WAKE_FAILS, WAKE_LINE } from '../y3k-code/wake.mjs';
-import { GO_ON, KEEP_GRACE_MS, KEEP_RETRY_MS } from '../y3k-code/keep.mjs';
+import { createWaker, WAKE_FAILS, WAKE_LINE, wakeStepLine, wholeStep } from '../y3k-code/wake.mjs';
+import { GO_ON, KEEP_GRACE_MS, KEEP_RETRY_MS, STEP_MS, KEEP_BUSY_MS, KEEP_RESTART_MS } from '../y3k-code/keep.mjs';
 import { validateCommand, COMMANDS, EVENTS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS, EVENTS as PAGE_EVENTS } from '../src/code/protocol.js';
 
@@ -57,10 +57,10 @@ function clockOf(start = Date.now()) {
   };
 }
 
-function engineOn(store, bin = FAKE) {
+function engineOn(store, bin = FAKE, envOf = env, more = {}) {
   const clock = clockOf();
   const owners = new Map();
-  const engine = createEngine({ store, consent: async () => true, env, bins: { claude: bin }, wake: { now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer } });
+  const engine = createEngine({ store, consent: async () => true, env: envOf, bins: { claude: bin }, wake: { now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer, ...more } });
   const live = [];
   engine.subscribe((e) => {
     live.push(e);
@@ -113,7 +113,7 @@ try {
 
   let sid1 = null, armed = null;
   await ok('a turn refused by the plan, keep going off: armed for the reset plus the grace, by itself, with no page asked', async () => {
-    assert.deepEqual(await engine.handle({ cmd: 'wake.set', always: true, owner: A }), { ok: true, always: true });
+    assert.deepEqual(await engine.handle({ cmd: 'wake.set', always: true, owner: A }), { ok: true, always: true, steps: false });
     sid1 = await E.refusedOne(A);
     armed = await until(() => E.wakes(sid1).find((e) => e.state === 'armed'), 'armed');
     assert.equal(armed.by, 'always');
@@ -221,10 +221,10 @@ try {
     assert.equal(mine.always, true);
     assert.ok(mine.entries.some((x) => x.sid === sid && x.state === 'armed'));
     const theirs = await engine.handle({ cmd: 'wake.status', owner: B });
-    assert.deepEqual(theirs, { ok: true, always: false, entries: [] }, 'another account sees nothing of it');
+    assert.deepEqual(theirs, { ok: true, always: false, steps: false, entries: [] }, 'another account sees nothing of it');
     assert.equal((await engine.handle({ cmd: 'wake.cancel', sid, owner: B })).code, 'other-account');
     assert.equal((await engine.handle({ cmd: 'wake.arm', sid, owner: B })).code, 'other-account');
-    assert.deepEqual(await engine.handle({ cmd: 'wake.set', always: false, owner: B }), { ok: true, always: false });
+    assert.deepEqual(await engine.handle({ cmd: 'wake.set', always: false, owner: B }), { ok: true, always: false, steps: false });
     assert.equal((await engine.handle({ cmd: 'wake.status', owner: A })).always, true, 'their "no" is not this account\'s');
     assert.equal((await engine.handle({ cmd: 'wake.status' })).always, false, 'nor a page that names no account');
     const kept = JSON.parse(readFileSync(join(store.dir, 'config.json'), 'utf8')).wake;
@@ -264,7 +264,7 @@ try {
 
   await ok('offered, not armed: nothing goes at the reset unless asked, and the offer is gone then', async () => {
     const { engine: en, clock: c } = E;
-    assert.deepEqual(await en.handle({ cmd: 'wake.set', always: false, owner: A }), { ok: true, always: false });
+    assert.deepEqual(await en.handle({ cmd: 'wake.set', always: false, owner: A }), { ok: true, always: false, steps: false });
     const sid = await E.refusedOne(A);
     const offer = await until(() => E.wakes(sid).find((e) => e.state === 'offered'), 'offered');
     assert.equal(offer.by, null);
@@ -613,6 +613,447 @@ await ok('a full window while a background task runs is a refusal; while a turn 
   w.dispose();
 });
 
+console.log('\none model\'s own limit (0.3.37):');
+
+// (as Claude Code 2.1.31x says it, test/fakes/claude.mjs FAKE_CLAUDE_MODEL_LIMIT)
+const OWN = (m) => `You've hit your ${m} limit · resets Dec 3 at 3pm (America/New_York). Switch to another model, or manage usage credits at https://claude.ai/settings/usage`;
+// a waker on the test's clock, with a model to move and a conversation on it
+// (more: the waker's other parts, given the conversations and the waker: a hold, a revive)
+function stepper({ conf = { wake: {} }, model = 'fable', setModel, provider = 'claude', withMoves = true, more = null } = {}) {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const said = [], sent = [], moves = [], notices = [];
+  const box = { conf, model };
+  const x = { sid: 'f'.repeat(16), cwd: '/x', provider, adapter: { state: 'idle' } };
+  sessions.set(x.sid, x);
+  let w = null;
+  const move = setModel || (async (s, m) => { moves.push(m); box.model = m; w.onEvent(s, { type: 'model.changed', model: m }); return { ok: true }; });
+  w = createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: (e) => said.push(e), config: () => box.conf, setConfig: (k) => { box.conf = { ...box.conf, wake: k }; },
+    notice: (text) => notices.push(text), send: async (s, text, a, h, auto) => { sent.push({ sid: s.sid, text, auto }); return { ok: true }; },
+    ...(withMoves ? { setModel: (s, m) => move(s, m, { moves, box }), modelOf: () => box.model } : {}), ...(more ? more({ sessions, w: () => w }) : {}) });
+  const one = (id, p = provider) => { const s = { sid: id.repeat(16), cwd: '/x', provider: p, adapter: { state: 'idle' } }; sessions.set(s.sid, s); return s; };
+  const last = (sid) => said.filter((e) => e.sid === sid).at(-1);
+  return { c, w, x, said, sent, moves, notices, box, one, last, sessions };
+}
+
+await ok('one model\'s own limit is offered as a step one rung down; just this time moves it a few seconds on, then its own line names both', async () => {
+  const { c, w, x, sent, moves, last } = stepper();
+  w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  assert.equal(last(x.sid).state, 'offered');
+  assert.deepEqual(last(x.sid).step, { from: 'fable', to: 'opus' });
+  assert.equal(w.status(null).steps, false);
+  // (a yes names the step its sheet showed: none, or another, arms nothing)
+  assert.deepEqual([w.arm(x.sid, 'once').code, w.arm(x.sid, 'once', 'sonnet').code, last(x.sid).state], ['changed', 'changed', 'offered']);
+  const r = w.arm(x.sid, 'once', 'opus');
+  assert.equal(r.ok, true);
+  assert.equal(r.until, c.now() + STEP_MS, 'a step armed for the reset, not a few seconds on');
+  await c.to(c.now() + STEP_MS - 1);
+  assert.deepEqual([moves, sent], [[], []], 'moved before its time');
+  await c.to(c.now() + 1);
+  await until(() => sent.length, 'its line');
+  assert.deepEqual(moves, ['opus']);
+  assert.deepEqual(sent, [{ sid: x.sid, text: wakeStepLine('fable', 'opus'), auto: 'wake' }]);
+  assert.equal(wakeStepLine('fable', 'opus'), '[after the limit] Fable\'s own limit was reached, so y3kode moved this conversation to Opus. Go on from where it stopped you: pick up any background work it cut off, and carry the task on to a clean point. If everything was already done, say so and stop.');
+  assert.equal(last(x.sid).why, 'sent');
+  assert.deepEqual(w.status(null).entries, []);
+  w.dispose();
+});
+
+await ok('its own yes: the reset\'s "always" does not cover a change of model; the step\'s "always" arms steps only; "ask me each time" takes back both', async () => {
+  const { c, w, x, box, one, last, sent } = stepper({ conf: { wake: { always: { '': true } } } });
+  w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  assert.equal(last(x.sid).state, 'offered', 'the reset\'s always moved the model');
+  // a plain refusal, beside it, under the reset's always: armed as before
+  const y = one('g');
+  w.onEvent(y, { type: 'turn.ended', status: 'error', error: 'You\'ve hit your limit · resets 4pm' });
+  assert.equal(last(y.sid).state, 'armed');
+  // the step's always: this offer armed, a few seconds on; kept apart from the other
+  const r = w.setAlways(null, true, true);
+  assert.deepEqual([r.always, r.steps], [true, true]);
+  assert.equal(last(x.sid).state, 'armed');
+  assert.equal(last(x.sid).until, c.now() + STEP_MS);
+  assert.deepEqual([box.conf.wake.always, box.conf.wake.steps], [{ '': true }, { '': true }]);
+  assert.deepEqual(box.conf.wake.armed[x.sid].step, { from: 'fable', to: 'opus' }, 'a step armed is not kept as one');
+  // "ask me each time": both taken back (what is armed still goes)
+  const off = w.setAlways(null, false);
+  assert.deepEqual([off.always, off.steps], [false, false]);
+  assert.deepEqual([box.conf.wake.always, box.conf.wake.steps], [{}, {}]);
+  // the step's always does not arm a plain line, nor the reset's a step
+  const z = one('h');
+  w.onEvent(z, { type: 'turn.ended', status: 'error', error: 'You\'ve hit your limit · resets 4pm' });
+  const v = one('i');
+  w.onEvent(v, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  w.setAlways(null, true, true);
+  assert.equal(last(z.sid).state, 'offered', 'the step\'s always armed the reset\'s line');
+  assert.equal(last(v.sid).state, 'armed');
+  w.setAlways(null, false);
+  w.setAlways(null, true);
+  assert.equal(last(z.sid).state, 'armed');
+  // with the step's always on, the next step arms by itself
+  w.setAlways(null, true, true);
+  const u = one('j');
+  w.onEvent(u, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  assert.equal(last(u.sid).state, 'armed');
+  assert.equal(last(u.sid).by, 'always');
+  await c.to(c.now() + KEEP_RETRY_MS + 60_000);
+  await until(() => sent.length >= 5, 'every line');
+  assert.equal(sent.filter((m) => m.text === WAKE_LINE).length, 2);
+  assert.equal(sent.filter((m) => m.text === wakeStepLine('fable', 'opus')).length, 3);
+  w.dispose();
+});
+
+await ok('a model the person chooses: before the move the step is called off; during it, theirs is put back over it and no line goes', async () => {
+  // before: nothing moved, nothing sent
+  const a = stepper({ conf: { wake: { steps: { '': true } } } });
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  assert.equal(a.last(a.x.sid).state, 'armed');
+  a.w.onEvent(a.x, { type: 'model.changed', model: 'sonnet' });
+  assert.equal(a.last(a.x.sid).why, 'picked');
+  await a.c.to(a.c.now() + STEP_MS + 1);
+  assert.deepEqual([a.moves, a.sent], [[], []]);
+  a.w.dispose();
+  // during: theirs lands while it moves, either before or after the picker answers it
+  for (const when of ['before', 'after']) {
+    const moves = [];
+    const b = stepper({ conf: { wake: { steps: { '': true } } }, setModel: async (s, m, { box }) => {
+      moves.push(m);
+      if (m === 'opus' && when === 'before') b.w.onEvent(s, { type: 'model.changed', model: 'haiku' });
+      box.model = m; b.w.onEvent(s, { type: 'model.changed', model: m });
+      if (m === 'opus' && when === 'after') b.w.onEvent(s, { type: 'model.changed', model: 'haiku' });
+      return { ok: true };
+    } });
+    b.w.onEvent(b.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    await b.c.to(b.c.now() + STEP_MS);
+    await until(() => b.last(b.x.sid).why, 'its end');
+    assert.equal(b.last(b.x.sid).why, 'picked', when);
+    assert.deepEqual(moves, ['opus', 'haiku'], `theirs was not put back over its move (${when})`);
+    assert.equal(b.box.model, 'haiku');
+    assert.deepEqual(b.sent, [], `a line went on over their choice (${when})`);
+    assert.deepEqual(b.w.status(null).entries, []);
+    b.w.dispose();
+  }
+});
+
+await ok('a model the person chooses while it is on its way (put down, picked up) calls it off; one asked of the picker while it moves is heard then, whenever its word comes back', async () => {
+  const STEPS = { wake: { steps: { '': true } } };
+  // put down first (what the person chose for their own lines): theirs, chosen meanwhile, calls it off
+  {
+    let release = null;
+    const a = stepper({ conf: STEPS, more: () => ({ hold: async () => { await new Promise((r) => { release = r; }); } }) });
+    a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    const fired = a.c.to(a.c.now() + STEP_MS);
+    await until(() => release, 'put down');
+    a.w.onEvent(a.x, { type: 'model.changed', model: 'sonnet' });
+    release();
+    await fired; await tick(30);
+    assert.deepEqual([a.last(a.x.sid).why, a.moves, a.sent], ['picked', [], []], 'moved over a model they chose while it was put down');
+    a.w.dispose();
+  }
+  // picked up under a new id: theirs, chosen there meanwhile, calls it off; else its end is said there: sent, or back
+  // (a turn Claude Code began by itself as it came up), or hands (the engine never picks the hands up, nor follows
+  // them: the waker's own word still goes where the entry is)
+  for (const end of ['picked', 'sent', 'back', 'hands']) {
+    const pick = end === 'picked';
+    let release = null, y = null;
+    const b = stepper({ conf: STEPS, more: ({ sessions, w }) => ({ revive: async (sid) => {
+      y = { sid: 'y'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+      sessions.set(y.sid, y); w().follow(sid, y.sid);
+      await new Promise((r) => { release = r; });
+      return { ok: true, sid: y.sid };
+    } }) });
+    b.w.onEvent(b.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    b.x.adapter.state = 'ended';
+    const fired = b.c.to(b.c.now() + STEP_MS);
+    await until(() => release, 'picked up');
+    assert.equal(b.last(y.sid).state, 'armed');
+    if (pick) b.w.onEvent(y, { type: 'model.changed', model: 'sonnet' });
+    if (end === 'back') y.adapter.state = 'running';
+    if (end === 'hands') y.hands = true;
+    release();
+    await fired; await until(() => b.last(y.sid).why, `its end (${end}), said where it was picked up`);
+    if (end !== 'sent') assert.deepEqual([b.last(y.sid).why, b.moves, b.sent], [end, [], []], `${end}: moved or sent where it was picked up`);
+    else {
+      assert.deepEqual([b.last(y.sid).why, b.last(y.sid).state, b.moves], ['sent', 'none', ['opus']]);
+      assert.deepEqual(b.sent, [{ sid: y.sid, text: wakeStepLine('fable', 'opus'), auto: 'wake' }]);
+    }
+    b.w.dispose();
+  }
+  // asked of the picker while it moves, its word back after the move: heard as it was asked, put back, no line
+  {
+    const d = stepper({ conf: STEPS, setModel: async (s, m, { moves, box }) => {
+      moves.push(m);
+      if (moves.length === 1) d.w.picking(s.sid, 'haiku');   // the engine tells it as the person asks
+      box.model = m; d.w.onEvent(s, { type: 'model.changed', model: m });
+      return { ok: true };
+    } });
+    d.w.onEvent(d.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    await d.c.to(d.c.now() + STEP_MS);
+    await until(() => d.last(d.x.sid).why, 'its end');
+    d.w.onEvent(d.x, { type: 'model.changed', model: 'haiku' });   // theirs, come back late
+    await tick(30);
+    assert.deepEqual([d.last(d.x.sid).why, d.moves, d.box.model, d.sent], ['picked', ['opus', 'haiku'], 'haiku', []]);
+    d.w.dispose();
+  }
+  // asked while the step waits its few seconds: called off then
+  {
+    const e = stepper({ conf: STEPS });
+    e.w.onEvent(e.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    e.w.picking(e.x.sid, 'sonnet');
+    assert.equal(e.last(e.x.sid).why, 'picked');
+    await e.c.to(e.c.now() + STEP_MS + 1);
+    assert.deepEqual([e.moves, e.sent], [[], []]);
+    e.w.dispose();
+  }
+});
+
+await ok('a turn Claude Code began by itself while it moved: looked at again in a minute, then moved again (where it already is) and its line goes', async () => {
+  const a = stepper({ conf: { wake: { steps: { '': true } } }, setModel: async (s, m, { moves, box }) => {
+    moves.push(m); box.model = m; a.w.onEvent(s, { type: 'model.changed', model: m });
+    if (moves.length === 1) s.adapter.state = 'running';   // a background task's word began a turn
+    return { ok: true };
+  } });
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  await a.c.to(a.c.now() + STEP_MS);
+  await until(() => a.moves.length, 'the move');
+  await tick(30);
+  assert.deepEqual([a.last(a.x.sid).state, a.last(a.x.sid).until, a.sent], ['armed', a.c.now() + KEEP_BUSY_MS, []], 'its line given up, or sent over the turn');
+  a.x.adapter.state = 'idle';
+  await a.c.to(a.c.now() + KEEP_BUSY_MS);
+  await until(() => a.sent.length, 'its line');
+  assert.deepEqual([a.moves, a.sent.map((m) => m.text), a.last(a.x.sid).why], [['opus', 'opus'], [wakeStepLine('fable', 'opus')], 'sent']);
+  a.w.dispose();
+});
+
+await ok('a yes arms only what its sheet showed: the reset\'s sheet never a step (an offer that became one while it was open; a page from before steps), nor a step\'s sheet the reset\'s line', async () => {
+  const PLAN = { type: 'usage.limits', status: 'rejected', windows: [{ kind: 'five_hour', utilization: 1, resetsAt: 2_000_000 }] };
+  const { w, x, one, last } = stepper();
+  w.onEvent(x, { type: 'subagent.started', taskId: 't1', background: true });
+  w.onEvent(x, PLAN);   // the reset's offer, its sheet opened ...
+  w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });   // ... and a step meanwhile
+  const r = w.arm(x.sid, 'once');
+  assert.deepEqual([r.ok, r.code, last(x.sid).state], [false, 'changed', 'offered'], 'the reset\'s yes moved the model');
+  assert.match(r.error, /changed while you were answering it, so nothing was armed/);
+  assert.equal(w.arm(x.sid, 'once', 'opus').ok, true);
+  const y = one('g');
+  w.onEvent(y, { type: 'turn.ended', status: 'error', error: 'You\'ve hit your limit · resets 4pm' });
+  assert.deepEqual([w.arm(y.sid, 'once', 'opus').code, last(y.sid).state], ['changed', 'offered'], 'the step\'s yes armed the reset\'s line');
+  assert.equal(w.arm(y.sid, 'once').ok, true);
+  // the command names it only as a short word
+  const sid = 'a'.repeat(16);
+  assert.deepEqual([validateCommand({ cmd: 'wake.arm', sid, to: 'opus' }).ok, validateCommand({ cmd: 'wake.arm', sid, to: 'o'.repeat(17) }).ok, validateCommand({ cmd: 'wake.arm', sid, to: 3 }).ok], [true, false, false]);
+  w.dispose();
+});
+
+await ok('a move refused: no line, and the person is told; the person\'s line or a stop while it moves calls the line off', async () => {
+  const a = stepper({ conf: { wake: { steps: { '': true } } }, setModel: async () => ({ ok: false, error: 'that model is not on this plan' }) });
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  await a.c.to(a.c.now() + STEP_MS);
+  await until(() => a.last(a.x.sid).why, 'its end');
+  assert.equal(a.last(a.x.sid).why, 'step-failed');
+  assert.deepEqual(a.sent, []);
+  assert.match(a.notices.join('\n'), /could not move this conversation to Opus \(that model is not on this plan\)/);
+  a.w.dispose();
+  for (const what of ['line', 'stop', 'cancel']) {
+    let release = null;
+    const b = stepper({ conf: { wake: { steps: { '': true } } }, setModel: async (s, m, { moves }) => { moves.push(m); await new Promise((r) => { release = r; }); return { ok: true }; } });
+    b.w.onEvent(b.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    const fired = b.c.to(b.c.now() + STEP_MS);
+    await until(() => release, 'the move under way');
+    if (what === 'line') b.w.onEvent(b.x, { type: 'message.user', text: 'I am back' });
+    if (what === 'stop') b.w.stopped(b.x.sid);
+    if (what === 'cancel') assert.equal(b.w.cancel(b.x.sid), true);
+    release();
+    await fired; await tick(30);
+    assert.deepEqual(b.sent, [], `a line went on after ${what}`);
+    assert.deepEqual(b.moves, ['opus']);
+    assert.deepEqual(b.w.status(null).entries, [], `left on its way after ${what}`);
+    b.w.dispose();
+  }
+});
+
+await ok('no step: a refusal naming a model the conversation is not on, the last rung, another tool, the plan\'s own limit, or no way to move', async () => {
+  const cases = [
+    { model: 'opus', error: OWN('Fable'), why: 'a model it is not on' },
+    { model: 'haiku', error: OWN('Haiku'), why: 'the last rung' },
+    { provider: 'codex', error: OWN('Fable'), why: 'another tool' },
+    { error: 'You\'ve hit your limit · resets 4pm', why: 'the plan\'s own limit' },
+    { withMoves: false, error: OWN('Fable'), why: 'no way to move' },
+  ];
+  for (const k of cases) {
+    const a = stepper({ conf: { wake: { steps: { '': true } } }, ...(k.model ? { model: k.model } : {}), ...(k.provider ? { provider: k.provider } : {}), ...(k.withMoves === false ? { withMoves: false } : {}) });
+    a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: k.error });
+    const e = a.last(a.x.sid);
+    assert.equal(e.state, 'offered', k.why);
+    assert.ok(!('step' in e), `a step for ${k.why}`);
+    a.w.dispose();
+  }
+  // the default model (none chosen): the refusal's word is taken
+  const d = stepper({ model: null });
+  d.w.onEvent(d.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  assert.deepEqual(d.last(d.x.sid).step, { from: 'fable', to: 'opus' });
+  d.w.dispose();
+});
+
+await ok('its own line refused again counts as one of its own; the ladder goes down a rung each time and ends at Haiku', async () => {
+  // (the reset's always on too: only the cap keeps the last offer from arming. A second reader)
+  const a = stepper({ conf: { wake: { steps: { '': true }, always: { '': true } } } });
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+  await a.c.to(a.c.now() + STEP_MS);
+  await until(() => a.sent.length === 1, 'the first line');
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Opus') });
+  assert.deepEqual(a.last(a.x.sid).step, { from: 'opus', to: 'sonnet' });
+  assert.equal(a.last(a.x.sid).state, 'armed');
+  await a.c.to(a.c.now() + STEP_MS);
+  await until(() => a.sent.length === 2, 'the second line');
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Sonnet') });
+  await a.c.to(a.c.now() + STEP_MS);
+  await until(() => a.sent.length === 3, 'the third line');
+  assert.deepEqual(a.moves, ['opus', 'sonnet', 'haiku']);
+  assert.deepEqual(a.sent.map((m) => m.text), [wakeStepLine('fable', 'opus'), wakeStepLine('opus', 'sonnet'), wakeStepLine('sonnet', 'haiku')]);
+  // Haiku's own: nothing below it, and three of its own refused in a row: offered, not armed, the reset's always on
+  a.w.onEvent(a.x, { type: 'turn.ended', status: 'error', error: OWN('Haiku') });
+  assert.equal(a.last(a.x.sid).state, 'offered', 'armed past the cap');
+  assert.ok(!('step' in a.last(a.x.sid)));
+  a.w.dispose();
+});
+
+await ok('kept across a restart: a whole step goes on after it; one not whole is let go, never sent as the reset\'s line', async () => {
+  const sid = (ch) => ch.repeat(16);
+  const armed = {
+    [sid('k')]: { until: 1_000_100, resetsAt: null, by: 'once', cwd: '/x', provider: 'claude', step: { from: 'fable', to: 'opus' } },
+    [sid('l')]: { until: 1_000_100, resetsAt: null, by: 'once', cwd: '/x', provider: 'claude', step: { from: 'fable', to: 'sonnet' } },
+    [sid('m')]: { until: 1_000_100, resetsAt: null, by: 'always', cwd: '/x', provider: 'claude', step: 'opus' },
+    [sid('n')]: { until: 1_000_100, resetsAt: null, by: 'once', cwd: '/x', provider: 'claude' },
+  };
+  const a = stepper({ conf: { wake: { armed } } });
+  for (const ch of ['k', 'l', 'm', 'n']) a.one(ch);
+  a.w.init();
+  const got = Object.fromEntries(a.w.status(null).entries.map((e) => [e.sid, e.step || null]));
+  assert.deepEqual(got, { [sid('k')]: { from: 'fable', to: 'opus' }, [sid('n')]: null });
+  // (and they go on: the step moved, then its line; the plain one its own. A second reader)
+  await a.c.to(a.c.now() + KEEP_RESTART_MS + 1);
+  await until(() => a.sent.length >= 2, 'their lines');
+  await tick(30);
+  assert.deepEqual(a.moves, ['opus']);
+  assert.deepEqual(a.sent.map((m) => [m.sid, m.text]).sort(), [[sid('k'), wakeStepLine('fable', 'opus')], [sid('n'), WAKE_LINE]]);
+  assert.deepEqual([wholeStep({ from: 'haiku', to: 'fable' }), wholeStep(null), wholeStep({ from: 'opus', to: 'sonnet' })], [null, null, { from: 'opus', to: 'sonnet' }]);
+  a.w.dispose();
+});
+
+await ok('the plan\'s word first, then the turn\'s end naming one model: the offer becomes a step; a reset said later never moves one armed; one nobody takes lapses, never said as a reset', async () => {
+  const PLAN = { type: 'usage.limits', status: 'rejected', windows: [{ kind: 'five_hour', utilization: 1, resetsAt: 2_000_000 }] };
+  {
+    const { w, x, last } = stepper();
+    w.onEvent(x, { type: 'subagent.started', taskId: 't1', background: true });
+    w.onEvent(x, PLAN);
+    assert.deepEqual([last(x.sid).state, last(x.sid).step], ['offered', undefined], 'the plan\'s word alone is the reset\'s offer');
+    w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    assert.deepEqual([last(x.sid).state, last(x.sid).step], ['offered', { from: 'fable', to: 'opus' }], 'the turn\'s end named Fable\'s own limit, and the offer was not made a step');
+    w.dispose();
+  }
+  {
+    const { c, w, x, last } = stepper({ conf: { wake: { steps: { '': true } } } });
+    w.onEvent(x, { type: 'subagent.started', taskId: 't1', background: true });
+    w.onEvent(x, PLAN);
+    assert.equal(last(x.sid).state, 'offered', 'the step\'s always armed the reset\'s offer');
+    w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    assert.deepEqual([last(x.sid).state, last(x.sid).by, last(x.sid).until], ['armed', 'always', c.now() + STEP_MS], 'once a step, the step\'s always arms it');
+    w.dispose();
+  }
+  {
+    const { c, w, x, last, moves, sent } = stepper();
+    w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    const r = w.arm(x.sid, 'once', 'opus');
+    assert.equal(r.until, c.now() + STEP_MS);
+    w.onEvent(x, { type: 'subagent.started', taskId: 't1', background: true });
+    w.onEvent(x, PLAN);
+    assert.deepEqual([last(x.sid).state, last(x.sid).resetsAt, last(x.sid).until], ['armed', 2_000_000, r.until], 'a reset said later moved the armed step to it');
+    await c.to(r.until);
+    await until(() => sent.length, 'its line, a few seconds on');
+    assert.deepEqual([moves, sent.map((m) => m.text)], [['opus'], [wakeStepLine('fable', 'opus')]]);
+    w.dispose();
+  }
+  {
+    const { c, w, x, last, moves, sent } = stepper();
+    w.onEvent(x, { type: 'turn.ended', status: 'error', error: OWN('Fable') });
+    const at = last(x.sid).until;
+    assert.equal(at, c.now() + KEEP_RETRY_MS, 'with no reset known, a quarter of an hour on');
+    await c.to(at);
+    assert.deepEqual([last(x.sid).state, last(x.sid).why], ['none', 'lapsed'], 'a step nobody took said as the plan\'s reset');
+    assert.deepEqual([moves, sent], [[], []]);
+    w.dispose();
+  }
+});
+
+await ok('the real engine: Fable\'s own limit is offered as a step, and just this time moves the conversation to Opus, where its line goes on', async () => {
+  const st2 = createStore(join(base, 'config-step'));
+  st2.setConfig({ signIn: true });
+  st2.setFolder(repo, { trusted: true, trustedAt: Date.now(), lastUsed: Date.now(), name: 'repo', mode: 'auto' });
+  const envS = { ...env, FAKE_CLAUDE_MODEL_LIMIT: 'fable' };
+  delete envS.FAKE_CLAUDE_LIMIT_TURNS;
+  const S2 = engineOn(st2, FAKE, envS);
+  const sid = await S2.refusedOne();
+  const offer = await until(() => S2.wakes(sid).find((e) => e.state === 'offered'), 'the offer');
+  assert.deepEqual(offer.step, { from: 'fable', to: 'opus' });
+  assert.match(S2.ended(sid)[1].error, /Fable limit/);
+  const st = await S2.engine.handle({ cmd: 'wake.status', owner: A });
+  assert.deepEqual([st.always, st.steps], [false, false]);
+  assert.deepEqual(st.entries.map((e) => e.step), [{ from: 'fable', to: 'opus' }]);
+  // (a page from before steps says yes with no model named: nothing is armed)
+  assert.equal((await S2.engine.handle({ cmd: 'wake.arm', sid, owner: A })).code, 'changed');
+  const r = await S2.engine.handle({ cmd: 'wake.arm', sid, to: 'opus', owner: A });
+  assert.equal(r.ok, true, r.error);
+  await S2.clock.to(r.until);
+  await until(() => S2.autos().length, 'its line');
+  assert.equal(S2.autos()[0].text, wakeStepLine('fable', 'opus'));
+  assert.ok(S2.live.some((e) => e.type === 'model.changed' && e.sid === sid && e.model === 'opus'), 'the picker was not moved');
+  await until(() => S2.ended(sid).length >= 3, 'its turn');
+  assert.equal(S2.ended(sid)[2].status, 'success', 'its line was refused on Opus');
+  // the step's own always, through the engine's command, for this account only
+  const set = await S2.engine.handle({ cmd: 'wake.set', always: true, step: true, owner: A });
+  assert.deepEqual([set.ok, set.always, set.steps], [true, false, true]);
+  assert.deepEqual((await S2.engine.handle({ cmd: 'wake.status', owner: B })).steps, false, 'another account\'s always');
+  await S2.engine.handle({ cmd: 'wake.set', always: false, owner: A });
+  assert.deepEqual(st2.config().wake.steps, {});
+  await S2.engine.handle({ cmd: 'session.stop', sid, owner: A });
+  S2.engine.shutdown();
+});
+
+await ok('the real engine: a model the person picks while the step moves the conversation is heard as they ask for it, before Claude Code says it back: theirs is put back over the move, and no line goes', async () => {
+  const st3 = createStore(join(base, 'config-step-pick'));
+  st3.setConfig({ signIn: true });
+  st3.setFolder(repo, { trusted: true, trustedAt: Date.now(), lastUsed: Date.now(), name: 'repo', mode: 'auto' });
+  const envS = { ...env, FAKE_CLAUDE_MODEL_LIMIT: 'fable' };
+  delete envS.FAKE_CLAUDE_LIMIT_TURNS;
+  const moves = [];
+  let answer = null;   // the person's own pick: asked of Claude Code, which answers it only when the test lets it
+  const S3 = engineOn(st3, FAKE, envS, {
+    // the move: on its way until the person's pick has been asked of Claude Code, which says nothing back meanwhile,
+    // so only the asking can tell the waker of it
+    setModel: async (s, m) => {
+      moves.push(m);
+      if (moves.length > 1) return { ok: true };   // theirs, put back over the move
+      const real = s.adapter.setModel;
+      await new Promise((asked) => { s.adapter.setModel = (mm) => { asked(); return new Promise((r) => { answer = () => real(mm).then(r); }); }; });
+      return { ok: true };
+    },
+  });
+  const sid = await S3.refusedOne();
+  await until(() => S3.wakes(sid).find((e) => e.state === 'offered'), 'the offer');
+  const r = await S3.engine.handle({ cmd: 'wake.arm', sid, to: 'opus', owner: A });
+  assert.equal(r.ok, true, r.error);
+  await S3.clock.to(r.until);
+  await until(() => moves.length, 'the move');
+  const pick = S3.engine.handle({ cmd: 'session.setModel', sid, model: 'sonnet', owner: A });
+  await until(() => S3.wakes(sid).some((e) => e.state === 'none' && e.why === 'picked'), 'called off by their pick');
+  assert.deepEqual(moves, ['opus', 'sonnet'], 'theirs was not put back over the move');
+  assert.deepEqual(S3.autos(), [], 'a line went over the model they chose');
+  answer();
+  assert.equal((await pick).ok, true);
+  await S3.engine.handle({ cmd: 'session.stop', sid, owner: A });
+  S3.engine.shutdown();
+});
+
 console.log('\nthe sheet and the terms:');
 
 await ok('the sheet\'s words and its field in the terms say the same: one line, spending the plan, with the page closed, and how to call it off', () => {
@@ -633,6 +1074,29 @@ await ok('the sheet\'s words and its field in the terms say the same: one line, 
     assert.ok(plain(view).includes(said), 'the sheet does not say: ' + said);
   }
   assert.match(view, /kind: 'kode-wake', title: 'Go on by itself when the limit resets\?', note: WAKE_NOTE, always: 'always', once: 'just this time', cancel: 'no'/);
+});
+
+await ok('the step\'s sheet and its words in the terms: its own line word for word, one step down, never back by itself, how to call it off; the engine takes its own always', () => {
+  const legal = readFileSync(join(ROOT, 'legal.html'), 'utf8');
+  const field = (/<li id="terms-wake">([\s\S]*?)<\/li>/.exec(legal) || [])[1] || '';
+  // (its note joins single-quoted and template parts)
+  const view = readFileSync(join(ROOT, 'src', 'code', 'code-view.js'), 'utf8').replace(/[`']\s*\n\s*\+\s*[`']/g, '').replace(/\\'/g, "'");
+  const plain = (t) => t.replace(/&quot;|"/g, '').toLowerCase();
+  const tag = /^\[after the limit\] /;
+  assert.ok(plain(view).includes(plain(wakeStepLine('${F}', '${T}').replace(tag, ''))), 'the sheet does not quote the line it sends');
+  assert.ok(plain(field).includes(plain(wakeStepLine('fable', 'opus').replace(tag, ''))), 'the terms do not quote the line it sends');
+  for (const said of ['one step down', 'as you would in the model picker (fable, then opus, then sonnet, then haiku)', 'a few seconds after the refusal',
+    'it does not move the conversation back by itself', 'the model picker shows the model, and you move it',
+    'a line of yours before it goes, choosing a model yourself, stopping the conversation, or cancel calls it off',
+    'spends your plan as it would if you wrote it', 'it works with this page closed', 'until you choose ask me each time', 'never turns on usage credits', 'switches rapid off and holds ultracode']) {
+    assert.ok(plain(field).includes(said), 'the terms do not say: ' + said);
+    assert.ok(plain(view).includes(said), 'the sheet does not say: ' + said);
+  }
+  assert.ok(plain(field).includes('its always is kept apart from the one above'), 'the terms do not say its always is its own');
+  assert.ok(plain(field).includes('ask me each time takes back both always answers'), 'the terms do not say ask me each time takes back both');
+  assert.match(view, /kind: 'kode-wake-step', title: `Go on by itself on \$\{MODEL_WORD\[step\.to\]\}\?`, note: wakeStepNote\(step\), always: 'always', once: 'just this time', cancel: 'no'/);
+  assert.deepEqual(validateCommand({ cmd: 'wake.set', always: true, step: true, owner: A }), { ok: true });
+  assert.equal(validateCommand({ cmd: 'wake.set', always: true, step: 'yes' }).ok, false);
 });
 
 clearTimeout(watchdog);

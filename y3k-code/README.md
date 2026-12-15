@@ -72,6 +72,26 @@ back in it, keep going switched on for it, or *cancel* calls it off. It never sp
 presence's hands, and after three of its own lines are refused in a row it
 asks again instead of going on.
 
+
+**One model's own limit, with keep going off (0.3.37).** When the refusal is
+one model's own ("You've hit your Fable limit") in a Claude Code conversation
+on that model, with a model below it, the offer is a step instead: *Go on, on
+Opus*. With your yes, a few seconds later the engine moves the conversation one
+step down, as the model picker would, and sends one line that names both
+models. Its "always" is its own (`config.json` `wake.steps`): an "always" said
+for the reset does not cover a change of model, and *ask me each time* takes
+back both. A line of yours before it goes, a model you pick yourself (even
+while it moves: yours is put back over its move), stopping the conversation,
+or *cancel* calls it off; a move the picker refuses sends nothing and says why.
+A yes names the step its sheet showed (`wake.arm` takes `to`): one that names
+another step, or none (the reset's sheet, a page from before 0.3.37), arms
+nothing (`code: 'changed'`). A model you pick is heard as you ask for it
+(`session.setModel` tells the waker and keep going before it asks Claude
+Code), not only when Claude Code says it back, which can come after the move
+is done. It never moves the conversation back by itself. Haiku, other tools, the
+presence's hands, and a refusal naming a model the conversation is not on wait
+for the reset as before.
+
 **It makes room sooner (0.3.28).** Every step of a turn re-reads the whole
 conversation, so the conversation's size is what a turn costs. Left alone in
 these sessions, Claude Code makes room only when the model's window is nearly

@@ -5381,7 +5381,8 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual([...card.querySelectorAll('button')].map((b) => b.textContent), ['no', 'just this time', 'always']);
       card.querySelector('button.consent-once').click();
       await settle();
-      assert.deepEqual(asked('wake.arm').map((o) => o.sid), [sid]);
+      // (the reset's sheet names no model: it never arms a step)
+      assert.deepEqual(asked('wake.arm').map((o) => [o.sid, o.to]), [[sid, undefined]]);
       assert.equal(asked('wake.set').length, 0, 'once is not always');
       cv._feed({ sid, type: 'wake.changed', state: 'armed', resetsAt, until: resetsAt + 20000, by: 'once' });
       tick();
@@ -5440,6 +5441,71 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       cv._feed({ sid: 'wk-other', type: 'wake.changed', state: 'offered', resetsAt, until: resetsAt + 20000, by: null });
       tick();
       assert.ok(!$('div.cv-wake'), 'another conversation\'s refusal is said here');
+      cv.close();
+    });
+    // (y3kode 0.3.37) ONE MODEL'S OWN LIMIT: the step named where the person types, its own sheet and its own always
+    // (kept by the engine as steps); armed, it goes a few seconds on; "ask me each time" takes back both
+    await ok('one model\'s own limit: the step said where the person types, its own sheet and always, and ask me each time takes back both', async () => {
+      sent.length = 0;
+      const cv = await viewWith('wakestep', { toast: () => {}, link: { companion: () => null } });
+      const sid = 'wk2';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/wk2', mode: 'auto' });
+      cv._feed({ sid, type: 'session.state', state: 'idle' });
+      cv.open();
+      await settle();
+      tick();
+      cv._hello({ version: '0.3.37', wake: true });
+      const step = { from: 'fable', to: 'opus' };
+      const offered = () => cv._feed({ sid, type: 'wake.changed', state: 'offered', resetsAt: null, until: Date.now() + 900000, by: null, step });
+      offered(); tick();
+      const line = $('div.cv-wake');
+      assert.ok(line, 'the step is not said where the person types');
+      assert.equal(line.querySelector('span.cv-small').textContent, 'Fable\'s own limit is reached.');
+      assert.deepEqual([...line.querySelectorAll('button')].map((b) => b.textContent), ['Go on, on Opus']);
+      // a browser that remembers the step's "always" is not taken for it: the engine says it is off for this account
+      globalThis.localStorage.setItem('y3k.consent.kode-wake-step', 'always');
+      line.querySelector('button.cv-link').click();
+      await settle();
+      const card = document.querySelector('div.consent-card');
+      assert.ok(card, 'it moved the model without asking');
+      assert.equal(card.querySelector('h3.consent-title').textContent, 'Go on by itself on Opus?');
+      const note = card.querySelector('p.consent-note').textContent;
+      assert.match(note, /"Fable's own limit was reached, so y3kode moved this conversation to Opus\. Go on from where it stopped you/);
+      assert.match(note, /It does not move the conversation back by itself/);
+      assert.deepEqual([...card.querySelectorAll('button')].map((b) => b.textContent), ['no', 'just this time', 'always']);
+      card.querySelector('button.consent-once').click();
+      await settle();
+      // (its yes names the step it showed: the engine arms nothing else on it)
+      assert.deepEqual(asked('wake.arm').map((o) => [o.sid, o.to]), [[sid, 'opus']]);
+      assert.equal(asked('wake.set').length, 0, 'once is not always');
+      cv._feed({ sid, type: 'wake.changed', state: 'armed', resetsAt: null, until: Date.now() + 3000, by: 'once', step });
+      tick();
+      assert.equal($('div.cv-wake').querySelector('span.cv-small').textContent, 'Moving to Opus and going on, in a moment');
+      assert.deepEqual([...$('div.cv-wake').querySelectorAll('button')].map((b) => b.textContent), ['cancel']);
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      assert.deepEqual(asked('wake.cancel').map((o) => o.sid), [sid], 'cancel is one press');
+      cv._feed({ sid, type: 'wake.changed', state: 'none', resetsAt: null, until: null, by: null, why: 'no' });
+      tick();
+      assert.ok(!$('div.cv-wake'));
+      // "always": the step's own, said to the engine as the step's
+      offered(); tick();
+      $('div.cv-wake button.cv-link').click();
+      await settle();
+      document.querySelector('div.consent-card button.consent-always').click();
+      await settle();
+      assert.deepEqual(asked('wake.set').map((o) => [o.always, o.step]), [[true, true]]);
+      cv._feed({ sid, type: 'wake.changed', state: 'armed', resetsAt: null, until: Date.now() + 3000, by: 'always', step });
+      tick();
+      const each = [...$('div.cv-wake').querySelectorAll('button')].find((b) => b.textContent === 'ask me each time');
+      assert.ok(each, 'always, with no way back to asking');
+      globalThis.localStorage.setItem('y3k.consent.kode-wake', 'always');
+      each.click();
+      await settle();
+      assert.deepEqual(asked('wake.set').map((o) => o.always), [true, false]);
+      assert.equal(asked('wake.set')[1].step, undefined, 'ask me each time is said for both, not the step alone');
+      assert.equal(globalThis.localStorage.getItem('y3k.consent.kode-wake-step'), null, 'this browser still answers the step always');
+      assert.equal(globalThis.localStorage.getItem('y3k.consent.kode-wake'), null, 'this browser still answers the reset always');
       cv.close();
     });
     if (!hadStore) delete globalThis.localStorage;

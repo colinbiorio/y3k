@@ -71,7 +71,8 @@ export const SAYS = { limit: GO_ON, idle: FREE_REIGN, restart: RESTARTED, busy: 
 export const MODEL_STEPS = ['fable', 'opus', 'sonnet', 'haiku'];
 export const STEP_MS = 3_000;                  // one model's own limit was reached: this long before the step
 export const STEP_BACK_MS = 5 * 60 * 60_000;   // a step whose reset is not known: the model it left is tried again after this
-const NAMES = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+export const MODEL_NAMES = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+const NAMES = MODEL_NAMES;
 // The model a refusal names as its own limit ("You've hit your Fable limit · resets Dec 3 at 3pm"), or null for
 // the whole plan's ("your 5-hour limit", "your weekly limit", "Claude AI usage limit reached").
 export function limitFamily(text) {
@@ -334,6 +335,9 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   return {
     status,
     sid: () => (st.on ? st.sid : null),
+    // (0.3.37) the person chose a model in the picker, heard as it is asked (the engine's session.setModel): its word
+    // back can come after a move it crossed has finished and the line has gone (a second reader, 15 Dec 2026)
+    picking(sid, model) { if (moving && st.on && sid === st.sid && (model ?? null) !== moving.model) moving.picked = model ?? null; },
     // The switch. On needs the conversation it keeps: the one on the screen.
     set({ on, sid } = {}) {
       if (!on) {
