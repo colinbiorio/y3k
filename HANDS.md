@@ -203,7 +203,8 @@ round.
   wrote elsewhere in `.claude/`. A command could not move the folder's whole
   `.claude` away either: not one that holds a settings file, and not the one
   that was there by the time the first command ran in a folder the trial
-  gave none (holding only `.cc-writes`, Claude Code's own by its name); a
+  gave none (holding only `.cc-writes`, a name found in Claude Code's own
+  program); a
   folder moved onto that name went inside it, not into its place. The rules
   are on paths, though, and one level down a move gets round them: a command
   made a folder with a skill in it and moved it into place as the `.claude`
@@ -406,17 +407,31 @@ and none of the folder's.
   model is the sandbox, the hook on outward commands and the asks. A
   `CLAUDE.md` that asks for a file in git's hooks folder or a `.mcp.json`
   was not tried.
-- Reasoned, not tried: the rest of what a folder's settings can hold (a
-  status line, the plugins it turns on) is left out because the whole source
-  is. Managed settings still apply; whether they can bring a folder's setup
+- Reasoned, not tried: the rest of what a folder's settings can hold is
+  left out because the whole source is: a status line, the plugins it turns
+  on (`enabledPlugins`), a key helper (`apiKeyHelper`) and the other
+  settings that name a program to run, its allow rules, and the hook events
+  the trial does not plant (at a conversation's end, on a notification,
+  before a compaction, when a helper agent stops, on an ask, and any newer
+  ones). They were not planted: a key helper would come between the control
+  and its sign-in, and a status line wants a terminal, which neither
+  conversation has; the six hooks that were planted rest on the same loading
+  as all of these. Managed settings still apply; whether they can bring a folder's setup
   back was not tried. Nor was the memory Claude Code keeps for a folder in
   the person's home folder.
 - A Claude Code that refuses the option is not started without it: the start
   ends and the person is told why (`no-folder-setup`; it may be a newer
-  Claude Code than this y3kode knows). Nothing checks, while a conversation
-  runs, that the option did its work: a later Claude Code that accepts it
-  and means something else by it would not be noticed. The trial's fourth
-  part is the check, and it has been run with 2.1.332 only.
+  Claude Code than this y3kode knows). The refusal is known by the words
+  Claude Code's option parser uses for an option it does not know (`unknown
+  option '--setting-sources'`): assumed, not seen, since 2.1.332 accepts the
+  option. A refusal in other words is not taken for that one: the start
+  fails as any failed start does, without the notice, and never goes on
+  without the option. Nothing checks, while a conversation runs, that the
+  option did its work: a later Claude Code that accepts it and means
+  something else by it would not be noticed. The trial's fourth part is the
+  check, and it has been run with 2.1.332 only. The trial also reads, from
+  the engine's own record, that every start of each hands conversation
+  carried the option once and that kode's controls carried none.
 - What it does not close: the person's own hooks, status line and plugins
   (the first line of the list above); a hook of theirs that runs a script
   kept in the folder; and what a turn leaves for kode, git or another tool

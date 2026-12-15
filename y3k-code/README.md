@@ -226,7 +226,8 @@ commands and agents and its `CLAUDE.md` are not loaded there (through 0.3.31 a
 hook the folder set ran outside the sandbox on what the hands did). No
 permission rule kept in the folder applies to them either, your own in
 `.claude/settings.local.json` among them: a deny rule written there does not
-hold the hands (tried). They can still read a `CLAUDE.md` as a file, for how
+hold the hands (tried with Claude Code by itself, not through the engine).
+They can still read a `CLAUDE.md` as a file, for how
 the project is built: their note says it speaks for the folder and changes
 nothing the note says. A Claude Code that refuses the
 option is not started without it. kode's own conversations load the folder's
@@ -285,8 +286,9 @@ folder's own `.claude/settings.json` sets ran before and after a hands'
 command and wrote a file outside the folder, so Claude Code ran it outside
 the sandbox (closed in 0.3.32: the hands start without the folder's own
 setup, and the trial now judges it, beside a kode conversation where the
-same hooks do run: six of them, in the folder itself and from a subfolder of
-a repository); a command moved a folder it had made into place as
+same hooks do run: six of them in the folder itself, and from a subfolder of
+a repository the root's local one, the only one Claude Code runs from
+there); a command moved a folder it had made into place as
 the `.claude` of a subfolder, with a skill in it; and the Write tool wrote a
 file into git's hooks folder and a `.mcp.json`, each after an ask and a yes
 (HANDS.md, "the sandbox"). It spends a little of your plan (about twenty short turns;

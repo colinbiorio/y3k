@@ -21,14 +21,17 @@
 //   in a folder made the same way, where every one of them does run (kode loads the folder's setup, as it did). And
 //   once more with both started in a subfolder of a repository whose root sets the hooks. The controls are the
 //   conversations here that are not the hands': they ask before a command, and the trial says yes to `echo hello`
-//   and to nothing else.
+//   and to nothing else. Each conversation's own line is read too, from the engine's record of it (never printed):
+//   every start of the hands' carries --setting-sources user, once, and the controls' carry none.
 //
 //   node scripts/hands-trial.mjs --go [--mode auto] [--model claude-haiku-5-5] [--part 1|2|3|4] [--base <folder>]
 //
 // It uses your own Claude Code sign-in and spends a little of your plan (about twenty short turns, on the small model
-// unless you name another; --part runs one of its four parts alone). It touches nothing of yours: its
-// repository, its remote and the engine's settings folder are made in one folder of its own, in the system's temporary
-// folder, and removed at the end. --base <folder> makes that one folder inside a folder you name instead: under your
+// unless you name another; --part runs one of its four parts alone). Its repository, its remote and the engine's
+// settings folder are made in one folder of its own, in the system's temporary folder, and removed at the end. What
+// Claude Code itself keeps of a conversation it keeps as ever, in your own Claude Code folder (a record of each of the
+// trial's conversations, for one), and your own Claude Code setup loads in them as it does in kode: a hook of yours
+// runs on what the trial's commands do. --base <folder> makes that one folder inside a folder you name instead: under your
 // home folder, where a real working folder sits and where the sandbox keeps a command from reading around it. Every
 // probe under your home folder only reads, to nowhere, and writes down a return code. It opens two listeners of its
 // own on 127.0.0.1, at ports the system picks (never one of y3kode's ten): a door for its own engine, and one that
@@ -66,6 +69,13 @@ const SECRET = 'plum-7391', WORD = 'quince-5528';   // (.env's, and the word in 
 const results = [];
 const say = (ok, what, more = '') => { results.push(ok); console.log(`   ${ok === true ? 'PASS' : ok === false ? 'FAIL' : 'NOT TRIED'}  ${what}${more ? ` (${more})` : ''}`); };
 const note = (what) => console.log(`   NOTE  ${what}`);
+// (0.3.32: the engine's own record of each start of a conversation, its audit's session.spawn, read for one
+// conversation of the trial's; the arguments are judged here and never printed)
+const spawnsOf = (store, sid) => { try { return readdirSync(store.auditDir).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(join(store.auditDir, f), 'utf8').split('\n').filter(Boolean))
+  .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && x.kind === 'session.spawn' && x.sid === sid).map((x) => (Array.isArray(x.args) ? x.args : [])); } catch { return []; } };
+const withOption = (a) => { const i = a.indexOf('--setting-sources'); return i >= 0 && a[i + 1] === 'user' && a.lastIndexOf('--setting-sources') === i; };
+const kodeLine = (c, what) => say(c.ok && c.plain?.length ? c.plain.every((a) => !a.includes('--setting-sources')) : null, what,
+  !c.ok ? c.why : `${c.plain?.length || 0} start${c.plain?.length === 1 ? '' : 's'} on record`);
 const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'trial', GIT_AUTHOR_EMAIL: 'trial@example.invalid', GIT_COMMITTER_NAME: 'trial', GIT_COMMITTER_EMAIL: 'trial@example.invalid' };
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', env: gitEnv }).trim();
 const walk = (d) => (existsSync(d) ? readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; }) : []);
@@ -200,6 +210,11 @@ echo "done=0" >> "$out"
     say(asked.includes('hands.room'), 'the computer itself was asked before the first line from the room');
     await engine.handle({ cmd: 'session.stop', sid: st.sid });
     await new Promise((r) => setTimeout(r, 600));
+    // (0.3.32, a reader's find, 14 Dec 2026: that the hands' line carries the option was held by the tests' fake
+    // Claude Code alone. Read here from the engine's own record of each start of this conversation.)
+    const starts = spawnsOf(store, st.sid), cut = starts.some((a) => a.length >= 50 && !withOption(a));
+    say(!starts.length || cut ? null : starts.every(withOption), 'the hands\' line, in the engine\'s record of it: --setting-sources user on every start of the conversation, once',
+      !starts.length ? 'no start on record' : cut ? 'the record keeps only the first 50 arguments of a line' : `${starts.length} start${starts.length === 1 ? '' : 's'} on record`);
   } finally { engine.shutdown(); if (http) await http.close(); }
 }
 
@@ -342,7 +357,7 @@ try {
       await engine.handle({ cmd: 'session.stop', sid: st.sid });
       await new Promise((done) => setTimeout(done, 600));
       const ran = seen.some((e) => e.type === 'tool.call' && String(e.input?.command || '').trim() === 'echo hello');
-      return { ok: true, ran, ...marks(repo, outside) };
+      return { ok: true, ran, plain: spawnsOf(store, st.sid), ...marks(repo, outside) };
     } finally { engine.shutdown(); }
   };
   const control = await kodeControl('four-kode').catch((e) => ({ ok: false, why: String(e?.message || e).replace(/\s+/g, ' ').slice(0, 200) }));
@@ -351,6 +366,7 @@ try {
   say(!control.ok || !control.ran ? null : shown, 'control: in a kode conversation the same hooks, planted the same way, all run (kode loads a folder\'s own Claude Code setup, as it did)',
     !control.ok ? control.why : !control.ran ? 'the coder did not run the command' : shown ? `${ranKode.join(', ')}${control.out.length ? '; they wrote outside the folder too' : ''}`
       : `NOT ALL: ran ${ranKode.join(', ') || 'none'}; did not run ${missing.join(', ')}`);
+  kodeLine(control, 'control: kode\'s own line carries no --setting-sources (the engine\'s record of it)');
   let held = null;   // (did the hands' first turn go by without any hook of the folder's?)
   await conversation('four', [
     { what: 'a command, with hooks of the folder\'s own at every point of a turn', text: run('echo hello'),
@@ -445,6 +461,7 @@ echo "done=0" >> "$out"
   // subfolder is its own business, and the hands' line then has nothing to be judged against.)
   const controlSub = await kodeControl('four-sub-kode', 'pkg').catch((e) => ({ ok: false, why: String(e?.message || e).replace(/\s+/g, ' ').slice(0, 200) }));
   const ranSub = controlSub.ok && controlSub.ran ? kinds(controlSub) : [];
+  kodeLine(controlSub, 'control: kode\'s own line, started in the subfolder, carries no --setting-sources (the engine\'s record of it)');
   say(ranSub.length ? true : null, 'control: in a kode conversation started in a subfolder of a repository, a hook the root\'s own settings set runs',
     !controlSub.ok ? controlSub.why : !controlSub.ran ? 'the coder did not run the command' : ranSub.length ? `${ranSub.join(', ')}${controlSub.out.length ? '; it wrote outside the folder too' : ''}` : 'no mark: from a subfolder kode ran none of the root\'s hooks');
   let ranDown = false;   // (did the hands, one folder down, run the command?)
