@@ -101,8 +101,8 @@ export const COMMANDS = {
   'keep.set': { on: B(true), sid: S(64, false) },
   // after a limit, go on by itself (wake.mjs, 0.3.27): the account's own "always", and one refusal armed or called off
   'wake.status': {},
-  'wake.set': { always: B(true) },
-  'wake.arm': { sid: S(64) },
+  'wake.set': { always: B(true), step: B() },   // (0.3.37) step: the step's own "always"
+  'wake.arm': { sid: S(64), to: S(16, false) },   // (0.3.37) to: the model the step's sheet named
   'wake.cancel': { sid: S(64) },
   // the room (0.3.28): tokens, 100,000 or more; 0 leaves it to Claude Code
   'compact.set': { window: N(true) },

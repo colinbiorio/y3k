@@ -18,7 +18,7 @@ export function createState() {
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
-    wake: new Map(), wakeAlways: null,
+    wake: new Map(), wakeAlways: null, wakeSteps: null,   // (0.3.37: an entry's step { from, to }; the account's "always" for steps)
     compares: new Map(),  // id → a /compare group: the question, the session it was asked from, the ones asked beside it (openCompare)
   };
 }
@@ -334,7 +334,8 @@ export function apply(S, e, { replay = false } = {}) {
     // (the conversation's own line in the dock: drawn with it, `meta`)
     case 'wake.changed':
       if (e.sid) {
-        if (e.state === 'offered' || e.state === 'armed') S.wake.set(e.sid, { state: e.state, resetsAt: typeof e.resetsAt === 'number' ? e.resetsAt : null, until: typeof e.until === 'number' ? e.until : null, by: e.by || null });
+        if (e.state === 'offered' || e.state === 'armed') S.wake.set(e.sid, { state: e.state, resetsAt: typeof e.resetsAt === 'number' ? e.resetsAt : null, until: typeof e.until === 'number' ? e.until : null, by: e.by || null,
+          step: e.step && typeof e.step === 'object' && typeof e.step.from === 'string' && typeof e.step.to === 'string' ? { from: e.step.from, to: e.step.to } : null });
         else S.wake.delete(e.sid);
       }
       out.meta = true; return out;

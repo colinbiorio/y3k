@@ -1453,6 +1453,23 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.equal(u.sent[0], pickedLine('fable', 'sonnet'));
     assert.equal(u.k.status().stepped, undefined);
     u.k.dispose();
+    // (0.3.37) asked of the picker while it moves, its word back only after its own move is done: heard as it was asked
+    // (the engine's session.setModel), put back, and theirs is the step (a second reader, 15 Dec 2026)
+    const v = stepper({ model: 'fable' });
+    v.k.set({ on: true, sid: 's1' });
+    let release3; v.gate = new Promise((r) => { release3 = r; });
+    v.refused(ownLimit('Fable'));
+    await until(() => v.asked.length === 1, 1000);
+    v.k.picking('s1', 'sonnet');
+    v.k.picking('s2', 'haiku');   // (another conversation's pick is not this one's)
+    release3();
+    await until(() => v.asked.length === 2, 1000);
+    v.pick('sonnet');   // their word back, late
+    await until(() => v.sent.length === 1, 1000);
+    assert.deepEqual(v.moves, ['opus', 'sonnet'], 'its line went on over a model asked for while it moved');
+    assert.equal(v.sent[0], pickedLine('fable', 'sonnet'));
+    assert.equal(v.k.status().stepped, undefined);
+    v.k.dispose();
   });
 
   await aok('a move the picker refuses: said once, and the wait and the line after it name that model\'s own limit', async () => {
@@ -1539,6 +1556,82 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     // it goes on, and it does not move the model again each time it speaks (the picker's 'opus' is Claude Code's Opus)
     await until(() => ended().length >= 4, 6000);
     assert.equal(live.filter((e) => e.type === 'model.changed' && e.sid === st.sid).length, 1, 'it moved the model again');
+    await engine.handle({ cmd: 'keep.set', on: false });
+    await engine.handle({ cmd: 'session.stop', sid: st.sid });
+    engine.shutdown();
+    await tick(300);
+  });
+
+  await aok('in the engine: a model the person picks while keep going moves the conversation is heard as they ask for it, before Claude Code says it back: theirs wins, and the line says so', async () => {
+    const moves = [];
+    let answer = null;   // the person's own pick: asked of Claude Code, which answers it only when the test lets it
+    // the move: on its way until the person's pick has been asked of Claude Code, which says nothing back meanwhile,
+    // so only the asking can tell keep going of it
+    const setModel = async (s, m) => {
+      moves.push(m);
+      if (moves.length > 1) return { ok: true };   // theirs, put back over the move
+      const real = s.adapter.setModel;
+      await new Promise((asked) => { s.adapter.setModel = (mm) => { asked(); return new Promise((r) => { answer = () => real(mm).then(r); }); }; });
+      return { ok: true };
+    };
+    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-pick')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0', FAKE_CLAUDE_MODEL_LIMIT: 'fable', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2' }, bins, keep: { ...clocks, stepMs: 50, setModel } });
+    const live = [];
+    engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const st = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto' });
+    assert.equal(st.ok, true, st.error);
+    const ended = () => live.filter((e) => e.type === 'turn.ended' && e.sid === st.sid);
+    const autos = () => live.filter((e) => e.type === 'message.user' && e.auto === 'keep');
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'hello' });
+    await until(() => ended().length >= 1);
+    assert.equal((await engine.handle({ cmd: 'keep.set', on: true, sid: st.sid })).ok, true);
+    await until(() => moves.length, 6000);
+    const n = autos().length;
+    const pick = engine.handle({ cmd: 'session.setModel', sid: st.sid, model: 'sonnet' });
+    await until(() => moves.length >= 2, 6000);   // (theirs put back over the move, before Claude Code has said it back)
+    assert.deepEqual(moves.slice(0, 2), ['opus', 'sonnet']);
+    assert.equal(autos().length, n, 'a line went before Claude Code said their choice back');
+    answer();
+    assert.equal((await pick).ok, true);
+    await until(() => autos().length > n, 6000);
+    assert.equal(autos()[n].text, pickedLine('fable', 'sonnet'), 'the line spoke of the move, not of the model they chose');
+    await engine.handle({ cmd: 'keep.set', on: false });
+    await engine.handle({ cmd: 'session.stop', sid: st.sid });
+    engine.shutdown();
+    await tick(300);
+  });
+
+  await aok('in the engine: the very model keep going moves the conversation to, picked by the person while it moves, is not taken for a choice of theirs: nothing is moved again, and the step\'s own line goes', async () => {
+    const moves = [];
+    let answer = null;
+    // the move: on its way until the person's pick has been asked of Claude Code, then made (Claude Code says it back
+    // as it moves); their own pick, of the same model, is answered only when the test lets it
+    const setModel = async (s, m) => {
+      moves.push(m);
+      if (moves.length > 1) return { ok: true };
+      const real = s.adapter.setModel;
+      await new Promise((asked) => { s.adapter.setModel = (mm) => { asked(); return new Promise((r) => { answer = () => real(mm).then(r); }); }; });
+      return real(m);
+    };
+    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-same')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0', FAKE_CLAUDE_MODEL_LIMIT: 'fable', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2' }, bins, keep: { ...clocks, stepMs: 50, setModel } });
+    const live = [];
+    engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const st = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto' });
+    assert.equal(st.ok, true, st.error);
+    const ended = () => live.filter((e) => e.type === 'turn.ended' && e.sid === st.sid);
+    const autos = () => live.filter((e) => e.type === 'message.user' && e.auto === 'keep');
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'hello' });
+    await until(() => ended().length >= 1);
+    assert.equal((await engine.handle({ cmd: 'keep.set', on: true, sid: st.sid })).ok, true);
+    await until(() => moves.length, 6000);
+    const n = autos().length;
+    const pick = engine.handle({ cmd: 'session.setModel', sid: st.sid, model: 'opus' });
+    await until(() => autos().length > n, 6000);
+    assert.deepEqual(moves, ['opus'], 'it moved again over a pick of the model it was moving to');
+    assert.equal(autos()[n].text, stepLine('fable', 'opus'), 'the line spoke of a choice of theirs, not of the step');
+    answer();
+    assert.equal((await pick).ok, true);
     await engine.handle({ cmd: 'keep.set', on: false });
     await engine.handle({ cmd: 'session.stop', sid: st.sid });
     engine.shutdown();
