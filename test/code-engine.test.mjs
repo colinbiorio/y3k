@@ -977,6 +977,17 @@ await aok('a stop takes back the computer\'s question: off the terminal and the 
   assert.equal(await trust, false);
 });
 
+// The companion (bin/y3k-code.mjs) is where the desk meets the engine. Without `withdraw` a stop would leave komputer's
+// question on the terminal and the approval page until its two minutes ran out. Only the source is read here: starting
+// the companion would put a real computer behind a real question.
+ok('the companion gives its engine the desk\'s way to take a question back', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'y3k-code', 'bin', 'y3k-code.mjs'), 'utf8');
+  const at = src.indexOf('createEngine({ store, consent: desk.ask');
+  assert.ok(at > 0, 'the companion builds its engine on the desk');
+  const call = src.slice(at, src.indexOf('});', at));
+  assert.match(call, /\bwithdraw: desk\.withdraw\b/);
+});
+
 // A connector's environment can change what its command does (NODE_OPTIONS,
 // npm_config_registry), so the question names every variable and header it is
 // given — but never a token: those are its keys, and this text reaches the page
