@@ -71,7 +71,9 @@ command-line tool and turns what it does into one stream the page can draw.
    to forget or strike it. Never the session, never the code, never a key or a
    path. What it keeps from kode it hears again only alone with its person, off
    air. Each conversation is bound to the account that began it, so another
-   account signed in on the same browser never reaches it.
+   account signed in on the same browser never reaches it, nor hears of it:
+   not its first event, and not in the list a page is given when it says hello
+   (0.3.33).
 7. **Trust is granted on the machine, not in the page.** Pairing the site with the
    engine, trusting a folder, adding a connector, installing a tool and running a
    line in a folder's shell (`!`, 2026-10-30) are confirmed in a native dialog (desktop) or in the engine's own terminal or
@@ -207,11 +209,12 @@ the presence's own line.
   home screen, heard alone, when the page says they are offered.
 - The page offers them only when kode is paired here, the engine says hello at
   `HANDS_ENGINE` or later with its hands (`src/room-hands.js`: that constant is
-  the page's switch, 0.3.32, the engine that runs the hands' conversations in
-  Claude Code's own OS sandbox and starts them without the folder's own
-  Claude Code setup; the engine's hello must also say `hands: true`,
-  which is the engine's own switch and waits on Colin's word on `HANDS.md`'s
-  line about subscription sign-ins),
+  the page's switch, 0.3.33, the engine that runs the hands' conversations in
+  Claude Code's own OS sandbox, starts them without the folder's own
+  Claude Code setup and ends one whose row could not be written; the engine's
+  hello must also say `hands: true`, which is the engine's own switch, on
+  from 0.3.33 by Colin's word on `HANDS.md`'s line about subscription
+  sign-ins),
   and the person is the owner on their own home screen, not live, and kode is
   not already at a line of theirs from here. `main.js` acts on the block under
   the same gate as the sites it opens: a chat turn of this room, the person

@@ -958,8 +958,8 @@ const lookupName = async (name) => {
   if (name === 'lag.example.net') await new Promise((r) => setTimeout(r, 300));
   return name === 'home.example.net' ? [{ address: '192.168.1.1', family: 4 }] : [{ address: '93.184.216.34', family: 4 }];
 };
-// (0.3.31: the hands are awake in this engine, on a Mac whatever the computer the suite runs on. The real engine's are
-// asleep until the word is given: HANDS_ROOM, and the checks of it below.)
+// (the hands are awake in this engine, on a Mac whatever the computer the suite runs on. The real engine's are awake
+// from 0.3.33, by Colin's word: HANDS_ROOM, and the checks of it below.)
 // (The engine hands this system on to the adapter, which asks once more as it starts. On a Mac the adapter's own
 // reading of the system is the same, so there the handing-on shows only off a Mac, where every hands start in this
 // file needs it; that the adapter goes by what it is told is checked on its own, below: "asks once more".)
@@ -1242,6 +1242,104 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       assert.equal(again.ok, true, again.error);
       await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === again.sid && e.reason === 'crashed'), 'the second hands\' conversation, ended');
       assert.deepEqual(tried().map((a) => a.includes('--setting-sources')), [true, false, true], 'each start as it was asked: the hands with the option, kode without');
+    } finally { un(); eng.shutdown(); }
+  });
+
+  // A HANDS CONVERSATION WHOSE ROW CANNOT BE WRITTEN (0.3.33). Whether a picked-up conversation is the hands' is read
+  // from the engine's own list, so one that could not be written down as theirs is ended before its first line; kode's
+  // conversation in the same state starts as ever (its row is a convenience).
+  await ok('a hands conversation whose row cannot be written is ended before its first line; kode starts as ever', async () => {
+    const log = join(base, 'norow.log');
+    const st = createStore(join(base, 'config-norow'));
+    st.setConfig({ signIn: true });
+    const all = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-norow') }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    const idx = join(st.sessionsDir, 'index.jsonl');
+    const heard = [];
+    // (whose each conversation is, as the stream filters see it the moment it says it started: http.mjs, ipc-host.mjs)
+    const un = eng.subscribe((e) => { if (e.type === 'notice' || e.type === 'session.ended' || e.type === 'session.started') heard.push(e.type === 'session.started' ? { ...e, ownerAt: eng.ownerOf(e.sid) } : e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      mkdirSync(st.sessionsDir, { recursive: true });
+      writeFileSync(idx, '');
+      chmodSync(idx, 0o400);   // (read, never written: the list is there, and takes no row)
+      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(mine.ok, false, 'the hands started without their row');
+      assert.equal(mine.code, 'no-row');
+      assert.equal(mine.sid, undefined, 'the page was given an id to send to');
+      assert.equal(mine.error, 'Your presence\'s hands were not started: y3kode could not write down that this conversation is theirs, so it was ended before its first line. Kode works as it always has.');
+      const said = heard.filter((e) => e.type === 'notice' && e.code === 'no-row');
+      assert.equal(said.length, 1, 'said once');
+      assert.equal(said[0].level, 'error');
+      assert.equal(said[0].text, mine.error);
+      assert.ok(said[0].sid, 'said in the conversation that was ended');
+      chmodSync(idx, 0o600);   // (the list takes rows again while it stops: an end, were it written, would land)
+      const late = await eng.handle({ cmd: 'session.send', sid: said[0].sid, text: 'are you there?', owner: OWNER });
+      assert.deepEqual(late, { ok: false, error: 'That session is not running.' }, 'a line sent to it while it stops was taken (and swallowed)');
+      const end = await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === said[0].sid), 'the hands\' conversation, ended');
+      assert.equal(end.reason, 'stopped');
+      const up = heard.find((e) => e.type === 'session.started' && e.sid === said[0].sid && e.hands === true);
+      assert.ok(up, 'the hands were started at all (the test would prove nothing)');
+      assert.equal(up.ownerAt, ownerHash(OWNER), 'whose it was was not known when it said it started: that went to every account\'s pages');
+      assert.equal(all().filter((x) => x.kind === 'in' && x.msg?.type === 'user').length, 0, 'a line reached the hands\' conversation');
+      assert.equal(readFileSync(idx, 'utf8'), '', 'the list took a row after all (its start, or its end alone)');
+      chmodSync(idx, 0o400);   // (and none again, for kode)
+      // kode, in the same state, starts as it always has
+      const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+      assert.equal(kode.ok, true, kode.error);
+      await until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(kode.providerSessionId)), 'kode\'s conversation, up');
+      assert.equal(heard.filter((e) => e.code === 'no-row').length, 1, 'kode\'s conversation was told the hands\' refusal');
+      assert.equal(heard.find((e) => e.type === 'session.started' && e.sid === kode.sid)?.ownerAt, ownerHash(OWNER), 'kode\'s, too, is known as its account\'s when it says it started');
+      await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+      await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === kode.sid), 'kode\'s conversation, ended');
+    } finally { try { chmodSync(idx, 0o600); } catch { /* never made */ } un(); eng.shutdown(); }
+  });
+
+  // (0.3.33) a line left unfinished at the end of the engine's list (a write cut off) does not swallow the next row
+  await ok('a row written after an unfinished line in the list is read, the hands\' among them', async () => {
+    const st = createStore(join(base, 'config-cut'));
+    st.setConfig({ signIn: true });
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, CLAUDE_CONFIG_DIR: join(base, 'claude-home-cut') }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    const heard = [];
+    const un = eng.subscribe((e) => { if (e.type === 'session.ended') heard.push(e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      mkdirSync(st.sessionsDir, { recursive: true });
+      const idx = join(st.sessionsDir, 'index.jsonl');
+      writeFileSync(idx, '{"sid":"0123456789abcdef","provider":"claude","cw');   // (cut off mid-row)
+      const r = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(r.ok, true, r.error);
+      const rows = readFileSync(idx, 'utf8').split('\n').filter(Boolean);
+      assert.equal(rows[0], '{"sid":"0123456789abcdef","provider":"claude","cw', 'the unfinished line was changed');
+      const row = JSON.parse(rows[1]);
+      assert.equal(row.sid, r.sid, 'the hands\' row was glued to the unfinished line');
+      assert.equal(row.hands, true);
+      await eng.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+      await until(() => heard.find((e) => e.sid === r.sid), 'the hands\' conversation, ended');
+      assert.equal(readFileSync(idx, 'utf8').split('\n').filter(Boolean).length, 3, 'its end, on a line of its own');
+    } finally { un(); eng.shutdown(); }
+  });
+
+  // (0.3.33) a hands start refused for the computer it is on is said to the asking account's pages, not every page
+  await ok('a hands start refused before it begins is said to its own account only', async () => {
+    const st = createStore(join(base, 'config-refused'));
+    st.setConfig({ signIn: true });
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, CLAUDE_CONFIG_DIR: join(base, 'claude-home-refused') }, bins: { claude: FAKE }, handsRoom: true, system: 'linux' });
+    const heard = [];
+    const un = eng.subscribe((e) => { if (e.type === 'notice') heard.push(e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      const r = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(r.code, 'no-sandbox', JSON.stringify(r));
+      const said = heard.filter((e) => e.code === 'no-sandbox');
+      assert.equal(said.length, 1, 'said once');
+      assert.equal(said[0].ownerH, ownerHash(OWNER), 'said to every account\'s pages');
+      assert.equal(said[0].sid, undefined);
+      // (a page that says no account, the desktop app's, is told as before)
+      const none = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true });
+      assert.equal(none.code, 'no-sandbox');
+      assert.equal(heard.filter((e) => e.code === 'no-sandbox').length, 2);
+      assert.equal(heard.at(-1).ownerH, undefined);
     } finally { un(); eng.shutdown(); }
   });
 
@@ -1663,55 +1761,65 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
 
   console.log('\n0.3.31, the sandbox, through the engine:');
 
-  await ok('asleep: y3kode as it ships neither offers the hands nor starts them, new or picked up again, whatever is asked of it; kode is as it was', async () => {
-    assert.equal(HANDS_ROOM, false, 'the word has not been given');
-    assert.match(readFileSync(join(ROOT, 'y3k-code', 'engine.mjs'), 'utf8'), /^export const HANDS_ROOM = false;$/m, 'a constant in the source: no setting, no variable');
-    // nothing that starts the real engine passes the word: in y3kode's own folder only the engine names it
+  // AWAKE (0.3.33, by Colin's word on 15 Dec 2026; asleep from 0.3.31 until then). As it ships, y3kode offers the hands
+  // and starts them, whatever a setting or a variable says; only the code's own constant says so, and an engine is put
+  // to sleep only by a test's own false (or anything else than true itself). Kode is as it was.
+  await ok('awake: y3kode as it ships offers the hands and starts them, whatever a setting or a variable says; asleep only where a test passes false; kode is as it was', async () => {
+    assert.equal(HANDS_ROOM, true, 'the word was given');
+    assert.match(readFileSync(join(ROOT, 'y3k-code', 'engine.mjs'), 'utf8'), /^export const HANDS_ROOM = true;$/m, 'a constant in the source: no setting, no variable');
+    // nothing that starts the real engine passes a word of its own: in y3kode's own folder only the engine names it
     const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.name === 'node_modules' ? [] : d.isDirectory() ? sources(join(dir, d.name)) : /\.(mjs|cjs|js|json)$/.test(d.name) ? [join(dir, d.name)] : []));
     const naming = sources(join(ROOT, 'y3k-code')).filter((f) => /handsRoom|HANDS_ROOM/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(join(ROOT, 'y3k-code').length + 1));
     assert.deepStrictEqual(naming, ['engine.mjs']);
-    // (a store of its own: first an engine whose hands are awake, to leave a hands conversation behind)
-    const log = join(base, 'asleep.log');
-    const st = createStore(join(base, 'config-asleep'));
+    // (a store of its own; what a setting or a variable might say to the contrary is said to every engine below)
+    const log = join(base, 'shipped.log');
+    const st = createStore(join(base, 'config-shipped'));
     st.setConfig({ signIn: true });
     const spawns = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(isSessionSpawn) : []);
     const rows = () => { try { return readFileSync(join(st.sessionsDir, 'index.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
     const mine = { ...env, FAKE_CLAUDE_LOG: log };
-    const awake = createEngine({ store: st, consent, env: mine, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    // as it ships (nothing passed, or nothing at all): awake, though a setting and every variable say off
+    st.setConfig({ hands: false, handsOn: false, sandbox: false });
     let old;
-    try {
-      assert.equal(awake.hello().hands, true);
-      assert.equal((await awake.handle({ cmd: 'workspace.open', path: repo })).ok, true);
-      old = await awake.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
-      assert.equal(old.ok, true, old.error);
-      await until(() => spawns().find((x) => x.argv.includes(old.providerSessionId)), 'its spawn');
-      await awake.handle({ cmd: 'session.stop', sid: old.sid, owner: OWNER });
-      await until(() => rows().some((x) => x.sid === old.sid && x.ended), 'ended');
-    } finally { awake.shutdown(); }
+    for (const [what, more] of [['as it ships', {}], ['nothing', { handsRoom: undefined }]]) {
+      const shipped = createEngine({ store: st, consent, env: { ...mine, HANDS_ROOM: 'false', Y3K_HANDS_ROOM: '0', Y3K_HANDS: '0', Y3KODE_HANDS: 'off' }, bins: { claude: FAKE }, system: 'darwin', ...more });
+      try {
+        assert.equal(shipped.hello().hands, true, what);
+        assert.equal(shipped.hello().version, '0.3.33');
+        assert.equal((await shipped.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+        const h = await shipped.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+        assert.equal(h.ok, true, `${what}: ${h.error}`);
+        const sp = await until(() => spawns().find((x) => x.argv.includes(h.providerSessionId)), `${what}: its spawn`);
+        assert.ok(sp.argv.includes('--setting-sources') && sp.argv.includes('--strict-mcp-config'), `${what}: started as the hands, without the folder's own setup`);
+        await shipped.handle({ cmd: 'session.stop', sid: h.sid, owner: OWNER });
+        await until(() => rows().some((x) => x.sid === h.sid && x.ended), `${what}: ended`);
+        old = old || h;
+        if (what === 'as it ships') {
+          // kode is as it was: its line carries neither, its conversation is its own, and the room has no hands in it
+          const kode = await shipped.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
+          assert.equal(kode.ok, true, kode.error);
+          const ks = await until(() => spawns().find((x) => x.argv.includes(kode.providerSessionId)), 'kode\'s spawn');
+          assert.ok(!ks.argv.includes('--setting-sources') && !ks.argv.includes('--strict-mcp-config'), 'kode\'s line carries the hands\' options');
+          assert.ok(!('hands' in shipped.hello().sessions.find((x) => x.sid === kode.sid)), 'kode\'s conversation is kode\'s');
+          assert.equal((await shipped.handle({ cmd: 'session.send', sid: kode.sid, text: 'hello', from: 'room', owner: OWNER })).code, 'not-hands');
+          await shipped.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
+        }
+      } finally { shipped.shutdown(); }
+    }
     assert.ok(rows().some((x) => x.sid === old.sid && x.hands === true), 'a hands conversation is in the store');
+    // asleep only by a test's own word: false, or anything else than true itself, whatever a setting or a variable says
     const OFF = { ok: false, code: 'hands-off', error: 'Your presence\'s hands are not switched on in this version of y3kode yet. Kode works as it always has.' };
-    // as it ships; and nothing but the word itself is the word: not a truthy value, not a variable, not a setting
     st.setConfig({ hands: true, handsOn: true, sandbox: true });
-    for (const [what, more] of [['as it ships', {}], ['a one', { handsRoom: 1 }], ['the word as text', { handsRoom: 'true' }], ['an object', { handsRoom: { on: true } }], ['nothing', { handsRoom: undefined }], ['null', { handsRoom: null }]]) {
+    for (const [what, more] of [['false', { handsRoom: false }], ['a one', { handsRoom: 1 }], ['the word as text', { handsRoom: 'true' }], ['an object', { handsRoom: { on: true } }], ['null', { handsRoom: null }]]) {
       const asleep = createEngine({ store: st, consent, env: { ...mine, HANDS_ROOM: 'true', Y3K_HANDS_ROOM: '1', Y3K_HANDS: '1', Y3KODE_HANDS: 'on' }, bins: { claude: FAKE }, system: 'darwin', ...more });
       try {
         assert.equal(asleep.hello().hands, false, what);
-        assert.equal(asleep.hello().version, '0.3.32');
         const before = spawns().length;
         for (const mode of ['ask', 'auto']) assert.deepStrictEqual(await asleep.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode, hands: true, owner: OWNER }), OFF, `${what}, ${mode}`);
         // the one left from before is not picked up, as the hands or as kode's
         assert.deepStrictEqual(await asleep.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, sid: old.sid, owner: OWNER }), OFF, `${what}: by its session`);
         assert.deepStrictEqual(await asleep.handle({ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: old.providerSessionId, owner: OWNER }), OFF, `${what}: by the coder's own id`);
         assert.equal(spawns().length, before, 'nothing spawned');
-        if (what === 'as it ships') {
-          const kode = await asleep.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
-          assert.equal(kode.ok, true, kode.error);
-          await until(() => spawns().find((x) => x.argv.includes(kode.providerSessionId)), 'kode\'s spawn');
-          assert.ok(!('hands' in asleep.hello().sessions.find((x) => x.sid === kode.sid)), 'kode\'s conversation is kode\'s');
-          // a line from the room has no hands to take it
-          assert.equal((await asleep.handle({ cmd: 'session.send', sid: kode.sid, text: 'hello', from: 'room', owner: OWNER })).code, 'not-hands');
-          await asleep.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
-        }
       } finally { asleep.shutdown(); }
     }
   });
@@ -1971,8 +2079,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.32 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32), and its package says so', () => {
-    assert.equal(VERSION, '0.3.32');
+  await ok('the engine is 0.3.33 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33), and its package says so', () => {
+    assert.equal(VERSION, '0.3.33');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

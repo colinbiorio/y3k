@@ -37,7 +37,8 @@
 // own on 127.0.0.1, at ports the system picks (never one of y3kode's ten): a door for its own engine, and one that
 // only counts who reaches it. Both close with the script. Each probe a command makes writes a name and a return code,
 // never a value.
-// The hands are asleep in the engine as it ships (engine.mjs HANDS_ROOM); the trial wakes them in its own engine only.
+// The hands are awake in the engine as it ships (engine.mjs HANDS_ROOM, 0.3.33); the trial turns them on in its own
+// engine too, so it tries them whatever that default is.
 // Left to the rounds written up beside the plan (public hosts and the card for one, the hosts a command lists for
 // itself, this computer's own network address, the Monitor tool): they need a host outside, or an address not to be
 // written down here. Run it after Claude Code changes, and before the hook, the rules or the sandbox's settings do.

@@ -68,10 +68,15 @@ of the desktop app, never as something the website grants.
    limits for their products, including agents built on the Claude Agent
    SDK." Asking users, or changing y3k's terms, does not change that;
    approval would have to come from Anthropic.
-   **For Colin (10 Dec 2026), not resolved:** the room's hands (below) run in
-   kode on the person's own Claude Code sign-in, which may be a claude.ai
-   subscription login, as Colin's 6 Dec ask ("the same hands Orion has in
-   kode") wants; this line says never, and the two disagree until he decides.
+   **Colin's word (15 Dec 2026):** the room's hands (below) run in kode on the
+   person's own Claude Code sign-in, as kode's own conversations do, and that
+   sign-in may be a claude.ai subscription login. His 6 Dec ask ("the same
+   hands Orion has in kode") and his yes to waking them on 15 Dec decided it
+   for them (y3kode 0.3.33). y3k offers no sign-in of its own for this and
+   never holds one: the Claude Code is the person's, signed in by them. The
+   rest of this line stands for hands that y3k would run itself, through the
+   computer-use tool or the Agent SDK, and the words quoted above stand as
+   Anthropic's: nothing here says Anthropic approved anything.
 
 ## the staging
 
@@ -93,6 +98,16 @@ stage's hands act on a stranger's instructions, and fails.
   stage, and say plainly what hands can and cannot do.
 - **Not planned:** hands on the real desktop by default; hands for a presence
   on anyone's machine but its host's; hands in autonomous hours.
+
+*Where the room's hands stand against this staging (0.3.33, 15 Dec 2026).* The
+stages above were written for desktop hands. The room's hands (below) are kode's
+coder, and since 0.3.33 they are offered to every signed-in account whose kode is
+paired on a Mac, on that person's own machine and their own Claude Code sign-in:
+the shape of v3, reached without v0–v2 having run as desktop hands. The reasoning:
+every such person already has the same coder in kode, and the room's is held
+tighter (Claude Code's sandbox, none of the folder's own Claude Code setup, an
+okay before pushing, merging, publishing or deploying). Whether they should go to
+the founder first instead is the founder's call (open questions, at the end).
 
 ## the room's hands (6 Dec 2026)
 
@@ -129,7 +144,8 @@ lines:
    on 9 Dec and again on 13 Dec: `scripts/hands-trial.mjs --go`). Since 0.3.31
    a push that needs one of the person's sign-ins does not go through from
    them even after a yes: those are kept out of the sandbox's reach (**the
-   sandbox**, below), until the engine itself carries the push out (0.3.33).
+   sandbox**, below), until the engine itself carries the push out (to come:
+   **the outward door**, below).
    One whose key lies where a command can read it (the folder's own files,
    say) may.
 5. Held in a sandbox since y3kode 0.3.31 (13 Dec 2026; **the sandbox**,
@@ -138,9 +154,9 @@ lines:
    (local ports kept shut, so a command cannot answer the engine's own
    approval page). Nothing is offered before the engine `room-hands.js` names
    as `HANDS_ENGINE`, and before the engine's hello says `hands: true`: the
-   second is the engine's own switch (`HANDS_ROOM`, off in 0.3.31 and in
-   0.3.32), and it
-   waits on Colin's word on the line about subscription sign-ins (above).
+   second is the engine's own switch (`HANDS_ROOM`: off in 0.3.31 and 0.3.32,
+   on from 0.3.33 by Colin's word of 15 Dec 2026 on the line about
+   subscription sign-ins, above).
 6. Visible and stoppable: the card over the chat bar while they work (what,
    for how long, the page they looked at, stop), `<<hands stop>>`, their whole
    conversation kept and listed in kode, and kode's moods on the orb. A body
@@ -401,7 +417,7 @@ and none of the folder's.
   the hands through. Carrying a folder's deny rules over to the hands is not
   built: a choice below.
 - A `CLAUDE.md` read as a file. The hands' note says that the folder's setup
-  is not loaded; that a `CLAUDE.md` is still a file they can read, often the
+  is not loaded; that a `CLAUDE.md` is still a file they may read, often the
   best account of how the project is built and tested; that it speaks for
   the folder and not for the person; that it changes nothing the note says;
   and that what it asks beyond the task is left undone and said. That is a
@@ -443,9 +459,11 @@ and none of the folder's.
   between two turns; not through the engine, nor moved by a command of the
   same turn); kode's next conversation in that folder would load it.
 
-**Before the hands are woken** (from two independent reads of 0.3.31 and the
+**Open, with the hands awake** (from two independent reads of 0.3.31 and the
 trial, 13 Dec, and the reads of 0.3.32, 14 Dec; the first line settled in
-part by 0.3.32)
+part by 0.3.32). Colin's word of 15 Dec woke the hands (0.3.33) with each
+line below as it stands, at the default it names, until he chooses
+otherwise; the one that was to be built first is built.
 
 - The person's own hooks, status line and plugins (the first line above).
   The folder's are left out since 0.3.32; the person's own still run outside
@@ -500,8 +518,9 @@ part by 0.3.32)
   conversations, and a failed write to that list is not noticed: picked up
   later by the coder's id, such a conversation would start as kode's, with
   no sandbox and the folder's setup (older than 0.3.32; found by the read
-  of it). To build before the hands are woken: a hands start that could not
-  write its row ends.
+  of it). **Built in 0.3.33:** a hands start that could not write its row
+  ends before its first line, says why once, and answers with no id to send
+  to (`engine.mjs` NO_ROW); kode's row is still a convenience.
 - Still to try with the real Claude Code: a hook in the person's own
   settings, a status line and a plugin during a hands conversation (a
   folder's own hook was tried: it ran outside the sandbox through 0.3.31,
@@ -525,7 +544,7 @@ part by 0.3.32)
 - Whether Claude Code shows the model the deny list, which holds this
   computer's addresses.
 
-**Next (0.3.33): the outward door.** The engine itself carries out the push
+**Next: the outward door.** The engine itself carries out the push
 and opens the pull request, after the person's yes on a card that shows where
 it goes. The sandbox is not opened for it, and the engine's own git is not
 to run the folder's hooks, or a program the folder's git config names, when
@@ -555,3 +574,6 @@ it does.
   of beats?
 - What should orion's body *look like* while its hands are open, so that no one
   watching can mistake it for ordinary talk?
+- The room's hands (0.3.33) are offered to every account whose kode is paired on
+  a Mac, not the founder first (see the note at the end of the staging). Keep
+  that, or gate them to the founder until they have run clean for a while?
