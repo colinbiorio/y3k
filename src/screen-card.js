@@ -18,6 +18,10 @@
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 
 export const PIC_H = 260;              // the tallest the picture is drawn (px): a portrait screen is drawn narrower
+// The picture's width: the card's, at most PIC_H tall, and smaller on a short window, so that the words and
+// the stop under it (PIC_ROOM, with the card's place and the room's bars) stay on screen.
+export const PIC_ROOM = 200;
+export const picWidth = (w, h) => `min(100%, ${Math.round((PIC_H * w) / h)}px, calc((100vh - var(--hole-t, 0px) - var(--hole-b, 0px) - ${PIC_ROOM}px) * ${+(w / h).toFixed(4)}))`;
 export const SHOT_MAX = 5_000_000;     // the server's own cap on the picture (server.mjs /api/computer/step)
 export const ENDS = new Set(['done', 'asked', 'stopped', 'declined', 'limit', 'failed']);
 const RUN = new Set(['asking', 'looking', 'thinking', 'acting']);
@@ -77,7 +81,7 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
   const base = {
     tone: 'run', head: `${who} is using your computer · step ${n} of ${max}`, line: '', note, stop: true, close: false, approve: false,
     shot: sized ? shot : '', alt: `Your screen, as ${who} last saw it`,
-    ratio: sized ? `${w} / ${h}` : '', width: sized ? `min(100%, ${Math.round((PIC_H * w) / h)}px)` : '', ring: null,
+    ratio: sized ? `${w} / ${h}` : '', width: sized ? picWidth(w, h) : '', ring: null,
   };
   const end = { stop: false, close: true };
   switch (view?.phase) {
@@ -93,7 +97,7 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
     case 'done': return { ...base, ...end, tone: 'done', head: 'Done', line: say || `${who} finished.` };
     case 'asked': return { ...base, ...end, tone: 'ask', head: `${who} has a question`, line: say || 'Answer in the chat, then ask again.' };
     case 'stopped': return { ...base, ...end, tone: 'stopped', head: 'Stopped', line: 'It will not act again until you ask.' };
-    case 'declined': return { ...base, ...end, tone: 'stopped', head: 'Not allowed', line: 'Your computer said no.' };
+    case 'declined': return { ...base, ...end, tone: 'stopped', head: 'Not allowed', line: 'Your computer did not say yes.' };
     case 'limit': return { ...base, ...end, tone: 'stopped', head: `Paused after ${max} steps`, line: 'So you can look. Ask again to go on.' };
     default: return { ...base, ...end, tone: 'failed', head: 'It could not go on', line: oneLine(view?.error, 240) || 'Something went wrong.' };
   }
@@ -131,12 +135,12 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     const shut = make('button', 'sc-close', [], '✕');
     shut.setAttribute('aria-label', 'Close');
     yes.hidden = halt.hidden = shut.hidden = true;
-    el = make('div', 'screen-card', [pic, make('div', 'sc-bar', [dot,
-      make('span', 'sc-words', [make('span', 'sc-head'), make('span', 'sc-line'), make('span', 'sc-note')]),
-      make('span', 'sc-acts', [yes, halt, shut])])]);
+    const words = make('span', 'sc-words', [make('span', 'sc-head'), make('span', 'sc-line'), make('span', 'sc-note')]);
+    words.setAttribute('role', 'status');   // the words are the news, read whole; the buttons are not
+    words.setAttribute('aria-live', 'polite');
+    words.setAttribute('aria-atomic', 'true');
+    el = make('div', 'screen-card', [pic, make('div', 'sc-bar', [dot, words, make('span', 'sc-acts', [yes, halt, shut])])]);
     el.id = 'screen-card';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
     yes.addEventListener('click', () => { try { approve(); } catch { /* the room's own trouble */ } });
     halt.addEventListener('click', () => {
       if (stopping || !view || ENDS.has(view.phase)) return;
@@ -150,7 +154,10 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
   function paint() {
     if (!el || !view) return;
     const c = screenCard(view, { name: label(), via: via() });
-    if (stopping && !c.close) { c.line = 'Stopping…'; c.approve = false; }   // until the loop says it has
+    if (stopping && !c.close) {   // until the loop says it has
+      if (view.phase === 'asking') c.line = 'Stopping… Your computer is still asking: say no there.';   // its question stays open until answered there
+      else { c.line = 'Stopping…'; c.approve = false; }
+    }
     el.dataset.tone = c.tone;
     for (const [cls, text] of [['sc-head', c.head], ['sc-line', c.line], ['sc-note', c.note]]) if ($(cls).textContent !== text) $(cls).textContent = text;
     $('sc-approve').hidden = !c.approve;

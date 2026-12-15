@@ -6300,8 +6300,9 @@ body.in-code .home-run { display: none; }
    looked at, a ring where it is about to act, its words, and a stop. It stands in the top right of the room's opening (the
    hole), clear of the orb and of the cards over the chat, and is not drawn in kode. The ring is placed in percent of the
    picture, so the picture's box keeps the screen's own proportions (aspect-ratio and width, set from the shot). */
-.screen-card { position: fixed; z-index: 43; top: calc(var(--hole-t, 0px) + 12px); right: calc(var(--hole-r, 0px) + 12px);
+.screen-card { position: fixed; z-index: 44; top: calc(var(--hole-t, 0px) + 48px); right: calc(var(--hole-r, 0px) + 12px);
   width: min(380px, calc(100vw - var(--hole-l, 0px) - var(--hole-r, 0px) - 24px)); box-sizing: border-box;
+  max-height: calc(100vh - var(--hole-t, 0px) - var(--hole-b, 0px) - 60px); overflow-y: auto;   /* under the top grip (as .arrive-card), over the mind windows, under an invitation; never past the bottom bar */
   display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(18, 20, 26, 0.78); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); color: #e8ebef; font-size: 13px; line-height: 1.35; animation: pane-in 0.25s ease both; }

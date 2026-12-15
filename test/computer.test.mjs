@@ -197,6 +197,17 @@ await ok('the window hears how it ended: a no on the computer, a stop, the step 
   assert.deepEqual(halt.phases(), ['asking', 'thinking', 'stopped']);
   assert.ok(!halt.cmds.includes('computer.act') && halt.cmds.includes('computer.stop'));
   assert.ok(halt.said.includes('Stopped.'));
+  // stop pressed while the computer still asks (here just before the look is sent; on a computer, while it waits on the
+  // person's answer: the same branch): whatever it answers, the run is stopped, and a yes given after the stop is withdrawn
+  for (const answer of [{ ok: false, code: 'declined', error: 'Not allowed on the computer.' }, { ok: true, image: 'late', w: 1280, h: 720 }]) {
+    const late = watch([{ action: 'click', x: 1, y: 1, label: 'Send' }], { look: answer, hook: (v, use) => { if (v.phase === 'asking') use.stop(); } });
+    assert.equal((await late.use.run('x')).stopped, true, answer.code || 'a yes');
+    assert.deepEqual(late.phases(), ['asking', 'stopped']);
+    assert.equal(late.views[1].shot, null, 'the picture taken after the stop is not kept');
+    assert.deepEqual(late.said, ['Stopped.']);
+    assert.equal(late.cmds.filter((c) => c === 'computer.stop').length, answer.ok ? 2 : 1, 'a yes after the stop leaves no grant');
+    assert.ok(!late.cmds.includes('computer.act'));
+  }
   // the engine's own stop (Esc on the computer) ends it the same way
   const esc = watch([{ action: 'key', key: 'return' }], { act: { ok: false, code: 'stopped', error: 'Stopped.' }, status: { ok: true, able: true, granted: true } });
   await esc.use.run('x');

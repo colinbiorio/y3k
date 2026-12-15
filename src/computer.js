@@ -89,9 +89,12 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
         tell(asks ? 'asking' : 'looking');
         const look = await cmd({ cmd: 'computer.look' });
         asks = false;
+        if (stopNow) {   // stopped while the computer asked or looked: whatever it answered, the run is over and its picture not kept
+          if (look?.ok) { try { await cmd({ cmd: 'computer.stop' }); } catch { /* gone */ } }   // a yes given after the stop leaves no grant behind
+          return stopped();
+        }
         if (!look?.ok) return failed(honestLine(look, via()) || 'I could not see the screen.', look?.code);
         shot = { image: look.image, w: look.w, h: look.h };
-        if (stopNow) return stopped();
         tell('thinking');
         let r;
         try {
