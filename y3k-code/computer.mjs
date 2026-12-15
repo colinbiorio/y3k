@@ -52,6 +52,14 @@
 //    first, clicks too, even one from another page meanwhile. Text goes
 //    TYPE_CHUNK characters at a time, each waited for, so a stop ends typing at
 //    a piece's edge (the piece begun is typed to its end).
+//  - (0.3.40) Each shown step says its end ('computer.acted', whatever the
+//    outcome) and, when shown, the most it can take (holdMs): the y3k app's
+//    window over the screen holds its bar and Esc until then, not a fixed 8 s
+//    (an empty keystroke may wait 15 s, and an Esc after the bar went would
+//    land on macOS's question as Don't Allow). An empty keystroke unanswered
+//    after ASK_HINT_MS says 'computer.asking' { on: true } (the bar: macOS may
+//    be asking, and the answer is the person's), and { on: false } when one
+//    answers.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -69,6 +77,14 @@ export const SHOW_MS = 420;                 // the cursor's flight before the ac
 export const ACT_MS = 15000;                // the longest a step may run (typing: more, by its length); then it is ended (0.3.39)
 export const TYPE_MS = 100;                 // a typing step's time grows by this for each character (0.3.39)
 export const TYPE_CHUNK = 20;               // text is typed this many characters at a time, so a stop ends typing at a piece's edge (0.3.39)
+export const ASK_HINT_MS = 3000;            // an empty keystroke unanswered this long may be waiting on macOS's question: the window over the screen says so (0.3.40)
+export const HOLD_GRACE_MS = 2000;          // a step's end may be said this long after its time ran out (its command's exit) (0.3.40)
+// a step's own time: typing's grows with its length (0.3.39)
+export const stepMs = (x) => (x.action === 'type' ? ACT_MS + TYPE_MS * x.text.length : ACT_MS);
+// (0.3.40) the most a shown step can take, from being shown to its end: its flight, an empty keystroke (an open sends
+// none), its own time, and the grace. The y3k app's window over the screen holds its bar and Esc no longer than this,
+// even if the step's end is never said
+export const holdFor = (x) => SHOW_MS + (x.action === 'open' ? 0 : ACT_MS) + stepMs(x) + HOLD_GRACE_MS;
 // System Events asked for nothing: an empty keystroke, the event typing sends (so the same question of macOS), nothing typed (0.3.39)
 export const PROBE = `Application('System Events').keystroke("");`;
 // what it says when the empty keystroke is still waiting at ACT_MS: macOS may be asking the person (0.3.39)
@@ -169,9 +185,12 @@ export function checkAction(a, shot) {
   return { action: out };
 }
 
+// later(fn, ms) → cancel(): a timer that never keeps the engine alive (0.3.40; a test's own)
+const laterReal = (fn, ms) => { const t = setTimeout(fn, ms); t.unref?.(); return () => clearTimeout(t); };
+
 // open(url): the engine's one checked opener (browser.mjs), which says { ok } or why not; none, and `open` is refused.
 // busy(): whether any question is waiting for the person's answer (the engine's questionOpen, 0.3.36).
-export function createComputer({ ask, emit, audit, tmpDir, os = process.platform, runner = run, open = null, busy = () => false, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export function createComputer({ ask, emit, audit, tmpDir, os = process.platform, runner = run, open = null, busy = () => false, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)), later = laterReal }) {
   let granted = 0;          // when the yes was given (0: none)
   let lastUse = 0;
   let stopped = false;
@@ -183,6 +202,10 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   let settled = false;      // System Events has answered here: macOS's first question is behind it (0.3.39)
   let osAsks = false;       // an empty keystroke went out and none has answered since: macOS may be asking (0.3.39)
   const inFlight = new Set();   // ends the System Events calls now running (a stop, 0.3.39)
+  let acts = 0;             // the steps shown so far: each one's end is said with its number (0.3.40)
+  let hinting = false;      // the window over the screen was told macOS may be asking, and no answer has come since (0.3.40)
+  // (0.3.40) telling the window over the screen is a nicety: a fault in it never ends or changes a step
+  const tell = (ev) => { try { emit(ev); } catch { /* said nowhere */ } };
   const able = os === 'darwin';
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
 
@@ -224,8 +247,10 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     const ctl = new AbortController();
     inFlight.add(ctl);
     osAsks = true;   // until an answer, macOS may be asking: every step sends one first, another page's too
-    const r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal });
-    inFlight.delete(ctl);
+    // (0.3.40) still unanswered after ASK_HINT_MS, it may be waiting on macOS's question: the window over the screen says so
+    const unhint = later(() => { hinting = true; tell({ type: 'computer.asking', on: true }); }, ASK_HINT_MS);
+    let r;
+    try { r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal }); } finally { unhint(); inFlight.delete(ctl); }
     if (ctl.signal.aborted) return STOPPED();   // ended by a stop: nothing learned
     if (r.timedOut) {
       audit?.write('computer.held', { why: 'os-asking' });
@@ -234,6 +259,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     if (r.code === null) return { ok: false, code: 'failed', error: 'It ended before finishing.' };   // a crash: nothing learned
     if (r.code < 0) return { ok: false, code: 'failed', error: String(r.stderr || '').split('\n')[0].slice(0, 200) || 'It did not start.' };   // proc could not start it: no answer either
     settled = true; osAsks = false;   // an answer came: nothing waits on macOS's question
+    if (hinting) { hinting = false; tell({ type: 'computer.asking', on: false }); }   // (0.3.40) and the window over the screen says so
     // (a no from macOS stops typing and keys; a click is not System Events, so it goes on)
     if (r.code !== 0 && se && AUTOMATION_NO.test(String(r.stderr || ''))) return BLOCKED();
     return null;
@@ -283,8 +309,16 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     if (c.error) return { ok: false, code: 'invalid', error: c.error };
     const x = c.action;
     if (x.action === 'open' && typeof open !== 'function') return { ok: false, code: 'unsupported', error: 'Opening a page is not available here.' };
-    // shown first: the cursor flies there and says what it is about to do
-    emit({ type: 'computer.action', action: x.action, x: x.x ?? null, y: x.y ?? null, label: x.label || '', text: x.action === 'type' ? x.text.slice(0, 80) : '', key: x.key || '' });
+    // shown first: the cursor flies there and says what it is about to do; (0.3.40) with its number and the most it can
+    // take (holdMs), and whatever happens next its end is said with the same number ('computer.acted'), so the y3k app's
+    // window over the screen holds its bar and Esc while the step is under way
+    const id = ++acts;
+    emit({ type: 'computer.action', id, holdMs: holdFor(x), action: x.action, x: x.x ?? null, y: x.y ?? null, label: x.label || '', text: x.action === 'type' ? x.text.slice(0, 80) : '', key: x.key || '' });
+    try { return await carry(x, ctx); } finally { tell({ type: 'computer.acted', id }); }
+  }
+
+  // a shown step, from its flight to its end
+  async function carry(x, ctx) {
     audit?.write('computer.act', { action: x.action, x: x.x ?? null, y: x.y ?? null, chars: x.text?.length || 0, key: x.key || null, label: x.label });
     await wait(SHOW_MS);
     if (stopped) return STOPPED();
@@ -315,7 +349,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     // button held, so a click (a moment's work) is left to finish
     const ctl = se ? new AbortController() : null;
     if (ctl) inFlight.add(ctl);
-    const limit = x.action === 'type' ? ACT_MS + TYPE_MS * x.text.length : ACT_MS;
+    const limit = stepMs(x);
     const r = await runner('osascript', ['-l', 'JavaScript', '-e', script(x)], { timeout: limit, ...(ctl ? { signal: ctl.signal } : {}) });
     if (ctl) inFlight.delete(ctl);
     lastUse = now();

@@ -110,6 +110,9 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
         for (const ctl of dialogsOf(c).values()) ctl.abort();   // its questions go with it (0.3.38)
         for (const fn of replies.values()) fn({ ok: false, error: 'The Code engine stopped.', code: 'offline' });
         replies.clear();
+        // (0.3.40) with no engine left running, komputer's bar over the screen lets go of Esc with it (a newer engine
+        // started since keeps its own)
+        if (!child) try { onEngineEvent?.({ type: 'computer.stopped' }); } catch { /* the overlay never breaks the bridge */ }
         bye?.();
       });
       child = c;
