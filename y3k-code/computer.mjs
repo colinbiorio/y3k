@@ -46,8 +46,10 @@
 //    Events has answered here, a typing or key step first sends it an empty
 //    keystroke (PROBE: the same event, nothing typed). One still waiting at
 //    ACT_MS ends the run saying macOS may be asking (that question is the
-//    person's to answer), and only the empty keystroke waits behind it; until
-//    one answers, every step but an open sends one first, clicks too. Text goes
+//    person's to answer), and only the empty keystroke waits behind it. From
+//    when one goes out until one answers (one ended by its time, a stop or a
+//    crash, or never started, is no answer), every step but an open sends one
+//    first, clicks too, even one from another page meanwhile. Text goes
 //    TYPE_CHUNK characters at a time, each waited for, so a stop ends typing at
 //    a piece's edge (the piece begun is typed to its end).
 //  - Typing is capped, keys are one combination at a time, coordinates must be
@@ -179,7 +181,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   let takeBack = null;      // takes the open question back (a stop, 0.3.38)
   let shot = null;          // the last picture's sizes: { w, h, screenW, screenH }
   let settled = false;      // System Events has answered here: macOS's first question is behind it (0.3.39)
-  let osAsks = false;       // an empty keystroke was still waiting at ACT_MS: macOS may be asking, until one answers (0.3.39)
+  let osAsks = false;       // an empty keystroke went out and none has answered since: macOS may be asking (0.3.39)
   const inFlight = new Set();   // ends the System Events calls now running (a stop, 0.3.39)
   const able = os === 'darwin';
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
@@ -221,15 +223,16 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   async function probe(se) {
     const ctl = new AbortController();
     inFlight.add(ctl);
+    osAsks = true;   // until an answer, macOS may be asking: every step sends one first, another page's too
     const r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal });
     inFlight.delete(ctl);
     if (ctl.signal.aborted) return STOPPED();   // ended by a stop: nothing learned
     if (r.timedOut) {
-      osAsks = true;
       audit?.write('computer.held', { why: 'os-asking' });
       return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
     }
     if (r.code === null) return { ok: false, code: 'failed', error: 'It ended before finishing.' };   // a crash: nothing learned
+    if (r.code < 0) return { ok: false, code: 'failed', error: String(r.stderr || '').split('\n')[0].slice(0, 200) || 'It did not start.' };   // proc could not start it: no answer either
     settled = true; osAsks = false;   // an answer came: nothing waits on macOS's question
     // (a no from macOS stops typing and keys; a click is not System Events, so it goes on)
     if (r.code !== 0 && se && AUTOMATION_NO.test(String(r.stderr || ''))) return BLOCKED();
@@ -297,8 +300,8 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     // (0.3.39) the first time this app drives System Events, macOS asks the person, and what was sent waits on that
     // question inside System Events, where ending the wait here does not take it back. So until System Events has
     // answered here, a typing or key step first sends it an empty keystroke (the same event: the same question, nothing
-    // typed); and once one was still waiting at ACT_MS, every step but an open sends one first, clicks too, until one
-    // answers, so nothing lands while the question may be on the screen
+    // typed); and from when one goes out until one answers, every step but an open sends one first, clicks too (another
+    // page's step meanwhile included), so nothing lands while the question may be on the screen
     const se = x.action === 'type' || x.action === 'key';
     if (osAsks || (se && !settled)) {
       const p = await probe(se);

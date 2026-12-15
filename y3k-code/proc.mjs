@@ -165,7 +165,8 @@ export function run(bin, args, { cwd, env, timeout = 20000, input, group = false
     const halt = () => { clearTimeout(t); kill(); };   // (an abort is not its time)
     signal?.addEventListener('abort', halt, { once: true });
     const done = () => { clearTimeout(t); signal?.removeEventListener('abort', halt); };
-    const end = (r) => resolve(timedOut ? { ...r, timedOut: true } : r);
+    // (its time can run out after the command ended, while its output is still open: then it ended on its own)
+    const end = (r) => resolve(timedOut && r.code === null ? { ...r, timedOut: true } : r);
     child.stdout.setEncoding('utf8').on('data', (d) => { if (stdout.length < 4e6) stdout += d; });
     child.stderr.setEncoding('utf8').on('data', (d) => { if (stderr.length < 1e5) stderr += d; });
     child.on('error', (err) => { done(); end({ code: -1, stdout, stderr: String(err?.message || err) }); });
