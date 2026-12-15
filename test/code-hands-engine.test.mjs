@@ -1730,9 +1730,34 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     await until(() => end(dropped).length, 'the dropped call\'s card withdrawn');
     assert.deepEqual(end(dropped), [['cancelled', 'cancelled']]);
     assert.equal(upThere(), head, 'it went up with nobody to say yes');
+    // a stop: Claude Code's cancel note for its call (it leaves the request itself open) withdraws the card, and only
+    // that conversation's note for that call does
+    const url = `http://127.0.0.1:${port}/mcp/${r.sid}`;
+    const held = fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', authorization: door.headers.Authorization }, body: JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'push', arguments: { branch: 'feature' } } }) });
+    const noted = await until(() => mine()[2], 'the card for a call Claude Code then cancels');
+    const kodeDoor = engine.orb.server(k.sid, `http://127.0.0.1:${port}`);
+    const note = (u, auth, requestId) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json', authorization: auth }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId, reason: 'stopped' } }) });
+    assert.equal((await note(`http://127.0.0.1:${port}/mcp/${k.sid}`, kodeDoor.headers.Authorization, 5)).status, 202);
+    assert.equal((await note(url, door.headers.Authorization, 6)).status, 202);
+    assert.deepEqual(end(noted), [], 'another conversation\'s note, or another call\'s, withdrew it');
+    assert.equal((await note(url, door.headers.Authorization, 5)).status, 202);
+    await until(() => end(noted).length, 'the cancelled call\'s card withdrawn');
+    assert.deepEqual(end(noted), [['cancelled', 'cancelled']]);
+    const heldAnswer = await (await held).json();
+    assert.equal(heldAnswer.result.isError, true);
+    assert.match(heldAnswer.result.content[0].text, /withdrawn/);
+    // and the stop button withdraws one too, note or no note
+    const stopping = call(r.sid, { branch: 'feature' });
+    const stopped = await until(() => mine()[3], 'the card before the stop');
+    await engine.handle({ cmd: 'session.interrupt', sid: r.sid, owner: OWNER });
+    const st = await stopping;
+    assert.equal(st.result.isError, true);
+    assert.match(st.result.content[0].text, /stopped/);
+    assert.deepEqual(end(stopped), [['cancelled', 'cancelled']]);
+    assert.equal(upThere(), head, 'it went up after a stop');
     // and one waiting when the conversation ends
     const again = call(r.sid, { branch: 'feature' });
-    const last = await until(() => mine()[2], 'the third card');
+    const last = await until(() => mine()[4], 'the fifth card');
     await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
     const gone = await again;
     assert.equal(gone.result.isError, true);

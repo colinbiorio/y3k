@@ -308,6 +308,21 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
     try { r = await push(sid, out, { signal: ctx?.signal }); } catch (err) { r = { ok: false, text: `The push did not go through: ${String(err?.message || err)}` }; }
     return { content: [{ type: 'text', text: String(r?.text || 'The push did not go through.') }], isError: !r?.ok };
   }
+  // A push still running, by conversation and request id. A stop in Claude Code sends notifications/cancelled for
+  // the call and leaves its request open (2.1.332, in the protocol versions this server speaks), so the card still
+  // waiting is withdrawn on that note too, not only when the request's connection goes.
+  const inflight = new Map();
+  const callKey = (sid, id) => `${sid}\u0000${typeof id}\u0000${String(id)}`;
+  async function pushCall(sid, id, args, ctx) {
+    const ac = new AbortController();
+    const outer = ctx?.signal;
+    const drop = () => ac.abort();
+    if (outer?.aborted) ac.abort(); else outer?.addEventListener?.('abort', drop, { once: true });
+    const key = typeof id === 'string' || typeof id === 'number' ? callKey(sid, id) : null;
+    if (key) inflight.set(key, ac);
+    try { return await pushIt(sid, args, { ...ctx, signal: ac.signal }); }
+    finally { if (key && inflight.get(key) === ac) inflight.delete(key); outer?.removeEventListener?.('abort', drop); }
+  }
 
   const result = (id, r) => ({ jsonrpc: '2.0', id, result: r });
   const error = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
@@ -338,7 +353,7 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
       case 'tools/call': {
         const p = msg.params || {};
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
-        if (p.name === PUSH_TOOL.name && pushes(sid)) return result(id, await pushIt(sid, p.arguments, ctx));
+        if (p.name === PUSH_TOOL.name && pushes(sid)) return result(id, await pushCall(sid, id, p.arguments, ctx));
         if (SELF_NAMES.has(p.name) && selfOf(sid)) {
           const key = p.name === 'recall' ? 'query' : 'text';
           const v = p.arguments?.[key];
@@ -357,8 +372,13 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           : `The orb moved: ${r.said || k}`;
         return result(id, { content: [{ type: 'text', text }], isError: !r.ok });
       }
+      case 'notifications/cancelled': {
+        const rid = msg.params?.requestId;
+        if (typeof rid === 'string' || typeof rid === 'number') inflight.get(callKey(sid, rid))?.abort();
+        return note ? null : result(id, {});
+      }
       default:
-        if (note) return null;   // notifications/initialized, cancelled, … — nothing to say
+        if (note) return null;   // notifications/initialized, … — nothing to say
         return error(id, -32601, `Method not found: ${msg.method.slice(0, 60)}`);
     }
   }

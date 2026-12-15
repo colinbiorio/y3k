@@ -379,6 +379,19 @@ try {
     const g = door({ remote: r.remote });
     assert.match((await g.o.push({ sid: 's4', folder: r.dir, emit: g.emit }, {}, { signal: gone.signal })).text, /withdrawn before the person was asked/);
     assert.equal(card(g.events), undefined);
+
+    // a stop while it still reads GitHub: no card is shown after it, and another conversation's stop changes nothing
+    const q = door({ remote: r.remote });
+    const qg = q.o.push({ sid: 's4', folder: r.dir, emit: q.emit }, {});
+    q.o.cancel('other');
+    q.o.cancel('s4');
+    assert.match((await qg).text, /withdrawn before the person was asked/);
+    assert.equal(card(q.events), undefined, 'a card after the stop');
+    const q2 = q.o.push({ sid: 's4', folder: r.dir, emit: q.emit }, {});
+    const q2c = await until(() => card(q.events));
+    q.o.answer({ sid: 's4', requestId: q2c.requestId, decision: 'deny' });
+    assert.match((await q2).text, /said no/, 'the stop outlived its push');
+    assert.equal(remoteHas(r.remote, 'feature'), null);
   });
 
   await ok('one push at a time for a conversation', async () => {
@@ -552,7 +565,7 @@ try {
     assert.equal(r.result.isError, false);
     assert.equal(r.result.content[0].text, 'Pushed 1 commit.');
     assert.deepEqual(calls[0].a, { branch: 'feature', pr_title: 'Two lines here', pr_body: 'keeps\n\tits lines ' });
-    assert.equal(calls[0].o.signal, ac.signal);
+    assert.equal(calls[0].o.signal.aborted, false);
     const none = await call(undefined);
     assert.equal(none.result.isError, false, 'no arguments: the branch checked out');
     assert.deepEqual(calls[1].a, {});
@@ -564,6 +577,29 @@ try {
     const t = await throwing.rpc('h', { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'push', arguments: {} } });
     assert.equal(t.result.isError, true);
     assert.match(t.result.content[0].text, /did not go through: boom/);
+    // the call is withdrawn when its request goes, and on Claude Code's cancel note for that very call (a stop sends
+    // one and leaves the request open), from that conversation only
+    const held = [];
+    const holding = createOrb({ emit: () => {}, handsOf: () => true, push: (sid, a, o) => new Promise((res) => { held.push(o.signal); o.signal.addEventListener('abort', () => res({ ok: false, text: 'withdrawn' }), { once: true }); }) });
+    const hcall = (sid, id, ctx) => holding.rpc(sid, { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'push', arguments: {} } }, ctx);
+    const cancelNote = (sid, requestId) => holding.rpc(sid, { jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId, reason: 'stopped' } });
+    const outer = new AbortController();
+    const first = hcall('h', 7, { signal: outer.signal });
+    const second = hcall('h', 'eight');
+    const third = hcall('other', 9);
+    for (let i = 0; i < 100 && held.length < 3; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.equal(held.length, 3);
+    outer.abort();
+    assert.equal(held[0].aborted, true, 'the request\'s own signal');
+    assert.equal((await first).result.isError, true);
+    for (const [sid, rid] of [['h', 9], ['other', 'eight'], ['other', '9'], ['h', 7]]) assert.equal(await cancelNote(sid, rid), null);
+    assert.deepEqual([held[1].aborted, held[2].aborted], [false, false], 'a note for another call, or from another conversation, withdrew one');
+    assert.equal(await cancelNote('h', 'eight'), null);
+    assert.equal(held[1].aborted, true, 'Claude Code\'s cancel note');
+    assert.equal((await second).result.isError, true);
+    assert.equal(held[2].aborted, false);
+    await cancelNote('other', 9);
+    assert.equal((await third).result.isError, true);
   });
 } finally {
   rmSync(tmp, { recursive: true, force: true });

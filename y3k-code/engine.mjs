@@ -1187,7 +1187,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       return send(s, text, attachments, handoff, null, self, from);
     },
     // (Esc is the person's: what waited for the reset is called off too, 8 Dec 2026)
-    'session.interrupt': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; waker.cancel(sid, 'stopped'); return s.adapter.interrupt(); },
+    'session.interrupt': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; waker.cancel(sid, 'stopped'); outward.cancel(sid); return s.adapter.interrupt(); },   // a push card still waiting is withdrawn: the stop is a no
     'session.stop': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; audit.write('session.stop', { sid }); keeper.stopped(sid); waker.stopped(sid); return s.adapter.stop(); },
     // THE CONVERSATION'S NAME (0.3.13). Renaming starts nothing: the same
     // session, the same conversation, a new name — kept in the index, said to

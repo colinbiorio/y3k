@@ -174,7 +174,7 @@ export async function readRepo(folder, { branch = null, gitBin, env = process.en
 // gitBin, ghBin: their paths, or a function giving them (found again at each push: gh installed later is seen).
 export function createOutward({ tmpDir, env = process.env, audit = null, gitBin = null, ghBin = null, remoteFor = null, waitMs = WAIT_MS, budgetMs = BUDGET_MS, now = () => Date.now() } = {}) {
   const pending = new Map();   // requestId → { sid, done }
-  const busy = new Set();      // sids with a push under way: one at a time
+  const busy = new Map();      // sid → { stopped }: a push under way, one at a time for a conversation
   // The person's environment for gh and git, minus anything that would point either somewhere else (git's own
   // variables, askpass programs, another GitHub host or repository), with their config files and prompts off.
   const base = childEnv(env, { dropPattern: /^GIT_|ASKPASS$/, drop: ['GH_HOST', 'GH_REPO', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'] });
@@ -196,7 +196,8 @@ export function createOutward({ tmpDir, env = process.env, audit = null, gitBin 
     if (!gitPath) return no('git is not installed on this computer.');
     if (!ghPath) return no('GitHub\'s command line (gh) is not on this computer; the person can install it and sign in (gh auth login).');
     if (/['\n\r\\]/.test(ghPath)) return no('gh\'s path has characters this door does not hand to a shell.');
-    busy.add(sid);
+    const job = { stopped: false };
+    busy.set(sid, job);
     const t0 = now();
     const left = () => budgetMs - (now() - t0);
     let work = null;
@@ -295,7 +296,7 @@ export function createOutward({ tmpDir, env = process.env, audit = null, gitBin 
         ? `git push https://github.com/${nwo}.git ${s7}:refs/heads/${repo.branch}${making ? ` && gh pr create --base ${def} --head ${repo.branch}` : ''}`
         : `gh pr create --repo ${nwo} --base ${def} --head ${repo.branch}`;
 
-      if (signal?.aborted) return no('The request was withdrawn before the person was asked; nothing was pushed.');
+      if (signal?.aborted || job.stopped) return no('The request was withdrawn before the person was asked; nothing was pushed.');
       const wait = Math.min(waitMs, left() - PUSH_MS - PR_MS);
       if (wait < Math.min(waitMs, 15000)) return no('GitHub was slow to answer, which left no time to ask the person; nothing was pushed. Try again.');
       const requestId = `out-${randomBytes(6).toString('hex')}`;
@@ -326,7 +327,7 @@ export function createOutward({ tmpDir, env = process.env, audit = null, gitBin 
         audit?.write?.('door.push', { ...record, decision: answer.why === 'user' ? 'deny' : answer.why });
         return no(answer.why === 'user' ? 'The person said no; nothing was pushed. Leave it unless they ask for it again.'
           : answer.why === 'timeout' ? 'No answer came in time, so nothing was pushed. Ask again when the person is here.'
-          : 'The request was withdrawn (the conversation or its connection ended); nothing was pushed.');
+          : 'The request was withdrawn (the turn was stopped, or its conversation or connection ended); nothing was pushed.');
       }
 
       // Their yes: exactly what the card showed. The commit by its full name, to the branch of the same name, no
@@ -369,8 +370,10 @@ export function createOutward({ tmpDir, env = process.env, audit = null, gitBin 
     return { ok: true };
   }
   const owns = (requestId) => typeof requestId === 'string' && pending.has(requestId);
-  // The conversation ended: its card is withdrawn, nothing goes out.
+  // The turn was stopped or the conversation ended: its card is withdrawn, one not shown yet never is, nothing goes out.
   function cancel(sid) {
+    const job = busy.get(sid);
+    if (job) job.stopped = true;
     for (const p of [...pending.values()]) if (p.sid === sid) p.done('cancelled', 'withdrawn');
   }
   return { push, answer, owns, cancel, get waiting() { return pending.size; } };
