@@ -1456,6 +1456,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
+    currentModel: () => model,   // (0.3.34) the model it is on, as set at its start or by setModel: keep going's step-down
   };
 }
 

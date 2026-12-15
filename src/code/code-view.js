@@ -1511,17 +1511,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     + 'it picks the conversation up. Every line it sends is shown here as its own. It works with this page closed, in the mode chosen '
     + 'here: in ask or plan it waits for you at the first question. One press switches it off.';
   const at = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+  // (0.3.34) keep going's step-down: the models in Claude Code's own short names, said as the picker says them
+  const KEEP_MODELS = { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' };
+  const keepModel = (f) => KEEP_MODELS[f] || 'another model';
   function keepLine(k) {
     if (k.paused === 'errors') return 'Keep going paused: three turns of its own failed in a row. Say something to start it again';
     if (k.paused === 'stopped') return 'Keep going paused: you stopped the conversation. It goes on when you say more';
     if (k.paused === 'ended') return 'Keep going paused: the conversation could not be picked up';
     if (k.paused === 'hands') return 'Keep going paused: it never speaks for your presence\'s hands';
     const w = k.waiting;
-    if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then`;
-    if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}`;
-    if (w?.reason === 'restart') return `Keeping going · y3kode restarted; it picks the conversation up at ${at(w.until)}`;
-    if (w?.reason === 'busy') return 'Keeping going · a turn is on; it looks again when that ends';
-    return 'Keeping going';
+    const on = k.stepped?.now ? ` · on ${keepModel(k.stepped.now)} until ${keepModel(k.stepped.steps?.[0]?.fam)}'s limit resets` : '';
+    if (w?.reason === 'step') return `Keeping going · ${keepModel(w.from)}'s own limit was reached; it goes on with ${keepModel(w.to)} in a moment`;
+    if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then${on}`;
+    if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}${on}`;
+    if (w?.reason === 'restart') return `Keeping going · y3kode restarted; it picks the conversation up at ${at(w.until)}${on}`;
+    if (w?.reason === 'busy') return `Keeping going · a turn is on; it looks again when that ends${on}`;
+    return `Keeping going${on}`;
   }
   // AFTER A LIMIT, GO ON BY ITSELF (y3kode 0.3.27, wake.mjs). Colin, 7 Dec 2026: "we need a way to automatically keep
   // u going when the rate resets". Narrower than keep going: when the plan's limit stops a conversation, one line in
