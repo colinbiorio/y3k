@@ -44,6 +44,8 @@
 // "look at <address>" asks its host whether y3k's look tool may open that
 // address (a can_use_tool, as Claude Code sends for a tool no rule allows) and
 // records the answer it got.
+// "push it" asks its host whether y3k's push tool may run (a can_use_tool, as for the look) and records the answer:
+// the hands' allow rule should answer it before any card, so the one yes is the engine's own (0.3.35).
 // "reach <host>" asks its host whether a command the sandbox holds may reach a host no list names: the question as
 // Claude Code 2.1.332 sent it in the real trial of 13 Dec 2026 (tool_name SandboxNetworkAccess, the host alone, its
 // own offer to save a WebFetch rule in the person's settings), the answer kept. "reach <host> and withdraw" takes the
@@ -224,6 +226,17 @@ async function turn(text) {
     const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
     log({ kind: 'look-answer', pid: process.pid, url: lookAt[1], answer });
     out({ type: 'assistant', message: { id: `msg_look_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Looked.' : 'Not looked at.' }] }, parent_tool_use_id: null, session_id: sessionId });
+    out({ ...ev[RESULT] });
+    return;
+  }
+  // "push it": may the push run? Asked of the host; the hands answer it themselves, and the person's yes comes on the door's own card
+  if (/^push it(?=\s|$)/.test(text)) {
+    if (turns === 1) out({ ...ev.find((e) => e.type === 'system' && e.subtype === 'init'), permissionMode: mode });
+    const req = { type: 'control_request', request_id: `push-${turns}`, request: { subtype: 'can_use_tool', tool_name: 'mcp__y3k__push', display_name: 'push', input: { branch: 'feature' }, tool_use_id: `toolu_push_${turns}`, permission_suggestions: [] } };
+    out(req);
+    const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
+    log({ kind: 'push-answer', pid: process.pid, answer });
+    out({ type: 'assistant', message: { id: `msg_push_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Pushing.' : 'Not pushed.' }] }, parent_tool_use_id: null, session_id: sessionId });
     out({ ...ev[RESULT] });
     return;
   }

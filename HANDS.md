@@ -143,11 +143,11 @@ lines:
    y3kode 0.3.27; a push asked and stopped by a no, with the real Claude Code,
    on 9 Dec and again on 13 Dec: `scripts/hands-trial.mjs --go`). Since 0.3.31
    a push that needs one of the person's sign-ins does not go through from
-   them even after a yes: those are kept out of the sandbox's reach (**the
-   sandbox**, below), until the engine itself carries the push out (to come:
-   **the outward door**, below).
-   One whose key lies where a command can read it (the folder's own files,
-   say) may.
+   their commands even after a yes: those are kept out of the sandbox's reach
+   (**the sandbox**, below). One whose key lies where a command can read it
+   (the folder's own files, say) may. Since 0.3.35 the engine itself carries
+   the push out, on the person's yes on its own card (**the outward door**,
+   below).
 5. Held in a sandbox since y3kode 0.3.31 (13 Dec 2026; **the sandbox**,
    below). They still work in the person's real folder, not in a copy of it,
    and every command they run there is held by Claude Code's own OS sandbox
@@ -249,7 +249,8 @@ round.
   to the trial's own remote, a folder on this computer, was answered yes and
   nothing landed; a probe never makes a real push). One whose key lies where
   a command can read it, the folder's own files say, would likely go through
-  after a yes: reasoned, not tried. They commit, and say what is ready.
+  after a yes: reasoned, not tried. They commit, and push through the engine's
+  own door (0.3.35, **the outward door**, below).
 - Hosts. The site's own are reached without a question. Any other: outside
   auto mode a card asks the person, host by host, and a yes lasts the
   conversation; in auto mode Claude Code's own review decides, and there is no
@@ -544,11 +545,58 @@ otherwise; the one that was to be built first is built.
 - Whether Claude Code shows the model the deny list, which holds this
   computer's addresses.
 
-**Next: the outward door.** The engine itself carries out the push
-and opens the pull request, after the person's yes on a card that shows where
-it goes. The sandbox is not opened for it, and the engine's own git is not
-to run the folder's hooks, or a program the folder's git config names, when
-it does.
+## the outward door (y3kode 0.3.35, 15 Dec 2026)
+
+The engine itself carries out the hands' push and opens the pull request, on
+the person's yes on a card that shows where it goes (`y3k-code/outward.mjs`).
+The sandbox is not opened for it.
+
+- The tool. The hands commit, then call y3k's `push` (`orb.mjs`, beside the
+  look): the branch (the folder's own when not named), and a pull request's
+  title and body if they want one. Only a hands conversation has it; kode's
+  own have no such tool and no rule for one.
+- The yes. A card in the conversation the person is at, the engine's own
+  (tool `GitHub`): the repository by its name on GitHub, public or private,
+  the branch, its commit, how many commits GitHub does not have yet, and the
+  base of the pull request. Every time, never an always. No answer in 2.5
+  minutes is a no. Only that conversation, under its own account, can answer
+  it; it is withdrawn when the tool call's connection drops or the
+  conversation ends.
+- Asked once. Claude Code would ask about the tool too, and in auto mode its
+  own review would decide first; the hands carry an allow rule for this one
+  tool (and the adapter answers Claude Code's question for it), so the
+  person's yes is given once, on the engine's card. The trade-off, said
+  plainly: Claude Code's review does not look at a push; the engine's pins are
+  what bound the yes (the next lines).
+- What goes up. Exactly the commit the card shows, by its full name, to the
+  branch of the same name in that repository, with `gh`'s sign-in. Never
+  forced (git refuses what is not a fast-forward), nothing deleted, never the
+  repository's default branch in any letter case. `gh` must say the person may
+  write to it, and that it is not archived.
+- What does not run. The folder's git config, hooks and attributes are
+  anyone's to write (the hands', a cloned repository's). The repository is
+  read from its files (`git config --file`, which follows no include), and the
+  push runs from a scratch bare repository that borrows the folder's objects,
+  with hooks off, no fsmonitor, no command for alternates, the credential
+  helper reset to `gh`'s alone, and only the target's protocol allowed. git's
+  words come back in English, as data, fenced, never instructions.
+- Refused before anyone is asked: a folder not in a repository, or not on a
+  branch; an address that is not GitHub's; a linked or forged `.git`, a
+  submodule, a reftable, a shallow or partial clone, Git LFS, SHA-256; a
+  branch name outside letters, digits and `. _ / -`; a remote that pushes to
+  more than one place; `gh` missing, signed out, without write access, or the
+  repository archived; nothing new to push and no pull request asked for.
+- Time. One call ends inside the five minutes Claude Code gives a tool call
+  over HTTP: 150 s for the card, 100 s for the push, 30 s for the pull
+  request.
+- The folder's yes (`hands.room`) is not asked again: it never covered a push,
+  and each push asks on its own.
+- Tested against a scratch remote on the computer and a fake `gh`
+  (`test/outward.test.mjs`; the route through the engine and its door in
+  `test/code-hands-engine.test.mjs`, "the push (0.3.35)"). No test reaches
+  GitHub; the first real push from the room will be its real trial.
+- Not here: a fetch or pull that needs a sign-in still does not work from a
+  command; merging stays the person's.
 
 ## what already exists to build on
 
@@ -577,3 +625,6 @@ it does.
 - The room's hands (0.3.33) are offered to every account whose kode is paired on
   a Mac, not the founder first (see the note at the end of the staging). Keep
   that, or gate them to the founder until they have run clean for a while?
+- The push (0.3.35) asks once, on the engine's card, and Claude Code's own ask
+  for it is answered by the hands' rule, so auto mode's review does not look at
+  a push. Keep that, or let Claude Code ask as well (two asks for one push)?

@@ -263,7 +263,8 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-15** (latest) — **Keep going steps down a model (y3kode 0.3.34).** Colin: "let's make sure that the
+- **2026-12-15** (latest) — **The hands push their work, with your yes (y3kode 0.3.35).** Colin, 6 Dec: "with anything that changes the live site or pushes code needing the user's okay first". The presence's hands could commit but not push: the sandbox keeps the sign-ins out of their commands' reach. Now they push through y3kode itself: they commit, then ask with y3k's push tool, and you see a card in the conversation you are at, with the repository (public or private), the branch, its commit and how many commits are new, and the pull request if they want one. On your yes that very commit goes to GitHub with your gh sign-in; never forced, never onto the default branch, nothing deleted, and nothing of the folder's own git setup runs while it does. Every time, never an always; no answer in two and a half minutes is a no. Kode's own conversations stay as they were. It is y3kode's: a computer has it after its next update. (`y3k-code/outward.mjs`, `orb.mjs`, `engine.mjs`, `http.mjs`, `adapters/claude.mjs`, `consent.mjs`; `test/outward.test.mjs`, `test/code-hands-engine.test.mjs`; HANDS.md, **the outward door**.)
+- **2026-12-15** — **Keep going steps down a model (y3kode 0.3.34).** Colin: "let's make sure that the
   model picker starts automatically switching to the next highest model (from fable to opus 5.5) when keep going is
   on". With keep going on, a turn refused by one model's own limit (Fable's, say), not the whole plan's, now moves the
   conversation one step down, Fable to Opus to Sonnet to Haiku, as the model picker would. It says so in the room and

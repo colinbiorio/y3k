@@ -27,7 +27,7 @@ import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsR
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
   hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../y3k-code/orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +85,7 @@ await ok('where the hands work is said to them by the engine, plainly: the sandb
     /Reading is held too: the file tools read inside this folder, and a command can also read the system's own files, but not the rest of colin's home folder\. If what you need is there, say so\./,
     /A command cannot start a server on this computer, reach one, or list what else is running \(ps, pgrep\)\./,
     /A test that opens a port fails here: say what could not be run, and why, and go on with the rest\./,
-    /A push, gh, and a fetch or pull that needs a sign-in do not work from here yet: those sign-ins are kept out of the sandbox's reach\. Commit your work and say what is ready to push\./]) assert.match(note, edge);
+    /A push, gh, and a fetch or pull that needs a sign-in do not work from a command: those sign-ins are kept out of the sandbox's reach\. To push, commit your work and use the push tool \(y3k's\): colin is asked on their screen first, with where it goes, and it can open a pull request too\./]) assert.match(note, edge);
   // a host: no one flow is promised (in auto mode the command names it; otherwise the person is asked), and no retrying
   assert.match(note, /the sandbox's own message says how it may be reached: it may ask colin, or tell you to name the host with the command\. Do as it says, once\. If the host stays refused, say which one you needed\./);
   assert.ok(!/\b(NEVER|MUST)\b|you must/.test(note), 'the note shouts');
@@ -115,7 +115,7 @@ await ok('the computer\'s question: once for each folder and account, naming the
   assert.equal(head, 'Let Orion use Claude Code in /Users/colin/y3k, from its room?');
   assert.match(more, /^While you talk with it on yearthreethousand\.com, it can read and change the code here, run commands, read the web and look at pages, on your plan\./);
   // (0.3.31: what holds the commands, then what asks, then what neither holds: said in that order, and no more than was tried)
-  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and a command cannot start a server on this computer, reach one by this computer's names and addresses, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A push that needs one of your sign-ins \(the keychain's, an SSH key\) does not go through from here yet; one whose key lies where a command can read it \(this folder's own files, say\) may\. Still in reach: /);
+  assert.match(more, /on your plan\. What it runs is held in Claude Code's sandbox: it changes files only in this folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(npm's log folder is one\), and a command cannot start a server on this computer, reach one by this computer's names and addresses, or use the sign-in your keychain keeps for git\. Outside this folder it does not read your home folder, except what Claude Code's sandbox lets through there \(git's own settings file, for one\)\. Pushing, merging on GitHub, publishing and deploying are made to ask you first, in the usual spellings and many unusual ones, because they change what other people see\. A push from a command that needs one of your sign-ins \(the keychain's, an SSH key\) does not go through; one whose key lies where a command can read it \(this folder's own files, say\) may\. It pushes through y3k instead: each time, you are asked on your screen first, with the repository, the branch and its commits, and on your yes that very commit goes to GitHub with your gh sign-in, never forced and never onto the repository's default branch, with a pull request if it asks for one\. Still in reach: /);
   assert.match(more, /Still in reach: what a command can read outside your home folder \(the system's own files, say\), the public internet \(y3k's own site unasked; any other host on Claude Code's own review in auto mode, otherwise after asking you\), and a key written into this folder's own files\. What your own Claude Code settings \(the ones in your home folder\) let it reach, read or write, it may, and a hook, status line or plugin you set up there runs outside the sandbox on what it does\. The rest of your own setup there \(your CLAUDE\.md, your skills and plugins\) is loaded for it as well\. This folder's own Claude Code setup \(its settings and hooks, its skills, commands and agents, its CLAUDE\.md\) is not loaded for it, so a deny rule kept in this folder's settings does not hold it\. It may still read this folder's CLAUDE\.md as a file, and what that says can steer what it tries; the sandbox and the asks hold all the same\. Branch protection on your main branch is the lock that does not depend on any of this\. Asked once for this folder and this account\.$/);
   assert.ok(!/cannot push|can't push|never push/.test(text), 'a push is said as what happens today, not as a wall');
   // (13 Dec, the real run with the folder under the home folder: a command is kept out of the home folder, so the
@@ -521,8 +521,11 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   for (const d of ['.ssh', '.config/gh']) assert.ok(h.permissions.deny.includes(`Read(//Users/c/${d}/**)`), d);
   for (const f of ['.netrc', '.git-credentials', '.npmrc']) assert.ok(h.permissions.deny.includes(`Read(//Users/c/${f})`), f);
   // THE WEB: searching it, and the site's own pages by host (a domain: rule is that host alone, so www is named too);
-  // never every fetch, and never the look by rule: an allow rule answers before a card or auto mode's review does
-  assert.deepEqual(h.permissions.allow, [...kode.permissions.allow, 'WebFetch(domain:yearthreethousand.com)', 'WebFetch(domain:www.yearthreethousand.com)', 'WebSearch']);
+  // never every fetch, and never the look by rule: an allow rule answers before a card or auto mode's review does.
+  // THE PUSH (0.3.35) is allowed by rule, for the hands alone: its yes is the person's own, on the engine's card
+  // (outward.mjs), so Claude Code does not ask a second time, and auto mode's review does not stand in for it
+  assert.deepEqual(h.permissions.allow, [...kode.permissions.allow, PUSH_TOOL_ID, 'WebFetch(domain:yearthreethousand.com)', 'WebFetch(domain:www.yearthreethousand.com)', 'WebSearch']);
+  assert.ok(!kode.permissions.allow.includes(PUSH_TOOL_ID), 'kode\'s coder has no push tool, and no rule for one');
   assert.ok(!h.permissions.allow.includes('WebFetch') && !h.permissions.allow.some((r) => /^WebFetch\(domain:\*/.test(r)), 'every fetch allowed');
   assert.ok(!h.permissions.allow.includes(LOOK_TOOL_ID), 'the look allowed by rule, whatever the address');
   assert.deepEqual(siteHosts(), SITE_ORIGINS.map((o) => new URL(o).hostname), 'the site\'s hosts are the door\'s own list, not a second one');
@@ -963,7 +966,13 @@ const lookupName = async (name) => {
 // (The engine hands this system on to the adapter, which asks once more as it starts. On a Mac the adapter's own
 // reading of the system is the same, so there the handing-on shows only off a Mac, where every hands start in this
 // file needs it; that the adapter goes by what it is told is checked on its own, below: "asks once more".)
-const engine = createEngine({ store, consent, env, bins: { claude: FAKE }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl, lookupName, handsRoom: true, system: 'darwin' });
+// (0.3.35) the outward door's GitHub, faked: gh answers from test/fakes/gh-outward.mjs, and a push goes to a scratch
+// repository on this computer in GitHub's place (remoteFor). Nothing in this file reaches the network.
+const FAKE_GH = join(ROOT, 'test', 'fakes', 'gh-outward.mjs');
+const pushRemote = join(base, 'push-remote.git');
+const pushRepo = join(base, 'push-repo');
+const engine = createEngine({ store, consent, env, bins: { claude: FAKE, gh: FAKE_GH }, door: () => (port ? `http://127.0.0.1:${port}` : null), openUrl, lookupName, handsRoom: true, system: 'darwin',
+  outward: { remoteFor: () => ({ url: pathToFileURL(pushRemote).href, protocols: ['file'] }), waitMs: 30000 } });
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
@@ -1357,7 +1366,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
 
   await ok('the hands have the look; kode\'s conversation does not; an address it will not open is refused plainly', async () => {
     const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
-    assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'look']);
+    assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'look', 'push']);   // (and the push, 0.3.35)
     assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall']);
     const call = (sid, url) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'look', arguments: { url } } });
     const no = await call(hands, 'http://127.0.0.1:5173/');
@@ -1651,6 +1660,87 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const ksp = await spawnOf(k);
     assert.ok(ksp.envNames.includes('GITHUB_TOKEN') && ksp.envNames.includes('RENDER_API_KEY') && !ksp.envNames.includes('CLAUDE_CODE_SUBPROCESS_ENV_SCRUB'), 'kode\'s own environment is the person\'s, as it was');
     await engine.handle({ cmd: 'session.stop', sid: k.sid, owner: OWNER });
+  });
+
+  await ok('the push (0.3.35): the hands\' alone, asked on the engine\'s own card with where it goes; on a yes that very commit goes up; a card left waiting is withdrawn when its call or its conversation ends', async () => {
+    const plain = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    const git = (args, cwd) => {
+      const g = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...plain, LC_ALL: 'C', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+      assert.equal(g.status, 0, `git ${args.join(' ')}: ${g.stderr}`);
+      return g.stdout.trim();
+    };
+    // GitHub's copy (main), and the folder: a clone of it whose branch feature has one commit more
+    git(['init', '-q', '--bare', '-b', 'main', pushRemote]);
+    git(['init', '-q', '-b', 'main', pushRepo]);
+    writeFileSync(join(pushRepo, 'a.txt'), 'a\n');
+    git(['add', 'a.txt'], pushRepo); git(['commit', '-qm', 'one'], pushRepo);
+    git(['push', '-q', pushRemote, 'main'], pushRepo);
+    git(['remote', 'add', 'origin', 'https://github.com/colinbiorio/y3k.git'], pushRepo);
+    git(['checkout', '-qb', 'feature'], pushRepo);
+    writeFileSync(join(pushRepo, 'b.txt'), 'b\n');
+    git(['add', 'b.txt'], pushRepo); git(['commit', '-qm', 'two'], pushRepo);
+    const head = git(['rev-parse', 'HEAD'], pushRepo);
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: pushRepo })).ok, true);   // trusted, as kode asks
+    const upThere = () => spawnSync('git', ['--git-dir', pushRemote, 'rev-parse', '-q', '--verify', 'refs/heads/feature'], { encoding: 'utf8', env: { ...plain, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } }).stdout.trim();
+    const cards = [], resolved = [];
+    const un = engine.subscribe((e) => { if (e.type === 'permission.request') cards.push(e); if (e.type === 'permission.resolved') resolved.push(e); });
+    const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: pushRepo, mode: 'ask', hands: true, owner: OWNER });
+    assert.equal(r.ok, true, r.error);
+    const sp = await spawnOf(r);
+    const k = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: pushRepo, mode: 'ask', owner: OWNER });
+    assert.equal(k.ok, true, k.error);
+    // the tool is the hands' alone
+    const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
+    assert.ok((await tools(r.sid)).includes('push'));
+    assert.ok(!(await tools(k.sid)).includes('push'), 'kode\'s conversation was given the push');
+    const call = (sid, args) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'push', arguments: args } });
+    assert.equal((await call(k.sid, { branch: 'feature' })).error.code, -32602);
+    const mine = () => cards.filter((c) => c.sid === r.sid && c.tool === 'GitHub');
+    const end = (c) => resolved.filter((e) => e.requestId === c.requestId).map((e) => [e.decision, e.by]);
+    // one card, in the conversation the person is at: where it goes, which branch, which commit
+    const going = call(r.sid, { branch: 'feature' });
+    const card = await until(() => mine()[0], 'the push card');
+    assert.deepEqual([card.kind, card.risk, card.input.repository, card.input.branch, card.input.commit, card.input.commits], ['bash', 'network', 'colinbiorio/y3k', 'feature', head, 1]);
+    assert.equal(upThere(), '', 'it went up before the yes');
+    // another conversation cannot answer it; its own can
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: k.sid, requestId: card.requestId, decision: 'allow', owner: OWNER })).ok, false, 'another conversation answered the card');
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: card.requestId, decision: 'allow', owner: OWNER })).ok, true);
+    const done = await going;
+    assert.equal(done.result.isError, false, done.result.content[0].text);
+    assert.match(done.result.content[0].text, /^Pushed 1 commit on feature to colinbiorio\/y3k \(\w+\) at [0-9a-f]{7}, with the person's yes\./);
+    assert.equal(upThere(), head, 'that very commit');
+    assert.deepEqual(end(card), [['allow', 'user']]);
+    // Claude Code's own ask for the tool is answered by the hands' rule: the person is asked once, on the card above
+    const before = cards.length;
+    assert.equal((await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'push it', from: 'room', owner: OWNER })).ok, true);
+    const pa = await until(() => logged().find((x) => x.kind === 'push-answer' && x.pid === sp.pid), 'Claude Code\'s ask, answered');
+    assert.equal(pa.answer.behavior, 'allow');
+    assert.equal(cards.length, before, 'a second card for Claude Code\'s own ask');
+    // a new commit, asked for through the door as Claude Code would, and the call dropped while its card waits
+    writeFileSync(join(pushRepo, 'c.txt'), 'c\n');
+    git(['add', 'c.txt'], pushRepo); git(['commit', '-qm', 'three'], pushRepo);
+    const door = engine.orb.server(r.sid, `http://127.0.0.1:${port}`);
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'push', arguments: { branch: 'feature' } } });
+    const req = request({ host: '127.0.0.1', port, method: 'POST', path: `/mcp/${r.sid}`, headers: { host: `127.0.0.1:${port}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), authorization: door.headers.Authorization } });
+    req.on('error', () => { /* the test's own hang-up */ });
+    req.end(body);
+    const dropped = await until(() => mine()[1], 'the card for the call through the door');
+    assert.equal(dropped.input.commits, 1);
+    req.destroy();
+    await until(() => end(dropped).length, 'the dropped call\'s card withdrawn');
+    assert.deepEqual(end(dropped), [['cancelled', 'cancelled']]);
+    assert.equal(upThere(), head, 'it went up with nobody to say yes');
+    // and one waiting when the conversation ends
+    const again = call(r.sid, { branch: 'feature' });
+    const last = await until(() => mine()[2], 'the third card');
+    await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+    const gone = await again;
+    assert.equal(gone.result.isError, true);
+    assert.match(gone.result.content[0].text, /withdrawn/);
+    assert.deepEqual(end(last), [['cancelled', 'cancelled']]);
+    assert.equal(upThere(), head, 'it went up after the conversation ended');
+    await engine.handle({ cmd: 'session.stop', sid: k.sid, owner: OWNER });
+    un();
   });
 
   await ok('a kode conversation\'s settings: its rules exactly as they were (no asks, no web, no look, no hook on what it runs), and what to keep when Claude Code makes room by itself', async () => {
@@ -2079,8 +2169,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.34 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34), and its package says so', () => {
-    assert.equal(VERSION, '0.3.34');
+  await ok('the engine is 0.3.35 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35), and its package says so', () => {
+    assert.equal(VERSION, '0.3.35');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

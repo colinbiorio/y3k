@@ -264,6 +264,15 @@ the presence's own line.
 - Going live waits while the hands work or their news is untold; the hands
   refuse while live. While they work, the orb takes kode's moods with the room
   shut.
+- Their push (y3kode 0.3.35, `outward.mjs`): the hands commit, then call y3k's
+  `push` tool. The engine asks the person on its own card, in the conversation
+  they are at (the repository, public or private, the branch, its commit and
+  how many are new, the base of a pull request), and on their yes pushes that
+  very commit with `gh`'s sign-in from a scratch repository where nothing of
+  the folder's runs: never forced, never the default branch, nothing deleted.
+  Every time, never an always; no answer in 2.5 minutes is a no; a card is
+  withdrawn when its call or its conversation ends. Kode's own conversations
+  have no such tool (HANDS.md, **the outward door**).
 
 **One Orion, the site's part** (6 Dec 2026). Colin, carrying the room's
 presence's ask on 3 Dec: "Make orion the one who codes in kode, carrying the

@@ -168,6 +168,20 @@ computer or its network, by address, or by a name that stands for one when the
 engine asks (your browser asks again by itself, so that last check keeps the
 plain case and is not a lock).
 
+**Its push (0.3.35).** A push from one of its commands still finds no sign-in
+(the sandbox, below). It pushes through the engine instead (`outward.mjs`): it
+commits, then calls y3k's `push` tool, and you are asked on the engine's own
+card, in the conversation you are at: the repository (public or private), the
+branch, its commit and how many commits GitHub does not have yet, and the base
+of a pull request if it asks for one. On your yes that very commit goes up with
+your `gh` sign-in, never forced, never onto the repository's default branch,
+nothing deleted; it goes from a scratch repository, so nothing the folder's git
+config or hooks name runs. Every time, never an always; no answer in 2.5
+minutes is a no; a card is withdrawn when its call or its conversation ends.
+Claude Code's own ask for the tool is answered by a rule only the hands carry,
+so you are asked once, on the engine's card (and in auto mode Claude Code's
+review does not stand in for your yes).
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own
@@ -334,9 +348,10 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `adapters/opencode.mjs` | `opencode serve` for the open models (OpenRouter, Kimi, DeepSeek, Qwen, GLM, Grok, Mistral, Groq, Ollama), on its own `opencode auth login` store plus keys given here |
 | `jsonrpc.mjs` | JSON-RPC over a child's stdio, both directions |
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
-| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; for its hands, `look`) |
+| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; for its hands, `look` and `push`) |
 | `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
 | `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
+| `outward.mjs` | the hands' push: the folder's repository read from its files, your yes on the engine's card, that very commit pushed from a scratch repository with `gh`'s sign-in, and a pull request in the same yes |
 | `browser.mjs` | `browser.open`: a public page in your own default browser, without a shell, three in ten seconds at most |
 | `keep.mjs`, `wake.mjs` | keep going, the switch; and after a limit, one line at the reset where you chose it (`wake.status`, `wake.set`, `wake.arm`, `wake.cancel`) |
 | `bus.mjs` | numbered, replayable events; streamed text and progress gathered per 25ms |
@@ -356,6 +371,7 @@ Tests: `node test/code-engine.test.mjs`, `node test/code-http.test.mjs`,
 `node test/code-claude.test.mjs` (a fake `claude` replaying a real recording),
 `node test/code-client.test.mjs` (the screen's rules and state),
 `node test/code-orb.test.mjs` (the orb tool and its door),
+`node test/outward.test.mjs` (the hands' push: which remotes, what is refused before anyone is asked, the card and the yes; a scratch remote and a fake `gh`),
 `node test/code-hands-engine.test.mjs` (the hands: from the room, their asks and hook, the model that answered),
 `node test/look.test.mjs` (which addresses open, and a real look at a local page when a browser is here),
 `node test/wake.test.mjs` (after a limit: armed, sent once at the reset, picked up first, called off; on a clock of its own),
