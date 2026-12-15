@@ -40,7 +40,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.39';   // 0.3.39: MACOS MAY BE ASKING: a typing or key step still running at komputer's ACT_MS (15 s), before System Events has ever answered here, is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and nothing looks or clicks with that question on the screen), and a stop ends a typing or key step still running (proc's run takes a `signal`), so a yes given to macOS after the stop types nothing
+export const VERSION = '0.3.39';   // 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and until one answers every step but an open sends one first, clicks too; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut`
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)

@@ -248,19 +248,25 @@ refusal (-1743, "Not authorized to send Apple events to System Events") is
 Accessibility's does.
 
 **When macOS may be asking (0.3.39).** The first time the app y3kode runs in
-drives System Events, macOS asks the person, and the keystroke waits on that
-question. A typing or key step still running at `ACT_MS` (15 s), before System
-Events has answered here (no keystroke has gone through yet), is
-`code: 'no-access'`, `need: 'automation'`, `asking: true`, with the words
-`ASKING`: the run ends, and nothing looks at or clicks the screen while macOS's
-question is on it. Typing a text longer than `ASK_TYPE` (200 characters) may
-only be slow, so it is `code: 'failed'` with the words `LONG_TYPE`, which name
-both, and the run goes on (ended, every such run would end there); it is no yes
-either. After a keystroke has gone through, a step still running at
-`ACT_MS` is `code: 'failed'`, said as slow. A stop ends a typing or key step
-still running (proc's `run` takes a `signal`), so a yes given to macOS after the
-stop types nothing; a click is left to finish, since its events are posted one
-by one.
+drives System Events, macOS asks the person, and what was sent waits on that
+question inside System Events: ending y3kode's wait does not take it back. So
+until System Events has answered here, a typing or key step first sends it an
+empty keystroke (`PROBE`: the same event, nothing typed). If that is still
+waiting at `ACT_MS` (15 s), the step is `code: 'no-access'`,
+`need: 'automation'`, `asking: true`, with the words `ASKING`: the run ends, and
+only the empty keystroke waits behind macOS's question. Until an empty keystroke
+answers, every step but an open sends one first, clicks too, so no click lands
+while the question may be on the screen. An answer of -1743 is said as the
+refusal it is (for a click, the click goes on); an empty keystroke ended any
+other way is `failed`, "It ended before finishing.", and the next step sends
+another. Text is typed `TYPE_CHUNK` (20) characters at a time, never splitting
+what a person sees as one character, each piece waited for, so a stop ends
+typing at a piece's edge (the piece begun is typed to its end); a click is left
+to finish, since its events are posted one by one. A typing step's time is
+`ACT_MS` plus `TYPE_MS` (100 ms) a character, and one ended at it says part of
+the text may have been typed. Plain `run` in proc.mjs takes a `signal` (an abort
+kills the command: code null, and no `timedOut`) and says `timedOut: true` when
+its time ended it; with `group` a signal is refused (TypeError).
 
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish

@@ -41,14 +41,15 @@
 //    the person allows it under Automation: without that, said as such, 0.3.38).
 //    Other systems say plainly that they are not supported yet.
 //  - (0.3.39) The first time an app drives System Events, macOS asks the
-//    person first, and the keystroke waits on that question. A typing or key
-//    step still running at ACT_MS, before System Events has ever answered here,
-//    ends the run saying macOS may be asking (that question is the person's to
-//    answer, and a look and a click after it could land on it); a text longer
-//    than ASK_TYPE may only be slow to type, so it is said as either and the
-//    run goes on (ended, it would end every time). A stop ends a
-//    typing or key step still running, so a yes given to macOS after the stop
-//    types nothing.
+//    person first, and what was sent waits on that question inside System
+//    Events, where ending y3kode's wait does not take it back. So until System
+//    Events has answered here, a typing or key step first sends it an empty
+//    keystroke (PROBE: the same event, nothing typed). One still waiting at
+//    ACT_MS ends the run saying macOS may be asking (that question is the
+//    person's to answer), and only the empty keystroke waits behind it; until
+//    one answers, every step but an open sends one first, clicks too. Text goes
+//    TYPE_CHUNK characters at a time, each waited for, so a stop ends typing at
+//    a piece's edge (the piece begun is typed to its end).
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -63,12 +64,13 @@ export const MAX_TYPE = 2000;
 export const LOOK_MAX = 1280;               // the picture's longest side, in pixels
 export const IDLE_MS = 10 * 60 * 1000;      // a yes left unused this long is asked again
 export const SHOW_MS = 420;                 // the cursor's flight before the action lands
-export const ACT_MS = 15000;                // the longest a step may run; then it is ended (0.3.39)
-export const ASK_TYPE = 200;                // a text longer than this may take ACT_MS to type on its own (0.3.39)
-// what it says when a typing or key step is still running at ACT_MS before System Events has ever answered here (0.3.39)
-export const ASKING = `That did not finish within ${ACT_MS / 1000} seconds. macOS may be asking whether the y3k app can control System Events: if it is, answer it yourself, then ask again.`;
-// …and when the step was typing a text longer than ASK_TYPE, which may only be slow (0.3.39)
-export const LONG_TYPE = `That did not finish within ${ACT_MS / 1000} seconds: a long text can take that long, or macOS may be asking whether an app can control System Events (that answer is yours).`;
+export const ACT_MS = 15000;                // the longest a step may run (typing: more, by its length); then it is ended (0.3.39)
+export const TYPE_MS = 100;                 // a typing step's time grows by this for each character (0.3.39)
+export const TYPE_CHUNK = 20;               // text is typed this many characters at a time, so a stop ends typing at a piece's edge (0.3.39)
+// System Events asked for nothing: an empty keystroke, the event typing sends (so the same question of macOS), nothing typed (0.3.39)
+export const PROBE = `Application('System Events').keystroke("");`;
+// what it says when the empty keystroke is still waiting at ACT_MS: macOS may be asking the person (0.3.39)
+export const ASKING = `Nothing was done: macOS may be asking whether the y3k app can control System Events (no answer came within ${ACT_MS / 1000} seconds). If it is, answer it yourself, then ask again.`;
 // what it says while a question is waiting for the person (0.3.36)
 export const WAITING = 'A question is waiting for your answer: on a card in y3k, or from y3kode on this computer. Nothing is clicked or typed while one is open, so the answer stays yours. Answer it, then ask again.';
 
@@ -92,6 +94,19 @@ export function parseKey(s) {
   return null;
 }
 
+// Text in pieces of n, never splitting what a person sees as one character (an emoji, a letter and its accent) (0.3.39)
+const GRAPHEMES = globalThis.Intl?.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+export function chunks(text, n = TYPE_CHUNK) {
+  const all = GRAPHEMES ? Array.from(GRAPHEMES.segment(String(text)), (g) => g.segment) : Array.from(String(text));
+  const out = [];
+  for (let i = 0; i < all.length; i += n) out.push(all.slice(i, i + n).join(''));
+  return out;
+}
+
+// macOS's Automation refusal (-1743): this app may not drive System Events (0.3.38)
+const AUTOMATION_NO = /(?<!\d)-1743(?!\d)|not authori[sz]ed to send apple events/i;
+const BLOCKED = () => ({ ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' });
+
 // The JavaScript-for-Automation that does one action. Pure: a test reads it.
 export function script(a) {
   const P = (x, y) => `$.CGPointMake(${x}, ${y})`;
@@ -104,7 +119,7 @@ export function script(a) {
     case 'right': return `${head}${post(5, a.x, a.y)}${post(3, a.x, a.y, 1)}${post(4, a.x, a.y, 1)}`;
     case 'double': return `${head}${post(5, a.x, a.y)}${post(1, a.x, a.y)}${post(2, a.x, a.y)}${post(1, a.x, a.y, 0, 2)}${post(2, a.x, a.y, 0, 2)}`;
     case 'scroll': return `${head}${post(5, a.x, a.y)}$.CGEventPost(0, $.CGEventCreateScrollWheelEvent2($(), 0, 1, ${Math.round(-a.dy)}, 0, 0));`;
-    case 'type': return `Application('System Events').keystroke(${JSON.stringify(a.text)});`;
+    case 'type': return `const se=Application('System Events');for(const c of ${JSON.stringify(chunks(a.text))})se.keystroke(c);`;
     case 'key': {
       const k = a.parsed;
       const using = k.using.length ? `, {using: ${JSON.stringify(k.using)}}` : '';
@@ -163,8 +178,9 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   let askedAt = 0;          // the stops when the open question was asked
   let takeBack = null;      // takes the open question back (a stop, 0.3.38)
   let shot = null;          // the last picture's sizes: { w, h, screenW, screenH }
-  let typed = false;        // System Events has answered here (a typing or key step went through): macOS asks once (0.3.39)
-  let inFlight = null;      // ends the typing or key step now running (a stop, 0.3.39)
+  let settled = false;      // System Events has answered here: macOS's first question is behind it (0.3.39)
+  let osAsks = false;       // an empty keystroke was still waiting at ACT_MS: macOS may be asking, until one answers (0.3.39)
+  const inFlight = new Set();   // ends the System Events calls now running (a stop, 0.3.39)
   const able = os === 'darwin';
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
 
@@ -199,6 +215,26 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   }
   // a question waiting for the person: nothing is done, and the record says why
   const waiting = () => { if (!busy()) return null; audit?.write('computer.held', { why: 'question-open' }); return { ok: false, code: 'question-open', error: WAITING }; };
+
+  // (0.3.39) an empty keystroke to System Events before a step: null when it answered (the step may go on), else what to
+  // answer. Still waiting at ACT_MS, macOS may be asking the person: the run ends, and only this waits on the question
+  async function probe(se) {
+    const ctl = new AbortController();
+    inFlight.add(ctl);
+    const r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal });
+    inFlight.delete(ctl);
+    if (ctl.signal.aborted) return STOPPED();   // ended by a stop: nothing learned
+    if (r.timedOut) {
+      osAsks = true;
+      audit?.write('computer.held', { why: 'os-asking' });
+      return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
+    }
+    if (r.code === null) return { ok: false, code: 'failed', error: 'It ended before finishing.' };   // a crash: nothing learned
+    settled = true; osAsks = false;   // an answer came: nothing waits on macOS's question
+    // (a no from macOS stops typing and keys; a click is not System Events, so it goes on)
+    if (r.code !== 0 && se && AUTOMATION_NO.test(String(r.stderr || ''))) return BLOCKED();
+    return null;
+  }
 
   async function screenSize() {
     const r = await runner('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('AppKit'); const f=$.NSScreen.mainScreen.frame; JSON.stringify({w:f.size.width,h:f.size.height})"], { timeout: 8000 });
@@ -258,43 +294,48 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
       lastUse = now();
       return o?.ok ? { ok: true } : { ok: false, code: o?.code || 'failed', error: o?.error || 'The page did not open.' };
     }
-    // (0.3.39) typing and keys reach System Events in one message, so a step ended before that message lands sends
-    // nothing: a stop ends it. A click's events are posted one by one, and one cut off between them could leave the
-    // button held, so a click (a moment's work) is left to finish
+    // (0.3.39) the first time this app drives System Events, macOS asks the person, and what was sent waits on that
+    // question inside System Events, where ending the wait here does not take it back. So until System Events has
+    // answered here, a typing or key step first sends it an empty keystroke (the same event: the same question, nothing
+    // typed); and once one was still waiting at ACT_MS, every step but an open sends one first, clicks too, until one
+    // answers, so nothing lands while the question may be on the screen
     const se = x.action === 'type' || x.action === 'key';
+    if (osAsks || (se && !settled)) {
+      const p = await probe(se);
+      if (p) return p;
+      if (stopped) return STOPPED();
+      const heldAfter = waiting();   // (or while macOS was asked)
+      if (heldAfter) return heldAfter;
+    }
+    // Typing goes in pieces, each waited for, so a stop (which ends the osascript sending them) ends it at a piece's
+    // edge; a key is one event. A click's events are posted one by one, and one cut off between them could leave the
+    // button held, so a click (a moment's work) is left to finish
     const ctl = se ? new AbortController() : null;
-    inFlight = ctl;
-    const r = await runner('osascript', ['-l', 'JavaScript', '-e', script(x)], { timeout: ACT_MS, ...(ctl ? { signal: ctl.signal } : {}) });
-    if (inFlight === ctl) inFlight = null;
+    if (ctl) inFlight.add(ctl);
+    const limit = x.action === 'type' ? ACT_MS + TYPE_MS * x.text.length : ACT_MS;
+    const r = await runner('osascript', ['-l', 'JavaScript', '-e', script(x)], { timeout: limit, ...(ctl ? { signal: ctl.signal } : {}) });
+    if (ctl) inFlight.delete(ctl);
     lastUse = now();
     if (ctl?.signal.aborted) return STOPPED();
-    if (r.code === null) {
-      // (0.3.39) ended at ACT_MS (proc's run kills it: no code). The first time this app drives System Events, macOS
-      // asks the person and the step waits on that question; before System Events has answered here that is the
-      // likeliest reason, so the run ends (no-access) and says so, rather than looking again with macOS's question on
-      // the screen. After that, it was only slow.
-      if (se && !typed && (x.action === 'key' || x.text.length <= ASK_TYPE)) return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
-      // a longer text may only be slow to type: said as either, and the run goes on (ended, it would end every time)
-      if (se && !typed) return { ok: false, code: 'failed', error: LONG_TYPE };
-      return { ok: false, code: 'failed', error: `That did not finish within ${ACT_MS / 1000} seconds.` };
-    }
+    // ended at its time (proc's run says timedOut), or some other way: either way the step did not finish
+    const part = x.action === 'type' ? ' Part of the text may have been typed.' : '';
+    if (r.code === null) return { ok: false, code: 'failed', error: (r.timedOut ? `That did not finish within ${Math.floor(limit / 1000)} seconds.` : 'It ended before finishing.') + part };
     if (r.code !== 0) {
       const why = String(r.stderr || '');
       // (0.3.38) typing and keys drive System Events, which needs the person's yes under Automation: without it macOS
       // answers -1743, and every typed step after would fail the same way, so it is no-access (the run ends) with its own
       // words
-      if (/(?<!\d)-1743(?!\d)|not authori[sz]ed to send apple events/i.test(why)) return { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
+      if (AUTOMATION_NO.test(why)) return BLOCKED();
       if (/not allowed|assistive|accessibility|1002|-1719|-25211/i.test(why)) return { ok: false, code: 'no-access', error: 'macOS blocked it: give the y3k app Accessibility in System Settings → Privacy & Security.' };
       return { ok: false, code: 'failed', error: why.split('\n')[0].slice(0, 200) || 'It did not work.' };
     }
-    if (se) typed = true;
     return { ok: true };
   }
 
   function stop() {
     stopped = true; granted = 0; shot = null; stops += 1;
     try { takeBack?.(); } catch { /* taken back already */ }
-    try { inFlight?.abort(); } catch { /* ended already */ }   // a typing or key step still running ends here (0.3.39)
+    for (const c of inFlight) { try { c.abort(); } catch { /* ended already */ } }   // System Events calls still running end here: typing at a piece's edge (0.3.39)
     emit({ type: 'computer.stopped' });
     audit?.write('computer.stop', {});
     return { ok: true };
