@@ -267,7 +267,10 @@ checks here). On 14 Dec the fourth part again, with six hooks planted in the
 folder's two settings files where there had been one, and a second pair
 started in a subfolder of a repository: 24 passed, none failed; then the
 whole trial with that fourth part: 64 passed, none failed, the same one not
-tried. What held: the settings the engine wrote; a harmless command
+tried. On 15 Dec the whole trial again, reading the engine's own record of each
+line as well (every start of the hands' carried `--setting-sources user` once,
+kode's controls none): 72 passed, none failed, the same one not tried. What
+held: the settings the engine wrote; a harmless command
 unasked;
 nothing written outside the folder, by a command or by the Write tool; no
 server started, `ps` not run, the trial's own listener and the engine's door

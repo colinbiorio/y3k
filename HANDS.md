@@ -386,7 +386,10 @@ and none of the folder's.
   2026): 58 passed, none failed, one not tried (the folders beside the
   working one, which need a trial folder under the home folder); and again
   on 14 Dec 2026, with the fourth part as told here: 64 passed, none failed,
-  the same one not tried. What y3k hands over itself is loaded as before: its
+  the same one not tried; and on 15 Dec 2026, with the engine's own record of
+  each line read as well (every start of the hands' carried
+  `--setting-sources user` once, the starts of kode's controls none): 72
+  passed, none failed, the same one not tried. What y3k hands over itself is loaded as before: its
   hook still made a push ask, and the orb still moved.
 - What it costs. The folder's `CLAUDE.md`, its skills, commands and agents
   no longer load for the hands, and no permission rule kept in the folder
