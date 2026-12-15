@@ -1256,7 +1256,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const eng = createEngine({ store: st, consent: async () => true, env: { ...env, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home-norow') }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
     const idx = join(st.sessionsDir, 'index.jsonl');
     const heard = [];
-    const un = eng.subscribe((e) => { if (e.type === 'notice' || e.type === 'session.ended' || e.type === 'session.started') heard.push(e); });
+    // (whose each conversation is, as the stream filters see it the moment it says it started: http.mjs, ipc-host.mjs)
+    const un = eng.subscribe((e) => { if (e.type === 'notice' || e.type === 'session.ended' || e.type === 'session.started') heard.push(e.type === 'session.started' ? { ...e, ownerAt: eng.ownerOf(e.sid) } : e); });
     try {
       assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
       mkdirSync(st.sessionsDir, { recursive: true });
@@ -1272,19 +1273,74 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       assert.equal(said[0].level, 'error');
       assert.equal(said[0].text, mine.error);
       assert.ok(said[0].sid, 'said in the conversation that was ended');
+      chmodSync(idx, 0o600);   // (the list takes rows again while it stops: an end, were it written, would land)
+      const late = await eng.handle({ cmd: 'session.send', sid: said[0].sid, text: 'are you there?', owner: OWNER });
+      assert.deepEqual(late, { ok: false, error: 'That session is not running.' }, 'a line sent to it while it stops was taken (and swallowed)');
       const end = await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === said[0].sid), 'the hands\' conversation, ended');
       assert.equal(end.reason, 'stopped');
-      assert.ok(heard.some((e) => e.type === 'session.started' && e.sid === said[0].sid && e.hands === true), 'the hands were started at all (the test would prove nothing)');
+      const up = heard.find((e) => e.type === 'session.started' && e.sid === said[0].sid && e.hands === true);
+      assert.ok(up, 'the hands were started at all (the test would prove nothing)');
+      assert.equal(up.ownerAt, ownerHash(OWNER), 'whose it was was not known when it said it started: that went to every account\'s pages');
       assert.equal(all().filter((x) => x.kind === 'in' && x.msg?.type === 'user').length, 0, 'a line reached the hands\' conversation');
-      assert.equal(readFileSync(idx, 'utf8'), '', 'the list took a row after all');
+      assert.equal(readFileSync(idx, 'utf8'), '', 'the list took a row after all (its start, or its end alone)');
+      chmodSync(idx, 0o400);   // (and none again, for kode)
       // kode, in the same state, starts as it always has
       const kode = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', owner: OWNER });
       assert.equal(kode.ok, true, kode.error);
       await until(() => all().find((x) => isSessionSpawn(x) && x.argv.includes(kode.providerSessionId)), 'kode\'s conversation, up');
       assert.equal(heard.filter((e) => e.code === 'no-row').length, 1, 'kode\'s conversation was told the hands\' refusal');
+      assert.equal(heard.find((e) => e.type === 'session.started' && e.sid === kode.sid)?.ownerAt, ownerHash(OWNER), 'kode\'s, too, is known as its account\'s when it says it started');
       await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
       await until(() => heard.find((e) => e.type === 'session.ended' && e.sid === kode.sid), 'kode\'s conversation, ended');
     } finally { try { chmodSync(idx, 0o600); } catch { /* never made */ } un(); eng.shutdown(); }
+  });
+
+  // (0.3.33) a line left unfinished at the end of the engine's list (a write cut off) does not swallow the next row
+  await ok('a row written after an unfinished line in the list is read, the hands\' among them', async () => {
+    const st = createStore(join(base, 'config-cut'));
+    st.setConfig({ signIn: true });
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, CLAUDE_CONFIG_DIR: join(base, 'claude-home-cut') }, bins: { claude: FAKE }, handsRoom: true, system: 'darwin' });
+    const heard = [];
+    const un = eng.subscribe((e) => { if (e.type === 'session.ended') heard.push(e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      mkdirSync(st.sessionsDir, { recursive: true });
+      const idx = join(st.sessionsDir, 'index.jsonl');
+      writeFileSync(idx, '{"sid":"0123456789abcdef","provider":"claude","cw');   // (cut off mid-row)
+      const r = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(r.ok, true, r.error);
+      const rows = readFileSync(idx, 'utf8').split('\n').filter(Boolean);
+      assert.equal(rows[0], '{"sid":"0123456789abcdef","provider":"claude","cw', 'the unfinished line was changed');
+      const row = JSON.parse(rows[1]);
+      assert.equal(row.sid, r.sid, 'the hands\' row was glued to the unfinished line');
+      assert.equal(row.hands, true);
+      await eng.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
+      await until(() => heard.find((e) => e.sid === r.sid), 'the hands\' conversation, ended');
+      assert.equal(readFileSync(idx, 'utf8').split('\n').filter(Boolean).length, 3, 'its end, on a line of its own');
+    } finally { un(); eng.shutdown(); }
+  });
+
+  // (0.3.33) a hands start refused for the computer it is on is said to the asking account's pages, not every page
+  await ok('a hands start refused before it begins is said to its own account only', async () => {
+    const st = createStore(join(base, 'config-refused'));
+    st.setConfig({ signIn: true });
+    const eng = createEngine({ store: st, consent: async () => true, env: { ...env, CLAUDE_CONFIG_DIR: join(base, 'claude-home-refused') }, bins: { claude: FAKE }, handsRoom: true, system: 'linux' });
+    const heard = [];
+    const un = eng.subscribe((e) => { if (e.type === 'notice') heard.push(e); });
+    try {
+      assert.equal((await eng.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+      const r = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
+      assert.equal(r.code, 'no-sandbox', JSON.stringify(r));
+      const said = heard.filter((e) => e.code === 'no-sandbox');
+      assert.equal(said.length, 1, 'said once');
+      assert.equal(said[0].ownerH, ownerHash(OWNER), 'said to every account\'s pages');
+      assert.equal(said[0].sid, undefined);
+      // (a page that says no account, the desktop app's, is told as before)
+      const none = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true });
+      assert.equal(none.code, 'no-sandbox');
+      assert.equal(heard.filter((e) => e.code === 'no-sandbox').length, 2);
+      assert.equal(heard.at(-1).ownerH, undefined);
+    } finally { un(); eng.shutdown(); }
   });
 
   await ok('only Claude Code is the hands; a second opinion never is', async () => {

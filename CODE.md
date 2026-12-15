@@ -71,7 +71,9 @@ command-line tool and turns what it does into one stream the page can draw.
    to forget or strike it. Never the session, never the code, never a key or a
    path. What it keeps from kode it hears again only alone with its person, off
    air. Each conversation is bound to the account that began it, so another
-   account signed in on the same browser never reaches it.
+   account signed in on the same browser never reaches it, nor hears of it:
+   not its first event, and not in the list a page is given when it says hello
+   (0.3.33).
 7. **Trust is granted on the machine, not in the page.** Pairing the site with the
    engine, trusting a folder, adding a connector, installing a tool and running a
    line in a folder's shell (`!`, 2026-10-30) are confirmed in a native dialog (desktop) or in the engine's own terminal or
