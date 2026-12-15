@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING, PROBE, TYPE_CHUNK, TYPE_MS, chunks } from '../y3k-code/computer.mjs';
+import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING, PROBE, TYPE_CHUNK, TYPE_MS, chunks, ASK_HINT_MS, HOLD_GRACE_MS, SHOW_MS, holdFor, stepMs } from '../y3k-code/computer.mjs';
 import { run as runProc } from '../y3k-code/proc.mjs';
 import { createComputerUse, goalOf, honestLine } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
@@ -17,7 +17,7 @@ const SHOT = { w: 1280, h: 720, screenW: 1920, screenH: 1080 };
 
 await ok('one language: the commands, events and the question are known to the engine', () => {
   for (const c of ['computer.status', 'computer.look', 'computer.act', 'computer.stop']) assert.ok(COMMANDS[c], c);
-  for (const e of ['computer.action', 'computer.stopped']) assert.ok(EVENTS.includes(e), e);
+  for (const e of ['computer.action', 'computer.stopped', 'computer.acted', 'computer.asking']) assert.ok(EVENTS.includes(e), e);
   assert.ok(KINDS.includes('computer.control'));
   assert.match(describe('computer.control'), /Esc/);
 });
@@ -831,6 +831,148 @@ await ok('the page: a question waiting for the person ends the run with y3kode\'
   assert.equal((await first.use.run('x')).ok, false);
   assert.deepEqual([first.phases(), first.said], [['asking', 'held'], [WAITING]], 'a look held before its question ends the run as held too');
   assert.equal(first.cmds.filter((c) => c === 'computer.act').length, 0);
+});
+
+await ok("each shown step says its end and the most it can take, and an empty keystroke slow to answer says macOS may be asking (0.3.40)", async () => {
+  const OK = { code: 0, stdout: '', stderr: '' };
+  const TIMED = { code: null, stdout: '', stderr: '', timedOut: true };
+  // the timers are the test's: none fires unless the test fires it
+  const timers = [];
+  const later = (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return () => { t.live = false; }; };
+  const hints = () => timers.filter((t) => t.live && t.ms === ASK_HINT_MS);
+  const fire = (t) => { assert.ok(t?.live, 'a timer still set'); t.live = false; t.fn(); };
+  const turn = () => new Promise((r) => setImmediate(r));
+  const make = (answers, { emit, open } = {}) => {
+    const events = [];
+    const base = fakeRun([]);
+    const runner = async (bin, args, o) => {
+      if (bin === 'osascript' && /System Events|CGEvent/.test(String(args[3]))) { const a = answers.shift() ?? OK; return typeof a === 'function' ? a(o) : a; }
+      return base(bin, args);
+    };
+    const c = createComputer({ ask: async () => true, emit: emit || ((e) => events.push(e)), tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {}, later, open });
+    return { c, events };
+  };
+  const said = (events) => events.map((e) => (e.type === 'computer.action' ? `action:${e.id}` : e.type === 'computer.acted' ? `acted:${e.id}`
+    : e.type === 'computer.asking' ? `asking:${e.on}` : e.type === 'computer.stopped' ? 'stopped' : e.type));
+  const HI = { action: 'type', text: 'hi' };
+
+  // the most a step can take: its flight, an empty keystroke (an open sends none), its own time, and the grace
+  assert.equal(ASK_HINT_MS, 5000);
+  assert.equal(HOLD_GRACE_MS, 2000);
+  assert.equal(stepMs(HI), ACT_MS + 2 * TYPE_MS);
+  assert.equal(stepMs({ action: 'click' }), ACT_MS);
+  assert.equal(holdFor({ action: 'click' }), SHOW_MS + 2 * ACT_MS + HOLD_GRACE_MS);
+  assert.equal(holdFor(HI), 32620);
+  assert.equal(holdFor({ action: 'open', url: 'https://example.com/' }), 17420);
+  assert.equal(holdFor({ action: 'type', text: 'x'.repeat(MAX_TYPE) }), SHOW_MS + 2 * ACT_MS + MAX_TYPE * TYPE_MS + HOLD_GRACE_MS, 'the longest typing');
+
+  // a step that went: shown with its number and the most it can take, then its end; each step its own number
+  let { c, events } = make([OK, OK]);
+  const set = timers.length;
+  assert.deepEqual(await c.act(HI), { ok: true });
+  assert.deepEqual(said(events), ['action:1', 'acted:1']);
+  assert.equal(events[0].holdMs, holdFor(HI));
+  assert.equal(timers.length, set + 1, 'a hint was set while the empty keystroke went');
+  assert.equal(hints().length, 0, 'and taken back when it answered, never said');
+  assert.deepEqual(await c.act({ action: 'key', key: 'cmd+t' }), { ok: true });
+  assert.deepEqual(said(events), ['action:1', 'acted:1', 'action:2', 'acted:2']);
+  assert.equal(events[2].holdMs, holdFor({ action: 'key' }));
+
+  // a step that failed, and one held because macOS may be asking: each one's end is said all the same
+  ({ c, events } = make([OK, TIMED]));
+  assert.equal((await c.act(HI)).code, 'failed');
+  assert.deepEqual(said(events), ['action:1', 'acted:1']);
+  ({ c, events } = make([TIMED]));
+  assert.equal((await c.act(HI)).asking, true);
+  assert.deepEqual(said(events), ['action:1', 'acted:1'], 'the hint was never due here');
+
+  // an open: shown with its own most (no empty keystroke), and its end said
+  ({ c, events } = make([], { open: async () => ({ ok: true }) }));
+  assert.deepEqual(await c.act({ action: 'open', url: 'https://example.com/' }), { ok: true });
+  assert.deepEqual(said(events), ['action:1', 'acted:1']);
+  assert.equal(events[0].holdMs, 17420);
+
+  // refused before it was shown: nothing was shown, so there is no end to say
+  ({ c, events } = make([]));
+  assert.equal((await c.act({ action: 'fly' })).code, 'invalid');
+  assert.deepEqual(events, []);
+
+  // stopped while typing: the stop is said, then the step's end
+  let typing = false;
+  ({ c, events } = make([OK, (o) => { typing = true; return new Promise((r) => o.signal.addEventListener('abort', () => r({ code: null, stdout: '', stderr: '' }))); }]));
+  const going = c.act({ action: 'type', text: 'hello there' });
+  for (let i = 0; i < 20 && !typing; i++) await turn();
+  assert.ok(typing, 'typing began');
+  c.stop();
+  assert.equal((await going).code, 'stopped');
+  assert.deepEqual(said(events), ['action:1', 'stopped', 'acted:1']);
+
+  // a fault in telling the window over the screen never ends or changes a step
+  ({ c } = make([OK, OK], { emit: (e) => { if (e.type !== 'computer.action') throw new Error('no window'); } }));
+  assert.deepEqual(await c.act(HI), { ok: true });
+
+  // an empty keystroke slow to answer: after ASK_HINT_MS the window over the screen is told macOS may be asking, and
+  // told again when it answers
+  let answer = null;
+  ({ c, events } = make([() => new Promise((r) => { answer = r; }), OK]));
+  const slow = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  assert.equal(hints().length, 1, 'the hint waits its time');
+  assert.deepEqual(said(events), ['action:1'], 'nothing said before it is due');
+  fire(hints()[0]);
+  assert.deepEqual(said(events), ['action:1', 'asking:true']);
+  answer(OK);
+  assert.deepEqual(await slow, { ok: true });
+  assert.deepEqual(said(events), ['action:1', 'asking:true', 'asking:false', 'acted:1']);
+  assert.equal(hints().length, 0);
+
+  // told, and then no answer within ACT_MS: nothing more is said until one answers, at a next step
+  answer = null;
+  ({ c, events } = make([() => new Promise((r) => { answer = r; }), OK, OK]));
+  const held = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  fire(hints()[0]);
+  answer(TIMED);
+  assert.equal((await held).asking, true);
+  assert.deepEqual(said(events), ['action:1', 'asking:true', 'acted:1'], 'no answer: it still may be asking');
+  assert.deepEqual(await c.act(HI), { ok: true });
+  assert.deepEqual(said(events).slice(3), ['action:2', 'asking:false', 'acted:2'], 'the next answer says it is over');
+
+  // a hint due after a stop is taken back with the empty keystroke the stop ended
+  answer = null;
+  ({ c, events } = make([(o) => new Promise((r) => { answer = r; o.signal.addEventListener('abort', () => r({ code: null, stdout: '', stderr: '' })); })]));
+  const ended = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  assert.equal(hints().length, 1);
+  c.stop();
+  assert.equal((await ended).code, 'stopped');
+  assert.equal(hints().length, 0, 'taken back');
+  assert.deepEqual(said(events), ['action:1', 'stopped', 'acted:1']);
+
+  // a hint, then the empty keystroke crashed: no answer, so nothing more is said; the next answer says it is over
+  answer = null;
+  ({ c, events } = make([() => new Promise((r) => { answer = r; }), OK, OK]));
+  const crashed = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  fire(hints()[0]);
+  answer({ code: null, stdout: '', stderr: '' });
+  assert.equal((await crashed).code, 'failed');
+  assert.deepEqual(said(events), ['action:1', 'asking:true', 'acted:1'], 'a crash is no answer');
+  assert.deepEqual(await c.act(HI), { ok: true });
+  assert.deepEqual(said(events).slice(3), ['action:2', 'asking:false', 'acted:2']);
+
+  // a hint, then macOS's refusal (-1743): an answer all the same, so the bar's words go back; the step is refused
+  answer = null;
+  ({ c, events } = make([() => new Promise((r) => { answer = r; })]));
+  const refused = c.act(HI);
+  for (let i = 0; i < 20 && !answer; i++) await turn();
+  fire(hints()[0]);
+  answer({ code: 1, stdout: '', stderr: 'execution error: Not authorized to send Apple events to System Events. (-1743)' });
+  const no = await refused;
+  assert.equal(no.code, 'no-access');
+  assert.equal(no.need, 'automation');
+  assert.equal(no.asking, undefined, 'refused, not asking');
+  assert.deepEqual(said(events), ['action:1', 'asking:true', 'asking:false', 'acted:1']);
 });
 
 console.log(`\n${passed} checks passed.`);

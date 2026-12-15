@@ -110,6 +110,9 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
         for (const ctl of dialogsOf(c).values()) ctl.abort();   // its questions go with it (0.3.38)
         for (const fn of replies.values()) fn({ ok: false, error: 'The Code engine stopped.', code: 'offline' });
         replies.clear();
+        // (0.3.40) the engine gone, komputer's bar over the screen lets go of Esc with it. A new engine starts only once
+        // this one has exited, so none runs here; `!child` guards that all the same, as `child === c` above does
+        if (!child) try { onEngineEvent?.({ type: 'computer.stopped' }); } catch { /* the overlay never breaks the bridge */ }
         bye?.();
       });
       child = c;

@@ -271,6 +271,31 @@ the text may have been typed. Plain `run` in proc.mjs takes a `signal` (an abort
 kills the command: code null, and no `timedOut`) and says `timedOut: true` only when
 its time ended it (code null); with `group` a signal is refused (TypeError).
 
+**Komputer's bar holds (0.3.40).** While komputer acts, the y3k app shows a bar
+over the screen and holds Esc to stop it. The bar hid, letting go of Esc, 8 s
+after each step was shown, while a step can take longer (an empty keystroke may
+wait `ACT_MS` on macOS's question, and typing takes `TYPE_MS` a character more);
+Esc then went to the window in front, and on macOS's question that is Don't
+Allow, which macOS records. Now each shown step (`computer.action`) carries an
+`id`, counted per computer, and `holdMs`, the most it can take (`holdFor`:
+`SHOW_MS`, an empty keystroke's `ACT_MS` unless it opens a page, the step's own
+time `stepMs`, and `HOLD_GRACE_MS`, 2 s), and its end, however it came, is said
+as `computer.acted` with the same `id` (a fault in telling never ends the step).
+The bar holds while any step is under way, to its end or, if that is never
+heard, to its `holdMs`, and hides `QUIET_MS` (8 s) after the last; a step with
+no `id` (an older engine) hides it 8 s after it was shown, as before. An empty
+keystroke still unanswered after `ASK_HINT_MS` (5 s) says `computer.asking` with
+`on: true`, and the next answer (a refusal too; a crash is none) `on: false`;
+while the bar is up it then says macOS may be asking and the answer is the
+person's, and it says its own words again when it hides. After an Esc stop, Esc
+stays the bar's `ESC_AFTER_MS` (3 s) more, so a double press is swallowed
+instead of reaching the window in front; a step begun in that moment keeps it,
+and the app going lets go at once. The bar offers "Esc to stop" only while it
+truly holds Esc (another app may hold it first; the next step asks again), and
+a bar stopped while its page loads stays hidden. When the engine exits, the app
+tells the bar `computer.stopped`, so it lets go of Esc with it. The bar's half
+(desktop/) comes with a rebuild of the app.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own

@@ -8,10 +8,27 @@
 // draws a small living orb of light that flies to where the next action will
 // land, says in a line what it is about to do, and blooms when it clicks. It is
 // shown by the engine's 'computer.action' and hidden by 'computer.stopped' or
-// a few quiet seconds. Esc stops the orb's control while it is shown (the
-// shortcut is held only then, so Esc belongs to every other app otherwise).
+// a few quiet seconds after the last step under way has ended (0.3.40: the
+// engine says each step's end, 'computer.acted', and the most it can take,
+// holdMs; an engine before 0.3.40 says neither, and a step gets a few quiet
+// seconds from when it was shown, as before). Esc stops the orb's control
+// while it is shown (the shortcut is held only then, and a moment after an Esc
+// stop, so a double press is swallowed; Esc belongs to every other app
+// otherwise, and the bar offers it only while it truly holds it). While macOS may be asking the person something
+// ('computer.asking'), the bar says so, and that the answer is theirs.
 
 const { BrowserWindow, screen, globalShortcut } = require('electron');
+
+const BAR = 'your orb is using this computer · Esc to stop';
+// (0.3.40) while an empty keystroke may be waiting on macOS's question: Esc is still the orb's stop (the question never
+// gets it), so the question is answered with a click, the person's own
+const ASKING_BAR = 'macOS may be asking you something; the answer is yours · Esc to stop';
+const QUIET_MS = 8000;   // a few quiet seconds after the last step: the orb goes back into its room
+// (0.3.40) after an Esc stop, Esc stays the bar's this long, so a double press never reaches the window in front (on
+// macOS's question, Esc is Don't Allow)
+const ESC_AFTER_MS = 3000;
+const ESC_TAIL = ' · Esc to stop';   // (0.3.40) said only while Esc is truly the bar's
+const LATER = (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); };   // later(fn, ms) → cancel()
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 13px -apple-system,system-ui,sans-serif}
@@ -42,7 +59,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:500 1
 #bar{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:6px 14px;border-radius:999px;color:#e8ecf4;
   background:rgba(14,16,22,.78);box-shadow:0 0 0 1px rgba(190,198,208,.35);font-size:12px;letter-spacing:.02em}
 </style></head><body>
-<div id="bar">your orb is using this computer · Esc to stop</div>
+<div id="bar">${BAR}</div>
 <div id="orb"><canvas width="128" height="128"></canvas></div><div id="tag"></div>
 <svg id="cur" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="none" stroke="#a9b6ff" stroke-width="2"/><path d="M15 1v6M15 23v6M1 15h6M23 15h6" stroke="#e8ecff" stroke-width="2" stroke-linecap="round"/></svg>
 <script>
@@ -66,6 +83,8 @@ function place(){
   tag.style.transform='translate('+(at[0]+(ox<0?16:70))+'px,'+(at[1]+oy-14)+'px)';
 }
 const WORD={move:'moving to',click:'clicking',double:'double-clicking',right:'right-clicking',scroll:'scrolling',type:'typing',key:'pressing'};
+const bar=document.getElementById('bar');
+window.say=function(s){bar.textContent=s;};
 window.show=function(a){
   if(a.x!=null&&a.y!=null){at=[a.x,a.y];place();cur.style.opacity=1;}
   const what=a.label||(a.action==='type'?'“'+a.text+'”':a.action==='key'?a.key:'');
@@ -74,10 +93,14 @@ window.show=function(a){
 };
 </script></body></html>`;
 
-function createOrbOverlay({ onStop }) {
+function createOrbOverlay({ onStop, later = LATER }) {
   let win = null;
-  let quiet = 0;
+  let quiet = null;          // takes back the quiet seconds' hide
   let escHeld = false;
+  let swallow = null;        // (0.3.40) after an Esc stop: takes back the end of the moment Esc is still the bar's
+  let shown = false;
+  let words = BAR;           // what the bar says (0.3.40)
+  const under = new Map();   // (0.3.40) the steps under way: each one's number → takes back its backstop
 
   function ensure() {
     if (win && !win.isDestroyed()) return win;
@@ -96,41 +119,84 @@ function createOrbOverlay({ onStop }) {
     return win;
   }
 
+  // (0.3.40) Esc is the bar's only when it truly holds it: with another app holding Esc first, register says no, the
+  // bar does not offer it, and the next step asks again
   function holdEsc(on) {
     if (on === escHeld) return;
-    escHeld = on;
     try {
-      if (on) globalShortcut.register('Escape', () => { onStop?.(); hide(); });
-      else globalShortcut.unregister('Escape');
+      if (on) escHeld = globalShortcut.register('Escape', pressed) === true;
+      else { escHeld = false; globalShortcut.unregister('Escape'); }
     } catch { escHeld = false; }
+  }
+
+  // Esc: the orb's stop, and the bar goes. (0.3.40) Esc stays the bar's a moment more: a second press is swallowed,
+  // never the window in front's
+  function pressed() {
+    if (!shown) return;
+    onStop?.();
+    swallow?.();
+    swallow = later(() => { swallow = null; if (!shown) holdEsc(false); }, ESC_AFTER_MS);
+    hide();
+  }
+
+  // the words as the bar shows them: "Esc to stop" only while Esc is the bar's (0.3.40)
+  const shownWords = () => (escHeld ? words : words.replace(ESC_TAIL, ''));
+
+  // what the bar says, now, or when the page has loaded (0.3.40)
+  function say(s) {
+    words = s;
+    if (win && !win.isDestroyed() && !win.webContents.isLoading()) win.webContents.executeJavaScript(`window.say(${JSON.stringify(shownWords())})`).catch(() => {});
   }
 
   function show(a) {
     const w = ensure();
+    shown = true;
+    holdEsc(true);   // (0.3.40) first: the bar offers Esc only if it is its own
     const go = () => {
-      if (w.isDestroyed()) return;
+      if (!shown || w.isDestroyed()) return;   // (0.3.40) stopped while its page loaded: it stays hidden
       w.showInactive();
       w.webContents.executeJavaScript(`window.show(${JSON.stringify({ action: a.action, x: a.x, y: a.y, label: a.label || '', text: a.text || '', key: a.key || '' })})`).catch(() => {});
+      w.webContents.executeJavaScript(`window.say(${JSON.stringify(shownWords())})`).catch(() => {});
     };
     if (w.webContents.isLoading()) w.webContents.once('did-finish-load', go); else go();
-    holdEsc(true);
-    clearTimeout(quiet);
-    quiet = setTimeout(hide, 8000);   // a few quiet seconds: the orb goes back into its room
+    quiet?.(); quiet = null;
+    // (0.3.40) held while the step is under way: until the engine says its end, or at the latest when it must have
+    // ended (holdMs); an engine before 0.3.40 says neither: a few quiet seconds from now, as before
+    if (a.id != null && a.holdMs > 0) {
+      under.get(a.id)?.();
+      under.set(a.id, later(() => ended(a.id), a.holdMs));
+    } else quiet = later(hide, QUIET_MS);
+  }
+
+  // a step's end, said or at its backstop: with none left under way, a few quiet seconds, then the orb goes back into
+  // its room (0.3.40)
+  function ended(id) {
+    const takeBack = under.get(id);
+    if (!takeBack) return;   // let go already: a stop, or the engine gone
+    takeBack();
+    under.delete(id);
+    if (!under.size) { quiet?.(); quiet = later(hide, QUIET_MS); }
   }
 
   function hide() {
-    clearTimeout(quiet);
-    holdEsc(false);
+    quiet?.(); quiet = null;
+    for (const takeBack of under.values()) takeBack();
+    under.clear();
+    shown = false;
+    if (words !== BAR) say(BAR);   // the next time begins with its own words
+    if (!swallow) holdEsc(false);   // (0.3.40) after an Esc stop, still the bar's a moment
     if (win && !win.isDestroyed()) win.hide();
   }
 
   // the engine's events, as code-host passes them on
   function onEvent(ev) {
     if (ev?.type === 'computer.action') show(ev);
+    else if (ev?.type === 'computer.acted') ended(ev.id);
+    else if (ev?.type === 'computer.asking') { if (shown) say(ev.on ? ASKING_BAR : BAR); }   // (0.3.40) only on a bar that is up
     else if (ev?.type === 'computer.stopped') hide();
   }
 
-  return { onEvent, hide, destroy: () => { hide(); if (win && !win.isDestroyed()) win.destroy(); } };
+  return { onEvent, hide, destroy: () => { swallow?.(); swallow = null; hide(); if (win && !win.isDestroyed()) win.destroy(); } };
 }
 
-module.exports = { createOrbOverlay, PAGE };
+module.exports = { createOrbOverlay, PAGE, BAR, ASKING_BAR, QUIET_MS, ESC_AFTER_MS };

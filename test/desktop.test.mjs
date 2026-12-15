@@ -407,7 +407,8 @@ await aok("each engine's questions are its own: an answer reaches only the engin
   let createCodeHost;
   try { delete require.cache[file]; ({ createCodeHost } = require(file)); } finally { Module._load = realLoad; }
   try {
-    createCodeHost({ getWin: () => win, home: HOME, onEngineEvent: () => {} });
+    const heard = [];   // what the overlay is told
+    createCodeHost({ getWin: () => win, home: HOME, onEngineEvent: (ev) => heard.push(ev) });
     const cmd = handlers.get('y3k-code:cmd');
     const engine = async () => { const k = children.length; cmd({ senderFrame: frame, sender: win.webContents }, { cmd: 'engine.hello' }); await until(() => children.length > k); return children.at(-1); };
     const answers = (c) => c.posted.filter((m) => m.type === 'consent');
@@ -418,6 +419,7 @@ await aok("each engine's questions are its own: an answer reaches only the engin
     const d1 = await asks(a, 1, 'computer.control');
     a.emit('exit');
     assert.equal(d1.aborted, true, 'an engine that stops closes its dialogs');
+    assert.deepEqual(heard, [{ type: 'computer.stopped' }], "and komputer's bar over the screen lets go of Esc with it (0.3.40)");
     assert.equal(d1.closed, false, "the hidden window's alert stays");
     const b = await engine();
     assert.notEqual(b, a);
@@ -439,6 +441,9 @@ await aok("each engine's questions are its own: an answer reaches only the engin
 
     // 3. a take-back closes only the asking engine's dialog; a stopped engine's late question is not shown
     const c = await engine();
+    assert.equal(heard.length, 2, 'one let-go for each engine that stopped');
+    b.emit('exit');   // (an engine's exit heard again: no real case today, since a new engine starts only after the last one's exit; the guard holds all the same)
+    assert.equal(heard.length, 2, "an old engine's end leaves the bar of the engine running now");
     const d4 = await asks(c, 7, 'computer.control');
     b.emit('message', { type: 'consent.withdraw', id: 7 });
     b.emit('message', { type: 'consent', id: 8, kind: 'mcp.add', text: 'Late?' });
@@ -463,6 +468,215 @@ await aok("each engine's questions are its own: an answer reaches only the engin
     if (realShell === undefined) delete process.env.SHELL; else process.env.SHELL = realShell;
     delete require.cache[file];
   }
+});
+
+
+// --- komputer's bar over the screen (0.3.40) ----------------------------------
+// The overlay with Electron stood in for and its timers in the test's hands: nothing is shown and no key is held.
+ok("komputer's bar and its Esc hold while a step is under way, and say when macOS may be asking (0.3.40)", () => {
+  const wins = [];
+  let esc = null, stops = 0, loading = false, onload = null, taken = false;
+  function BrowserWindow() {
+    const w = { visible: false, destroyed: false, js: [] };
+    Object.assign(w, {
+      isDestroyed: () => w.destroyed, setIgnoreMouseEvents() {}, setAlwaysOnTop() {}, setVisibleOnAllWorkspaces() {}, loadURL() {}, on() {},
+      showInactive: () => { w.visible = true; }, hide: () => { w.visible = false; }, destroy: () => { w.destroyed = true; },
+      webContents: { isLoading: () => loading, once: (e, fn) => { assert.equal(e, 'did-finish-load'); onload = fn; }, executeJavaScript: (s) => { w.js.push(s); return Promise.resolve(); } },
+    });
+    wins.push(w);
+    return w;
+  }
+  const electron = {
+    BrowserWindow,
+    screen: { getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 1440, height: 900 } }) },
+    globalShortcut: { register: (k, fn) => { assert.equal(k, 'Escape'); if (taken) return false; esc = fn; return true; }, unregister: (k) => { assert.equal(k, 'Escape'); esc = null; } },
+  };
+  const timers = [];
+  const later = (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return () => { t.live = false; }; };
+  const live = () => timers.filter((t) => t.live).map((t) => t.ms);
+  const fire = () => { const t = timers.find((x) => x.live); assert.ok(t, 'a timer still set'); t.live = false; t.fn(); };
+  const realLoad = Module._load;
+  const file = require.resolve('../desktop/orb-overlay.cjs');
+  Module._load = function (request, ...rest) { return request === 'electron' ? electron : realLoad.call(this, request, ...rest); };
+  let mod;
+  try { delete require.cache[file]; mod = require(file); } finally { Module._load = realLoad; delete require.cache[file]; }
+  const { createOrbOverlay, PAGE, BAR, ASKING_BAR, QUIET_MS, ESC_AFTER_MS } = mod;
+  const o = createOrbOverlay({ onStop: () => { stops += 1; }, later });
+  const step = (id, holdMs, more = {}) => o.onEvent({ type: 'computer.action', id, holdMs, action: 'click', x: 10, y: 10, label: 'Send', text: '', key: '', ...more });
+  // what the bar says, as the page was last told
+  const words = (w) => { const s = [...w.js].reverse().find((j) => j.startsWith('window.say(')); return s ? JSON.parse(s.slice('window.say('.length, -1)) : null; };
+
+  assert.equal(BAR, 'your orb is using this computer · Esc to stop');
+  assert.equal(ASKING_BAR, 'macOS may be asking you something; the answer is yours · Esc to stop');
+  assert.equal(QUIET_MS, 8000);
+  assert.equal(ESC_AFTER_MS, 3000);
+  assert.ok(PAGE.includes(`<div id="bar">${BAR}</div>`));
+  assert.ok(PAGE.includes('window.say=function(s){bar.textContent=s;}'));
+
+  // 1. an engine before 0.3.40 says no number and no most: a few quiet seconds from when it was shown, as before
+  o.onEvent({ type: 'computer.action', action: 'click', x: 10, y: 10 });
+  const [w] = wins;
+  assert.equal(w.visible, true);
+  assert.ok(esc, 'Esc held');
+  assert.deepEqual(live(), [QUIET_MS]);
+  fire();
+  assert.equal(w.visible, false);
+  assert.equal(esc, null, 'Esc let go');
+
+  // 2. a step under way holds the bar and Esc to its end, however long it takes, not 8 s
+  step(1, 32620);
+  assert.equal(w.visible, true);
+  assert.ok(esc);
+  assert.deepEqual(live(), [32620], 'only its backstop: no quiet seconds while it is under way');
+  o.onEvent({ type: 'computer.acted', id: 1 });
+  assert.deepEqual(live(), [QUIET_MS], 'its end: a few quiet seconds');
+  assert.ok(esc, 'held through them');
+  step(2, 17420, { action: 'open', x: null, y: null });
+  assert.deepEqual(live(), [17420], 'a next step in the quiet seconds holds it again');
+  o.onEvent({ type: 'computer.acted', id: 2 });
+  fire();
+  assert.equal(w.visible, false);
+  assert.equal(esc, null);
+
+  // 3. an end never said: let go at the backstop, after a few quiet seconds; the late end changes nothing
+  step(3, 32420);
+  fire();
+  assert.deepEqual(live(), [QUIET_MS]);
+  assert.ok(esc);
+  fire();
+  assert.equal(esc, null);
+  o.onEvent({ type: 'computer.acted', id: 3 });
+  assert.deepEqual(live(), []);
+  assert.equal(esc, null);
+  assert.equal(w.visible, false);
+
+  // 4. two steps at once (two pages): held until both have ended
+  step(4, 32420);
+  step(5, 32620);
+  o.onEvent({ type: 'computer.acted', id: 4 });
+  assert.deepEqual(live(), [32620], 'one still under way');
+  assert.ok(esc);
+  o.onEvent({ type: 'computer.acted', id: 5 });
+  assert.deepEqual(live(), [QUIET_MS]);
+  fire();
+  assert.equal(esc, null);
+
+  // 5. macOS may be asking: the bar says so, and that the answer is the person's, then goes back when it answers; a bar
+  // that is not up is told nothing, and the next one begins with its own words
+  step(6, 32620, { action: 'type', text: 'hi', x: null, y: null });
+  assert.equal(words(w), BAR);
+  o.onEvent({ type: 'computer.asking', on: true });
+  assert.equal(words(w), ASKING_BAR);
+  o.onEvent({ type: 'computer.asking', on: false });
+  assert.equal(words(w), BAR);
+  o.onEvent({ type: 'computer.asking', on: true });
+  o.onEvent({ type: 'computer.acted', id: 6 });   // ended with macOS still maybe asking (no answer came)
+  assert.equal(words(w), ASKING_BAR, 'said through the quiet seconds');
+  fire();
+  assert.equal(words(w), BAR, 'the bar gone, its words are its own again');
+  const n = w.js.length;
+  o.onEvent({ type: 'computer.asking', on: true });
+  assert.equal(w.js.length, n, 'nothing said on a bar that is not up');
+  step(7, 32620);
+  assert.equal(words(w), BAR, 'the next bar is not the old question');
+
+  // 6. a stop lets go at once, of every step; a late end changes nothing
+  step(8, 32620);
+  o.onEvent({ type: 'computer.stopped' });
+  assert.equal(w.visible, false);
+  assert.equal(esc, null);
+  assert.deepEqual(live(), [], 'nothing left to fire');
+  o.onEvent({ type: 'computer.acted', id: 8 });
+  assert.deepEqual(live(), []);
+  assert.equal(esc, null);
+
+  // 7. Esc while a step is under way: the orb's stop, and the bar goes; Esc stays the bar's a moment more, so a double
+  // press is swallowed (on macOS's question Esc would be Don't Allow), the engine's own word for the stop included
+  step(9, 32620);
+  esc();
+  assert.equal(stops, 1);
+  assert.equal(w.visible, false);
+  assert.ok(esc, "still the bar's a moment after");
+  assert.deepEqual(live(), [ESC_AFTER_MS]);
+  esc();
+  assert.equal(stops, 1, "the second press swallowed, never the window in front's");
+  o.onEvent({ type: 'computer.stopped' });
+  assert.ok(esc, "the engine's stop does not cut the moment short");
+  fire();
+  assert.equal(esc, null, 'then let go');
+  // a step begun in that moment keeps Esc past it
+  step(10, 32620);
+  esc();
+  assert.equal(stops, 2);
+  step(11, 32420);
+  fire();
+  assert.ok(esc, 'a step under way keeps Esc');
+  assert.deepEqual(live(), [32420]);
+  o.onEvent({ type: 'computer.acted', id: 11 });
+  fire();
+  assert.equal(esc, null);
+  // a second Esc stop in that moment: one moment, from the second
+  step(12, 32620);
+  esc();
+  step(13, 32420);
+  esc();
+  assert.equal(stops, 4);
+  assert.deepEqual(live(), [ESC_AFTER_MS], 'one moment');
+  fire();
+  assert.equal(esc, null);
+  // the app going lets go at once, even in that moment
+  step(14, 32620);
+  esc();
+  assert.ok(esc);
+  o.destroy();
+  assert.equal(w.destroyed, true);
+  assert.equal(esc, null);
+  assert.deepEqual(live(), []);
+
+  // 8. a bar whose page is still loading: told when it has loaded, with the words of the moment
+  loading = true;
+  step(10, 32620, { action: 'type', text: 'hi', x: null, y: null });
+  const w2 = wins[1];
+  assert.ok(w2 && w2 !== w, 'a new window');
+  o.onEvent({ type: 'computer.asking', on: true });
+  assert.deepEqual(w2.js, [], 'nothing said to a page still loading');
+  loading = false;
+  onload();
+  assert.equal(w2.visible, true);
+  assert.equal(words(w2), ASKING_BAR, 'the words of the moment, once it has loaded');
+  o.onEvent({ type: 'computer.stopped' });
+  assert.equal(words(w2), BAR);
+  assert.equal(esc, null);
+
+  // 9. another app holds Esc first: the bar does not offer it, and the next step asks for it again
+  taken = true;
+  step(15, 32620, { action: 'type', text: 'hi', x: null, y: null });
+  assert.equal(w2.visible, true);
+  assert.equal(esc, null, "not the bar's");
+  assert.equal(words(w2), 'your orb is using this computer', 'and not offered');
+  o.onEvent({ type: 'computer.asking', on: true });
+  assert.equal(words(w2), 'macOS may be asking you something; the answer is yours');
+  taken = false;
+  step(16, 32420);
+  assert.ok(esc, 'the next step holds it');
+  assert.equal(words(w2), ASKING_BAR, 'and offers it');
+  o.onEvent({ type: 'computer.stopped' });
+  assert.equal(esc, null);
+  assert.equal(w2.visible, false);
+
+  // 10. stopped while its page was still loading: once loaded it stays hidden, with nothing held
+  o.destroy();
+  loading = true;
+  step(17, 32620);
+  const w3 = wins[2];
+  assert.ok(w3 && w3 !== w2, 'a new window');
+  o.onEvent({ type: 'computer.stopped' });
+  loading = false;
+  onload();
+  assert.equal(w3.visible, false, 'stopped before it loaded: it stays hidden');
+  assert.deepEqual(w3.js, [], 'and is told nothing');
+  assert.equal(esc, null);
+  assert.deepEqual(live(), []);
 });
 
 console.log(`\n${passed} checks passed.`);

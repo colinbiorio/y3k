@@ -45,8 +45,9 @@ export const EVENTS = [
   // its own memory, for the one who codes (orb.mjs, 0.3.26): the page keeps or recalls and answers self.done; a line
   // kept is said to the conversation
   'self.ask', 'self.kept',
-  // the orb's hands on this computer (computer.mjs): shown before each action
-  'computer.action', 'computer.stopped',
+  // the orb's hands on this computer (computer.mjs): shown before each action; (0.3.40) each shown step's end, and
+  // while an empty keystroke may be waiting on macOS's question (for the y3k app's window over the screen)
+  'computer.action', 'computer.stopped', 'computer.acted', 'computer.asking',
   // a page opened in the person's own browser (browser.mjs, 0.3.27): its host only, said in passing, never kept;
   // and a page the hands looked at (look.mjs): its host, title and a small picture, said in passing, never kept
   'browser.opened', 'look.shot',
