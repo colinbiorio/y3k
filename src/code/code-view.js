@@ -1524,7 +1524,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (every model it stepped down from: it moves back as soon as one of them resets)
     const left = Array.isArray(k.stepped?.steps) ? k.stepped.steps.map((x) => `${keepModel(x?.fam)}'s`) : [];
     const on = k.stepped?.now && left.length ? ` · on ${keepModel(k.stepped.now)} until ${left.join(' or ')} limit resets` : '';
-    if (w?.reason === 'step') return `Keeping going · ${keepModel(w.from)}'s own limit was reached; it goes on with ${keepModel(w.to)} in a moment`;
+    if (w?.reason === 'step') return `Keeping going · ${keepModel(w.from)}'s own limit was reached; it goes on with ${'picked' in w && !KEEP_MODELS[w.to] ? 'the model you chose' : keepModel(w.to)} in a moment`;
+    // (a move the picker refused: it waits for that model's own limit, at the reset a window said, or tries again)
+    if (w?.reason === 'limit' && KEEP_MODELS[w.fam]) return w.known ? `Keeping going · ${keepModel(w.fam)}'s own limit resets at ${at(w.until)}; it goes on then${on}` : `Keeping going · ${keepModel(w.fam)}'s own limit was reached; it tries again at ${at(w.until)}${on}`;
     if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then${on}`;
     if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}${on}`;
     if (w?.reason === 'restart') return `Keeping going · y3kode restarted; it picks the conversation up at ${at(w.until)}${on}`;

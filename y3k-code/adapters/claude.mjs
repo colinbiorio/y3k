@@ -664,6 +664,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   const sessionId = opts.fork || !opts.resumeId ? randomUUID() : opts.resumeId;
   let mode = toClaude(opts.mode) ? opts.mode : 'ask';
   let model = opts.model || null;
+  // (0.3.34) the model chosen for it, as chosen (at its start or by setModel: 'opus', an id, or null for the default),
+  // where `model` turns into the name Claude Code gives it at each start: keep going's step-down reads this one
+  let chosen = opts.model || null;
   let effort = opts.effort || null;
   let child = null;
   let state = 'idle';
@@ -1320,7 +1323,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   async function setModel(mdl) {
     if (mdl && !isModel(mdl)) return { ok: false, error: 'unknown model' };
     const r = await control({ subtype: 'set_model', model: mdl || 'default' });
-    if (r.ok) { model = mdl; emit({ type: 'model.changed', model: mdl }); }
+    if (r.ok) { model = mdl; chosen = mdl || null; emit({ type: 'model.changed', model: mdl }); }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
@@ -1456,7 +1459,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
-    currentModel: () => model,   // (0.3.34) the model it is on, as set at its start or by setModel: keep going's step-down
+    currentModel: () => model,   // the model it is on, as Claude Code last named it (its start's resolved name, or as set)
+    chosenModel: () => chosen,   // (0.3.34) the model chosen for it, as chosen (null: the default): keep going's step-down
   };
 }
 

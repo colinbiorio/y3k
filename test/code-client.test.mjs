@@ -5193,6 +5193,16 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3e3, reason: 'step', from: 'fable', to: 'opus' }, paused: null, fails: 0 });
       tick();
       assert.match($('div.cv-keepnote').textContent, /Keeping going · Fable's own limit was reached; it goes on with Opus in a moment/);
+      // the person chose the default while the step was coming; a move the picker refused waits for Fable's own limit
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3e3, reason: 'step', from: 'fable', to: null, picked: null }, paused: null, fails: 0 });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /Keeping going · Fable's own limit was reached; it goes on with the model you chose in a moment/);
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3600e3, reason: 'limit', fam: 'fable', known: true }, paused: null, fails: 0 });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /Keeping going · Fable's own limit resets at .*; it goes on then/);
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 900e3, reason: 'limit', fam: 'fable', known: false }, paused: null, fails: 0 });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /Keeping going · Fable's own limit was reached; it tries again at /);
       cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 300e3, reason: 'idle' }, paused: null, fails: 0, stepped: { from: null, steps: [{ fam: 'fable', until: null, at: Date.now() }], now: 'opus' } });
       tick();
       assert.match($('div.cv-keepnote').textContent, /nothing is waiting; it chooses what to do next at .* · on Opus until Fable's limit resets/);

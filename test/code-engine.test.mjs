@@ -902,7 +902,7 @@ await aok('workspace.files: a trusted folder\'s file names, matched to what is t
 // and revives the conversation after the engine restarts.
 console.log('\nkeep going:');
 {
-  const { GO_ON, FREE_REIGN, RESTARTED, LIMIT_TEXT, limitUntil, createKeeper, MODEL_STEPS, limitFamily, stepLine } = await import('../y3k-code/keep.mjs');
+  const { GO_ON, FREE_REIGN, RESTARTED, LIMIT_TEXT, limitUntil, createKeeper, MODEL_STEPS, limitFamily, stepLine, famModel, pickedLine, famLine } = await import('../y3k-code/keep.mjs');
   const FAKE = join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'claude.mjs');
   const none = join(base, 'not-installed');
   const repo = realpathSync(mkdtempSync(join(base, 'keep-')));
@@ -1101,10 +1101,12 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   function stepper(over = {}) {
     const s1 = { sid: 's1', cwd: '/x', provider: over.provider || 'claude', adapter: { state: 'idle' }, ...(over.hands ? { hands: true } : {}) };
     const sessions = new Map([['s1', s1]]);
-    const t = { model: over.model ?? null, moves: [], sent: [], notes: [], audits: [], refuse: false, cfg: over.cfg || {}, s: s1 };
+    const t = { model: over.model ?? null, moves: [], asked: [], gate: null, sent: [], notes: [], audits: [], refuse: false, cfg: over.cfg || {}, s: s1 };
     const k = createKeeper({ config: () => t.cfg, setConfig: (x) => { t.cfg = { ...t.cfg, keep: x }; }, emit: () => {}, sessions, revive: async () => ({ ok: false }),
       send: async (s, line) => { t.sent.push(line); }, notice: (text) => { t.notes.push(text); }, audit: { write: (kind, x) => { t.audits.push({ kind, ...x }); } },
       setModel: over.noSet ? null : async (s, m) => {
+        t.asked.push(m);
+        if (t.gate) await t.gate;   // (a move that takes a while: what the person does meanwhile)
         if (t.refuse) return { ok: false, error: 'no' };
         t.moves.push(m); t.model = m; k.onEvent(s, { type: 'model.changed', model: m });
         return { ok: true };
@@ -1115,6 +1117,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     t.refused = (text) => k.onEvent(s1, { type: 'turn.ended', status: 'error', error: text });
     t.done = () => k.onEvent(s1, { type: 'turn.ended', status: 'success' });
     t.windows = (windows) => k.onEvent(s1, { type: 'usage.limits', windows });
+    t.pick = (m) => { t.model = m; k.onEvent(s1, { type: 'model.changed', model: m }); };   // the person, in the picker
     return t;
   }
 
@@ -1129,6 +1132,11 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const line = stepLine('fable', 'opus');
     assert.ok(line.startsWith('[keep going] Fable\'s own limit was reached, so keep going moved this conversation to Opus. '), line);
     assert.equal(line.slice(line.indexOf('Opus. ') + 6), GO_ON.slice(GO_ON.indexOf('lifted. ') + 8), 'then the same words as when the plan\'s limit lifts');
+    assert.deepEqual(['claude-opus-5-5', 'opus', 'sonnet[1m]', 'claude-fable-5-2[1m]', null, undefined, 'default', 'opusplan'].map(famModel), ['opus', 'opus', 'sonnet', 'fable', null, null, null, null]);
+    assert.match(pickedLine('fable', null), /^\[keep going\] Fable's own limit was reached, and I moved this conversation to the default model\. /);
+    assert.match(pickedLine('opus', 'claude-haiku-4-5'), /and I moved this conversation to Haiku\. /);
+    assert.match(famLine('fable', true), /^\[keep going\] Fable's own limit has reset\. /);
+    assert.match(famLine('fable', false), /^\[keep going\] Fable's own limit may have reset by now\. /);
   });
 
   await aok('one model\'s own limit: it steps down to the next model, says so, goes on, and moves back when that limit resets', async () => {
@@ -1272,6 +1280,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     t.done();
     await until(() => t.sent.length === 2, 1000);
     assert.deepEqual(t.moves, ['opus', 'fable']);
+    assert.ok(t.notes.includes('Keep going moved this conversation back to Fable to try it again; if that limit has not reset, it steps down again.'), `a reset it guessed was said as known: ${t.notes.join(' | ')}`);
     t.k.dispose();
   });
 
@@ -1295,8 +1304,127 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     t.k.dispose();
   });
 
+  // (a second reader, 15 Dec 2026: twelve findings; these pin the ones set right)
+  await aok('a model the person picks while a step is coming is the step: nothing is moved, then or later, and the line says their choice', async () => {
+    const t = stepper({ model: 'fable', clocks: { stepMs: 80 } });
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    assert.equal(t.k.status().waiting?.reason, 'step');
+    t.pick('sonnet');
+    const w = t.k.status().waiting;
+    assert.deepEqual([w?.reason, w?.from, w?.to, w?.picked], ['step', 'fable', 'sonnet', 'sonnet'], 'the coming step did not become the person\'s');
+    await until(() => t.sent.length === 1, 1000);
+    assert.deepEqual(t.moves, [], 'it moved the person off their choice');
+    assert.equal(t.sent[0], pickedLine('fable', 'sonnet'));
+    assert.equal(t.k.status().stepped, undefined, 'a step it did not take was remembered');
+    t.k.dispose();
+    // stepped down already and a later step coming: a pick lower down is not undone by moving the person up
+    const u = stepper({ model: 'fable', clocks: { stepMs: 80 } });
+    u.k.set({ on: true, sid: 's1' });
+    u.refused(ownLimit('Fable'));
+    await until(() => u.sent.length === 1, 1000);
+    u.refused(ownLimit('Opus'));
+    u.pick('haiku');
+    await until(() => u.sent.length === 2, 1000);
+    assert.deepEqual(u.moves, ['opus'], 'it moved the person up, over their choice');
+    assert.equal(u.sent[1], pickedLine('opus', 'haiku'));
+    assert.equal(u.k.status().stepped, undefined);
+    u.k.dispose();
+  });
+
+  await aok('the person speaks, or chooses a model, while it moves one: theirs governs', async () => {
+    // speaks: the move is said, and nothing is sent over them
+    const t = stepper({ model: 'fable' });
+    t.k.set({ on: true, sid: 's1' });
+    let release; t.gate = new Promise((r) => { release = r; });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.asked.length === 1, 1000);
+    t.k.onEvent(t.s, { type: 'message.user', text: 'hello' });
+    release();
+    await until(() => t.notes.length === 1, 1000);
+    await tick(80);
+    assert.deepEqual(t.sent, [], 'it spoke over the person');
+    assert.deepEqual(t.moves, ['opus']);
+    assert.equal(t.notes[0], 'Fable\'s own limit was reached, so keep going moved this conversation to Opus. It moves back to Fable once that limit has reset.');
+    assert.equal(t.k.status().stepped?.now, 'opus');
+    t.k.dispose();
+    // chooses a model the picker hears before its own move: theirs is put back after it, and theirs is the step
+    const u = stepper({ model: 'fable' });
+    u.k.set({ on: true, sid: 's1' });
+    let release2; u.gate = new Promise((r) => { release2 = r; });
+    u.refused(ownLimit('Fable'));
+    await until(() => u.asked.length === 1, 1000);
+    u.pick('sonnet');
+    release2();
+    await until(() => u.sent.length === 1, 1000);
+    assert.deepEqual(u.moves, ['opus', 'sonnet'], 'the person\'s choice was not put back after its own move');
+    assert.equal(u.sent[0], pickedLine('fable', 'sonnet'));
+    assert.equal(u.k.status().stepped, undefined);
+    u.k.dispose();
+  });
+
+  await aok('a move the picker refuses: said once, and the wait and the line after it name that model\'s own limit', async () => {
+    const t = stepper({ model: 'fable' });
+    const t0 = Date.now();
+    t.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: t0 + 150 }]);
+    t.k.set({ on: true, sid: 's1' });
+    t.refuse = true;
+    t.refused(ownLimit('Fable'));
+    await until(() => t.k.status().waiting?.reason === 'limit', 1000);
+    assert.deepEqual([t.k.status().waiting.fam, t.k.status().waiting.known], ['fable', true]);
+    await until(() => t.sent.length === 1, 1000);
+    assert.equal(t.sent[0], famLine('fable', true), 'it said the plan\'s limit lifted');
+    // refused by Fable again, the move refused again: not said again; no window says when now, so it tries again later
+    t.refused(ownLimit('Fable'));
+    await until(() => t.k.status().waiting?.reason === 'limit', 1000);
+    assert.equal(t.notes.length, 1, t.notes.join(' | '));
+    assert.deepEqual([t.k.status().waiting.fam, t.k.status().waiting.known], ['fable', false]);
+    t.k.dispose();
+  });
+
+  await aok('the engine came back stepped down and the person spoke first: the model it left, refused again, puts the step back', async () => {
+    const at = Date.now();
+    const t = stepper({ cfg: { keep: { on: true, sid: 's1', cwd: '/x', provider: 'claude', since: at, waiting: null, paused: null, fails: 0, stepped: { from: null, steps: [{ fam: 'fable', until: at + 3_600_000, at }], now: 'opus' } } } });
+    t.k.init();
+    t.k.onEvent(t.s, { type: 'message.user', text: 'where were we?' });
+    t.refused(ownLimit('Fable'));
+    const w = t.k.status().waiting;
+    assert.deepEqual([w?.reason, w?.to], ['step', 'opus'], 'it waits for a reset instead of putting the step back');
+    await until(() => t.sent.length === 1, 1000);
+    assert.deepEqual(t.moves, ['opus']);
+    const st = t.k.status().stepped;
+    assert.deepEqual([st.now, st.steps.map((x) => x.fam), st.steps[0].until], ['opus', ['fable'], at + 3_600_000], 'the step it was on was not kept as it was');
+    assert.ok(t.notes.includes('Fable\'s own limit has not reset yet, so keep going moved this conversation back to Opus and goes on. It moves back to Fable once that limit has reset.'), t.notes.join(' | '));
+    assert.equal(t.sent[0], stepLine('fable', 'opus'));
+    t.k.dispose();
+  });
+
+  await aok('switched off while stepped down, it says the model the conversation stays on and which to choose back', async () => {
+    const t = stepper({ model: 'fable' });
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.sent.length === 1, 1000);
+    t.k.set({ on: false });
+    assert.equal(t.notes.at(-1), 'Keep going is off. This conversation stays on Opus, where keep going moved it when Fable\'s own limit was reached: choose Fable again in the model picker once that limit has reset.');
+    t.k.dispose();
+  });
+
+  await aok('a reset is taken only from a full window of that model\'s own, and a later poll that says it fills it in', async () => {
+    const t = stepper({ model: 'fable' });
+    const t0 = Date.now();
+    t.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 0.4, resetsAt: t0 + 800 }]);
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.sent.length === 1, 1000);
+    assert.equal(t.k.status().stepped.steps[0].until, null, 'a window not full was taken for the limit\'s reset');
+    t.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: t0 + 5000 }]);
+    assert.equal(t.k.status().stepped.steps[0].until, t0 + 5000, 'the poll that said when did not fill it in');
+    assert.equal(t.cfg.keep.stepped.steps[0].until, t0 + 5000, 'not remembered');
+    t.k.dispose();
+  });
+
   await aok('in the engine: a turn refused by Fable\'s own limit moves the conversation to Opus, said in the room, and it goes on there', async () => {
-    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-step')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0', FAKE_CLAUDE_MODEL_LIMIT: 'fable' }, bins, keep: { ...clocks, stepMs: 50 } });
+    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-step')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0', FAKE_CLAUDE_MODEL_LIMIT: 'fable', FAKE_CLAUDE_INIT_MODEL: 'claude-fable-5-2' }, bins, keep: { ...clocks, stepMs: 50 } });
     const live = [];
     engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
     assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
@@ -1315,6 +1443,10 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     await until(() => ended().length >= 3, 6000);
     assert.equal(ended()[2].status, 'success', 'it did not go on with Opus');
     assert.equal(engine.hello().keep.stepped?.now, 'opus');
+    assert.equal(engine.hello().keep.stepped?.from, null, 'it took the name Claude Code gave the model for the person\'s choice (the default)');
+    // it goes on, and it does not move the model again each time it speaks (the picker's 'opus' is Claude Code's Opus)
+    await until(() => ended().length >= 4, 6000);
+    assert.equal(live.filter((e) => e.type === 'model.changed' && e.sid === st.sid).length, 1, 'it moved the model again');
     await engine.handle({ cmd: 'keep.set', on: false });
     await engine.handle({ cmd: 'session.stop', sid: st.sid });
     engine.shutdown();

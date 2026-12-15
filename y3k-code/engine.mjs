@@ -533,7 +533,8 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     revive: reviveFor, send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto),
     // (0.3.34) one model's own limit: keep going moves the kept conversation down a step, as the picker would
     setModel: (s, m) => (typeof s.adapter?.setModel === 'function' ? s.adapter.setModel(m) : { ok: false, error: 'this conversation cannot change its model' }),
-    modelOf: (s) => (typeof s.adapter?.currentModel === 'function' ? s.adapter.currentModel() : undefined), ...keep });
+    // (0.3.34) the model as chosen ('opus', or null for the default), not the name Claude Code resolved it to
+    modelOf: (s) => (typeof s.adapter?.chosenModel === 'function' ? s.adapter.chosenModel() : typeof s.adapter?.currentModel === 'function' ? s.adapter.currentModel() : undefined), ...keep });
   // AFTER A LIMIT, GO ON BY ITSELF (wake.mjs, 0.3.27): narrower than keep going, and only where the person said so —
   // one line at the reset, for each refusal of a conversation keep going is not on for. Its "always" is kept here,
   // for each account; it picks up exactly the conversation that was refused, never another in its folder.

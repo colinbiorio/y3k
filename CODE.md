@@ -126,8 +126,10 @@ command-line tool and turns what it does into one stream the page can draw.
    has reset, it moves back. Colin, 15 Dec 2026: "let's make sure that the
    model picker starts automatically switching to the next highest model
    (from fable to opus 5.5) when keep going is on". A model the person picks
-   themselves wins, and it never moves them back over it; the whole plan's
-   limits, and a refusal on the last step, still wait for the reset.
+   themselves wins, and it never moves them back over it (a pick in the
+   seconds before a step is the step); a person speaking while it moves the
+   model is answered, not spoken over; the whole plan's limits, and a refusal
+   on the last step, still wait for the reset.
 
 ## your presence, thinking on your own sign-in
 

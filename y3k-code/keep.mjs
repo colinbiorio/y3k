@@ -82,6 +82,20 @@ export function limitFamily(text) {
 export function stepLine(from, to) {
   return `[keep going] ${NAMES[from] || from}'s own limit was reached, so keep going moved this conversation to ${NAMES[to] || to}. ${GO_ON_REST}`;
 }
+// The model a model's name is ('claude-opus-5-5', 'opus', 'sonnet[1m]'), or null (the default, or a mix like opusplan).
+export function famModel(m) {
+  const x = /\b(fable|opus|sonnet|haiku)\b/i.exec(String(m ?? ''));
+  return x ? x[1].toLowerCase() : null;
+}
+const modelName = (m) => (m == null ? 'the default model' : NAMES[famModel(m)] || String(m).slice(0, 60));
+// What it says when the person chose the model themselves while a step was coming: their choice, named.
+export function pickedLine(from, model) {
+  return `[keep going] ${NAMES[from] || from}'s own limit was reached, and I moved this conversation to ${modelName(model)}. ${GO_ON_REST}`;
+}
+// What it says after waiting for one model's own limit (the picker refused a step): a reset it only guessed, as a guess.
+export function famLine(fam, known) {
+  return `[keep going] ${NAMES[fam] || fam}'s own limit ${known ? 'has reset' : 'may have reset by now'}. ${GO_ON_REST}`;
+}
 // The model a window of the plan is for (a poll's "Fable" row, "seven_day_opus"), or null.
 function famOf(w) {
   const m = /\b(fable|opus|sonnet|haiku)\b/i.exec(`${String(w?.kind || '').replace(/_/g, ' ')} ${String(w?.label || '')}`);
@@ -120,6 +134,9 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   const lastErr = new Map();        // sid -> what a refusal said, when its last turn was refused by a limit
   const seen = new Map();           // kind|label -> the newest of each of Claude Code's windows: when one model's own limit resets
 
+  let moving = null;                // { model, picked? }: the move it is making now, and a model the person chose meanwhile
+  let refusedKey = null;            // 'from>to': a move the picker refused, said once rather than each time it tries again
+
   function status() {
     return { on: st.on, sid: st.sid, since: st.since, waiting: st.waiting, paused: st.paused, fails: st.fails | 0, ...(st.stepped ? { stepped: st.stepped } : {}) };
   }
@@ -143,19 +160,18 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     if (text) notice(text, 'info', 'keep');
     changed();
   }
-  function limited(sid) {
+  function limited(sid, extra = null) {
     const l = limits.get(sid);
     const until = l?.until && l.until > now() ? l.until + graceMs : now() + retryMs;
-    wait(until, 'limit');
+    wait(until, 'limit', extra);
   }
 
   // THE STEP-DOWN (0.3.34). st.stepped = { from: the model before the first step (null: the person's default),
   // steps: [{ fam: a model it left at that model's own limit, until: when that limit resets (null: not known), at }],
   // now: the model it moved to last }. Each step is one down the ladder from the one before.
+  // (that model's own windows at their ceiling only: a window not full resets on its own clock, not the limit's)
   function famReset(fam) {
-    const ws = [...seen.values()].filter((w) => famOf(w) === fam && w.resetsAt > now());
-    const full = ws.filter((w) => typeof w.utilization === 'number' && w.utilization >= 0.999);
-    const t = (full.length ? full : ws).map((w) => w.resetsAt);
+    const t = [...seen.values()].filter((w) => famOf(w) === fam && w.resetsAt > now() && typeof w.utilization === 'number' && w.utilization >= 0.999).map((w) => w.resetsAt);
     return t.length ? Math.max(...t) : null;
   }
   // A turn refused by a limit, in the kept conversation: a step down if the refusal names one model's own limit and
@@ -165,20 +181,33 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     const fam = limitFamily(ev?.error);
     const i = MODEL_STEPS.indexOf(fam);
     if (i < 0 || i >= MODEL_STEPS.length - 1) return false;
-    // stepped already: only the model it moved to steps again; a refusal naming a model it left means the move did
-    // not take, and it waits for the reset rather than go round
+    // stepped already: only the model it moved to steps again. A refusal naming a model it left: if the conversation
+    // is no longer on the model it moved to (picked up on its first model after a restart), the step is put back (a
+    // second reader, 15 Dec 2026); else the move did not take, and it waits for the reset rather than go round
     const last = st.stepped?.steps.at(-1)?.fam;
-    if (last && MODEL_STEPS.indexOf(last) + 1 !== i) return false;
+    if (last && MODEL_STEPS.indexOf(last) + 1 !== i) {
+      if (!st.stepped.steps.some((x) => x.fam === fam) || famModel(modelOf?.(s)) === st.stepped.now) return false;
+      wait(now() + stepMs, 'step', { from: fam, to: st.stepped.now, again: true });
+      return true;
+    }
     wait(now() + stepMs, 'step', { from: fam, to: MODEL_STEPS[i + 1] });
     return true;
   }
   // Moves the model with st.stepped set first, so the model.changed that follows is known as its own, whenever it comes.
+  // A model the person chooses meanwhile wins, whichever the picker heard last: theirs is put back after it, and the
+  // move counts as not made ({ picked }) (a second reader, 15 Dec 2026).
   async function move(s, model, next) {
     const prev = st.stepped;
     st.stepped = next;
+    const mv = moving = { model: model ?? null };
     let r;
     try { r = await setModel(s, model); } catch (e) { r = { ok: false, error: String(e?.message || e) }; }
-    if (r?.ok) return { ok: true };
+    finally { if (moving === mv) moving = null; }
+    if ('picked' in mv) {
+      if (r?.ok) { try { await setModel(s, mv.picked); } catch { /* the picker says the model it is on */ } }
+      return { ok: false, picked: true, error: 'you chose a model' };
+    }
+    if (r?.ok) { refusedKey = null; return { ok: true }; }
     if (st.stepped === next) st.stepped = prev;
     return { ok: false, error: String(r?.error || 'it was refused').slice(0, 160) };
   }
@@ -201,14 +230,20 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     if (disposed || !st.on || st.paused) return;
     const w = st.waiting || {};
     const reason = w.reason || 'idle';
-    const step = reason === 'step' ? { from: w.from, to: w.to } : null;
+    // what the wait carries (a step's models, the model whose own limit it waits for): kept when it looks again
+    const { until: _until, reason: _reason, ...extra } = w;
+    const step = reason === 'step' ? extra : null;
+    // the wait it fired for: if another is set, or none, while it moves the model (the person spoke, or chose a
+    // model), that governs and nothing is sent (a second reader, 15 Dec 2026)
+    const ticket = st.waiting;
+    const gone = () => st.waiting !== ticket;
     // (9 Dec 2026) the person is going back in it at this moment: look again, rather than pick up or speak to the
     // conversation they are leaving (the switch is moved once the one gone back to is up)
-    if (held(st.sid)) { wait(now() + busyMs, reason, step); return; }
+    if (held(st.sid)) { wait(now() + busyMs, reason, extra); return; }
     let s = sessions.get(st.sid);
     // its turn is still on, or it waits on the person (a permission, a question): look again; it spoke over an
     // open card before (a second reader, 2026-11-08), where the README says it waits for you at the first question
-    if (s && ['running', 'waiting'].includes(s.adapter?.state)) { wait(now() + busyMs, reason, step); return; }
+    if (s && ['running', 'waiting'].includes(s.adapter?.state)) { wait(now() + busyMs, reason, extra); return; }
     if (!s) {
       let r = null;
       try { r = await revive(st); } catch (e) { r = { ok: false, error: String(e?.message || e) }; }
@@ -219,42 +254,64 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     // never the presence's hands (0.3.27): they work while the person is in the room, and nothing speaks for them there
     if (s.hands) { pause('hands', 'Keep going paused: the conversation it reached is your presence\'s hands, which it never speaks to.'); return; }
     let line = SAYS[reason] || FREE_REIGN;
-    if (step && setModel && MODEL_STEPS.includes(step.from) && MODEL_STEPS.includes(step.to)) {
-      // (0.3.34) one model's own limit: a step down, said in the room; the line it sends says why
+    // it waited for one model's own limit (the picker refused a step): the line names that model, and says a reset it
+    // only guessed as a guess
+    if (reason === 'limit' && MODEL_STEPS.includes(w.fam)) line = famLine(w.fam, w.known === true);
+    if (step && 'picked' in step && MODEL_STEPS.includes(step.from)) {
+      // the person chose the model themselves while the step was coming (a second reader, 15 Dec 2026): theirs is the
+      // step, and nothing is moved, then or later
+      line = pickedLine(step.from, step.picked);
+    } else if (step && setModel && MODEL_STEPS.includes(step.from) && MODEL_STEPS.includes(step.to)) {
+      // (0.3.34) one model's own limit: a step down, said in the room; the line it sends says why. Again: a model it
+      // left was refused once more (the conversation was picked up on it after a restart): the step it was on is put back
       const prev = st.stepped;
+      const again = step.again === true && !!prev;
       const from = prev ? prev.from : (modelOf?.(s) ?? null);
-      const r = await move(s, step.to, { from, steps: [...(prev?.steps || []), { fam: step.from, until: famReset(step.from), at: now() }], now: step.to });
-      if (disposed || !st.on || st.paused) return;
+      const r = await move(s, step.to, again ? prev : { from, steps: [...(prev?.steps || []), { fam: step.from, until: famReset(step.from), at: now() }], now: step.to });
+      // (a model the person chose meanwhile waits as its own step)
+      if (disposed || !st.on || st.paused || r.picked) return;
+      const said = again ? `${NAMES[step.from]}'s own limit has not reset yet, so keep going moved this conversation back to ${NAMES[step.to]}`
+        : `${NAMES[step.from]}'s own limit was reached, so keep going moved this conversation to ${NAMES[step.to]}`;
+      if (gone()) { if (r.ok) notice(`${said}. It moves back to ${NAMES[step.from]} once that limit has reset.`, 'info', 'keep'); return; }
       if (!r.ok) {
-        notice(`Keep going could not move this conversation to ${NAMES[step.to]} (${r.error}), so it waits for ${NAMES[step.from]}'s limit to reset instead.`, 'info', 'keep');
+        // said once, not each time it tries again
+        const key = `${step.from}>${step.to}`;
+        if (refusedKey !== key) { refusedKey = key; notice(`Keep going could not move this conversation to ${NAMES[step.to]} (${r.error}), so it waits for ${NAMES[step.from]}'s limit to reset instead.`, 'info', 'keep'); }
         // (until that model's own reset when a poll of the plan's windows said it, else as for any limit: tried again
-        // every quarter hour, a refused move would be said again each time)
+        // every quarter hour)
         const back = famReset(step.from);
-        if (back) wait(back + graceMs, 'limit'); else limited(s.sid);
+        if (back) wait(back + graceMs, 'limit', { fam: step.from, known: true }); else limited(s.sid, { fam: step.from, known: false });
         return;
       }
-      audit?.write?.('keep.step', { sid: s.sid, from: step.from, to: step.to });
-      notice(`${NAMES[step.from]}'s own limit was reached, so keep going moved this conversation to ${NAMES[step.to]} and goes on. It moves back to ${NAMES[step.from]} once that limit has reset.`, 'info', 'keep');
+      audit?.write?.('keep.step', { sid: s.sid, from: step.from, to: step.to, ...(again ? { again: true } : {}) });
+      notice(`${said} and goes on. It moves back to ${NAMES[step.from]} once that limit has reset.`, 'info', 'keep');
       line = stepLine(step.from, step.to);
     } else if (step) { limited(s.sid); return; }
     else if (st.stepped && setModel) {
-      // a model it stepped down from has reset: back to the best of them that has, and said. After a pick-up (a
-      // restart, a revive) the conversation is on its first model again: the step is put back, quietly.
+      // a model it stepped down from has reset: back to the best of them that has, said as it is (a reset a window
+      // said, or a try after a while when none did). After a pick-up (a restart, a revive) the conversation is on its
+      // first model again: the step is put back, quietly.
       const { from, steps } = st.stepped;
       const k = steps.findIndex((x) => now() >= (x.until ? x.until + graceMs : x.at + stepBackMs));
       if (k >= 0) {
         const fam = steps[k].fam;
         const r = await move(s, k === 0 ? from : fam, k === 0 ? null : { from, steps: steps.slice(0, k), now: fam });
         if (disposed || !st.on || st.paused) return;
-        if (r.ok) { audit?.write?.('keep.back', { sid: s.sid, to: fam }); notice(`${NAMES[fam]}'s limit has reset, so keep going moved this conversation back to ${NAMES[fam]}.`, 'info', 'keep'); }
+        if (r.ok) {
+          audit?.write?.('keep.back', { sid: s.sid, to: fam });
+          notice(steps[k].until ? `${NAMES[fam]}'s limit has reset, so keep going moved this conversation back to ${NAMES[fam]}.`
+            : `Keep going moved this conversation back to ${NAMES[fam]} to try it again; if that limit has not reset, it steps down again.`, 'info', 'keep');
+        }
         // (a move back that does not take is tried again the next time it speaks)
       } else {
+        // the model's family, not its name: the picker's 'opus' and Claude Code's 'claude-opus-5-5' are one model
         const cur = modelOf?.(s);
-        if (cur !== undefined && (cur ?? null) !== st.stepped.now) {
+        if (cur !== undefined && famModel(cur) !== st.stepped.now) {
           await move(s, st.stepped.now, st.stepped);
           if (disposed || !st.on || st.paused) return;
         }
       }
+      if (gone()) return;   // the person spoke while it moved: their turn is answered, not spoken over
     }
     st.waiting = null; autoTurn = true;
     audit?.write?.('keep.send', { sid: s.sid, reason });
@@ -279,7 +336,13 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     sid: () => (st.on ? st.sid : null),
     // The switch. On needs the conversation it keeps: the one on the screen.
     set({ on, sid } = {}) {
-      if (!on) { clear(); st = off(); autoTurn = false; changed(); audit?.write?.('keep.set', { on: false }); return { ok: true, ...status() }; }
+      if (!on) {
+        const was = st.on ? st.stepped : null;
+        clear(); st = off(); autoTurn = false; refusedKey = null; changed(); audit?.write?.('keep.set', { on: false });
+        // (a second reader, 15 Dec 2026) a step it took stays as it is: said, so the person knows which model to choose back
+        if (was) notice(`Keep going is off. This conversation stays on ${NAMES[was.now]}, where keep going moved it when ${NAMES[was.steps[0].fam]}'s own limit was reached: choose ${NAMES[was.steps[0].fam]} again in the model picker once that limit has reset.`, 'info', 'keep');
+        return { ok: true, ...status() };
+      }
       // the conversation on the screen: live, or known to the index (one that
       // has ended stays the conversation — it is revived when its time comes)
       const s = sessions.get(sid);
@@ -287,6 +350,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
       if (!known) return { ok: false, error: 'Open a conversation first: the switch keeps the one on the screen.' };
       clear();
       st = { on: true, sid, cwd: known.cwd, provider: known.provider, since: now(), waiting: null, paused: null, fails: 0, stepped: null };
+      refusedKey = null;
       audit?.write?.('keep.set', { on: true, sid });
       const l = limits.get(sid);
       if (!s) wait(now() + idleMs, 'idle');
@@ -311,6 +375,12 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
         const until = limitUntil(ev); if (until) limits.set(s.sid, { until, at: now(), rejected: ev.status === 'rejected' }); else if (ev.status !== 'rejected') limits.delete(s.sid);
         // (the plan's windows are the account's, whichever conversation hears of them: Claude Code's only)
         if (s.provider === 'claude') for (const x of ev.windows || []) if (x && typeof x.resetsAt === 'number' && famOf(x)) seen.set(`${x.kind}|${x.label || ''}`, x);
+        // a step whose reset no window said: a later poll that says it fills it in (a second reader, 15 Dec 2026)
+        if (s.provider === 'claude' && st.stepped) {
+          let ch = false;
+          for (const x of st.stepped.steps) if (!x.until) { const u = famReset(x.fam); if (u) { x.until = u; ch = true; } }
+          if (ch) changed();
+        }
       }
       if (ev.type === 'turn.ended') {
         const l = limits.get(s.sid);
@@ -332,10 +402,19 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
           clear(); st.waiting = null; changed();
           break;
         }
-        case 'model.changed':
+        case 'model.changed': {
           // (0.3.34) a model the person chose, not the one it moved to: theirs wins, and it never moves them back over it
-          if (st.stepped && (ev.model ?? null) !== st.stepped.now) { st.stepped = null; changed(); }
+          const m = ev.model ?? null;
+          if (moving && m === moving.model) break;   // its own move
+          if (moving) moving.picked = m;             // theirs, while it moved one: put back after it (move)
+          let ch = false;
+          if (st.stepped && m !== st.stepped.now) { st.stepped = null; ch = true; }
+          // a step it was about to take: their choice is the step, and nothing is moved (a second reader, 15 Dec 2026)
+          const w = st.waiting;
+          if (w?.reason === 'step' && !('picked' in w && w.picked === m)) wait(Math.max(w.until, now() + stepMs), 'step', { from: w.from, to: famModel(m), picked: m });
+          else if (ch) changed();
           break;
+        }
         case 'session.ended':
           clear();
           if (st.paused) break;
@@ -352,7 +431,8 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
       st = { on: true, sid: k.sid, cwd: k.cwd || null, provider: k.provider || null, since: k.since || now(), waiting: null, paused: ['errors', 'stopped'].includes(k.paused) ? k.paused : null, fails: k.fails | 0, stepped: steppedFrom(k.stepped) };   // a stop by the person outlives a restart (a second reader, 2026-11-08)
       if (st.paused) { changed(); return; }
       const until = k.waiting?.until && k.waiting.until > now() + restartMs ? k.waiting.until : now() + restartMs;
-      wait(until, k.waiting?.reason === 'limit' && until > now() + restartMs ? 'limit' : 'restart');
+      const lim = k.waiting?.reason === 'limit' && until > now() + restartMs;
+      wait(until, lim ? 'limit' : 'restart', lim && MODEL_STEPS.includes(k.waiting.fam) ? { fam: k.waiting.fam, known: k.waiting.known === true } : null);
     },
     // The engine is going down: nothing more is scheduled or sent, and what is
     // on disk stays as it was, for the next engine to pick up (init).

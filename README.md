@@ -268,8 +268,9 @@ build. Read the one for the part you are touching.
   on". With keep going on, a turn refused by one model's own limit (Fable's, say), not the whole plan's, now moves the
   conversation one step down, Fable to Opus to Sonnet to Haiku, as the model picker would. It says so in the room and
   in the line it sends, and goes on; when that model's limit resets, it moves back. A model the person picks
-  themselves wins, and the plan's own limits still wait for their reset. It is y3kode's: a computer has it after its
-  next update.
+  themselves wins, even in the seconds before a step, and the plan's own limits still wait for their reset. A second
+  reader went through it before it shipped; what it found is fixed and pinned by tests. It is y3kode's: a computer
+  has it after its next update.
 - **2026-12-15** — **The room's hands are awake (y3kode 0.3.33).** Colin: "I say yes to waking the
   hands". On a Mac with Claude Code 2.1.332 or newer, a person whose kode is paired in their browser can now let their
   presence reach for its hands from the home screen while they talk: a conversation of its own in kode, held in Claude
