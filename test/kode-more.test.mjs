@@ -389,8 +389,10 @@ await ok('a conversation is started with a room of 200,000 tokens unless the per
   assert.equal((await spawnOf(d, 'room-theirs')).compactWindow, '500000');
   assert.equal(d.engine.hello().compact.own, '500000');
   // (what this Claude Code says of its models is kept in the room's own config when it comes. Wait for it: this is the
-  // last room, and its folder is removed two lines down. Met once on a busy machine, 13 Dec 2026: the write landed after.)
-  await d.until(() => d.live.some((e) => e.type === 'provider.status'));
+  // last room, and its folder is removed two lines down. Met once on a busy machine, 13 Dec 2026: the write landed after.
+  // Met again 15 Dec: the engine's own provider.status (its catalog, no models) came first, so the wait was over before
+  // the one that writes. Wait for that one: Claude Code's models.)
+  await d.until(() => d.live.some((e) => e.type === 'provider.status' && e.provider === 'claude' && Array.isArray(e.models)));
   d.done();
 });
 
