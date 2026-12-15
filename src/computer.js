@@ -54,6 +54,8 @@ export function honestLine(res, where = 'app') {
   const e = String(res?.error || '');
   if (where !== 'companion') return e;
   if (res?.code === 'no-picture' && /Screen Recording/.test(e)) return 'The screen could not be captured. Give the app y3kode runs in (Terminal, if you started it there) Screen Recording in System Settings → Privacy & Security, then ask again.';
+  // (0.3.39) the first time, macOS asks the person, and the keystroke waits on its question until y3kode ends it
+  if (res?.code === 'no-access' && res?.need === 'automation' && res?.asking) return 'That did not finish within 15 seconds. macOS may be asking whether the app y3kode runs in (Terminal, if you started it there) can control System Events: if it is, answer it yourself, then ask again.';
   // (0.3.38) typing and keys need the app allowed to control System Events, under Automation
   if (res?.code === 'no-access' && res?.need === 'automation') return 'macOS blocked it: let the app y3kode runs in (Terminal, if you started it there) control System Events in System Settings → Privacy & Security → Automation, then ask again.';
   if (res?.code === 'no-access') return 'macOS blocked it: give the app y3kode runs in (Terminal, if you started it there) Accessibility in System Settings → Privacy & Security, then ask again.';

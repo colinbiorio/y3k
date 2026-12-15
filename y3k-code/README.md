@@ -247,6 +247,18 @@ refusal (-1743, "Not authorized to send Apple events to System Events") is
 `code: 'no-access'` with `need: 'automation'`, and ends the run as
 Accessibility's does.
 
+**When macOS may be asking (0.3.39).** The first time the app y3kode runs in
+drives System Events, macOS asks the person, and the keystroke waits on that
+question. A typing or key step still running at `ACT_MS` (15 s), before System
+Events has answered here (no keystroke has gone through yet), is
+`code: 'no-access'`, `need: 'automation'`, `asking: true`, with the words
+`ASKING`: the run ends, and nothing looks at or clicks the screen while macOS's
+question is on it. After a keystroke has gone through, a step still running at
+`ACT_MS` is `code: 'failed'`, said as slow. A stop ends a typing or key step
+still running (proc's `run` takes a `signal`), so a yes given to macOS after the
+stop types nothing; a click is left to finish, since its events are posted one
+by one.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own

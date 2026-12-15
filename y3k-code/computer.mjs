@@ -40,6 +40,13 @@
 //    and keys through System Events, which macOS lets an app drive only once
 //    the person allows it under Automation: without that, said as such, 0.3.38).
 //    Other systems say plainly that they are not supported yet.
+//  - (0.3.39) The first time an app drives System Events, macOS asks the
+//    person first, and the keystroke waits on that question. A typing or key
+//    step still running at ACT_MS, before System Events has ever answered here,
+//    ends the run saying macOS may be asking (that question is the person's to
+//    answer, and a look and a click after it could land on it). A stop ends a
+//    typing or key step still running, so a yes given to macOS after the stop
+//    types nothing.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -54,6 +61,9 @@ export const MAX_TYPE = 2000;
 export const LOOK_MAX = 1280;               // the picture's longest side, in pixels
 export const IDLE_MS = 10 * 60 * 1000;      // a yes left unused this long is asked again
 export const SHOW_MS = 420;                 // the cursor's flight before the action lands
+export const ACT_MS = 15000;                // the longest a step may run; then it is ended (0.3.39)
+// what it says when a typing or key step is still running at ACT_MS before System Events has ever answered here (0.3.39)
+export const ASKING = `That did not finish within ${ACT_MS / 1000} seconds. macOS may be asking whether the y3k app can control System Events: if it is, answer it yourself, then ask again.`;
 // what it says while a question is waiting for the person (0.3.36)
 export const WAITING = 'A question is waiting for your answer: on a card in y3k, or from y3kode on this computer. Nothing is clicked or typed while one is open, so the answer stays yours. Answer it, then ask again.';
 
@@ -148,6 +158,8 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   let askedAt = 0;          // the stops when the open question was asked
   let takeBack = null;      // takes the open question back (a stop, 0.3.38)
   let shot = null;          // the last picture's sizes: { w, h, screenW, screenH }
+  let typed = false;        // System Events has answered here (a typing or key step went through): macOS asks once (0.3.39)
+  let inFlight = null;      // ends the typing or key step now running (a stop, 0.3.39)
   const able = os === 'darwin';
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
 
@@ -241,8 +253,24 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
       lastUse = now();
       return o?.ok ? { ok: true } : { ok: false, code: o?.code || 'failed', error: o?.error || 'The page did not open.' };
     }
-    const r = await runner('osascript', ['-l', 'JavaScript', '-e', script(x)], { timeout: 15000 });
+    // (0.3.39) typing and keys reach System Events in one message, so a step ended before that message lands sends
+    // nothing: a stop ends it. A click's events are posted one by one, and one cut off between them could leave the
+    // button held, so a click (a moment's work) is left to finish
+    const se = x.action === 'type' || x.action === 'key';
+    const ctl = se ? new AbortController() : null;
+    inFlight = ctl;
+    const r = await runner('osascript', ['-l', 'JavaScript', '-e', script(x)], { timeout: ACT_MS, ...(ctl ? { signal: ctl.signal } : {}) });
+    if (inFlight === ctl) inFlight = null;
     lastUse = now();
+    if (ctl?.signal.aborted) return STOPPED();
+    if (r.code === null) {
+      // (0.3.39) ended at ACT_MS (proc's run kills it: no code). The first time this app drives System Events, macOS
+      // asks the person and the step waits on that question; before System Events has answered here that is the
+      // likeliest reason, so the run ends (no-access) and says so, rather than looking again with macOS's question on
+      // the screen. After that, it was only slow.
+      if (se && !typed) return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
+      return { ok: false, code: 'failed', error: `That did not finish within ${ACT_MS / 1000} seconds.` };
+    }
     if (r.code !== 0) {
       const why = String(r.stderr || '');
       // (0.3.38) typing and keys drive System Events, which needs the person's yes under Automation: without it macOS
@@ -252,12 +280,14 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
       if (/not allowed|assistive|accessibility|1002|-1719|-25211/i.test(why)) return { ok: false, code: 'no-access', error: 'macOS blocked it: give the y3k app Accessibility in System Settings → Privacy & Security.' };
       return { ok: false, code: 'failed', error: why.split('\n')[0].slice(0, 200) || 'It did not work.' };
     }
+    if (se) typed = true;
     return { ok: true };
   }
 
   function stop() {
     stopped = true; granted = 0; shot = null; stops += 1;
     try { takeBack?.(); } catch { /* taken back already */ }
+    try { inFlight?.abort(); } catch { /* ended already */ }   // a typing or key step still running ends here (0.3.39)
     emit({ type: 'computer.stopped' });
     audit?.write('computer.stop', {});
     return { ok: true };

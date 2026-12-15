@@ -143,9 +143,11 @@ export function tempFile(dir, name, text) {
 }
 
 // Run a short command to completion; resolves { code, stdout, stderr }. With group, see runGroup.
-export function run(bin, args, { cwd, env, timeout = 20000, input, group = false } = {}) {
+// (0.3.39) `signal`, a plain run's only: when it aborts, the command is killed as at its time (code null).
+export function run(bin, args, { cwd, env, timeout = 20000, input, group = false, signal } = {}) {
   if (group) return runGroup(bin, args, { cwd, env, timeout, input });
   return new Promise((resolve) => {
+    if (signal?.aborted) return resolve({ code: null, stdout: '', stderr: '' });
     let stdout = '';
     let stderr = '';
     let child;
@@ -154,11 +156,14 @@ export function run(bin, args, { cwd, env, timeout = 20000, input, group = false
     } catch (err) {
       return resolve({ code: -1, stdout: '', stderr: String(err?.message || err) });
     }
-    const t = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* ignore */ } }, timeout);
+    const kill = () => { try { child.kill('SIGKILL'); } catch { /* ignore */ } };
+    const t = setTimeout(kill, timeout);
+    signal?.addEventListener('abort', kill, { once: true });
+    const done = () => { clearTimeout(t); signal?.removeEventListener('abort', kill); };
     child.stdout.setEncoding('utf8').on('data', (d) => { if (stdout.length < 4e6) stdout += d; });
     child.stderr.setEncoding('utf8').on('data', (d) => { if (stderr.length < 1e5) stderr += d; });
-    child.on('error', (err) => { clearTimeout(t); resolve({ code: -1, stdout, stderr: String(err?.message || err) }); });
-    child.on('close', (code) => { clearTimeout(t); resolve({ code, stdout, stderr }); });
+    child.on('error', (err) => { done(); resolve({ code: -1, stdout, stderr: String(err?.message || err) }); });
+    child.on('close', (code) => { done(); resolve({ code, stdout, stderr }); });
     if (input != null) child.stdin.end(input); else child.stdin.end();
   });
 }
