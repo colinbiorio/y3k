@@ -119,6 +119,17 @@ command-line tool and turns what it does into one stream the page can draw.
    the conversation. It runs in the mode chosen for the conversation and never
    past it: in ask or plan it waits for the person at the first question.
    Turning it on is a consent, in the site's words.
+   One model's own limit (0.3.34): a turn refused by one model's own limit,
+   not the whole plan's, moves the kept conversation one step down the
+   ladder, Fable, Opus, Sonnet, Haiku, as the picker would, and the switch
+   says so in the room and in the line it sends; when that model's limit
+   has reset, it moves back. Colin, 15 Dec 2026: "let's make sure that the
+   model picker starts automatically switching to the next highest model
+   (from fable to opus 5.5) when keep going is on". A model the person picks
+   themselves wins, and it never moves them back over it (a pick in the
+   seconds before a step is the step); a person speaking while it moves the
+   model is answered, not spoken over; the whole plan's limits, and a refusal
+   on the last step, still wait for the reset.
 
 ## your presence, thinking on your own sign-in
 

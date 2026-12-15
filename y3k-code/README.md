@@ -45,6 +45,18 @@ nothing in either while you are on your way. A line of yours always comes
 first: one it was about to say for you, that finds you spoke meanwhile, is
 not sent. Remembered in `config.json` (`keep`).
 
+**One model's own limit (0.3.34).** When a turn is refused by one model's own
+limit ("You've hit your Fable limit"), not your whole plan's, keep going moves
+the conversation one step down, Fable to Opus to Sonnet to Haiku, as the model
+picker would, says so in the room, and goes on. When that model's limit has
+reset, it moves back the next time it speaks. A model you pick yourself wins:
+it never moves you back over your choice, and a model you pick in the few
+seconds before a step is the step. If the picker refuses the move, it says so
+once and waits for that model's own reset. Switch keep going off while it is
+stepped down and it says which model the conversation stays on. Your plan's
+five-hour and weekly limits, and a refusal on Haiku, still wait for the reset.
+It never turns on usage credits: the models are your plan's.
+
 **After a limit, it goes on by itself (0.3.27).** Narrower than keep going,
 and only where you said so (`wake.mjs`). When your plan's limit stops a
 conversation you are working in and keep going is not on for it, kode says so

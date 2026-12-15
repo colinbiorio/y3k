@@ -328,7 +328,8 @@ export function apply(S, e, { replay = false } = {}) {
       S.compact = { window: e.window | 0, own: e.own || null, choices: Array.isArray(e.choices) ? e.choices : [], default: e.default | 0 };
       out.engine = true; return out;
     case 'keep.changed':
-      S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0 };
+      S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0,
+        ...(e.stepped && typeof e.stepped === 'object' ? { stepped: e.stepped } : {}) };   // (0.3.34: on a lower model while one model's own limit resets)
       out.engine = true; return out;
     // (the conversation's own line in the dock: drawn with it, `meta`)
     case 'wake.changed':

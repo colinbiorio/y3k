@@ -1785,7 +1785,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       const shipped = createEngine({ store: st, consent, env: { ...mine, HANDS_ROOM: 'false', Y3K_HANDS_ROOM: '0', Y3K_HANDS: '0', Y3KODE_HANDS: 'off' }, bins: { claude: FAKE }, system: 'darwin', ...more });
       try {
         assert.equal(shipped.hello().hands, true, what);
-        assert.equal(shipped.hello().version, '0.3.33');
+        assert.equal(shipped.hello().version, VERSION);   // (at or above the room's floor, 0.3.33: room-hands.test.mjs)
         assert.equal((await shipped.handle({ cmd: 'workspace.open', path: repo })).ok, true);
         const h = await shipped.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, owner: OWNER });
         assert.equal(h.ok, true, `${what}: ${h.error}`);
@@ -2079,8 +2079,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.33 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33), and its package says so', () => {
-    assert.equal(VERSION, '0.3.33');
+  await ok('the engine is 0.3.34 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34), and its package says so', () => {
+    assert.equal(VERSION, '0.3.34');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {
