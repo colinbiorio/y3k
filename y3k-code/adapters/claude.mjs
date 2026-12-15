@@ -31,7 +31,7 @@ import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
 import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID } from '../orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
 import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
 import { playwrightCaches, SECRETISH, checkLookUrl } from '../look.mjs';
@@ -153,7 +153,8 @@ export function denyRules(configDir, { hands = null, compact = null, platform = 
   // (disableSkillShellExecution: code.claude.com/docs/en/settings-reference); and the connectors Claude Code fetches
   // from claude.ai are not theirs (disableClaudeAiConnectors; servers passed with --mcp-config, y3k's own, stay; the
   // person's other servers are left out by --strict-mcp-config, buildArgs strictMcp)
-  const out = { permissions: { deny, ask, allow: [...allow, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true,
+  // (0.3.35) and the push, whose yes is the person's own on the engine's card (outward.mjs): asked once, there, not twice
+  const out = { permissions: { deny, ask, allow: [...allow, PUSH_TOOL_ID, ...siteHosts(site).map((h) => `WebFetch(domain:${h})`), 'WebSearch'], blockReadsOutsideWorkingDirectories: true,
     blockWritesOutsideWorkingDirectories: true },
     disableSkillShellExecution: true, disableClaudeAiConnectors: true,
     // (0.3.31) and every command they run is held in Claude Code's sandbox (handsSandbox, below)
@@ -1066,11 +1067,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url))) {
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url)) || (opts.hands && name === PUSH_TOOL_ID)) {
         // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
         // (and the hands' look at a page of the site's own, 0.3.27, by a short address. A look at any other host, or
         // by an address long enough to carry something out with it, gets the card below like any other tool: no
         // allow rule names the look, so in auto mode Claude Code's own review has seen it before it comes here.)
+        // (and the hands' push, 0.3.35: the engine asks the person itself, on its own card, with where it goes)
         reply(id, { behavior: 'allow', updatedInput: input });
         return;
       }

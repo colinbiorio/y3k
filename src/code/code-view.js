@@ -2811,7 +2811,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       ['Shift+Tab', 'the next mode'],
       ['Esc', 'stop it · decline · close a menu'],
       ['⌘. or Ctrl+.', 'stop it'],
-      ['Enter, nothing typed', 'allow what it asks'],
+      ['Enter, nothing typed', 'allow what it asks (a push to GitHub needs a click)'],
       ['paste or drop', 'an image'],
       canHear ? ['microphone', 'say one thing'] : null,
       canHear ? ['shift-click it', 'hands-free, replies read aloud'] : null,
@@ -3835,7 +3835,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const req = done ? null : openRequest(s);
     const snap = { sid: run.sid, project: folderName(s.cwd), at: s.turn?.at || run.at, doing: done ? '' : nowDoing(s),
-      request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question', ...lastsOf(req) } : null,
+      request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question', ...lastsOf(req), ...doorOf(req) } : null,
       done };
     if (done) homeRun = null;
     try { run.onTick?.(snap); } catch { /* the card's own trouble is the card's */ }
@@ -3843,6 +3843,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // an ask whose yes lasts the conversation (a host a command asks to reach, y3kode 0.3.31: state.js askedHost): the
   // cards outside the room are told so, with the host as they may show it, and do not say "this once"
   function lastsOf(req) { return req.kind === 'permission' && req.lasts === 'session' ? { lasts: 'session', host: hostTail(askedHost(req)) } : {}; }
+  // the outward door's card (y3kode 0.3.35): the room shows where it goes and what goes up, as kode does
+  function doorOf(req) { return req.kind === 'permission' && req.door === 'push' ? { door: 'push', what: String(req.title || '').slice(0, 400), detail: String(req.reason || '').slice(0, 800) } : {}; }
   // the turn's reply, as it would be said aloud: its prose, the code taken out (the hands' is longer: handsTick)
   function replyOf(s, max = 500) {
     const parts = [];
@@ -4011,7 +4013,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (done) { done.web = run.web; done.shot = run.shot; if (run.question) done.question = run.question; }
     const snap = { sid: run.sid, project: folderName(s.cwd), at: s.turn?.at || run.at, doing: done ? '' : nowDoing(s),
       request: req ? { kind: req.kind, requestId: req.requestId, tool: req.tool || '', title: req.kind === 'permission' ? [req.tool, req.title].filter(Boolean).join(': ') : req.kind === 'plan' ? 'its plan' : 'a question',
-        ...(req.kind === 'question' && run.question ? { question: run.question } : {}), ...lastsOf(req) } : null,
+        ...(req.kind === 'question' && run.question ? { question: run.question } : {}), ...lastsOf(req), ...doorOf(req) } : null,
       shot: run.shot, web: run.web,
       // the computer asking first (its yes for the room, once a folder), said on the card: it is answered there, not here
       computer: [...S.consent.values()].some((c) => c && (c.kind === 'hands.room' || c.kind === 'folder.trust')),
@@ -4150,7 +4152,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // to it allowed whatever the coder was asking, a command included.
       if (talkTo === 'orion' && companion()) return;
       const req = openRequest(s);
-      if (req?.kind === 'permission' || req?.kind === 'plan') ctx.answerPermission(req, 'allow', 'once');
+      // (never a push to GitHub: that card is answered by a click on its own button)
+      if ((req?.kind === 'permission' && req.door !== 'push') || req?.kind === 'plan') ctx.answerPermission(req, 'allow', 'once');
       return;
     }
     // ONE CONVERSATION: a line said to a session that has ended continues it
@@ -4662,7 +4665,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     if ((e.metaKey || e.ctrlKey) && e.key === '.') { e.preventDefault(); interrupt(s); return; }
     // Enter in the composer is send() — which answers the card itself when empty.
-    if (e.key === 'Enter' && req && req.kind !== 'question' && !inField && !isComposer && !away && !e.shiftKey) {
+    if (e.key === 'Enter' && req && req.kind !== 'question' && req.door !== 'push' && !inField && !isComposer && !away && !e.shiftKey) {
       e.preventDefault();
       ctx.answerPermission(req, 'allow', 'once');
     }

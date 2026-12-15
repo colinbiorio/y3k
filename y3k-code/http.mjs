@@ -401,7 +401,11 @@ export async function orbDoor(engine, req, res, sid) {
   const b = await readBody(req, 64 * 1024);
   if (b.tooLarge) return out(413, { error: 'too large' });
   if (b.bad) return out(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
-  const r = await engine.orb.rpc(sid, b.value);
+  // (0.3.35) a client that lets go of the request before its answer withdraws what still waits on the person: a push
+  // card, which is then not left on the screen with nobody to tell
+  const ac = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) ac.abort(); });
+  const r = await engine.orb.rpc(sid, b.value, { signal: ac.signal });
   return r == null ? out(202, null) : out(200, r);
 }
 

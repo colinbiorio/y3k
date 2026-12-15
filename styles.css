@@ -5301,6 +5301,8 @@ body.in-code .home-panel-head { display: none; }
 .risk-write .pm-risk { background: rgba(201, 162, 255, 0.16); color: #dcc3ff; }
 .risk-network .pm-risk, .risk-mcp .pm-risk { background: rgba(143, 184, 255, 0.16); color: #bcd3ff; }
 .pm-reason { font-size: 0.82rem; }
+/* the outward door's card: where it goes (public or private, the repository) and what goes up, whole */
+.pm-title { font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
 .pm-what { display: flex; flex-direction: column; gap: 8px; }
 .pm-where { font-size: 0.76rem; }
 .pm-url { font-size: 0.84rem; overflow-wrap: anywhere; }

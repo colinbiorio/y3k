@@ -270,7 +270,7 @@ function permissionCard(it, ctx) {
   const p = it.preview || {};
   // a host a command asks to reach (y3kode 0.3.31): a yes lasts the conversation, so the card says so (state.js askedHost)
   const host = askedHost(it);
-  const verb = host ? `reach ${hostTail(host)}` : it.tkind === 'bash' ? 'run a command' : it.tkind === 'edit' ? `edit ${short(p.path || it.input?.file_path)}` : it.tkind === 'write' ? `${p.diff?.[0]?.created ? 'create' : 'write'} ${short(p.path || it.input?.file_path)}`
+  const verb = host ? `reach ${hostTail(host)}` : it.door === 'push' ? 'push to GitHub' : it.tkind === 'bash' ? 'run a command' : it.tkind === 'edit' ? `edit ${short(p.path || it.input?.file_path)}` : it.tkind === 'write' ? `${p.diff?.[0]?.created ? 'create' : 'write'} ${short(p.path || it.input?.file_path)}`
     : it.tkind === 'web' ? 'use the web' : it.tkind === 'mcp' ? `use ${it.tool.replace(/^mcp__/, '').replace(/__/, ' · ')}` : `use ${it.tool}`;
   if (it.resolved) {
     const said = it.resolved === 'allow' ? (it.lasts === 'session' && it.scope === 'session' ? 'Allowed for this conversation' : it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
@@ -290,7 +290,9 @@ function permissionCard(it, ctx) {
 
   const note = h('input.pm-note', { type: 'text', placeholder: 'tell it why, or what to do instead (optional)', maxlength: 4000 });
   // (the plain yes is sent as it always is; where a yes lasts the conversation, the button says that it does)
-  const allow = h('button.btn.btn-allow', { type: 'button', title: 'Enter' }, it.lasts === 'session' ? 'Allow for this conversation' : 'Allow', h('kbd', '⏎'));
+  // (a push to GitHub is allowed by a click on this button only, so Enter is not offered: code-view.js)
+  const allow = it.door === 'push' ? h('button.btn.btn-allow', { type: 'button' }, 'Allow')
+    : h('button.btn.btn-allow', { type: 'button', title: 'Enter' }, it.lasts === 'session' ? 'Allow for this conversation' : 'Allow', h('kbd', '⏎'));
   allow.addEventListener('click', () => ctx.answerPermission(it, 'allow', 'once'));
   const deny = h('button.btn.btn-deny', { type: 'button', title: 'Esc' }, 'Decline', h('kbd', 'esc'));
   deny.addEventListener('click', () => ctx.answerPermission(it, 'deny', 'once', note.value.trim()));
@@ -302,6 +304,8 @@ function permissionCard(it, ctx) {
   });
   return h('div.it.pm.risk-' + (it.risk || 'read'),
     h('div.pm-head', h('span.pm-pulse'), h('span.pm-q', `${ctx.agentName} wants to ${verb}`), h('span.pm-risk', riskLabel(it.risk))),
+    // where it goes and what goes up, in the door's own words, before anything else
+    it.door === 'push' ? h('div.pm-title', String(it.title || '')) : null,
     it.reason ? h('div.pm-reason.muted', String(it.reason)) : null,
     h('div.pm-what', what),
     h('div.pm-acts', allow, always, deny, note));

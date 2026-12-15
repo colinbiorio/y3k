@@ -142,8 +142,9 @@ export function tempFile(dir, name, text) {
   return { path, remove: () => { try { rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } } };
 }
 
-// Run a short command to completion; resolves { code, stdout, stderr }.
-export function run(bin, args, { cwd, env, timeout = 20000, input } = {}) {
+// Run a short command to completion; resolves { code, stdout, stderr }. With group, see runGroup.
+export function run(bin, args, { cwd, env, timeout = 20000, input, group = false } = {}) {
+  if (group) return runGroup(bin, args, { cwd, env, timeout, input });
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
@@ -158,6 +159,51 @@ export function run(bin, args, { cwd, env, timeout = 20000, input } = {}) {
     child.stderr.setEncoding('utf8').on('data', (d) => { if (stderr.length < 1e5) stderr += d; });
     child.on('error', (err) => { clearTimeout(t); resolve({ code: -1, stdout, stderr: String(err?.message || err) }); });
     child.on('close', (code) => { clearTimeout(t); resolve({ code, stdout, stderr }); });
+    if (input != null) child.stdin.end(input); else child.stdin.end();
+  });
+}
+
+// The same, for a command that starts others (git's transport, a hook, gh's own git): it runs in its own process group
+// and is counted among the engine's children. At its time the whole group is stopped, the result says timedOut, and it
+// settles within 2 s of that even if something that left the group still holds its pipes.
+function runGroup(bin, args, { cwd, env, timeout, input }) {
+  return new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let child;
+    let settled = false;
+    let timedOut = false;
+    let t = null;
+    let grace = null;
+    const settle = (r) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(t);
+      clearTimeout(grace);
+      live.delete(child);
+      resolve(timedOut ? { ...r, timedOut: true } : r);
+    };
+    hook();
+    try {
+      child = spawn(bin, args, { cwd, env, windowsHide: true, detached: !IS_WIN });
+    } catch (err) {
+      return resolve({ code: -1, stdout: '', stderr: String(err?.message || err) });
+    }
+    live.add(child);
+    t = setTimeout(() => {
+      timedOut = true;
+      // the group even when its first process has already ended and only what it started is left
+      try {
+        if (IS_WIN) execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], () => {});
+        else process.kill(-child.pid, 'SIGKILL');
+      } catch { try { child.kill('SIGKILL'); } catch { /* already gone */ } }
+      grace = setTimeout(() => settle({ code: null, stdout, stderr }), 2000);
+    }, timeout);
+    child.stdout.setEncoding('utf8').on('data', (d) => { if (stdout.length < 4e6) stdout += d; });
+    child.stderr.setEncoding('utf8').on('data', (d) => { if (stderr.length < 1e5) stderr += d; });
+    child.stdin.on('error', () => {});
+    child.on('error', (err) => settle({ code: -1, stdout, stderr: String(err?.message || err) }));
+    child.on('close', (code) => settle({ code, stdout, stderr }));
     if (input != null) child.stdin.end(input); else child.stdin.end();
   });
 }

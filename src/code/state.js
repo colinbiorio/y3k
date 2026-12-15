@@ -544,7 +544,9 @@ export function apply(S, e, { replay = false } = {}) {
     case 'permission.request': {
       const it = item('permission', { requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null,
         // (a host a command asks to reach, y3kode 0.3.31: a yes lasts the conversation, and every card says so: askedHost)
-        lasts: e.lasts === 'session' ? 'session' : null, resolved: null });
+        lasts: e.lasts === 'session' ? 'session' : null,
+        // (the outward door's card, y3kode 0.3.35: shown with where it goes, and answered by a click, never by Enter)
+        door: e.door === 'push' ? 'push' : null, resolved: null });
       s.byKey.set('p:' + e.requestId, it);
       const tool = e.callId ? s.byKey.get('t:' + e.callId) : null;
       place(s, it, tool?.parentUid ? findCallOf(s, tool.parentUid) : null);
