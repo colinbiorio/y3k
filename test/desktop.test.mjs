@@ -23,6 +23,8 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import Module from 'node:module';
+import { EventEmitter } from 'node:events';
 
 const ROOT = new URL('..', import.meta.url);
 const require = createRequire(import.meta.url);
@@ -207,7 +209,7 @@ ok('every channel checks its sender before anything else', () => {
 ok('the engine asks natively, defaulting to no; the folder comes from the OS picker', () => {
   assert.ok(/buttons: \['Allow', "Don't allow"\], defaultId: 1, cancelId: 1/.test(host));
   // (0.3.38) a question the engine takes back closes its dialog, and its answer is no
-  assert.ok(/if \(m\.type === 'consent\.withdraw'\) \{ dialogs\.get\(m\.id\)\?\.abort\(\); return; \}/.test(host));
+  assert.ok(/if \(m\.type === 'consent\.withdraw'\) \{ dialogsOf\(c\)\.get\(m\.id\)\?\.abort\(\); return; \}/.test(host));
   assert.ok(/noLink: true, signal: ctl\.signal,/.test(host) && /allowed = r\.response === 0 && !ctl\.signal\.aborted;/.test(host));
   assert.ok(/if \(obj\.cmd === 'workspace\.pick'\) return pick\(\);/.test(host));
   assert.ok(/showOpenDialog\(w, \{[^}]*openDirectory/.test(host));
@@ -365,6 +367,102 @@ ok('there is no service worker anywhere near this site', () => {
   // the app is the single most common reason a deploy goes out and nothing
   // changes — and the install prompt is not worth it.
   assert.ok(!/serviceWorker\s*\.\s*register/.test(index), 'no service worker on the page');
+});
+
+
+// --- the engine's questions, end to end (0.3.38) ------------------------------
+// The host with Electron stood in for: a window that is either showing (a sheet the
+// signal closes) or hidden (macOS's alert, which nothing but the person closes), and
+// engines that are only message ports. Nothing is shown, forked or run for real.
+const aok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const until = async (pred, ms = 3000) => { const end = Date.now() + ms; while (!pred()) { if (Date.now() > end) throw new Error('timed out'); await tick(5); } };
+
+await aok("each engine's questions are its own: an answer reaches only the engine that asked, and a stopped engine's dialogs close", async () => {
+  const handlers = new Map();
+  const dialogs = [];
+  const children = [];
+  let showing = false;
+  const frame = { url: HOME + '/' };
+  const win = { isDestroyed: () => false, webContents: { getURL: () => HOME + '/', send() {}, mainFrame: frame } };
+  const electron = {
+    ipcMain: { handle: (ch, fn) => handlers.set(ch, fn), on() {} },
+    dialog: {
+      showMessageBox: (w, o) => new Promise((resolve) => {
+        const d = { o, aborted: false, closed: false, sheet: showing };
+        d.answer = (response) => { if (!d.closed) { d.closed = true; resolve({ response }); } };
+        o.signal?.addEventListener('abort', () => { d.aborted = true; if (d.sheet) d.answer(o.cancelId); });
+        dialogs.push(d);
+      }),
+      showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
+    },
+    utilityProcess: { fork: () => { const c = new EventEmitter(); c.posted = []; c.postMessage = (m) => { c.posted.push(m); }; c.kill = () => {}; children.push(c); return c; } },
+    app: { isPackaged: false, getPath: () => '/nonexistent/y3k-desktop-test' },
+  };
+  const realLoad = Module._load;
+  const realShell = process.env.SHELL;
+  const file = require.resolve('../desktop/code-host.cjs');
+  process.env.SHELL = '/usr/bin/false';   // the login shell's PATH is not read here
+  Module._load = function (request, ...rest) { return request === 'electron' ? electron : realLoad.call(this, request, ...rest); };
+  let createCodeHost;
+  try { delete require.cache[file]; ({ createCodeHost } = require(file)); } finally { Module._load = realLoad; }
+  try {
+    createCodeHost({ getWin: () => win, home: HOME, onEngineEvent: () => {} });
+    const cmd = handlers.get('y3k-code:cmd');
+    const engine = async () => { const k = children.length; cmd({ senderFrame: frame, sender: win.webContents }, { cmd: 'engine.hello' }); await until(() => children.length > k); return children.at(-1); };
+    const answers = (c) => c.posted.filter((m) => m.type === 'consent');
+    const asks = (c, id, kind = 'mcp.add') => { const k = dialogs.length; c.emit('message', { type: 'consent', id, kind, text: 'Allow this?' }); return until(() => dialogs.length > k).then(() => dialogs.at(-1)); };
+
+    // 1. the window hidden: the stopped engine's alert stays; its Allow never reaches the engine started after it
+    const a = await engine();
+    const d1 = await asks(a, 1, 'computer.control');
+    a.emit('exit');
+    assert.equal(d1.aborted, true, 'an engine that stops closes its dialogs');
+    assert.equal(d1.closed, false, "the hidden window's alert stays");
+    const b = await engine();
+    assert.notEqual(b, a);
+    const d2 = await asks(b, 1);
+    d1.answer(0);
+    await tick(20);
+    assert.deepEqual(answers(b), [], "the old engine's Allow answered the new engine's question with the same number");
+    d2.answer(0);
+    await until(() => answers(b).length > 0);
+    assert.deepEqual(answers(b), [{ type: 'consent', id: 1, allowed: true }]);
+
+    // 2. the window showing: an engine that stops closes its dialog, and nothing is answered to it
+    showing = true;
+    const d3 = await asks(b, 2);
+    b.emit('exit');
+    await tick(20);
+    assert.equal(d3.closed, true, 'closed with its engine');
+    assert.equal(answers(b).length, 1, 'nothing more answered to an engine that stopped');
+
+    // 3. a take-back closes only the asking engine's dialog; a stopped engine's late question is not shown
+    const c = await engine();
+    const d4 = await asks(c, 7, 'computer.control');
+    b.emit('message', { type: 'consent.withdraw', id: 7 });
+    b.emit('message', { type: 'consent', id: 8, kind: 'mcp.add', text: 'Late?' });
+    await tick(20);
+    assert.equal(d4.aborted, false, "another engine's take-back closed it");
+    assert.equal(dialogs.length, 4, "a stopped engine's question was shown");
+    c.emit('message', { type: 'consent.withdraw', id: 7 });
+    await until(() => answers(c).length > 0);
+    assert.equal(d4.closed, true);
+    assert.deepEqual(answers(c), [{ type: 'consent', id: 7, allowed: false }]);
+
+    // 4. taken back on a hidden window: the alert stays, and an Allow pressed on it after is no
+    showing = false;
+    const d5 = await asks(c, 9, 'computer.control');
+    c.emit('message', { type: 'consent.withdraw', id: 9 });
+    assert.equal(d5.aborted, true);
+    assert.equal(d5.closed, false);
+    d5.answer(0);
+    await until(() => answers(c).length > 1);
+    assert.deepEqual(answers(c)[1], { type: 'consent', id: 9, allowed: false });
+  } finally {
+    if (realShell === undefined) delete process.env.SHELL; else process.env.SHELL = realShell;
+    delete require.cache[file];
+  }
 });
 
 console.log(`\n${passed} checks passed.`);

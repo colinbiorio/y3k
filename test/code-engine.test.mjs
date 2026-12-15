@@ -814,7 +814,7 @@ await aok('the approval page can answer a question the terminal is asking; the t
 
 await aok('the terminal can answer first; the page then finds it gone', async () => {
   const t = fakeTerminal();
-  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://x/approve' });
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, freshMs: 0, approveUrl: () => 'http://x/approve' });
   const p = desk.ask('mcp.add', { name: 'gh', command: 'npx' });
   await tick(10);
   const [q] = desk.pending();
@@ -825,7 +825,7 @@ await aok('the terminal can answer first; the page then finds it gone', async ()
 
 await aok('one question at a time on the terminal; one the page answered is skipped there', async () => {
   const t = fakeTerminal();
-  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://x/approve' });
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, freshMs: 0, approveUrl: () => 'http://x/approve' });
   const a = desk.ask('mcp.add', { name: 'first', command: 'a' });
   const b = desk.ask('mcp.add', { name: 'second', command: 'b' });
   await tick(10);
@@ -888,6 +888,46 @@ await aok('the engine can take a question back: no, off the terminal (which says
   page.withdraw('c3');
   assert.equal(await r, false);
   assert.match(said, /Answer in the approval window[\s\S]*taken back — no answer is needed now/);
+});
+
+await aok('a yes in the first moment a question shows on the terminal is asked again; a no is always taken', async () => {
+  // (0.3.38) one meant for a question just taken back lands as the next appears; one typed while nothing was asked
+  // waits in the terminal and reaches the next question the moment it shows
+  const t = fakeTerminal();
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, freshMs: 150, approveUrl: () => 'http://127.0.0.1:1/approve' });
+  const a = desk.ask('mcp.add', { name: 'first', command: 'a' }, { id: 'f1' });
+  const b = desk.ask('mcp.add', { name: 'second', command: 'b' }, { id: 'f2' });
+  let gotB;
+  b.then((v) => { gotB = v; });
+  await tick(10);
+  desk.withdraw('f1');
+  assert.equal(await a, false);
+  t.type('y');
+  await tick(20);
+  assert.equal(gotB, undefined, 'the yes meant for the one taken back was taken for the next');
+  assert.match(t.read(), /"second"[\s\S]*\(that yes came before this question could be read, so it is not taken\)\nAllow\? \[y\/N\] $/);
+  await tick(160);
+  t.type('y');
+  assert.equal(await b, true, 'a yes once it could be read is taken');
+  t.type('y');
+  await tick(200);
+  let gotC;
+  const c = desk.ask('mcp.add', { name: 'third', command: 'c' }, { id: 'f3' });
+  c.then((v) => { gotC = v; });
+  await tick(20);
+  assert.equal(gotC, undefined, 'a yes typed while nothing was asked was taken for the next question');
+  t.type('n');
+  assert.equal(await Promise.race([c, tick(100).then(() => 'still asking')]), false, 'a no is always taken, at once');
+  // the companion makes its desk without freshMs: the guard is on by default
+  const t2 = fakeTerminal();
+  const plain = createConsentDesk({ input: t2.input, output: t2.output, timeoutMs: 5000 });
+  const d = plain.ask('mcp.add', { name: 'fourth', command: 'd' }, { id: 'f4' });
+  await tick(10);
+  t2.type('y');
+  await tick(10);
+  assert.match(t2.read(), /so it is not taken\)\nAllow\? \[y\/N\] $/);
+  t2.type('n');
+  assert.equal(await Promise.race([d, tick(100).then(() => 'still asking')]), false);
 });
 
 await aok('a question taken back ends as no, whatever comes back after, and holds komputer until where it was asked lets it go', async () => {

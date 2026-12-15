@@ -118,6 +118,36 @@ await ok('a stop takes back the computer\'s question: the app is asked to close 
   assert.equal(toMain.filter((m) => m.type === 'consent.withdraw').length, 1);
 });
 
+await ok('a restarted engine numbers its questions anew: an answer meant for the one before never lands on its own', async () => {
+  // (0.3.38) an app from before 0.3.38 sends a dialog's answer to whichever engine runs when it is answered
+  const port2 = new EventEmitter();
+  const out2 = [];
+  port2.postMessage = (m) => { out2.push(m); port2.emit('out', m); };
+  const store2 = createStore(join(base, 'config2'));
+  store2.setConfig({ signIn: true });
+  const h2 = startHost(port2, { env: { ...process.env, FAKE_CLAUDE_LOG: join(base, 'log2') }, store: store2, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') }, exit: () => {} });
+  const seen = (pred) => new Promise((resolve) => { const hit = out2.find(pred); if (hit) return resolve(hit); const on = (m) => { if (pred(m)) { port2.off('out', on); resolve(m); } }; port2.on('out', on); });
+  const repo3 = join(base, 'repo3');
+  mkdirSync(repo3);
+  const reply = seen((m) => m.type === 'reply' && m.id === 1).then((m) => m.result);
+  port2.emit('message', { data: { type: 'cmd', id: 1, cmd: { cmd: 'workspace.open', path: repo3 } } });
+  const q = await seen((m) => m.type === 'consent');
+  const before = toMain.filter((m) => m.type === 'consent').map((m) => m.id);
+  assert.ok(before.length >= 3, 'the engine before it asked');
+  assert.ok(!before.includes(q.id), 'its question has a number the engine before it used');
+  for (const old of before) port2.emit('message', { data: { type: 'consent', id: old, allowed: true } });
+  const still = await Promise.race([reply.then(() => 'settled'), new Promise((r) => setTimeout(() => r('pending'), 150))]);
+  assert.equal(still, 'pending', 'an Allow meant for the engine before answered this one');
+  port2.emit('message', { data: { type: 'consent', id: q.id, allowed: false } });
+  const no = await reply;
+  assert.deepEqual([no.ok, no.code], [false, 'declined']);
+  assert.ok(!store2.folders()[realpathSync(repo3)]?.trusted, 'not trusted');
+  const bye = seen((m) => m.type === 'bye');
+  port2.emit('message', { data: { type: 'shutdown' } });
+  await bye;
+  assert.equal(h2.engine.liveChildren(), 0);
+});
+
 await ok('a session runs, and catching up returns what was missed', async () => {
   const s = await call({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'acceptEdits' });
   assert.equal(s.ok, true, s.error);

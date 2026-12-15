@@ -93,6 +93,7 @@ export function title(kind) {
 
 // what the terminal says when a question it showed is taken back (0.3.38)
 const TAKEN_BACK = '\n(taken back — no answer is needed now)\n';
+const FRESH = '(that yes came before this question could be read, so it is not taken)\nAllow? [y/N] ';
 
 // For the companion: the questions waiting for the person, answerable in two
 // places — the terminal the engine was started from, and its approval page
@@ -113,7 +114,11 @@ const TAKEN_BACK = '\n(taken back — no answer is needed now)\n';
 //  - with no terminal AND no page to point at, it refuses at once, as before
 //  - (0.3.38) the engine can take a question back (withdraw: komputer's stop);
 //    it ends as no, and the terminal says it is no longer needed
-export function createConsentDesk({ input = process.stdin, output = process.stdout, timeoutMs = 120000, approveUrl = () => null } = {}) {
+//  - (0.3.38) a yes in the first moment (`freshMs`) a question shows on the
+//    terminal was typed before it could be read (for one taken back, answered
+//    on the page or run out just before, or while nothing was asked): it is
+//    asked again. A no is always taken.
+export function createConsentDesk({ input = process.stdin, output = process.stdout, timeoutMs = 120000, approveUrl = () => null, freshMs = 1000 } = {}) {
   const open = new Map(); // id → question
   let chain = Promise.resolve();
   let n = 0;
@@ -158,10 +163,14 @@ export function createConsentDesk({ input = process.stdin, output = process.stdo
         if (via === 'withdrawn') output.write(TAKEN_BACK);
         done();
       };
-      rl.question(`\n${q.text}\n${url ? `(or answer in the approval window: ${url})\n` : ''}Allow? [y/N] `, (a) => {
+      const shown = Date.now();
+      const reply = (a) => {
+        const yes = /^\s*y(es)?\s*$/i.test(a);
+        if (yes && Date.now() - shown < freshMs) { rl.question(FRESH, reply); return; }
         rl.close();
-        q.settle(/^\s*y(es)?\s*$/i.test(a), 'terminal');
-      });
+        q.settle(yes, 'terminal');
+      };
+      rl.question(`\n${q.text}\n${url ? `(or answer in the approval window: ${url})\n` : ''}Allow? [y/N] `, reply);
     });
   }
 

@@ -553,6 +553,7 @@ await ok('macOS\'s Automation refusal (-1743) is said as itself and ends the run
   assert.deepEqual(await make('execution error: Not authorized to send Apple events to System Events. (-1743)').act({ action: 'key', key: 'cmd+t' }), AUTOMATION, 'keys too');
   assert.deepEqual(await make('execution error: System Events got an error: osascript is not allowed to send keystrokes. (1002)').act({ action: 'type', text: 'hi' }), ACCESS_NO, 'Accessibility is told as before');
   assert.equal((await make('execution error: Can\'t get object. (-1728)').act({ action: 'type', text: 'hi' })).code, 'failed', 'anything else is a failed step');
+  assert.equal((await make('execution error: An error of type -17430 has occurred. (-17430)').act({ action: 'type', text: 'hi' })).code, 'failed', 'only -1743 itself, never a longer number');
 });
 
 await ok('the computer\'s question says only what is true where it is asked: the cursor and Esc are the app\'s, and it waits for answers', () => {

@@ -24,6 +24,7 @@
 // (update.mjs), so these messages only ever gain kinds: an app that does not
 // know one ignores it.
 
+import { randomInt } from 'node:crypto';
 import { configDir, createStore } from './store.mjs';
 import { createEngine } from './engine.mjs';
 import { describe } from './consent.mjs';
@@ -33,7 +34,9 @@ import { siteOrigin } from './update.mjs';
 
 export function startHost(port, { env = process.env, store = createStore(configDir(env)), bins, exit = (c) => process.exit(c) } = {}) {
   const asking = new Map();
-  let n = 0;
+  // Question numbers start at random (0.3.38): an app from before 0.3.38 sends a dialog's answer to whichever engine
+  // runs when it is answered, so after a restart an old dialog's Allow must not match a new engine's question.
+  let n = randomInt(1, 2 ** 40) * 1024;
   const post = (m) => { try { port.postMessage(m); } catch { /* main is gone */ } };
 
   // Every yes that matters is asked in a native dialog, by the main process.

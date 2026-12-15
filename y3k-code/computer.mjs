@@ -248,7 +248,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
       // (0.3.38) typing and keys drive System Events, which needs the person's yes under Automation: without it macOS
       // answers -1743, and every typed step after would fail the same way, so it is no-access (the run ends) with its own
       // words
-      if (/-1743|not authori[sz]ed to send apple events/i.test(why)) return { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
+      if (/(?<!\d)-1743(?!\d)|not authori[sz]ed to send apple events/i.test(why)) return { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
       if (/not allowed|assistive|accessibility|1002|-1719|-25211/i.test(why)) return { ok: false, code: 'no-access', error: 'macOS blocked it: give the y3k app Accessibility in System Settings → Privacy & Security.' };
       return { ok: false, code: 'failed', error: why.split('\n')[0].slice(0, 200) || 'It did not work.' };
     }
