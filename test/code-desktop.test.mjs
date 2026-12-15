@@ -93,6 +93,61 @@ await ok('an answer counts only for the question it names', async () => {
   assert.equal((await call({ cmd: 'provider.list' })).ok, true, 'and the host carries on');
 });
 
+await ok('a stop takes back the computer\'s question: the app is asked to close its dialog, and the run ends as stopped', async () => {
+  // (0.3.38; never a click: the dialog is answered no, there is no picture, and nothing looks)
+  const asked = new Set(toMain.filter((m) => m.type === 'consent').map((m) => m.id));
+  const pending = call({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+  if (process.platform !== 'darwin') { assert.equal((await pending).code, 'unsupported'); return; }
+  const q = await next((m) => m.type === 'consent' && !asked.has(m.id));
+  assert.equal(q.kind, 'computer.control');
+  assert.equal((await call({ cmd: 'computer.stop' })).ok, true);
+  await next((m) => m.type === 'consent.withdraw' && m.id === q.id);
+  // open until the app lets it go (one from before 0.3.38 leaves its dialog open: it holds komputer until answered)
+  let ended = false;
+  pending.then(() => { ended = true; });
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(ended, false, 'the run waits for the app');
+  assert.ok(!toMain.some((m) => m.type === 'event' && m.event.type === 'consent.resolved' && m.event.takenBack), 'not ended yet');
+  send({ type: 'consent', id: q.id, allowed: false });   // what the app answers for the dialog it closed
+  assert.equal((await pending).code, 'stopped');
+  const told = await next((m) => m.type === 'event' && m.event.type === 'consent.resolved' && m.event.takenBack === true);
+  assert.equal(told.event.allowed, false);
+  assert.ok(!toMain.some((m) => m.type === 'event' && m.event.type === 'computer.action'), 'nothing shown, nothing done');
+  // only a question still open is taken back: the stop of a run with none sends nothing more
+  assert.equal((await call({ cmd: 'computer.stop' })).ok, true);
+  assert.equal(toMain.filter((m) => m.type === 'consent.withdraw').length, 1);
+});
+
+await ok('a restarted engine numbers its questions anew: an answer meant for the one before never lands on its own', async () => {
+  // (0.3.38) an app from before 0.3.38 sends a dialog's answer to whichever engine runs when it is answered
+  const port2 = new EventEmitter();
+  const out2 = [];
+  port2.postMessage = (m) => { out2.push(m); port2.emit('out', m); };
+  const store2 = createStore(join(base, 'config2'));
+  store2.setConfig({ signIn: true });
+  const h2 = startHost(port2, { env: { ...process.env, FAKE_CLAUDE_LOG: join(base, 'log2') }, store: store2, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') }, exit: () => {} });
+  const seen = (pred) => new Promise((resolve) => { const hit = out2.find(pred); if (hit) return resolve(hit); const on = (m) => { if (pred(m)) { port2.off('out', on); resolve(m); } }; port2.on('out', on); });
+  const repo3 = join(base, 'repo3');
+  mkdirSync(repo3);
+  const reply = seen((m) => m.type === 'reply' && m.id === 1).then((m) => m.result);
+  port2.emit('message', { data: { type: 'cmd', id: 1, cmd: { cmd: 'workspace.open', path: repo3 } } });
+  const q = await seen((m) => m.type === 'consent');
+  const before = toMain.filter((m) => m.type === 'consent').map((m) => m.id);
+  assert.ok(before.length >= 3, 'the engine before it asked');
+  assert.ok(!before.includes(q.id), 'its question has a number the engine before it used');
+  for (const old of before) port2.emit('message', { data: { type: 'consent', id: old, allowed: true } });
+  const still = await Promise.race([reply.then(() => 'settled'), new Promise((r) => setTimeout(() => r('pending'), 150))]);
+  assert.equal(still, 'pending', 'an Allow meant for the engine before answered this one');
+  port2.emit('message', { data: { type: 'consent', id: q.id, allowed: false } });
+  const no = await reply;
+  assert.deepEqual([no.ok, no.code], [false, 'declined']);
+  assert.ok(!store2.folders()[realpathSync(repo3)]?.trusted, 'not trusted');
+  const bye = seen((m) => m.type === 'bye');
+  port2.emit('message', { data: { type: 'shutdown' } });
+  await bye;
+  assert.equal(h2.engine.liveChildren(), 0);
+});
+
 await ok('a session runs, and catching up returns what was missed', async () => {
   const s = await call({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'acceptEdits' });
   assert.equal(s.ok, true, s.error);

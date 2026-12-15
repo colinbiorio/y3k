@@ -104,9 +104,10 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
       const env = { ...process.env, ...(extra.PATH ? { PATH: `${extra.PATH}${path.delimiter}${process.env.PATH || ''}` } : {}),
         Y3K_SITE: siteOf(home), Y3K_ENGINE_DIR: enginesDir() };
       const c = utilityProcess.fork(enginePath(), [], { env, serviceName: 'y3kode', stdio: 'inherit' });
-      c.on('message', onMessage);
+      c.on('message', (m) => onMessage(c, m));
       c.on('exit', () => {
         if (child === c) child = null;
+        for (const ctl of dialogsOf(c).values()) ctl.abort();   // its questions go with it (0.3.38)
         for (const fn of replies.values()) fn({ ok: false, error: 'The Code engine stopped.', code: 'offline' });
         replies.clear();
         bye?.();
@@ -118,14 +119,15 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
     return starting;
   }
 
-  function onMessage(m) {
+  function onMessage(c, m) {
     if (!m || typeof m !== 'object') return;
     if (m.type === 'reply') { const fn = replies.get(m.id); replies.delete(m.id); fn?.(m.result); return; }
     if (m.type === 'event') {
       try { onEngineEvent?.(m.event); } catch { /* the overlay never breaks the bridge */ }
       const w = winOk(); if (w) w.webContents.send('y3k-code:event', m.event); return;
     }
-    if (m.type === 'consent') { ask(m); return; }
+    if (m.type === 'consent') { ask(c, m); return; }
+    if (m.type === 'consent.withdraw') { dialogsOf(c).get(m.id)?.abort(); return; }
     if (m.type === 'restart') { restartOn(m.version); return; }
     if (m.type === 'bye') bye?.();
   }
@@ -147,20 +149,30 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
     restarting = false;
   }
 
-  // A native dialog, over the window, defaulting to no.
-  async function ask({ id, kind, text }) {
+  // A native dialog, over the window, defaulting to no. (0.3.38) The engine can take it back (komputer's stop): it
+  // closes as if cancelled, and the answer is no. The signal closes it while the y3k window shows; with the window
+  // hidden, macOS shows an alert a stop cannot close, and its answer counts as no all the same. Each engine's dialogs
+  // are its own: an answer goes only to the engine that asked, and an engine that stops closes its dialogs (a
+  // restarted engine numbers its questions anew, and an old dialog's Allow must never answer a new question).
+  const dialogs = new WeakMap();   // engine → (question id → what closes its dialog)
+  const dialogsOf = (c) => { let m = dialogs.get(c); if (!m) dialogs.set(c, (m = new Map())); return m; };
+  async function ask(c, { id, kind, text }) {
     const w = winOk();
     const [first, ...rest] = String(text || '').split('\n');
     let allowed = false;
-    if (w && !quitting) {
+    if (w && !quitting && child === c) {
+      const ctl = new AbortController();
+      const mine = dialogsOf(c);
+      mine.set(id, ctl);
       const r = await dialog.showMessageBox(w, {
         type: kind === 'folder.trust' && rest.length > 1 ? 'warning' : 'question',
         title: 'y3kode', message: first, detail: rest.join('\n') || undefined,
-        buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true,
+        buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, signal: ctl.signal,
       }).catch(() => ({ response: 1 }));
-      allowed = r.response === 0;
+      if (mine.get(id) === ctl) mine.delete(id);
+      allowed = r.response === 0 && !ctl.signal.aborted;
     }
-    child?.postMessage({ type: 'consent', id, allowed });
+    if (child === c) try { c.postMessage({ type: 'consent', id, allowed }); } catch { /* it stopped as this was answered */ }
   }
 
   function request(msg) {

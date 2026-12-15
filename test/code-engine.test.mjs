@@ -814,7 +814,7 @@ await aok('the approval page can answer a question the terminal is asking; the t
 
 await aok('the terminal can answer first; the page then finds it gone', async () => {
   const t = fakeTerminal();
-  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://x/approve' });
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, freshMs: 0, approveUrl: () => 'http://x/approve' });
   const p = desk.ask('mcp.add', { name: 'gh', command: 'npx' });
   await tick(10);
   const [q] = desk.pending();
@@ -825,7 +825,7 @@ await aok('the terminal can answer first; the page then finds it gone', async ()
 
 await aok('one question at a time on the terminal; one the page answered is skipped there', async () => {
   const t = fakeTerminal();
-  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://x/approve' });
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, freshMs: 0, approveUrl: () => 'http://x/approve' });
   const a = desk.ask('mcp.add', { name: 'first', command: 'a' });
   const b = desk.ask('mcp.add', { name: 'second', command: 'b' });
   await tick(10);
@@ -856,6 +856,176 @@ await aok('no terminal: wait for the page instead of refusing — and without a 
   const late = createConsentDesk({ input: notty, output: out, timeoutMs: 30, approveUrl: () => 'http://x/approve' });
   assert.equal(await late.ask('pair', {}), false, 'no answer in time is no');
   assert.deepEqual(late.pending(), []);
+});
+
+await aok('the engine can take a question back: no, off the terminal (which says so) and off the page, either way', async () => {
+  const t = fakeTerminal();
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://127.0.0.1:1/approve' });
+  const p = desk.ask('mcp.add', { name: 'gh', command: 'npx' }, { id: 'c9' });
+  const queued = desk.ask('mcp.add', { name: 'second', command: 'b' }, { id: 'c10' });
+  await tick(10);
+  assert.match(t.read(), /Allow\? \[y\/N\]/);
+  const [q] = desk.pending();
+  assert.equal(desk.withdraw('c10'), true, 'one still waiting its turn on the terminal');
+  assert.equal(await queued, false);
+  assert.equal(desk.withdraw('c9'), true);
+  assert.equal(await p, false, 'taken back is no');
+  assert.equal(desk.withdraw('c9'), false, 'only once');
+  assert.deepEqual(desk.pending(), [], 'the page no longer has it');
+  assert.equal(desk.answer('c9', q.nonce, false), 'gone', 'an answer sent there after finds it gone');
+  await tick(10);
+  assert.match(t.read(), /\(taken back — no answer is needed now\)/);
+  assert.ok(!/"second"[\s\S]*Allow\?/.test(t.read()), 'the one taken back before its turn was never asked');
+  t.type('y');   // a late "y" on the closed prompt answers nothing
+  await tick(10);
+  assert.deepEqual(desk.pending(), []);
+  // with no terminal: the line pointing at the page is followed by one saying it is no longer needed
+  const out = new PassThrough();
+  let said = '';
+  out.setEncoding('utf8').on('data', (d) => { said += d; });
+  const page = createConsentDesk({ input: new PassThrough(), output: out, timeoutMs: 5000, approveUrl: () => 'http://127.0.0.1:9/approve' });
+  const r = page.ask('pair', {}, { id: 'c3' });
+  page.withdraw('c3');
+  assert.equal(await r, false);
+  assert.match(said, /Answer in the approval window[\s\S]*taken back — no answer is needed now/);
+});
+
+await aok('a yes in the first moment a question shows on the terminal is asked again; a no is always taken', async () => {
+  // (0.3.38) one meant for a question just taken back lands as the next appears; one typed while nothing was asked
+  // waits in the terminal and reaches the next question the moment it shows
+  const t = fakeTerminal();
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, freshMs: 150, approveUrl: () => 'http://127.0.0.1:1/approve' });
+  const a = desk.ask('mcp.add', { name: 'first', command: 'a' }, { id: 'f1' });
+  const b = desk.ask('mcp.add', { name: 'second', command: 'b' }, { id: 'f2' });
+  let gotB;
+  b.then((v) => { gotB = v; });
+  await tick(10);
+  desk.withdraw('f1');
+  assert.equal(await a, false);
+  t.type('y');
+  await tick(20);
+  assert.equal(gotB, undefined, 'the yes meant for the one taken back was taken for the next');
+  assert.match(t.read(), /"second"[\s\S]*\(that yes came before this question could be read, so it is not taken\)\nAllow\? \[y\/N\] $/);
+  await tick(160);
+  t.type('y');
+  assert.equal(await b, true, 'a yes once it could be read is taken');
+  t.type('y');
+  await tick(200);
+  let gotC;
+  const c = desk.ask('mcp.add', { name: 'third', command: 'c' }, { id: 'f3' });
+  c.then((v) => { gotC = v; });
+  await tick(20);
+  assert.equal(gotC, undefined, 'a yes typed while nothing was asked was taken for the next question');
+  t.type('n');
+  assert.equal(await Promise.race([c, tick(100).then(() => 'still asking')]), false, 'a no is always taken, at once');
+  // the companion makes its desk without freshMs: the guard is on by default
+  const t2 = fakeTerminal();
+  const plain = createConsentDesk({ input: t2.input, output: t2.output, timeoutMs: 5000 });
+  const d = plain.ask('mcp.add', { name: 'fourth', command: 'd' }, { id: 'f4' });
+  await tick(10);
+  t2.type('y');
+  await tick(10);
+  assert.match(t2.read(), /so it is not taken\)\nAllow\? \[y\/N\] $/);
+  t2.type('n');
+  assert.equal(await Promise.race([d, tick(100).then(() => 'still asking')]), false);
+});
+
+await aok('a question taken back ends as no, whatever comes back after, and holds komputer until where it was asked lets it go', async () => {
+  const asked = [], withdrawn = [];
+  let answer = null;
+  const none = join(base, 'not-installed');
+  const bins = { codex: none, claude: none, gemini: none, opencode: none };
+  const engine = createEngine({ store: createStore(join(base, 'cfg-withdraw')),
+    // never a yes to the computer (a step is tried below while a question is open: it must not ask its own)
+    consent: (kind, d, meta) => { if (kind === 'computer.control') return Promise.resolve(false); asked.push(meta?.id); return new Promise((r) => { answer = r; }); },
+    withdraw: (id) => { withdrawn.push(id); }, bins });
+  const live = [];
+  engine.subscribe((e) => live.push(e));
+  const ctl = new AbortController();
+  const p = engine.ask('mcp.add', { name: 'x', command: 'y' }, { signal: ctl.signal });
+  await tick(5);
+  assert.equal(asked.length, 1);
+  ctl.abort();
+  assert.deepEqual(withdrawn, [asked[0]], 'where it was asked is told, by the question\'s id');
+  if (process.platform === 'darwin') {
+    const held = await engine.handle({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+    assert.equal(held.code, 'question-open', 'until it is let go it holds komputer, which asks nothing of its own');
+  }
+  assert.ok(!live.some((e) => e.type === 'consent.resolved'), 'not ended before it is let go');
+  answer(true);   // a dialog from before 0.3.38 stays open, and may yet be answered yes
+  assert.equal(await p, false, 'taken back is no');
+  const told = live.find((e) => e.type === 'consent.resolved' && e.id === asked[0]);
+  assert.deepEqual([told?.allowed, told?.takenBack], [false, true]);
+  // one answered before the abort keeps its answer, and nothing is taken back
+  const c2 = new AbortController();
+  const q = engine.ask('mcp.add', { name: 'x2', command: 'y' }, { signal: c2.signal });
+  await tick(5);
+  answer(true);
+  assert.equal(await q, true);
+  c2.abort();
+  assert.equal(withdrawn.length, 1, 'nothing open, nothing taken back');
+  assert.equal('takenBack' in live.find((e) => e.type === 'consent.resolved' && e.id === asked[1]), false);
+  // one already taken back is never asked
+  const pre = new AbortController();
+  pre.abort();
+  const r3 = engine.ask('mcp.add', { name: 'x3', command: 'y' }, { signal: pre.signal });
+  await tick(5);
+  assert.equal(asked.length, 2, 'never asked');
+  assert.equal(await r3, false);
+  // where it was asked is gone (its withdraw throws): still no, and the engine carries on
+  const gone = createEngine({ store: createStore(join(base, 'cfg-withdraw2')),
+    consent: () => new Promise((r) => { answer = r; }), withdraw: () => { throw new Error('where it was asked is gone'); }, bins });
+  const c4 = new AbortController();
+  const r4 = gone.ask('pair', {}, { signal: c4.signal });
+  await tick(5);
+  c4.abort();
+  answer(true);
+  assert.equal(await r4, false);
+  assert.equal((await gone.handle({ cmd: 'computer.status' })).ok, true);
+});
+
+// (0.3.38) komputer's stop takes back the question it opened on this computer, so the person need not say no there.
+// Never a click: nothing answers yes, there is no picture, and nothing looks.
+await aok('a stop takes back the computer\'s question: off the terminal and the approval page, and the run ends as stopped', async () => {
+  const t = fakeTerminal();
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://127.0.0.1:1/approve' });
+  const none = join(base, 'not-installed');
+  const engine = createEngine({ store: createStore(join(base, 'cfg-takeback')),
+    consent: (kind, d, meta) => (kind === 'computer.control' ? desk.ask(kind, d, meta) : Promise.resolve(false)), withdraw: desk.withdraw,
+    bins: { codex: none, claude: none, gemini: none, opencode: none } });
+  const live = [];
+  engine.subscribe((e) => live.push(e));
+  const act = engine.handle({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+  if (process.platform !== 'darwin') { assert.equal((await act).code, 'unsupported'); return; }
+  for (let i = 0; i < 100 && !desk.pending().length; i++) await tick(5);
+  const [q] = desk.pending();
+  assert.equal(q?.kind, 'computer.control', 'asked on the terminal and the page');
+  await tick(10);
+  assert.match(t.read(), /Let your orb use this computer\?[\s\S]*Allow\? \[y\/N\]/);
+  assert.equal((await engine.handle({ cmd: 'computer.stop' })).ok, true);
+  assert.equal((await act).code, 'stopped', 'the run ends as stopped');
+  assert.deepEqual(desk.pending(), [], 'the approval page no longer has it');
+  assert.equal(desk.answer(q.id, q.nonce, false), 'gone');
+  await tick(10);
+  assert.match(t.read(), /taken back — no answer is needed now/);
+  const done = live.find((e) => e.type === 'consent.resolved' && e.id === q.id);
+  assert.deepEqual([done?.allowed, done?.takenBack], [false, true], 'told as taken back');
+  assert.ok(!live.some((e) => e.type === 'computer.action'), 'nothing shown, nothing done');
+  assert.equal((await engine.handle({ cmd: 'computer.status' })).granted, false);
+  // a question the engine asks without a way to take it back is untouched by a stop
+  const trust = engine.ask('pair', { origin: 'https://yearthreethousand.com', agent: 'a browser' });
+  assert.equal(await trust, false);
+});
+
+// The companion (bin/y3k-code.mjs) is where the desk meets the engine. Without `withdraw` a stop would leave komputer's
+// question on the terminal and the approval page until its two minutes ran out. Only the source is read here: starting
+// the companion would put a real computer behind a real question.
+ok('the companion gives its engine the desk\'s way to take a question back', () => {
+  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'y3k-code', 'bin', 'y3k-code.mjs'), 'utf8');
+  const at = src.indexOf('createEngine({ store, consent: desk.ask');
+  assert.ok(at > 0, 'the companion builds its engine on the desk');
+  const call = src.slice(at, src.indexOf('});', at));
+  assert.match(call, /\bwithdraw: desk\.withdraw\b/);
 });
 
 // A connector's environment can change what its command does (NODE_OPTIONS,

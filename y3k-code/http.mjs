@@ -117,7 +117,7 @@ const APPROVE_CSP = `default-src 'none'; style-src ${cspHash(APPROVE_CSS)}; scri
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function approvePage(asks, done) {
-  const said = { allow: 'Allowed.', deny: 'Not allowed.', gone: 'That question was already answered, or ran out of time.' }[done] || '';
+  const said = { allow: 'Allowed.', deny: 'Not allowed.', gone: 'That question was already answered, ran out of time, or was taken back.' }[done] || '';
   const close = said && !asks.length;
   const cards = asks.map((q) => `
 <form class="ask" method="post" action="/approve/${esc(q.id)}">

@@ -138,7 +138,7 @@ async function start() {
     if (process.env.Y3K_CODE_RELAY) { writeRelay(process.env.Y3K_CODE_RELAY, next, restartArgs(argv, port)); process.exit(RELAY_CODE); }
     handOver(next, restartArgs(argv, port));
   };
-  const engine = createEngine({ store, consent: desk.ask, onNotice: (t) => say(`  · ${t}`), door: () => (port ? `http://127.0.0.1:${port}` : null),
+  const engine = createEngine({ store, consent: desk.ask, withdraw: desk.withdraw, onNotice: (t) => say(`  · ${t}`), door: () => (port ? `http://127.0.0.1:${port}` : null),
     update: { site: siteOrigin(site), root: engines, restart: restartInto } });
   const http = createHttp({
     engine, pairing, origins, desk,

@@ -91,6 +91,10 @@ export function title(kind) {
   }[kind] || 'Allow this?';
 }
 
+// what the terminal says when a question it showed is taken back (0.3.38)
+const TAKEN_BACK = '\n(taken back — no answer is needed now)\n';
+const FRESH = '(that yes came before this question could be read, so it is not taken)\nAllow? [y/N] ';
+
 // For the companion: the questions waiting for the person, answerable in two
 // places — the terminal the engine was started from, and its approval page
 // (http.mjs, GET /approve) — and whichever answers first is the answer. That
@@ -108,7 +112,13 @@ export function title(kind) {
 //    (the page itself; other sites cannot read a 127.0.0.1 page)
 //  - anything but y/yes is no; no answer in `timeoutMs` is no
 //  - with no terminal AND no page to point at, it refuses at once, as before
-export function createConsentDesk({ input = process.stdin, output = process.stdout, timeoutMs = 120000, approveUrl = () => null } = {}) {
+//  - (0.3.38) the engine can take a question back (withdraw: komputer's stop);
+//    it ends as no, and the terminal says it is no longer needed
+//  - (0.3.38) a yes in the first moment (`freshMs`) a question shows on the
+//    terminal was typed before it could be read (for one taken back, answered
+//    on the page or run out just before, or while nothing was asked): it is
+//    asked again. A no is always taken.
+export function createConsentDesk({ input = process.stdin, output = process.stdout, timeoutMs = 120000, approveUrl = () => null, freshMs = 1000 } = {}) {
   const open = new Map(); // id → question
   let chain = Promise.resolve();
   let n = 0;
@@ -136,7 +146,10 @@ export function createConsentDesk({ input = process.stdin, output = process.stdo
       };
       open.set(id, q);
       if (tty) chain = chain.then(() => turn(q, url)).catch(() => {});
-      else output.write(`\n${text}\nAnswer in the approval window: ${url}\n`);
+      else {
+        output.write(`\n${text}\nAnswer in the approval window: ${url}\n`);
+        q.onSettle = (allowed, via) => { if (via === 'withdrawn') output.write(TAKEN_BACK); };
+      }
     });
   }
 
@@ -147,12 +160,17 @@ export function createConsentDesk({ input = process.stdin, output = process.stdo
       q.onSettle = (allowed, via) => {
         if (via !== 'terminal') rl.close();
         if (via === 'page') output.write(`\n(answered in the approval window — ${allowed ? 'allowed' : 'not allowed'})\n`);
+        if (via === 'withdrawn') output.write(TAKEN_BACK);
         done();
       };
-      rl.question(`\n${q.text}\n${url ? `(or answer in the approval window: ${url})\n` : ''}Allow? [y/N] `, (a) => {
+      const shown = Date.now();
+      const reply = (a) => {
+        const yes = /^\s*y(es)?\s*$/i.test(a);
+        if (yes && Date.now() - shown < freshMs) { rl.question(FRESH, reply); return; }
         rl.close();
-        q.settle(/^\s*y(es)?\s*$/i.test(a), 'terminal');
-      });
+        q.settle(yes, 'terminal');
+      };
+      rl.question(`\n${q.text}\n${url ? `(or answer in the approval window: ${url})\n` : ''}Allow? [y/N] `, reply);
     });
   }
 
@@ -169,7 +187,14 @@ export function createConsentDesk({ input = process.stdin, output = process.stdo
 
   const pending = () => [...open.values()].map(({ id, kind, text, nonce, at }) => ({ id, kind, title: title(kind), text, nonce, at }));
 
-  return { ask, answer, pending };
+  // (0.3.38) the engine took a question back (komputer's stop): it is settled as no, its terminal prompt closes, and the
+  // approval page no longer has it (an answer sent there after is 'gone'). → whether it was still open.
+  function withdraw(id) {
+    const q = open.get(String(id));
+    return q ? q.settle(false, 'withdrawn') : false;
+  }
+
+  return { ask, answer, pending, withdraw };
 }
 
 // The terminal alone (the same desk with no page to point at): one question at

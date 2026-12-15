@@ -231,6 +231,22 @@ not count it, a run would wait for it, then ask its own). The question's words a
 the cursor on the screen and Esc belong to the y3k app; from a Terminal, the
 stop is the room's window; and it names what it waits for.
 
+**Komputer's stop takes its question back (0.3.38).** A stop while komputer's
+own question ("Let your orb use this computer?") is open takes it back where it
+was asked: `engine.ask` takes a `signal`, and when it aborts the engine calls
+`withdraw(id)`. The terminal says "(taken back — no answer is needed now)" and
+stops waiting, the approval page finds it gone, and the y3k app is sent
+`{ type: 'consent.withdraw', id }` to close its dialog. The question ends as no
+once where it was asked lets it go (the app answers for the dialog it closed),
+so komputer stays held until then. It is told as `consent.resolved` with
+`takenBack: true`, and audited so. Any answer after a stop, a yes or a no, ends
+that run as stopped. An app from before 0.3.38 ignores the message: its dialog
+stays until it is answered, and its answer counts as no. Typing and keys go
+through System Events, which needs Automation, not Accessibility; macOS's
+refusal (-1743, "Not authorized to send Apple events to System Events") is
+`code: 'no-access'` with `need: 'automation'`, and ends the run as
+Accessibility's does.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own
