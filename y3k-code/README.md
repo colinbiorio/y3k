@@ -247,6 +247,30 @@ refusal (-1743, "Not authorized to send Apple events to System Events") is
 `code: 'no-access'` with `need: 'automation'`, and ends the run as
 Accessibility's does.
 
+**When macOS may be asking (0.3.39).** The first time the app y3kode runs in
+drives System Events, macOS asks the person, and what was sent waits on that
+question inside System Events: ending y3kode's wait does not take it back. So
+until System Events has answered here, a typing or key step first sends it an
+empty keystroke (`PROBE`: the same event, nothing typed). If that is still
+waiting at `ACT_MS` (15 s), the step is `code: 'no-access'`,
+`need: 'automation'`, `asking: true`, with the words `ASKING`: the run ends, and
+only the empty keystroke waits behind macOS's question. From when an empty
+keystroke goes out until one answers, every step but an open sends one first,
+clicks too (another page's step meanwhile included), so no click lands while the
+question may be on the screen. An answer of -1743 is said as the refusal it is
+(for a click, the click goes on). One ended any other way is no answer: a stop
+(`stopped`), a crash (`failed`, "It ended before finishing.") or one proc could
+not start (`failed`, proc's words); the next step, a click too, sends another.
+Both states live in memory, so y3kode started again begins with neither. Text
+is typed `TYPE_CHUNK` (20) characters at a time, never splitting
+what a person sees as one character, each piece waited for, so a stop ends
+typing at a piece's edge (the piece begun is typed to its end); a click is left
+to finish, since its events are posted one by one. A typing step's time is
+`ACT_MS` plus `TYPE_MS` (100 ms) a character, and one ended at it says part of
+the text may have been typed. Plain `run` in proc.mjs takes a `signal` (an abort
+kills the command: code null, and no `timedOut`) and says `timedOut: true` only when
+its time ended it (code null); with `group` a signal is refused (TypeError).
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own

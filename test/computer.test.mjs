@@ -5,7 +5,8 @@ import assert from 'node:assert';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING } from '../y3k-code/computer.mjs';
+import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING, PROBE, TYPE_CHUNK, TYPE_MS, chunks } from '../y3k-code/computer.mjs';
+import { run as runProc } from '../y3k-code/proc.mjs';
 import { createComputerUse, goalOf, honestLine } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
 import { KINDS, describe } from '../y3k-code/consent.mjs';
@@ -46,8 +47,21 @@ await ok('the script for each action is CoreGraphics or System Events, and text 
   assert.match(c, /CGEventCreateMouseEvent/);
   assert.equal((c.match(/CGEventPost/g) || []).length, 5, 'move, down, up, down, up');
   const t = script(checkAction({ action: 'type', text: '"); doShellScript("rm' }, SHOT).action);
-  assert.equal(t, `Application('System Events').keystroke(${JSON.stringify('"); doShellScript("rm')});`);
+  assert.equal(t, `const se=Application('System Events');for(const c of ${JSON.stringify(['"); doShellScript("r', 'm'])})se.keystroke(c);`, 'each piece quoted (21 characters: two pieces)');
+  assert.ok(script(checkAction({ action: 'type', text: 'x'.repeat(45) }, SHOT).action).includes(JSON.stringify(['x'.repeat(20), 'x'.repeat(20), 'x'.repeat(5)])), 'typed in pieces');
+  assert.equal(PROBE, `Application('System Events').keystroke("");`, 'the empty keystroke: the same event, nothing typed');
   for (const a of ACTIONS) assert.ok(typeof script({ action: a, x: 1, y: 1, dy: 1, text: 'a', parsed: { code: 36, using: [] } }) === 'string');
+});
+
+await ok('(0.3.39) text is typed TYPE_CHUNK characters at a time, never splitting what a person sees as one character', () => {
+  assert.equal(TYPE_CHUNK, 20);
+  const x = chunks('x'.repeat(45));
+  assert.deepEqual(x.map((p) => p.length), [20, 20, 5]);
+  assert.equal(x.join(''), 'x'.repeat(45));
+  const thumb = String.fromCodePoint(0x1F44D, 0x1F3FD), accent = 'e' + String.fromCodePoint(0x301), family = String.fromCodePoint(0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467);
+  const G = [thumb, accent, family, 'a', thumb, accent, family];
+  assert.deepEqual(chunks(G.join(''), 3), [G.slice(0, 3).join(''), G.slice(3, 6).join(''), G.slice(6).join('')], 'an emoji, an accent and a family stay whole');
+  assert.deepEqual(chunks(''), []);
 });
 
 const fakeRun = (log) => async (bin, args) => {
@@ -375,6 +389,17 @@ await ok('the permission words name the app y3kode runs in when it was started o
   await typing.use.run('x');
   assert.deepEqual(typing.phases(), ['looking', 'thinking', 'acting', 'failed']);
   assert.match(typing.said.at(-1), /control System Events in System Settings → Privacy & Security → Automation, then ask again\.$/);
+  // (0.3.39) and when macOS may still be asking, the first time: the run ends there, with nothing looked at again
+  const ASK_OPEN = { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
+  assert.equal(honestLine(ASK_OPEN), ASKING, 'the app says the engine words');
+  const askLine = honestLine(ASK_OPEN, 'companion');
+  assert.equal(askLine, 'Nothing was done: macOS may be asking whether the app y3kode runs in (Terminal, if you started it there) can control System Events (no answer came within 15 seconds). If it is, answer it yourself, then ask again.');
+  assert.equal(askLine.slice(askLine.indexOf('System Events')), ASKING.slice(ASKING.indexOf('System Events')), 'the same time and words as the engine says');
+  const asked = watch([{ action: 'type', text: 'hello', label: 'the note' }, { action: 'done' }], { act: ASK_OPEN, where: 'companion', status: { ok: true, able: true, granted: true } });
+  await asked.use.run('x');
+  assert.deepEqual(asked.phases(), ['looking', 'thinking', 'acting', 'failed']);
+  assert.equal(asked.said.at(-1), askLine);
+  assert.equal(asked.cmds.filter((k) => k === 'computer.look').length, 1, 'no look again with the question of macOS on the screen');
 });
 
 await ok('with no y3kode in reach, the words say what to do from where the person is', async () => {
@@ -554,6 +579,234 @@ await ok('macOS\'s Automation refusal (-1743) is said as itself and ends the run
   assert.deepEqual(await make('execution error: System Events got an error: osascript is not allowed to send keystrokes. (1002)').act({ action: 'type', text: 'hi' }), ACCESS_NO, 'Accessibility is told as before');
   assert.equal((await make('execution error: Can\'t get object. (-1728)').act({ action: 'type', text: 'hi' })).code, 'failed', 'anything else is a failed step');
   assert.equal((await make('execution error: An error of type -17430 has occurred. (-17430)').act({ action: 'type', text: 'hi' })).code, 'failed', 'only -1743 itself, never a longer number');
+});
+
+await ok('(0.3.39) until System Events has answered here, a typing or key step first sends it an empty keystroke; one still waiting at its time ends the run saying macOS may be asking, and nothing else was sent', async () => {
+  const OK = { code: 0, stdout: '', stderr: '' };
+  const TIMED = { code: null, stdout: '', stderr: '', timedOut: true };   // proc's run, when its time ended the command
+  const CRASH = { code: null, stdout: '', stderr: '' };                  // …and when something else did
+  const NO = { code: 1, stdout: '', stderr: 'execution error: Not authorized to send Apple events to System Events. (-1743)' };
+  const SAID = { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
+  const AUTOMATION = { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
+  const SLOW = { ok: false, code: 'failed', error: 'That did not finish within 15 seconds.' };
+  const TYPE_HI = script(checkAction({ action: 'type', text: 'hi' }, SHOT).action);
+  const KEY_T = script(checkAction({ action: 'key', key: 'cmd+t' }, SHOT).action);
+  const make = (answers) => {
+    const base = fakeRun([]);
+    const scripts = [], opts = [], audits = [];
+    const runner = async (bin, args, o) => {
+      if (bin === 'osascript' && /System Events|CGEvent/.test(String(args[3]))) { scripts.push(String(args[3])); opts.push(o); return answers.shift() ?? OK; }
+      return base(bin, args);
+    };
+    const c = createComputer({ ask: async () => true, emit: () => {}, audit: { write: (k, v) => audits.push([k, v]) }, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+    return { c, scripts, opts, audits };
+  };
+  assert.equal(ACT_MS, 15000);
+  assert.equal(TYPE_MS, 100);
+  assert.equal(ASKING, 'Nothing was done: macOS may be asking whether the y3k app can control System Events (no answer came within 15 seconds). If it is, answer it yourself, then ask again.');
+  // the first typing: only the empty keystroke went, and it can be ended
+  let { c, scripts, opts, audits } = make([TIMED]);
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), SAID, 'the first typing');
+  assert.deepEqual(scripts, [PROBE], 'the text was never sent');
+  assert.equal(opts[0].timeout, ACT_MS);
+  assert.ok(opts[0].signal instanceof AbortSignal, 'a stop can end the empty keystroke');
+  assert.deepEqual(audits.filter(([k]) => k === 'computer.held'), [['computer.held', { why: 'os-asking' }]], 'the record says why nothing was done');
+  ({ c, scripts } = make([TIMED]));
+  assert.deepEqual(await c.act({ action: 'key', key: 'cmd+t' }), SAID, 'a key too');
+  assert.deepEqual(scripts, [PROBE]);
+  // an answer: the step goes on, and no more empty keystrokes
+  ({ c, scripts } = make([OK]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: true });
+  assert.deepEqual(await c.act({ action: 'key', key: 'cmd+t' }), { ok: true });
+  assert.deepEqual(scripts, [PROBE, TYPE_HI, KEY_T]);
+  // macOS's no, to the empty keystroke: said as itself, and nothing typed
+  ({ c, scripts } = make([NO]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), AUTOMATION);
+  assert.deepEqual(scripts, [PROBE]);
+  // any other answer is an answer: the step runs
+  ({ c, scripts } = make([{ code: 1, stdout: '', stderr: 'execution error: Can\'t get object. (-1728)' }]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: true });
+  assert.deepEqual(scripts, [PROBE, TYPE_HI]);
+  // after an answer, a slow step is only slow; typing's time grows with its length, and it may have typed part
+  ({ c, scripts, opts } = make([OK, TIMED, TIMED, CRASH]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: false, code: 'failed', error: 'That did not finish within 15 seconds. Part of the text may have been typed.' });
+  assert.equal(opts[1].timeout, ACT_MS + 2 * TYPE_MS);
+  assert.deepEqual(await c.act({ action: 'key', key: 'cmd+t' }), SLOW, 'a key');
+  assert.equal(opts[2].timeout, ACT_MS);
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: false, code: 'failed', error: 'It ended before finishing. Part of the text may have been typed.' }, 'ended some other way');
+  assert.deepEqual(scripts, [PROBE, TYPE_HI, KEY_T, TYPE_HI]);
+  ({ c, opts } = make([OK, TIMED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'x'.repeat(1000) }), { ok: false, code: 'failed', error: 'That did not finish within 115 seconds. Part of the text may have been typed.' });
+  assert.equal(opts[1].timeout, 115000);
+  // an empty keystroke ended some other way teaches nothing: the next step sends another
+  ({ c, scripts } = make([CRASH, TIMED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: false, code: 'failed', error: 'It ended before finishing.' });
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), SAID);
+  assert.deepEqual(scripts, [PROBE, PROBE]);
+  // …and a click after it sends one too: macOS may still be asking
+  ({ c, scripts } = make([CRASH, TIMED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: false, code: 'failed', error: 'It ended before finishing.' });
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), SAID, 'a click after a crashed empty keystroke');
+  assert.deepEqual(scripts, [PROBE, PROBE], 'and no click landed');
+  // one proc could not start is no answer either: said in proc's words, and the next click sends another
+  ({ c, scripts } = make([{ code: -1, stdout: '', stderr: 'spawn osascript EAGAIN' }, TIMED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: false, code: 'failed', error: 'spawn osascript EAGAIN' });
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), SAID, 'a click after an empty keystroke that never started');
+  assert.deepEqual(scripts, [PROBE, PROBE], 'and no click landed');
+  // a click on a fresh computer is not System Events: no empty keystroke, slow is only slow, and it is left to finish
+  ({ c, scripts, opts } = make([TIMED]));
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), SLOW, 'a click');
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0], /CGEvent/);
+  assert.equal(opts[0].signal, undefined, 'a click is not ended by a stop');
+  // while macOS may still be asking, a click sends an empty keystroke first, and lands only after an answer
+  ({ c, scripts } = make([TIMED, TIMED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), SAID);
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), SAID, 'a click, while macOS may be asking');
+  assert.deepEqual(scripts, [PROBE, PROBE], 'and no click landed');
+  ({ c, scripts } = make([TIMED, OK, OK]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), SAID);
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), { ok: true }, 'an answer came: the click goes on');
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), { ok: true });
+  assert.equal(scripts.length, 4);
+  assert.deepEqual(scripts.slice(0, 2), [PROBE, PROBE]);
+  assert.ok(scripts.slice(2).every((s) => /CGEvent/.test(s)), 'and the next click sends none');
+  // macOS's no is an answer too: a click goes on, and typing is said as refused
+  ({ c, scripts } = make([TIMED, NO, OK, NO]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), SAID);
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), { ok: true });
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), AUTOMATION);
+  assert.equal(scripts.length, 4);
+  assert.deepEqual([scripts[0], scripts[1], scripts[3]], [PROBE, PROBE, TYPE_HI]);
+  // a stop does not forget that System Events has answered
+  ({ c, scripts } = make([OK]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), { ok: true });
+  c.stop();
+  assert.equal((await c.look()).ok, true, 'a new run, a new yes');
+  assert.deepEqual(await c.act({ action: 'key', key: 'cmd+t' }), { ok: true });
+  assert.deepEqual(scripts, [PROBE, TYPE_HI, KEY_T]);
+  // …nor that macOS may be asking: the next run's click sends an empty keystroke first
+  ({ c, scripts } = make([TIMED, TIMED]));
+  assert.deepEqual(await c.act({ action: 'type', text: 'hi' }), SAID);
+  c.stop();
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), SAID, 'a click after the stop, while macOS may still be asking');
+  assert.deepEqual(scripts, [PROBE, PROBE], 'and no click landed');
+  // an empty keystroke ended by a stop is no answer: the stop ends it, and the next step, a click too, sends another
+  {
+    const base = fakeRun([]);
+    const sent = [];
+    let began; const inProbe = new Promise((r) => { began = r; });
+    const runner = async (bin, args, o) => {
+      if (bin !== 'osascript' || !/System Events|CGEvent/.test(String(args[3]))) return base(bin, args);
+      sent.push(String(args[3]));
+      if (sent.length === 1) { began(o); return o?.signal ? new Promise((res) => o.signal.addEventListener('abort', () => res(CRASH), { once: true })) : OK; }
+      return OK;
+    };
+    const s = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+    const step = s.act({ action: 'type', text: 'hi' });
+    const o = await Promise.race([inProbe, step.then(() => null)]);
+    assert.ok(o?.signal && !o.signal.aborted, 'the empty keystroke is waiting');
+    s.stop();
+    assert.equal(o.signal.aborted, true, 'the stop ends it');
+    assert.deepEqual(await step, { ok: false, code: 'stopped', error: 'Stopped.' });
+    assert.equal((await s.look()).ok, true);
+    assert.deepEqual(await s.act({ action: 'click', x: 10, y: 10 }), { ok: true }, 'a click after it');
+    assert.equal(sent.length, 3);
+    assert.deepEqual(sent.slice(0, 2), [PROBE, PROBE], 'sends an empty keystroke first: macOS may still be asking');
+    assert.match(sent[2], /CGEvent/);
+    assert.deepEqual(await s.act({ action: 'type', text: 'hi' }), { ok: true });
+    assert.deepEqual(sent.slice(3), [TYPE_HI], 'an answer came: no more empty keystrokes');
+  }
+  // two pages at once: while one empty keystroke waits, the other's click sends its own first, and lands after an answer
+  {
+    const base = fakeRun([]);
+    const sent = [];
+    let answer; const answered = new Promise((r) => { answer = r; });
+    const began = [];
+    const out = [new Promise((r) => began.push(r)), new Promise((r) => began.push(r))];
+    const runner = async (bin, args) => {
+      if (bin !== 'osascript' || !/System Events|CGEvent/.test(String(args[3]))) return base(bin, args);
+      sent.push(String(args[3]));
+      if (String(args[3]) === PROBE) { began.shift()?.(); await answered; }
+      return OK;
+    };
+    const s = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+    assert.equal((await s.look()).ok, true);
+    const typing = s.act({ action: 'type', text: 'hi' });
+    await out[0];
+    const click = s.act({ action: 'click', x: 10, y: 10 });
+    assert.equal(await Promise.race([out[1].then(() => 'waits'), click.then(() => 'landed')]), 'waits', 'the click sends its own empty keystroke, and waits');
+    assert.deepEqual(sent, [PROBE, PROBE]);
+    answer();
+    assert.deepEqual([await typing, await click], [{ ok: true }, { ok: true }]);
+    assert.equal(sent.length, 4);
+    assert.ok(sent.slice(2).includes(TYPE_HI) && sent.slice(2).some((x) => /CGEvent/.test(x)), 'both go on after the answer');
+  }
+  // a card that came while the empty keystroke waited holds the step
+  {
+    let open = false;
+    const base = fakeRun([]);
+    const sent = [];
+    const runner = async (bin, args) => {
+      if (bin !== 'osascript' || !/System Events|CGEvent/.test(String(args[3]))) return base(bin, args);
+      sent.push(String(args[3]));
+      if (String(args[3]) === PROBE) open = true;
+      return OK;
+    };
+    const s = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, busy: () => open, wait: async () => {} });
+    assert.deepEqual(await s.act({ action: 'type', text: 'hi' }), HELD);
+    assert.deepEqual(sent, [PROBE], 'nothing typed');
+  }
+});
+
+await ok('(0.3.39) a stop ends typing at a piece\'s edge: the osascript sending the pieces is ended, even with a click run beside it', async () => {
+  const base = fakeRun([]);
+  let began; const inRun = new Promise((r) => { began = r; });
+  const runner = async (bin, args, o) => {
+    const s = String(args[3]);
+    if (bin !== 'osascript' || !/System Events|CGEvent/.test(s)) return base(bin, args);
+    if (s === PROBE || /CGEvent/.test(s)) return { code: 0, stdout: '', stderr: '' };
+    began(o);
+    // (with no signal it ends as if typed, and the checks below fail rather than wait for ever)
+    return o?.signal ? new Promise((res) => o.signal.addEventListener('abort', () => res({ code: null, stdout: '', stderr: '' }), { once: true })) : { code: 0, stdout: '', stderr: '' };
+  };
+  const c = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+  assert.equal((await c.look()).ok, true);
+  const step = c.act({ action: 'type', text: 'hi' });
+  const o = await Promise.race([inRun, step.then(() => null)]);
+  assert.ok(o?.signal && !o.signal.aborted, 'the typing can be ended, and is not yet');
+  assert.deepEqual(await c.act({ action: 'click', x: 10, y: 10 }), { ok: true }, 'a click beside it');
+  c.stop();
+  assert.equal(o.signal.aborted, true, 'the stop ends it, the click notwithstanding');
+  assert.deepEqual(await step, { ok: false, code: 'stopped', error: 'Stopped.' });
+});
+
+await ok('(0.3.39) proc ends its command when the signal aborts, and says timedOut only when its time ended it', async () => {
+  // (real children: node waiting, then killed; nothing on the screen)
+  const ctl = new AbortController();
+  const t0 = Date.now();
+  const p = runProc(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { timeout: 30000, signal: ctl.signal });
+  setTimeout(() => ctl.abort(), 200);
+  const r = await p;
+  assert.equal(r.code, null);
+  assert.equal('timedOut' in r, false, 'a stop is not its time');
+  assert.ok(Date.now() - t0 < 10000, 'at once, not at its time');
+  const timed = await runProc(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { timeout: 300 });
+  assert.deepEqual([timed.code, timed.timedOut], [null, true], 'its time ended it: said so');
+  const pre = new AbortController(); pre.abort();
+  assert.deepEqual(await runProc(process.execPath, ['-e', 'process.exit(3)'], { signal: pre.signal }), { code: null, stdout: '', stderr: '' }, 'an aborted signal runs nothing');
+  assert.deepEqual(await runProc(process.execPath, ['-e', 'process.exit(3)'], { signal: new AbortController().signal }), { code: 3, stdout: '', stderr: '' }, 'a signal never aborted changes nothing, and an end of its own says no timedOut');
+  assert.throws(() => runProc(process.execPath, ['-e', '0'], { group: true, signal: new AbortController().signal }), TypeError, 'a signal with group is refused, not ignored');
+  // its time ran out after the command ended on its own (a child of its own still held its output open): not its time
+  const late = await runProc('/bin/sh', ['-c', 'sleep 1 & exit 0'], { timeout: 400 });
+  assert.deepEqual([late.code, 'timedOut' in late], [0, false], 'ended on its own, just before its time ran out: no timedOut');
 });
 
 await ok('the computer\'s question says only what is true where it is asked: the cursor and Esc are the app\'s, and it waits for answers', () => {

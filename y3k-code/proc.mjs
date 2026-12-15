@@ -142,10 +142,15 @@ export function tempFile(dir, name, text) {
   return { path, remove: () => { try { rmSync(d, { recursive: true, force: true }); } catch { /* ignore */ } } };
 }
 
-// Run a short command to completion; resolves { code, stdout, stderr }. With group, see runGroup.
-export function run(bin, args, { cwd, env, timeout = 20000, input, group = false } = {}) {
+// Run a short command to completion; resolves { code, stdout, stderr }, with timedOut: true when its time ended it
+// (code null). With group, see runGroup.
+// (0.3.39) `signal`, a plain run's only (with group it throws): when it aborts, the command is killed (code null), and
+// that is not its time: no timedOut.
+export function run(bin, args, { cwd, env, timeout = 20000, input, group = false, signal } = {}) {
+  if (group && signal) throw new TypeError('run: a signal is for a plain run only, not with group');
   if (group) return runGroup(bin, args, { cwd, env, timeout, input });
   return new Promise((resolve) => {
+    if (signal?.aborted) return resolve({ code: null, stdout: '', stderr: '' });
     let stdout = '';
     let stderr = '';
     let child;
@@ -154,11 +159,18 @@ export function run(bin, args, { cwd, env, timeout = 20000, input, group = false
     } catch (err) {
       return resolve({ code: -1, stdout: '', stderr: String(err?.message || err) });
     }
-    const t = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* ignore */ } }, timeout);
+    const kill = () => { try { child.kill('SIGKILL'); } catch { /* ignore */ } };
+    let timedOut = false;
+    const t = setTimeout(() => { timedOut = true; kill(); }, timeout);
+    const halt = () => { clearTimeout(t); kill(); };   // (an abort is not its time)
+    signal?.addEventListener('abort', halt, { once: true });
+    const done = () => { clearTimeout(t); signal?.removeEventListener('abort', halt); };
+    // (its time can run out after the command ended, while its output is still open: then it ended on its own)
+    const end = (r) => resolve(timedOut && r.code === null ? { ...r, timedOut: true } : r);
     child.stdout.setEncoding('utf8').on('data', (d) => { if (stdout.length < 4e6) stdout += d; });
     child.stderr.setEncoding('utf8').on('data', (d) => { if (stderr.length < 1e5) stderr += d; });
-    child.on('error', (err) => { clearTimeout(t); resolve({ code: -1, stdout, stderr: String(err?.message || err) }); });
-    child.on('close', (code) => { clearTimeout(t); resolve({ code, stdout, stderr }); });
+    child.on('error', (err) => { done(); end({ code: -1, stdout, stderr: String(err?.message || err) }); });
+    child.on('close', (code) => { done(); end({ code, stdout, stderr }); });
     if (input != null) child.stdin.end(input); else child.stdin.end();
   });
 }
