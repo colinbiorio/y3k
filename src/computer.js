@@ -31,6 +31,12 @@
 // (15 Dec 2026) A step that did not go through is said on the window too, and
 // stays said until the next step is shown; a run that breaks on this page ends
 // saying so, never frozen on its last step.
+// (15 Dec 2026) Switched off in Settings in the middle of a run, it stops: the
+// switch tells the room (onSwitched), and the room stops the run through its
+// window, as "stop" in the chat does; switched off in another tab or window of
+// this browser, it is heard here too. "stop" stops a run going on whether or
+// not the switch is still on, and a "do:" while it is still stopping is told so.
+// A stop while the presence thinks cuts its thinking short, so the stop lands at once.
 
 export const FLAG = 'y3k.computer';
 export const MAX_STEPS = 30;
@@ -39,7 +45,32 @@ export const TRIGGER = /^\s*do\s*:\s*(.+)$/is;
 export const SPOKEN = /^\s*(?:please\s+)?use my computer to\s+(.+)$/is;
 
 export const enabled = () => { try { return localStorage.getItem(FLAG) === '1'; } catch { return false; } };
-export const setEnabled = (on) => { try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch { /* private mode */ } };
+// Who hears the switch (the room's lines, createComputerChat below, stop a run going on when it is switched off;
+// Settings shows it). → a function that stops listening
+const switched = new Set();
+const tellSwitched = (on) => { for (const fn of [...switched]) { try { fn(on); } catch { /* one listener's trouble is its own */ } } };
+export const onSwitched = (fn) => { if (typeof fn !== 'function') return () => {}; listen(); switched.add(fn); return () => { switched.delete(fn); }; };
+export const setEnabled = (on) => {
+  try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch { /* private mode */ }
+  // told even when the flag could not be kept: switched off is off
+  tellSwitched(!!on);
+};
+// …and switched in another tab or window of this browser: storage events reach the OTHER pages of this site, so this
+// one hears it as if switched here (a whole store cleared is switched off). → true when it was the switch
+function heardElsewhere(e) {
+  if (e?.key !== FLAG && e?.key !== null) return false;
+  try { if (e.storageArea && e.storageArea !== globalThis.localStorage) return false; } catch { /* no store to tell it from */ }
+  tellSwitched(e.key === FLAG && e.newValue === '1');
+  return true;
+}
+// (listened for once, from the first listener on a page that has a window)
+let listening = false;
+function listen() {
+  const w = globalThis.window;
+  if (listening || typeof w?.addEventListener !== 'function') return;
+  listening = true;
+  w.addEventListener('storage', heardElsewhere);
+}
 
 // What a chat line asks the orb to do on the computer, or null.
 export function goalOf(text) {
@@ -80,13 +111,14 @@ const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open
 export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS }) {
   let running = false;
   let stopNow = false;
+  let thinking = null;   // (15 Dec 2026) the step the presence is thinking about: a stop cuts it short, so it lands at once
   const via = () => { try { return where() === 'companion' ? 'companion' : 'app'; } catch { return 'app'; } };
   // the chat's and the room's own trouble never stops the work, nor changes how it ends
   const say = (line) => { try { onSay(line); } catch { /* the chat's own */ } };
   const state = (s) => { try { onState(s); } catch { /* the room's own */ } };
 
   async function run(goal) {
-    if (running) { say('I am already using the computer. Say "stop" to stop me first.'); return { ok: false }; }
+    if (running) { say(stopNow ? 'I am still stopping. Ask again in a moment.' : 'I am already using the computer. Say "stop" to stop me first.'); return { ok: false }; }
     running = true; stopNow = false;
     state('working');
     const steps = [];
@@ -114,12 +146,13 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
         shot = { image: look.image, w: look.w, h: look.h };
         tell('thinking');
         let r;
+        thinking = typeof AbortController === 'function' ? new AbortController() : null;
         try {
           r = await fetchFn('/api/computer/step', {
-            method: 'POST', headers: { 'content-type': 'application/json' },
+            method: 'POST', headers: { 'content-type': 'application/json' }, ...(thinking ? { signal: thinking.signal } : {}),
             body: JSON.stringify({ goal, steps, image: look.image, w: look.w, h: look.h, ...keyFields() }),
           }).then((x) => x.json());
-        } catch { r = null; }
+        } catch { r = null; } finally { thinking = null; }
         if (stopNow) return stopped();   // stopped while it thought: whatever the answer, the person's stop is the end
         if (!r?.ok) return failed(r?.error || 'I could not think about the screen just now.');
         const s = r.step;
@@ -154,8 +187,42 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
 
   async function stop() {
     stopNow = true;
+    try { thinking?.abort(); } catch { /* nothing to cut */ }
     try { await cmd({ cmd: 'computer.stop' }); } catch { /* the engine may be gone */ }
   }
 
   return { run, stop, running: () => running };
+}
+
+// (15 Dec 2026) The room's own lines for komputer (main.js): "stop" typed or said stops a run going on, whatever the
+// switch, through its window, so the window says Stopping… as for its own stop (with no run on the window yet, the
+// loop is stopped here); "do: …" starts one while komputer is switched on; and switched off in the middle of a run (in
+// Settings, or in another tab or window of this browser), it stops, and the window says why.
+// use: createComputerUse's; card: the window (createScreenCard's: stop(why) → false when it shows no run);
+// isOn: the switch; caption(text, who): the chat's.
+// → { line(text) → true when the line was komputer's, stopLine(text) → true when it was a "stop" that stopped a run (kode's
+// talk to the presence asks it: main.js), stop(why) → false when there was no run, close() stops listening }
+const STOP_LINE = /^\s*(stop|stop it|enough)\s*[.!]?\s*$/i;
+export function createComputerChat({ use, card, isOn = enabled, caption = () => {} }) {
+  const tell = (text, who) => { try { caption(text, who); } catch { /* the chat's own */ } };
+  function stop(why = '') {
+    if (!use.running()) return false;
+    let shown = false;
+    try { shown = card?.stop?.(why) === true; } catch { /* the window's own */ }
+    if (!shown) use.stop();
+    tell(why ? `${why}: stopping.` : 'stopping.', 'y3k');
+    return true;
+  }
+  const stopLine = (text) => STOP_LINE.test(String(text ?? '')) && stop();
+  function line(text) {
+    if (stopLine(text)) return true;
+    if (!isOn()) return false;
+    const goal = goalOf(text);
+    if (!goal) return false;
+    tell(text, 'you');
+    use.run(goal);
+    return true;
+  }
+  const close = onSwitched((on) => { if (!on) stop('switched off'); });
+  return { line, stopLine, stop, close };
 }

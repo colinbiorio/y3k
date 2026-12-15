@@ -21,7 +21,7 @@ import { savedPairing } from './code/transport.js';
 import { LOGIN } from './code/sign-in.js';
 import { checkPresenceName, DEFAULT_PRESENCE_NAME, NAME_MAX } from './presence-name.mjs';
 import { kommandWords } from './tags.mjs';
-import { enabled as computerEnabled, setEnabled as setComputerEnabled } from './computer.js';
+import { enabled as computerEnabled, setEnabled as setComputerEnabled, onSwitched as onComputerSwitched } from './computer.js';
 import { glassSelectAll } from './glass-select.js';
 import { getControls, setControl } from './controls.js';
 import { animate, reducedMotion } from './motion.js';
@@ -751,7 +751,7 @@ function kommandPane() {
           tog('room-eclipse', 'Eclipse', 'Draws a dark disc behind your presence, three times its width, in any environment.') +
           // YOUR ORB ON YOUR COMPUTER (computer.js; Colin, 2026-10-19). Off unless
           // switched on here; even then the computer asks first (y3kode's dialog).
-          tog('room-computer', 'Let it use my computer', 'In the y3k app on a Mac: start a message with "do:" (do: open my calendar) and your orb sees the screen and clicks and types for you, one step at a time, its cursor shown as it goes. The computer asks you first. Say "stop" or press Esc to stop it.') +
+          tog('room-computer', 'Let it use my computer', 'In the y3k app on a Mac: start a message with "do:" (do: open my calendar) and your orb sees the screen and clicks and types for you, one step at a time, its cursor shown as it goes. The computer asks you first. Say "stop", press Esc, or switch this off to stop it.') +
           '<button id="room-reset" class="btn small">Reset room</button>') +
         // ----- Kamera (everything the camera can do, in one place) -----
         // It lived at the bottom of Room, under the portal and five sliders,
@@ -1306,6 +1306,8 @@ function kommandPane() {
     if (compEl) {
       compEl.checked = computerEnabled();
       compEl.addEventListener('change', () => setComputerEnabled(compEl.checked));
+      // (15 Dec 2026) …and shows it switched in another tab or window of this browser (the sheet is built once)
+      onComputerSwitched((on) => { compEl.checked = on; });
     }
     // the eclipse: a switch, not a slider, in the same record as the sliders
     const eclEl = $('room-eclipse');

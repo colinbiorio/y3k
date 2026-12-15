@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { installDom } from './fakes/mini-dom.mjs';
 import { screenCard, shotSrc, ringAt, actWords, missedWords, createScreenCard, ENDS, PIC_H, SHOT_MAX, picWidth } from '../src/screen-card.js';
-import { createComputerUse } from '../src/computer.js';
+import { createComputerUse, createComputerChat, setEnabled } from '../src/computer.js';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
@@ -313,8 +313,9 @@ await ok('the window and the loop together, wired as the room wires them: every 
     onStep: (v) => card.show(v),
   });
   card = createScreenCard({ name: () => 'Orion', onStop: () => { use.stop(); }, keepMs: 20 });   // main.js
-  // the room's chat line (main.js computerLine), as it is there but the caption
-  const chat = (text) => { if (use.running() && /^\s*(stop|stop it|enough)\s*[.!]?\s*$/i.test(text)) { if (!card.stop()) use.stop(); return true; } return false; };
+  // the room's lines, as main.js makes them (computer.js createComputerChat)
+  const lines = createComputerChat({ use, card, isOn: () => true });
+  const chat = lines.line;
   const run = use.run('send it');
   await tick();
   assert.equal(document.querySelector('.sc-line').textContent, 'Looking at the screen…');
@@ -326,12 +327,95 @@ await ok('the window and the loop together, wired as the room wires them: every 
   release();
   assert.equal((await run).stopped, true);
   assert.equal(document.querySelector('.sc-head').textContent, 'Stopped');
+  assert.equal(document.querySelector('.sc-line').textContent, 'It will not act again until you ask.', 'stopped from the chat: the usual end');
   assert.equal(document.querySelector('.sc-stop').hidden, true);
   assert.equal(sent.filter((c) => c === 'computer.stop').length, 3, 'and the yes its look came back with is withdrawn');
   assert.ok(!sent.includes('computer.act'));
   assert.equal(use.running(), false);
   assert.equal(chat('stop'), false, 'after the end, "stop" is the presence\'s to hear again');
+  lines.close();
   card.close();
+  await tick();
+});
+
+await ok('(15 Dec) switched off in the middle of a run, it stops through the window as "stop" does, and the window says so; switched off, "stop" still stops it', async () => {
+  const sent = [];
+  let release, card = null;
+  const looked = new Promise((go) => { release = go; });
+  const use = createComputerUse({
+    cmd: async (o) => {
+      sent.push(o.cmd);
+      if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true };
+      if (o.cmd === 'computer.look') { await looked; return { ok: true, image: JPG, w: 1280, h: 800 }; }
+      return { ok: true };
+    },
+    fetchFn: async () => { throw new Error('not asked: it was stopped before it thought'); },
+    onStep: (v) => card.show(v),
+  });
+  card = createScreenCard({ name: () => 'Orion', onStop: () => { use.stop(); }, keepMs: 20 });   // main.js
+  // the switch kept where the page keeps it, so the room's lines ask the real switch
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const store = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } } });
+  // the room's lines, as main.js makes them (computer.js createComputerChat): they hear the switch themselves
+  const lines = createComputerChat({ use, card });
+  const chat = lines.line;
+  const stops = () => sent.filter((c) => c === 'computer.stop').length;
+  try {
+    setEnabled(true);
+    const run = use.run('send it');
+    await tick();
+    assert.equal(document.querySelector('.sc-line').textContent, 'Looking at the screen…');
+    setEnabled(true);   // switched on again: nothing to stop
+    assert.equal(stops(), 0);
+    assert.equal(document.querySelector('.sc-line').textContent, 'Looking at the screen…');
+    setEnabled(false);   // Settings: the komputer switch, off
+    assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…');
+    assert.equal(document.querySelector('.sc-stop').disabled, true);
+    assert.equal(stops(), 1, 'the stop reached y3kode');
+    assert.equal(chat('stop'), true, 'switched off, "stop" in the chat still stops the run going on');
+    assert.equal(stops(), 2, 'each stop sent');
+    release();
+    assert.equal((await run).stopped, true);
+    assert.equal(document.querySelector('.sc-head').textContent, 'Stopped');
+    assert.equal(document.querySelector('.sc-line').textContent, 'Switched off: it will not act again until you switch it on and ask.');
+    assert.equal(stops(), 3, 'and the yes its look came back with is withdrawn');
+    assert.ok(!sent.includes('computer.act'));
+    setEnabled(false);
+    assert.equal(stops(), 3, 'switched off with no run going on: nothing to stop');
+    assert.equal(chat('stop'), false, 'after the end, "stop" is the presence\'s to hear again');
+    assert.equal(chat('do: send it'), false, 'switched off, a "do:" is the presence\'s');
+    assert.equal(use.running(), false);
+  } finally {
+    lines.close();
+    card.close();
+    if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage;
+  }
+  await tick();
+});
+
+await ok('(15 Dec) the window says why it stopped when the why changes what comes next, for that run only', async () => {
+  const card = createScreenCard({ name: () => 'Orion', onStop: () => {}, keepMs: 600000 });
+  const line = () => document.querySelector('.sc-line').textContent;
+  const OFF = 'Switched off: it will not act again until you switch it on and ask.';
+  try {
+    card.show({ phase: 'looking', goal: 'x', i: 0, max: 30 });
+    assert.equal(card.stop('switched off'), true);
+    card.show({ phase: 'stopped', goal: 'x', i: 0, max: 30 });
+    assert.equal(line(), OFF);
+    card.show({ phase: 'looking', goal: 'y', i: 0, max: 30 });   // a new run: its why is its own
+    assert.equal(card.stop(), true);
+    card.show({ phase: 'stopped', goal: 'y', i: 0, max: 30 });
+    assert.equal(line(), 'It will not act again until you ask.');
+    card.show({ phase: 'looking', goal: 'z', i: 0, max: 30 });
+    assert.equal(card.stop('a why it does not know'), true);
+    card.show({ phase: 'stopped', goal: 'z', i: 0, max: 30 });
+    assert.equal(line(), 'It will not act again until you ask.');
+    card.show({ phase: 'looking', goal: 'w', i: 0, max: 30 });
+    card.stop('switched off');
+    card.show({ phase: 'done', goal: 'w', i: 0, max: 30 });   // it ended its own way first: no stop to explain
+    assert.notEqual(line(), OFF);
+  } finally { card.close(); }
   await tick();
 });
 
@@ -348,8 +432,16 @@ await ok('the room is wired to it: the loop tells the window, its stop stops the
   assert.match(main, /import \{ createScreenCard \} from '\.\/screen-card\.js';/);
   assert.match(main, /onStep: \(v\) => screenCard\.show\(v\),/);
   assert.match(main, /onStop: \(\) => \{ computerUse\.stop\(\); \},/);
-  // "stop" typed or said in the chat goes through the window, so it says Stopping… as for its own stop
-  assert.match(main, /if \(computerUse\.running\(\) && \/\^\\s\*\(stop\|stop it\|enough\)\\s\*\[\.!\]\?\\s\*\$\/i\.test\(text\)\) \{ if \(!screenCard\.stop\(\)\) computerUse\.stop\(\); showCaption\('stopping\.', 'y3k'\); return true; \}/);
+  // the room's lines are computer.js createComputerChat's, tested above as main.js makes them: "stop" typed or said in
+  // the chat, or komputer switched off, goes through the window, so it says Stopping… as for its own stop
+  assert.match(main, /import \{ createComputerUse, createComputerChat \} from '\.\/computer\.js';/);
+  assert.match(main, /\nconst computerChat = createComputerChat\(\{ use: computerUse, card: screenCard, caption: showCaption \}\);\nfunction computerLine\(text\) \{ return computerChat\.line\(text\); \}\n/);
+  // (15 Dec) and "stop" said to the presence in kode, where the window is hidden, is asked of them before the presence
+  assert.match(main, /\n  talk\(text\) \{\n    const t = String\(text \|\| ''\)\.trim\(\);\n    if \(!t\) return;\n(?:    \/\/[^\n]*\n)*    if \(computerChat\.stopLine\(t\)\) return;\n    showCaption\(t, 'you'\);\n/);
+  // and Settings' switch is the one that tells it, and shows it switched in another tab or window
+  const settings = read('src/settings.js');
+  assert.match(settings, /import \{ enabled as computerEnabled, setEnabled as setComputerEnabled, onSwitched as onComputerSwitched \} from '\.\/computer\.js';/);
+  assert.match(settings, /compEl\.addEventListener\('change', \(\) => setComputerEnabled\(compEl\.checked\)\);\n(?:\s*\/\/[^\n]*\n)*\s*onComputerSwitched\(\(on\) => \{ compEl\.checked = on; \}\);\n/);
   assert.match(main, /approve: \(\) => \{ const p = savedPairing\(\); if \(p\?\.port\) openApproval\(p\.port\); \},/);
   assert.match(main, /const computerVia = \(\) => \(hasDesktopBridge\(\) \? 'app' : 'companion'\);/);
   assert.match(read('styles.css'), /body\.in-code \.screen-card \{ display: none; \}/);

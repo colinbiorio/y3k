@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING, PROBE, TYPE_CHUNK, TYPE_MS, chunks, ASK_HINT_MS, HOLD_GRACE_MS, SHOW_MS, holdFor, stepMs } from '../y3k-code/computer.mjs';
 import { run as runProc } from '../y3k-code/proc.mjs';
-import { createComputerUse, goalOf, honestLine } from '../src/computer.js';
+import { createComputerUse, createComputerChat, goalOf, honestLine, onSwitched, setEnabled, enabled, FLAG } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
 import { KINDS, describe } from '../y3k-code/consent.mjs';
 
@@ -339,6 +339,164 @@ await ok('the chat\'s and the room\'s own trouble never stops the work, nor chan
   release();
   assert.equal((await first).ok, false);
   assert.equal(busy.running(), false);
+});
+
+await ok('(15 Dec) the switch is heard: each listener once a switch, one that breaks not stopping the rest; off is told even when the flag cannot be kept', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
+  try {
+    const heard = [], after = [];
+    const quitA = onSwitched((on) => heard.push(on));
+    const quitB = onSwitched(() => { throw new Error('a listener broke'); });
+    const quitC = onSwitched((on) => after.push(on));
+    setEnabled(true);
+    assert.equal(store.get(FLAG), '1');
+    assert.equal(enabled(), true);
+    setEnabled(false);
+    assert.equal(store.has(FLAG), false);
+    assert.equal(enabled(), false);
+    assert.deepEqual(heard, [true, false]);
+    assert.deepEqual(after, [true, false], 'one that breaks does not stop the rest');
+    quitA(); quitB(); quitC();
+    setEnabled(false);
+    assert.deepEqual(heard, [true, false], 'one that stopped listening hears nothing more');
+    onSwitched(null)();   // nothing to hear with: nothing kept, and nothing to stop
+    // the flag cannot be kept (private mode): switched off is told all the same
+    const denied = () => { throw new Error('denied'); };
+    globalThis.localStorage = { getItem: denied, setItem: denied, removeItem: denied };
+    const told = [];
+    const quitD = onSwitched((on) => told.push(on));
+    setEnabled(false);
+    assert.deepEqual(told, [false]);
+    assert.equal(enabled(), false);
+    quitD();
+  } finally {
+    if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage;
+  }
+});
+
+await ok('(15 Dec) switched in another tab or window of this browser, it is heard here as if switched here', () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const heard = {};
+  globalThis.window = { addEventListener: (type, fn) => { (heard[type] ||= []).push(fn); } };
+  const told = [];
+  const quit = onSwitched((on) => told.push(on));
+  try {
+    assert.equal(heard.storage?.length, 1, 'the page listens for it');
+    onSwitched(() => {})();
+    assert.equal(heard.storage.length, 1, 'once, however many hear the switch');
+    const storage = heard.storage[0];
+    assert.equal(storage({ key: FLAG, newValue: null, oldValue: '1' }), true);   // switched off there
+    assert.equal(storage({ key: FLAG, newValue: '1', oldValue: null }), true);   // switched on there
+    assert.equal(storage({ key: null, newValue: null }), true);   // the whole store cleared there: off
+    assert.equal(storage({ key: 'y3k.other', newValue: null }), false);
+    assert.equal(storage({ key: FLAG, newValue: null, storageArea: {} }), false, 'another store is not the switch');
+    assert.equal(storage(undefined), false);
+    assert.deepEqual(told, [false, true, false]);
+  } finally {
+    quit();
+    if (was) Object.defineProperty(globalThis, 'window', was); else delete globalThis.window;
+  }
+});
+
+await ok('(15 Dec) a "do:" while it is still stopping is told so, not told to stop it first; once stopped, a new run starts', async () => {
+  let release;
+  const held = new Promise((go) => { release = go; });
+  const said = [];
+  const use = createComputerUse({ onSay: (s) => said.push(s),
+    cmd: async (o) => { if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true }; if (o.cmd === 'computer.look') { await held; return { ok: true, image: 'img', w: 1, h: 1 }; } return { ok: true }; },
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done', say: 'it is done' } }) }) });
+  const first = use.run('x');
+  await new Promise((go) => setTimeout(go, 0));
+  assert.deepEqual(await use.run('y'), { ok: false });
+  assert.equal(said.at(-1), 'I am already using the computer. Say "stop" to stop me first.');
+  await use.stop();
+  assert.deepEqual(await use.run('z'), { ok: false });
+  assert.equal(said.at(-1), 'I am still stopping. Ask again in a moment.');
+  release();
+  assert.equal((await first).stopped, true);
+  assert.equal(use.running(), false);
+  assert.equal((await use.run('w')).done, true, 'the stop is behind it');
+  assert.equal(said.at(-1), 'it is done');
+});
+
+await ok('(15 Dec) a stop while the presence thinks cuts the thinking short, so the stop lands at once', async () => {
+  let signal = null, asked;
+  const thinking = new Promise((go) => { asked = go; });
+  const sent = [];
+  const use = createComputerUse({
+    cmd: async (o) => { sent.push(o.cmd); if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true }; if (o.cmd === 'computer.look') return { ok: true, image: 'img', w: 1, h: 1 }; return { ok: true }; },
+    // a model call that takes long: it answers only when it is cut short
+    fetchFn: (url, init) => new Promise((resolve, reject) => {
+      signal = init?.signal || null;
+      signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      asked();
+    }),
+  });
+  const run = use.run('x');
+  await thinking;
+  assert.ok(signal, 'the thinking can be cut short');
+  assert.equal(signal.aborted, false);
+  await use.stop();
+  assert.equal(signal.aborted, true);
+  const end = await Promise.race([run, new Promise((go) => setTimeout(() => go('still thinking'), 500))]);
+  assert.notEqual(end, 'still thinking', 'the stop landed at once');
+  assert.equal(end.stopped, true);
+  assert.ok(!sent.includes('computer.act'));
+  assert.equal(use.running(), false);
+});
+
+await ok('(15 Dec) the room\'s lines: "stop" stops a run going on whatever the switch, through its window; "do:" starts one only while switched on; switched off, it stops saying why', () => {
+  const runs = [], stops = [], captions = [];
+  let running = false, on = true, shows = true;
+  const use = { running: () => running, run: (g) => { runs.push(g); running = true; }, stop: () => { stops.push('loop'); } };
+  const card = { stop: (why) => { stops.push(why ? `window: ${why}` : 'window'); return shows; } };
+  const chat = createComputerChat({ use, card, isOn: () => on, caption: (t, who) => captions.push(`${who}: ${t}`) });
+  try {
+    assert.equal(chat.line('stop'), false, 'no run: "stop" is the presence\'s');
+    assert.equal(chat.stop('switched off'), false);
+    setEnabled(false);   // switched off with no run going on: nothing to stop
+    assert.equal(chat.line('hello there'), false, 'not a "do:"');
+    assert.equal(chat.line('do: open my calendar'), true);
+    assert.deepEqual(runs, ['open my calendar']);
+    on = false;
+    assert.equal(chat.line('Stop it.'), true, 'switched off, "stop" still stops the run going on');
+    setEnabled(false);   // the switch, off: the run stops, saying why
+    shows = false;   // no run on the window yet: the loop is stopped here
+    assert.equal(chat.line('enough'), true);
+    assert.deepEqual(stops, ['window', 'window: switched off', 'window', 'loop']);
+    running = false;
+    assert.equal(chat.line('do: open my calendar'), false, 'switched off: a "do:" is the presence\'s');
+    assert.deepEqual(runs, ['open my calendar']);
+    assert.deepEqual(captions, ['you: do: open my calendar', 'y3k: stopping.', 'y3k: switched off: stopping.', 'y3k: stopping.']);
+  } finally { chat.close(); }
+  running = true;
+  setEnabled(false);
+  assert.equal(stops.length, 4, 'once closed, it hears the switch no more');
+  // the chat's and the window's own trouble never stops the stop
+  const loud = createComputerChat({ use, card: { stop: () => { throw new Error('the window broke'); } }, isOn: () => true, caption: () => { throw new Error('the chat broke'); } });
+  try {
+    assert.equal(loud.line('stop'), true);
+    assert.equal(stops.at(-1), 'loop');
+  } finally { loud.close(); }
+});
+
+await ok('(15 Dec) "stop" said to the presence in kode stops a run going on, and only a "stop", and only a run going on', () => {
+  const runs = [], stops = [];
+  let running = false;
+  const use = { running: () => running, run: (g) => { runs.push(g); }, stop: () => { stops.push('loop'); } };
+  const chat = createComputerChat({ use, card: { stop: () => false }, isOn: () => true });
+  try {
+    assert.equal(chat.stopLine('stop'), false, 'no run: the presence hears it');
+    running = true;
+    assert.equal(chat.stopLine('do: open my calendar'), false, 'not a stop');
+    assert.equal(chat.stopLine('please stop the coder'), false, 'not a stop of its own');
+    assert.deepEqual(stops, []);
+    assert.equal(chat.stopLine(' Stop! '), true);
+    assert.deepEqual(stops, ['loop']);
+    assert.deepEqual(runs, [], 'it never starts one');
+  } finally { chat.close(); }
 });
 
 await ok('a stop given while it thinks is the end, whatever the presence answers', async () => {
