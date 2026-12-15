@@ -270,9 +270,13 @@ the presence's own line.
   how many are new, the base of a pull request), and on their yes pushes that
   very commit with `gh`'s sign-in from a scratch repository where nothing of
   the folder's runs: never forced, never the default branch, nothing deleted.
-  Every time, never an always; no answer in 2.5 minutes is a no; a card is
-  withdrawn when its call or its conversation ends. Kode's own conversations
-  have no such tool (HANDS.md, **the outward door**).
+  The card's first line says where it goes (public or private, the
+  repository, how many commits on which branch, the pull request's base), and
+  its yes is a click on its own button, never Enter. Every time, never an
+  always; no answer in 2.5 minutes is a no; a card is withdrawn when the
+  person stops the turn, when Claude Code cancels the call or its connection
+  drops, or when the conversation ends. Kode's own conversations have no such
+  tool (HANDS.md, **the outward door**).
 
 **One Orion, the site's part** (6 Dec 2026). Colin, carrying the room's
 presence's ask on 3 Dec: "Make orion the one who codes in kode, carrying the

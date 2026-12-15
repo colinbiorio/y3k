@@ -161,6 +161,17 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
   for (const thumb of ['https://evil.example/a.jpg', 'javascript:alert(1)', 'data:image/svg+xml;base64,AAAA', 7]) assert.equal(run({ shot: { thumb } }).shot, null, String(thumb));
   assert.deepEqual(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push origin main' } }),
     { tone: 'ask', head: 'Orion\'s hands ask to use Bash: git push origin main', line: 'Allow it this once?', note: '', yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null });
+  // a push through the outward door (y3kode 0.3.35): the card says where it goes and what goes up, in the door's own
+  // words, one line each; the yes is for this one push (handsAnswer answers once)
+  const what = 'Public · colinbiorio/y3k: push 2 commits on feature, then open a pull request into main';
+  const detail = 'Commits: a1b2c3d add the thing; 9f8e7d6 fix it. Files: README.md. Nothing is forced or deleted, and main is not touched.';
+  assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'out-0123456789ab', tool: 'GitHub', title: `GitHub: ${what}`, door: 'push', what, detail } }),
+    { tone: 'ask', head: 'Orion\'s hands ask to push to GitHub', line: what, note: detail, yes: 'Allow once', no: 'Not now', stop: true, close: false, shot: null });
+  const long = run({ request: { kind: 'permission', requestId: 'out-0123456789ab', tool: 'GitHub', title: 'x', door: 'push', what: 'a\n\nb ' + 'c'.repeat(400), detail: 'd\u2028e ' + 'f'.repeat(700) } });
+  assert.ok(!/[\n\u2028]/.test(long.line + long.note) && long.line.length === 300 && long.line.endsWith('…') && long.note.length === 500, 'one line each, cut');
+  // ...and only a door named push reads as one: any other ask keeps its own words
+  assert.equal(run({ request: { kind: 'permission', requestId: 'r1', tool: 'Bash', title: 'Bash: git push', door: 'pull', what: 'x' } }).head, 'Orion\'s hands ask to use Bash: git push');
+  assert.equal(run({ request: { kind: 'plan', requestId: 'r1', title: 'A plan', door: 'push', what: 'x' } }).head === 'Orion\'s hands ask to push to GitHub', false);
   // a host a command of theirs asks to reach (y3kode 0.3.31): a yes lasts the conversation, and neither the line nor
   // the button says "once"; any other ask reads as it always has, whatever else rides on it
   assert.deepStrictEqual(run({ request: { kind: 'permission', requestId: 'h1', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' } }),

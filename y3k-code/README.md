@@ -176,8 +176,14 @@ branch, its commit and how many commits GitHub does not have yet, and the base
 of a pull request if it asks for one. On your yes that very commit goes up with
 your `gh` sign-in, never forced, never onto the repository's default branch,
 nothing deleted; it goes from a scratch repository, so nothing the folder's git
-config or hooks name runs. Every time, never an always; no answer in 2.5
-minutes is a no; a card is withdrawn when its call or its conversation ends.
+config or hooks name runs. The card's first line says where it goes (public or
+private, the repository, how many commits on which branch, the pull request's
+base), and you allow it with a click on its own button: Enter does not answer
+it. Every time, never an always; no answer in 2.5 minutes is a no; a card is
+withdrawn when you stop the turn, when Claude Code cancels the call or its
+connection drops, or when the conversation ends. A push that runs out of time
+is stopped whole, and the engine looks at GitHub once to tell you whether it
+went up anyway.
 Claude Code's own ask for the tool is answered by a rule only the hands carry,
 so you are asked once, on the engine's card (and in auto mode Claude Code's
 review does not stand in for your yes).

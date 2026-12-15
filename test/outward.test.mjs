@@ -8,7 +8,10 @@
 // reaches GitHub. What is checked: which remotes and branch names it takes; how it reads a repository (loose and
 // packed branches, a worktree, a subfolder, the remote's order) and what it refuses to read; the card; that a yes
 // pushes exactly the commit shown, and a no, no answer, a withdrawn request or an ended conversation push nothing;
-// that the folder's hooks and config never run; the refusals before anyone is asked; the orb's push tool.
+// that the folder's hooks and config never run; the refusals before anyone is asked; the orb's push tool. Since the
+// reader's pass (0.3.35): a merge's own files are listed, GitHub's commits the folder has not seen make the count an
+// upper bound, odd worktree layouts and borrowed objects are refused, the folder's commit-graph is not read, and a push
+// stopped at its time is checked with GitHub before anything is said.
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -17,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRANCH_RE, createOutward, parseGitHub, readRepo, WAIT_MS } from '../y3k-code/outward.mjs';
 import { createOrb, PUSH_TOOL, PUSH_TOOL_ID } from '../y3k-code/orb.mjs';
-import { resolveBin } from '../y3k-code/proc.mjs';
+import { resolveBin, run } from '../y3k-code/proc.mjs';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
@@ -37,7 +40,7 @@ const until = async (fn, ms = 8000) => {
   for (;;) {
     const v = fn();
     if (v) return v;
-    if (Date.now() - t > ms) throw new Error('timed out waiting');
+    if (Date.now() - t > ms) assert.fail('timed out waiting');   // what it waits for is the check: never coming is a failure
     await new Promise((r) => setTimeout(r, 15));
   }
 };
@@ -63,16 +66,17 @@ function makeRepo({ branch = 'feature', commits = 2, url = 'https://github.com/c
   return { dir, remote, sha: sh(dir, 'rev-parse', 'HEAD') };
 }
 const remoteHas = (remote, b) => { try { return sh(remote, 'rev-parse', '--verify', '-q', `refs/heads/${b}`); } catch { return null; } };
-function door({ remote, env = {}, waitMs = 8000 } = {}) {
+function door({ remote, env = {}, waitMs = 8000, pushMs = 0, gitBin = GIT } = {}) {
   const events = [];
   const audit = [];
   const o = createOutward({
     tmpDir: join(tmp, 'scratch'),
-    env: { ...plain, FAKE_GH_LOG: ghLog, GH_HOST: 'elsewhere.example', GH_REPO: 'someone/else', GIT_DIR: '/nowhere', GIT_SSH_COMMAND: 'touch /nowhere', ...env },
+    env: { ...plain, FAKE_GH_LOG: ghLog, GH_HOST: 'elsewhere.example', GH_REPO: 'someone/else', GIT_DIR: '/nowhere', GIT_OBJECT_DIRECTORY: '/nowhere/objects', GIT_WORK_TREE: '/nowhere', GIT_SSH_COMMAND: 'touch /nowhere', ...env },
     audit: { write: (kind, f) => audit.push({ kind, ...f }) },
-    gitBin: GIT, ghBin: FAKE_GH,
+    gitBin, ghBin: FAKE_GH,
     remoteFor: () => ({ url: `file://${remote}`, protocols: ['file'] }),
     waitMs,
+    ...(pushMs ? { pushMs } : {}),
   });
   return { o, events, audit, emit: (ev) => events.push(ev) };
 }
@@ -185,6 +189,22 @@ try {
     mkdirSync(submod);
     writeFileSync(join(submod, '.git'), `gitdir: ${join(r.dir, '.git')}\n`);
     assert.match((await rd(submod)).error, /does not name this one back/);
+    // only the layout git makes for a worktree: a record the folder lays out itself (inside it), one outside any
+    // repository's worktrees folder, or one under another worktrees folder could aim the door at another repository
+    const fake = (name, recOf) => {
+      const f = join(tmp, `${name}${made}`);
+      mkdirSync(f, { recursive: true });
+      const rec = recOf(f);
+      mkdirSync(rec, { recursive: true });
+      writeFileSync(join(f, '.git'), `gitdir: ${rec}\n`);
+      writeFileSync(join(rec, 'gitdir'), `${join(f, '.git')}\n`);
+      writeFileSync(join(rec, 'commondir'), `${join(r.dir, '.git')}\n`);
+      writeFileSync(join(rec, 'HEAD'), 'ref: refs/heads/feature\n');
+      return f;
+    };
+    for (const [name, recOf] of [['inside', (f) => join(f, 'own', 'worktrees', 'x')], ['odd', () => join(tmp, `odd${made}`, 'x')], ['other', () => join(tmp, `otherwt${made}`, 'worktrees', 'x')]]) {
+      assert.match((await rd(fake(name, recOf))).error || 'read through', /laid out in a way git does not make for a worktree/, name);
+    }
     // the worktree's own config counts when git's extension says yes in any of git's spellings, and not otherwise
     sh(r.dir, 'config', 'remote.up.url', 'https://github.com/colinbiorio/other.git');
     sh(r.dir, 'config', '--file', join(r.dir, '.git', 'worktrees', 'wt' + made, 'config.worktree'), 'remote.pushDefault', 'up');
@@ -196,7 +216,7 @@ try {
     }
   });
 
-  await ok('what it cannot read for certain is refused: a linked .git, reftable, shallow, partial, LFS, SHA-256, no repository', async () => {
+  await ok('what it cannot read for certain is refused: a linked .git, reftable, shallow, partial, LFS, SHA-256, borrowed objects, no repository', async () => {
     const r = makeRepo();
     const linked = join(tmp, `linked${made}`);
     mkdirSync(linked);
@@ -217,6 +237,13 @@ try {
     const s256 = join(tmp, `sha256-${made}`);
     sh(tmp, 'init', '-q', '--object-format=sha256', s256);
     assert.match((await rd(s256)).error, /SHA-256/);
+    const alt = makeRepo();
+    mkdirSync(join(alt.dir, '.git', 'objects', 'info'), { recursive: true });
+    writeFileSync(join(alt.dir, '.git', 'objects', 'info', 'alternates'), `${join(sw.dir, '.git', 'objects')}\n`);
+    assert.match((await rd(alt.dir)).error, /borrows objects from another one/);
+    rmSync(join(alt.dir, '.git', 'objects', 'info', 'alternates'));
+    writeFileSync(join(alt.dir, '.git', 'objects', 'info', 'http-alternates'), 'https://example.com/objects\n');
+    assert.match((await rd(alt.dir)).error, /borrows objects/);
     const none = join(tmp, `none${made}`);
     mkdirSync(none);
     const got = await rd(none);
@@ -232,7 +259,8 @@ try {
     const c = await until(() => card(d.events));
     assert.equal(c.tool, 'GitHub');
     assert.equal(c.kind, 'bash');
-    assert.equal(c.title, 'push 2 commits on feature to colinbiorio/y3k (public)');
+    assert.equal(c.door, 'push', 'marked as the door\'s, so a screen shows its words and Enter does not allow it');
+    assert.equal(c.title, 'Public · colinbiorio/y3k: push 2 commits on feature');
     assert.match(c.requestId, /^out-[0-9a-f]{12}$/);
     assert.equal(c.preview.command, `git push https://github.com/colinbiorio/y3k.git ${r.sha.slice(0, 7)}:refs/heads/feature`);
     assert.equal(c.preview.cwd, r.dir);
@@ -267,7 +295,7 @@ try {
     const d2 = door({ remote: r.remote });
     const again = d2.o.push({ sid: 's1', folder: r.dir, emit: d2.emit }, {});
     const c2 = await until(() => card(d2.events));
-    assert.equal(c2.title, 'push 1 commit on feature to colinbiorio/y3k (public)');
+    assert.equal(c2.title, 'Public · colinbiorio/y3k: push 1 commit on feature');
     assert.doesNotMatch(c2.reason, /new on GitHub/);
     d2.o.answer({ sid: 's1', requestId: c2.requestId, decision: 'allow' });
     assert.equal((await again).ok, true);
@@ -282,6 +310,7 @@ try {
       assert.equal(c.repo, null);
       assert.deepEqual(c.git, []);
       assert.equal(c.prompt, '1');
+      assert.equal(c.ceiling, join(tmp, 'scratch'), 'gh\'s own git looks no higher than its scratch folder');
     }
     assert.deepEqual(calls[0].a, ['auth', 'status', '--hostname', 'github.com']);
     assert.deepEqual(calls[1].a.slice(0, 3), ['repo', 'view', 'colinbiorio/y3k']);
@@ -293,7 +322,7 @@ try {
     const d = door({ remote: r.remote });
     const going = d.o.push({ sid: 's2', folder: r.dir, emit: d.emit }, { pr_title: 'The outward door', pr_body: 'Why:\n- one\n- two' });
     const c = await until(() => card(d.events));
-    assert.equal(c.title, 'push 2 commits on claude/door to colinbiorio/y3k (public), then open a pull request into main');
+    assert.equal(c.title, 'Public · colinbiorio/y3k: push 2 commits on claude/door, then open a pull request into main');
     assert.match(c.preview.command, / && gh pr create --base main --head claude\/door$/);
     assert.match(c.reason, /Pull request: “The outward door”\./);
     assert.deepEqual(c.input.pullRequest, { title: 'The outward door' });
@@ -302,6 +331,7 @@ try {
     assert.equal(res.ok, true, res.text);
     assert.match(res.text, /Opened a pull request into main: https:\/\/github\.com\/colinbiorio\/y3k\/pull\/7\./);
     const create = ghCalls().find((x) => x.a[0] === 'pr' && x.a[1] === 'create');
+    assert.equal(create.ceiling, join(tmp, 'scratch'));
     assert.deepEqual(create.a, ['pr', 'create', '--repo', 'colinbiorio/y3k', '--head', 'claude/door', '--base', 'main', '--title', 'The outward door', '--body', 'Why:\n- one\n- two']);
     assert.equal(d.audit[0].prUrl, 'https://github.com/colinbiorio/y3k/pull/7');
   });
@@ -312,7 +342,7 @@ try {
     const d = door({ remote: r.remote, env: { FAKE_GH_PRS: JSON.stringify([{ number: 3, url: 'https://github.com/someone/y3k/pull/3', isCrossRepository: true }, { number: 5, url: 'https://github.com/colinbiorio/y3k/pull/5', isCrossRepository: false }]) } });
     const going = d.o.push({ sid: 's3', folder: r.dir, emit: d.emit }, { pr_title: 'More' });
     const c = await until(() => card(d.events));
-    assert.equal(c.title, 'push 2 commits on feature to colinbiorio/y3k (public)');
+    assert.equal(c.title, 'Public · colinbiorio/y3k: push 2 commits on feature');
     assert.match(c.reason, /pull request #5 is open already/);
     d.o.answer({ sid: 's3', requestId: c.requestId, decision: 'allow' });
     const res = await going;
@@ -323,7 +353,7 @@ try {
     const d2 = door({ remote: r.remote });
     const prOnly = d2.o.push({ sid: 's3', folder: r.dir, emit: d2.emit }, { pr_title: 'Now' });
     const c2 = await until(() => card(d2.events));
-    assert.equal(c2.title, 'open a pull request from feature into main on colinbiorio/y3k (public)');
+    assert.equal(c2.title, 'Public · colinbiorio/y3k: open a pull request from feature into main');
     assert.equal(c2.preview.command, 'gh pr create --repo colinbiorio/y3k --base main --head feature');
     d2.o.answer({ sid: 's3', requestId: c2.requestId, decision: 'allow' });
     const res2 = await prOnly;
@@ -335,6 +365,100 @@ try {
     assert.equal(none.ok, false);
     assert.match(none.text, /Nothing new to push: feature on colinbiorio\/y3k is already at [0-9a-f]{7}\./);
     assert.equal(card(d3.events), undefined);
+  });
+
+  await ok('the card lists what goes up: a merge\'s own files too, and no character that turns the words around', async () => {
+    const r = makeRepo();
+    // a side branch merged in, with a file the merge itself adds (in neither parent)
+    sh(r.dir, 'checkout', '-q', '-b', 'side', 'main');
+    writeFileSync(join(r.dir, 'side.txt'), 's\n');
+    sh(r.dir, 'add', '.');
+    sh(r.dir, 'commit', '-q', '-m', 'side');
+    sh(r.dir, 'checkout', '-q', 'feature');
+    sh(r.dir, 'merge', '-q', '--no-ff', '--no-commit', 'side');
+    writeFileSync(join(r.dir, 'inside-merge.sh'), 'x\n');
+    sh(r.dir, 'add', '.');
+    sh(r.dir, 'commit', '-q', '-m', 'merge side‮ hs.txt');
+    const d = door({ remote: r.remote });
+    const going = d.o.push({ sid: 's4m', folder: r.dir, emit: d.emit }, {});
+    const c = await until(() => card(d.events));
+    assert.equal(c.title, 'Public · colinbiorio/y3k: push 4 commits on feature');
+    assert.match(c.reason, /inside-merge\.sh/, 'a file the merge itself adds is listed');
+    assert.match(c.reason, /side\.txt/);
+    assert.match(c.reason, /[0-9a-f]{7,} merge side hs\.txt;/);
+    assert.ok(!/[​-‏‪-‮⁠-⁩﻿]/.test(c.reason + c.title), 'no format character reaches the card');
+    d.o.answer({ sid: 's4m', requestId: c.requestId, decision: 'deny' });
+    await going;
+  });
+
+  await ok('the folder\'s own notes about its objects are not read: no commit-graph, multi-pack index or bitmaps', async () => {
+    const r = makeRepo();
+    const log = join(tmp, `gitargs${made}.log`);
+    const wrap = join(tmp, `gitwrap${made}.sh`);
+    writeFileSync(wrap, `#!/bin/sh\nprintf '%s\\n' "$*" >> '${log}'\nexec '${GIT}' "$@"\n`, { mode: 0o755 });
+    const d = door({ remote: r.remote, gitBin: wrap });
+    const going = d.o.push({ sid: 's4g', folder: r.dir, emit: d.emit }, {});
+    const c = await until(() => card(d.events));
+    d.o.answer({ sid: 's4g', requestId: c.requestId, decision: 'allow' });
+    const res = await going;
+    assert.equal(res.ok, true, res.text);
+    const lines = readFileSync(log, 'utf8').trim().split('\n');
+    const inScratch = lines.filter((l) => / --git-dir /.test(l));
+    assert.ok(inScratch.length >= 5, `it reads through its scratch repository (${inScratch.length})`);
+    for (const l of inScratch) assert.match(l, /-c core\.commitGraph=false -c core\.multiPackIndex=false --git-dir /, l);
+    assert.match(lines.find((l) => / push /.test(l)) || '', /-c pack\.useBitmaps=false /);
+  });
+
+  await ok('a push stopped at its time is checked with GitHub: there is pushed, not there is said plainly', async () => {
+    const gone = (pid) => () => { try { process.kill(pid, 0); return false; } catch { return true; } };
+    for (const when of ['post-receive', 'pre-receive']) {
+      const r = makeRepo();
+      const pidFile = join(tmp, `hook${made}.pid`);
+      // GitHub's side keeps the push waiting: after the branch is updated (post-receive), or before (pre-receive)
+      writeFileSync(join(r.remote, 'hooks', when), `#!/bin/sh\necho $$ > '${pidFile}'\nsleep 8\n`, { mode: 0o755 });
+      const d = door({ remote: r.remote, pushMs: 1500 });
+      const going = d.o.push({ sid: 's4t', folder: r.dir, emit: d.emit }, {});
+      const c = await until(() => card(d.events));
+      d.o.answer({ sid: 's4t', requestId: c.requestId, decision: 'allow' });
+      const t0 = Date.now();
+      const res = await going;
+      assert.ok(Date.now() - t0 < 6000, `${when}: it does not wait for the hook`);
+      if (when === 'post-receive') {
+        assert.equal(res.ok, true, res.text);
+        assert.match(res.text, /^Pushed 2 commits on feature to colinbiorio\/y3k \(public\) at [0-9a-f]{7}, with the person's yes \(git's own answer did not come back in time, but GitHub shows the branch there\)\./);
+        assert.equal(remoteHas(r.remote, 'feature'), r.sha);
+        assert.equal(d.audit[0].pushed, true);
+      } else {
+        assert.equal(res.ok, false);
+        assert.match(res.text, /^The push did not go through: it took too long and was stopped, and GitHub did not show feature at [0-9a-f]{7} just after \(look on GitHub before trying again\)\. Nothing was forced or deleted\./);
+        assert.equal(remoteHas(r.remote, 'feature'), null);
+        assert.equal(d.audit[0].pushed, false);
+      }
+      // and what it started on the way, the hook included, was stopped with it
+      await until(gone(Number(readFileSync(pidFile, 'utf8'))), 3000);
+    }
+  });
+
+  await ok('run with group: at its time the whole group is stopped, and it settles even if something left holds its pipes', async () => {
+    const gone = (pid) => () => { try { process.kill(pid, 0); return false; } catch { return true; } };
+    let t0 = Date.now();
+    const r1 = await run('/bin/sh', ['-c', 'sleep 30 & echo $!; wait'], { timeout: 300, group: true });
+    assert.equal(r1.timedOut, true);
+    assert.ok(Date.now() - t0 < 2000, 'it settles when the group is stopped');
+    await until(gone(Number(r1.stdout.trim())), 3000);
+    // a grandchild in a session of its own, holding the pipe: settled 2 s after the time, not when it ends
+    const holder = "const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { detached: true, stdio: ['ignore', 'inherit', 'ignore'] }); console.log(c.pid); setTimeout(() => {}, 20000);";
+    t0 = Date.now();
+    const r2 = await run(process.execPath, ['-e', holder], { timeout: 300, group: true });
+    const took = Date.now() - t0;
+    const held = Number(r2.stdout.trim());
+    try { process.kill(held, 'SIGKILL'); } catch { /* gone */ }
+    assert.equal(r2.timedOut, true);
+    assert.equal(r2.code, null);
+    assert.ok(held > 0 && took >= 2000 && took < 4500, `settled by the grace (${took} ms)`);
+    // a plain run is as it was: no timedOut field
+    assert.deepEqual(await run('/bin/sh', ['-c', 'echo hi'], { group: true }), { code: 0, stdout: 'hi\n', stderr: '' });
+    assert.deepEqual(await run('/bin/sh', ['-c', 'echo hi']), { code: 0, stdout: 'hi\n', stderr: '' });
   });
 
   await ok('a no, no answer, a withdrawn request and an ended conversation push nothing', async () => {
@@ -464,6 +588,20 @@ try {
     await refused('odd name', { env: { FAKE_GH_VIEW: view({ nameWithOwner: 'a/b/c' }) }, re: /name this door does not take/ });
   });
 
+  await ok('more branches on GitHub than the door reads at once', async () => {
+    await refused('too many', {
+      setup: (r) => {
+        // 60,000 branches written straight into the scratch "GitHub" as packed refs: a listing of about 4.8 MB
+        const at = remoteHas(r.remote, 'main');
+        const packed = join(r.remote, 'packed-refs');
+        const had = existsSync(packed) ? readFileSync(packed, 'utf8').split('\n').filter((l) => l && !l.startsWith('#')) : [];
+        const many = Array.from({ length: 60000 }, (_, i) => `${at} refs/heads/one-of-many-branches/${String(i).padStart(6, '0')}`);
+        writeFileSync(packed, `${[...had, ...many].join('\n')}\n`);
+      },
+      re: /colinbiorio\/y3k has more branches than this door reads at once, so it cannot tell what is new there/,
+    });
+  });
+
   await ok('a remote that is not GitHub, and a folder in no repository', async () => {
     await refused('gitlab', { repo: { url: 'https://gitlab.com/colinbiorio/y3k.git' }, re: /not a GitHub repository/ });
     const none = join(tmp, 'plain-folder');
@@ -477,7 +615,7 @@ try {
     const d = door({ remote: r.remote, env: { FAKE_GH_VIEW: JSON.stringify({ nameWithOwner: 'colinbiorio/new-name', visibility: 'PRIVATE', defaultBranchRef: { name: 'trunk' }, viewerPermission: 'WRITE', isArchived: false }) } });
     const going = d.o.push({ sid: 's7', folder: r.dir, emit: d.emit }, {});
     const c = await until(() => card(d.events));
-    assert.equal(c.title, 'push 2 commits on feature to colinbiorio/new-name (private)');
+    assert.equal(c.title, 'Private · colinbiorio/new-name: push 2 commits on feature');
     assert.match(c.reason, /trunk is not touched/);
     assert.match(c.preview.command, /^git push https:\/\/github\.com\/colinbiorio\/new-name\.git /);
     d.o.answer({ sid: 's7', requestId: c.requestId, decision: 'deny' });
@@ -498,12 +636,36 @@ try {
     const d = door({ remote: r.remote });
     const going = d.o.push({ sid: 's8', folder: r.dir, emit: d.emit }, {});
     const c = await until(() => card(d.events));
+    // GitHub's feature is a commit this folder has not seen (the hands do not fetch): the count is at most, and says so
+    assert.equal(c.title, 'Public · colinbiorio/y3k: push up to 2 commits on feature');
+    assert.match(c.reason, /GitHub's feature has commits this folder has not seen, so some of these may be on GitHub already\./);
     d.o.answer({ sid: 's8', requestId: c.requestId, decision: 'allow' });
     const res = await going;
     assert.equal(res.ok, false);
     assert.match(res.text, /has commits this one does not .* nothing is ever forced here/);
     assert.equal(remoteHas(r.remote, 'feature'), theirs, 'their commit stays');
     assert.equal(d.audit[0].pushed, false);
+  });
+
+  await ok('a commit this folder has not seen on another of GitHub\'s branches: the push goes, and the card and the result both say up to', async () => {
+    const r = makeRepo();
+    const other = join(tmp, `side${made}`);
+    sh(tmp, 'clone', '-q', r.remote, other);
+    sh(other, 'checkout', '-q', '-b', 'side');
+    writeFileSync(join(other, 'side.txt'), 's\n');
+    sh(other, 'add', '.');
+    sh(other, 'commit', '-q', '-m', 'side');
+    sh(other, 'push', '-q', 'origin', 'side');
+    const d = door({ remote: r.remote });
+    const going = d.o.push({ sid: 's8b', folder: r.dir, emit: d.emit }, {});
+    const c = await until(() => card(d.events));
+    assert.equal(c.title, 'Public · colinbiorio/y3k: push up to 2 commits on feature');
+    assert.match(c.reason, /GitHub's side has commits this folder has not seen/);
+    d.o.answer({ sid: 's8b', requestId: c.requestId, decision: 'allow' });
+    const res = await going;
+    assert.equal(res.ok, true, res.text);
+    assert.match(res.text, /^Pushed up to 2 commits on feature to colinbiorio\/y3k \(public\) at [0-9a-f]{7}, with the person's yes\./);
+    assert.equal(remoteHas(r.remote, 'feature'), r.sha);
   });
 
   await ok('a pull request that does not open is said plainly; the push stands', async () => {
@@ -602,7 +764,9 @@ try {
     assert.equal((await third).result.isError, true);
   });
 } finally {
-  rmSync(tmp, { recursive: true, force: true });
+  // (retried, and never in place of a failure: a push a failing check let go may still be writing in here, and the
+  // error removing it would hide the check's own)
+  try { rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { console.error(`(${tmp} was not removed: ${e.code || e.message})`); }
 }
 
 console.log(`\n${passed} checks passed.`);

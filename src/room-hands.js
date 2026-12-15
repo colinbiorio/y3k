@@ -138,6 +138,8 @@ export function handsCard(view, now = Date.now(), name = DEFAULT_PRESENCE_NAME) 
     return { ...c, tone: d.outcome === 'done' ? 'done' : d.outcome === 'stopped' ? 'stopped' : 'failed', head, line: oneLine(d.did, 280), close: true, shot };
   }
   const q = s.request;
+  // (the outward door, y3kode 0.3.35: where it goes and what goes up, in its own words; the yes is for this one push)
+  if (q?.kind === 'permission' && q.door === 'push') return { ...c, tone: 'ask', head: `${hands} ask to push to GitHub`, line: oneLine(q.what || q.title || 'a push', 300), note: oneLine(q.detail || '', 500), yes: 'Allow once', no: 'Not now', stop: true, shot };
   // (a host a command of theirs asks to reach: a yes lasts the conversation, so neither the line nor the button says "once")
   if (q?.kind === 'permission' && q.lasts === 'session') return { ...c, tone: 'ask', head: q.host ? `${hands} ask to reach ${oneLine(q.host, 120)}` : `${hands} ask to use ${oneLine(q.title || q.tool || 'a tool', 120)}`, line: LASTS_LINE, yes: 'Allow', no: 'Not now', stop: true, shot };
   if (q?.kind === 'permission') return { ...c, tone: 'ask', head: `${hands} ask to use ${oneLine(q.title || q.tool || 'a tool', 120)}`, line: 'Allow it this once?', yes: 'Allow once', no: 'Not now', stop: true, shot };

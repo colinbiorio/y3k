@@ -687,6 +687,54 @@ await ok('a host a command asks to reach (y3kode 0.3.31): its card says what a y
   assert.equal(text(le, 'div.pm-url'), long);
 });
 
+await ok('a push through the outward door (y3kode 0.3.35): its card says where it goes and what goes up before what runs, and its yes is a click (no key offered)', () => {
+  const S = createState(), sid = 'sd';
+  apply(S, { type: 'session.started', sid, title: 't' });
+  const TITLE = 'Public · colinbiorio/y3k: push 2 commits on feature, then open a pull request into main';
+  const WHY = 'Commits: a1b2c3d add the thing; 9f8e7d6 fix it. Files: README.md. Nothing is forced or deleted, and main is not touched.';
+  const ask = (requestId, extra = {}) => {
+    apply(S, { type: 'permission.request', sid, requestId, callId: null, tool: 'GitHub', kind: 'bash', door: 'push', title: TITLE,
+      input: { repository: 'colinbiorio/y3k', visibility: 'public', branch: 'feature', commit: 'a'.repeat(40), commits: 2, base: 'main', pullRequest: { title: 'Add the thing' } },
+      preview: { command: 'git push https://github.com/colinbiorio/y3k.git feature', cwd: '/w/y3k' }, suggestions: [], risk: 'network', reason: WHY, blockedPath: null, ...extra });
+    return S.sessions.get(sid).byKey.get('p:' + requestId);
+  };
+  const text = (el, sel) => { const n = el.querySelector(sel); assert.ok(n, `the card has its ${sel}`); return n.textContent; };
+  const keyOf = (b) => b.title || b.getAttribute?.('title') || '';
+  const sent = [];
+  const ctx = { ...noCtx, answerPermission: (i, d, sc) => sent.push([i.requestId, d, sc]) };
+  const it = ask('out-0123456789ab');
+  assert.equal(it.door, 'push');
+  const el = renderItem(it, ctx);
+  assert.equal(text(el, 'span.pm-q'), 'Claude wants to push to GitHub');
+  assert.equal(text(el, 'span.pm-risk'), 'uses the network');
+  assert.equal(text(el, 'div.pm-title'), TITLE);
+  assert.equal(text(el, 'div.pm-reason'), WHY);
+  const all = el.textContent;
+  assert.ok(all.indexOf(TITLE) > 0 && all.indexOf(TITLE) < all.indexOf(WHY) && all.indexOf(WHY) < all.indexOf('git push https://'), 'where it goes, then what goes up, then what runs');
+  const allow = el.querySelector('button.btn-allow');
+  assert.equal(allow.textContent, 'Allow');
+  assert.equal(allow.querySelector('kbd'), null);
+  assert.equal(keyOf(allow), '', 'no key is offered for it');
+  assert.equal(el.querySelectorAll('button.btn-always').length, 0);
+  allow.click();
+  assert.deepStrictEqual(sent, [['out-0123456789ab', 'allow', 'once']]);
+  apply(S, { type: 'permission.resolved', sid, requestId: 'out-0123456789ab', decision: 'allow' });
+  assert.equal(text(renderItem(it, noCtx), 'span'), 'Allowed: push to GitHub');
+  const d = ask('out-ba9876543210');
+  apply(S, { type: 'permission.resolved', sid, requestId: 'out-ba9876543210', decision: 'deny' });
+  assert.equal(text(renderItem(d, noCtx), 'span'), 'Declined: push to GitHub');
+  // a door of another name, or none: the card it always was (a command to run, Enter offered)
+  for (const [n, door] of [undefined, null, 'pull', 'Push', true, ['push']].entries()) {
+    const o = ask('o' + n, { door });
+    assert.equal(o.door, null, String(door));
+    const oe = renderItem(o, noCtx);
+    assert.equal(text(oe, 'span.pm-q'), 'Claude wants to run a command', String(door));
+    assert.equal(oe.querySelector('div.pm-title'), null);
+    assert.equal(text(oe, 'button.btn-allow'), 'Allow⏎');
+    assert.equal(keyOf(oe.querySelector('button.btn-allow')), 'Enter');
+  }
+});
+
 await ok('a reply keeps its element for its whole life; thinking grows in place', () => {
   const it = { uid: 9001, kind: 'assistant', id: 'm1', blocks: [{ i: 0, kind: 'thinking', text: 'hmm', done: false, open_th: true }], done: false };
   const el = renderItem(it, noCtx);
@@ -1430,6 +1478,16 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepStrictEqual(ticks.find((s) => s.request).request, { kind: 'permission', requestId: 'q0', tool: 'the network', title: 'the network: Reach example.com', lasts: 'session', host: 'example.com' });
       eng.ev({ sid: r.sid, type: 'permission.resolved', requestId: 'q0', decision: 'allow', scope: 'session' });
       assert.ok(await handsTill(() => !ticks[ticks.length - 1].request), 'answered');
+      // a push through the outward door (y3kode 0.3.35): the tick hands the room where it goes and what goes up, cut
+      const doorTitle = 'Public · colinbiorio/y3k: push 2 commits on feature ' + 'x'.repeat(500);
+      const doorWhy = 'Commits: a1b2c3d add the thing. ' + 'y'.repeat(1000);
+      eng.ev({ sid: r.sid, type: 'permission.request', requestId: 'out-0123456789ab', callId: null, tool: 'GitHub', kind: 'bash', door: 'push', title: doorTitle,
+        input: { repository: 'colinbiorio/y3k', branch: 'feature', commits: 2 }, preview: { command: 'git push', cwd: '/tmp/h' }, suggestions: [], risk: 'network', reason: doorWhy });
+      assert.ok(await handsTill(() => ticks[ticks.length - 1].request?.requestId === 'out-0123456789ab'), 'asked to push');
+      assert.deepStrictEqual(ticks[ticks.length - 1].request, { kind: 'permission', requestId: 'out-0123456789ab', tool: 'GitHub', title: `GitHub: ${doorTitle}`,
+        door: 'push', what: doorTitle.slice(0, 400), detail: doorWhy.slice(0, 800) });
+      eng.ev({ sid: r.sid, type: 'permission.resolved', requestId: 'out-0123456789ab', decision: 'deny' });
+      assert.ok(await handsTill(() => !ticks[ticks.length - 1].request), 'answered');
       // a long one is handed out by its end, which says whose it is (state.js hostTail): the cards outside the room
       // cut what they are handed by its start, and would show the part anyone can choose
       const farHost = 'a'.repeat(100) + '.example.com';
@@ -1635,6 +1693,43 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     await settle();
     assert.deepEqual(asked('permission.answer').map((o) => [o.requestId, o.decision]).at(-1), ['r2', 'allow']);
     away.remove();
+    cv.close();
+    delete window.y3kCode;
+  });
+
+  await ok('the view: a push through the outward door (y3kode 0.3.35) is allowed by a click on its own button only; Enter, anywhere, and the send button leave it waiting', async () => {
+    const asked = bridge();
+    const cv = await viewWith('door', { link: { companion: () => ({ name: 'Orion' }), talk: () => {} } });
+    const sid = 'd1';
+    cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/d1', mode: 'ask' });
+    cv.open();
+    await settle();
+    cv._feed({ sid, type: 'turn.started' });
+    cv._feed({ sid, type: 'permission.request', requestId: 'out-0123456789ab', callId: null, tool: 'GitHub', kind: 'bash', door: 'push', title: 'Public · colinbiorio/y3k: push 2 commits on feature',
+      input: { repository: 'colinbiorio/y3k', branch: 'feature', commits: 2 }, preview: { command: 'git push', cwd: '/tmp/d1' }, suggestions: [], risk: 'network', reason: 'Commits: a1b2c3d add the thing.' });
+    tick();
+    const ta = $('textarea.cv-input');
+    ta.dispatch('keydown', { key: 'Enter' });
+    press(document.body, 'Enter');
+    press(room(), 'Enter');
+    $('button.cv-send').click();
+    await settle();
+    assert.equal(asked('permission.answer').length, 0, 'no Enter and no send button allowed the push');
+    $('div.pm button.btn-allow').click();
+    await settle();
+    assert.deepEqual(asked('permission.answer').map((o) => [o.requestId, o.decision, o.scope]), [['out-0123456789ab', 'allow', 'once']]);
+    // any other card is answered by Enter as before: outside a field, and in the empty composer
+    cv._feed({ sid, type: 'permission.resolved', requestId: 'out-0123456789ab', decision: 'allow' });
+    cv._feed({ sid, type: 'permission.request', requestId: 'r2', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
+    tick();
+    press(document.body, 'Enter');
+    await settle();
+    cv._feed({ sid, type: 'permission.resolved', requestId: 'r2', decision: 'allow' });
+    cv._feed({ sid, type: 'permission.request', requestId: 'r3', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
+    tick();
+    ta.dispatch('keydown', { key: 'Enter' });
+    await settle();
+    assert.deepEqual(asked('permission.answer').map((o) => o.requestId), ['out-0123456789ab', 'r2', 'r3']);
     cv.close();
     delete window.y3kCode;
   });
