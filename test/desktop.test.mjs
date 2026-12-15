@@ -206,6 +206,9 @@ ok('every channel checks its sender before anything else', () => {
 
 ok('the engine asks natively, defaulting to no; the folder comes from the OS picker', () => {
   assert.ok(/buttons: \['Allow', "Don't allow"\], defaultId: 1, cancelId: 1/.test(host));
+  // (0.3.38) a question the engine takes back closes its dialog, and its answer is no
+  assert.ok(/if \(m\.type === 'consent\.withdraw'\) \{ dialogs\.get\(m\.id\)\?\.abort\(\); return; \}/.test(host));
+  assert.ok(/noLink: true, signal: ctl\.signal,/.test(host) && /allowed = r\.response === 0 && !ctl\.signal\.aborted;/.test(host));
   assert.ok(/if \(obj\.cmd === 'workspace\.pick'\) return pick\(\);/.test(host));
   assert.ok(/showOpenDialog\(w, \{[^}]*openDirectory/.test(host));
   assert.ok(/utilityProcess\.fork\(enginePath\(\)/.test(host), 'the engine runs apart from the window and from main');

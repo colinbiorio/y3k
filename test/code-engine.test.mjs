@@ -858,6 +858,71 @@ await aok('no terminal: wait for the page instead of refusing — and without a 
   assert.deepEqual(late.pending(), []);
 });
 
+await aok('the engine can take a question back: no, off the terminal (which says so) and off the page, either way', async () => {
+  const t = fakeTerminal();
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://127.0.0.1:1/approve' });
+  const p = desk.ask('mcp.add', { name: 'gh', command: 'npx' }, { id: 'c9' });
+  const queued = desk.ask('mcp.add', { name: 'second', command: 'b' }, { id: 'c10' });
+  await tick(10);
+  assert.match(t.read(), /Allow\? \[y\/N\]/);
+  const [q] = desk.pending();
+  assert.equal(desk.withdraw('c10'), true, 'one still waiting its turn on the terminal');
+  assert.equal(await queued, false);
+  assert.equal(desk.withdraw('c9'), true);
+  assert.equal(await p, false, 'taken back is no');
+  assert.equal(desk.withdraw('c9'), false, 'only once');
+  assert.deepEqual(desk.pending(), [], 'the page no longer has it');
+  assert.equal(desk.answer('c9', q.nonce, false), 'gone', 'an answer sent there after finds it gone');
+  await tick(10);
+  assert.match(t.read(), /\(taken back — no answer is needed now\)/);
+  assert.ok(!/"second"[\s\S]*Allow\?/.test(t.read()), 'the one taken back before its turn was never asked');
+  t.type('y');   // a late "y" on the closed prompt answers nothing
+  await tick(10);
+  assert.deepEqual(desk.pending(), []);
+  // with no terminal: the line pointing at the page is followed by one saying it is no longer needed
+  const out = new PassThrough();
+  let said = '';
+  out.setEncoding('utf8').on('data', (d) => { said += d; });
+  const page = createConsentDesk({ input: new PassThrough(), output: out, timeoutMs: 5000, approveUrl: () => 'http://127.0.0.1:9/approve' });
+  const r = page.ask('pair', {}, { id: 'c3' });
+  page.withdraw('c3');
+  assert.equal(await r, false);
+  assert.match(said, /Answer in the approval window[\s\S]*taken back — no answer is needed now/);
+});
+
+// (0.3.38) komputer's stop takes back the question it opened on this computer, so the person need not say no there.
+// Never a click: nothing answers yes, there is no picture, and nothing looks.
+await aok('a stop takes back the computer\'s question: off the terminal and the approval page, and the run ends as stopped', async () => {
+  const t = fakeTerminal();
+  const desk = createConsentDesk({ input: t.input, output: t.output, timeoutMs: 5000, approveUrl: () => 'http://127.0.0.1:1/approve' });
+  const none = join(base, 'not-installed');
+  const engine = createEngine({ store: createStore(join(base, 'cfg-takeback')),
+    consent: (kind, d, meta) => (kind === 'computer.control' ? desk.ask(kind, d, meta) : Promise.resolve(false)), withdraw: desk.withdraw,
+    bins: { codex: none, claude: none, gemini: none, opencode: none } });
+  const live = [];
+  engine.subscribe((e) => live.push(e));
+  const act = engine.handle({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+  if (process.platform !== 'darwin') { assert.equal((await act).code, 'unsupported'); return; }
+  for (let i = 0; i < 100 && !desk.pending().length; i++) await tick(5);
+  const [q] = desk.pending();
+  assert.equal(q?.kind, 'computer.control', 'asked on the terminal and the page');
+  await tick(10);
+  assert.match(t.read(), /Let your orb use this computer\?[\s\S]*Allow\? \[y\/N\]/);
+  assert.equal((await engine.handle({ cmd: 'computer.stop' })).ok, true);
+  assert.equal((await act).code, 'stopped', 'the run ends as stopped');
+  assert.deepEqual(desk.pending(), [], 'the approval page no longer has it');
+  assert.equal(desk.answer(q.id, q.nonce, false), 'gone');
+  await tick(10);
+  assert.match(t.read(), /taken back — no answer is needed now/);
+  const done = live.find((e) => e.type === 'consent.resolved' && e.id === q.id);
+  assert.deepEqual([done?.allowed, done?.takenBack], [false, true], 'told as taken back');
+  assert.ok(!live.some((e) => e.type === 'computer.action'), 'nothing shown, nothing done');
+  assert.equal((await engine.handle({ cmd: 'computer.status' })).granted, false);
+  // a question the engine asks without a way to take it back is untouched by a stop
+  const trust = engine.ask('pair', { origin: 'https://yearthreethousand.com', agent: 'a browser' });
+  assert.equal(await trust, false);
+});
+
 // A connector's environment can change what its command does (NODE_OPTIONS,
 // npm_config_registry), so the question names every variable and header it is
 // given — but never a token: those are its keys, and this text reaches the page

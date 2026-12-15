@@ -367,6 +367,14 @@ await ok('the permission words name the app y3kode runs in when it was started o
   await hands.use.run('x');
   assert.deepEqual(hands.phases(), ['looking', 'thinking', 'acting', 'failed']);
   assert.match(hands.said.at(-1), /\(Terminal, if you started it there\) Accessibility/);
+  // (0.3.38) typing and keys: Automation, for System Events
+  const AUTO_NO = { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
+  assert.equal(honestLine(AUTO_NO), AUTO_NO.error);
+  assert.equal(honestLine(AUTO_NO, 'companion'), 'macOS blocked it: let the app y3kode runs in (Terminal, if you started it there) control System Events in System Settings → Privacy & Security → Automation, then ask again.');
+  const typing = watch([{ action: 'key', key: 'return' }], { act: AUTO_NO, where: 'companion', status: { ok: true, able: true, granted: true } });
+  await typing.use.run('x');
+  assert.deepEqual(typing.phases(), ['looking', 'thinking', 'acting', 'failed']);
+  assert.match(typing.said.at(-1), /control System Events in System Settings → Privacy & Security → Automation, then ask again\.$/);
 });
 
 await ok('with no y3kode in reach, the words say what to do from where the person is', async () => {
@@ -482,7 +490,7 @@ await ok('a yes to the computer\'s question asked before a stop is no yes: stopp
   const no = d.look();
   d.stop();
   answer(false);
-  assert.equal((await no).code, 'declined', 'a no after a stop is still a no');
+  assert.equal((await no).code, 'stopped', 'a no after a stop is the stopped run\'s too (0.3.38: the stop took the question back)');
   // a new run that starts while the stopped run's question is still open waits for it, then asks its own
   let jAsked = 0, jAnswer = null;
   const fresh = () => createComputer({ ask: () => { jAsked += 1; return new Promise((r) => { jAnswer = r; }); }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {} });
@@ -513,6 +521,38 @@ await ok('a yes to the computer\'s question asked before a stop is no yes: stopp
   await settle();
   assert.equal(jAsked, 1, 'no new question after the second stop');
   assert.equal((await waits).code, 'stopped');
+});
+
+await ok('a stop takes the computer\'s question back: its signal reaches the engine, and the run ends as stopped', async () => {
+  let signal = null, answer = null;
+  const log = [];
+  const c = createComputer({ ask: (kind, detail, o) => { signal = o?.signal || null; return new Promise((r) => { answer = r; }); }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(log), wait: async () => {} });
+  const first = c.act({ action: 'key', key: 'return' });
+  assert.ok(signal instanceof AbortSignal, 'the question carries the way to take it back');
+  assert.equal(signal.aborted, false);
+  c.stop();
+  assert.equal(signal.aborted, true, 'the stop takes it back');
+  answer(false);   // what the engine answers for a question taken back
+  assert.deepEqual(await first, { ok: false, code: 'stopped', error: 'Stopped.' }, 'stopped, not "not allowed"');
+  assert.deepEqual([c.status().granted, log.length], [false, 0], 'nothing granted, nothing run');
+  // a question answered before the stop is not taken back by it
+  const d = createComputer({ ask: (kind, detail, o) => { signal = o.signal; return Promise.resolve(true); }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {} });
+  assert.equal((await d.look()).ok, true);
+  const answered = signal;
+  d.stop();
+  assert.equal(answered.aborted, false, 'nothing open, nothing taken back');
+});
+
+await ok('macOS\'s Automation refusal (-1743) is said as itself and ends the run; Accessibility\'s stays its own', async () => {
+  const refusing = (stderr) => { const base = fakeRun([]); return async (bin, args) => (bin === 'osascript' && /System Events/.test(String(args[3])) ? { code: 1, stdout: '', stderr } : base(bin, args)); };
+  const make = (stderr) => createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: refusing(stderr), wait: async () => {} });
+  const AUTOMATION = { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
+  for (const stderr of ['execution error: Error: Error: Not authorized to send Apple events to System Events. (-1743)\n', '0:120: execution error: Not authorised to send Apple events to System Events.', 'execution error: An error of type -1743 has occurred. (-1743)']) {
+    assert.deepEqual(await make(stderr).act({ action: 'type', text: 'hi' }), AUTOMATION, stderr);
+  }
+  assert.deepEqual(await make('execution error: Not authorized to send Apple events to System Events. (-1743)').act({ action: 'key', key: 'cmd+t' }), AUTOMATION, 'keys too');
+  assert.deepEqual(await make('execution error: System Events got an error: osascript is not allowed to send keystrokes. (1002)').act({ action: 'type', text: 'hi' }), ACCESS_NO, 'Accessibility is told as before');
+  assert.equal((await make('execution error: Can\'t get object. (-1728)').act({ action: 'type', text: 'hi' })).code, 'failed', 'anything else is a failed step');
 });
 
 await ok('the computer\'s question says only what is true where it is asked: the cursor and Esc are the app\'s, and it waits for answers', () => {

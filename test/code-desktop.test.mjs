@@ -93,6 +93,25 @@ await ok('an answer counts only for the question it names', async () => {
   assert.equal((await call({ cmd: 'provider.list' })).ok, true, 'and the host carries on');
 });
 
+await ok('a stop takes back the computer\'s question: the app is asked to close its dialog, and the run ends as stopped', async () => {
+  // (0.3.38; never a click: the dialog is answered no, there is no picture, and nothing looks)
+  const asked = new Set(toMain.filter((m) => m.type === 'consent').map((m) => m.id));
+  const pending = call({ cmd: 'computer.act', action: 'click', x: 1, y: 1 });
+  if (process.platform !== 'darwin') { assert.equal((await pending).code, 'unsupported'); return; }
+  const q = await next((m) => m.type === 'consent' && !asked.has(m.id));
+  assert.equal(q.kind, 'computer.control');
+  assert.equal((await call({ cmd: 'computer.stop' })).ok, true);
+  await next((m) => m.type === 'consent.withdraw' && m.id === q.id);
+  send({ type: 'consent', id: q.id, allowed: false });   // what the app answers for the dialog it closed
+  assert.equal((await pending).code, 'stopped');
+  const told = await next((m) => m.type === 'event' && m.event.type === 'consent.resolved' && m.event.takenBack === true);
+  assert.equal(told.event.allowed, false);
+  assert.ok(!toMain.some((m) => m.type === 'event' && m.event.type === 'computer.action'), 'nothing shown, nothing done');
+  // only a question still open is taken back: the stop of a run with none sends nothing more
+  assert.equal((await call({ cmd: 'computer.stop' })).ok, true);
+  assert.equal(toMain.filter((m) => m.type === 'consent.withdraw').length, 1);
+});
+
 await ok('a session runs, and catching up returns what was missed', async () => {
   const s = await call({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'acceptEdits' });
   assert.equal(s.ok, true, s.error);

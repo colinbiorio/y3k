@@ -126,6 +126,7 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
       const w = winOk(); if (w) w.webContents.send('y3k-code:event', m.event); return;
     }
     if (m.type === 'consent') { ask(m); return; }
+    if (m.type === 'consent.withdraw') { dialogs.get(m.id)?.abort(); return; }
     if (m.type === 'restart') { restartOn(m.version); return; }
     if (m.type === 'bye') bye?.();
   }
@@ -147,18 +148,23 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
     restarting = false;
   }
 
-  // A native dialog, over the window, defaulting to no.
+  // A native dialog, over the window, defaulting to no. (0.3.38) The engine can take it back (komputer's stop): it
+  // closes as if cancelled, and the answer is no. (Over a window, so the signal works on macOS too.)
+  const dialogs = new Map();   // question id → what closes its dialog
   async function ask({ id, kind, text }) {
     const w = winOk();
     const [first, ...rest] = String(text || '').split('\n');
     let allowed = false;
     if (w && !quitting) {
+      const ctl = new AbortController();
+      dialogs.set(id, ctl);
       const r = await dialog.showMessageBox(w, {
         type: kind === 'folder.trust' && rest.length > 1 ? 'warning' : 'question',
         title: 'y3kode', message: first, detail: rest.join('\n') || undefined,
-        buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true,
+        buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, signal: ctl.signal,
       }).catch(() => ({ response: 1 }));
-      allowed = r.response === 0;
+      dialogs.delete(id);
+      allowed = r.response === 0 && !ctl.signal.aborted;
     }
     child?.postMessage({ type: 'consent', id, allowed });
   }

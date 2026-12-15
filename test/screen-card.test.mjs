@@ -218,17 +218,32 @@ await ok('the window: its stop is asked of the loop, says so until the loop has 
   await tick();
 });
 
-await ok('the window: a stop while the computer still asks says to answer no there, and keeps the way to its question', () => {
+await ok('the window: a stop while the computer asks says Stopping… and, only if the question is still open a moment on, to answer no there, with the way to it', async () => {
+  // (0.3.38) y3kode takes the question back itself, and the run ends at once; one from before that leaves it open
   let stops = 0;
-  const card = createScreenCard({ where: () => 'companion', onStop: () => { stops += 1; } });
+  const card = createScreenCard({ where: () => 'companion', onStop: () => { stops += 1; }, stillAskingMs: 30 });
   card.show({ phase: 'asking', goal: 'g', i: 0, max: 30 });
   document.querySelector('.sc-stop').click();
   assert.equal(stops, 1);
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…', 'no word to answer what is being taken back');
+  assert.equal(document.querySelector('.sc-approve').hidden, true);
+  await new Promise((go) => setTimeout(go, 60));
   assert.equal(document.querySelector('.sc-line').textContent, 'Stopping… Your computer is still asking: say no there.');
-  assert.equal(document.querySelector('.sc-approve').hidden, false, 'the approval window is still one click away');
+  assert.equal(document.querySelector('.sc-approve').hidden, false, 'the approval window is one click away');
   card.show({ phase: 'stopped', goal: 'g', i: 0, max: 30 });
   assert.equal(document.querySelector('.sc-approve').hidden, true);
+  // a stop that lands within the moment never says so, and the next run starts its own moment
+  card.show({ phase: 'asking', goal: 'h', i: 0, max: 30 });
+  document.querySelector('.sc-stop').click();
+  card.show({ phase: 'stopped', goal: 'h', i: 0, max: 30 });
+  await new Promise((go) => setTimeout(go, 60));
+  assert.equal(document.querySelector('.sc-line').textContent, 'It will not act again until you ask.');
+  card.show({ phase: 'asking', goal: 'k', i: 0, max: 30 });
+  document.querySelector('.sc-stop').click();
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…');
   card.close();
+  await new Promise((go) => setTimeout(go, 60));
+  assert.equal(document.querySelector('#screen-card'), null, 'closed: the moment does not bring it back');
 });
 
 await ok('the window: a step that did not go through is said, the stop stays, and the next step clears it', () => {
@@ -253,9 +268,9 @@ await ok('the window: a step that did not go through is said, the stop stays, an
   card.close();
 });
 
-await ok('the window: "stop" from the chat is its own stop: each is asked of the loop, Stopping… until the loop has stopped', () => {
+await ok('the window: "stop" from the chat is its own stop: each is asked of the loop, Stopping… until the loop has stopped', async () => {
   let stops = 0;
-  const card = createScreenCard({ where: () => 'companion', onStop: () => { stops += 1; } });
+  const card = createScreenCard({ where: () => 'companion', onStop: () => { stops += 1; }, stillAskingMs: 30 });
   assert.equal(card.stop(), false, 'no window: the caller stops the loop itself');
   card.show({ phase: 'thinking', goal: 'g', i: 0, max: 30 });
   assert.equal(card.stop(), true);
@@ -268,15 +283,19 @@ await ok('the window: "stop" from the chat is its own stop: each is asked of the
   card.show({ phase: 'stopped', goal: 'g', i: 0, max: 30 });
   assert.equal(card.stop(), false, 'an ended run is not stopped again');
   assert.equal(stops, 2);
-  // while the computer asks: the words of its own stop, and the way to its question kept
+  // while the computer asks: the words of its own stop and, if its question is still open a moment on, the way to it
   card.show({ phase: 'asking', goal: 'g', i: 0, max: 30 });
   assert.equal(card.stop(), true);
   assert.equal(stops, 3);
+  assert.equal(document.querySelector('.sc-line').textContent, 'Stopping…');
+  assert.equal(card.stop(), true, 'a second stop is sent too, and does not start the moment over');
+  await new Promise((go) => setTimeout(go, 60));
+  assert.equal(stops, 4);
   assert.equal(document.querySelector('.sc-line').textContent, 'Stopping… Your computer is still asking: say no there.');
   assert.equal(document.querySelector('.sc-approve').hidden, false);
   card.close();
   assert.equal(card.stop(), false, 'closed: nothing to stop from here');
-  assert.equal(stops, 3);
+  assert.equal(stops, 4);
 });
 
 await ok('the window and the loop together, wired as the room wires them: every "stop" reaches y3kode, Stopping… until the loop has stopped', async () => {

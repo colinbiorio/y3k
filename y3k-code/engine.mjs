@@ -258,7 +258,7 @@ export function handsNote({ host = '' } = {}) {
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform(), outward: outwardWith = {} } = {}) {
+export function createEngine({ store, consent, withdraw = null, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform(), outward: outwardWith = {} } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -297,8 +297,12 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   const notice = (text, level = 'info', code = null, { ownerH = null } = {}) => { emit({ type: 'notice', level, code, text, ...(ownerH ? { ownerH } : {}) }); onNotice?.(text); };
 
   // --- asking the person, on this machine -------------------------------------
-  async function ask(kind, detail) {
-    if (!KINDS.includes(kind)) return false;
+  // (0.3.38) `signal`: the asker can take its question back (komputer's stop). Where it was asked is told (`withdraw`:
+  // y3kode's desk closes its terminal prompt and drops it from the approval page; the app closes its dialog), and it
+  // ends as no, whatever is answered. It stays open (asksOpen) until where it was asked lets it go, so one that cannot
+  // be taken back (an older app's dialog) holds komputer until the person answers it.
+  async function ask(kind, detail, { signal = null } = {}) {
+    if (!KINDS.includes(kind) || signal?.aborted) return false;
     const id = `c${++consentNo}`;
     const text = describe(kind, detail);
     emit({ type: 'consent.pending', id, kind, text });
@@ -307,10 +311,15 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // place (the companion's terminal AND its local approval page) files the
     // question under the same id the page saw in consent.pending.
     // (while it waits, komputer does not act: questionOpen, below)
+    let takenBack = false;
+    const takeBack = () => { takenBack = true; try { withdraw?.(id); } catch { /* where it was asked is gone */ } };
+    signal?.addEventListener('abort', takeBack, { once: true });
     asksOpen += 1;
-    try { allowed = (await consent(kind, detail, { id })) === true; } catch { allowed = false; } finally { asksOpen -= 1; }
-    emit({ type: 'consent.resolved', id, kind, allowed });
-    audit.write('consent', { consent: kind, allowed, detail });
+    try { allowed = (await consent(kind, detail, { id })) === true; } catch { allowed = false; } finally { asksOpen -= 1; signal?.removeEventListener('abort', takeBack); }
+    if (takenBack) allowed = false;
+    const back = takenBack ? { takenBack: true } : {};
+    emit({ type: 'consent.resolved', id, kind, allowed, ...back });
+    audit.write('consent', { consent: kind, allowed, detail, ...back });
     return allowed;
   }
 

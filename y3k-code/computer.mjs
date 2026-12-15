@@ -26,13 +26,20 @@
 //    (0.3.36) A question about the computer still open when it was stopped
 //    stays open on the computer, but a yes to it, given after the stop, is no
 //    yes: it grants nothing and does not undo the stop.
+//    (0.3.38) The stop also takes that question back: where it was asked can
+//    let it go (y3kode's terminal and approval page; the y3k app's dialog,
+//    from the app that knows how), it goes, so the person need not say no
+//    there. Any answer to it after the stop, a yes or a no, ends that run as
+//    stopped.
 //  - (0.3.36) It never acts while a question is waiting for the person's
 //    answer (busy: the engine's own asks, every conversation's cards, the push
 //    card). Its clicks are real clicks, and one could answer such a question
 //    for them. Checked before and after the yes, and again just before the
 //    action lands.
-//  - macOS first (screencapture, sips, CoreGraphics through osascript). Other
-//    systems say plainly that they are not supported yet.
+//  - macOS first (screencapture, sips, CoreGraphics through osascript; typing
+//    and keys through System Events, which macOS lets an app drive only once
+//    the person allows it under Automation: without that, said as such, 0.3.38).
+//    Other systems say plainly that they are not supported yet.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -139,6 +146,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   let stops = 0;            // how many stops so far: a yes to a question asked before the latest one is no yes (0.3.36)
   let asking = null;
   let askedAt = 0;          // the stops when the open question was asked
+  let takeBack = null;      // takes the open question back (a stop, 0.3.38)
   let shot = null;          // the last picture's sizes: { w, h, screenW, screenH }
   const able = os === 'darwin';
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
@@ -159,7 +167,14 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     if (!asking) {
       const before = stops;
       askedAt = stops;
-      asking = ask('computer.control', {}).then((ok) => (ok !== true ? 'no' : before === stops ? 'yes' : 'stale')).finally(() => { asking = null; });
+      // (0.3.38) a stop takes the question back (the engine tells where it was asked), and any answer after the stop,
+      // a yes or a no, is the stopped run's: stale
+      const ctl = new AbortController();
+      const mine = () => ctl.abort();
+      takeBack = mine;
+      asking = ask('computer.control', {}, { signal: ctl.signal })
+        .then((ok) => (before !== stops || ctl.signal.aborted ? 'stale' : ok === true ? 'yes' : 'no'))
+        .finally(() => { asking = null; if (takeBack === mine) takeBack = null; });
     }
     const said = await asking;
     if (said === 'yes') { granted = now(); lastUse = now(); stopped = false; return null; }
@@ -230,6 +245,10 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     lastUse = now();
     if (r.code !== 0) {
       const why = String(r.stderr || '');
+      // (0.3.38) typing and keys drive System Events, which needs the person's yes under Automation: without it macOS
+      // answers -1743, and every typed step after would fail the same way, so it is no-access (the run ends) with its own
+      // words
+      if (/-1743|not authori[sz]ed to send apple events/i.test(why)) return { ok: false, code: 'no-access', need: 'automation', error: 'macOS blocked it: let the y3k app control System Events in System Settings → Privacy & Security → Automation.' };
       if (/not allowed|assistive|accessibility|1002|-1719|-25211/i.test(why)) return { ok: false, code: 'no-access', error: 'macOS blocked it: give the y3k app Accessibility in System Settings → Privacy & Security.' };
       return { ok: false, code: 'failed', error: why.split('\n')[0].slice(0, 200) || 'It did not work.' };
     }
@@ -238,6 +257,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
 
   function stop() {
     stopped = true; granted = 0; shot = null; stops += 1;
+    try { takeBack?.(); } catch { /* taken back already */ }
     emit({ type: 'computer.stopped' });
     audit?.write('computer.stop', {});
     return { ok: true };

@@ -125,10 +125,14 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
 // The window. show(view) for each step the loop tells; it goes keepMs after
 // the work ends, or at its ✕. approve() opens y3kode's approval window (the
 // room's: transport.js openApproval); onStop() stops the loop (computer.js), from
-// its stop or from stop() (the chat's "stop").
+// its stop or from stop() (the chat's "stop"). A stop while the computer asks
+// says to answer no there only if the question is still open stillAskingMs on
+// (0.3.38: y3kode takes it back itself; one from before that does not).
 export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = () => 'app', approve = () => {}, onStop = () => {},
-  doc = globalThis.document, keepMs = 20000 } = {}) {
+  doc = globalThis.document, keepMs = 20000, stillAskingMs = 1500 } = {}) {
   let el = null, view = null, gone = 0, stopping = false, shown = '';
+  let late = false, lateT = 0;   // the stop has waited stillAskingMs (0.3.38)
+  const unlate = () => { clearTimeout(lateT); lateT = 0; late = false; };
   const label = () => { try { return oneLine(name(), 40) || DEFAULT_PRESENCE_NAME; } catch { return DEFAULT_PRESENCE_NAME; } };
   const via = () => { try { return where() === 'companion' ? 'companion' : 'app'; } catch { return 'app'; } };
   const $ = (cls) => el?.querySelector('.' + cls);
@@ -170,7 +174,9 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     if (!el || !view) return;
     const c = screenCard(view, { name: label(), via: via() });
     if (stopping && !c.close) {   // until the loop says it has
-      if (view.phase === 'asking') c.line = 'Stopping… Your computer is still asking: say no there.';   // its question stays open until answered there
+      // (0.3.38) the stop takes the computer's question back at once; one still open a moment on (a y3kode or an app from
+      // before that) stays open until it is answered there
+      if (view.phase === 'asking' && late) c.line = 'Stopping… Your computer is still asking: say no there.';
       else { c.line = 'Stopping…'; c.approve = false; }
     }
     el.dataset.tone = c.tone;
@@ -199,14 +205,18 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
   // → true when this window shows a run, false when it shows none, so the caller stops the loop itself.
   function stop() {
     if (!view || ENDS.has(view.phase)) return false;
-    if (!stopping) { stopping = true; paint(); }
+    if (!stopping) {
+      stopping = true;
+      paint();
+      lateT = setTimeout(() => { lateT = 0; if (stopping) { late = true; paint(); } }, stillAskingMs);
+    }
     try { onStop(); } catch { /* the loop's own trouble */ }
     return true;
   }
   function show(v) {
     if (!v || typeof v !== 'object' || !(RUN.has(v.phase) || ENDS.has(v.phase))) return;
     clearTimeout(gone); gone = 0;
-    if (ENDS.has(v.phase) || !view || ENDS.has(view.phase)) stopping = false;   // the stop has landed, or a new run began
+    if (ENDS.has(v.phase) || !view || ENDS.has(view.phase)) { stopping = false; unlate(); }   // the stop has landed, or a new run began
     view = v;
     if (!el) build();
     paint();
@@ -214,6 +224,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
   }
   function close() {
     clearTimeout(gone); gone = 0;
+    unlate();
     el?.remove();
     el = null; view = null; stopping = false; shown = '';
   }
