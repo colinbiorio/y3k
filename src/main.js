@@ -18,6 +18,7 @@ import { createWake, oneClickHere } from './openrouter.js';
 import { consent } from './consent.js';
 import { modelName, modelsFor } from './models.js';
 import { createComputerUse, goalOf, enabled as computerEnabled } from './computer.js';
+import { createScreenCard } from './screen-card.js';
 import { createModelMark, thinking, answeredBy, ownName } from './model-mark.js';
 import { wireDownloadGlyph } from './download-glyph.js';
 import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
@@ -59,7 +60,7 @@ import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevic
 import { createReach } from './reach.js';
 import { createChips } from './chips.js';
 import { createHistory } from './history.js';
-import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing } from './code/transport.js';
+import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing, openApproval } from './code/transport.js';
 
 // The conversation ring's newest line, and a word with airden before yours goes
 // in (src/airden.js): it shows its sentence whole first, so your words never
@@ -2420,10 +2421,20 @@ function runKommand(text) {
   return k;                                   // null: not a kommand at all
 }
 
-// YOUR ORB, USING YOUR COMPUTER (computer.js). "do: …" starts it, "stop" stops it.
+// YOUR ORB, USING YOUR COMPUTER (computer.js). "do: …" starts it, "stop" stops it,
+// and a window in the room shows each step as it goes (screen-card.js).
+const computerVia = () => (hasDesktopBridge() ? 'app' : 'companion');
+const screenCard = createScreenCard({
+  name: presenceName,
+  where: computerVia,
+  approve: () => { const p = savedPairing(); if (p?.port) openApproval(p.port); },
+  onStop: () => { computerUse.stop(); },
+});
 const computerUse = createComputerUse({
   cmd: (o) => engineCmd(o),
   keyFields: () => keyFields(),
+  where: computerVia,
+  onStep: (v) => screenCard.show(v),
   onSay: (line) => { showCaption(line, 'y3k'); },
   onState: (s) => { if (s === 'working') { body.setMood('thinking'); setMoodTag('thinking'); } else { body.setMood('calm'); setMoodTag(currentMood); } },
 });

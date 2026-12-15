@@ -478,9 +478,22 @@ await ok('no job is larger than y3kode takes: the prompt is cut to fit, oldest t
   await c4;
   assert.equal(toPrompt([{ role: 'user', content: 'x' }], 'p', MAX_PROMPT, { carried: false, attached: true }),
     '(A picture came with this message, one they chose to show you, but this connection carries text only, so you cannot see it.)\nTheir newest message:\nx');
-  // the page's copies of the four lines are the relay's, letter for letter
+  // komputer's picture is their screen, not the camera and not a photo they chose (15 Dec 2026: the step brain
+  // was told "a camera frame: that is them, right now" about a screenshot), and the screen line wins over both
+  assert.equal(toPrompt([{ role: 'user', content: 'x' }], 'p', MAX_PROMPT, { carried: true, screen: true }),
+    '(A picture comes with this message: their screen, as y3kode just captured it on their computer, not the camera.)\nTheir newest message:\nx');
+  assert.equal(toPrompt([{ role: 'user', content: 'x' }], 'p', MAX_PROMPT, { carried: false, attached: true, screen: true }),
+    '(A picture of their screen came with this message, but this connection carries text only, so you cannot see it.)\nTheir newest message:\nx');
+  assert.equal(toPrompt([{ role: 'user', content: 'x' }], null, MAX_PROMPT, { carried: false, screen: true }), 'Their newest message:\nx', 'no picture, no line');
+  const c5 = p.chat(null, 'm', [{ role: 'user', content: 'goal: open it' }], 'shot', false, { screen: true });
+  const job5 = jobsOf(a).at(-1);
+  assert.equal(job5.prompt, `${relayModule.SCREEN}\nTheir newest message:\ngoal: open it`);
+  assert.equal(job5.image, 'shot');
+  relay.answer(member, job5.id, { ok: true, text: 'ok' });
+  await c5;
+  // the page's copies of the six lines are the relay's, letter for letter
   const PAGE = (await import('node:fs')).readFileSync(new URL('../src/own-brain.js', import.meta.url), 'utf8');
-  for (const line of [relayModule.SEEN, relayModule.UNSEEN, relayModule.SHOWN, relayModule.UNSHOWN]) assert.ok(PAGE.includes(`'${line}'`), `the page does not know the line: ${line}`);
+  for (const line of [relayModule.SEEN, relayModule.UNSEEN, relayModule.SHOWN, relayModule.UNSHOWN, relayModule.SCREEN, relayModule.UNSCREEN]) assert.ok(PAGE.includes(`'${line}'`), `the page does not know the line: ${line}`);
   // an ordinary conversation is not touched
   assert.equal(toPrompt([{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'hello' }, { role: 'user', content: 'how?' }], null),
     'The conversation so far:\nThem: hi\nYou: hello\n\nTheir newest message:\nhow?');
