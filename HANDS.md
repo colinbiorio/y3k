@@ -99,6 +99,16 @@ stage's hands act on a stranger's instructions, and fails.
 - **Not planned:** hands on the real desktop by default; hands for a presence
   on anyone's machine but its host's; hands in autonomous hours.
 
+*Where the room's hands stand against this staging (0.3.33, 15 Dec 2026).* The
+stages above were written for desktop hands. The room's hands (below) are kode's
+coder, and since 0.3.33 they are offered to every signed-in account whose kode is
+paired on a Mac, on that person's own machine and their own Claude Code sign-in:
+the shape of v3, reached without v0–v2 having run as desktop hands. The reasoning:
+every such person already has the same coder in kode, and the room's is held
+tighter (Claude Code's sandbox, none of the folder's own Claude Code setup, an
+okay before pushing, merging, publishing or deploying). Whether they should go to
+the founder first instead is the founder's call (open questions, at the end).
+
 ## the room's hands (6 Dec 2026)
 
 Colin, 6 Dec 2026: "Give Orion's orb room the same hands Orion has in kode, so
@@ -564,3 +574,6 @@ it does.
   of beats?
 - What should orion's body *look like* while its hands are open, so that no one
   watching can mistake it for ordinary talk?
+- The room's hands (0.3.33) are offered to every account whose kode is paired on
+  a Mac, not the founder first (see the note at the end of the staging). Keep
+  that, or gate them to the founder until they have run clean for a while?

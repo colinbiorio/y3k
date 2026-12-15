@@ -6,7 +6,7 @@
 // authenticate, pass commands to `handle()` and stream `subscribe()`/`since()`.
 
 import { randomBytes, createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync } from 'node:fs';
+import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { platform, homedir, totalmem } from 'node:os';
 import { PROTOCOL, MODES, validateCommand } from './protocol.mjs';
@@ -358,7 +358,21 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
   // written goes unsaid; a hands conversation is ended without its first row: startSessionNow, NO_ROW)
   function indexWrite(rec) {
     if (rec?.ownerH) owners.set(rec.sid, rec.ownerH);
-    try { appendFileSync(indexFile(), JSON.stringify(rec) + '\n', { mode: 0o600 }); return true; } catch { return false; }
+    try { appendFileSync(indexFile(), unfinished(indexFile()) + JSON.stringify(rec) + '\n', { mode: 0o600 }); return true; } catch { return false; }
+  }
+  // (0.3.33) a line left unfinished at the list's end (a write cut off) is ended before a row goes after it: glued to
+  // it, the row would be read as one bad line and skipped, and a hands row lost so would let a later pick-up start as
+  // kode's. A list that cannot be read here is left to the write to say so.
+  function unfinished(file) {
+    let fd = null;
+    try {
+      fd = openSync(file, 'r');
+      const { size } = fstatSync(fd);
+      if (!size) return '';
+      const last = Buffer.alloc(1);
+      readSync(fd, last, 0, 1, size - 1);
+      return last[0] === 10 ? '' : '\n';
+    } catch { return ''; } finally { if (fd !== null) try { closeSync(fd); } catch { /* closed */ } }
   }
   function indexRead() {
     if (!existsSync(indexFile())) return [];
@@ -434,7 +448,9 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // adapter says so: lost): this row is marked — its own id never got a
     // transcript either — and so is every row pointing at the id it resumed
     const lost = ev.lost === true && !!s.resumeId;
-    indexWrite({ sid: s.sid, ended: now(), endReason: ev.reason, ...(lost ? { lost: true } : {}) });
+    // (a hands conversation ended for want of its row has none to end, 0.3.33: an end alone would read as a row, of
+    // no account)
+    if (!s.noRow) indexWrite({ sid: s.sid, ended: now(), endReason: ev.reason, ...(lost ? { lost: true } : {}) });
     if (lost) markLost(s.resumeId, { sid: s.sid, provider: s.provider, cwd: s.cwd, why: 'crashed', detail: String(ev.detail || '').slice(0, 300) });
     orb.close(s.sid);
     setTimeout(() => sessions.delete(s.sid), 0);
@@ -698,7 +714,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // enough, and nothing in the person's own Claude Code settings, or this folder's, that opens it
     if (hands) {
       const no = claude.handsReady({ version: d.version || null, env, platform: system, cwd: t.real });
-      if (no) { notice(no.error, 'error', no.code); return no; }
+      if (no) { notice(no.error, 'error', no.code, { ownerH }); return no; }   // (to the asking account's pages, 0.3.33)
     }
     const auth = chooseAuth(provider, { config: store.config(), secrets: store.secrets() });
     if (auth.error) return { ok: false, error: auth.error, code: auth.code };
@@ -717,6 +733,10 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // its memory: what the page brought, else what the conversation it continues held (never a second opinion's)
     s.self = aside ? null : (cleanSelf(self) || (isSid(resumeOf) ? selves.get(resumeOf) || null : null));
     s.ownerH = ownerH || null;
+    // (0.3.33) whose it is, known before the coder starts: its first word (session.started, said from inside its
+    // start, with its folder and title) goes to its own account's pages only. It was learned only from its row,
+    // written after the start, so that first word went to every page paired here, whatever the account.
+    if (s.ownerH) owners.set(sid, s.ownerH);
     if (s.self) {
       selves.set(sid, s.self);
       if (selves.size > 40) selves.delete(selves.keys().next().value);
@@ -778,8 +798,14 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     // (and the presence's hands say so too, 0.3.27: keep going and kode's "the conversation" pass them over)
     const wrote = indexWrite({ sid, provider, cwd: t.real, providerSessionId: s.providerSessionId, title: s.title, started: s.started, mode: chosen, model: model || null, resumeOf: resumeOf || null, fork: !!fork, aside: !!aside, ...(named ? { named: true } : {}), ...(s.self ? { selfV: s.self.v } : {}), ...(s.ownerH ? { ownerH: s.ownerH } : {}), ...(s.hands ? { hands: true } : {}) });
     // (0.3.33) the hands' row is what says, later, that this conversation is theirs: without it, it ends here, before
-    // its first line (nothing has been sent to it: the page has not been told its id). Its end is written as any other.
+    // its first line. Nothing has been sent to it, and the start answers with no id to send to; its own account's
+    // pages heard it start (session.started) and hear it end. It leaves the live conversations at once, as a start
+    // that failed does, so a line sent to its id while it stops is refused, not swallowed; its end is not written.
     if (s.hands && !wrote) {
+      s.noRow = true;
+      sessions.delete(sid);
+      selves.delete(sid);
+      orb.close(sid);
       audit.write('session.stop', { sid, why: 'no-row' });
       s.emit({ type: 'notice', level: 'error', code: 'no-row', text: NO_ROW.error });
       try { Promise.resolve(s.adapter.stop()).catch(() => {}); } catch { /* it ends, or has */ }
@@ -971,7 +997,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
 
   // --- commands -----------------------------------------------------------------
   const H = {
-    'engine.hello': async () => ({ ok: true, ...hello() }),
+    'engine.hello': async (c, ctx) => ({ ok: true, ...hello(ctx.ownerH ?? null) }),
     'provider.list': async () => ({ ok: true, providers: catalog() }),
     'provider.refresh': async () => {
       const providers = await detectAll();
@@ -1446,7 +1472,11 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
     },
   };
 
-  function hello() {
+  // `ownerH` (0.3.33): asked by a page, the live conversations listed are its own account's and those of no account,
+  // as the events a page is sent are (http.mjs, ipc-host.mjs); another account's tab, folder and title were listed to
+  // every page paired here. Asked from inside the engine (no argument), all of them.
+  function hello(ownerH) {
+    const shown = (s) => ownerH === undefined || !s.ownerH || s.ownerH === ownerH;
     return {
       name: 'y3k-code', version: VERSION, protocol: PROTOCOL, epoch: bus.epoch, seq: bus.seq, platform: platform(),
       modes: MODES, providers: catalog(), recent: recent(),
@@ -1471,7 +1501,7 @@ export function createEngine({ store, consent, env = process.env, bins = {}, now
       wake: true,
       // whether the hands can look at a page here: a Chrome-family browser was found, and which
       look: looker.status(),
-      sessions: [...sessions.values()].map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), ...(s.hands ? { hands: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),
+      sessions: [...sessions.values()].filter(shown).map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), ...(s.hands ? { hands: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),
     };
   }
 

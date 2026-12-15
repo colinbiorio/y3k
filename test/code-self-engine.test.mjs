@@ -355,6 +355,12 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.ok(!(await listed(B)).includes(mineA), 'not to another account');
     assert.ok(!(await listed(null)).includes(mineA), 'not to a page that says nothing');
     assert.ok((await listed(B)).includes(sid), 'a conversation begun before accounts is still everyone\'s on this computer');
+    // (0.3.33) and the live ones a page is told of when it says hello: the same
+    const live = async (owner) => (await engine.handle({ cmd: 'engine.hello', ...(owner ? { owner } : {}) })).sessions.map((x) => x.sid);
+    assert.ok((await live(A)).includes(mineA), 'its own account is not told it is live');
+    assert.ok(!(await live(B)).includes(mineA), 'another account is told of it (its folder and title)');
+    assert.ok(!(await live(null)).includes(mineA), 'a page that says nothing is told of it');
+    assert.ok(engine.hello().sessions.some((x) => x.sid === mineA), 'the engine itself knows all of them');
     const no = { ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
     for (const c of [{ cmd: 'session.send', sid: mineA, text: 'from B' }, { cmd: 'session.load', sid: mineA }, { cmd: 'session.stop', sid: mineA },
       { cmd: 'session.fork', sid: mineA }, { cmd: 'session.rewind', sid: mineA }, { cmd: 'session.resume', provider: 'claude', cwd: repo, sid: mineA },
