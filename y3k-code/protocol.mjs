@@ -146,10 +146,11 @@ export const COMMANDS = {
   'brain.complete': { provider: S(40), system: S(200000), prompt: S(200000), model: S(120, false), effort: S(20, false), tag: S(64, false), image: S(3 * 1024 * 1024, false) },
   'brain.partial': { tag: S(64) },
   // the orb's hands on this computer (computer.mjs): asked on the computer first
-  'computer.status': {},
-  'computer.look': {},
+  // (run, 0.3.41: the run's ticket, given by computer.status, so a stop on the computer ends that run)
+  'computer.status': { run: S(40, false) },
+  'computer.look': { run: S(40, false) },
   // (url, 0.3.27: the address `open` opens in the person's own browser)
-  'computer.act': { action: S(10), x: N(), y: N(), dy: N(), text: S(2000, false), key: S(40, false), label: S(120, false), url: S(2048, false) },
+  'computer.act': { action: S(10), x: N(), y: N(), dy: N(), text: S(2000, false), key: S(40, false), label: S(120, false), url: S(2048, false), run: S(40, false) },
   'computer.stop': {},
   // a public page in the person's own browser, where they are signed in (browser.mjs, 0.3.27)
   'browser.open': { url: S(2048) },
