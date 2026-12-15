@@ -1508,7 +1508,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const KEEP_NOTE = 'While this is on, y3kode on this computer keeps this conversation going by itself, spending your plan: when your '
     + 'plan\'s limit lifts it tells the coder to go on from where it stopped; when a turn has ended and you have asked nothing for '
     + 'five minutes, it tells the coder it has free reign — to choose what is worth doing next and do it — and after y3kode restarts '
-    + 'it picks the conversation up. Every line it sends is shown here as its own. It works with this page closed, in the mode chosen '
+    + 'it picks the conversation up. When one model\'s own limit is reached (Fable\'s, say), it moves the conversation to the next model '
+    + 'down until that limit resets, and says so. Every line it sends is shown here as its own. It works with this page closed, in the mode chosen '
     + 'here: in ask or plan it waits for you at the first question. One press switches it off.';
   const at = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
   // (0.3.34) keep going's step-down: the models in Claude Code's own short names, said as the picker says them
@@ -1520,7 +1521,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (k.paused === 'ended') return 'Keep going paused: the conversation could not be picked up';
     if (k.paused === 'hands') return 'Keep going paused: it never speaks for your presence\'s hands';
     const w = k.waiting;
-    const on = k.stepped?.now ? ` · on ${keepModel(k.stepped.now)} until ${keepModel(k.stepped.steps?.[0]?.fam)}'s limit resets` : '';
+    // (every model it stepped down from: it moves back as soon as one of them resets)
+    const left = Array.isArray(k.stepped?.steps) ? k.stepped.steps.map((x) => `${keepModel(x?.fam)}'s`) : [];
+    const on = k.stepped?.now && left.length ? ` · on ${keepModel(k.stepped.now)} until ${left.join(' or ')} limit resets` : '';
     if (w?.reason === 'step') return `Keeping going · ${keepModel(w.from)}'s own limit was reached; it goes on with ${keepModel(w.to)} in a moment`;
     if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then${on}`;
     if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}${on}`;

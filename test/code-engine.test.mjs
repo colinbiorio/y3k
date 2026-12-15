@@ -902,7 +902,7 @@ await aok('workspace.files: a trusted folder\'s file names, matched to what is t
 // and revives the conversation after the engine restarts.
 console.log('\nkeep going:');
 {
-  const { GO_ON, FREE_REIGN, RESTARTED, LIMIT_TEXT, limitUntil, createKeeper } = await import('../y3k-code/keep.mjs');
+  const { GO_ON, FREE_REIGN, RESTARTED, LIMIT_TEXT, limitUntil, createKeeper, MODEL_STEPS, limitFamily, stepLine } = await import('../y3k-code/keep.mjs');
   const FAKE = join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'claude.mjs');
   const none = join(base, 'not-installed');
   const repo = realpathSync(mkdtempSync(join(base, 'keep-')));
@@ -1089,6 +1089,234 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.equal(live.filter((e) => e.type === 'session.started').length, 2, 'two conversations: the one left, and the one gone back to');
     await engine.handle({ cmd: 'keep.set', on: false });
     await engine.handle({ cmd: 'session.stop', sid: back.sid });
+    engine.shutdown();
+    await tick(300);
+  });
+
+  // THE STEP-DOWN (0.3.34). Colin, 15 Dec 2026: "let's make sure that the model picker starts automatically switching
+  // to the next highest model (from fable to opus 5.5) when keep going is on". A turn refused by one model's own limit
+  // moves the kept conversation one step down (Fable, Opus, Sonnet, Haiku), said in the room, and back at its reset.
+  const ownLimit = (fam) => `You've hit your ${fam} limit · resets Dec 3 at 3pm (America/New_York). Switch to another model, or manage usage credits at https://claude.ai/settings/usage`;
+  // a keeper on its own, with a picker it can move (setModel says model.changed before it answers, as the adapter does)
+  function stepper(over = {}) {
+    const s1 = { sid: 's1', cwd: '/x', provider: over.provider || 'claude', adapter: { state: 'idle' }, ...(over.hands ? { hands: true } : {}) };
+    const sessions = new Map([['s1', s1]]);
+    const t = { model: over.model ?? null, moves: [], sent: [], notes: [], audits: [], refuse: false, cfg: over.cfg || {}, s: s1 };
+    const k = createKeeper({ config: () => t.cfg, setConfig: (x) => { t.cfg = { ...t.cfg, keep: x }; }, emit: () => {}, sessions, revive: async () => ({ ok: false }),
+      send: async (s, line) => { t.sent.push(line); }, notice: (text) => { t.notes.push(text); }, audit: { write: (kind, x) => { t.audits.push({ kind, ...x }); } },
+      setModel: over.noSet ? null : async (s, m) => {
+        if (t.refuse) return { ok: false, error: 'no' };
+        t.moves.push(m); t.model = m; k.onEvent(s, { type: 'model.changed', model: m });
+        return { ok: true };
+      },
+      modelOf: () => t.model,
+      idleMs: 60, busyMs: 60, restartMs: 40, graceMs: 10, retryMs: 400, stepMs: 20, stepBackMs: 100_000, ...(over.clocks || {}) });
+    t.k = k;
+    t.refused = (text) => k.onEvent(s1, { type: 'turn.ended', status: 'error', error: text });
+    t.done = () => k.onEvent(s1, { type: 'turn.ended', status: 'success' });
+    t.windows = (windows) => k.onEvent(s1, { type: 'usage.limits', windows });
+    return t;
+  }
+
+  ok('one model\'s own limit is told from the whole plan\'s, and the line after a step says why', () => {
+    assert.deepEqual(MODEL_STEPS, ['fable', 'opus', 'sonnet', 'haiku']);
+    assert.equal(limitFamily(ownLimit('Fable')), 'fable');
+    assert.equal(limitFamily('You\'ve reached your Fable limit. Switch to another model, or manage usage credits at https://claude.ai/settings/usage'), 'fable', 'the older wording');
+    assert.equal(limitFamily('You\'ve hit your Opus weekly limit · resets Dec 18 at 9am'), 'opus');
+    assert.equal(limitFamily('You\'ve hit your Sonnet 4.5 limit · resets 4pm'), 'sonnet');
+    for (const x of ['You\'ve hit your 5-hour limit · resets 5am (America/New_York)', 'You\'ve hit your weekly limit · resets Dec 18 at 9am', 'Claude AI usage limit reached|1761900000',
+      'You\'ve hit your usage limit. It resets at 2026-10-31T20:00:00.000Z.', 'limited edition', '', undefined]) assert.equal(limitFamily(x), null, String(x));
+    const line = stepLine('fable', 'opus');
+    assert.ok(line.startsWith('[keep going] Fable\'s own limit was reached, so keep going moved this conversation to Opus. '), line);
+    assert.equal(line.slice(line.indexOf('Opus. ') + 6), GO_ON.slice(GO_ON.indexOf('lifted. ') + 8), 'then the same words as when the plan\'s limit lifts');
+  });
+
+  await aok('one model\'s own limit: it steps down to the next model, says so, goes on, and moves back when that limit resets', async () => {
+    const t = stepper();
+    const t0 = Date.now();
+    t.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: t0 + 800 }]);
+    assert.equal(t.k.set({ on: true, sid: 's1' }).ok, true);
+    t.refused(ownLimit('Fable'));
+    assert.deepEqual([t.k.status().waiting?.reason, t.k.status().waiting?.from, t.k.status().waiting?.to], ['step', 'fable', 'opus']);
+    await until(() => t.sent.length === 1, 1000);
+    assert.deepEqual(t.moves, ['opus']);
+    assert.equal(t.sent[0], stepLine('fable', 'opus'), 'the line it sends says why');
+    assert.ok(t.notes.some((n) => /Fable's own limit was reached, so keep going moved this conversation to Opus and goes on/.test(n)), t.notes.join(' | '));
+    const st = t.k.status().stepped;
+    assert.equal(st.from, null, 'it was on the person\'s default');
+    assert.equal(st.now, 'opus');
+    assert.deepEqual(st.steps.map((x) => x.fam), ['fable']);
+    assert.equal(st.steps[0].until, t0 + 800, 'when Fable\'s own window resets, from the plan\'s windows');
+    assert.deepEqual(t.cfg.keep.stepped, st, 'remembered, for a restart');
+    assert.ok(t.audits.some((a) => a.kind === 'keep.step' && a.from === 'fable' && a.to === 'opus'));
+    // before the reset: it goes on with Opus
+    t.done();
+    await until(() => t.sent.length === 2, 1000);
+    assert.equal(t.sent[1], FREE_REIGN);
+    assert.deepEqual(t.moves, ['opus'], 'it moved back before the reset');
+    // after it: back to the model it was on, said
+    await tick(Math.max(0, t0 + 830 - Date.now()));
+    t.done();
+    await until(() => t.sent.length === 3, 1000);
+    assert.deepEqual(t.moves, ['opus', null], 'not back to the person\'s default');
+    assert.equal(t.k.status().stepped, undefined, 'the step is not over');
+    assert.ok(t.notes.some((n) => /Fable's limit has reset, so keep going moved this conversation back to Fable/.test(n)), t.notes.join(' | '));
+    assert.ok(t.audits.some((a) => a.kind === 'keep.back' && a.to === 'fable'));
+    t.k.dispose();
+  });
+
+  await aok('the ladder: Fable, Opus, Sonnet, Haiku, one step at a time; the last step, a refusal naming a model it left, and the plan\'s own limit wait', async () => {
+    const t = stepper({ model: 'fable' });
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.sent.length === 1, 1000);
+    t.refused(ownLimit('Opus'));
+    await until(() => t.sent.length === 2, 1000);
+    t.refused(ownLimit('Sonnet'));
+    await until(() => t.sent.length === 3, 1000);
+    assert.deepEqual(t.moves, ['opus', 'sonnet', 'haiku']);
+    assert.deepEqual(t.sent, [stepLine('fable', 'opus'), stepLine('opus', 'sonnet'), stepLine('sonnet', 'haiku')]);
+    const st = t.k.status().stepped;
+    assert.deepEqual([st.from, st.now, st.steps.map((x) => x.fam)], ['fable', 'haiku', ['fable', 'opus', 'sonnet']]);
+    t.refused(ownLimit('Haiku'));
+    assert.equal(t.k.status().waiting?.reason, 'limit', 'nothing below Haiku: it waits');
+    t.refused(ownLimit('Opus'));
+    assert.equal(t.k.status().waiting?.reason, 'limit', 'a refusal naming a model it left: it waits, rather than go round');
+    t.refused('You\'ve hit your 5-hour limit · resets 5am (America/New_York)');
+    assert.equal(t.k.status().waiting?.reason, 'limit', 'the plan\'s own limit waits, as before');
+    await tick(60);
+    assert.deepEqual(t.moves, ['opus', 'sonnet', 'haiku'], 'it moved after the last step');
+    t.k.dispose();
+  });
+
+  await aok('a model the person picks while it is stepped down wins: the step is dropped, and it never moves them back', async () => {
+    const t = stepper({ model: 'fable', clocks: { stepBackMs: 30 } });
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.sent.length === 1, 1000);
+    t.model = 'sonnet'; t.k.onEvent(t.s, { type: 'model.changed', model: 'sonnet' });
+    assert.equal(t.k.status().stepped, undefined, 'the person\'s pick did not end the step');
+    t.done();
+    await until(() => t.sent.length === 2, 1000);
+    assert.equal(t.sent[1], FREE_REIGN);
+    assert.deepEqual(t.moves, ['opus'], 'it moved the person off their pick');
+    t.k.dispose();
+  });
+
+  await aok('a move the picker refuses is said, and it waits for that model\'s own reset instead', async () => {
+    const t = stepper({ model: 'fable' });
+    const t0 = Date.now();
+    t.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: t0 + 5000 }]);
+    t.k.set({ on: true, sid: 's1' });
+    t.refuse = true;
+    t.refused(ownLimit('Fable'));
+    await until(() => t.notes.length >= 1, 1000);
+    assert.match(t.notes[0], /^Keep going could not move this conversation to Opus \(no\), so it waits for Fable's limit to reset instead\.$/);
+    assert.deepEqual(t.sent, [], 'it spoke anyway');
+    assert.equal(t.k.status().waiting?.reason, 'limit');
+    assert.equal(t.k.status().waiting.until, t0 + 5000 + 10, 'not Fable\'s own reset (+ grace)');
+    assert.equal(t.k.status().stepped, undefined, 'a step that did not take was kept');
+    t.k.dispose();
+  });
+
+  await aok('only Claude Code\'s conversations step, never the presence\'s hands, and only with a picker to move', async () => {
+    for (const over of [{ provider: 'codex' }, { hands: true }, { noSet: true }]) {
+      const t = stepper({ model: 'fable', ...over });
+      assert.equal(t.k.set({ on: true, sid: 's1' }).ok, true);
+      t.refused(ownLimit('Fable'));
+      assert.equal(t.k.status().waiting?.reason, 'limit', JSON.stringify(over));
+      await tick(40);
+      assert.deepEqual(t.moves, [], JSON.stringify(over));
+      t.k.dispose();
+    }
+  });
+
+  await aok('switched on just after a turn was refused by one model\'s own limit: it steps down at once', async () => {
+    const t = stepper({ model: 'fable' });
+    t.refused(ownLimit('Fable'));   // (heard with the switch off: nothing done)
+    assert.equal(t.k.status().on, false);
+    assert.equal(t.k.set({ on: true, sid: 's1' }).waiting?.reason, 'step');
+    await until(() => t.sent.length === 1, 1000);
+    assert.deepEqual(t.moves, ['opus']);
+    assert.equal(t.sent[0], stepLine('fable', 'opus'));
+    t.k.dispose();
+  });
+
+  await aok('the engine comes back stepped down: the step is put back, quietly, as it picks the conversation up; a remembered step that is not whole is dropped', async () => {
+    const at = Date.now();
+    const keep = (stepped, waiting = null) => ({ keep: { on: true, sid: 's1', cwd: '/x', provider: 'claude', since: at, waiting, paused: null, fails: 0, stepped } });
+    const t = stepper({ cfg: keep({ from: 'fable', steps: [{ fam: 'fable', until: at + 3_600_000, at }], now: 'opus' }, { until: at + 10, reason: 'step', from: 'opus', to: 'sonnet' }) });
+    t.k.init();
+    assert.equal(t.k.status().waiting?.reason, 'restart', 'a step it was about to take is taken blind after a restart');
+    assert.equal(t.k.status().stepped?.now, 'opus');
+    await until(() => t.sent.length === 1, 1000);
+    assert.deepEqual(t.moves, ['opus'], 'the step was not put back');
+    assert.deepEqual(t.notes, [], 'putting it back is not quiet');
+    assert.equal(t.sent[0], RESTARTED);
+    t.k.dispose();
+    for (const bad of [{ steps: [] }, { from: null, steps: [{ fam: 'opus' }, { fam: 'fable' }] }, { steps: [{ fam: 'haiku' }] }, { steps: [{ fam: 'gpt' }] }, 'fable']) {
+      const u = stepper({ cfg: keep(bad) });
+      u.k.init();
+      assert.equal(u.k.status().stepped, undefined, JSON.stringify(bad));
+      u.k.dispose();
+    }
+  });
+
+  await aok('a step whose reset is not known tries the model it left again after a while', async () => {
+    const t = stepper({ model: 'fable', clocks: { stepBackMs: 150 } });
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.sent.length === 1, 1000);
+    assert.equal(t.k.status().stepped.steps[0].until, null, 'no window said when');
+    await tick(170);
+    t.done();
+    await until(() => t.sent.length === 2, 1000);
+    assert.deepEqual(t.moves, ['opus', 'fable']);
+    t.k.dispose();
+  });
+
+  await aok('stepped down twice, it moves back to the best model whose limit has reset', async () => {
+    const t = stepper({ model: 'fable' });
+    const t0 = Date.now();
+    t.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: t0 + 3_600_000 }, { kind: 'seven_day_model', label: 'Opus', utilization: 1, resetsAt: t0 + 300 }]);
+    t.k.set({ on: true, sid: 's1' });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.sent.length === 1, 1000);
+    t.refused(ownLimit('Opus'));
+    await until(() => t.sent.length === 2, 1000);
+    assert.deepEqual(t.moves, ['opus', 'sonnet']);
+    await tick(Math.max(0, t0 + 330 - Date.now()));
+    t.done();
+    await until(() => t.sent.length === 3, 1000);
+    assert.deepEqual(t.moves, ['opus', 'sonnet', 'opus'], 'not back to Opus, whose limit reset (Fable\'s has not)');
+    const st = t.k.status().stepped;
+    assert.deepEqual([st.now, st.steps.map((x) => x.fam)], ['opus', ['fable']]);
+    assert.ok(t.notes.some((n) => /Opus's limit has reset, so keep going moved this conversation back to Opus/.test(n)), t.notes.join(' | '));
+    t.k.dispose();
+  });
+
+  await aok('in the engine: a turn refused by Fable\'s own limit moves the conversation to Opus, said in the room, and it goes on there', async () => {
+    const engine = createEngine({ store: createStore(join(base, 'cfg-keep-step')), consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_LIMIT_TURNS: '0', FAKE_CLAUDE_MODEL_LIMIT: 'fable' }, bins, keep: { ...clocks, stepMs: 50 } });
+    const live = [];
+    engine.subscribe((e) => { live.push(e); if (e.type === 'permission.request') engine.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }); });
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const st = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto' });
+    assert.equal(st.ok, true, st.error);
+    const ended = () => live.filter((e) => e.type === 'turn.ended' && e.sid === st.sid);
+    const autos = () => live.filter((e) => e.type === 'message.user' && e.auto === 'keep');
+    await engine.handle({ cmd: 'session.send', sid: st.sid, text: 'hello' });
+    await until(() => ended().length >= 1);
+    assert.equal((await engine.handle({ cmd: 'keep.set', on: true, sid: st.sid })).ok, true);
+    await until(() => autos().some((e) => /moved this conversation to Opus/.test(e.text || '')), 6000);
+    assert.equal(ended()[1].status, 'error');
+    assert.match(ended()[1].error, /Fable limit/);
+    assert.ok(live.some((e) => e.type === 'model.changed' && e.sid === st.sid && e.model === 'opus'), 'the picker was not moved');
+    assert.ok(live.some((e) => e.type === 'notice' && /moved this conversation to Opus and goes on/.test(e.text || '')), 'it was not said in the room');
+    await until(() => ended().length >= 3, 6000);
+    assert.equal(ended()[2].status, 'success', 'it did not go on with Opus');
+    assert.equal(engine.hello().keep.stepped?.now, 'opus');
+    await engine.handle({ cmd: 'keep.set', on: false });
+    await engine.handle({ cmd: 'session.stop', sid: st.sid });
     engine.shutdown();
     await tick(300);
   });

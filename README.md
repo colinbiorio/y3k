@@ -263,7 +263,14 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-15** (latest) — **The room's hands are awake (y3kode 0.3.33).** Colin: "I say yes to waking the
+- **2026-12-15** (latest) — **Keep going steps down a model (y3kode 0.3.34).** Colin: "let's make sure that the
+  model picker starts automatically switching to the next highest model (from fable to opus 5.5) when keep going is
+  on". With keep going on, a turn refused by one model's own limit (Fable's, say), not the whole plan's, now moves the
+  conversation one step down, Fable to Opus to Sonnet to Haiku, as the model picker would. It says so in the room and
+  in the line it sends, and goes on; when that model's limit resets, it moves back. A model the person picks
+  themselves wins, and the plan's own limits still wait for their reset. It is y3kode's: a computer has it after its
+  next update.
+- **2026-12-15** — **The room's hands are awake (y3kode 0.3.33).** Colin: "I say yes to waking the
   hands". On a Mac with Claude Code 2.1.332 or newer, a person whose kode is paired in their browser can now let their
   presence reach for its hands from the home screen while they talk: a conversation of its own in kode, held in Claude
   Code's sandbox (0.3.31), started without the folder's own Claude Code setup (0.3.32), and asking for their okay before

@@ -5189,6 +5189,20 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3600e3, reason: 'limit' }, paused: null, fails: 0 });
       tick();
       assert.match($('div.cv-keepnote').textContent, /your plan's limit lifts at .*; it goes on then/);
+      // (0.3.34) one model's own limit: the step it is about to take, then the model it goes on with, and until when
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3e3, reason: 'step', from: 'fable', to: 'opus' }, paused: null, fails: 0 });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /Keeping going · Fable's own limit was reached; it goes on with Opus in a moment/);
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 300e3, reason: 'idle' }, paused: null, fails: 0, stepped: { from: null, steps: [{ fam: 'fable', until: null, at: Date.now() }], now: 'opus' } });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /nothing is waiting; it chooses what to do next at .* · on Opus until Fable's limit resets/);
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 300e3, reason: 'idle' }, paused: null, fails: 0, stepped: { from: 'fable', steps: [{ fam: 'fable', until: null, at: Date.now() }, { fam: 'opus', until: null, at: Date.now() }], now: 'sonnet' } });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, / · on Sonnet until Fable's or Opus's limit resets/);
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3600e3, reason: 'limit' }, paused: null, fails: 0 });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /your plan's limit lifts at .*; it goes on then/);
+      assert.ok(!/ · on /.test($('div.cv-keepnote').textContent), 'a step that is over is still said');
       cv._feed({ sid, type: 'message.user', text: '[keep going] The plan\'s limit has lifted. Go on from where you stopped.', auto: 'keep' });
       tick();
       const line = $('div.it.us.auto');

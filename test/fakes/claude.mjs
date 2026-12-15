@@ -9,6 +9,8 @@
 // FAKE_CLAUDE_SCENARIO=deny makes the recorded Edit be refused.
 // FAKE_CLAUDE_LIMIT_TURNS=n: the n turns after the first hit the plan's limit
 // (a rate_limit_event rejected, the reset FAKE_CLAUDE_LIMIT_RESET_MS away).
+// FAKE_CLAUDE_MODEL_LIMIT=fable: the turns after the first, on that model (or with no --model), hit that model's own
+// limit as Claude Code says it; a set_model moves it (keep going's step-down, 0.3.34).
 // "send it off" launches a subagent and a shell to the background; they finish
 // once the file at $FAKE_CLAUDE_GATE exists (so a test can look in between).
 // FAKE_CLAUDE_SCENARIO=signedout is a sign-in that lapsed: every turn retries on
@@ -165,6 +167,7 @@ const out = (obj) => {
 };
 const ok = (request_id, response = {}) => out({ type: 'control_response', response: { subtype: 'success', request_id, response } });
 let mode = args.includes('--permission-mode') ? args[args.indexOf('--permission-mode') + 1] : 'default';
+let model = args.includes('--model') ? args[args.indexOf('--model') + 1] : null;
 let turns = 0;
 let waiting = null; // { id, resolve }
 let interrupted = false;
@@ -201,6 +204,15 @@ async function turn(text) {
       unifiedWindows: { five_hour: { utilization: 1, resetsAt }, seven_day: { utilization: 0.4, resetsAt: resetsAt + 86400 } },
       ...(process.env.FAKE_CLAUDE_CREDITS === 'off' ? { errorCode: 'credits_required', canUserPurchaseCredits: false, hasChargeableSavedPaymentMethod: false } : {}) }, session_id: sessionId });
     out({ type: 'result', subtype: 'success', is_error: true, result: `You've hit your usage limit. It resets at ${new Date(resetsAt * 1000).toISOString()}.`, session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 300 });
+    return;
+  }
+  // FAKE_CLAUDE_MODEL_LIMIT=fable: one model's own limit, not the plan's, as Claude Code 2.1.31x says it: a synthetic
+  // assistant line marked rate_limit, then an error result with the same words
+  const ownLimit = String(process.env.FAKE_CLAUDE_MODEL_LIMIT || '').toLowerCase();
+  if (ownLimit && turns > 1 && (!model || model.toLowerCase().includes(ownLimit))) {
+    const text = `You've hit your ${ownLimit[0].toUpperCase()}${ownLimit.slice(1)} limit · resets Dec 3 at 3pm (America/New_York). Switch to another model, or manage usage credits at https://claude.ai/settings/usage`;
+    out({ type: 'assistant', message: { id: `msg_lim_${turns}`, model: '<synthetic>', role: 'assistant', content: [{ type: 'text', text }] }, parent_tool_use_id: null, error: 'rate_limit', session_id: sessionId });
+    out({ type: 'result', subtype: 'success', is_error: true, result: text, session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 300 });
     return;
   }
   // "look at <address>": may the look open it? Asked of the host, as for any tool no rule allows; the answer kept
@@ -441,6 +453,7 @@ rl.on('line', (line) => {
             iguana_necktie: { utilization: 0, resets_at: at(33 * 24) }, seven_day_omelette: { utilization: 4, resets_at: at(17.5) },
             ...credits() } });
       }
+      case 'set_model': model = r.model === 'default' ? null : (r.model || null); return ok(m.request_id);
       case 'set_permission_mode':
         mode = r.mode;
         ok(m.request_id, { mode });

@@ -225,7 +225,14 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
       const from = prev ? prev.from : (modelOf?.(s) ?? null);
       const r = await move(s, step.to, { from, steps: [...(prev?.steps || []), { fam: step.from, until: famReset(step.from), at: now() }], now: step.to });
       if (disposed || !st.on || st.paused) return;
-      if (!r.ok) { notice(`Keep going could not move this conversation to ${NAMES[step.to]} (${r.error}), so it waits for ${NAMES[step.from]}'s limit to reset instead.`, 'info', 'keep'); limited(s.sid); return; }
+      if (!r.ok) {
+        notice(`Keep going could not move this conversation to ${NAMES[step.to]} (${r.error}), so it waits for ${NAMES[step.from]}'s limit to reset instead.`, 'info', 'keep');
+        // (until that model's own reset when a poll of the plan's windows said it, else as for any limit: tried again
+        // every quarter hour, a refused move would be said again each time)
+        const back = famReset(step.from);
+        if (back) wait(back + graceMs, 'limit'); else limited(s.sid);
+        return;
+      }
       audit?.write?.('keep.step', { sid: s.sid, from: step.from, to: step.to });
       notice(`${NAMES[step.from]}'s own limit was reached, so keep going moved this conversation to ${NAMES[step.to]} and goes on. It moves back to ${NAMES[step.from]} once that limit has reset.`, 'info', 'keep');
       line = stepLine(step.from, step.to);
