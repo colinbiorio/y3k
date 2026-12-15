@@ -213,7 +213,7 @@ git and y3kode's own folder are out of its reach, so **a push, a pull request
 and a private fetch that need them do not go through from the hands yet**,
 even after your yes (one whose key lies where a command can read it, the
 folder's own files say, may): they commit and say what is ready, and the engine carrying the push out
-itself is to come (0.3.33). The y3k site is reached without a question; any other
+itself is to come. The y3k site is reached without a question; any other
 host asks you on a card (a yes lasts the conversation), or in auto mode is left
 to Claude Code's own review; a host that reads as a device on your own network
 is refused, by a reading of its name that is not a lock (in auto mode a public
@@ -231,8 +231,8 @@ They can still read a `CLAUDE.md` as a file, for how
 the project is built: their note says it speaks for the folder and changes
 nothing the note says. A Claude Code that refuses the
 option is not started without it. kode's own conversations load the folder's
-setup as before. HANDS.md lists what is still to settle before the hands are
-woken. The hands need a Mac and Claude Code
+setup as before. HANDS.md lists what is still open, each line at the default
+it names. The hands need a Mac and Claude Code
 2.1.332 or newer and do not start without both, nor while your own Claude Code
 settings open the sandbox (six values, `HANDS_LOOSE_KEYS`; the start says
 which) or cannot be read, nor, as a second check, in a folder whose own
@@ -241,9 +241,11 @@ so). What your own settings let Claude Code reach, read or
 write, the hands may. The hands are told these edges once, in a note beside
 their memory (`engine.mjs` handsNote). Still in reach: a key written into the
 folder's own files, and the public internet as above. The whole list, with
-what was tried and what was not, is in HANDS.md (**the sandbox**). In 0.3.32,
-as in 0.3.31, the room's hands are switched off in the engine (`HANDS_ROOM`) until Colin's
-word on HANDS.md line 7; kode is as it was.
+what was tried and what was not, is in HANDS.md (**the sandbox**). From 0.3.33
+the room's hands are switched on in the engine (`HANDS_ROOM`), by Colin's word on
+HANDS.md line 7 (15 Dec 2026; they were off in 0.3.31 and 0.3.32), and a hands
+conversation whose row in the engine's list could not be written is ended
+before its first line; kode is as it was.
 
 **The hands, tried for real.** The tests drive a fake Claude Code; what the
 hands may do rests on what the real one does with their settings. From a

@@ -1363,7 +1363,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   // THE PICKER (Colin, 29 Nov 2026: "the first click on the model dropdown should only list the top model tiers -- a
   // second click or 'more models' option lists a longer, scrollable list of all offered models from your provider")
   // THE ROOM'S HANDS, KODE'S SIDE (s4; a second reader, 10 Dec 2026: the page's half had no test of its own). A made-up
-  // engine at 0.3.32 that carries the hands: it keeps each command, answers it, and plays its events back over the
+  // engine at 0.3.33 that carries the hands: it keeps each command, answers it, and plays its events back over the
   // bridge's stream, as y3kode does. Kode's own conversation is in /tmp/h, never picked up (no transcript to pick up).
   const handsEngine = ({ live = [], loads = {} } = {}) => {
     const sent = [];
@@ -1373,7 +1373,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     window.y3kCode = {
       cmd: async (o) => {
         sent.push(o);
-        if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.32', hands: true, sessions: live };
+        if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.33', hands: true, sessions: live };
         if (o.cmd === 'session.list') return { ok: true, sessions: [{ sid: 'k1', provider: 'claude', cwd: '/tmp/h', title: 'kode work' }] };
         if (o.cmd === 'session.load') return loads[o.sid] ? { ok: true, live: true, events: loads[o.sid] } : { ok: false };
         if (o.cmd === 'session.start') {

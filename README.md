@@ -263,7 +263,17 @@ build. Read the one for the part you are touching.
 
 ## What changed recently
 
-- **2026-12-08** (latest) — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
+- **2026-12-15** (latest) — **The room's hands are awake (y3kode 0.3.33).** Colin: "I say yes to waking the
+  hands". On a Mac with Claude Code 2.1.332 or newer, a person whose kode is paired in their browser can now let their
+  presence reach for its hands from the home screen while they talk: a conversation of its own in kode, held in Claude
+  Code's sandbox (0.3.31), started without the folder's own Claude Code setup (0.3.32), pushing, merging, publishing and
+  deploying waiting for their okay each time. The engine's switch (`HANDS_ROOM`) is on, the room asks for 0.3.33 or
+  newer (`HANDS_ENGINE`), and the one thing a read said to build first is built: a hands conversation whose row in the
+  engine's list cannot be written is ended before its first line (`NO_ROW`), since whether a conversation picked up
+  later is the hands' is read from that list. They run on the person's own Claude Code sign-in, as kode does (HANDS.md
+  line 7, his word); what is still open stays at its default, listed in HANDS.md. New installs get it at once; a
+  computer with y3kode already on it, at "update y3kode". Tests: `code-hands-engine` (53), `room-hands` (28).
+- **2026-12-08** — **The komputer works again, and Orion browses from the home screen.** Colin: "make sure
   that 'komputer' works as intended -- i asked orion to open up my instagram and tiktok from komputer but it wasn't able
   to -- the ai should be able to browse the web right from the home screen." (1) THE READING WINDOW COMES BACK: a mind
   window closed with its close light stayed hidden until a reload, so every page after it went to a window nobody could
