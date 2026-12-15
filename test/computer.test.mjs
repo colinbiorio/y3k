@@ -154,18 +154,18 @@ await ok('the loop stops when the presence asks, and when there is no y3kode or 
 // room's window each step as it happens (src/screen-card.js draws it). Nothing here answers the computer's yes.
 const watch = (steps, { status = { ok: true, able: true, granted: false }, look = { ok: true, image: 'img', w: 1280, h: 720 },
   act = { ok: true }, where = 'app', brain, maxSteps, hook } = {}) => {
-  const views = [], said = [], cmds = [];
+  const views = [], said = [], cmds = [], bodies = [];
   let use = null;
   const cmd = async (o) => {
     cmds.push(o.cmd);
     if (o.cmd === 'computer.status') return status;
     if (o.cmd === 'computer.look') return look;
-    if (o.cmd === 'computer.act') return act;
+    if (o.cmd === 'computer.act') return typeof act === 'function' ? act(o) : act;
     return { ok: true };
   };
-  const fetchFn = async () => ({ json: brain || (async () => ({ ok: true, step: steps.shift() })) });
+  const fetchFn = async (_u, init) => { try { bodies.push(JSON.parse(init.body)); } catch { bodies.push(null); } return { json: brain || (async () => ({ ok: true, step: steps.shift() })) }; };
   use = createComputerUse({ cmd, fetchFn, onSay: (s) => said.push(s), onStep: (v) => { views.push(v); hook?.(v, use); }, where: () => where, ...(maxSteps ? { maxSteps } : {}) });
-  return { views, said, cmds, use, phases: () => views.map((v) => v.phase) };
+  return { views, said, cmds, bodies, use, phases: () => views.map((v) => v.phase) };
 };
 const SHOT_NO = { ok: false, code: 'no-picture', error: 'The screen could not be captured. Give the y3k app Screen Recording in System Settings → Privacy & Security.' };
 const ACCESS_NO = { ok: false, code: 'no-access', error: 'macOS blocked it: give the y3k app Accessibility in System Settings → Privacy & Security.' };
@@ -220,6 +220,130 @@ await ok('the window hears how it ended: a no on the computer, a stop, the step 
   await busy.use.run('x');
   assert.deepEqual(busy.phases(), ['asking', 'thinking', 'failed']);
   assert.equal(busy.views[2].error, 'it could not think about the screen just now');
+});
+
+await ok('a step y3kode did not do is said on the window at once, and stays said until the next step is shown', async () => {
+  const NOPE = { ok: false, code: 'invalid', error: 'That position is not on the picture.' };
+  let n = 0;
+  const p = watch([{ action: 'click', x: 1, y: 1, label: 'Send', say: 'sending it' }, { action: 'key', key: 'return' }, { action: 'done', say: 'sent' }],
+    { status: { ok: true, able: true, granted: true }, act: () => (n++ === 0 ? NOPE : { ok: true }) });
+  assert.equal((await p.use.run('send it')).done, true);
+  assert.deepEqual(p.phases(), ['looking', 'thinking', 'acting', 'missed', 'looking', 'thinking', 'acting', 'looking', 'thinking', 'done']);
+  const m = p.views[3];
+  assert.deepEqual([m.act.action, m.act.label, m.i], ['click', 'Send', 0]);
+  assert.deepEqual(m.missed, { act: p.views[2].act, why: NOPE.error, code: 'invalid' }, 'the act, y3kode\'s why, and its code');
+  assert.equal(p.views[2].missed, undefined, 'not before it is known');
+  for (const k of [4, 5]) assert.deepEqual(p.views[k].missed, m.missed, `carried by ${p.views[k].phase}`);
+  for (const k of [6, 7, 8, 9]) assert.equal(p.views[k].missed, undefined, `gone once the next step is shown (${p.views[k].phase})`);
+  // the presence reads why in its own steps, as before
+  assert.deepEqual(p.bodies[1].steps, [{ did: 'click Send', ok: false, why: NOPE.error }]);
+  assert.deepEqual(p.said, ['sending it', 'sent']);
+  // with no words from y3kode, and with the run ending right after it: carried to the end
+  const q = watch([{ action: 'key', key: 'return' }], { status: { ok: true, able: true, granted: true }, act: { ok: false }, maxSteps: 1 });
+  assert.equal((await q.use.run('x')).limit, true);
+  assert.deepEqual(q.phases(), ['looking', 'thinking', 'acting', 'missed', 'limit']);
+  assert.deepEqual(q.views[4].missed, { act: q.views[2].act, why: '', code: '' });
+  // an answer of no shape at all is a missed step too (it may have been done), not a break
+  const u = watch([{ action: 'key', key: 'return' }], { status: { ok: true, able: true, granted: true }, act: () => undefined, maxSteps: 1 });
+  assert.equal((await u.use.run('x')).limit, true);
+  assert.deepEqual(u.phases(), ['looking', 'thinking', 'acting', 'missed', 'limit']);
+  assert.deepEqual(u.views[4].missed, { act: u.views[2].act, why: '', code: '' });
+  // one that ends the run is said as its end, and is no missed step
+  const esc = watch([{ action: 'key', key: 'return' }], { act: { ok: false, code: 'stopped', error: 'Stopped.' }, status: { ok: true, able: true, granted: true } });
+  await esc.use.run('x');
+  assert.deepEqual(esc.phases(), ['looking', 'thinking', 'acting', 'stopped']);
+  assert.equal(esc.views[3].missed, undefined);
+});
+
+await ok('a step y3kode did not do is told the moment its answer comes, not after the pause before the next look', async () => {
+  let acted = false;
+  const p = watch([{ action: 'click', x: 1, y: 1, label: 'Send' }, { action: 'done' }],
+    { status: { ok: true, able: true, granted: true }, act: () => { acted = true; return { ok: false, code: 'invalid', error: 'no' }; } });
+  const run = p.use.run('x');
+  for (let k = 0; k < 400 && !acted; k++) await new Promise((go) => setTimeout(go, 5));
+  assert.ok(acted);
+  await new Promise((go) => setTimeout(go, 100));   // well inside the 900 ms a click leaves the screen to answer
+  assert.equal(p.views.at(-1).phase, 'missed');
+  assert.equal((await run).done, true);
+});
+
+// what the console is told while fn runs (the page's own record of what broke)
+const warnings = async (fn) => {
+  const seen = [], was = console.warn;
+  console.warn = (...a) => { seen.push(a); };
+  try { await fn(); } finally { console.warn = was; }
+  return seen;
+};
+
+await ok('a run that breaks on this page ends saying so, never frozen on its last step, and the console keeps what broke', async () => {
+  let p, r;
+  const warned = await warnings(async () => {
+    p = watch([], { status: { ok: true, able: true, granted: true }, brain: async () => ({ ok: true }) });   // an answer with no step in it
+    r = await p.use.run('x');
+  });
+  assert.equal(r.ok, false);
+  assert.deepEqual(p.phases(), ['looking', 'thinking', 'failed']);
+  assert.match(p.views[2].error, /^Something on this page went wrong, so I stopped\. Ask again to go on\.$/);
+  assert.equal(p.said.at(-1), p.views[2].error);
+  assert.equal(p.use.running(), false, 'and a new run may start');
+  assert.equal(warned.length, 1);
+  assert.equal(warned[0][0], '[komputer] the run broke:');
+  assert.ok(warned[0][1] instanceof TypeError, 'with what broke');
+  // the chat's own trouble does not keep the window from being told
+  const views = [];
+  const use = createComputerUse({ cmd: async (o) => (o.cmd === 'computer.status' ? { ok: true, able: true, granted: true } : { ok: true, image: 'img', w: 1, h: 1 }),
+    fetchFn: async () => ({ json: async () => ({ ok: true }) }), onSay: () => { throw new Error('the chat broke'); }, onStep: (v) => views.push(v.phase) });
+  let r2;
+  const warned2 = await warnings(async () => { r2 = await use.run('x').catch((e) => ({ threw: String(e?.message || e) })); });
+  assert.equal(r2.threw, undefined, 'the run ends without throwing');
+  assert.equal(r2.ok, false);
+  assert.deepEqual(views, ['looking', 'thinking', 'failed']);
+  assert.equal(use.running(), false);
+  assert.equal(warned2.length, 1);
+});
+
+await ok('the chat\'s and the room\'s own trouble never stops the work, nor changes how it ends', async () => {
+  const views = [];
+  const broke = { onSay: () => { throw new Error('the chat broke'); }, onState: () => { throw new Error('the room broke'); } };
+  const use = createComputerUse({ cmd: async (o) => (o.cmd === 'computer.status' ? { ok: true, able: true, granted: true } : { ok: true, image: 'img', w: 1, h: 1 }),
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done', say: 'all sent' } }) }), ...broke, onStep: (v) => views.push(v.phase) });
+  let r;
+  const warned = await warnings(async () => { r = await use.run('x').catch((e) => ({ threw: String(e?.message || e) })); });
+  assert.equal(r.threw, undefined, 'the run ends without throwing');
+  assert.deepEqual(r, { ok: true, done: true }, 'done, as the presence said');
+  assert.deepEqual(views, ['looking', 'thinking', 'done']);
+  assert.equal(use.running(), false, 'and a new run may start');
+  assert.deepEqual(warned, [], 'not taken for a break');
+  // one at a time, said through the same guard
+  let release;
+  const held = new Promise((go) => { release = go; });
+  const busy = createComputerUse({ ...broke,
+    cmd: async (o) => { if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true }; if (o.cmd === 'computer.look') { await held; return { ok: false, code: 'declined', error: 'no' }; } return { ok: true }; } });
+  const first = busy.run('x');
+  await new Promise((go) => setTimeout(go, 0));
+  assert.deepEqual(await busy.run('y').catch((e) => ({ threw: String(e?.message || e) })), { ok: false });
+  release();
+  assert.equal((await first).ok, false);
+  assert.equal(busy.running(), false);
+});
+
+await ok('a stop given while it thinks is the end, whatever the presence answers', async () => {
+  const answers = [
+    async () => ({ ok: true, step: { action: 'done', say: 'finished anyway' } }),
+    async () => ({ ok: true, step: { action: 'ask', say: 'which one?' } }),
+    async () => ({ ok: true, step: { action: 'click', x: 1, y: 1, label: 'Send', say: 'sending it' } }),
+    async () => ({ ok: false, error: 'it could not think about the screen just now' }),
+    async () => { throw new Error('the line dropped'); },
+  ];
+  for (const [k, answer] of answers.entries()) {
+    let p = null;
+    p = watch([], { status: { ok: true, able: true, granted: true }, brain: async () => { await p.use.stop(); return answer(); } });
+    const r = await p.use.run('x');
+    assert.equal(r.stopped, true, `answer ${k}`);
+    assert.deepEqual(p.phases(), ['looking', 'thinking', 'stopped'], `answer ${k}`);
+    assert.deepEqual(p.said, ['Stopped.'], `answer ${k}: its words after the stop are not said`);
+    assert.ok(!p.cmds.includes('computer.act'), `answer ${k}`);
+  }
 });
 
 await ok('the permission words name the app y3kode runs in when it was started on the computer, not "the y3k app"', async () => {

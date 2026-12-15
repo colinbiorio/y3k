@@ -10,6 +10,10 @@
 // question is (y3kode's approval window, or the y3k app's own dialog). It
 // never answers it: trust is granted on the machine, never in the page
 // (CODE.md). When the work ends, the window says how, for a while, then goes.
+// (15 Dec 2026) A step y3kode did not do is said, with y3kode's why, until the
+// next step is shown ("may not have gone through" when it may have run in
+// part); and "stop" typed or said in the chat stops it from here, as its own
+// stop does, so the window says Stopping… for either, and each stop is sent.
 //
 // Everything it shows is text (textContent) or a JPEG picture as y3kode's look
 // makes it (a base64 data address, never a link), and the ring is placed by
@@ -24,7 +28,7 @@ export const PIC_ROOM = 200;
 export const picWidth = (w, h) => `min(100%, ${Math.round((PIC_H * w) / h)}px, calc((100vh - var(--hole-t, 0px) - var(--hole-b, 0px) - ${PIC_ROOM}px) * ${+(w / h).toFixed(4)}))`;
 export const SHOT_MAX = 5_000_000;     // the server's own cap on the picture (server.mjs /api/computer/step)
 export const ENDS = new Set(['done', 'asked', 'stopped', 'declined', 'held', 'limit', 'failed']);
-const RUN = new Set(['asking', 'looking', 'thinking', 'acting']);
+const RUN = new Set(['asking', 'looking', 'thinking', 'acting', 'missed']);
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const AT = new Set(['click', 'double', 'right', 'move', 'scroll']);   // the actions that have a place on the picture
 
@@ -65,6 +69,16 @@ export function actWords(act) {
   }
 }
 
+// A step y3kode did not do (computer.js missed: { act, why, code }), in words: what it was, and y3kode's why. '' for none.
+// Sure only when y3kode turned it down before doing anything ('invalid') or never had it ('unpaired'); one that broke
+// while it ran (typing cut off by its time limit, say), or whose answer was lost, may have been done in part.
+export function missedWords(missed) {
+  if (!missed || typeof missed !== 'object') return '';
+  const why = oneLine(missed.why, 160);
+  const sure = missed.code === 'invalid' || missed.code === 'unpaired';
+  return `${actWords(missed.act)} ${sure ? 'did not go through' : 'may not have gone through'}${why ? `: ${why}` : '.'}`;
+}
+
 // The card, from one step: { tone, head, line, note, stop, close, approve,
 // shot, alt, ratio, width, ring }. via: 'companion' (y3kode started on this
 // computer, which asks in its approval window or its Terminal) or 'app'.
@@ -74,12 +88,13 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
   const n = Math.min(max, Math.max(0, Math.floor(Number(view?.i)) || 0) + 1);
   const goal = oneLine(view?.goal, 200);
   const note = goal ? `Goal: ${goal}` : '';
+  const missed = missedWords(view?.missed);   // carried until the next act is shown: said in the note meanwhile
   const say = oneLine(view?.say, 240);
   const shot = shotSrc(view?.shot?.image);
   const w = Number(view?.shot?.w), h = Number(view?.shot?.h);
   const sized = shot && w > 0 && h > 0 && w <= 10000 && h <= 10000;
   const base = {
-    tone: 'run', head: `${who} is using your computer · step ${n} of ${max}`, line: '', note, stop: true, close: false, approve: false,
+    tone: 'run', head: `${who} is using your computer · step ${n} of ${max}`, line: '', note: missed || note, stop: true, close: false, approve: false,
     shot: sized ? shot : '', alt: `Your screen, as ${who} last saw it`,
     ratio: sized ? `${w} / ${h}` : '', width: sized ? picWidth(w, h) : '', ring: null,
   };
@@ -94,6 +109,8 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
       const does = actWords(view.act), said = oneLine(view.act?.say, 240);
       return { ...base, line: said || does, note: said ? does : note, ring: base.shot ? ringAt(view.act, view.shot) : null };
     }
+    // (still at work: the next look comes, with the stop still there)
+    case 'missed': return { ...base, line: missed || 'That step may not have gone through.', note };
     case 'done': return { ...base, ...end, tone: 'done', head: 'Done', line: say || `${who} finished.` };
     case 'asked': return { ...base, ...end, tone: 'ask', head: `${who} has a question`, line: say || 'Answer in the chat, then ask again.' };
     case 'stopped': return { ...base, ...end, tone: 'stopped', head: 'Stopped', line: 'It will not act again until you ask.' };
@@ -107,7 +124,8 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
 
 // The window. show(view) for each step the loop tells; it goes keepMs after
 // the work ends, or at its ✕. approve() opens y3kode's approval window (the
-// room's: transport.js openApproval); onStop() stops the loop (computer.js).
+// room's: transport.js openApproval); onStop() stops the loop (computer.js), from
+// its stop or from stop() (the chat's "stop").
 export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = () => 'app', approve = () => {}, onStop = () => {},
   doc = globalThis.document, keepMs = 20000 } = {}) {
   let el = null, view = null, gone = 0, stopping = false, shown = '';
@@ -144,12 +162,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     el = make('div', 'screen-card', [pic, make('div', 'sc-bar', [dot, words, make('span', 'sc-acts', [yes, halt, shut])])]);
     el.id = 'screen-card';
     yes.addEventListener('click', () => { try { approve(); } catch { /* the room's own trouble */ } });
-    halt.addEventListener('click', () => {
-      if (stopping || !view || ENDS.has(view.phase)) return;
-      stopping = true;
-      paint();
-      try { onStop(); } catch { /* the loop's own trouble */ }
-    });
+    halt.addEventListener('click', () => { stop(); });
     shut.addEventListener('click', () => close());
     doc.body.appendChild(el);
   }
@@ -181,6 +194,15 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
       ring.hidden = false;
     } else ring.hidden = true;
   }
+  // The stop: its own button, or "stop" typed or said in the chat (main.js computerLine). Each is asked of the loop (one
+  // that did not reach y3kode is sent again by the next); the window says Stopping… until the loop says it has.
+  // → true when this window shows a run, false when it shows none, so the caller stops the loop itself.
+  function stop() {
+    if (!view || ENDS.has(view.phase)) return false;
+    if (!stopping) { stopping = true; paint(); }
+    try { onStop(); } catch { /* the loop's own trouble */ }
+    return true;
+  }
   function show(v) {
     if (!v || typeof v !== 'object' || !(RUN.has(v.phase) || ENDS.has(v.phase))) return;
     clearTimeout(gone); gone = 0;
@@ -195,5 +217,5 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     el?.remove();
     el = null; view = null; stopping = false; shown = '';
   }
-  return { show, close, open: () => !!el, view: () => view };
+  return { show, close, stop, open: () => !!el, view: () => view };
 }

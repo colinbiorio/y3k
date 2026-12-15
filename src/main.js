@@ -2440,7 +2440,8 @@ const computerUse = createComputerUse({
 });
 function computerLine(text) {
   if (!computerEnabled()) return false;
-  if (computerUse.running() && /^\s*(stop|stop it|enough)\s*[.!]?\s*$/i.test(text)) { computerUse.stop(); showCaption('stopping.', 'y3k'); return true; }
+  // (the window takes it as its own stop, so it says Stopping… too; with no run on it yet, the loop is stopped here)
+  if (computerUse.running() && /^\s*(stop|stop it|enough)\s*[.!]?\s*$/i.test(text)) { if (!screenCard.stop()) computerUse.stop(); showCaption('stopping.', 'y3k'); return true; }
   const goal = goalOf(text);
   if (!goal) return false;
   showCaption(text, 'you');
