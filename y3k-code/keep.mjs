@@ -19,7 +19,9 @@
 // `keep`), and the conversation it keeps is revived from the index when it is
 // not live (a crash, an update) — the same conversation, as "continue the last
 // conversation" revives it. Three turns of its own failing in a row pause it,
-// and say so; the person stopping the conversation pauses it until they speak.
+// and say so; the person stopping the conversation pauses it until they speak,
+// and so does their "Stop every coding session" in the y3k app (0.3.42), which
+// is not a crash or an update: the engine after it does not take it up by itself.
 //
 // WHEN THE LIMIT LIFTS: Claude Code says the plan's windows as it goes
 // (rate_limit_event → usage.limits: each window's utilization and reset), and
@@ -135,7 +137,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   const lastErr = new Map();        // sid -> what a refusal said, when its last turn was refused by a limit
   const seen = new Map();           // kind|label -> the newest of each of Claude Code's windows: when one model's own limit resets
 
-  let moving = null;                // { model, picked? }: the move it is making now, and a model the person chose meanwhile
+  let moving = null;                // { model, prev, picked? }: the move it is making now, the step it was on before, and a model the person chose meanwhile
   let refusedKey = null;            // 'from>to': a move the picker refused, said once rather than each time it tries again
 
   function status() {
@@ -200,7 +202,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   async function move(s, model, next) {
     const prev = st.stepped;
     st.stepped = next;
-    const mv = moving = { model: model ?? null };
+    const mv = moving = { model: model ?? null, prev };
     let r;
     try { r = await setModel(s, model); } catch (e) { r = { ok: false, error: String(e?.message || e) }; }
     finally { if (moving === mv) moving = null; }
@@ -248,8 +250,13 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     if (!s) {
       let r = null;
       try { r = await revive(st); } catch (e) { r = { ok: false, error: String(e?.message || e) }; }
-      if (!r?.ok || !sessions.get(r.sid)) { pause('ended', `Keep going paused: the conversation could not be picked up (${r?.error || 'it is gone'}).`); return; }
+      // (0.3.42) the person stopped it, or every coding session, while it was being picked up (a second reader, 15 Dec
+      // 2026): their stop stands. Gone down, nothing more is done or written; a pick-up that failed meanwhile is not
+      // said over the stop; one that came back is followed (a line of theirs there is heard), and nothing is sent
+      if (disposed) return;
+      if (!r?.ok || !sessions.get(r.sid)) { if (st.on && !st.paused) pause('ended', `Keep going paused: the conversation could not be picked up (${r?.error || 'it is gone'}).`); return; }
       follow(st.sid, r.sid);
+      if (!st.on || st.paused) return;
       s = sessions.get(r.sid);
     }
     // never the presence's hands (0.3.27): they work while the person is in the room, and nothing speaks for them there
@@ -371,6 +378,14 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
     // The person stopped the conversation: wait for them to speak again.
     stopped(sid) {
       if (st.on && st.sid === sid) pause('stopped', null);
+    },
+    // (0.3.42) The person stopped every coding session (the y3k app's menu), this one with them: the same pause, kept
+    // on disk, so the engine that comes up after it waits for them to speak. Quitting, an update or a crash is not this.
+    stoppedAll() {
+      if (disposed || !st.on) return;
+      // a move under way is not kept as taken: the engine goes down before it is known (a second reader, 15 Dec 2026)
+      if (moving) st.stepped = moving.prev ?? null;
+      pause('stopped', null);
     },
     // Every session's events pass through here; only the kept one is acted on.
     onEvent(s, ev) {

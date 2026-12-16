@@ -21,7 +21,9 @@
 // And the one way the OS can reach in: a y3k:// link. It may say "open Code"
 // or "come forward" and nothing more — never a path, a command or a code.
 import assert from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import Module from 'node:module';
 import { EventEmitter } from 'node:events';
@@ -220,6 +222,12 @@ ok('quitting stops every coding tool first', () => {
   assert.ok(/app\.on\('before-quit', \(e\) => \{[\s\S]*?e\.preventDefault\(\);[\s\S]*?stopAll\(\{ quit: true \}\)/.test(main));
 });
 
+ok('(0.3.42) the menu\'s "Stop every coding session" is the person\'s stop; quitting and an update\'s restart are not', () => {
+  assert.ok(main.includes("{ label: 'Stop every coding session', click: () => code?.stopAll({ person: true }) },"));
+  assert.equal((main.match(/stopAll\(/g) || []).length, 2, 'the menu and quitting, nothing else');
+  assert.equal((host.match(/stopAll\(\{ person/g) || []).length, 0, 'the host itself never says a stop is the person\'s');
+});
+
 ok('it points at the live site, and can be aimed at a local one', () => {
   assert.ok(main.includes("process.env.Y3K_URL || 'https://yearthreethousand.com'"));
 });
@@ -383,6 +391,8 @@ await aok("each engine's questions are its own: an answer reaches only the engin
   const dialogs = [];
   const children = [];
   let showing = false;
+  // the app's own folder: a scratch one, where step 5 unpacks a stand-in version for an update's restart
+  const userData = mkdtempSync(join(tmpdir(), 'y3k-desktop-'));
   const frame = { url: HOME + '/' };
   const win = { isDestroyed: () => false, webContents: { getURL: () => HOME + '/', send() {}, mainFrame: frame } };
   const electron = {
@@ -396,8 +406,8 @@ await aok("each engine's questions are its own: an answer reaches only the engin
       }),
       showOpenDialog: async () => ({ canceled: true, filePaths: [] }),
     },
-    utilityProcess: { fork: () => { const c = new EventEmitter(); c.posted = []; c.postMessage = (m) => { c.posted.push(m); }; c.kill = () => {}; children.push(c); return c; } },
-    app: { isPackaged: false, getPath: () => '/nonexistent/y3k-desktop-test' },
+    utilityProcess: { fork: (file) => { const c = new EventEmitter(); c.file = file; c.posted = []; c.postMessage = (m) => { c.posted.push(m); }; c.kill = () => {}; children.push(c); return c; } },
+    app: { isPackaged: false, getPath: () => userData },
   };
   const realLoad = Module._load;
   const realShell = process.env.SHELL;
@@ -408,7 +418,7 @@ await aok("each engine's questions are its own: an answer reaches only the engin
   try { delete require.cache[file]; ({ createCodeHost } = require(file)); } finally { Module._load = realLoad; }
   try {
     const heard = [];   // what the overlay is told
-    createCodeHost({ getWin: () => win, home: HOME, onEngineEvent: (ev) => heard.push(ev) });
+    const codeHost = createCodeHost({ getWin: () => win, home: HOME, onEngineEvent: (ev) => heard.push(ev) });
     const cmd = handlers.get('y3k-code:cmd');
     const engine = async () => { const k = children.length; cmd({ senderFrame: frame, sender: win.webContents }, { cmd: 'engine.hello' }); await until(() => children.length > k); return children.at(-1); };
     const answers = (c) => c.posted.filter((m) => m.type === 'consent');
@@ -464,9 +474,33 @@ await aok("each engine's questions are its own: an answer reaches only the engin
     d5.answer(0);
     await until(() => answers(c).length > 1);
     assert.deepEqual(answers(c)[1], { type: 'consent', id: 9, allowed: false });
+
+    // 5. (0.3.42) the menu's "Stop every coding session" tells the engine the stop is the person's; an update's
+    // restart and quitting say only stop
+    const downs = (x) => x.posted.filter((m) => m.type === 'shutdown');
+    const s1 = codeHost.stopAll({ person: true });
+    assert.deepEqual(downs(c), [{ type: 'shutdown', person: true }]);
+    c.emit('message', { type: 'bye' }); await s1; c.emit('exit');
+    const e = await engine();
+    // the update's restart itself (a second reader, 15 Dec 2026): engine.update unpacked a version (here a stand-in
+    // folder), and the engine asks to be replaced by it
+    const v = join(userData, 'engine', '99.0.0');
+    mkdirSync(v, { recursive: true });
+    writeFileSync(join(v, 'ipc-host.mjs'), '// a stand-in\n');
+    writeFileSync(join(v, 'package.json'), JSON.stringify({ version: '99.0.0' }));
+    e.emit('message', { type: 'restart', version: '99.0.0' });
+    await until(() => downs(e).length > 0);
+    assert.deepEqual(downs(e), [{ type: 'shutdown' }], "an update's restart is not the person's stop");
+    e.emit('exit'); await tick(20);   // (its exit heard first: the restart waits for nothing more)
+    const f = await engine();
+    assert.equal(f.file, join(v, 'ipc-host.mjs'), 'the engine after it is the version it was replaced by');
+    const s3 = codeHost.stopAll({ quit: true });
+    assert.deepEqual(downs(f), [{ type: 'shutdown' }]);
+    f.emit('message', { type: 'bye' }); await s3;
   } finally {
     if (realShell === undefined) delete process.env.SHELL; else process.env.SHELL = realShell;
     delete require.cache[file];
+    rmSync(userData, { recursive: true, force: true });
   }
 });
 

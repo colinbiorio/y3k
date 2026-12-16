@@ -194,7 +194,7 @@ function menu() {
         { label: 'Developer tools', accelerator: mac ? 'Alt+Cmd+I' : 'Ctrl+Shift+I', click: () => win?.webContents.toggleDevTools() },
         { type: 'separator' },
         // One press stops every coding tool y3kode started, whatever the page is doing.
-        { label: 'Stop every coding session', click: () => code?.stopAll() },
+        { label: 'Stop every coding session', click: () => code?.stopAll({ person: true }) },
         { label: 'Stop the orb using this computer', click: () => code?.own({ cmd: 'computer.stop' }) },
       ],
     },

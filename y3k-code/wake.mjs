@@ -18,8 +18,8 @@
 // "always" is kept here, in the engine's settings, for the account the conversation belongs to (its owner hash), so
 // it acts with no page open, and it arms each refusal of that account's conversations by itself (wake.set). An offer
 // nobody took is gone at the reset.
-// CALLED OFF by a line of the person's before the reset (they are back), by stopping the conversation, by keep going
-// taken on for it, or by "no" / "cancel" (wake.cancel).
+// CALLED OFF by a line of the person's before the reset (they are back), by stopping the conversation (or every one:
+// the y3k app's "Stop every coding session", 0.3.42), by keep going taken on for it, or by "no" / "cancel" (wake.cancel).
 // NEVER: the presence's hands or a second opinion; anything that spends (its line is automatic, so rapid is switched
 // off and ultracode held first, engine.mjs holdForKeep); more than three of its own lines refused in a row (then it
 // offers again instead of going on).
@@ -54,7 +54,7 @@ export function wholeStep(x) {
 export const WAKE_FAILS = 3;              // its own lines refused in a row: it stops arming by itself
 export const WAKE_RECENT_MS = 120_000;    // the plan refused this recently: a turn ending in an error was that refusal
 
-// createWaker → { onEvent, arm, cancel, setAlways, status, stopped, follow, init, dispose }
+// createWaker → { onEvent, arm, cancel, setAlways, status, stopped, stoppedAll, follow, init, dispose }
 // keeping(sid): keep going is on for that conversation. revive(sid): pick an ended conversation up → { ok, sid }.
 // send(s, text, attachments, handoff, auto): engine.mjs send. setTimer/clearTimer: for tests, a clock of their own.
 // hold(s, still): what the engine puts down before a line that is not the person's (rapid, ultracode: engine.mjs
@@ -347,6 +347,9 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     onEvent, arm, cancel, follow,
     // the person stopped the conversation
     stopped: (sid) => cancel(sid, 'stopped'),
+    // (0.3.42) every coding session stopped by the person (the y3k app's menu): each one waiting for a reset is called
+    // off as its own stop would, and the disk with it, so the engine after it sends no line. "Always" stays their word.
+    stoppedAll: () => { if (disposed) return 0; let n = 0; for (const sid of [...pending.keys()]) if (cancel(sid, 'stopped')) n++; return n; },
     // (0.3.37) the person chose a model in the picker: heard as it is asked (the engine's session.setModel)
     picking: (sid, model) => picked(sid, model),
     // ACCOUNT BY ACCOUNT. "Always" for the account asking (its owner hash), and the offers and armed lines of its own

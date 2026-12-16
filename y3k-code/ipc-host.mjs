@@ -13,6 +13,8 @@
 //                 { type: 'since', id, after }        → { type: 'reply', id, result: events }
 //                 { type: 'consent', id, allowed }    (the person's answer)
 //                 { type: 'shutdown' }                → { type: 'bye' } once every tool has stopped
+//                 { type: 'shutdown', person: true }  (0.3.42: the person's "Stop every coding session", not a
+//                                                      quit or an update: what would go on by itself waits for them)
 //   here → main   { type: 'event', event }
 //                 { type: 'consent', id, kind, text } (please ask the person)
 //                 { type: 'consent.withdraw', id }    (0.3.38: that question is taken back, komputer's
@@ -73,8 +75,8 @@ export function startHost(port, { env = process.env, store = createStore(configD
   const theirs = (e) => { const h = e?.sid ? engine.ownerOf(e.sid) : (e?.ownerH || null); return !!h && h !== mine; };
   engine.subscribe((event) => { if (!theirs(event)) post({ type: 'event', event }); });
 
-  async function shutdown() {
-    engine.shutdown();
+  async function shutdown({ person = false } = {}) {
+    engine.shutdown({ person: person === true });
     orbServer.close().catch(() => {});
     for (let i = 0; i < 40 && engine.liveChildren() > 0; i++) await new Promise((r) => setTimeout(r, 100));
     reapAll();
@@ -98,7 +100,7 @@ export function startHost(port, { env = process.env, store = createStore(configD
     } else if (m.type === 'shutdown') {
       for (const fn of asking.values()) fn(false);
       asking.clear();
-      shutdown();
+      shutdown({ person: m.person === true });
     }
   });
 

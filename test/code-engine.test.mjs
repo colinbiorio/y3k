@@ -1393,7 +1393,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const s1 = { sid: 's1', cwd: '/x', provider: over.provider || 'claude', adapter: { state: 'idle' }, ...(over.hands ? { hands: true } : {}) };
     const sessions = new Map([['s1', s1]]);
     const t = { model: over.model ?? null, moves: [], asked: [], gate: null, sent: [], notes: [], audits: [], refuse: false, cfg: over.cfg || {}, s: s1 };
-    const k = createKeeper({ config: () => t.cfg, setConfig: (x) => { t.cfg = { ...t.cfg, keep: x }; }, emit: () => {}, sessions, revive: async () => ({ ok: false }),
+    const k = createKeeper({ config: () => t.cfg, setConfig: (x) => { t.cfg = { ...t.cfg, keep: x }; }, emit: () => {}, sessions, revive: over.revive || (async () => ({ ok: false })),
       send: async (s, line) => { t.sent.push(line); }, notice: (text) => { t.notes.push(text); }, audit: { write: (kind, x) => { t.audits.push({ kind, ...x }); } },
       setModel: over.noSet ? null : async (s, m) => {
         t.asked.push(m);
@@ -1404,13 +1404,135 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       },
       modelOf: () => t.model,
       idleMs: 60, busyMs: 60, restartMs: 40, graceMs: 10, retryMs: 400, stepMs: 20, stepBackMs: 100_000, ...(over.clocks || {}) });
-    t.k = k;
+    t.k = k; t.sessions = sessions;
     t.refused = (text) => k.onEvent(s1, { type: 'turn.ended', status: 'error', error: text });
     t.done = () => k.onEvent(s1, { type: 'turn.ended', status: 'success' });
     t.windows = (windows) => k.onEvent(s1, { type: 'usage.limits', windows });
     t.pick = (m) => { t.model = m; k.onEvent(s1, { type: 'model.changed', model: m }); };   // the person, in the picker
     return t;
   }
+
+  await aok('(0.3.42) every coding session stopped by the person: keep going pauses as for its own stop, on disk, until they speak; off or gone down, nothing', async () => {
+    const on = () => ({ keep: { on: true, sid: 's1', cwd: '/x', provider: 'claude', since: 1, waiting: null, paused: null, fails: 0 } });
+    const t = stepper({ cfg: on() });
+    t.k.init();
+    assert.equal(t.k.status().waiting?.reason, 'restart', 'a switch left on goes on soon, as before');
+    t.k.stoppedAll();
+    assert.deepEqual([t.k.status().paused, t.k.status().waiting], ['stopped', null]);
+    assert.deepEqual([t.cfg.keep.on, t.cfg.keep.paused], [true, 'stopped'], 'kept on disk for the engine after it');
+    await tick(120);
+    assert.deepEqual(t.sent, [], 'nothing sent');
+    t.k.dispose();
+    // the engine after it: still paused, nothing scheduled
+    const t2 = stepper({ cfg: t.cfg });
+    t2.k.init();
+    assert.deepEqual([t2.k.status().on, t2.k.status().paused, t2.k.status().waiting], [true, 'stopped', null]);
+    await tick(120);
+    assert.deepEqual(t2.sent, []);
+    // the person speaks: it goes on as before
+    t2.k.onEvent(t2.s, { type: 'message.user', text: 'I am back' });
+    assert.equal(t2.k.status().paused, null);
+    t2.k.dispose();
+    // off: nothing written; gone down: nothing changed
+    const t3 = stepper();
+    t3.k.init(); t3.k.stoppedAll();
+    assert.deepEqual(t3.cfg, {});
+    t3.k.dispose();
+    const t4 = stepper({ cfg: on() });
+    t4.k.init(); t4.k.dispose(); t4.k.stoppedAll();
+    assert.equal(t4.cfg.keep.paused, null, 'a keeper gone down changed the disk');
+  });
+
+  await aok('(0.3.42) a pick-up under way when the person stops: their stop stands, and nothing is said into what came back (a second reader, 15 Dec 2026)', async () => {
+    const on = () => ({ keep: { on: true, sid: 's1', cwd: '/x', provider: 'claude', since: 1, waiting: null, paused: null, fails: 0 } });
+    // the engine came up and the conversation is not up yet, so it is picked up (revive): held until `go`, then it
+    // fails, or comes back as s2
+    const run = async (back, stop = null) => {
+      let go; const gate = new Promise((r) => { go = r; });
+      const t = stepper({ cfg: on(), revive: async () => {
+        t.revived = (t.revived | 0) + 1;
+        await gate;
+        if (!back) return { ok: false, error: 'it is gone' };
+        t.sessions.set('s2', { sid: 's2', cwd: '/x', provider: 'claude', adapter: { state: 'idle' } });
+        return { ok: true, sid: 's2' };
+      } });
+      t.sessions.delete('s1');
+      t.k.init();
+      await until(() => t.revived === 1, 1000);
+      stop?.(t);
+      go();
+      await tick(60);
+      return t;
+    };
+    const unsaid = (t) => !t.notes.some((n) => /could not be picked up/.test(n));
+    // with no stop, as before: a pick-up that fails pauses, said; one that comes back is followed and goes on
+    const f0 = await run(false);
+    assert.equal(f0.k.status().paused, 'ended');
+    assert.ok(!unsaid(f0), f0.notes.join(' | '));
+    f0.k.dispose();
+    const b0 = await run(true);
+    assert.equal(b0.k.status().sid, 's2');
+    assert.equal(b0.sent.length, 1, 'it went on in what came back');
+    b0.k.dispose();
+    for (const back of [false, true]) {
+      const how = back ? 'came back' : 'failed';
+      // every coding session stopped (the app's menu), the engine gone down: the stop stands on disk, as it was
+      const a = await run(back, (t) => { t.k.stoppedAll(); t.k.dispose(); });
+      assert.deepEqual([a.cfg.keep.on, a.cfg.keep.paused, a.cfg.keep.sid], [true, 'stopped', 's1'], `the stop was written over (${how})`);
+      assert.deepEqual(a.sent, [], `it spoke into what came back (${how})`);
+      assert.ok(unsaid(a), a.notes.join(' | '));
+      // this conversation stopped: the stop stands; what came back is followed, so a line of theirs there is heard
+      const c = await run(back, (t) => t.k.stopped('s1'));
+      assert.deepEqual([c.k.status().paused, c.cfg.keep.paused], ['stopped', 'stopped'], `the stop was written over (${how})`);
+      assert.deepEqual(c.sent, [], `it spoke into what came back (${how})`);
+      assert.ok(unsaid(c), c.notes.join(' | '));
+      if (back) {
+        assert.equal(c.k.status().sid, 's2', 'what came back is followed');
+        c.k.onEvent(c.sessions.get('s2'), { type: 'message.user', text: 'I am back' });
+        assert.equal(c.k.status().paused, null, 'and a line of theirs there is heard');
+      }
+      c.k.dispose();
+      // switched off meanwhile: nothing said, nothing sent
+      const o = await run(back, (t) => t.k.set({ on: false }));
+      assert.deepEqual([o.k.status().on, o.k.status().paused, o.sent], [false, null, []], `switched off (${how})`);
+      assert.ok(unsaid(o), o.notes.join(' | '));
+      o.k.dispose();
+    }
+  });
+
+  await aok('(0.3.42) a model move under way when every coding session is stopped is not kept as taken (a second reader, 15 Dec 2026)', async () => {
+    // a step down under way: the disk keeps no step
+    const t = stepper({ model: 'fable' });
+    t.k.set({ on: true, sid: 's1' });
+    let release; t.gate = new Promise((r) => { release = r; });
+    t.refused(ownLimit('Fable'));
+    await until(() => t.asked.length === 1, 1000);
+    assert.equal(t.k.status().stepped?.now, 'opus', 'the step is set first, as it moves');
+    t.k.stoppedAll(); t.k.dispose();
+    assert.equal(t.cfg.keep.paused, 'stopped');
+    assert.equal(t.cfg.keep.stepped, undefined, 'a step under way was kept as taken');
+    release(); await tick(40);
+    assert.equal(t.cfg.keep.stepped, undefined);
+    assert.deepEqual(t.sent, []);
+    // a move back under way (that model's limit has reset): the disk keeps the step it was on
+    const t1 = Date.now();
+    const u = stepper({ model: 'fable' });
+    u.windows([{ kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: t1 + 300 }]);
+    u.k.set({ on: true, sid: 's1' });
+    u.refused(ownLimit('Fable'));
+    await until(() => u.sent.length === 1, 1000);
+    assert.equal(u.cfg.keep.stepped?.now, 'opus');
+    await tick(Math.max(0, t1 + 330 - Date.now()));
+    let release2; u.gate = new Promise((r) => { release2 = r; });
+    u.done();
+    await until(() => u.asked.length === 2, 1000);
+    assert.equal(u.k.status().stepped, undefined, 'the step is let go first, as it moves back');
+    u.k.stoppedAll(); u.k.dispose();
+    assert.equal(u.cfg.keep.paused, 'stopped');
+    assert.equal(u.cfg.keep.stepped?.now, 'opus', 'a move back under way was kept as taken');
+    release2(); await tick(40);
+    assert.equal(u.sent.length, 1);
+  });
 
   ok('one model\'s own limit is told from the whole plan\'s, and the line after a step says why', () => {
     assert.deepEqual(MODEL_STEPS, ['fable', 'opus', 'sonnet', 'haiku']);

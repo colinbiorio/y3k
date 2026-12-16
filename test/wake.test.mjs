@@ -1099,6 +1099,57 @@ await ok('the step\'s sheet and its words in the terms: its own line word for wo
   assert.equal(validateCommand({ cmd: 'wake.set', always: true, step: 'yes' }).ok, false);
 });
 
+// THE PERSON'S STOP OF EVERY CODING SESSION (0.3.42): the y3k app's "Stop every coding session". Every line waiting
+// for a reset is called off, armed or only offered, and the disk with it, so the engine that comes up after it sends
+// none. "Always" stays the person's word.
+await ok('(0.3.42) every coding session stopped by the person: each line waiting for a reset is called off, on disk too, and the next engine sends none; "always" stays', async () => {
+  const c = clockOf(1_000_000);
+  const sessions = new Map();
+  const said = [], sent = [];
+  let conf = { wake: { always: { '': true } } };
+  const mk = () => createWaker({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, sessions, emit: (e) => said.push(e), config: () => conf,
+    setConfig: (x) => { conf = { ...conf, wake: x }; }, ownerOf: (sid) => (sid[0] === 'b' ? 'HB' : null), send: async (x) => { sent.push(x.sid); } });
+  const last = (sid) => said.filter((e) => e.type === 'wake.changed' && e.sid === sid).at(-1);
+  const w = mk();
+  const a = { sid: 'a'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+  const b = { sid: 'b'.repeat(16), cwd: '/x', provider: 'claude', adapter: { state: 'idle' } };
+  for (const x of [a, b]) { sessions.set(x.sid, x); w.onEvent(x, { type: 'turn.ended', status: 'error', error: "You've hit your limit · resets 4pm" }); }
+  assert.deepEqual([last(a.sid).state, last(b.sid).state], ['armed', 'offered'], 'one armed by "always", one only offered');
+  assert.deepEqual(Object.keys(conf.wake.armed), [a.sid]);
+  const before = JSON.parse(JSON.stringify(conf));   // the disk as a quit or an update leaves it
+  assert.equal(w.stoppedAll(), 2);
+  assert.deepEqual([last(a.sid).state, last(a.sid).why, last(b.sid).state, last(b.sid).why], ['none', 'stopped', 'none', 'stopped'], 'each said as its own stop says it');
+  assert.deepEqual(conf.wake.armed, {}, 'the disk with it');
+  assert.deepEqual(conf.wake.always, { '': true }, '"always" stays the person\'s word');
+  assert.equal(w.stoppedAll(), 0, 'nothing left to call off');
+  await c.to(c.now() + KEEP_RETRY_MS + KEEP_RESTART_MS + 1);
+  await tick(30);
+  assert.deepEqual(sent, [], 'no line from this engine');
+  w.dispose();
+  assert.equal(w.stoppedAll(), 0, 'a waker gone down does nothing');
+  // the engine after it: nothing armed, nothing sent
+  const w2 = mk();
+  w2.init();
+  await c.to(c.now() + KEEP_RESTART_MS + KEEP_RETRY_MS + 1);
+  await tick(30);
+  assert.deepEqual(sent, [], 'no line from the engine after it');
+  w2.dispose();
+  // a waker gone down does nothing, even with a line still armed
+  conf = JSON.parse(JSON.stringify(before));
+  const w0 = mk();
+  w0.init(); w0.dispose();
+  assert.equal(w0.stoppedAll(), 0, 'a waker gone down called a line off');
+  assert.deepEqual(Object.keys(conf.wake.armed), [a.sid], 'or wrote the disk');
+  // where the stop was a quit or an update's: the line armed goes on after it, as before
+  conf = before;
+  const w3 = mk();
+  w3.init();
+  await c.to(c.now() + KEEP_RESTART_MS + KEEP_RETRY_MS + 1);
+  await until(() => sent.length === 1, 'the armed line after a quit');
+  assert.deepEqual(sent, [a.sid]);
+  w3.dispose();
+});
+
 clearTimeout(watchdog);
 rmSync(base, { recursive: true, force: true });
 console.log(`\n${passed} checks passed.`);

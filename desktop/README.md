@@ -49,7 +49,10 @@ asks: a reload (⌘R) keeps every coding session running, and quitting the app
 stops every coding tool before it goes. The folder a session runs in comes from
 the OS's own picker, and every yes that matters — trusting a folder, adding a
 connector — is a native dialog that defaults to *Don't allow*.
-**Room → Stop every coding session** stops them all at once.
+**Room → Stop every coding session** stops them all at once, as your own stop
+of each (0.3.42): keep going waits for you to speak, and a line set to go on
+after a limit's reset is called off. Quitting the app is not a stop: keep going
+picks the conversation up again when the app opens.
 
 ## Opening it from the site: `y3k://code`
 
