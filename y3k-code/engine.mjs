@@ -1579,9 +1579,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (h && h !== ownerH) return { ...(id ? { id } : {}), ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
     }
     ctx = { ...ctx, ownerH };
-    // (0.3.41: computer.status is asked every second or two while komputer's presence thinks; its looks, acts and stops
-    // keep their own lines)
-    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|wake\.status|computer\.status)/.test(cmd)) {
+    // (0.3.41: computer.status about a run is asked every second or two while komputer's presence thinks, so it keeps no
+    // line; the one that starts a run, and its looks, acts and stops, keep theirs)
+    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|wake\.status)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)) {
       audit.write('cmd', { cmd, via: ctx.via || null, origin: ctx.origin || null, sid: args.sid || null });
     }
     try {
@@ -1594,6 +1594,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   }
 
   function shutdown() {
+    // (0.3.41) komputer first, as for a stop: every run ends, typing under way is cut, its question is taken back
+    try { computer.stop(); } catch { /* ignore */ }
     keeper.dispose();
     waker.dispose();
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed

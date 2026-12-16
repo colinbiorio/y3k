@@ -6,7 +6,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { installDom } from './fakes/mini-dom.mjs';
 import { screenCard, shotSrc, ringAt, actWords, missedWords, createScreenCard, ENDS, PIC_H, SHOT_MAX, picWidth } from '../src/screen-card.js';
-import { createComputerUse, createComputerChat, setEnabled } from '../src/computer.js';
+import { createComputerUse, createComputerChat, setEnabled, RESTARTED_LINE } from '../src/computer.js';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
@@ -468,6 +468,14 @@ await ok('the words that matter are whole (where to answer, what it asks, how it
   assert.match(card, /z-index: 44;/);
   assert.match(card, /top: calc\(var\(--hole-t, 0px\) \+ 48px\)/);
   assert.match(card, /max-height: calc\(100vh - var\(--hole-t, 0px\) - var\(--hole-b, 0px\) - 60px\); overflow-y: auto;/);
+});
+
+await ok('(0.3.41) a run y3kode\'s restart ended says so on the window; a stop says as before', () => {
+  const v = (more = {}) => screenCard({ phase: 'stopped', goal: 'g', i: 0, max: 30, ...more }, { name: 'Orion' });
+  assert.deepEqual([v({ why: 'restarted' }).head, v({ why: 'restarted' }).line], ['Stopped', RESTARTED_LINE], 'the page\'s own words');
+  assert.equal(v().line, 'It will not act again until you ask.');
+  assert.equal(v({ why: 'something' }).line, 'It will not act again until you ask.');
+  assert.equal(screenCard({ phase: 'declined', goal: 'g', why: 'restarted' }).line, 'Your computer did not say yes.', 'a stopped run only');
 });
 
 console.log(`\n${passed} checks passed.`);

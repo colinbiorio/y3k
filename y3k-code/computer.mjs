@@ -66,9 +66,10 @@
 //    and its menu too, which the page does not hear), so that run's next look
 //    or act answers stopped at once: it is not asked again, and a yes given to a
 //    new run carries on neither it nor a step of it under way. status({ run })
-//    says whether a stop ended that run, and gives nothing (the page asks while
-//    the presence thinks). A page from before carries no ticket and is answered
-//    as before.
+//    says whether that run is over, and why, and gives nothing (the page asks
+//    while the presence thinks). A ticket from before y3kode started again is
+//    over too, and is said so (why 'restarted'), never as a stop. A page from
+//    before carries no ticket and is answered as before.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -224,15 +225,22 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
 
   const STOPPED = () => ({ ok: false, code: 'stopped', error: 'Stopped.' });
-  // (0.3.41) a ticket this engine gave that no stop has ended since
-  const ticketOk = (t) => {
+  // (0.3.41) a run from before y3kode started again: over. This engine cannot tell whether the one before it was shut
+  // down (the app's "Stop every coding session") or restarted, so the words say both
+  const RESTARTED = () => ({ ok: false, code: 'stopped', why: 'restarted', error: 'y3kode stopped or restarted, so this run ended. Ask again to go on.' });
+  // (0.3.41) why the run with this ticket is over: null while it goes on (a ticket this engine gave that no stop has
+  // ended since); 'stopped' when a stop ended it (or this engine has not given it yet); 'restarted' when this engine
+  // never gave it (another engine's, from before a restart, or of another shape)
+  const ticketWhy = (t) => {
     const m = /^([0-9a-f]{12})\.([1-9]\d{0,11})$/.exec(String(t));
-    if (!m || m[1] !== boot) return false;
+    if (!m || m[1] !== boot) return 'restarted';
     const n = Number(m[2]);
-    return n > endedTo && n <= issued;
+    return n > endedTo && n <= issued ? null : 'stopped';
   };
-  // a look or act from a run a stop ended (or with a ticket this engine never gave): stopped at once
+  const ticketOk = (t) => ticketWhy(t) === null;
+  // a look or act from a run that is over: stopped at once, saying why
   const ended = (c) => c?.run != null && !ticketOk(c.run);
+  const endedAnswer = (c) => (ticketWhy(c.run) === 'restarted' ? RESTARTED() : STOPPED());
   // → null when allowed, else what to answer: not allowed, or stopped (a yes to a question asked before a stop)
   const standing = () => !!granted && now() - lastUse < IDLE_MS;   // a yes still good: nothing to ask
   async function yes() {
@@ -298,7 +306,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     if (!able) return NOT_HERE;
     // (0.3.41) its run was ended by a stop: it is not asked again, and nothing is looked at
     const over = () => stopped || ended(c);
-    if (ended(c)) return STOPPED();
+    if (ended(c)) return endedAnswer(c);
     // (with no yes standing it would ask one, on top of a question already waiting; a picture alone clicks nothing, so a
     // look on a yes it has goes on)
     if (!standing()) { const held = waiting(); if (held) return held; }
@@ -308,8 +316,8 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     const dir = mkdtempSync(join(tmpDir, 'look-'));
     try {
       const f = join(dir, 'screen.jpg');
-      const c = await runner('screencapture', ['-x', '-m', '-t', 'jpg', f], { timeout: 15000 });
-      if (c.code !== 0) return { ok: false, code: 'no-picture', error: 'The screen could not be captured. Give the y3k app Screen Recording in System Settings → Privacy & Security.' };
+      const cap = await runner('screencapture', ['-x', '-m', '-t', 'jpg', f], { timeout: 15000 });
+      if (cap.code !== 0) return { ok: false, code: 'no-picture', error: 'The screen could not be captured. Give the y3k app Screen Recording in System Settings → Privacy & Security.' };
       await runner('sips', ['-Z', String(LOOK_MAX), f], { timeout: 15000 });
       const dims = await runner('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', f], { timeout: 8000 });
       const w = Number(/pixelWidth:\s*(\d+)/.exec(dims.stdout)?.[1]), h = Number(/pixelHeight:\s*(\d+)/.exec(dims.stdout)?.[1]);
@@ -327,6 +335,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     if (!able) return NOT_HERE;
     // (0.3.41) stopped, or its run ended by a stop: a yes given to a new run since does not carry it on
     const over = () => stopped || ended(a);
+    if (ended(a)) return endedAnswer(a);
     if (over()) return STOPPED();
     const held = waiting();   // (asked first, it would only add a question to the one waiting)
     if (held) return held;
@@ -408,10 +417,11 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     return { ok: true };
   }
 
-  // (0.3.41) asked about a run (c.run): whether a stop ended it, and nothing is given; else a new run's ticket
+  // (0.3.41) asked about a run (c.run): whether it is over, and why ('stopped', or 'restarted': this engine never gave
+  // it), and nothing is given; else a new run's ticket
   function status(c = {}) {
     const base = { ok: true, able, granted: !!granted && now() - lastUse < IDLE_MS, stopped };
-    if (c?.run != null) return { ...base, ended: !ticketOk(c.run) };
+    if (c?.run != null) { const why = ticketWhy(c.run); return { ...base, ended: why !== null, ...(why ? { why } : {}) }; }
     issued += 1;
     return { ...base, run: `${boot}.${issued}` };
   }

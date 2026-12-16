@@ -32,6 +32,9 @@ const RUN = new Set(['asking', 'looking', 'thinking', 'acting', 'missed']);
 // (15 Dec 2026) why a stop came, when it changes what the person does next: komputer switched off cannot be asked
 // again until it is switched on (computer.js createComputerChat)
 const STOPPED_BY = { 'switched off': 'Switched off: it will not act again until you switch it on and ask.' };
+// (0.3.41) y3kode started again, so the run ended, shut down first or restarted (the page's own words, computer.js
+// RESTARTED_LINE)
+const RESTARTED = 'y3kode stopped or restarted, so this run ended. Ask again to go on.';
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const AT = new Set(['click', 'double', 'right', 'move', 'scroll']);   // the actions that have a place on the picture
 
@@ -116,7 +119,7 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
     case 'missed': return { ...base, line: missed || 'That step may not have gone through.', note };
     case 'done': return { ...base, ...end, tone: 'done', head: 'Done', line: say || `${who} finished.` };
     case 'asked': return { ...base, ...end, tone: 'ask', head: `${who} has a question`, line: say || 'Answer in the chat, then ask again.' };
-    case 'stopped': return { ...base, ...end, tone: 'stopped', head: 'Stopped', line: 'It will not act again until you ask.' };
+    case 'stopped': return { ...base, ...end, tone: 'stopped', head: 'Stopped', line: view?.why === 'restarted' ? RESTARTED : 'It will not act again until you ask.' };
     case 'declined': return { ...base, ...end, tone: 'stopped', head: 'Not allowed', line: 'Your computer did not say yes.' };
     // (y3kode 0.3.36) a question was waiting for the person, so nothing was clicked: theirs to answer, not a failure
     case 'held': return { ...base, ...end, tone: 'ask', head: 'A question is waiting for you', line: oneLine(view?.error, 240) || 'Answer it, then ask again.' };
