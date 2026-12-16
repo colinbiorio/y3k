@@ -2,12 +2,12 @@
 // (y3k-code/computer.mjs) and the page's loop (src/computer.js), with every
 // outside thing faked: no screen is captured and no key is pressed here.
 import assert from 'node:assert';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createComputer, checkAction, parseKey, script, ACTIONS, MAX_TYPE, IDLE_MS, WAITING, ACT_MS, ASKING, PROBE, TYPE_CHUNK, TYPE_MS, chunks, ASK_HINT_MS, HOLD_GRACE_MS, SHOW_MS, holdFor, stepMs } from '../y3k-code/computer.mjs';
 import { run as runProc } from '../y3k-code/proc.mjs';
-import { createComputerUse, createComputerChat, goalOf, honestLine, onSwitched, setEnabled, enabled, FLAG } from '../src/computer.js';
+import { createComputerUse, createComputerChat, goalOf, honestLine, onSwitched, setEnabled, enabled, FLAG, RESTARTED_LINE, ASK_MS, POLL_MS } from '../src/computer.js';
 import { COMMANDS, EVENTS, validateCommand } from '../y3k-code/protocol.mjs';
 import { KINDS, describe } from '../y3k-code/consent.mjs';
 
@@ -230,6 +230,12 @@ await ok('the window hears how it ended: a no on the computer, a stop, the step 
   assert.equal((await lim.use.run('x')).limit, true);
   assert.deepEqual(lim.phases(), ['looking', 'thinking', 'acting', 'limit']);
   assert.equal(lim.views[3].max, 1);
+  // (0.3.41, second read) a stop that lands during the last step is said as a stop, not as the step limit
+  const last = watch([{ action: 'key', key: 'return' }], { maxSteps: 1, status: { ok: true, able: true, granted: true },
+    hook: (v, use) => { if (v.phase === 'acting') use.stop(); } });
+  assert.equal((await last.use.run('x')).stopped, true, 'stopped, not paused at the limit');
+  assert.deepEqual(last.phases(), ['looking', 'thinking', 'acting', 'stopped']);
+  assert.ok(last.said.includes('Stopped.') && !last.said.some((s) => s.startsWith('I stopped after')));
   const busy = watch([], { brain: async () => ({ ok: false, error: 'it could not think about the screen just now' }) });
   await busy.use.run('x');
   assert.deepEqual(busy.phases(), ['asking', 'thinking', 'failed']);
@@ -1131,6 +1137,559 @@ await ok("each shown step says its end and the most it can take, and an empty ke
   assert.equal(no.need, 'automation');
   assert.equal(no.asking, undefined, 'refused, not asking');
   assert.deepEqual(said(events), ['action:1', 'asking:true', 'asking:false', 'acted:1']);
+});
+
+// KOMPUTER HEARS A STOP ON THE COMPUTER (y3kode 0.3.41, 15 Dec 2026). Esc on the y3k app's bar (or its menu) stops
+// y3kode, and the page did not hear it: its next look asked the person again, and a yes carried the stopped run on.
+// Now each run has a ticket, and a stop ends every ticket given before it.
+const tick = () => new Promise((go) => setImmediate(go));
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
+
+await ok('(0.3.41) each run has a ticket, and a stop ends every run going on: its next look or act is stopped at once, never asked again', async () => {
+  const log = [];
+  let asked = 0;
+  const c = createComputer({ ask: async () => { asked += 1; return true; }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(log), wait: async () => {} });
+  const a = c.status().run, b = c.status({}).run;
+  assert.match(a, /^[0-9a-f]{12}\.1$/, 'given when no run is named');
+  assert.equal(b, `${a.split('.')[0]}.2`, 'each run its own, from the same engine');
+  assert.equal((await c.look({ run: a })).ok, true);
+  assert.equal(asked, 1);
+  assert.deepEqual(await c.act({ action: 'click', x: 1, y: 1, run: a }), { ok: true });
+  assert.deepEqual(c.status({ run: a }), { ok: true, able: true, granted: true, stopped: false, ended: false }, 'asked about a run: nothing is given');
+  c.stop();   // Esc on the y3k app's bar: the page does not hear it
+  const n = log.length;
+  assert.equal(c.status({ run: a }).ended, true);
+  assert.equal(c.status({ run: b }).ended, true, 'every run going on');
+  assert.equal((await c.look({ run: a })).code, 'stopped', 'its next look is stopped');
+  assert.equal(asked, 1, 'not asked again');
+  assert.equal((await c.act({ action: 'click', x: 1, y: 1, run: a })).code, 'stopped');
+  assert.equal(log.length, n, 'nothing ran');
+  // a new run is asked afresh, and its yes does not carry the stopped one on
+  const d = c.status().run;
+  assert.equal(d, `${a.split('.')[0]}.3`);
+  assert.equal(c.status({ run: d }).ended, false);
+  assert.equal((await c.look({ run: d })).ok, true);
+  assert.equal(asked, 2, 'the new run is asked');
+  assert.equal((await c.look({ run: a })).code, 'stopped', 'the stopped run stays stopped after the new yes');
+  assert.equal((await c.act({ action: 'click', x: 1, y: 1, run: b })).code, 'stopped');
+  assert.equal(asked, 2);
+  assert.deepEqual(await c.act({ action: 'click', x: 1, y: 1, run: d }), { ok: true });
+  // tickets it never gave: another engine's, one not given yet, odd shapes; asking about one gives nothing
+  const boot = a.split('.')[0], other = boot === '0'.repeat(12) ? '1'.repeat(12) : '0'.repeat(12);
+  for (const run of [`${other}.3`, `${boot}.4`, `${boot}.03`, `${boot}.0`, `${boot}.-1`, 'x', '', ` ${d}`, `${d} `]) {
+    assert.equal(c.status({ run }).ended, true, run);
+    assert.equal((await c.act({ action: 'click', x: 1, y: 1, run })).code, 'stopped', run);
+    assert.equal((await c.look({ run })).code, 'stopped', run);
+  }
+  assert.equal(c.status().run, `${boot}.4`, 'nothing was given meanwhile');
+  assert.equal(asked, 2);
+  // another engine's tickets (y3kode restarted, say) are none here, whatever their numbers
+  const c2 = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {} });
+  for (let i = 0; i < 6; i++) c2.status();
+  assert.equal(c2.status({ run: a }).ended, true, 'another engine\'s ticket');
+  assert.equal((await c2.act({ action: 'click', x: 1, y: 1, run: d })).code, 'stopped');
+  // a page from before carries no ticket, and is answered as before
+  assert.equal((await c.look()).ok, true);
+  assert.deepEqual(await c.act({ action: 'click', x: 1, y: 1 }), { ok: true });
+  c.stop();
+  assert.equal((await c.act({ action: 'click', x: 1, y: 1 })).code, 'stopped', 'stopped, as before');
+  assert.equal(c.status({ run: `${boot}.4` }).ended, true, 'a ticket given before the stop is ended');
+  assert.equal(c.status({ run: c.status().run }).ended, false, 'one given after it is not');
+});
+
+await ok('(0.3.41) a step under way when the stop came does not land, even when a new run\'s yes comes first', async () => {
+  // shown, in its flight, when Esc is pressed; a new run (another page) is asked and the person says yes; then the
+  // flight ends: the stopped run's click does not land
+  const log = [];
+  let release = null;
+  const c = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(log), wait: () => new Promise((go) => { release = go; }) });
+  const a = c.status().run;
+  assert.equal((await c.look({ run: a })).ok, true);
+  const going = c.act({ action: 'click', x: 1, y: 1, run: a });
+  for (let i = 0; i < 20 && !release; i++) await tick();
+  assert.ok(release, 'shown, in its flight');
+  c.stop();
+  const b = c.status().run;
+  assert.equal((await c.look({ run: b })).ok, true, 'a new run, its yes given');
+  const n = log.length;
+  release();
+  assert.equal((await going).code, 'stopped', 'the stopped run\'s step does not land');
+  assert.equal(log.length, n, 'nothing ran');
+
+  // an open's last check, just before the page opens, is its run's too
+  let gate = null;
+  const o = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {},
+    open: async (_url, _ctx, last) => { await new Promise((go) => { gate = go; }); return last() || { ok: true }; } });
+  const r1 = o.status().run;
+  const opening = o.act({ action: 'open', url: 'https://example.com/', run: r1 });
+  for (let i = 0; i < 20 && !gate; i++) await tick();
+  assert.ok(gate, 'the opener is looking the name up');
+  o.stop();
+  assert.equal((await o.look({ run: o.status().run })).ok, true, 'a new run, its yes given');
+  gate();
+  assert.equal((await opening).code, 'stopped', 'the stopped run\'s page does not open');
+
+  // the empty keystroke before typing: answered after the stop and a new yes, the typing does not go
+  const sent = [];
+  let answer = null;
+  const runner = async (bin, args, opt) => {
+    if (bin === 'osascript' && /System Events/.test(String(args[3]))) { sent.push(String(args[3]).slice(0, 40)); if (!answer) return new Promise((go) => { answer = go; }); }
+    return fakeRun([])(bin, args, opt);
+  };
+  const k = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+  const t1 = k.status().run;
+  const typing = k.act({ action: 'type', text: 'hello', run: t1 });
+  for (let i = 0; i < 20 && !answer; i++) await tick();
+  assert.ok(answer, 'the empty keystroke went');
+  k.stop();   // (the fake keeps waiting: its answer comes after the stop and the new yes, and is the stopped run's)
+  assert.equal((await k.look({ run: k.status().run })).ok, true, 'a new run, its yes given');
+  answer({ code: 0, stdout: '', stderr: '' });
+  assert.equal((await typing).code, 'stopped');
+  assert.equal(sent.length, 1, 'only the empty keystroke went: nothing was typed');
+});
+
+await ok('(0.3.41) stopped while it looked: the picture is neither given nor kept, with a ticket or without', async () => {
+  for (const withTicket of [true, false]) {
+    let shoot = null;
+    const runner = async (bin, args, o) => { if (bin === 'screencapture') await new Promise((go) => { shoot = go; }); return fakeRun([])(bin, args, o); };
+    const c = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+    const looking = c.look(withTicket ? { run: c.status().run } : {});
+    for (let i = 0; i < 20 && !shoot; i++) await tick();
+    assert.ok(shoot, 'capturing');
+    c.stop();
+    shoot();
+    const r = await looking;
+    assert.equal(r.code, 'stopped', String(withTicket));
+    assert.equal(r.image, undefined);
+    // its picture was not kept: after a new yes, a click still needs a look of its own
+    const next = c.status().run;
+    shoot = null;
+    const again = c.look({ run: next });
+    for (let i = 0; i < 20 && !shoot; i++) await tick();
+    assert.equal((await c.act({ action: 'click', x: 1, y: 1, run: next })).code, 'invalid', 'no picture kept: look first');
+    shoot();
+    assert.equal((await again).ok, true);
+  }
+  // stopped while it looked, and another run's yes came before its picture: the stopped run is still not given it
+  let first = null, shots = 0;
+  const runner = async (bin, args, o) => { if (bin === 'screencapture' && ++shots === 1) await new Promise((go) => { first = go; }); return fakeRun([])(bin, args, o); };
+  const c = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {} });
+  const looking = c.look({ run: c.status().run });
+  for (let i = 0; i < 20 && !first; i++) await tick();
+  assert.ok(first, 'capturing');
+  c.stop();   // Esc on the bar
+  assert.equal((await c.look({ run: c.status().run })).ok, true, 'another run, its yes given');
+  first();
+  const r = await looking;
+  assert.equal(r.code, 'stopped', 'the stopped run is not given the picture');
+  assert.equal(r.image, undefined);
+});
+
+await ok('(0.3.41) the protocol carries a run\'s ticket on status, look and act; a stop names none', () => {
+  for (const cmd of ['computer.status', 'computer.look']) {
+    assert.equal(validateCommand({ cmd }).ok, true, `${cmd} with none (a page from before)`);
+    assert.equal(validateCommand({ cmd, run: '0123456789ab.1' }).ok, true, cmd);
+    assert.equal(validateCommand({ cmd, run: 'x'.repeat(41) }).ok, false, 'at most 40');
+    assert.equal(validateCommand({ cmd, run: 5 }).ok, false, 'a string');
+  }
+  assert.equal(validateCommand({ cmd: 'computer.act', action: 'click', x: 1, y: 1, run: '0123456789ab.1' }).ok, true);
+  assert.equal(validateCommand({ cmd: 'computer.stop', run: '0123456789ab.1' }).ok, false, 'a stop ends every run: it names none');
+  // y3kode passes the ticket on, and keeps no line for each status the page asks while the presence thinks (the status
+  // that starts a run, and its looks, acts and stops, keep theirs)
+  const src = readFileSync(new URL('../y3k-code/engine.mjs', import.meta.url), 'utf8');
+  assert.ok(src.includes("'computer.status': async (c) => computer.status(c),"));
+  assert.ok(src.includes("'computer.look': async (c) => computer.look(c),"));
+  assert.ok(src.includes("'computer.act': async (c, ctx) => computer.act(c, ctx),"));
+  const at = src.indexOf("audit.write('cmd', { cmd,");
+  const skip = src.slice(src.lastIndexOf('if (!/^(', at), at);
+  assert.ok(skip.includes("|wake\\.status)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)"), 'a status about a run is not written down');
+  assert.ok(!skip.includes('computer\\.status'), 'the status that starts a run is');
+  assert.ok(!/computer\\\.(look|act|stop)/.test(skip), 'the deeds are');
+});
+
+// the page's half: a fake y3kode that gives the ticket, and says when it was ended
+const ticketed = ({ ticket = 'abc.1', ended = () => false, why = 'stopped', look, sent = [] } = {}) => async (o) => {
+  sent.push(o);
+  if (o.cmd === 'computer.status') return o.run ? { ok: true, able: true, granted: !ended(), stopped: ended(), ended: ended(), ...(ended() ? { why } : {}) } : { ok: true, able: true, granted: true, ...(ticket ? { run: ticket } : {}) };
+  if (o.cmd === 'computer.look') return look ? look(o) : { ok: true, image: 'img', w: 1, h: 1 };
+  return { ok: true };
+};
+
+await ok('(0.3.41) the page carries its run\'s ticket on each look and act, and only when y3kode gives one', async () => {
+  const brain = () => { const steps = [{ action: 'click', x: 1, y: 1 }, { action: 'done' }]; return async () => ({ json: async () => ({ ok: true, step: steps.shift() }) }); };
+  let sent = [];
+  assert.equal((await createComputerUse({ cmd: ticketed({ sent }), fetchFn: brain() }).run('x')).done, true);
+  assert.deepEqual(sent.map((o) => [o.cmd, o.run]), [['computer.status', undefined], ['computer.look', 'abc.1'], ['computer.act', 'abc.1'], ['computer.look', 'abc.1']]);
+  for (const ticket of [null, 5, 'x'.repeat(41)]) {
+    sent = [];
+    assert.equal((await createComputerUse({ cmd: ticketed({ ticket, sent }), fetchFn: brain() }).run('x')).done, true);
+    assert.ok(sent.every((o) => !('run' in o)), `a y3kode from before is sent no field it would refuse (${ticket})`);
+    assert.equal(sent.length, 4);
+  }
+  // and with none, nothing is asked while the presence thinks
+  sent = [];
+  const slow = async () => { await pause(40); return { json: async () => ({ ok: true, step: { action: 'done' } }) }; };
+  assert.equal((await createComputerUse({ cmd: ticketed({ ticket: null, sent }), fetchFn: slow, pollMs: 2 }).run('x')).done, true);
+  assert.deepEqual(sent.map((o) => o.cmd), ['computer.status', 'computer.look']);
+});
+
+await ok('(0.3.41) stopped on the computer while the presence thinks (Esc on the y3k app\'s bar): the run ends at once, and no stop is sent', async () => {
+  let escaped = false, signal = null, asked;
+  const thinking = new Promise((go) => { asked = go; });
+  const sent = [], views = [], said = [];
+  const use = createComputerUse({ pollMs: 3, cmd: ticketed({ ended: () => escaped, sent }), onSay: (s) => said.push(s), onStep: (v) => views.push(v.phase),
+    fetchFn: (url, init) => new Promise((resolve, reject) => {
+      signal = init?.signal || null;
+      signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      asked();
+    }) });
+  const asks = () => sent.filter((o) => o.cmd === 'computer.status' && o.run === 'abc.1').length;
+  const run = use.run('x');
+  await thinking;
+  for (let i = 0; i < 200 && asks() < 2; i++) await pause(2);
+  assert.ok(asks() >= 2, 'asked while it thinks');
+  assert.equal(signal.aborted, false, 'not ended: it thinks on');
+  escaped = true;   // Esc on the bar: y3kode stopped, and the page did not hear it
+  const end = await Promise.race([run, pause(1000).then(() => 'still thinking')]);
+  assert.notEqual(end, 'still thinking', 'heard at its next ask');
+  assert.equal(end.stopped, true);
+  assert.equal(signal.aborted, true, 'its thinking cut short');
+  assert.ok(!sent.some((o) => o.cmd === 'computer.stop'), 'no stop sent: y3kode stopped already, and another could end a run begun since');
+  assert.ok(!sent.some((o) => o.cmd === 'computer.act'), 'nothing acted');
+  assert.equal(views.at(-1), 'stopped');
+  assert.equal(said.at(-1), 'Stopped.');
+  assert.equal(use.running(), false);
+  const n = sent.length;
+  await pause(20);
+  assert.equal(sent.length, n, 'and it stops asking');
+});
+
+await ok('(0.3.41) a "do:" after a stop on the computer is told so, and the run ends without sending a stop', async () => {
+  let release, escaped = false;
+  let held = new Promise((go) => { release = go; });
+  const sent = [], said = [];
+  const use = createComputerUse({ onSay: (s) => said.push(s), cmd: ticketed({ ended: () => escaped, sent, look: async () => { await held; return { ok: true, image: 'img', w: 1, h: 1 }; } }),
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done', say: 'it is done' } }) }) });
+  const first = use.run('x');
+  await pause(0);
+  assert.deepEqual(await use.run('y'), { ok: false });
+  assert.equal(said.at(-1), 'I am already using the computer. Say "stop" to stop me first.', 'not ended: told as before');
+  escaped = true;   // Esc on the y3k app's bar, while it looked
+  assert.deepEqual(await use.run('z'), { ok: false });
+  assert.equal(said.at(-1), 'It was stopped on the computer, so it is ending. Ask again in a moment.');
+  assert.deepEqual(await use.run('z'), { ok: false });
+  assert.equal(said.at(-1), 'I am still stopping. Ask again in a moment.');
+  release();   // (its picture came all the same)
+  assert.equal((await first).stopped, true);
+  assert.ok(!sent.some((o) => o.cmd === 'computer.stop'), 'no stop sent: y3kode stopped already');
+  assert.ok(!sent.some((o) => o.cmd === 'computer.act'));
+  escaped = false;
+  assert.equal((await use.run('w')).done, true, 'a new run starts');
+  // and a later run stopped here while it looks sends its stops as before (a yes given after the stop leaves no grant)
+  held = new Promise((go) => { release = go; });
+  const again = use.run('v');
+  await pause(0);
+  await use.stop();
+  release();
+  assert.equal((await again).stopped, true);
+  assert.equal(sent.filter((o) => o.cmd === 'computer.stop').length, 2, 'its stop, and the one after its look');
+  // a y3kode from before gives no ticket: told as before, nothing asked
+  const old = [];
+  let go2;
+  const held2 = new Promise((go) => { go2 = go; });
+  const before = createComputerUse({ onSay: (s) => said.push(s), cmd: ticketed({ ticket: null, sent: old, look: async () => { await held2; return { ok: true, image: 'img', w: 1, h: 1 }; } }),
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done' } }) }) });
+  const r = before.run('x');
+  await pause(0);
+  assert.deepEqual(await before.run('y'), { ok: false });
+  assert.equal(said.at(-1), 'I am already using the computer. Say "stop" to stop me first.');
+  assert.equal(old.filter((o) => o.cmd === 'computer.status').length, 1, 'nothing asked');
+  go2();
+  assert.equal((await r).done, true);
+});
+
+await ok('(0.3.41) a late answer about an earlier run never stops a later one', async () => {
+  let n = 0, late = null;
+  const thoughts = [];
+  const use = createComputerUse({ pollMs: 1,
+    cmd: async (o) => {
+      if (o.cmd === 'computer.status' && o.run) { if (o.run === 'abc.1') { if (!late) return new Promise((go) => { late = go; }); } return { ok: true, able: true, ended: false }; }
+      if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true, run: `abc.${++n}` };
+      if (o.cmd === 'computer.look') return { ok: true, image: 'img', w: 1, h: 1 };
+      return { ok: true };
+    },
+    fetchFn: () => new Promise((go) => thoughts.push(() => go({ json: async () => ({ ok: true, step: { action: 'done' } }) }))) });
+  const first = use.run('x');
+  for (let i = 0; i < 300 && !late; i++) await pause(1);
+  assert.ok(late, 'asked about the first run, and the answer is slow');
+  thoughts.shift()();
+  assert.equal((await first).done, true);
+  const second = use.run('y');
+  for (let i = 0; i < 300 && !thoughts.length; i++) await pause(1);
+  assert.equal(thoughts.length, 1, 'the second run thinks');
+  late({ ok: true, able: true, ended: true });   // the first run's answer, late (it was ended since)
+  await pause(15);
+  assert.equal(use.running(), true, 'the later run goes on');
+  thoughts.shift()();
+  assert.equal((await second).done, true);
+});
+
+// (0.3.41, the second reader's points) y3kode started again is no stop, and is said so; a "do:" while busy is told
+// in time, and what holds once y3kode answers; a bad pollMs or askMs is taken as none given
+await ok('(0.3.41) a run from before y3kode started again is over, and is said so: no stop ended it', async () => {
+  const log = [];
+  let asked = 0;
+  const mk = () => createComputer({ ask: async () => { asked += 1; return true; }, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun(log), wait: async () => {} });
+  const c = mk();
+  const a = c.status().run;
+  assert.equal((await c.look({ run: a })).ok, true);
+  const c2 = mk();   // y3kode started again (a crash, an update, every coding session stopped): it never gave that ticket
+  c2.status(); c2.status();
+  const n = log.length;
+  assert.deepEqual(c2.status({ run: a }), { ok: true, able: true, granted: false, stopped: false, ended: true, why: 'restarted' }, 'nothing is given');
+  const R = { ok: false, code: 'stopped', why: 'restarted', error: RESTARTED_LINE };
+  assert.deepEqual(await c2.look({ run: a }), R, 'the words are the page\'s own');
+  assert.deepEqual(await c2.act({ action: 'click', x: 1, y: 1, run: a }), R);
+  assert.equal(asked, 1, 'not asked');
+  assert.equal(log.length, n, 'nothing ran');
+  for (const run of ['x', '', ` ${a}`]) assert.equal(c.status({ run }).why, 'restarted', `another shape is never given here (${run})`);
+  // this engine's own: going on, no why; one a stop ended, or one not given yet, is stopped
+  const b = c.status().run;
+  assert.equal('why' in c.status({ run: b }), false);
+  c.stop();
+  assert.deepEqual([c.status({ run: a }).why, c.status({ run: b }).why], ['stopped', 'stopped']);
+  assert.equal(c.status({ run: `${a.split('.')[0]}.9` }).why, 'stopped', 'not given yet: no restart is claimed');
+  assert.deepEqual(await c.look({ run: a }), { ok: false, code: 'stopped', error: 'Stopped.' });
+  assert.deepEqual(await c.act({ action: 'click', x: 1, y: 1, run: b }), { ok: false, code: 'stopped', error: 'Stopped.' });
+  assert.equal(asked, 1);
+});
+
+await ok('(0.3.41) y3kode started again while the presence thinks: the run ends at once saying so (not "Stopped."), and no stop is sent', async () => {
+  for (const why of ['restarted', 'stopped']) {
+    let ended = false, signal = null, asked;
+    const thinking = new Promise((go) => { asked = go; });
+    const sent = [], views = [], said = [];
+    const use = createComputerUse({ pollMs: 2, cmd: ticketed({ ended: () => ended, why, sent }), onSay: (s) => said.push(s), onStep: (v) => views.push(v),
+      fetchFn: (url, init) => new Promise((resolve, reject) => {
+        signal = init?.signal || null;
+        signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        asked();
+      }) });
+    const run = use.run('x');
+    await thinking;
+    ended = true;
+    const end = await Promise.race([run, pause(1000).then(() => 'still thinking')]);
+    assert.notEqual(end, 'still thinking', why);
+    assert.equal(end.stopped, true);
+    assert.equal(signal.aborted, true);
+    assert.ok(!sent.some((o) => o.cmd === 'computer.stop'), 'no stop sent');
+    assert.equal(views.at(-1).phase, 'stopped');
+    if (why === 'restarted') {
+      assert.equal(said.at(-1), RESTARTED_LINE);
+      assert.equal(views.at(-1).why, 'restarted', 'the window is told why');
+    } else {
+      assert.equal(said.at(-1), 'Stopped.');
+      assert.equal('why' in views.at(-1), false);
+    }
+  }
+});
+
+await ok('(0.3.41) a look or an act y3kode answers "restarted" ends the run with its words, and the window knows why', async () => {
+  const R = { ok: false, code: 'stopped', why: 'restarted', error: RESTARTED_LINE };
+  const said = [], views = [];
+  const use = createComputerUse({ onSay: (s) => said.push(s), onStep: (v) => views.push(v), cmd: ticketed({ look: async () => R }), fetchFn: async () => { throw new Error('not asked'); } });
+  assert.deepEqual(await use.run('x'), { ok: false });
+  assert.equal(said.at(-1), RESTARTED_LINE);
+  assert.deepEqual([views.at(-1).phase, views.at(-1).why], ['stopped', 'restarted']);
+  const steps = [{ action: 'click', x: 1, y: 1 }];
+  const base = ticketed();
+  const use2 = createComputerUse({ onSay: (s) => said.push(s), onStep: (v) => views.push(v), cmd: async (o) => (o.cmd === 'computer.act' ? R : base(o)),
+    fetchFn: async () => ({ json: async () => ({ ok: true, step: steps.shift() }) }) });
+  assert.deepEqual(await use2.run('x'), { ok: false });
+  assert.equal(said.at(-1), RESTARTED_LINE);
+  assert.deepEqual([views.at(-1).phase, views.at(-1).why], ['stopped', 'restarted']);
+  // a stop, or a why it does not know, is said as before
+  for (const look of [{ ok: false, code: 'stopped', error: 'Stopped.' }, { ok: false, code: 'stopped', why: 'something', error: 'Stopped.' }]) {
+    const v = [];
+    await createComputerUse({ onStep: (x) => v.push(x), cmd: ticketed({ look: async () => look }), fetchFn: async () => { throw new Error('not asked'); } }).run('x');
+    assert.deepEqual([v.at(-1).phase, 'why' in v.at(-1)], ['stopped', false], JSON.stringify(look));
+  }
+});
+
+await ok('(0.3.41) a "do:" while busy is told within ASK_MS, even when y3kode does not answer', async () => {
+  assert.equal(ASK_MS, 2000);
+  let release, asks = 0;
+  const held = new Promise((go) => { release = go; });
+  const said = [];
+  const cmd = async (o) => {
+    if (o.cmd === 'computer.status' && o.run) { asks += 1; return new Promise(() => {}); }   // wedged: it never answers
+    if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true, run: 'abc.1' };
+    if (o.cmd === 'computer.look') { await held; return { ok: true, image: 'img', w: 1, h: 1 }; }
+    return { ok: true };
+  };
+  const use = createComputerUse({ askMs: 15, onSay: (s) => said.push(s), cmd, fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done' } }) }) });
+  const first = use.run('x');
+  await pause(0);
+  const r = await Promise.race([use.run('y'), pause(1000).then(() => 'left waiting')]);
+  assert.deepEqual(r, { ok: false }, 'told, not left waiting');
+  assert.equal(asks, 1);
+  assert.equal(said.at(-1), 'I am already using the computer. Say "stop" to stop me first.');
+  release();
+  assert.equal((await first).done, true);
+});
+
+await ok('(0.3.41) what a "do:" while busy is told is what holds once y3kode answers', async () => {
+  let release = null, answer = null, n = 0;
+  let held = new Promise((go) => { release = go; });
+  const said = [], sent = [];
+  const cmd = async (o) => {
+    sent.push(o);
+    if (o.cmd === 'computer.status' && o.run) return new Promise((go) => { answer = go; });
+    if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true, run: `abc.${++n}` };
+    if (o.cmd === 'computer.look') { await held; return { ok: true, image: 'img', w: 1, h: 1 }; }
+    return { ok: true };
+  };
+  const use = createComputerUse({ onSay: (s) => said.push(s), cmd, fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done' } }) }) });
+  const asked = async () => { for (let i = 0; i < 200 && !answer; i++) await pause(1); assert.ok(answer, 'y3kode is asked'); const go = answer; answer = null; return go; };
+  // the person's own stop lands while y3kode is asked: still stopping, not "stopped on the computer"
+  let first = use.run('x');
+  await pause(0);
+  let busy = use.run('y');
+  let go = await asked();
+  await use.stop();
+  go({ ok: true, able: true, ended: true, why: 'stopped' });   // (ended by that very stop)
+  assert.deepEqual(await busy, { ok: false });
+  assert.equal(said.at(-1), 'I am still stopping. Ask again in a moment.');
+  release();
+  assert.equal((await first).stopped, true);
+  assert.equal(sent.filter((o) => o.cmd === 'computer.stop').length, 2, 'the person\'s stop, and the one after its look, as before');
+  // the run ends by itself while y3kode is asked: it has just ended
+  held = new Promise((g) => { release = g; });
+  first = use.run('x');
+  await pause(0);
+  busy = use.run('y');
+  go = await asked();
+  release();
+  assert.equal((await first).done, true);
+  go({ ok: true, able: true, ended: true, why: 'stopped' });
+  assert.deepEqual(await busy, { ok: false });
+  assert.equal(said.at(-1), 'That run has just ended. Ask again to go on.');
+  // a run begun while y3kode was asked about the one before is not ended by that answer
+  held = new Promise((g) => { release = g; });
+  first = use.run('x');
+  await pause(0);
+  busy = use.run('y');
+  go = await asked();
+  release();
+  assert.equal((await first).done, true);
+  held = new Promise((g) => { release = g; });
+  const later = use.run('z');
+  await pause(0);
+  go({ ok: true, able: true, ended: true, why: 'stopped' });
+  assert.deepEqual(await busy, { ok: false });
+  assert.equal(said.at(-1), 'I am already using the computer. Say "stop" to stop me first.', 'the later run goes on');
+  release();
+  assert.equal((await later).done, true);
+  // y3kode started again: said so, and the run ends saying so
+  held = new Promise((g) => { release = g; });
+  first = use.run('x');
+  await pause(0);
+  busy = use.run('y');
+  go = await asked();
+  go({ ok: true, able: true, ended: true, why: 'restarted' });
+  assert.deepEqual(await busy, { ok: false });
+  assert.equal(said.at(-1), 'y3kode stopped or restarted, so this run is ending. Ask again in a moment.');
+  release();
+  assert.equal((await first).stopped, true);
+  assert.equal(said.at(-1), RESTARTED_LINE);
+  assert.equal(sent.filter((o) => o.cmd === 'computer.stop').length, 2, 'no stop sent for it');
+});
+
+await ok('(0.3.41) a status that fails, or answers oddly, while the presence thinks is no stop: the run goes on', async () => {
+  const odd = [() => { throw new Error('the engine hiccupped'); }, () => ({ ok: false, ended: true }), () => ({ ok: true, ended: 'yes' }), () => null, () => ({ ok: true, ended: false, why: 'restarted' })];
+  let n = 0, think = null;
+  const cmd = async (o) => {
+    if (o.cmd === 'computer.status' && o.run) return odd[n++ % odd.length]();
+    if (o.cmd === 'computer.status') return { ok: true, able: true, granted: true, run: 'abc.1' };
+    if (o.cmd === 'computer.look') return { ok: true, image: 'img', w: 1, h: 1 };
+    return { ok: true };
+  };
+  const use = createComputerUse({ pollMs: 1, cmd, fetchFn: () => new Promise((go) => { think = go; }) });
+  const run = use.run('x');
+  for (let i = 0; i < 500 && n < 2 * odd.length; i++) await pause(1);
+  assert.ok(n >= 2 * odd.length, 'asked again after each');
+  assert.equal(use.running(), true);
+  think({ json: async () => ({ ok: true, step: { action: 'done' } }) });
+  assert.equal((await run).done, true);
+});
+
+await ok('(0.3.41) a bad pollMs or askMs is taken as none given', async () => {
+  for (const pollMs of [0, -1, NaN, Infinity, 2 ** 31]) {
+    let think = null;
+    const sent = [];
+    const use = createComputerUse({ pollMs, cmd: ticketed({ sent }), fetchFn: () => new Promise((go) => { think = go; }) });
+    const run = use.run('x');
+    for (let i = 0; i < 100 && !think; i++) await pause(1);
+    await pause(30);
+    assert.equal(sent.filter((o) => o.cmd === 'computer.status' && o.run).length, 0, `asked every ${POLL_MS} ms, not at once (${pollMs})`);
+    think({ json: async () => ({ ok: true, step: { action: 'done' } }) });
+    assert.equal((await run).done, true);
+  }
+  for (const askMs of [0, -1, NaN, Infinity, 2 ** 31]) {
+    let release, ended = false;
+    const held = new Promise((go) => { release = go; });
+    const said = [];
+    const base = ticketed({ ended: () => ended, look: async () => { await held; return { ok: true, image: 'img', w: 1, h: 1 }; } });
+    const cmd = async (o) => { if (o.cmd === 'computer.status' && o.run) await pause(10); return base(o); };
+    const use = createComputerUse({ askMs, onSay: (s) => said.push(s), cmd, fetchFn: async () => ({ json: async () => ({ ok: true, step: { action: 'done' } }) }) });
+    const first = use.run('x');
+    await pause(0);
+    ended = true;
+    assert.deepEqual(await use.run('y'), { ok: false });
+    assert.equal(said.at(-1), 'It was stopped on the computer, so it is ending. Ask again in a moment.', `waited for the answer (${askMs})`);
+    release();
+    assert.equal((await first).stopped, true);
+  }
+});
+
+await ok('(0.3.41) the page and y3kode together: a stop on the computer while the presence thinks ends the run at once, and y3kode started again says so', async () => {
+  const mk = () => createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner: fakeRun([]), wait: async () => {} });
+  let eng = mk();
+  const sent = [];
+  const cmd = async ({ cmd: name, ...o }) => {
+    sent.push(name);
+    if (name === 'computer.status') return eng.status(o);
+    if (name === 'computer.look') return eng.look(o);
+    if (name === 'computer.act') return eng.act(o);
+    if (name === 'computer.stop') return eng.stop();
+    return { ok: false, code: 'unknown' };
+  };
+  let think = null;
+  const said = [], views = [];
+  const use = createComputerUse({ pollMs: 2, cmd, onSay: (s) => said.push(s), onStep: (v) => views.push(v),
+    fetchFn: (url, init) => new Promise((go, no) => { think = go; init?.signal?.addEventListener('abort', () => no(Object.assign(new Error('aborted'), { name: 'AbortError' }))); }) });
+  const thinks = async () => { for (let i = 0; i < 300 && !think; i++) await pause(1); assert.ok(think, 'it thinks'); const go = think; think = null; return go; };
+  // Esc on the y3k app's bar: y3kode's own stop, which the page does not hear
+  let run = use.run('x');
+  await thinks();
+  eng.stop();
+  let end = await Promise.race([run, pause(1000).then(() => 'still thinking')]);
+  assert.equal(end.stopped, true);
+  assert.equal(said.at(-1), 'Stopped.');
+  assert.equal('why' in views.at(-1), false);
+  // y3kode started again while it thought
+  run = use.run('y');
+  await thinks();
+  eng = mk();
+  end = await Promise.race([run, pause(1000).then(() => 'still thinking')]);
+  assert.equal(end.stopped, true);
+  assert.equal(said.at(-1), RESTARTED_LINE);
+  assert.equal(views.at(-1).why, 'restarted');
+  assert.ok(!sent.includes('computer.stop'), 'no stop sent by the page');
+  // and a new run goes on with the y3kode now there
+  run = use.run('z');
+  (await thinks())({ json: async () => ({ ok: true, step: { action: 'done' } }) });
+  assert.equal((await run).done, true);
 });
 
 console.log(`\n${passed} checks passed.`);

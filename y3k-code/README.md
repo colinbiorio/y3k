@@ -296,6 +296,41 @@ a bar stopped while its page loads stays hidden. When the engine exits, the app
 tells the bar `computer.stopped`, so it lets go of Esc with it. The bar's half
 (desktop/) comes with a rebuild of the app.
 
+**Komputer hears a stop on the computer (0.3.41).** Esc on the y3k app's bar,
+or its menu's "Stop the orb using this computer", stops y3kode (`computer.stop`)
+without the page knowing: its loop went on thinking, and its next look found no
+yes and asked the person again, where a yes carried the stopped run on; a new
+run's yes could also let a step of the stopped run under way land. Now each run
+has a ticket: `computer.status` with no `run` gives one (`run`, `<boot>.<n>`:
+`boot` is twelve hex characters of this engine's own, so a ticket from before a
+restart is none), and the page carries it on that run's `computer.look` and
+`computer.act`. A stop ends every ticket given before it, wherever it was
+pressed, so that run's next look or act answers `stopped` at once: it is not
+asked again, and a yes given to a new run since carries on neither it nor a
+step of it under way (checked after the step's flight, in an open's last check,
+after an empty keystroke, and after a look's capture, where the picture is
+neither kept nor given). A ticket this engine never gave (from before y3kode
+started again, or of another shape) is over too, and is said so: its look or
+act answers `stopped` with `why: 'restarted'` and "y3kode stopped or restarted,
+so this run ended. Ask again to go on." (it cannot tell whether the engine
+before it was shut down or restarted), never a bare "Stopped."; one of this
+engine's not given yet counts as stopped. `computer.status` with `run` says
+`ended` (and `why`) and gives nothing. `shutdown()` stops komputer first, as
+`computer.stop` does, so the app's "Stop every coding session" ends every run at
+once, cuts typing under way and takes its question back. While the presence
+thinks, the page asks every `POLL_MS` (1.5 s, one question at a time) and ends
+the run at once, cutting its thinking short; a "do:" meanwhile asks too (for
+`ASK_MS`, 2 s, at most), and is told "It was stopped on the computer, so it is
+ending. Ask again in a moment.", or what holds once y3kode answers. Such a run
+sends no `computer.stop` of its own: y3kode stopped already, and another could
+end a run begun since. A stop that lands during the last step is said as a
+stop, not as the step limit. A page from before carries no ticket and is
+answered as before; a y3kode from before gives none and is sent none
+(`validateCommand` refuses a field it does not know). `computer.status` about a
+run (with `run`) is not written to the audit log, since the page asks it while
+the presence thinks; the status that starts a run, and looks, acts and stops,
+still are.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own

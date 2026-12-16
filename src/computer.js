@@ -37,9 +37,21 @@
 // this browser, it is heard here too. "stop" stops a run going on whether or
 // not the switch is still on, and a "do:" while it is still stopping is told so.
 // A stop while the presence thinks cuts its thinking short, so the stop lands at once.
+// (y3kode 0.3.41) A stop on the computer (Esc on the y3k app's bar, or its menu)
+// is not heard by this page, so each run carries the ticket y3kode gives it
+// (computer.status): after such a stop y3kode answers that run's next look or
+// act with stopped, never asking again, and while the presence thinks the page
+// asks y3kode every POLL_MS whether its run was ended, and ends it at once. A
+// "do:" meanwhile asks too (for ASK_MS at most). Nothing more is sent: y3kode
+// stopped already, and another stop could end a run begun since. A y3kode
+// started again since never gave the ticket: the run ends saying so, not as a
+// stop. A y3kode from before gives no ticket, and is sent none.
 
 export const FLAG = 'y3k.computer';
 export const MAX_STEPS = 30;
+export const POLL_MS = 1500;   // (0.3.41) while the presence thinks, how often y3kode is asked whether the run was stopped there
+export const ASK_MS = 2000;    // (0.3.41) how long a "do:" while komputer is busy waits for y3kode's answer
+export const RESTARTED_LINE = 'y3kode stopped or restarted, so this run ended. Ask again to go on.';   // (0.3.41) y3kode's own words for it too
 export const TRIGGER = /^\s*do\s*:\s*(.+)$/is;
 // …and the spoken form, since a voice has no colon: "use my computer to …"
 export const SPOKEN = /^\s*(?:please\s+)?use my computer to\s+(.+)$/is;
@@ -102,57 +114,115 @@ const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open
 
 // where() says how this page reaches y3kode: 'app' (the y3k app) or
 // 'companion' (y3kode started on this computer, paired with the browser).
-// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error?, missed? }
+// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error?, missed?, why? }
 // phase: asking · looking · thinking · acting · missed, then one of done ·
 // asked · stopped · declined · held · limit · failed. shot is the last picture ({ image, w, h }).
 // (held: a question was waiting for the person, so y3kode did not act.)
+// (why: 'restarted' on a stopped view: y3kode started again since the run began, so it ended; the one before may
+// have been shut down first, as by the app's "Stop every coding session", so the words say both. 0.3.41)
 // (missed: the act y3kode did not do, why, and its code, { act, why, code }: told at once, then
 // carried by every view after it until the next act is shown.)
-export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS }) {
+export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS, pollMs = POLL_MS, askMs = ASK_MS }) {
   let running = false;
   let stopNow = false;
   let thinking = null;   // (15 Dec 2026) the step the presence is thinking about: a stop cuts it short, so it lands at once
+  let ticket = null;     // (0.3.41) this run's ticket from y3kode, carried on its looks and acts: a stop on the computer ends it
+  let there = '';        // (0.3.41) why this run ended on the computer ('stopped', 'restarted'): y3kode stopped already, so the page sends no stop
+  // (0.3.41) a bad one is taken as none given: asked without end, or a "do:" that never waits (a timer past
+  // 2^31 - 1 ms fires at once)
+  const pollEvery = Number.isFinite(pollMs) && pollMs >= 1 && pollMs <= 2 ** 31 - 1 ? pollMs : POLL_MS;
+  const askFor = Number.isFinite(askMs) && askMs >= 1 && askMs <= 2 ** 31 - 1 ? askMs : ASK_MS;
   const via = () => { try { return where() === 'companion' ? 'companion' : 'app'; } catch { return 'app'; } };
   // the chat's and the room's own trouble never stops the work, nor changes how it ends
   const say = (line) => { try { onSay(line); } catch { /* the chat's own */ } };
   const state = (s) => { try { onState(s); } catch { /* the room's own */ } };
+  // (0.3.41) whether the run with this ticket ended on the computer, and why: 'stopped' (a stop there) or 'restarted'
+  // (y3kode started again since); '' unless y3kode surely says so
+  async function endedThere(t) {
+    try {
+      const st = await cmd({ cmd: 'computer.status', run: t });
+      return st?.ok === true && st.ended === true ? (st.why === 'restarted' ? 'restarted' : 'stopped') : '';
+    } catch { return ''; }
+  }
+  // what came within ms, else '' (an answer that does not come in time, or a fault, is none)
+  function soon(p, ms) {
+    let timer = null;
+    const late = new Promise((go) => { timer = setTimeout(() => go(''), ms); });
+    return Promise.race([Promise.resolve(p).catch(() => ''), late]).finally(() => clearTimeout(timer));
+  }
+  // the run with this ticket ends as for a stop here, but nothing is sent: y3kode's stop already ended every run then
+  // going on, and another now could end one begun since
+  function halt(t, why) {
+    if (!t || t !== ticket || stopNow) return;
+    stopNow = true; there = why === 'restarted' ? 'restarted' : 'stopped';
+    try { thinking?.abort(); } catch { /* nothing to cut */ }
+  }
+  // while the presence thinks, y3kode is asked every pollMs (one question at a time) → stops asking
+  function watch(t) {
+    let timer = null, done = false;
+    const next = () => { if (!done) timer = setTimeout(async () => { const why = await endedThere(t); if (why) halt(t, why); next(); }, pollEvery); };
+    next();
+    return () => { done = true; clearTimeout(timer); };
+  }
 
   async function run(goal) {
-    if (running) { say(stopNow ? 'I am still stopping. Ask again in a moment.' : 'I am already using the computer. Say "stop" to stop me first.'); return { ok: false }; }
-    running = true; stopNow = false;
+    if (running) {
+      // (0.3.41) ended on the computer while this page was not asking: asked now (for askMs at most: a y3kode that does
+      // not answer leaves it told it is busy), it ends at once; and what is said is what holds once the answer comes
+      const t = ticket;
+      const why = !stopNow && t ? await soon(endedThere(t), askFor) : '';
+      if (why && running && ticket === t && !stopNow) {
+        halt(t, why);
+        say(why === 'restarted' ? 'y3kode stopped or restarted, so this run is ending. Ask again in a moment.' : 'It was stopped on the computer, so it is ending. Ask again in a moment.');
+        return { ok: false };
+      }
+      say(!running ? 'That run has just ended. Ask again to go on.' : stopNow ? 'I am still stopping. Ask again in a moment.' : 'I am already using the computer. Say "stop" to stop me first.');
+      return { ok: false };
+    }
+    running = true; stopNow = false; there = ''; ticket = null;
     state('working');
     const steps = [];
     let i = 0, shot = null, missed = null;
     // the window's trouble never stops the work
     const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...(missed ? { missed } : {}), ...more }); } catch { /* the window's own */ } };
-    const stopped = () => { say('Stopped.'); tell('stopped'); return { ok: false, stopped: true }; };
+    // (0.3.41) a run that ended because y3kode started again is said so, on the window too (shut down first, or restarted)
+    const stopped = () => {
+      const restarted = there === 'restarted';
+      say(restarted ? RESTARTED_LINE : 'Stopped.');
+      tell('stopped', restarted ? { why: 'restarted' } : {});
+      return { ok: false, stopped: true };
+    };
     const ENDED = { stopped: 'stopped', declined: 'declined', 'question-open': 'held' };
-    const failed = (line, code = '') => { say(line); tell(Object.hasOwn(ENDED, code) ? ENDED[code] : 'failed', { error: line }); return { ok: false }; };
+    const failed = (line, code = '', why = '') => { say(line); tell(Object.hasOwn(ENDED, code) ? ENDED[code] : 'failed', { error: line, ...(why === 'restarted' ? { why } : {}) }); return { ok: false }; };
     try {
       const st = await cmd({ cmd: 'computer.status' });
       if (!st?.ok) return failed(absentLine(st, via()));
       if (!st.able) return failed('Using the computer works on macOS for now.');
+      // (0.3.41) y3kode's ticket for this run (one from before gives none, and is sent none: it refuses a field it does not know)
+      ticket = typeof st.run === 'string' && st.run.length <= 40 ? st.run : null;
+      const mine = ticket ? { run: ticket } : {};
       let asks = !st.granted;   // the first look asks on the computer (computer.mjs yes)
       for (i = 0; i < maxSteps; i++) {
         if (stopNow) return stopped();
         tell(asks ? 'asking' : 'looking');
-        const look = await cmd({ cmd: 'computer.look' });
+        const look = await cmd({ cmd: 'computer.look', ...mine });
         asks = false;
         if (stopNow) {   // stopped while the computer asked or looked: whatever it answered, the run is over and its picture not kept
-          if (look?.ok) { try { await cmd({ cmd: 'computer.stop' }); } catch { /* gone */ } }   // a yes given after the stop leaves no grant behind
+          if (look?.ok && !there) { try { await cmd({ cmd: 'computer.stop' }); } catch { /* gone */ } }   // a yes given after the stop leaves no grant behind
           return stopped();
         }
-        if (!look?.ok) return failed(honestLine(look, via()) || 'I could not see the screen.', look?.code);
+        if (!look?.ok) return failed(honestLine(look, via()) || 'I could not see the screen.', look?.code, look?.why);
         shot = { image: look.image, w: look.w, h: look.h };
         tell('thinking');
         let r;
         thinking = typeof AbortController === 'function' ? new AbortController() : null;
+        const unwatch = ticket ? watch(ticket) : null;   // (0.3.41) a stop on the computer meanwhile ends it at once
         try {
           r = await fetchFn('/api/computer/step', {
             method: 'POST', headers: { 'content-type': 'application/json' }, ...(thinking ? { signal: thinking.signal } : {}),
             body: JSON.stringify({ goal, steps, image: look.image, w: look.w, h: look.h, ...keyFields() }),
           }).then((x) => x.json());
-        } catch { r = null; } finally { thinking = null; }
+        } catch { r = null; } finally { thinking = null; unwatch?.(); }
         if (stopNow) return stopped();   // stopped while it thought: whatever the answer, the person's stop is the end
         if (!r?.ok) return failed(r?.error || 'I could not think about the screen just now.');
         const s = r.step;
@@ -164,14 +234,15 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
         missed = null;   // a new step shown: the last one's trouble is behind it
         tell('acting', { act });
         const a = await cmd({ cmd: 'computer.act', action: s.action, ...(s.x != null ? { x: s.x } : {}), ...(s.y != null ? { y: s.y } : {}),
-          ...(s.dy != null ? { dy: s.dy } : {}), ...(s.text ? { text: s.text } : {}), ...(s.key ? { key: s.key } : {}), ...(s.label ? { label: s.label } : {}) });
+          ...(s.dy != null ? { dy: s.dy } : {}), ...(s.text ? { text: s.text } : {}), ...(s.key ? { key: s.key } : {}), ...(s.label ? { label: s.label } : {}), ...mine });
         steps.push({ did: `${s.action}${s.label ? ' ' + s.label : ''}${s.action === 'type' ? ` "${String(s.text).slice(0, 60)}"` : ''}${s.key ? ' ' + s.key : ''}`, ok: !!a?.ok, why: a?.error || '' });
-        if (!a?.ok && FATAL.includes(a?.code)) return failed(honestLine(a, via()) || 'Stopped.', a.code);
+        if (!a?.ok && FATAL.includes(a?.code)) return failed(honestLine(a, via()) || 'Stopped.', a.code, a.why);
         // one that did not go through: the presence reads why in its steps, and the person on the window
         if (!a?.ok) { missed = { act, why: String(a?.error || ''), code: String(a?.code || '') }; tell('missed', { act }); }
         // a moment for the screen to answer before the next picture
         await new Promise((go) => setTimeout(go, s.action === 'type' || s.action === 'key' ? 500 : 900));
       }
+      if (stopNow) return stopped();   // a stop (or y3kode's) during the last step is said as one, not as the step limit
       say(`I stopped after ${maxSteps} steps so you can look. Ask again to go on.`);
       tell('limit');
       return { ok: false, limit: true };
@@ -180,7 +251,7 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
       try { console.warn('[komputer] the run broke:', e); } catch { /* no console */ }
       return failed('Something on this page went wrong, so I stopped. Ask again to go on.');
     } finally {
-      running = false;
+      running = false; ticket = null;
       state('idle');
     }
   }

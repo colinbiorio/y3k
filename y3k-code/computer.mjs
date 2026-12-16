@@ -60,10 +60,21 @@
 //    after ASK_HINT_MS says 'computer.asking' { on: true } (the bar: macOS may
 //    be asking, and the answer is the person's), and { on: false } when one
 //    answers.
+//  - (0.3.41) Each run has a ticket: computer.status gives one when no run is
+//    named, and the page carries it on that run's looks and acts. A stop ends
+//    every ticket given before it, wherever it was pressed (the y3k app's Esc
+//    and its menu too, which the page does not hear), so that run's next look
+//    or act answers stopped at once: it is not asked again, and a yes given to a
+//    new run carries on neither it nor a step of it under way. status({ run })
+//    says whether that run is over, and why, and gives nothing (the page asks
+//    while the presence thinks). A ticket from before y3kode started again is
+//    over too, and is said so (why 'restarted'), never as a stop. A page from
+//    before carries no ticket and is answered as before.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
 
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from './proc.mjs';
@@ -195,6 +206,10 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   let lastUse = 0;
   let stopped = false;
   let stops = 0;            // how many stops so far: a yes to a question asked before the latest one is no yes (0.3.36)
+  // (0.3.41) each run's ticket, `${boot}.${n}`: boot is this engine's own, so a ticket from before a restart is none
+  const boot = randomBytes(6).toString('hex');
+  let issued = 0;           // the tickets given so far
+  let endedTo = 0;          // a stop ended every ticket up to this one
   let asking = null;
   let askedAt = 0;          // the stops when the open question was asked
   let takeBack = null;      // takes the open question back (a stop, 0.3.38)
@@ -210,6 +225,22 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   const NOT_HERE = { ok: false, code: 'unsupported', error: 'Computer control works on macOS for now.' };
 
   const STOPPED = () => ({ ok: false, code: 'stopped', error: 'Stopped.' });
+  // (0.3.41) a run from before y3kode started again: over. This engine cannot tell whether the one before it was shut
+  // down (the app's "Stop every coding session") or restarted, so the words say both
+  const RESTARTED = () => ({ ok: false, code: 'stopped', why: 'restarted', error: 'y3kode stopped or restarted, so this run ended. Ask again to go on.' });
+  // (0.3.41) why the run with this ticket is over: null while it goes on (a ticket this engine gave that no stop has
+  // ended since); 'stopped' when a stop ended it (or this engine has not given it yet); 'restarted' when this engine
+  // never gave it (another engine's, from before a restart, or of another shape)
+  const ticketWhy = (t) => {
+    const m = /^([0-9a-f]{12})\.([1-9]\d{0,11})$/.exec(String(t));
+    if (!m || m[1] !== boot) return 'restarted';
+    const n = Number(m[2]);
+    return n > endedTo && n <= issued ? null : 'stopped';
+  };
+  const ticketOk = (t) => ticketWhy(t) === null;
+  // a look or act from a run that is over: stopped at once, saying why
+  const ended = (c) => c?.run != null && !ticketOk(c.run);
+  const endedAnswer = (c) => (ticketWhy(c.run) === 'restarted' ? RESTARTED() : STOPPED());
   // → null when allowed, else what to answer: not allowed, or stopped (a yes to a question asked before a stop)
   const standing = () => !!granted && now() - lastUse < IDLE_MS;   // a yes still good: nothing to ask
   async function yes() {
@@ -271,24 +302,28 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     return null;
   }
 
-  async function look() {
+  async function look(c = {}) {
     if (!able) return NOT_HERE;
+    // (0.3.41) its run was ended by a stop: it is not asked again, and nothing is looked at
+    const over = () => stopped || ended(c);
+    if (ended(c)) return endedAnswer(c);
     // (with no yes standing it would ask one, on top of a question already waiting; a picture alone clicks nothing, so a
     // look on a yes it has goes on)
     if (!standing()) { const held = waiting(); if (held) return held; }
     const no = await yes();
     if (no) return no;
-    if (stopped) return STOPPED();
+    if (over()) return STOPPED();
     const dir = mkdtempSync(join(tmpDir, 'look-'));
     try {
       const f = join(dir, 'screen.jpg');
-      const c = await runner('screencapture', ['-x', '-m', '-t', 'jpg', f], { timeout: 15000 });
-      if (c.code !== 0) return { ok: false, code: 'no-picture', error: 'The screen could not be captured. Give the y3k app Screen Recording in System Settings → Privacy & Security.' };
+      const cap = await runner('screencapture', ['-x', '-m', '-t', 'jpg', f], { timeout: 15000 });
+      if (cap.code !== 0) return { ok: false, code: 'no-picture', error: 'The screen could not be captured. Give the y3k app Screen Recording in System Settings → Privacy & Security.' };
       await runner('sips', ['-Z', String(LOOK_MAX), f], { timeout: 15000 });
       const dims = await runner('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', f], { timeout: 8000 });
       const w = Number(/pixelWidth:\s*(\d+)/.exec(dims.stdout)?.[1]), h = Number(/pixelHeight:\s*(\d+)/.exec(dims.stdout)?.[1]);
       const screen = await screenSize();
       if (!w || !h || !screen) return { ok: false, code: 'no-picture', error: 'The screen could not be measured.' };
+      if (over()) return STOPPED();   // (0.3.41) stopped while it looked: the picture is neither kept nor given
       shot = { w, h, screenW: screen.w, screenH: screen.h };
       lastUse = now();
       audit?.write('computer.look', { w, h });
@@ -298,7 +333,10 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
 
   async function act(a, ctx = {}) {
     if (!able) return NOT_HERE;
-    if (stopped) return STOPPED();
+    // (0.3.41) stopped, or its run ended by a stop: a yes given to a new run since does not carry it on
+    const over = () => stopped || ended(a);
+    if (ended(a)) return endedAnswer(a);
+    if (over()) return STOPPED();
     const held = waiting();   // (asked first, it would only add a question to the one waiting)
     if (held) return held;
     const no = await yes();
@@ -314,20 +352,20 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     // window over the screen holds its bar and Esc while the step is under way
     const id = ++acts;
     emit({ type: 'computer.action', id, holdMs: holdFor(x), action: x.action, x: x.x ?? null, y: x.y ?? null, label: x.label || '', text: x.action === 'type' ? x.text.slice(0, 80) : '', key: x.key || '' });
-    try { return await carry(x, ctx); } finally { tell({ type: 'computer.acted', id }); }
+    try { return await carry(x, ctx, over); } finally { tell({ type: 'computer.acted', id }); }
   }
 
   // a shown step, from its flight to its end
-  async function carry(x, ctx) {
+  async function carry(x, ctx, over) {
     audit?.write('computer.act', { action: x.action, x: x.x ?? null, y: x.y ?? null, chars: x.text?.length || 0, key: x.key || null, label: x.label });
     await wait(SHOW_MS);
-    if (stopped) return STOPPED();
+    if (over()) return STOPPED();
     const heldLast = waiting();   // (or while it was shown)
     if (heldLast) return heldLast;
     if (x.action === 'open') {
       // (whose page asked: what was opened is said to that account's pages only; and the opener looks the name up
       // first, which can take a few seconds, so it asks this last check again just before the page opens)
-      const o = await open(x.url, ctx, () => (stopped ? STOPPED() : waiting()));
+      const o = await open(x.url, ctx, () => (over() ? STOPPED() : waiting()));
       lastUse = now();
       return o?.ok ? { ok: true } : { ok: false, code: o?.code || 'failed', error: o?.error || 'The page did not open.' };
     }
@@ -340,7 +378,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     if (osAsks || (se && !settled)) {
       const p = await probe(se);
       if (p) return p;
-      if (stopped) return STOPPED();
+      if (over()) return STOPPED();
       const heldAfter = waiting();   // (or while macOS was asked)
       if (heldAfter) return heldAfter;
     }
@@ -371,6 +409,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
 
   function stop() {
     stopped = true; granted = 0; shot = null; stops += 1;
+    endedTo = issued;   // (0.3.41) every run going on now is over, wherever it was asked from
     try { takeBack?.(); } catch { /* taken back already */ }
     for (const c of inFlight) { try { c.abort(); } catch { /* ended already */ } }   // System Events calls still running end here: typing at a piece's edge (0.3.39)
     emit({ type: 'computer.stopped' });
@@ -378,7 +417,14 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     return { ok: true };
   }
 
-  const status = () => ({ ok: true, able, granted: !!granted && now() - lastUse < IDLE_MS, stopped });
+  // (0.3.41) asked about a run (c.run): whether it is over, and why ('stopped', or 'restarted': this engine never gave
+  // it), and nothing is given; else a new run's ticket
+  function status(c = {}) {
+    const base = { ok: true, able, granted: !!granted && now() - lastUse < IDLE_MS, stopped };
+    if (c?.run != null) { const why = ticketWhy(c.run); return { ...base, ended: why !== null, ...(why ? { why } : {}) }; }
+    issued += 1;
+    return { ...base, run: `${boot}.${issued}` };
+  }
 
   return { look, act, stop, status };
 }

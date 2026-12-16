@@ -1017,6 +1017,35 @@ await aok('a stop takes back the computer\'s question: off the terminal and the 
   assert.equal(await trust, false);
 });
 
+// (0.3.41) The audit keeps every komputer command but a status about a run (the page asks it every second or two
+// while its presence thinks), and shutting the engine down ends every run as a stop does, so the app's "Stop every
+// coding session" ends komputer at once. Never a click: the computer is never allowed, the act's run is over before
+// it, and nothing looks.
+await aok('the audit keeps all of komputer but a status about a run, and a shutdown ends every run', async () => {
+  const none = join(base, 'not-installed');
+  const asked = [];
+  const engine = createEngine({ store: createStore(join(base, 'cfg-audit-run')),
+    consent: async (kind) => { asked.push(kind); return false; }, bins: { codex: none, claude: none, gemini: none, opencode: none } });
+  const lines = (c) => engine.audit.tail(1000).filter((a) => a.kind === 'cmd' && a.cmd === c).length;
+  const { run } = await engine.handle({ cmd: 'computer.status' });
+  assert.match(String(run), /^[0-9a-f]{12}\.1$/, 'the status that starts a run gives its ticket');
+  assert.equal(lines('computer.status'), 1, 'and is written down');
+  assert.equal((await engine.handle({ cmd: 'computer.status', run })).ended, false);
+  assert.equal(lines('computer.status'), 1, 'a status about a run is not');
+  assert.equal((await engine.handle({ cmd: 'computer.stop' })).ok, true);
+  assert.equal(lines('computer.stop'), 1, 'a stop is');
+  const a = await engine.handle({ cmd: 'computer.act', action: 'click', x: 1, y: 1, run });
+  assert.equal(a.code, process.platform === 'darwin' ? 'stopped' : 'unsupported', 'its run is over before anything is asked or done');
+  assert.equal(lines('computer.act'), 1, 'an act is, with its run');
+  assert.ok(!asked.includes('computer.control'), 'never asked for the computer');
+  // a shutdown ends every run going on, as a stop does
+  const next = (await engine.handle({ cmd: 'computer.status' })).run;
+  assert.equal((await engine.handle({ cmd: 'computer.status', run: next })).ended, false);
+  engine.shutdown();
+  const after = await engine.handle({ cmd: 'computer.status', run: next });
+  assert.deepEqual([after.ended, after.why], [true, 'stopped'], 'shut down, its run is over');
+});
+
 // The companion (bin/y3k-code.mjs) is where the desk meets the engine. Without `withdraw` a stop would leave komputer's
 // question on the terminal and the approval page until its two minutes ran out. Only the source is read here: starting
 // the companion would put a real computer behind a real question.
