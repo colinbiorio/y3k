@@ -40,7 +40,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.41';   // 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.42';   // 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -1593,9 +1593,23 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     }
   }
 
-  function shutdown() {
+  // person: the person's own stop of every coding session (the y3k app's menu: ipc-host.mjs), not a quit, an update
+  // or a crash
+  let wentDown = false;
+  function shutdown({ person = false } = {}) {
+    // only the first stop counts as one: a second (the menu's after a quit) finds the engine already going down, with
+    // nothing left to stop, and is not written as the person's (a second reader, 15 Dec 2026)
+    const first = !wentDown;
+    wentDown = true;
     // (0.3.41) komputer first, as for a stop: every run ends, typing under way is cut, its question is taken back
     try { computer.stop(); } catch { /* ignore */ }
+    // (0.3.42) as their stop of each conversation: keep going waits for them to speak, and a line armed for a limit's
+    // reset is called off, both on disk, so the engine that comes up after this one does not go on by itself
+    if (person === true && first) {
+      try { audit.write('engine.stop', { by: 'person' }); } catch { /* ignore */ }
+      try { keeper.stoppedAll(); } catch { /* ignore */ }
+      try { waker.stoppedAll(); } catch { /* ignore */ }
+    }
     keeper.dispose();
     waker.dispose();
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed

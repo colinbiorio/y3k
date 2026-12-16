@@ -217,14 +217,18 @@ function createCodeHost({ getWin, home, onEngineEvent }) {
   // Quitting: ask the engine to stop every tool, wait for it (a few seconds at
   // most), then let the app go. Nothing it started is left running.
   // `quit`: the app is going, so any question still open is answered no.
-  function stopAll({ quit = false } = {}) {
+  // `person`: the person's own "Stop every coding session" (the menu), not a quit or
+  // an update: the engine takes it as their stop of each conversation, so keep going
+  // and a line armed for a limit's reset wait for them (0.3.42; an engine from before
+  // it stops as it always did).
+  function stopAll({ quit = false, person = false } = {}) {
     if (quit) quitting = true;
     if (!child) return Promise.resolve();
     const c = child;
     return new Promise((resolve) => {
       const t = setTimeout(() => { try { c.kill(); } catch { /* gone */ } resolve(); }, 6000);
       bye = () => { clearTimeout(t); bye = null; resolve(); };
-      c.postMessage({ type: 'shutdown' });
+      c.postMessage(person === true ? { type: 'shutdown', person: true } : { type: 'shutdown' });
     });
   }
 

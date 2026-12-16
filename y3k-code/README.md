@@ -34,12 +34,14 @@ the engine keeps the conversation on the screen by itself (`keep.mjs`): when
 your plan's limit lifts it tells the coder to go on from where it stopped;
 when a turn has ended and you have asked nothing for five minutes it tells
 the coder it has free reign — to choose what is worth doing next and do it;
-after the engine restarts it picks the conversation up again. Every line it
+after the engine restarts (you quit the app, an update, a crash) it picks the conversation up again. Every line it
 sends is shown in the room as its own, and is in the activity record. It
 works with the page closed, in the mode chosen for the conversation; in ask
 or plan it waits for you at the first question. One press switches it off;
 it pauses, and says so, when three of its own turns fail in a row or when you
-stop the conversation. Going back to an earlier message takes the switch with
+stop the conversation; it pauses too when you stop every coding session from the
+y3k app's menu, and the engine that comes up after waits for you to speak
+(0.3.42). Going back to an earlier message takes the switch with
 you: it keeps the conversation gone back, never the one you left, and does
 nothing in either while you are on your way. A line of yours always comes
 first: one it was about to say for you, that finds you spoke meanwhile, is
@@ -67,8 +69,8 @@ of an hour on when no reset is known), the engine sends one line of its own
 stop if everything was done), drawn as its own, picking the conversation up
 first if it has ended. "Always" is kept here for your account (`config.json` `wake`, by the
 account's hash), so it acts with every page closed; *ask me each time* turns
-it back. A line of yours before the reset, stopping the conversation, going
-back in it, keep going switched on for it, or *cancel* calls it off. It never speaks for your
+it back. A line of yours before the reset, stopping the conversation (or every
+coding session, from the y3k app's menu), going back in it, keep going switched on for it, or *cancel* calls it off. It never speaks for your
 presence's hands, and after three of its own lines are refused in a row it
 asks again instead of going on.
 
@@ -91,6 +93,26 @@ Code), not only when Claude Code says it back, which can come after the move
 is done. It never moves the conversation back by itself. Haiku, other tools, the
 presence's hands, and a refusal naming a model the conversation is not on wait
 for the reset as before.
+
+**The app's "Stop every coding session" holds (0.3.42).** The y3k app's menu
+sends `{ type: 'shutdown', person: true }`; quitting, an update's restart and a
+crash send it plain, as before. Before, all of them were alike: the engine came
+back up on the page's next request, and keep going, or a line armed for a
+limit's reset, went on by itself. Now, when the stop is the person's, the
+engine first pauses keep going as their stop of a conversation does
+(`stopped`, kept on disk, so the engine after it still waits until they
+speak), calls off every line waiting for a reset, armed or only offered
+(`wake.cancel`, why `stopped`, the disk with it), and writes
+`engine.stop {by: 'person'}` to the activity record. Only the first shutdown
+counts: a second, to an engine already going down (the menu's after a quit),
+is not written as the person's. A conversation being picked up (`revive`) when
+the person stops it, or every session, or switches keep going off, leaves
+their word standing: nothing is written over it and nothing is said into what
+came back (a line of theirs there is heard). A model step under way is not
+kept as taken. "Always" stays the person's word. Quitting, an update and a
+crash still pick the conversation up again. An app from before sends no flag
+and an engine from before ignores it: each stops as it always did. The menu's
+half (desktop/) comes with a rebuild of the app.
 
 **It makes room sooner (0.3.28).** Every step of a turn re-reads the whole
 conversation, so the conversation's size is what a turn costs. Left alone in

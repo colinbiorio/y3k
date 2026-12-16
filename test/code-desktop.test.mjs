@@ -168,6 +168,53 @@ await ok('shutdown stops every tool, then says goodbye', async () => {
   assert.equal(exited, 0);
 });
 
+await ok('(0.3.42) the person\'s "Stop every coding session" holds: keep going waits for them and a line armed for a reset is called off; a quit or an update\'s stop keeps both', async () => {
+  const sid = '00000000-0000-4000-8000-0000000000aa';
+  const bins = { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') };
+  const host = (dir) => {
+    const p = new EventEmitter();
+    const out = [];
+    p.postMessage = (m) => { out.push(m); p.emit('out', m); };
+    const h = startHost(p, { env: { ...process.env, FAKE_CLAUDE_LOG: join(base, 'log-stop') }, store: createStore(dir), bins, exit: () => {} });
+    const down = (msg) => new Promise((resolve) => { const on = (m) => { if (m.type === 'bye') { p.off('out', on); resolve(); } }; p.on('out', on); p.emit('message', { data: msg }); });
+    return { h, down };
+  };
+  const run = async (person, then = null) => {
+    const dir = join(base, then ? 'config-stop-then' : person ? 'config-stop-person' : 'config-stop-plain');
+    const st = createStore(dir);
+    st.setConfig({ signIn: true, keep: { on: true, sid, cwd: repo, provider: 'claude', since: Date.now(), waiting: null, paused: null, fails: 0 },
+      wake: { always: { '': true }, armed: { [sid]: { until: Date.now() + 3_600_000, resetsAt: null, by: 'once', cwd: repo, provider: 'claude' } } } });
+    const one = host(dir);
+    assert.equal(one.h.engine.hello().keep.waiting?.reason, 'restart', 'a switch left on goes on soon, as before');
+    await one.down(person ? { type: 'shutdown', person: true } : { type: 'shutdown' });
+    if (then) await one.down(then);   // a second stop, to an engine already going down
+    const cfg = createStore(dir).config();
+    const two = host(dir);   // the engine after it
+    const keep = two.h.engine.hello().keep;
+    const tail = (await two.h.engine.handle({ cmd: 'audit.tail', n: 50 })).entries || [];
+    await two.down({ type: 'shutdown' });
+    return { cfg, keep, tail };
+  };
+  const mine = await run(true);
+  assert.deepEqual([mine.cfg.keep.on, mine.cfg.keep.paused], [true, 'stopped'], 'keep going paused on disk, not off');
+  assert.deepEqual(mine.cfg.wake.armed, {}, 'the armed line called off on disk');
+  assert.deepEqual(mine.cfg.wake.always, { '': true }, '"always" stays');
+  assert.deepEqual([mine.keep.on, mine.keep.paused, mine.keep.waiting], [true, 'stopped', null], 'the engine after it waits for the person');
+  assert.ok(mine.tail.some((a) => a.kind === 'engine.stop' && a.by === 'person'), 'the stop is in the audit');
+  assert.ok(mine.tail.some((a) => a.kind === 'wake.cancel' && a.sid === sid && a.why === 'stopped'));
+  const plain = await run(false);
+  assert.equal(plain.cfg.keep.paused, null, 'a quit or an update leaves keep going to go on');
+  assert.deepEqual(Object.keys(plain.cfg.wake.armed || {}), [sid], 'and the armed line');
+  assert.equal(plain.keep.waiting?.reason, 'restart');
+  assert.ok(!plain.tail.some((a) => a.kind === 'engine.stop'));
+  // the menu's stop after a quit's (a second reader, 15 Dec 2026): the engine is already going down, the stop is the
+  // quit's, and nothing is written as the person's
+  const late = await run(false, { type: 'shutdown', person: true });
+  assert.equal(late.cfg.keep.paused, null);
+  assert.deepEqual(Object.keys(late.cfg.wake.armed || {}), [sid]);
+  assert.ok(!late.tail.some((a) => a.kind === 'engine.stop'), "a stop after the engine went down was written as the person's");
+});
+
 // The page's side of the bridge (src/code/transport.js): the preload's
 // window.y3kCode, stood in for here, hands it every event the engine sends.
 console.log('\nthe page\'s side of the bridge:');
