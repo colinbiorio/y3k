@@ -46,10 +46,16 @@
 // stopped already, and another stop could end a run begun since. A y3kode
 // started again since never gave the ticket: the run ends saying so, not as a
 // stop. A y3kode from before gives no ticket, and is sent none.
+// (y3kode 0.3.43) Nor does it hear that macOS may be asking the person (the
+// first time the app drives System Events, a step's empty keystroke waits on
+// macOS's question: computer.mjs probe), which the y3k app's bar says. So
+// while a step is under way the page asks y3kode every POLL_MS (one question
+// at a time) whether it does, and the window says so until an answer comes. A
+// y3kode from before does not say, and is not asked.
 
 export const FLAG = 'y3k.computer';
 export const MAX_STEPS = 30;
-export const POLL_MS = 1500;   // (0.3.41) while the presence thinks, how often y3kode is asked whether the run was stopped there
+export const POLL_MS = 1500;   // (0.3.41) while the presence thinks, how often y3kode is asked whether the run was stopped there (0.3.43: and while a step is under way, whether macOS may be asking)
 export const ASK_MS = 2000;    // (0.3.41) how long a "do:" while komputer is busy waits for y3kode's answer
 export const RESTARTED_LINE = 'y3kode stopped or restarted, so this run ended. Ask again to go on.';   // (0.3.41) y3kode's own words for it too
 export const TRIGGER = /^\s*do\s*:\s*(.+)$/is;
@@ -114,7 +120,7 @@ const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open
 
 // where() says how this page reaches y3kode: 'app' (the y3k app) or
 // 'companion' (y3kode started on this computer, paired with the browser).
-// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error?, missed?, why? }
+// onStep(view) hears each step: { phase, goal, i, max, shot, act?, say?, error?, missed?, why?, osAsks? }
 // phase: asking · looking · thinking · acting · missed, then one of done ·
 // asked · stopped · declined · held · limit · failed. shot is the last picture ({ image, w, h }).
 // (held: a question was waiting for the person, so y3kode did not act.)
@@ -122,6 +128,8 @@ const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open
 // have been shut down first, as by the app's "Stop every coding session", so the words say both. 0.3.41)
 // (missed: the act y3kode did not do, why, and its code, { act, why, code }: told at once, then
 // carried by every view after it until the next act is shown.)
+// (osAsks: true, 0.3.43: macOS may be asking the person, by the run's last word on it: the step shown waits on its
+// question, or did when that word came. Carried by every view from then until the next act is shown.)
 export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS, pollMs = POLL_MS, askMs = ASK_MS }) {
   let running = false;
   let stopNow = false;
@@ -136,14 +144,17 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
   // the chat's and the room's own trouble never stops the work, nor changes how it ends
   const say = (line) => { try { onSay(line); } catch { /* the chat's own */ } };
   const state = (s) => { try { onState(s); } catch { /* the room's own */ } };
-  // (0.3.41) whether the run with this ticket ended on the computer, and why: 'stopped' (a stop there) or 'restarted'
-  // (y3kode started again since); '' unless y3kode surely says so
-  async function endedThere(t) {
+  // (0.3.41) what y3kode says of the run with this ticket: whether it ended on the computer, and why ('stopped', a stop
+  // there, or 'restarted', y3kode started again since; '' unless y3kode surely says so), and (0.3.43) whether a step
+  // waits on macOS's question (asking: false unless it surely says so)
+  async function aboutRun(t) {
     try {
       const st = await cmd({ cmd: 'computer.status', run: t });
-      return st?.ok === true && st.ended === true ? (st.why === 'restarted' ? 'restarted' : 'stopped') : '';
-    } catch { return ''; }
+      if (st?.ok !== true) return { why: '', asking: false };
+      return { why: st.ended === true ? (st.why === 'restarted' ? 'restarted' : 'stopped') : '', asking: st.asking === true };
+    } catch { return { why: '', asking: false }; }
   }
+  const endedThere = async (t) => (await aboutRun(t)).why;
   // what came within ms, else '' (an answer that does not come in time, or a fault, is none)
   function soon(p, ms) {
     let timer = null;
@@ -157,10 +168,12 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
     stopNow = true; there = why === 'restarted' ? 'restarted' : 'stopped';
     try { thinking?.abort(); } catch { /* nothing to cut */ }
   }
-  // while the presence thinks, y3kode is asked every pollMs (one question at a time) → stops asking
-  function watch(t) {
+  // while the presence thinks, and (0.3.43) while a step is under way, y3kode is asked every pollMs (one question at a
+  // time): a run ended there ends here, and heard(asking) hears each other answer that comes while it still asks
+  // → stops asking
+  function watch(t, heard = null) {
     let timer = null, done = false;
-    const next = () => { if (!done) timer = setTimeout(async () => { const why = await endedThere(t); if (why) halt(t, why); next(); }, pollEvery); };
+    const next = () => { if (!done) timer = setTimeout(async () => { const r = await aboutRun(t); if (r.why) halt(t, r.why); else if (!done) heard?.(r.asking); next(); }, pollEvery); };
     next();
     return () => { done = true; clearTimeout(timer); };
   }
@@ -183,8 +196,11 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
     state('working');
     const steps = [];
     let i = 0, shot = null, missed = null;
+    // (0.3.43) macOS may be asking: heard while a step is under way, or said by y3kode's own answer for it. Every view
+    // carries it from then until the next step is shown, so the window knows it at whatever end comes
+    let osAsks = false;
     // the window's trouble never stops the work
-    const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...(missed ? { missed } : {}), ...more }); } catch { /* the window's own */ } };
+    const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...(missed ? { missed } : {}), ...(osAsks ? { osAsks: true } : {}), ...more }); } catch { /* the window's own */ } };
     // (0.3.41) a run that ended because y3kode started again is said so, on the window too (shut down first, or restarted)
     const stopped = () => {
       const restarted = there === 'restarted';
@@ -201,6 +217,8 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
       // (0.3.41) y3kode's ticket for this run (one from before gives none, and is sent none: it refuses a field it does not know)
       ticket = typeof st.run === 'string' && st.run.length <= 40 ? st.run : null;
       const mine = ticket ? { run: ticket } : {};
+      // (0.3.43) a y3kode that says whether macOS may be asking (asking, in its status) is asked while a step is under way
+      const hears = !!ticket && typeof st.asking === 'boolean';
       let asks = !st.granted;   // the first look asks on the computer (computer.mjs yes)
       for (i = 0; i < maxSteps; i++) {
         if (stopNow) return stopped();
@@ -231,10 +249,28 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
         if (s.action === 'ask') { tell('asked', { say: s.say }); return { ok: true, asked: true }; }
         if (stopNow) return stopped();
         const act = { action: s.action, x: s.x, y: s.y, dy: s.dy, key: s.key, text: s.text, label: s.label, say: s.say };
-        missed = null;   // a new step shown: the last one's trouble is behind it
+        missed = null; osAsks = false;   // a new step shown: the last one's trouble is behind it, and what was heard for it
         tell('acting', { act });
-        const a = await cmd({ cmd: 'computer.act', action: s.action, ...(s.x != null ? { x: s.x } : {}), ...(s.y != null ? { y: s.y } : {}),
-          ...(s.dy != null ? { dy: s.dy } : {}), ...(s.text ? { text: s.text } : {}), ...(s.key ? { key: s.key } : {}), ...(s.label ? { label: s.label } : {}), ...mine });
+        // (0.3.43) while it is under way y3kode is asked whether it waits on macOS's question (its empty keystroke,
+        // computer.mjs probe): the window says so until an answer comes, as the y3k app's bar does, and what is heard
+        // once the person has stopped it is not told (a stop ends the keystroke, which is no answer from macOS)
+        const unhear = hears
+          ? watch(ticket, (on) => { if (on !== osAsks && !stopNow) { osAsks = on; tell('acting', { act }); } })
+          : null;
+        let a;
+        try {
+          a = await cmd({ cmd: 'computer.act', action: s.action, ...(s.x != null ? { x: s.x } : {}), ...(s.y != null ? { y: s.y } : {}),
+            ...(s.dy != null ? { dy: s.dy } : {}), ...(s.text ? { text: s.text } : {}), ...(s.key ? { key: s.key } : {}), ...(s.label ? { label: s.label } : {}), ...mine });
+        } finally { unhear?.(); }
+        // what was heard may be a moment old, and y3kode's answer is sure: a step that went through waits on no question
+        // (said during a stop too, so the end does not say one is left), and one stopped while its empty keystroke waited
+        // says macOS may still be asking, heard before or not (a stop does not take that question back). With no answer
+        // of y3kode's (it restarted, or could not be reached: the page's own 'offline' or 'unpaired', or none at all)
+        // nothing is sure, so what was heard stands: the step is said as one that may not have gone through, and an
+        // end that comes before another step is shown still says macOS may be asking
+        const none = !a || a.code === 'offline' || a.code === 'unpaired';
+        const left = none ? osAsks : hears && !a.ok && a.asking === true;
+        if (left !== osAsks) { osAsks = left; tell('acting', { act }); }
         steps.push({ did: `${s.action}${s.label ? ' ' + s.label : ''}${s.action === 'type' ? ` "${String(s.text).slice(0, 60)}"` : ''}${s.key ? ' ' + s.key : ''}`, ok: !!a?.ok, why: a?.error || '' });
         if (!a?.ok && FATAL.includes(a?.code)) return failed(honestLine(a, via()) || 'Stopped.', a.code, a.why);
         // one that did not go through: the presence reads why in its steps, and the person on the window
