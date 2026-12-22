@@ -879,7 +879,7 @@ await ok('(0.3.39) until System Events has answered here, a typing or key step f
     assert.ok(o?.signal && !o.signal.aborted, 'the empty keystroke is waiting');
     s.stop();
     assert.equal(o.signal.aborted, true, 'the stop ends it');
-    assert.deepEqual(await step, { ok: false, code: 'stopped', error: 'Stopped.' });
+    assert.deepEqual(await step, { ok: false, code: 'stopped', error: 'Stopped.', asking: true }, '(0.3.43) and its answer says macOS may still be asking: the keystroke had none');
     assert.equal((await s.look()).ok, true);
     assert.deepEqual(await s.act({ action: 'click', x: 10, y: 10 }), { ok: true }, 'a click after it');
     assert.equal(sent.length, 3);
@@ -1155,7 +1155,7 @@ await ok('(0.3.41) each run has a ticket, and a stop ends every run going on: it
   assert.equal((await c.look({ run: a })).ok, true);
   assert.equal(asked, 1);
   assert.deepEqual(await c.act({ action: 'click', x: 1, y: 1, run: a }), { ok: true });
-  assert.deepEqual(c.status({ run: a }), { ok: true, able: true, granted: true, stopped: false, ended: false }, 'asked about a run: nothing is given');
+  assert.deepEqual(c.status({ run: a }), { ok: true, able: true, granted: true, stopped: false, asking: false, ended: false }, 'asked about a run: nothing is given');
   c.stop();   // Esc on the y3k app's bar: the page does not hear it
   const n = log.length;
   assert.equal(c.status({ run: a }).ended, true);
@@ -1446,7 +1446,7 @@ await ok('(0.3.41) a run from before y3kode started again is over, and is said s
   const c2 = mk();   // y3kode started again (a crash, an update, every coding session stopped): it never gave that ticket
   c2.status(); c2.status();
   const n = log.length;
-  assert.deepEqual(c2.status({ run: a }), { ok: true, able: true, granted: false, stopped: false, ended: true, why: 'restarted' }, 'nothing is given');
+  assert.deepEqual(c2.status({ run: a }), { ok: true, able: true, granted: false, stopped: false, asking: false, ended: true, why: 'restarted' }, 'nothing is given');
   const R = { ok: false, code: 'stopped', why: 'restarted', error: RESTARTED_LINE };
   assert.deepEqual(await c2.look({ run: a }), R, 'the words are the page\'s own');
   assert.deepEqual(await c2.act({ action: 'click', x: 1, y: 1, run: a }), R);
@@ -1690,6 +1690,576 @@ await ok('(0.3.41) the page and y3kode together: a stop on the computer while th
   run = use.run('z');
   (await thinks())({ json: async () => ({ ok: true, step: { action: 'done' } }) });
   assert.equal((await run).done, true);
+});
+
+await ok('(0.3.43) computer.status says asking while a step waits on macOS\'s question, so the page\'s window can say it as the bar does', async () => {
+  const OK = { code: 0, stdout: '', stderr: '' };
+  const TIMED = { code: null, stdout: '', stderr: '', timedOut: true };
+  // the timers are the test's: none fires unless the test fires it
+  const timers = [];
+  const later = (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return () => { t.live = false; }; };
+  const hints = () => timers.filter((t) => t.live && t.ms === ASK_HINT_MS);
+  const fire = (t) => { assert.ok(t?.live, 'a timer still set'); t.live = false; t.fn(); };
+  // an empty keystroke that answers when the test says, or ends with a stop
+  const gate = () => { const g = { at: null }; g.fn = (o) => new Promise((r) => { g.at = r; o?.signal?.addEventListener('abort', () => r({ code: null, stdout: '', stderr: '' })); }); return g; };
+  const went = async (g) => { for (let i = 0; i < 50 && !g.at; i++) await pause(0); assert.ok(g.at, 'it went'); };
+  const make = (answers, { open } = {}) => {
+    const base = fakeRun([]);
+    const runner = async (bin, args, o) => {
+      if (bin === 'osascript' && /System Events|CGEvent/.test(String(args[3]))) { const a = answers.shift() ?? OK; return typeof a === 'function' ? a(o) : a; }
+      return base(bin, args, o);
+    };
+    const c = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {}, later, open });
+    return { c, run: c.status().run };
+  };
+  const HI = { action: 'type', text: 'hi' };
+
+  // a step's empty keystroke: not said before its hint is due, said once it is, and no more once it answers
+  let g = gate();
+  let { c, run } = make([g.fn, OK]);
+  const asking = () => c.status({ run }).asking;
+  assert.equal(asking(), false, 'nothing under way');
+  let going = c.act({ ...HI, run });
+  await went(g);
+  assert.equal(asking(), false, 'its empty keystroke out, the hint not yet due');
+  fire(hints()[0]);
+  assert.equal(asking(), true, 'unanswered past ASK_HINT_MS: macOS may be asking');
+  const fresh = c.status();
+  assert.equal(fresh.asking, false, 'a run that starts now has no step waiting (said all the same, so the page knows to ask)');
+  assert.equal(c.status({ run: fresh.run }).asking, false, 'another run\'s step waiting is not this run\'s');
+  g.at(OK);
+  assert.deepEqual(await going, { ok: true });
+  assert.equal(asking(), false, 'answered');
+
+  // no answer within ACT_MS: no step waits now, though the hint stands; the next step's empty keystroke waits at once
+  g = gate();
+  const g2 = gate();
+  ({ c, run } = make([g.fn, g2.fn, OK]));
+  going = c.act({ ...HI, run });
+  await went(g);
+  fire(hints()[0]);
+  g.at(TIMED);
+  assert.equal((await going).asking, true);
+  assert.equal(asking(), false, 'no step waits on it now');
+  going = c.act({ ...HI, run });
+  await went(g2);
+  assert.equal(asking(), true, 'no answer came since: the next step waits on the same question at once');
+  g2.at(OK);
+  assert.deepEqual(await going, { ok: true });
+  assert.equal(asking(), false);
+
+  // a stop ends the empty keystroke: no step waits, and the step's answer says macOS may still be asking (the stop does
+  // not take that question back)
+  g = gate();
+  ({ c, run } = make([g.fn]));
+  going = c.act({ ...HI, run });
+  await went(g);
+  fire(hints()[0]);
+  assert.equal(asking(), true);
+  c.stop();
+  assert.deepEqual(await going, { ok: false, code: 'stopped', error: 'Stopped.', asking: true });
+  assert.equal(asking(), false, 'stopped: nothing waits on it here');
+  assert.equal(c.status().asking, false);
+  // stopped before the hint was due: its empty keystroke had no answer either, and macOS asks the moment it goes out
+  // (a person may stop at the sight of its question), so the step's answer says the same; the status had not said it
+  g = gate();
+  ({ c, run } = make([g.fn]));
+  going = c.act({ ...HI, run });
+  await went(g);
+  assert.equal(asking(), false, 'the hint not yet due: the status does not say it');
+  c.stop();
+  assert.deepEqual(await going, { ok: false, code: 'stopped', error: 'Stopped.', asking: true }, 'stopped before the hint: its keystroke had no answer, so macOS may still be asking');
+  assert.equal(asking(), false, 'stopped: nothing waits on it here');
+
+  // two runs at once: only the run whose step waits is said to; the other's own empty keystroke, once out, waits on the
+  // same question at once, and one answer is the answer for both
+  g = gate();
+  const g3 = gate();
+  ({ c, run } = make([g.fn, g3.fn, OK]));
+  const second = c.status().run;
+  const asking2 = () => c.status({ run: second }).asking;
+  going = c.act({ ...HI, run });
+  await went(g);
+  fire(hints()[0]);
+  assert.deepEqual([asking(), asking2()], [true, false], 'the other run has no step waiting on it');
+  const also = c.act({ ...HI, run: second });
+  await went(g3);
+  assert.deepEqual([asking(), asking2()], [true, true], 'its own empty keystroke is out now, behind the same question');
+  g.at(OK);
+  assert.deepEqual(await going, { ok: true });
+  assert.deepEqual([asking(), asking2()], [false, false], 'an answer came: macOS is not asking');
+  g3.at(OK);
+  assert.deepEqual(await also, { ok: true });
+  // and while one run's keystroke is still out, the other's ending leaves it said
+  g = gate();
+  const g4 = gate();
+  ({ c, run } = make([g.fn, g4.fn, OK]));
+  const third = c.status().run;
+  going = c.act({ ...HI, run });
+  await went(g);
+  fire(hints()[0]);
+  const more = c.act({ ...HI, run: third });
+  await went(g4);
+  g4.at(TIMED);
+  assert.equal((await more).asking, true);
+  assert.deepEqual([asking(), c.status({ run: third }).asking], [true, false], 'the one still out is still said, the one that ended is not');
+  g.at(OK);
+  assert.deepEqual(await going, { ok: true });
+
+  // a step with no ticket (a page from before) is no run's step: said to none
+  g = gate();
+  ({ c, run } = make([g.fn, OK]));
+  going = c.act({ ...HI });
+  await went(g);
+  fire(hints()[0]);
+  assert.equal(asking(), false, 'not this run\'s step');
+  g.at(OK);
+  assert.deepEqual(await going, { ok: true });
+
+  // an open sends no empty keystroke, so it waits on no such question, even while the hint stands
+  g = gate();
+  let opened = null;
+  ({ c, run } = make([g.fn], { open: () => new Promise((r) => { opened = r; }) }));
+  going = c.act({ ...HI, run });
+  await went(g);
+  fire(hints()[0]);
+  g.at(TIMED);
+  assert.equal((await going).asking, true);
+  going = c.act({ action: 'open', url: 'https://example.com/', run });
+  for (let i = 0; i < 50 && !opened; i++) await pause(0);
+  assert.ok(opened, 'the open went');
+  assert.equal(asking(), false, 'an open waits on no question of macOS\'s');
+  opened({ ok: true });
+  assert.deepEqual(await going, { ok: true });
+});
+
+// (0.3.43) the page's half: a fake y3kode that says whether macOS may be asking (asking, in its status)
+const saysAsking = ({ asking = () => false, act = null, held = null, sent = [] } = {}) => async (o) => {
+  sent.push(o);
+  if (o.cmd === 'computer.status') {
+    if (!o.run) return { ok: true, able: true, granted: true, stopped: false, asking: false, run: 'abc.1' };
+    if (held) return held(o);
+    return { ok: true, able: true, granted: true, stopped: false, asking: asking(), ended: false };
+  }
+  if (o.cmd === 'computer.look') return { ok: true, image: 'img', w: 1, h: 1 };
+  if (o.cmd === 'computer.act') return act ? act(o) : { ok: true };
+  return { ok: true };
+};
+const typesHi = () => { const steps = [{ action: 'type', text: 'hi' }, { action: 'done' }]; return async () => ({ json: async () => ({ ok: true, step: steps.shift() }) }); };
+const until = async (f, what = 'it came') => { for (let i = 0; i < 300 && !f(); i++) await pause(1); assert.ok(f(), what); };
+
+await ok('(0.3.43) while a step is under way the page asks y3kode whether macOS may be asking, and the window says so until an answer comes', async () => {
+  let asking = false, acted = null;
+  const sent = [], views = [];
+  const use = createComputerUse({ pollMs: 2, onStep: (v) => views.push(v), fetchFn: typesHi(),
+    cmd: saysAsking({ asking: () => asking, act: () => new Promise((go) => { acted = go; }), sent }) });
+  const polls = () => sent.filter((o) => o.cmd === 'computer.status' && o.run).length;
+  const acting = () => views.filter((v) => v.phase === 'acting').map((v) => v.osAsks === true);
+  const run = use.run('x');
+  await until(() => acted, 'a step under way');
+  const from = polls();
+  await until(() => polls() >= from + 2, 'asked while the step is under way');
+  assert.deepEqual(acting(), [false], 'nothing more said while macOS is not asking');
+  asking = true;   // the step's empty keystroke has waited past ASK_HINT_MS
+  await until(() => acting().length === 2);
+  assert.deepEqual(acting(), [false, true], 'the window says macOS may be asking');
+  const v = views.at(-1);
+  assert.deepEqual([v.act.action, v.act.text, v.i, v.goal], ['type', 'hi', 0, 'x'], 'with the step that waits');
+  const asked = polls();
+  await until(() => polls() >= asked + 3);
+  assert.equal(acting().length, 2, 'said once, not at each answer');
+  asking = false;   // the person answered macOS
+  await until(() => acting().length === 3);
+  assert.deepEqual(acting(), [false, true, false], 'and no more once an answer comes');
+  acted({ ok: true });
+  assert.equal((await run).done, true);
+  assert.deepEqual(acting(), [false, true, false]);
+  assert.ok(sent.filter((o) => o.cmd === 'computer.status' && o.run).every((o) => o.run === 'abc.1'), 'asked about this run');
+  const n = polls();
+  await pause(20);
+  assert.equal(polls(), n, 'and not asked once it is over');
+});
+
+await ok('(0.3.43) an answer that comes once the step is over says nothing, nor one after the person\'s stop; a y3kode from before is not asked', async () => {
+  // the step ends while y3kode is still being asked
+  let late = null, acted = null;
+  let sent = [], views = [];
+  let use = createComputerUse({ pollMs: 2, onStep: (v) => views.push(v), fetchFn: typesHi(),
+    cmd: saysAsking({ held: () => new Promise((go) => { late = go; }), act: () => new Promise((go) => { acted = go; }), sent }) });
+  let run = use.run('x');
+  await until(() => acted && late, 'asked while the step is under way');
+  acted({ ok: true });
+  await pause(5);
+  late({ ok: true, able: true, granted: true, stopped: false, asking: true, ended: false });
+  assert.equal((await run).done, true);
+  assert.equal(views.some((x) => x.osAsks), false, 'over: nothing said');
+  // the person stops it, and y3kode then says macOS may be asking: nothing more is told but the end
+  let asking = false;
+  acted = null; sent = []; views = [];
+  use = createComputerUse({ pollMs: 2, onStep: (v) => views.push(v), fetchFn: typesHi(),
+    cmd: saysAsking({ asking: () => asking, act: () => new Promise((go) => { acted = go; }), sent }) });
+  run = use.run('x');
+  await until(() => acted, 'a step under way');
+  use.stop();
+  asking = true;
+  const from = sent.length;
+  await until(() => sent.slice(from).filter((o) => o.cmd === 'computer.status' && o.run).length >= 2, 'asked on until the step ends');
+  acted({ ok: false, code: 'stopped', error: 'Stopped.' });
+  await run;
+  assert.equal(views.some((x) => x.osAsks), false, 'stopped: not said');
+  assert.equal(views.at(-1).phase, 'stopped');
+  assert.ok(sent.some((o) => o.cmd === 'computer.stop'));
+  // a y3kode from before says nothing of it (no asking in its status), so it is not asked while a step is under way
+  sent = [];
+  const before = ticketed({ sent });
+  run = createComputerUse({ pollMs: 2, fetchFn: typesHi(), cmd: (o) => (o.cmd === 'computer.act' ? pause(30).then(() => before(o)) : before(o)) }).run('x');
+  assert.equal((await run).done, true);
+  assert.ok(sent.some((o) => o.cmd === 'computer.act'));
+  assert.equal(sent.filter((o) => o.cmd === 'computer.status' && o.run).length, 0, 'not asked');
+});
+
+await ok('(0.3.43) what y3kode answers for the step is sure: one that went through takes the asking back, during a stop too, and one stopped while it waited says macOS may still be asking', async () => {
+  const STOPPED = { ok: false, code: 'stopped', error: 'Stopped.' };
+  const begin = () => {
+    const t = { asking: false, acted: null, views: [] };
+    t.use = createComputerUse({ pollMs: 2, onStep: (v) => t.views.push(v), fetchFn: typesHi(),
+      cmd: saysAsking({ asking: () => t.asking, act: () => new Promise((go) => { t.acted = go; }) }) });
+    t.acting = () => t.views.filter((v) => v.phase === 'acting').map((v) => v.osAsks === true);
+    t.phases = () => t.views.map((v) => `${v.phase}${v.osAsks === true ? '?' : ''}`);
+    t.run = t.use.run('x');
+    return t;
+  };
+  const told = async (t) => { await until(() => t.acted, 'a step under way'); t.asking = true; await until(() => t.acting().length === 2, 'said on the window'); };
+
+  // it goes through before y3kode is asked again: the window is told it waits no more, before the next look
+  let t = begin();
+  await told(t);
+  t.acted({ ok: true });
+  assert.equal((await t.run).done, true);
+  assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'acting', 'looking', 'thinking', 'done']);
+  // the same while the person's stop is under way (macOS was answered just before it): told too, so the end leaves no
+  // question said
+  t = begin();
+  await told(t);
+  t.use.stop();
+  t.acted({ ok: true });
+  assert.equal((await t.run).stopped, true);
+  assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'acting', 'stopped']);
+  // heard asking, then stopped once it had been answered (its typing cut short): y3kode's answer says no question
+  t = begin();
+  await told(t);
+  t.use.stop();
+  t.acted(STOPPED);
+  await t.run;
+  assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'acting', 'stopped']);
+  // heard asking, and stopped while it still waited: nothing more is told, and the end's own view says it
+  t = begin();
+  await told(t);
+  t.use.stop();
+  t.acted({ ...STOPPED, asking: true });
+  await t.run;
+  assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'stopped?']);
+  // stopped while it waited, before the page had heard so: y3kode's answer says it, here or stopped elsewhere
+  for (const here of [true, false]) {
+    t = begin();
+    await until(() => t.acted, 'a step under way');
+    if (here) t.use.stop();
+    t.acted({ ...STOPPED, asking: true });
+    await t.run;
+    assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'stopped?'], here ? 'stopped here' : 'stopped elsewhere');
+    assert.deepEqual([t.views.at(-2).act.action, t.views.at(-2).act.text], ['type', 'hi'], 'with the step that waited');
+  }
+  // no answer within y3kode's time: that end has its own words for macOS's question, so its view does not carry it
+  // (the window would say it twice), heard before or not
+  for (const heard of [true, false]) {
+    t = begin();
+    if (heard) await told(t); else await until(() => t.acted, 'a step under way');
+    t.acted({ ok: false, code: 'no-access', need: 'automation', asking: true, error: 'Nothing was done.' });
+    await t.run;
+    assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'failed'], heard ? 'heard' : 'not heard');
+    assert.equal(t.views.at(-1).error, 'Nothing was done.', 'y3kode\'s own words');
+  }
+  // a step that did not go through for another reason is said as that, and the run goes on
+  t = begin();
+  await told(t);
+  t.acted({ ok: false, code: 'failed', error: 'It did not work.' });
+  assert.equal((await t.run).done, true);
+  assert.deepEqual(t.phases(), ['looking', 'thinking', 'acting', 'acting?', 'acting', 'missed', 'looking', 'thinking', 'done']);
+  // a y3kode from before (no asking in its status) is taken at none of this
+  const before = ticketed({});
+  const views = [];
+  const run = createComputerUse({ pollMs: 2, onStep: (v) => views.push(v), fetchFn: typesHi(),
+    cmd: (o) => (o.cmd === 'computer.act' ? { ...STOPPED, asking: true } : before(o)) }).run('x');
+  await run;
+  assert.equal(views.at(-1).phase, 'stopped');
+  assert.equal(views.some((v) => v.osAsks), false, 'not said');
+});
+
+await ok('(0.3.43) with no answer of y3kode\'s for the step (it restarted, or could not be reached) what was heard stands: every view carries it until the next step is shown, so the end says it', async () => {
+  const GONE = { ok: false, code: 'offline', error: 'y3kode on this computer is not answering.' };
+  const begin = (brain = typesHi()) => {
+    const t = { asking: false, gone: false, look: null, acted: null, views: [], sent: [] };
+    const y3kode = saysAsking({ act: () => new Promise((go) => { t.acted = go; }), sent: t.sent,
+      held: () => (t.gone ? { ok: true, able: true, granted: true, stopped: false, asking: false, ended: true, why: 'restarted' }
+        : { ok: true, able: true, granted: true, stopped: false, asking: t.asking, ended: false }) });
+    t.use = createComputerUse({ pollMs: 2, onStep: (v) => t.views.push(v), fetchFn: brain,
+      cmd: (o) => (o.cmd === 'computer.look' && t.look ? t.look : y3kode(o)) });
+    t.marks = () => t.views.map((v) => `${v.phase}${v.osAsks === true ? '?' : ''}`);
+    t.polls = () => t.sent.filter((o) => o.cmd === 'computer.status' && o.run).length;
+    t.run = t.use.run('x');
+    return t;
+  };
+  const told = async (t) => { await until(() => t.acted, 'a step under way'); t.asking = true; await until(() => t.marks().at(-1) === 'acting?', 'said on the window'); };
+
+  // y3kode restarts while the step waits on macOS's question: the page hears that of the run, and the step's own
+  // answer never comes. Nothing is taken back, the step is said as one that may not have gone through, and the end
+  // carries it with the words for a restart
+  let t = begin();
+  await told(t);
+  t.gone = true;
+  const from = t.polls();
+  await until(() => t.polls() >= from + 2, 'heard that y3kode restarted');
+  t.acted(GONE);
+  assert.deepEqual(await t.run, { ok: false, stopped: true });
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'stopped?']);
+  assert.deepEqual([t.views.at(-1).why, t.views.at(-1).missed.code, t.views.at(-2).missed.code], ['restarted', 'offline', 'offline']);
+  // the same when the step's answer fails first and the next look is what says y3kode restarted
+  t = begin();
+  await told(t);
+  t.look = { ok: false, code: 'stopped', why: 'restarted', error: RESTARTED_LINE };
+  t.acted(GONE);
+  await t.run;
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'looking?', 'stopped?']);
+  assert.equal(t.views.at(-1).why, 'restarted');
+  // the person's stop, with the step's answer lost on the way, in each shape the page gives a lost answer
+  for (const none of [GONE, { ok: false, code: 'unpaired', error: 'This browser is no longer paired.' }, undefined]) {
+    t = begin();
+    await told(t);
+    t.use.stop();
+    t.acted(none);
+    assert.equal((await t.run).stopped, true);
+    assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'stopped?'], String(none?.code));
+  }
+  // the run goes on after all (y3kode was out of reach only for a moment): carried through the look and the thought,
+  // and the next step shown starts clean, said again only if y3kode says so of it
+  const steps = [{ action: 'type', text: 'hi' }, { action: 'type', text: 'yo' }, { action: 'done' }];
+  t = begin(async () => ({ json: async () => ({ ok: true, step: steps.shift() }) }));
+  await told(t);
+  const first = t.acted;
+  t.acted = null;
+  t.asking = false;
+  first(GONE);
+  await pause(500);   // the moment the page gives the screen before its next look
+  await until(() => t.acted, 'the next step under way');
+  const asked = t.polls();
+  await until(() => t.polls() >= asked + 2, 'asked of it');
+  t.acted({ ok: true });
+  assert.equal((await t.run).done, true);
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'looking?', 'thinking?', 'acting', 'looking', 'thinking', 'done']);
+});
+
+await ok('(0.3.43) asking y3kode and getting no answer says nothing, so what was heard stands: y3kode out of reach, a fault, a throw, or an answer that does not say', async () => {
+  const GONE = { ok: false, code: 'offline', error: 'y3kode on this computer is not answering.' };
+  const STOPPED = { ok: false, code: 'stopped', error: 'Stopped.' };
+  const SAYS = (asking) => ({ ok: true, able: true, granted: true, stopped: false, asking, ended: false });
+  const begin = () => {
+    const t = { poll: () => SAYS(false), acted: null, views: [], sent: [] };
+    t.use = createComputerUse({ pollMs: 2, onStep: (v) => t.views.push(v), fetchFn: typesHi(),
+      cmd: saysAsking({ act: () => new Promise((go) => { t.acted = go; }), sent: t.sent, held: (o) => t.poll(o) }) });
+    t.marks = () => t.views.map((v) => `${v.phase}${v.osAsks === true ? '?' : ''}`);
+    t.polls = () => t.sent.filter((o) => o.cmd === 'computer.status' && o.run).length;
+    t.run = t.use.run('x');
+    return t;
+  };
+  const told = async (t) => { await until(() => t.acted, 'a step under way'); t.poll = () => SAYS(true); await until(() => t.marks().at(-1) === 'acting?', 'said on the window'); };
+  const asked = async (t, n = 3) => { const from = t.polls(); await until(() => t.polls() >= from + n, 'asked again'); };
+  // each shape of no answer: the page's own words for a y3kode out of reach or a pairing gone, a fault inside y3kode,
+  // nothing at all, the asking itself failing, and an answer that says nothing of it or not as a yes or a no
+  const NONE = {
+    'out of reach': () => GONE,
+    'not paired': () => ({ ok: false, code: 'unpaired', error: 'This browser is no longer paired.' }),
+    'a fault': () => ({ error: 'engine error' }),
+    'nothing': () => undefined,
+    'a throw': () => { throw new Error('the asking broke'); },
+    'does not say': () => ({ ok: true, able: true, granted: true, stopped: false, ended: false }),
+    'says something else': () => ({ ...SAYS(false), asking: 'yes' }),
+    'says nothing as a no': () => ({ ...SAYS(true), asking: null }),
+  };
+  let first = true;
+  for (const [what, poll] of Object.entries(NONE)) {
+    // heard asking, then no answer: nothing is taken back
+    let t = begin();
+    await told(t);
+    t.poll = poll;
+    await asked(t);
+    assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?'], `${what}: nothing taken back`);
+    t.use.stop();
+    if (first) {
+      // …and the step's own answer lost with it (y3kode went away while it was being asked): the end still says it
+      t.acted(GONE);
+      assert.equal((await t.run).stopped, true);
+      assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'stopped?'], `${what}: the end says it`);
+    } else {
+      t.acted({ ...STOPPED, asking: true });
+      await t.run;
+      assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'stopped?'], `${what}: the end says it`);
+    }
+    first = false;
+    // never heard asking, then no answer: nothing is made of it either
+    t = begin();
+    await until(() => t.acted, 'a step under way');
+    t.poll = poll;
+    await asked(t);
+    assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting'], `${what}: nothing said`);
+    t.use.stop();
+    t.acted(STOPPED);
+    await t.run;
+    assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'stopped'], `${what}: nor at the end`);
+    // and an answer of y3kode's own that comes after the silence is heard as before
+    t = begin();
+    await told(t);
+    t.poll = poll;
+    await asked(t);
+    t.poll = () => SAYS(false);
+    await until(() => t.marks().at(-1) === 'acting', `${what}: an answer after it is heard`);
+    t.poll = poll;
+    await asked(t);
+    t.poll = () => SAYS(true);
+    await until(() => t.marks().at(-1) === 'acting?', `${what}: and a yes after it`);
+    t.use.stop();
+    t.acted(STOPPED);
+    await t.run;
+    assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'acting', 'acting?', 'acting', 'stopped'], what);
+  }
+});
+
+await ok('(0.3.43) whatever end comes after a step with no answer carries what was heard: y3kode still out of reach at the next look, the step limit, a thought that fails', async () => {
+  const GONE = { ok: false, code: 'offline', error: 'y3kode on this computer is not answering.' };
+  const begin = ({ maxSteps = 0, brain = typesHi() } = {}) => {
+    const t = { asking: false, look: null, acted: null, views: [] };
+    const y3kode = saysAsking({ asking: () => t.asking, act: () => new Promise((go) => { t.acted = go; }) });
+    t.use = createComputerUse({ pollMs: 2, ...(maxSteps ? { maxSteps } : {}), onStep: (v) => t.views.push(v), fetchFn: brain,
+      cmd: (o) => (o.cmd === 'computer.look' && t.look ? t.look : y3kode(o)) });
+    t.marks = () => t.views.map((v) => `${v.phase}${v.osAsks === true ? '?' : ''}`);
+    t.run = t.use.run('x');
+    return t;
+  };
+  const told = async (t) => { await until(() => t.acted, 'a step under way'); t.asking = true; await until(() => t.marks().at(-1) === 'acting?', 'said on the window'); };
+
+  // y3kode quits while the step waits on macOS's question (a companion's, say): the step's answer is lost, and the
+  // next look finds no y3kode either. The run ends as one that could not go on, and that end carries it
+  let t = begin();
+  await told(t);
+  t.look = GONE;
+  t.acted(GONE);
+  assert.deepEqual(await t.run, { ok: false });
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'looking?', 'failed?']);
+  assert.equal(t.views.at(-1).error, GONE.error, 'with its own words for why');
+  // the step limit comes first: the same
+  t = begin({ maxSteps: 1 });
+  await told(t);
+  t.acted(GONE);
+  assert.deepEqual(await t.run, { ok: false, limit: true });
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'limit?']);
+  // the look comes back, and the thought about it fails: the same
+  let thoughts = 0;
+  t = begin({ brain: async () => ({ json: async () => ((thoughts += 1) === 1 ? { ok: true, step: { action: 'type', text: 'hi' } } : { ok: false, error: 'No thought came.' }) }) });
+  await told(t);
+  t.acted(GONE);
+  assert.deepEqual(await t.run, { ok: false });
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'missed?', 'looking?', 'thinking?', 'failed?']);
+  // never heard, and the same ends: nothing is said of macOS
+  t = begin({ maxSteps: 1 });
+  await until(() => t.acted, 'a step under way');
+  t.acted(GONE);
+  await t.run;
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'missed', 'limit']);
+  // heard, then y3kode's own answer for the step (it did not go through for another reason): taken back before the end
+  t = begin({ maxSteps: 1 });
+  await told(t);
+  t.acted({ ok: false, code: 'failed', error: 'It did not work.' });
+  await t.run;
+  assert.deepEqual(t.marks(), ['looking', 'thinking', 'acting', 'acting?', 'acting', 'missed', 'limit']);
+});
+
+await ok('(0.3.43) the page and y3kode together: a step waiting on macOS\'s question is said on the window, and its answer takes it back', async () => {
+  const OK = { code: 0, stdout: '', stderr: '' };
+  const begin = () => {
+    const timers = [];
+    const later = (fn, ms) => { const x = { fn, ms, live: true }; timers.push(x); return () => { x.live = false; }; };
+    const t = { answer: null, typed: null, calls: 0, views: [] };
+    t.fire = () => { const x = timers.find((y) => y.live && y.ms === ASK_HINT_MS); assert.ok(x, 'the hint set'); x.live = false; x.fn(); };
+    // a call to System Events that answers when the test says, or ends with a stop
+    const held = (o, set) => new Promise((r) => { set(r); o?.signal?.addEventListener('abort', () => r({ code: null, stdout: '', stderr: '' })); });
+    const base = fakeRun([]);
+    const runner = async (bin, args, o) => {
+      if (bin === 'osascript' && /System Events/.test(String(args[3]))) {
+        t.calls += 1;
+        if (t.calls === 1) return held(o, (r) => { t.answer = r; });   // the empty keystroke: macOS asks the person
+        if (t.calls === 2) return held(o, (r) => { t.typed = r; });    // the typing itself
+        return OK;
+      }
+      return base(bin, args, o);
+    };
+    const eng = createComputer({ ask: async () => true, emit: () => {}, tmpDir: mkdtempSync(join(tmpdir(), 'cmp-')), os: 'darwin', runner, wait: async () => {}, later });
+    const cmd = async ({ cmd: name, ...o }) => (name === 'computer.status' ? eng.status(o) : name === 'computer.look' ? eng.look(o)
+      : name === 'computer.act' ? eng.act(o) : name === 'computer.stop' ? eng.stop() : { ok: false, code: 'unknown' });
+    t.use = createComputerUse({ pollMs: 2, cmd, onStep: (v) => t.views.push(v), fetchFn: typesHi() });
+    t.acting = () => t.views.filter((v) => v.phase === 'acting').map((v) => v.osAsks === true);
+    t.run = t.use.run('x');
+    return t;
+  };
+  let t = begin();
+  await until(() => t.answer, 'the step\'s empty keystroke went');
+  await pause(10);
+  assert.deepEqual(t.acting(), [false], 'not before the hint is due');
+  t.fire();
+  await until(() => t.acting().length === 2);
+  assert.deepEqual(t.acting(), [false, true], 'the window says macOS may be asking, as the bar does');
+  t.answer(OK);   // the person answered
+  await until(() => t.typed, 'it types');
+  await until(() => t.acting().length === 3);
+  assert.deepEqual(t.acting(), [false, true, false], 'and no more once it answered');
+  t.typed(OK);
+  assert.equal((await t.run).done, true);
+  assert.equal(t.calls, 2);
+
+  // stopped on the window while it waits: the stop ends the empty keystroke, not macOS's question, so the last step
+  // shown still says macOS may be asking, the end's own view carries it (the window's end then says the question may
+  // still be up), and nothing is typed
+  t = begin();
+  await until(() => t.answer, 'the step\'s empty keystroke went');
+  t.fire();
+  await until(() => t.acting().length === 2);
+  await t.use.stop();
+  await t.run;
+  assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false, true], 'stopped', true, 1]);
+  // stopped the moment the hint is due, before the page has heard so: y3kode's answer for the step says it
+  t = begin();
+  await until(() => t.answer, 'the step\'s empty keystroke went');
+  await pause(10);
+  t.fire();
+  const stopping = t.use.stop();   // (at once: no question of the page's comes between)
+  await stopping;
+  await t.run;
+  assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false, true], 'stopped', true, 1]);
+  // stopped before the hint is due: the page had heard nothing, but the step's empty keystroke had no answer and macOS
+  // asks the moment it goes out, so y3kode's answer for the step says it and the end's own view carries it
+  t = begin();
+  await until(() => t.answer, 'the step\'s empty keystroke went');
+  await t.use.stop();
+  await t.run;
+  assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false, true], 'stopped', true, 1]);
+  // answered, then stopped while it types: nothing is left asking, whatever the page had last heard
+  t = begin();
+  await until(() => t.answer, 'the step\'s empty keystroke went');
+  t.fire();
+  await until(() => t.acting().length === 2);
+  t.answer(OK);
+  await until(() => t.typed, 'it types');
+  await t.use.stop();
+  await t.run;
+  assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false, true, false], 'stopped', false, 2]);
 });
 
 console.log(`\n${passed} checks passed.`);

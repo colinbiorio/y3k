@@ -70,6 +70,18 @@
 //    while the presence thinks). A ticket from before y3kode started again is
 //    over too, and is said so (why 'restarted'), never as a stop. A page from
 //    before carries no ticket and is answered as before.
+//  - (0.3.43) The page does not hear 'computer.asking' (the room asks y3kode
+//    and is not sent its events), so computer.status says it too, of the run
+//    it is asked about: asking is true while a step of that run has its empty
+//    keystroke out, unanswered past ASK_HINT_MS (the moment the bar says macOS
+//    may be asking), and the page asks while a step is under way, so its
+//    window says it as well. Another run's step waiting is not this run's (an
+//    open, or typing already past its own keystroke, waits on no question).
+//    A stop ends the empty keystroke but cannot take macOS's question back: a
+//    step stopped while its empty keystroke had no answer says stopped with
+//    asking: true, before the hint too (macOS asks the moment the keystroke
+//    goes out, and a person may stop at the sight of its question), so the
+//    page's last words say the question may still be up.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -219,6 +231,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   const inFlight = new Set();   // ends the System Events calls now running (a stop, 0.3.39)
   let acts = 0;             // the steps shown so far: each one's end is said with its number (0.3.40)
   let hinting = false;      // the window over the screen was told macOS may be asking, and no answer has come since (0.3.40)
+  const probing = [];       // the runs whose empty keystroke is out now (null: a step with no ticket): one while hinting is that run's step waiting on macOS's question (0.3.43)
   // (0.3.40) telling the window over the screen is a nicety: a fault in it never ends or changes a step
   const tell = (ev) => { try { emit(ev); } catch { /* said nowhere */ } };
   const able = os === 'darwin';
@@ -274,15 +287,18 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
 
   // (0.3.39) an empty keystroke to System Events before a step: null when it answered (the step may go on), else what to
   // answer. Still waiting at ACT_MS, macOS may be asking the person: the run ends, and only this waits on the question
-  async function probe(se) {
+  async function probe(se, run = null) {
     const ctl = new AbortController();
     inFlight.add(ctl);
+    probing.push(run);
     osAsks = true;   // until an answer, macOS may be asking: every step sends one first, another page's too
     // (0.3.40) still unanswered after ASK_HINT_MS, it may be waiting on macOS's question: the window over the screen says so
     const unhint = later(() => { hinting = true; tell({ type: 'computer.asking', on: true }); }, ASK_HINT_MS);
     let r;
-    try { r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal }); } finally { unhint(); inFlight.delete(ctl); }
-    if (ctl.signal.aborted) return STOPPED();   // ended by a stop: nothing learned
+    try { r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal }); } finally { unhint(); inFlight.delete(ctl); probing.splice(probing.indexOf(run), 1); }
+    // ended by a stop: nothing learned; (0.3.43) and the answer says macOS may still be asking, before the hint too:
+    // its empty keystroke had no answer, and the stop does not take macOS's question back
+    if (ctl.signal.aborted) return { ...STOPPED(), asking: true };
     if (r.timedOut) {
       audit?.write('computer.held', { why: 'os-asking' });
       return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };
@@ -352,11 +368,11 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     // window over the screen holds its bar and Esc while the step is under way
     const id = ++acts;
     emit({ type: 'computer.action', id, holdMs: holdFor(x), action: x.action, x: x.x ?? null, y: x.y ?? null, label: x.label || '', text: x.action === 'type' ? x.text.slice(0, 80) : '', key: x.key || '' });
-    try { return await carry(x, ctx, over); } finally { tell({ type: 'computer.acted', id }); }
+    try { return await carry(x, ctx, over, a.run ?? null); } finally { tell({ type: 'computer.acted', id }); }
   }
 
-  // a shown step, from its flight to its end
-  async function carry(x, ctx, over) {
+  // a shown step, from its flight to its end (run: its run's ticket, or null)
+  async function carry(x, ctx, over, run = null) {
     audit?.write('computer.act', { action: x.action, x: x.x ?? null, y: x.y ?? null, chars: x.text?.length || 0, key: x.key || null, label: x.label });
     await wait(SHOW_MS);
     if (over()) return STOPPED();
@@ -376,7 +392,7 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     // page's step meanwhile included), so nothing lands while the question may be on the screen
     const se = x.action === 'type' || x.action === 'key';
     if (osAsks || (se && !settled)) {
-      const p = await probe(se);
+      const p = await probe(se, run);
       if (p) return p;
       if (over()) return STOPPED();
       const heldAfter = waiting();   // (or while macOS was asked)
@@ -418,12 +434,14 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
   }
 
   // (0.3.41) asked about a run (c.run): whether it is over, and why ('stopped', or 'restarted': this engine never gave
-  // it), and nothing is given; else a new run's ticket
+  // it), and nothing is given; else a new run's ticket. (0.3.43) asking: a step of that run waits on an empty keystroke
+  // unanswered past ASK_HINT_MS, so macOS may be asking the person (the page's window says so, as the bar does); another
+  // run's step waiting is not this run's, and a run that starts now has none (false: said, so the page knows to ask)
   function status(c = {}) {
     const base = { ok: true, able, granted: !!granted && now() - lastUse < IDLE_MS, stopped };
-    if (c?.run != null) { const why = ticketWhy(c.run); return { ...base, ended: why !== null, ...(why ? { why } : {}) }; }
+    if (c?.run != null) { const why = ticketWhy(c.run); return { ...base, asking: hinting && probing.includes(c.run), ended: why !== null, ...(why ? { why } : {}) }; }
     issued += 1;
-    return { ...base, run: `${boot}.${issued}` };
+    return { ...base, asking: false, run: `${boot}.${issued}` };
   }
 
   return { look, act, stop, status };

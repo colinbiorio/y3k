@@ -14,6 +14,12 @@
 // next step is shown ("may not have gone through" when it may have run in
 // part); and "stop" typed or said in the chat stops it from here, as its own
 // stop does, so the window says Stopping… for either, and each stop is sent.
+// (y3kode 0.3.43) While a step waits on macOS's own question (the first time
+// the app drives System Events, macOS asks the person), the window says macOS
+// may be asking and that the answer is theirs, with the step that waits; a
+// stop then leaves that question up, so Stopping… and an end where the run
+// broke off (stopped, could not go on, the step limit) say it may be asking
+// still. Each view says it for itself (osAsks); the window keeps none of it.
 //
 // Everything it shows is text (textContent) or a JPEG picture as y3kode's look
 // makes it (a base64 data address, never a link), and the ring is placed by
@@ -35,6 +41,18 @@ const STOPPED_BY = { 'switched off': 'Switched off: it will not act again until 
 // (0.3.41) y3kode started again, so the run ended, shut down first or restarted (the page's own words, computer.js
 // RESTARTED_LINE)
 const RESTARTED = 'y3kode stopped or restarted, so this run ended. Ask again to go on.';
+// (y3kode 0.3.43) a step waits on macOS's own question (the first time the app drives System Events, macOS asks the
+// person): the answer is theirs, and nothing is done until it comes (none within 15 seconds ends the run, saying so)
+const OS_ASKS = {
+  app: 'If it asks whether the y3k app may control System Events, the answer is yours. Nothing is done until then.',
+  companion: 'If it asks whether the app y3kode runs in (Terminal, if you started it there) may control System Events, the answer is yours. Nothing is done until then.',
+};
+// …and a stop then leaves macOS's question up: y3kode cannot take it back
+const OS_LEFT = 'macOS may still be asking you something: the answer is yours.';
+// …said too at an end where the run broke off, when that end's own view carries it (y3kode restarted or went out of
+// reach while the step waited, say); an end the run came to (done, its own question) or one the computer's own question
+// made (declined, held) says its own words only
+const OS_ENDS = new Set(['stopped', 'failed', 'limit']);
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const AT = new Set(['click', 'double', 'right', 'move', 'scroll']);   // the actions that have a place on the picture
 
@@ -113,7 +131,10 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
     case 'thinking': return { ...base, line: 'Deciding the next step…' };
     case 'acting': {
       const does = actWords(view.act), said = oneLine(view.act?.say, 240);
-      return { ...base, line: said || does, note: said ? does : note, ring: base.shot ? ringAt(view.act, view.shot) : null };
+      const ring = base.shot ? ringAt(view.act, view.shot) : null;
+      // (y3kode 0.3.43) the step waits on macOS's question: that is said instead, with the step that waits
+      if (view.osAsks === true) return { ...base, tone: 'ask', head: 'macOS may be asking you something', line: OS_ASKS[via === 'companion' ? 'companion' : 'app'], note: `Waiting: ${does}`, ring };
+      return { ...base, line: said || does, note: said ? does : note, ring };
     }
     // (still at work: the next look comes, with the stop still there)
     case 'missed': return { ...base, line: missed || 'That step may not have gone through.', note };
@@ -183,9 +204,10 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
       // (0.3.38) the stop takes the computer's question back at once; one still open a moment on (a y3kode or an app from
       // before that) stays open until it is answered there
       if (view.phase === 'asking' && late) c.line = 'Stopping… Your computer is still asking: say no there.';
-      else { c.line = 'Stopping…'; c.approve = false; }
+      else { c.line = view.osAsks === true ? `Stopping… ${OS_LEFT}` : 'Stopping…'; c.approve = false; }
     }
     if (view.phase === 'stopped' && stoppedBy) c.line = STOPPED_BY[stoppedBy];
+    if (OS_ENDS.has(view.phase) && view.osAsks === true) c.line = `${c.line} ${OS_LEFT}`;   // (0.3.43) the end's own view says it
     el.dataset.tone = c.tone;
     for (const [cls, text] of [['sc-head', c.head], ['sc-line', c.line], ['sc-note', c.note]]) if ($(cls).textContent !== text) $(cls).textContent = text;
     $('sc-approve').hidden = !c.approve;
