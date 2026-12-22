@@ -879,7 +879,7 @@ await ok('(0.3.39) until System Events has answered here, a typing or key step f
     assert.ok(o?.signal && !o.signal.aborted, 'the empty keystroke is waiting');
     s.stop();
     assert.equal(o.signal.aborted, true, 'the stop ends it');
-    assert.deepEqual(await step, { ok: false, code: 'stopped', error: 'Stopped.' });
+    assert.deepEqual(await step, { ok: false, code: 'stopped', error: 'Stopped.', asking: true }, '(0.3.43) and its answer says macOS may still be asking: the keystroke had none');
     assert.equal((await s.look()).ok, true);
     assert.deepEqual(await s.act({ action: 'click', x: 10, y: 10 }), { ok: true }, 'a click after it');
     assert.equal(sent.length, 3);
@@ -1760,13 +1760,16 @@ await ok('(0.3.43) computer.status says asking while a step waits on macOS\'s qu
   assert.deepEqual(await going, { ok: false, code: 'stopped', error: 'Stopped.', asking: true });
   assert.equal(asking(), false, 'stopped: nothing waits on it here');
   assert.equal(c.status().asking, false);
-  // stopped before the hint was due: no question is known of, and none is said
+  // stopped before the hint was due: its empty keystroke had no answer either, and macOS asks the moment it goes out
+  // (a person may stop at the sight of its question), so the step's answer says the same; the status had not said it
   g = gate();
   ({ c, run } = make([g.fn]));
   going = c.act({ ...HI, run });
   await went(g);
+  assert.equal(asking(), false, 'the hint not yet due: the status does not say it');
   c.stop();
-  assert.deepEqual(await going, { ok: false, code: 'stopped', error: 'Stopped.' });
+  assert.deepEqual(await going, { ok: false, code: 'stopped', error: 'Stopped.', asking: true }, 'stopped before the hint: its keystroke had no answer, so macOS may still be asking');
+  assert.equal(asking(), false, 'stopped: nothing waits on it here');
 
   // two runs at once: only the run whose step waits is said to; the other's own empty keystroke, once out, waits on the
   // same question at once, and one answer is the answer for both
@@ -2240,12 +2243,13 @@ await ok('(0.3.43) the page and y3kode together: a step waiting on macOS\'s ques
   await stopping;
   await t.run;
   assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false, true], 'stopped', true, 1]);
-  // stopped before the hint is due: no question is known of, and none is said
+  // stopped before the hint is due: the page had heard nothing, but the step's empty keystroke had no answer and macOS
+  // asks the moment it goes out, so y3kode's answer for the step says it and the end's own view carries it
   t = begin();
   await until(() => t.answer, 'the step\'s empty keystroke went');
   await t.use.stop();
   await t.run;
-  assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false], 'stopped', false, 1]);
+  assert.deepEqual([t.acting(), t.views.at(-1).phase, t.views.at(-1).osAsks === true, t.calls], [[false, true], 'stopped', true, 1]);
   // answered, then stopped while it types: nothing is left asking, whatever the page had last heard
   t = begin();
   await until(() => t.answer, 'the step\'s empty keystroke went');

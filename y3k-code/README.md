@@ -353,6 +353,49 @@ run (with `run`) is not written to the audit log, since the page asks it while
 the presence thinks; the status that starts a run, and looks, acts and stops,
 still are.
 
+**Komputer's window says macOS may be asking (0.3.43).** The room page hears
+none of y3kode's events, so its window could not say what the app's bar says
+while a step waits on macOS's question (0.3.39-0.3.40): there the step seemed
+to hang for up to `ACT_MS`, and a companion has no bar at all. Now
+`computer.status` with a `run` says `asking`: true while a step of that run
+has its empty keystroke out (`probing`, the runs listed in `probe()`) and
+macOS's question stands unanswered past `ASK_HINT_MS` (`hinting`, the moment
+the bar says it). It is the run's own: another run's status says false, and so
+does the status that gives a new ticket (still a boolean, which is how a page
+knows this y3kode can be asked). After a timeout the question may still stand
+(`hinting` stays until an empty keystroke is answered), but `asking` is false
+until that run's next empty keystroke goes out, so it never says a step waits
+when none does; that next one says it at once. A step stopped while its empty
+keystroke had no answer answers `computer.act` with `code: 'stopped'` and
+`asking: true`, before `ASK_HINT_MS` too (macOS asks the moment the keystroke
+goes out, and a person may stop at the sight of it): a stop does not take
+macOS's question back. While each step's `computer.act` is under way, a page
+given a boolean `asking` in the status that started the run asks
+`computer.status` with its `run` every `POLL_MS` (1.5 s, one question at a
+time, not written to the audit log), through the same watch as while the
+presence thinks, so a run ended there still ends here; it tells the window
+`acting` with `osAsks: true` when `asking` turns true and plain `acting` when
+it turns back, and what it hears after the person's stop is not told (a stop
+ends the keystroke, which is no answer from macOS). No answer says nothing: a
+status that is not y3kode's own answer (not `ok`, or with no boolean `asking`)
+changes nothing the page heard. What it heard can be one `POLL_MS` old, so at
+the step's end the answer to `computer.act` is taken as sure, during a stop
+too: a step that went through, or failed with no `asking`, takes the words
+back, and one that answers `asking: true` says them, heard before or not; with
+no answer for the step (the page's own `offline` or `unpaired`, or none at
+all) what was heard stands. Every view the page shows then carries `osAsks:
+true` until the next step is shown, the end too, except the end y3kode makes
+after `ACT_MS` with no answer (`no-access`), whose own words name the
+question. The window says "macOS may be asking you something", whose
+permission is asked by how y3kode runs (the y3k app, or for a companion the
+app it runs in, such as Terminal), that the answer is the person's and nothing
+is done until then, and "Waiting:" with the step. A stop cannot take macOS's
+question back, so "Stopping…" says it may still be asking, and so does an end
+where the run broke off (`stopped`, `failed`, `limit`) when its own view
+carries it; the window keeps none of it between views. A y3kode from before
+says no `asking` and is not asked; a page from before does not ask. The Screen
+Recording question a look can raise is not covered.
+
 **A message is words (0.3.30).** The hands write commit messages and pull
 request bodies, and the hook used to read them as commands: "make the publish
 step safer" asked about a publish nobody was making. Now what git's and gh's own

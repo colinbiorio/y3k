@@ -78,8 +78,10 @@
 //    window says it as well. Another run's step waiting is not this run's (an
 //    open, or typing already past its own keystroke, waits on no question).
 //    A stop ends the empty keystroke but cannot take macOS's question back: a
-//    step stopped while it waited past the hint answers stopped with
-//    asking: true, so the page's last words say the question may still be up.
+//    step stopped while its empty keystroke had no answer says stopped with
+//    asking: true, before the hint too (macOS asks the moment the keystroke
+//    goes out, and a person may stop at the sight of its question), so the
+//    page's last words say the question may still be up.
 //  - Typing is capped, keys are one combination at a time, coordinates must be
 //    on the picture it was given. Nothing here reads files or runs commands
 //    the presence chose.
@@ -294,9 +296,9 @@ export function createComputer({ ask, emit, audit, tmpDir, os = process.platform
     const unhint = later(() => { hinting = true; tell({ type: 'computer.asking', on: true }); }, ASK_HINT_MS);
     let r;
     try { r = await runner('osascript', ['-l', 'JavaScript', '-e', PROBE], { timeout: ACT_MS, signal: ctl.signal }); } finally { unhint(); inFlight.delete(ctl); probing.splice(probing.indexOf(run), 1); }
-    // ended by a stop: nothing learned; (0.3.43) and past the hint the answer says macOS may still be asking, since the
-    // stop does not take its question back
-    if (ctl.signal.aborted) return hinting ? { ...STOPPED(), asking: true } : STOPPED();
+    // ended by a stop: nothing learned; (0.3.43) and the answer says macOS may still be asking, before the hint too:
+    // its empty keystroke had no answer, and the stop does not take macOS's question back
+    if (ctl.signal.aborted) return { ...STOPPED(), asking: true };
     if (r.timedOut) {
       audit?.write('computer.held', { why: 'os-asking' });
       return { ok: false, code: 'no-access', need: 'automation', asking: true, error: ASKING };

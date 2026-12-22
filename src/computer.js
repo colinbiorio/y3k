@@ -129,7 +129,8 @@ const FATAL = ['declined', 'stopped', 'no-access', 'unsupported', 'question-open
 // (missed: the act y3kode did not do, why, and its code, { act, why, code }: told at once, then
 // carried by every view after it until the next act is shown.)
 // (osAsks: true, 0.3.43: macOS may be asking the person, by the run's last word on it: the step shown waits on its
-// question, or did when that word came. Carried by every view from then until the next act is shown.)
+// question, or did when that word came. Carried by every view from then until the next act is shown; an end y3kode
+// gives a step that is not a stop does not carry it: its own words say what there is to say, as at 15 s.)
 export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields = () => ({}), onSay = () => {}, onState = () => {}, onStep = () => {}, where = () => 'app', maxSteps = MAX_STEPS, pollMs = POLL_MS, askMs = ASK_MS }) {
   let running = false;
   let stopNow = false;
