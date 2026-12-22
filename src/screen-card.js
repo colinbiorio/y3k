@@ -14,6 +14,8 @@
 // next step is shown ("may not have gone through" when it may have run in
 // part); and "stop" typed or said in the chat stops it from here, as its own
 // stop does, so the window says Stopping… for either, and each stop is sent.
+// (21 Dec 2026) Whether it went through is said before the step's own words,
+// so the cut at the window's last line can never be what hides it.
 // (y3kode 0.3.43) While a step waits on macOS's own question (the first time
 // the app drives System Events, macOS asks the person), the window says macOS
 // may be asking and that the answer is theirs, with the step that waits; a
@@ -93,14 +95,23 @@ export function actWords(act) {
   }
 }
 
-// A step y3kode did not do (computer.js missed: { act, why, code }), in words: what it was, and y3kode's why. '' for none.
+// A step y3kode did not do (computer.js missed: { act, why, code }), in words: whether it went through, what it was,
+// and y3kode's why. '' for none.
 // Sure only when y3kode turned it down before doing anything ('invalid') or never had it ('unpaired'); one that broke
 // while it ran (typing cut off by its time limit, say), or whose answer was lost, may have been done in part.
+// (21 Dec 2026) Whether it went through comes FIRST. While a run goes the window shows at most three lines of a step's
+// line; of its note it shows two, always, a run's end included (styles.css). A long step's own words used to push
+// "may not have gone through" past that cut, at a run's end most of all: the card then named a step and did not say
+// it may not have happened. What a cut can hide now is the end of the sentence (the end of a long step's own words,
+// and y3kode's why with it), never whether it went through.
+// (words that end a sentence themselves are left as they are, a closing quote after them too; a typed text cut short
+// ends in …" and is not an end, so it gets its full stop and y3kode's why reads as a sentence of its own)
+const sentence = (s) => (/(?:[.!?]"?|…)$/.test(s) ? s : `${s}.`);
 export function missedWords(missed) {
   if (!missed || typeof missed !== 'object') return '';
   const why = oneLine(missed.why, 160);
   const sure = missed.code === 'invalid' || missed.code === 'unpaired';
-  return `${actWords(missed.act)} ${sure ? 'did not go through' : 'may not have gone through'}${why ? `: ${why}` : '.'}`;
+  return `${sure ? 'Did not go through' : 'May not have gone through'}: ${sentence(actWords(missed.act))}${why ? ` ${why}` : ''}`;
 }
 
 // The card, from one step: { tone, head, line, note, stop, close, approve,

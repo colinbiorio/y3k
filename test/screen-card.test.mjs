@@ -107,14 +107,46 @@ await ok('how it ended: said, with a close and no stop', () => {
 await ok('a step y3kode did not do: said at once, with its why, and in the note until the next step is shown', () => {
   const missed = { act: { action: 'click', x: 640, y: 400, label: 'Send' }, why: 'That position is not on the picture.', code: 'invalid' };
   // sure only when y3kode turned it down before doing anything, or never had it
-  assert.equal(missedWords(missed), 'Clicking Send did not go through: That position is not on the picture.');
-  assert.equal(missedWords({ act: { action: 'key', key: 'return' }, why: '', code: 'unpaired' }), 'Pressing return did not go through.');
+  assert.equal(missedWords(missed), 'Did not go through: Clicking Send. That position is not on the picture.');
+  assert.equal(missedWords({ act: { action: 'key', key: 'return' }, why: '', code: 'unpaired' }), 'Did not go through: Pressing return.');
   // one that broke while it ran, or whose answer was lost, may have been done in part
-  assert.equal(missedWords({ act: { action: 'type', text: 'hi' }, why: 'execution error:\u202e\n(-1728)', code: 'failed' }), 'Typing "hi" may not have gone through: execution error: (-1728)');
-  assert.equal(missedWords({ act: { action: 'click', label: 'Send' }, why: 'y3kode is not running on this computer.', code: 'offline' }), 'Clicking Send may not have gone through: y3kode is not running on this computer.');
-  assert.equal(missedWords({ act: { action: 'key', key: 'return' }, why: '' }), 'Pressing return may not have gone through.', 'no code: not sure');
+  assert.equal(missedWords({ act: { action: 'type', text: 'hi' }, why: 'execution error:\u202e\n(-1728)', code: 'failed' }), 'May not have gone through: Typing "hi". execution error: (-1728)');
+  assert.equal(missedWords({ act: { action: 'click', label: 'Send' }, why: 'y3kode is not running on this computer.', code: 'offline' }), 'May not have gone through: Clicking Send. y3kode is not running on this computer.');
+  assert.equal(missedWords({ act: { action: 'key', key: 'return' }, why: '' }), 'May not have gone through: Pressing return.', 'no code: not sure');
   for (const none of [null, undefined, 'x', 42]) assert.equal(missedWords(none), '');
   assert.ok(missedWords({ act: { action: 'click' }, why: 'w'.repeat(500) }).length < 220);
+  // (21 Dec 2026) whether it went through comes first: the window shows three lines of a step's line and two of its note,
+  // and the longest step's own words (a long text typed into a long label) can no longer push it past that cut
+  const long = { action: 'type', text: 'x'.repeat(200), label: 'y'.repeat(200) };
+  const longWords = actWords(long);
+  assert.ok(longWords.length > 150, 'the longest step is said in about 155 characters');
+  for (const [code, verdict] of [['failed', 'May not have gone through: '], ['offline', 'May not have gone through: '], [undefined, 'May not have gone through: '],
+    ['invalid', 'Did not go through: '], ['unpaired', 'Did not go through: ']]) {
+    const said = missedWords({ act: long, why: 'w'.repeat(500), code });
+    assert.ok(said.startsWith(verdict + 'Typing "xxx'), `${code}: ${said.slice(0, 40)}`);
+    assert.equal(said.split(verdict).length, 2, 'said once, at the start, and nowhere after');
+    assert.ok(said.endsWith('w…'), 'a long why is cut at its own length, and the sign of the cut shows');
+    // the line of the step itself, and the note of every view that carries it, begin with it
+    assert.ok(screenCard({ phase: 'missed', goal: 'g', i: 0, max: 30, act: long, missed: { act: long, why: 'w'.repeat(500), code } }).line.startsWith(verdict), `${code}: the line`);
+    for (const phase of ['looking', 'thinking', 'done', 'asked', 'stopped', 'declined', 'held', 'limit', 'failed']) {
+      assert.ok(screenCard({ phase, goal: 'g', i: 1, max: 30, missed: { act: long, why: 'w'.repeat(500), code } }).note.startsWith(verdict), `${code} ${phase}: the note`);
+    }
+  }
+  // the step's own words end as a sentence once, whatever they end with
+  assert.equal(missedWords({ act: { action: 'type', text: 'Done.' }, why: 'no', code: 'failed' }), 'May not have gone through: Typing "Done." no');
+  assert.equal(missedWords({ act: { action: 'click', label: 'Really quit?' }, why: 'no', code: 'failed' }), 'May not have gone through: Clicking Really quit? no');
+  assert.equal(missedWords({ act: { action: 'click', label: 'Go!' }, why: 'no', code: 'failed' }), 'May not have gone through: Clicking Go! no');
+  assert.equal(missedWords({ act: { action: 'click', label: 'O.K. button' }, why: 'no', code: 'failed' }), 'May not have gone through: Clicking O.K. button. no', 'a full stop inside the words is not their end');
+  // a typed text cut short ends in …" and that is no end: it gets its full stop, so the why does not read as running on
+  // from the step (a label cut short ends in … alone, and stays as it is)
+  assert.equal(missedWords({ act: { action: 'type', text: 'x'.repeat(200) }, why: 'no', code: 'failed' }), `May not have gone through: Typing "${'x'.repeat(59)}…". no`);
+  assert.equal(missedWords({ act: { action: 'click', label: 'y'.repeat(200) }, why: 'no', code: 'failed' }), `May not have gone through: Clicking ${'y'.repeat(79)}… no`);
+  assert.equal(missedWords({ act: { action: 'type', text: 'Wait…' }, why: 'no', code: 'failed' }), 'May not have gone through: Typing "Wait…". no', 'and so does a text that ends that way itself');
+  // y3kode's why is said in at most 160 characters: one of 160 whole, a longer one as 159 and the sign of the cut
+  assert.equal(missedWords({ act: { action: 'click', label: 'Send' }, why: 'w'.repeat(160), code: 'failed' }), `May not have gone through: Clicking Send. ${'w'.repeat(160)}`);
+  assert.equal(missedWords({ act: { action: 'click', label: 'Send' }, why: 'w'.repeat(500), code: 'failed' }), `May not have gone through: Clicking Send. ${'w'.repeat(159)}…`);
+  assert.equal(missedWords({ act: { action: 'click', label: 'z'.repeat(200) }, why: '', code: 'invalid' }), `Did not go through: Clicking ${'z'.repeat(79)}…`);
+  assert.equal(missedWords({ act: {}, why: '', code: 'failed' }), 'May not have gone through: Working.');
   const now = screenCard({ phase: 'missed', goal: 'send it', i: 2, max: 30, shot: SHOT, act: missed.act, missed }, { name: 'Orion' });
   assert.deepEqual([now.tone, now.head, now.line, now.note, now.stop, now.close, now.approve, now.ring],
     ['run', 'Orion is using your computer · step 3 of 30', missedWords(missed), 'Goal: send it', true, false, false, null]);
@@ -254,17 +286,17 @@ await ok('the window: a step that did not go through is said, the stop stays, an
   card.show({ phase: 'missed', goal: 'g', i: 0, max: 30, shot: SHOT, act, missed });
   const el = document.querySelector('#screen-card');
   assert.equal(el.dataset.tone, 'run');
-  assert.equal(el.querySelector('.sc-line').textContent, 'Clicking Send did not go through: That position is not on the picture.');
+  assert.equal(el.querySelector('.sc-line').textContent, 'Did not go through: Clicking Send. That position is not on the picture.');
   assert.equal(el.querySelector('.sc-ring').hidden, true, 'no ring where nothing happened');
   assert.deepEqual([el.querySelector('.sc-stop').hidden, el.querySelector('.sc-close').hidden], [false, true]);
   card.show({ phase: 'looking', goal: 'g', i: 1, max: 30, shot: SHOT, missed });
   assert.equal(el.querySelector('.sc-line').textContent, 'Looking at the screen…');
-  assert.equal(el.querySelector('.sc-note').textContent, 'Clicking Send did not go through: That position is not on the picture.');
+  assert.equal(el.querySelector('.sc-note').textContent, 'Did not go through: Clicking Send. That position is not on the picture.');
   card.show({ phase: 'acting', goal: 'g', i: 1, max: 30, shot: SHOT, act: { action: 'key', key: 'return' } });
   assert.equal(el.querySelector('.sc-note').textContent, 'Goal: g');
   // one that may have run in part says so
   card.show({ phase: 'missed', goal: 'g', i: 1, max: 30, shot: SHOT, act: { action: 'type', text: 'hi' }, missed: { act: { action: 'type', text: 'hi' }, why: 'execution error', code: 'failed' } });
-  assert.equal(el.querySelector('.sc-line').textContent, 'Typing "hi" may not have gone through: execution error');
+  assert.equal(el.querySelector('.sc-line').textContent, 'May not have gone through: Typing "hi". execution error');
   card.close();
 });
 
@@ -461,6 +493,8 @@ await ok('the words that matter are whole (where to answer, what it asks, how it
   const rule = (sel) => { const i = css.indexOf(sel + ' {'); assert.ok(i >= 0, sel); return css.slice(i, css.indexOf('}', i)); };
   assert.doesNotMatch(rule('.screen-card .sc-line'), /line-clamp|nowrap|ellipsis/, 'the line is not cut outside the work');
   assert.match(rule('.screen-card[data-tone="run"] .sc-line'), /-webkit-line-clamp: 3/, 'clamped only while it works');
+  // (the note shows two lines, always: with the three above, the cut that a step's "did not go through" is said ahead of)
+  assert.match(rule('.screen-card .sc-note'), /-webkit-line-clamp: 2/, 'the note shows two lines');
   assert.match(rule('.screen-card .sc-bar'), /flex-wrap: wrap/, 'the buttons may drop under the words');
   assert.match(rule('.screen-card .sc-words'), /flex: 1 1 \d+px/, 'the words keep a width of their own');
   // its place: under the top grip, over the mind windows (43), under an invitation (46); never past the bottom bar
@@ -566,7 +600,7 @@ await ok('(0.3.43) the window: a stop while macOS may be asking says its questio
     const lost = { act: { action: 'type', text: 'hi' }, why: 'y3kode on this computer is not answering.', code: 'offline' };
     card.show(step('s', { osAsks: true }));
     card.show({ phase: 'missed', goal: 's', i: 0, max: 30, act: lost.act, missed: lost, osAsks: true });
-    assert.deepEqual([document.querySelector('#screen-card').dataset.tone, line()], ['run', 'Typing "hi" may not have gone through: y3kode on this computer is not answering.']);
+    assert.deepEqual([document.querySelector('#screen-card').dataset.tone, line()], ['run', 'May not have gone through: Typing "hi". y3kode on this computer is not answering.']);
     card.show({ phase: 'stopped', goal: 's', i: 0, max: 30, why: 'restarted', missed: lost, osAsks: true });
     assert.equal(line(), `${RESTARTED_LINE} ${LEFT}`);
     // carried by the look after it too, which says only that it looks
