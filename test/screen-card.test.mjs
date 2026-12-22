@@ -493,7 +493,7 @@ await ok('(0.3.43) a step waiting on macOS\'s own question says so: the answer i
   for (const osAsks of [undefined, false, 'yes', 1]) assert.deepEqual([v({ osAsks }).tone, v({ osAsks }).line], ['run', 'Typing your note.'], String(osAsks));
 });
 
-await ok('(0.3.43) the window: a stop while macOS may be asking says its question may still be up, and so does the end; a new run starts clean', async () => {
+await ok('(0.3.43) the window: a stop while macOS may be asking says its question may still be up, and so does an end where the run broke off, when its own view carries it; nothing is kept between runs', async () => {
   let stops = 0;
   const card = createScreenCard({ name: () => 'Orion', onStop: () => { stops += 1; }, keepMs: 600000 });
   const line = () => document.querySelector('.sc-line').textContent;
@@ -507,13 +507,13 @@ await ok('(0.3.43) the window: a stop while macOS may be asking says its questio
     document.querySelector('.sc-stop').click();
     assert.equal(stops, 1);
     assert.equal(line(), `Stopping… ${LEFT}`);
-    card.show({ phase: 'stopped', goal: 'g', i: 0, max: 30 });
+    card.show({ phase: 'stopped', goal: 'g', i: 0, max: 30, osAsks: true });
     assert.equal(line(), `It will not act again until you ask. ${LEFT}`);
     // switched off meanwhile: its own words, and the same
     card.show(step('h'));
     card.show(step('h', { osAsks: true }));
     assert.equal(card.stop('switched off'), true);
-    card.show({ phase: 'stopped', goal: 'h', i: 0, max: 30 });
+    card.show({ phase: 'stopped', goal: 'h', i: 0, max: 30, osAsks: true });
     assert.equal(line(), `Switched off: it will not act again until you switch it on and ask. ${LEFT}`);
     // answered before the stop: said as before
     card.show(step('k'));
@@ -523,6 +523,13 @@ await ok('(0.3.43) the window: a stop while macOS may be asking says its questio
     assert.equal(line(), 'Stopping…');
     card.show({ phase: 'stopped', goal: 'k', i: 0, max: 30 });
     assert.equal(line(), 'It will not act again until you ask.');
+    // only a true says it while stopping, as on the step and at an end
+    for (const osAsks of [undefined, false, 'yes', 1]) {
+      card.show(step('k2', { osAsks }));
+      document.querySelector('.sc-stop').click();
+      assert.equal(line(), 'Stopping…', String(osAsks));
+      card.show({ phase: 'stopped', goal: 'k2', i: 0, max: 30 });
+    }
     // told during the stop that the step went through (macOS was answered): the stop goes on, and no question is said left
     card.show(step('q'));
     card.show(step('q', { osAsks: true }));
@@ -538,9 +545,10 @@ await ok('(0.3.43) the window: a stop while macOS may be asking says its questio
     assert.equal(line(), 'Stopping…');
     card.show(step('r', { osAsks: true }));
     assert.deepEqual([line(), document.querySelector('.sc-stop').disabled], [`Stopping… ${LEFT}`, true], 'still stopping');
-    card.show({ phase: 'stopped', goal: 'r', i: 0, max: 30 });
+    card.show({ phase: 'stopped', goal: 'r', i: 0, max: 30, osAsks: true });
     assert.equal(line(), `It will not act again until you ask. ${LEFT}`);
-    // a run that ends its own way says its own words; and a new run starts clean
+    // an end whose view does not carry it says its own words only (no answer within y3kode's time has words of its own
+    // for macOS's question, and the page does not carry it there); and a new run starts clean
     card.show(step('m', { osAsks: true }));
     card.show({ phase: 'failed', goal: 'm', i: 0, max: 30, error: 'Something else.' });
     assert.equal(line().includes(LEFT), false);
@@ -572,6 +580,45 @@ await ok('(0.3.43) the window: a stop while macOS may be asking says its questio
     card.show({ phase: 'looking', goal: 'w', i: 1, max: 30 });
     card.show({ phase: 'stopped', goal: 'w', i: 1, max: 30 });
     assert.equal(line(), 'It will not act again until you ask.');
+    // an end where the run broke off says it when its own view carries it: y3kode out of reach, the step limit
+    card.show(step('a', { osAsks: true }));
+    card.show({ phase: 'failed', goal: 'a', i: 0, max: 30, error: 'y3kode on this computer is not answering.', osAsks: true });
+    assert.deepEqual([document.querySelector('.sc-head').textContent, line()], ['It could not go on', `y3kode on this computer is not answering. ${LEFT}`]);
+    card.show({ phase: 'failed', goal: 'a', i: 0, max: 30, osAsks: true });
+    assert.equal(line(), `Something went wrong. ${LEFT}`);
+    card.show(step('b', { osAsks: true }));
+    card.show({ phase: 'limit', goal: 'b', i: 30, max: 30, osAsks: true });
+    assert.deepEqual([document.querySelector('.sc-head').textContent, line()], ['Paused after 30 steps', `So you can look. Ask again to go on. ${LEFT}`]);
+    // an end the run came to, or one the computer's own question made, says only its own words
+    for (const end of [{ phase: 'done', say: 'It is done.' }, { phase: 'asked', say: 'Which one?' }, { phase: 'held' }, { phase: 'declined' }]) {
+      card.show(step('d', { osAsks: true }));
+      card.show({ goal: 'd', i: 0, max: 30, ...end, osAsks: true });
+      assert.equal(line().includes('macOS'), false, end.phase);
+    }
+    // only a true says it, at each such end
+    for (const phase of ['stopped', 'failed', 'limit']) {
+      for (const osAsks of [undefined, false, 'yes', 1]) {
+        card.show(step('e', { osAsks: true }));
+        card.show({ phase, goal: 'e', i: 0, max: 30, osAsks });
+        assert.equal(line().includes('macOS'), false, `${phase} ${String(osAsks)}`);
+      }
+    }
+    // nothing is kept from one run to the next: a run stopped before its first step says no question of the last run's
+    card.show(step('f', { osAsks: true }));
+    card.show({ phase: 'stopped', goal: 'f', i: 0, max: 30, osAsks: true });
+    assert.equal(line(), `It will not act again until you ask. ${LEFT}`);
+    card.show({ phase: 'stopped', goal: 'f2', i: 0, max: 30 });
+    assert.equal(line(), 'It will not act again until you ask.');
+    // and a stop asked for while another view carries it (a step that may not have gone through, the look after it)
+    const gone = { act: { action: 'type', text: 'hi' }, why: 'y3kode on this computer is not answering.', code: 'offline' };
+    card.show(step('x', { osAsks: true }));
+    card.show({ phase: 'missed', goal: 'x', i: 0, max: 30, act: gone.act, missed: gone, osAsks: true });
+    document.querySelector('.sc-stop').click();
+    assert.equal(line(), `Stopping… ${LEFT}`);
+    card.show({ phase: 'looking', goal: 'x', i: 1, max: 30, missed: gone, osAsks: true });
+    assert.equal(line(), `Stopping… ${LEFT}`);
+    card.show({ phase: 'stopped', goal: 'x', i: 1, max: 30, missed: gone, osAsks: true });
+    assert.equal(line(), `It will not act again until you ask. ${LEFT}`);
   } finally { card.close(); }
   await tick();
 });

@@ -17,8 +17,9 @@
 // (y3kode 0.3.43) While a step waits on macOS's own question (the first time
 // the app drives System Events, macOS asks the person), the window says macOS
 // may be asking and that the answer is theirs, with the step that waits; a
-// stop then leaves that question up, so Stopping… and the end say it may be
-// asking still.
+// stop then leaves that question up, so Stopping… and an end where the run
+// broke off (stopped, could not go on, the step limit) say it may be asking
+// still. Each view says it for itself (osAsks); the window keeps none of it.
 //
 // Everything it shows is text (textContent) or a JPEG picture as y3kode's look
 // makes it (a base64 data address, never a link), and the ring is placed by
@@ -48,6 +49,10 @@ const OS_ASKS = {
 };
 // …and a stop then leaves macOS's question up: y3kode cannot take it back
 const OS_LEFT = 'macOS may still be asking you something: the answer is yours.';
+// …said too at an end where the run broke off, when that end's own view carries it (y3kode restarted or went out of
+// reach while the step waited, say); an end the run came to (done, its own question) or one the computer's own question
+// made (declined, held) says its own words only
+const OS_ENDS = new Set(['stopped', 'failed', 'limit']);
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const AT = new Set(['click', 'double', 'right', 'move', 'scroll']);   // the actions that have a place on the picture
 
@@ -153,7 +158,6 @@ export function screenCard(view, { name = DEFAULT_PRESENCE_NAME, via = 'app' } =
 export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = () => 'app', approve = () => {}, onStop = () => {},
   doc = globalThis.document, keepMs = 20000, stillAskingMs = 1500 } = {}) {
   let el = null, view = null, gone = 0, stopping = false, shown = '', stoppedBy = '';
-  let osLeft = false;   // (0.3.43) the last step shown waited on macOS's question: a stop leaves it up, and the end says so
   let late = false, lateT = 0;   // the stop has waited stillAskingMs (0.3.38)
   const unlate = () => { clearTimeout(lateT); lateT = 0; late = false; };
   const label = () => { try { return oneLine(name(), 40) || DEFAULT_PRESENCE_NAME; } catch { return DEFAULT_PRESENCE_NAME; } };
@@ -203,7 +207,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
       else { c.line = view.osAsks === true ? `Stopping… ${OS_LEFT}` : 'Stopping…'; c.approve = false; }
     }
     if (view.phase === 'stopped' && stoppedBy) c.line = STOPPED_BY[stoppedBy];
-    if (view.phase === 'stopped' && osLeft) c.line = `${c.line} ${OS_LEFT}`;   // (0.3.43)
+    if (OS_ENDS.has(view.phase) && view.osAsks === true) c.line = `${c.line} ${OS_LEFT}`;   // (0.3.43) the end's own view says it
     el.dataset.tone = c.tone;
     for (const [cls, text] of [['sc-head', c.head], ['sc-line', c.line], ['sc-note', c.note]]) if ($(cls).textContent !== text) $(cls).textContent = text;
     $('sc-approve').hidden = !c.approve;
@@ -245,7 +249,6 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     clearTimeout(gone); gone = 0;
     if (ENDS.has(v.phase) || !view || ENDS.has(view.phase)) { stopping = false; unlate(); }   // the stop has landed, or a new run began
     if (!view || ENDS.has(view.phase)) stoppedBy = '';   // a new run: the last one's why is behind it
-    if (RUN.has(v.phase)) osLeft = v.osAsks === true;   // (0.3.43) a step under way says it; kept for the end that follows
     view = v;
     if (!el) build();
     paint();
@@ -255,7 +258,7 @@ export function createScreenCard({ name = () => DEFAULT_PRESENCE_NAME, where = (
     clearTimeout(gone); gone = 0;
     unlate();
     el?.remove();
-    el = null; view = null; stopping = false; shown = ''; stoppedBy = ''; osLeft = false;
+    el = null; view = null; stopping = false; shown = ''; stoppedBy = '';
   }
   return { show, close, stop, open: () => !!el, view: () => view };
 }

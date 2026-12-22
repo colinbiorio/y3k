@@ -146,13 +146,14 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
   const state = (s) => { try { onState(s); } catch { /* the room's own */ } };
   // (0.3.41) what y3kode says of the run with this ticket: whether it ended on the computer, and why ('stopped', a stop
   // there, or 'restarted', y3kode started again since; '' unless y3kode surely says so), and (0.3.43) whether a step
-  // waits on macOS's question (asking: false unless it surely says so)
+  // waits on macOS's question (asking: the yes or no y3kode says; null when no answer of its own came, or one that
+  // does not say: silence is not a no)
   async function aboutRun(t) {
     try {
       const st = await cmd({ cmd: 'computer.status', run: t });
-      if (st?.ok !== true) return { why: '', asking: false };
-      return { why: st.ended === true ? (st.why === 'restarted' ? 'restarted' : 'stopped') : '', asking: st.asking === true };
-    } catch { return { why: '', asking: false }; }
+      if (st?.ok !== true) return { why: '', asking: null };
+      return { why: st.ended === true ? (st.why === 'restarted' ? 'restarted' : 'stopped') : '', asking: typeof st.asking === 'boolean' ? st.asking : null };
+    } catch { return { why: '', asking: null }; }
   }
   const endedThere = async (t) => (await aboutRun(t)).why;
   // what came within ms, else '' (an answer that does not come in time, or a fault, is none)
@@ -169,11 +170,12 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
     try { thinking?.abort(); } catch { /* nothing to cut */ }
   }
   // while the presence thinks, and (0.3.43) while a step is under way, y3kode is asked every pollMs (one question at a
-  // time): a run ended there ends here, and heard(asking) hears each other answer that comes while it still asks
+  // time): a run ended there ends here, and heard(asking) hears each other answer of y3kode's own that comes while it
+  // still asks (no answer says nothing: what was heard before stands)
   // → stops asking
   function watch(t, heard = null) {
     let timer = null, done = false;
-    const next = () => { if (!done) timer = setTimeout(async () => { const r = await aboutRun(t); if (r.why) halt(t, r.why); else if (!done) heard?.(r.asking); next(); }, pollEvery); };
+    const next = () => { if (!done) timer = setTimeout(async () => { const r = await aboutRun(t); if (r.why) halt(t, r.why); else if (!done && r.asking !== null) heard?.(r.asking); next(); }, pollEvery); };
     next();
     return () => { done = true; clearTimeout(timer); };
   }
@@ -197,7 +199,8 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
     const steps = [];
     let i = 0, shot = null, missed = null;
     // (0.3.43) macOS may be asking: heard while a step is under way, or said by y3kode's own answer for it. Every view
-    // carries it from then until the next step is shown, so the window knows it at whatever end comes
+    // carries it from then until the next step is shown, so the window knows it at whatever end comes (the window
+    // keeps none of it: an end says it when its own view does)
     let osAsks = false;
     // the window's trouble never stops the work
     const tell = (phase, more = {}) => { try { onStep({ phase, goal, i, max: maxSteps, shot, ...(missed ? { missed } : {}), ...(osAsks ? { osAsks: true } : {}), ...more }); } catch { /* the window's own */ } };
@@ -272,7 +275,12 @@ export function createComputerUse({ cmd, fetchFn = globalThis.fetch, keyFields =
         const left = none ? osAsks : hears && !a.ok && a.asking === true;
         if (left !== osAsks) { osAsks = left; tell('acting', { act }); }
         steps.push({ did: `${s.action}${s.label ? ' ' + s.label : ''}${s.action === 'type' ? ` "${String(s.text).slice(0, 60)}"` : ''}${s.key ? ' ' + s.key : ''}`, ok: !!a?.ok, why: a?.error || '' });
-        if (!a?.ok && FATAL.includes(a?.code)) return failed(honestLine(a, via()) || 'Stopped.', a.code, a.why);
+        if (!a?.ok && FATAL.includes(a?.code)) {
+          // an end with y3kode's own why says it in those words (no answer within its time names macOS's question),
+          // so its view does not carry it, and the window does not say it twice; a stop's has no such words, and does
+          if (a.code !== 'stopped') osAsks = false;
+          return failed(honestLine(a, via()) || 'Stopped.', a.code, a.why);
+        }
         // one that did not go through: the presence reads why in its steps, and the person on the window
         if (!a?.ok) { missed = { act, why: String(a?.error || ''), code: String(a?.code || '') }; tell('missed', { act }); }
         // a moment for the screen to answer before the next picture
