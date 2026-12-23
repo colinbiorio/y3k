@@ -33,6 +33,7 @@ export function createHistory() {
 
   const MAX = 100;
   const GAP = 7;
+  const SOFT = 14;   // how soon a reply too tall for its lane fades out at the edge that cuts it
   // { who, node, text, plain, parts, nodes, revealed, h, w, x, align, enter,
   //   baseOpacity, hidden, op, tf, clip }
   const entries = [];
@@ -362,8 +363,14 @@ export function createHistory() {
       // or the whole band, so a line lets go exactly as it leaves the room it
       // was given — at the wordmark in one layout, at the orb's rim in another.
       const age = entries.length - 1 - i;
-      const offTop = Math.max(0, (lane.top + 8) - top) / 56;
-      const offBot = Math.max(0, (top + en.h) - lane.bottom) / 56;
+      // A LINE TALLER THAN ITS LANE STICKS OUT OF IT WHEREVER IT STANDS, and
+      // what must stick out costs it nothing (`over`). Counted like the rest
+      // it took the whole line to zero at every place it could be: on a phone
+      // a reply of five lines was never seen. Now its last lines rest on the
+      // floor, the way captions run, and a drag brings its beginning down.
+      const over = Math.max(0, en.h - laneH + 8);
+      const offTop = Math.max(0, (lane.top + 8) - top - over) / 56;
+      const offBot = Math.max(0, (top + en.h) - lane.bottom - over) / 56;
       en.baseOpacity = Math.max(0, Math.min(1,
         (age === 0 ? 1 : Math.max(0.3, 0.82 - age * 0.07)) - offTop - offBot));
       if (i > 0) shared -= GAP + entries[i - 1].h;
@@ -389,12 +396,18 @@ export function createHistory() {
       const cutT = Math.max(0, lane.top - top), cutB = Math.max(0, (top + en.h) - lane.bottom);
       const clip = (cutT || cutB) ? `inset(${cutT.toFixed(1)}px 0px ${cutB.toFixed(1)}px 0px)` : '';
       if (clip !== en.clip) { en.clip = clip; n.style.clipPath = clip; }
+      // …and one too tall for its lane is READ while it is cut, so the edge
+      // that cuts it is soft: a row of letters going under, not half a row.
+      const soft = over && clip ? 'linear-gradient(to bottom, '
+        + `transparent ${cutT.toFixed(1)}px, #000 ${(cutT && cutT + SOFT).toFixed(1)}px, `
+        + `#000 ${(en.h - (cutB && cutB + SOFT)).toFixed(1)}px, transparent ${(en.h - cutB).toFixed(1)}px)` : '';
+      if (soft !== en.soft) { en.soft = soft; n.style.webkitMaskImage = soft; n.style.maskImage = soft; }
       // Words climbing out of the band go INTO the screen, the same depth cue
       // the sphere column had. Only where there is depth to travel: a stacked
       // lane is a couple of lines tall and the perspective origin sits at the
       // orb, so a tilt there leans the text the wrong way AND slides it out
       // from under its own clip rect.
-      const up = Math.max(0, (lane.top + laneH * 0.45) - (top + en.h / 2));
+      const up = Math.max(0, (lane.top + laneH * 0.45) - (top + en.h / 2) - over / 2);
       const tilt = L.split ? Math.min(52, (up / (laneH * 0.45)) * 52) : 0;
       const tf = `translateY(${top.toFixed(1)}px)` + (tilt ? ` rotateX(${tilt.toFixed(1)}deg)` : '');
       if (tf !== en.tf) { en.tf = tf; n.style.transform = tf; }
@@ -583,7 +596,7 @@ export function createHistory() {
     // line under reduced motion. Decided once, so a line never changes kind
     // halfway through being said.
     const entry = { who, node: n, text: '', plain: who === 'you' || still, h: 0, w: -1, x: 0, enter: still ? 1 : 0,
-      baseOpacity: 1, revealed: 0, hidden: false, op: '', tf: '', clip: '' };
+      baseOpacity: 1, revealed: 0, hidden: false, op: '', tf: '', clip: '', soft: '' };
     speak(entry, t);
     entries.push(entry);
     watch(entry);

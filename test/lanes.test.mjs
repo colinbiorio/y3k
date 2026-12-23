@@ -222,6 +222,46 @@ ok('a line faded to nothing is taken off the screen, and lines rest unlayered', 
     'the lines keep a compositor layer each while nothing is moving them');
 });
 
+// The layout pass itself, run as it is written, on lines of any height in a lane of any height.
+const num = (name) => Number(new RegExp(`\\n  const ${name} = (\\d+);`).exec(src)[1]);
+const PASS = src.slice(src.indexOf('  function positionPass() {'), src.indexOf('\n  function relayout() {'));
+const laid = (H, heights, scroll, split = false) => {
+  const lane = { x: 0, w: 300, top: 134, bottom: 134 + H, align: 'left' };
+  const entries = heights.map((h) => ({ who: 'ai', h, enter: 1, node: { style: {} } }));
+  const d = { entries, scroll, layered: false, GAP: num('GAP'), SOFT: num('SOFT'), el: { classList: { toggle() {} } }, moved() {}, placeFolds() {}, lanesNow: () => ({ split, y3k: lane, you: lane }) };
+  new Function('d', `with (d) { ${PASS}\npositionPass(); }`)(d);
+  return entries.map((en) => ({ op: en.baseOpacity, hidden: en.hidden === true, clip: en.clip, soft: en.soft, tf: en.tf }));
+};
+
+ok('a reply taller than its lane is read through it: the end of it at rest, its beginning by a drag', () => {
+  // 63: an iPhone in Safari with its bars showing. 117: the same one without them. 600: a desktop.
+  for (const H of [63, 117, 600]) for (const h of [23, H - 8, H - 4, H, H + 47, H + 48, H + 200, H * 6]) {
+    const [rest] = laid(H, [h], 0);
+    assert.deepEqual([rest.op, rest.hidden], [1, false], `${h} tall in a lane of ${H}: not seen at rest`);
+    const [first] = laid(H, [h], Math.max(0, h + num('GAP') - H));   // as far as maxScroll lets it be pulled
+    assert.deepEqual([first.op, first.hidden], [1, false], `${h} tall in a lane of ${H}: its beginning is not seen`);
+    assert.ok(!/^inset\((?!0\.0px)/.test(first.clip), `${h} tall in a lane of ${H}: its first row is cut (${first.clip})`);
+  }
+  // cut through its own words, the edge is soft; a line that fits is never masked
+  assert.equal(laid(63, [200], 0)[0].soft, 'linear-gradient(to bottom, transparent 137.0px, #000 151.0px, #000 200.0px, transparent 200.0px)');
+  assert.equal(laid(63, [200], 100)[0].soft, 'linear-gradient(to bottom, transparent 37.0px, #000 51.0px, #000 86.0px, transparent 100.0px)');
+  assert.equal(laid(63, [200], 144)[0].soft, 'linear-gradient(to bottom, transparent 0.0px, #000 0.0px, #000 42.0px, transparent 56.0px)');
+  assert.equal(laid(63, [40], 30)[0].soft, '');
+  assert.match(PASS, /n\.style\.webkitMaskImage = soft; n\.style\.maskImage = soft;/);
+  // one side by side with yours (a desktop) stands straight at rest, however long
+  assert.ok(!/rotateX/.test(laid(600, [900], 0, true)[0].tf), 'a long reply leans into the screen as it is read');
+});
+
+ok('a line that fits its lane fades as it always has, and one gone past an edge is gone, however tall', () => {
+  for (const H of [63, 117, 600]) for (const h of [23, 47, H - 8]) for (let scroll = 0; scroll <= H + 60; scroll += 7) {
+    const top = 134 + H - h + scroll;
+    const was = Math.max(0, Math.min(1, 1 - Math.max(0, 142 - top) / 56 - Math.max(0, top + h - 134 - H) / 56));
+    assert.equal(laid(H, [h], scroll)[0].op, was, `${h} in ${H} at ${scroll}`);
+  }
+  assert.equal(laid(63, [200, 23, 23], 0)[0].hidden, true, 'an old long reply lies under the newer lines');
+  assert.equal(laid(63, [200], 280)[0].hidden, true, 'one dragged past the floor is still drawn');
+});
+
 console.log('\nthe portal has nothing running behind it (2026-10-20):');
 
 // The disc used to frame 4irden live, and these guarded unloading that frame
