@@ -996,10 +996,18 @@ console.log('\na microphone that cannot listen, and one that went away:');
       assert.deepEqual(await heard('how are you?'), ['let go', 'turn']);
       assert.deepEqual(await heard('how are you?', { busy: true }), ['let go', 'queued']);
     });
+    await ok('when a run of komputer\'s ends with the microphone open, the orb goes on saying that it listens', () => {
+      const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
+      const line = /\n  onState: \(s\) => (\{ if \(s === 'working'\) .+ \}),\n\}\);\n\/\/ \(15 Dec 2026\) The room's own lines for komputer/.exec(main)?.[1];
+      assert.ok(line, 'komputer\'s moods are not where they were');
+      const moods = (s, hears) => { const log = []; new Function('d', 's', `with (d) ${line}`)({ body: { setMood: (m) => log.push(m) }, setMoodTag: (m) => log.push(m), voice: { isListening: () => hears }, currentMood: 'tender' }, s); return log; };
+      assert.deepEqual([moods('working', true), moods('idle', true), moods('idle', false)], [['thinking', 'thinking'], ['listening', 'listening'], ['calm', 'tender']]);
+    });
     await ok('the room ends the spoken conversation on such an error, and says why once', () => {
       const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
       const h = main.slice(main.indexOf('onMicError: (code, why) => {'), main.indexOf('});', main.indexOf('onMicError: (code, why) => {')));
       assert.ok(h.length > 60, 'the room does not hear a microphone error at all');
+      assert.ok(h.includes('dictation = null; voice.stopListening(); voice.releaseMic();'), 'kode\'s dictation ends with the microphone still open');
       assert.ok(/if \(voiceMode\) stopVoiceMode\(\);/.test(h), 'the mode stays on, and the room asks a blocked microphone again three times a second');
       assert.ok(/if \(why\) toast\(why/.test(h), 'nothing tells the person why the microphone went dark');
       // the restart loop it ends: a listen that ends in voice mode is armed again (that is right for a silence)
