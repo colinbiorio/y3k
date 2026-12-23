@@ -21,6 +21,7 @@ import { BEATS, NAMED_DIR } from './tags.mjs';
 import { createSwarm, epsOf } from './pendulum.js';
 import { easeForSeconds, flashPeriod } from './score.js';
 import { reducedMotion } from './motion.js';
+import { createBreath } from './breath.js';
 import { createOneEuro3 } from './euro.js';
 import { due, stats as paceStats } from './pace.js';
 
@@ -3586,6 +3587,12 @@ export function createBody(container) {
   const beatPeak = {};       // what it is chasing — always on its way to zero
   const BEAT_ATTACK = 0.35;  // per 60Hz frame: ~50ms to the peak
   const BEAT_RELEASE = 0.045;// per 60Hz frame: ~1.1s back to nothing
+  // THE BREATH while it waits to come back by itself (breath.js): laid over the
+  // posture as a beat is, and taken off again before anything eases, so it never
+  // becomes part of it. These are how far it goes at its fullest.
+  const BREATH = { radius: 0.035, amp: 0.012, val: 0.04 };
+  const breathOff = { radius: 0, amp: 0, val: 0 }, breath = createBreath();
+  let breathing = false;
   function beat(name, n) {
     const key = String(name || '').toLowerCase();
     const b = BEATS[key];
@@ -3750,6 +3757,8 @@ export function createBody(container) {
     const k = 1 - Math.pow(1 - morphK[0], dtN);   // the presence's chosen pace — see MORPH
     const kAtk = 1 - Math.pow(1 - BEAT_ATTACK, dtN);
     const kRel = 1 - Math.pow(1 - BEAT_RELEASE, dtN);
+    // THE BREATH COMES OFF FIRST, so nothing below eases a value it is riding on…
+    for (const key in BREATH) EASE_U[key].value -= breathOff[key];
     for (const key of EASE_KEYS) {
       const u = EASE_U[key];
       if (!u) continue;
@@ -3783,6 +3792,9 @@ export function createBody(container) {
       }
       u.value = v;
     }
+    // …and goes back on, on top of where they came to.
+    const full = breath(step, breathing);
+    for (const key in BREATH) { breathOff[key] = BREATH[key] * full; EASE_U[key].value += breathOff[key]; }
     // THE PHASES MOVE AT THE SPEEDS JUST EASED — the glitch fix, in two lines.
     // At a constant speed this is exactly uTime * speed, as it always was.
     motionPhase = (motionPhase + step * uniforms.uSpeed.value) % PHASE_LOOP;
@@ -4572,6 +4584,8 @@ export function createBody(container) {
     // What the transient layer is adding right this frame — zero when nothing
     // is in flight, which is also the assertion that beats do not accumulate
     // into the state.
+    // it waits to come back by itself (main.js), or it does not any more
+    breathe(on) { breathing = !!on && !reducedMotion(); },
     beatLevel() { const o = {}; for (const k of Object.keys(beatOff)) if (beatOff[k]) o[k] = +beatOff[k].toFixed(4); return o; },
     setCore(on) { core.visible = on; if (!on) coreMat.opacity = 0; },
     setConstellation(on) { lines.visible = on; dotFadeForm = on ? 0.4 : 1.0; },

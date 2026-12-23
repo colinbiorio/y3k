@@ -30,7 +30,7 @@ import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
 import { arrival } from './arrive.mjs';
-import { createTend } from './tend.js';
+import { createTend, REFUSED } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
 import { createReading, createTalkReads } from './reading.js';
@@ -49,6 +49,8 @@ import { kodeLine } from './kode-route.mjs';
 import { openTravel } from './travel.js';
 import { createHomeRun, outcomeWords } from './home-run.js';
 import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
+import { createWaits, waitNote, WAIT_SEEN_MS } from './wait.mjs';
+import { createWaitChip } from './wait-chip.js';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createScore } from './score.js';
@@ -426,6 +428,7 @@ enterApp.now = function enterAppNow() {
     body.setSpeaking(false); body.setAudioLevel(0); body.setMood('calm');
     await loadMyPresence(); // your one presence — the home orb becomes it
     showHome();
+    waits?.resume();   // the wait it was keeping in this tab, after a reload (src/wait.mjs)
     const coded = revealCode(health);
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
@@ -1085,6 +1088,7 @@ let handsBack = [];
 let lastSaid = '';         // what the person last said in the room, given to the hands beside the presence's line
 let handsTelling = false;  // the turn that tells their news is running
 let roomHands = null;      // the hands' controller and card (made beside home-run's, below)
+let waits = null;          // its own wait to come back by itself (src/wait.mjs; made below, after the hands)
 // at work, or back and not yet told: the room does not go live meanwhile, and they are not used on the air
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
@@ -2068,6 +2072,8 @@ async function runReply(call, onSettled, { wake = false } = {}) {
     if (flushQueued()) return;
     // …then tell what its hands came back with (tryHandsBack)…
     if (tryHandsBack()) return;
+    // …then the turn its own wait has come to (src/wait.mjs)…
+    if (waits?.tryNow()) return;
     // …otherwise, in voice conversation mode, listen for the next message.
     if (voiceMode) armListen();
   };
@@ -2214,7 +2220,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
     nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
@@ -2281,7 +2287,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // of the person's own in the room starts the count of reaches in a row
   // again, and goes beside the next line its hands are given.
   const offered = browse && handsHere();
-  if (said && !priv) { lastSaid = said; roomHands?.heard(); }
+  if (said && !priv) { lastSaid = said; roomHands?.heard(); waits?.heard(); }
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2301,7 +2307,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? roomHands.info() : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
+    hands: offered ? roomHands.info() : null, wait: browse && hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2344,6 +2350,10 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
     else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true }).catch(() => { /* the card says what it can */ });
   }
+  // WHEN IT MEANS TO COME BACK (src/wait.mjs): counted from the end of its
+  // words and shown on its small card. One written with someone else's words in
+  // the window leads to a turn that is treated the same way.
+  if (roomGen === gen && browse && hosting && r?.wait && !r.local && !r.seeded) waits?.take(r.wait, { foreign: stranger || r.held === true });
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2581,6 +2591,27 @@ roomHands = createRoomHands({
   name: presenceName,
 });
 if (kodeHere()) setTimeout(heardEngine, 4000);   // so the first turn already knows
+
+// ITS OWN WAIT (src/wait.mjs). Asked to come back in five minutes, or meaning
+// to, it sets a wait in its reply: a small card counts it, the body breathes
+// while it does, and once it is up the turn is its own as soon as the room is
+// quiet, on the terms its hands' news has (tryHandsBack).
+const waitChip = createWaitChip({ letGo: () => waits.letGo(), name: presenceName });
+waits = createWaits({
+  store: (() => { try { return sessionStorage; } catch { return null; } })(),
+  who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
+  speaking: () => busy || !!currentSpeak,
+  may: ({ late }) => !busy && !currentSpeak && !micHeld() && !queued.length && openingDone && browsesHere() && !social.isHosting()
+    && navigator.onLine !== false && (late < WAIT_SEEN_MS || !document.hidden),
+  away: () => !browsesHere(),
+  go: (cue, w) => { const turn = handle('', null, { page: { cue }, foreign: w.foreign }); return busy ? turn.then(howItWent) : null; },
+  changed: (v) => { waitChip.draw(v); body.breathe?.(v?.state === 'waiting'); },
+  note: (kind, w) => {
+    const words = waitNote(kind, w, presenceName());
+    if (kind === 'held') toastTo(words, 9000, () => showHome());
+    else if (words) toast(words, 9000);
+  },
+});
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,
@@ -2636,7 +2667,13 @@ function tryHandsBack() {
 function untold(r) {
   if (!r) return true;
   if (r.why === 'reload') return false;
-  return !!r.local || (!r.seeded && !r.speech && !r.hands);
+  return !!r.local || (!r.seeded && !r.speech && !r.hands && !r.wait);   // (a wait set in quiet is a whole reply)
+}
+// How a turn of its own went, for the wait it came from (src/wait.mjs `go`).
+function howItWent(r) {
+  if (r?.why === 'offline') return 'offline';               // nothing was sent
+  if (r?.nobrain || REFUSED.has(r?.why)) return 'never';    // its mind refuses, and the notice for that has been said
+  return untold(r) ? 'again' : 'told';
 }
 function handsAgain(next) {
   const tries = (next.tries || 0) + 1;
@@ -2927,7 +2964,7 @@ function armListen() {
 // comes back once it is answered (runReply). Switched off mid-listen, the
 // voice lets it go too.
 function onListenEnded() {
-  if (!voiceMode) { if (!busy && !heardThisListen && !flushQueued()) tryHandsBack(); return; }
+  if (!voiceMode) { if (!busy && !heardThisListen && !flushQueued() && !tryHandsBack()) waits?.tryNow(); return; }
   if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
@@ -2938,6 +2975,7 @@ function onListenEnded() {
   }
   if (flushQueued()) return;
   if (tryHandsBack()) return;   // what its hands came back with, between two listens
+  if (waits?.tryNow()) return;  // …or the turn its own wait has come to
   setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300);
 }
 

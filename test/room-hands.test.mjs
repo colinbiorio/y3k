@@ -494,7 +494,7 @@ await ok('offered on a turn that may read, told what they are at, acted on only 
   assert.match(mainSrc, /import \{ createRoomHands, handsOffered, cueWords \} from '\.\/room-hands\.js';/);
   const h = fnOf('handle');
   assert.match(h, /const offered = browse && handsHere\(\);/);
-  assert.match(h, /hands: offered \? roomHands\.info\(\) : null, foreign, browse,/);
+  assert.match(h, /hands: offered \? roomHands\.info\(\) : null, wait: [^\n]+, foreign, browse,/);
   assert.match(h, /if \(roomGen === gen && browse && offered && r\?\.hands && !r\.local && !r\.seeded\) \{/);
   assert.match(mainSrc, /consent: \(\) => consent\(\{ kind: 'hands-room', terms: 'terms-hands',/);
   const live = /if \(handsAtWork\(\)\) \{ toast\(`\$\{presenceName\(\)\}'s hands are at work: go live once they are back\.`\); return; \}/g;
@@ -720,8 +720,10 @@ globalThis.fetch = async (url, o) => {
 };
 store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-own', model: 'm' }));
 function reachRig() {
-  const log = { reach: [], stop: 0, heard: 0, toast: [] };
-  const env = { offered: true, browse: true, mark: {}, homeRun: false };
+  const log = { reach: [], stop: 0, heard: 0, toast: [], wait: [], waitHeard: 0 };
+  const env = { offered: true, browse: true, mark: {}, homeRun: false, mode: 'host', wait: {} };
+  // its own wait, as src/wait.mjs answers for it (the clock itself: wait.test.mjs)
+  const waits = { info: () => env.wait, heard: () => { log.waitHeard += 1; }, take: (w, o) => { log.wait.push({ ...w, ...o }); } };
   const roomHands = {
     info: () => ({ folder: 'y3k', state: 'idle', memory: true }),
     heard: () => { log.heard += 1; },
@@ -729,13 +731,13 @@ function reachRig() {
     reach: (text, o) => { log.reach.push({ text, ...o }); return Promise.resolve('act'); },
   };
   const make = new Function('d', `
-    const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, toast, presenceName, roomHands } = d;
+    const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, toast, presenceName, roomHands, waits } = d;
     let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '';
     const account = { username: 'wren' };
     const homeRun = { get working() { return d.env.homeRun; } };
     const browsesHere = () => d.env.browse, handsHere = () => d.env.offered;
     const camOwners = new Set();
-    const room = { presence: { handle: 'orion' }, mode: 'host' };
+    const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} };
     async function runReply(call) { busy = true; try { return { ...(await call({})), ...d.env.mark }; } finally { busy = false; } }
@@ -743,7 +745,7 @@ function reachRig() {
     return { handle, get lastSaid() { return lastSaid; } };
   `);
   const room = make({
-    env, roomHands,
+    env, roomHands, waits,
     voice: { isListening: () => false, stopListening() {} },
     camera: { captureFrame: () => null },
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
@@ -798,6 +800,48 @@ await ok('a reach is acted on only from a turn of this room that offered them, w
   doneWith = { hands: { stop: true } };
   await room.handle('stop them');
   assert.deepEqual([log.stop, log.reach.length], [1, 2]);
+  doneWith = {};
+});
+
+await ok('its own wait goes the same way (src/wait.mjs): the site is told of it on a turn of their own home screen, and only a reply of its mind\'s sets one', async () => {
+  brain.resetHistory();
+  const { room, log, env } = reachRig();
+  const tea = { ms: 300_000, why: 'ask how the tea is' };
+  doneWith = { wait: tea };
+  await room.handle('come back in five minutes');
+  assert.deepEqual(sent.at(-1).body.wait, {}, 'the turn was not told that one may be asked for');
+  assert.deepEqual([log.wait, log.waitHeard], [[{ ...tea, foreign: false }], 1]);
+  // one under way, and a note the room wrote itself: told of it, and no word of theirs
+  env.wait = { left: 240_000, why: 'ask how the tea is' };
+  await room.handle('(they smiled)');
+  assert.deepEqual([sent.at(-1).body.wait, log.waitHeard, log.wait.length], [env.wait, 1, 2]);
+  // a reply held with someone else's words in it, or a turn that began from them: so is what it leads to
+  env.mark = { held: true };
+  await room.handle('and again');
+  assert.equal(log.wait.at(-1).foreign, true);
+  env.mark = {};
+  await room.handle('', null, { page: { cue: '(Your wait is up.)' }, foreign: true });
+  assert.deepEqual([log.wait.at(-1).foreign, log.wait.length], [true, 4]);
+  // nothing asked for, nothing set; nothing to tell, nothing told
+  doneWith = {}; env.wait = null;
+  await room.handle('thank you');
+  assert.ok(!('wait' in sent.at(-1).body), 'told of waits where there are none');
+  assert.equal(log.wait.length, 4);
+  // from y3kode, from elsewhere on the page, in someone else's room: neither told nor heard
+  doneWith = { wait: tea }; env.wait = {};
+  await room.handle('come back in five', null, { private: true });
+  assert.ok(!('wait' in sent.at(-1).body));
+  assert.equal(log.waitHeard, 3, 'a line said to the coder is no word to the room');
+  for (const [k, v] of [['browse', false], ['mode', 'visit']]) {
+    const was = env[k];
+    env[k] = v;
+    await room.handle('come back in five');
+    assert.ok(!('wait' in sent.at(-1).body), k);
+    env[k] = was;
+  }
+  // a notice, or a line that broke partway, asks for nothing
+  for (const mark of [{ local: true }, { seeded: true }]) { env.mark = mark; await room.handle('come back in five'); }
+  assert.equal(log.wait.length, 4);
   doneWith = {};
 });
 

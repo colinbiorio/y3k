@@ -5,15 +5,18 @@
 // presence is likely to write, and what is never read as a length; how long is
 // said back; the page's clock (one wait at a time, what is kept over a reload,
 // when it may speak and when it waits, what happens when its turn does not
-// reach its mind, where it stops by itself); what the site makes of what the
-// page tells it; the small card; and the page's own wiring. Nothing here
-// touches the network or a real clock.
+// reach its mind, where it stops by itself); the small card; the breath; and the
+// page's own wiring, run as it is written. (What the site makes of a wait is in
+// talk-read.test.mjs, and what the page's brain does in client-audit.test.mjs.)
+// Nothing here touches the network or a real clock.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseWait, stripWait, scrubTags, makeLeadStreamParser, WAIT_MIN_MS, WAIT_MAX_MS, WAIT_WHY_MAX } from '../src/tags.mjs';
 import { createWaits, lengthWords, waitCue, waitNote, WAITS_IN_A_ROW, WAIT_AGAIN_MS, WAIT_SEEN_MS, WAIT_OLD_MS, WAIT_KEY } from '../src/wait.mjs';
+import { createWaitChip } from '../src/wait-chip.js';
+import { createBreath, BREATH_SECONDS } from '../src/breath.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -141,11 +144,12 @@ console.log('the page\'s clock (wait.mjs createWaits):');
 // and turns that begin when it is asked for one and end when the test says how.
 const flush = () => new Promise((r) => setImmediate(r));
 function page({ store = new Map(), at = 1_000_000 } = {}) {
-  const p = { at, store, who: 'u1:orion', quiet: true, away: false, begins: true, turns: [], notes: [], drawn: undefined, draws: 0, ticking: null, lates: [], timers: 0 };
+  const p = { at, store, who: 'u1:orion', quiet: true, away: false, speaking: false, begins: true, turns: [], notes: [], drawn: undefined, draws: 0, ticking: null, lates: [], timers: 0 };
   p.waits = createWaits({
     who: () => p.who,
     may: ({ late }) => { p.lates.push(late); return p.quiet; },
     away: () => p.away,
+    speaking: () => p.speaking,
     go: (cue, w) => {
       if (!p.begins) return null;
       let end; const turn = new Promise((res, rej) => { end = { res, rej }; });
@@ -432,5 +436,273 @@ await ok('a lid shut for more than a day: let go, and said', () => {
   assert.deepEqual([WAIT_SEEN_MS, WAIT_OLD_MS], [10 * M, 24 * H]);
 });
 
+await ok('its clock starts when its words have been said, so a short wait is not over before they are', () => {
+  const p = page();
+  p.speaking = true;                                    // the reply that sets it is still being said
+  p.waits.take({ ms: 5 * S, why: 'hold' });
+  p.pass(12 * S);
+  assert.deepEqual(p.drawn, { left: 5 * S, ms: 5 * S, why: 'hold', state: 'waiting' }, 'it counted while its own words went on');
+  assert.deepEqual(p.waits.info(), { left: 5 * S, why: 'hold' });
+  assert.equal(p.waits.tryNow(), false);
+  p.speaking = false;
+  assert.equal(p.waits.tryNow(), false, 'the end of its words is where it begins, and not its turn');
+  p.pass(4 * S);
+  assert.equal(p.turns.length, 0);
+  p.pass(S);
+  assert.equal(p.turns.length, 1);
+  assert.match(p.turns[0].cue, /you asked for 5 seconds, and it has been 5 seconds\./);
+  // the page's own second notices too, when nothing else does
+  const q = page();
+  q.speaking = true; q.waits.take({ ms: 10 * S, why: '' }); q.pass(7 * S);
+  q.speaking = false; q.pass(S);
+  assert.equal(q.drawn.left, 10 * S);
+  q.pass(9 * S);
+  assert.equal(q.turns.length, 0);
+  q.pass(S);
+  assert.equal(q.turns.length, 1);
+  // a reload in the middle of its words counts from when it was set
+  const r = page();
+  r.speaking = true; r.waits.take(tea); r.pass(10 * S);
+  const again = page({ store: r.store, at: r.at });
+  assert.equal(again.waits.resume(), true);
+  assert.equal(again.waits.view().left, 5 * M - 10 * S);
+});
+
+console.log('the small card (wait-chip.js) and the breath (breath.js):');
+
+// just as much of a page as the card touches
+function madeUpPage() {
+  const made = [];
+  const el = (tag) => {
+    const n = { tag, className: '', textContent: '', title: '', hidden: false, dataset: {}, attrs: {}, kids: [], vars: {}, on: {} };
+    n.style = { setProperty: (k, v) => { n.vars[k] = v; } };
+    n.setAttribute = (k, v) => { n.attrs[k] = v; };
+    n.append = (...kids) => n.kids.push(...kids);
+    n.addEventListener = (k, fn) => { n.on[k] = fn; };
+    return n;
+  };
+  return { made, body: el('body'), createElement: (tag) => { const n = el(tag); made.push(n); return n; } };
+}
+
+await ok('the card: how long is left, what it is for, and one press lets it go', () => {
+  const doc = madeUpPage();
+  let gone = 0;
+  const chip = createWaitChip({ letGo: () => { gone += 1; }, name: () => 'Orion', doc });
+  chip.draw(null);
+  assert.equal(doc.made.length, 0, 'nothing is made before there is something to count');
+  const why = 'ask how <b>the tea</b> is';
+  chip.draw({ left: 5 * M, ms: 5 * M, why, state: 'waiting' });
+  assert.deepEqual(doc.body.kids.map((n) => n.className), ['wait-chip']);
+  const box = doc.body.kids[0], [ring, time, reason, x] = box.kids;
+  assert.deepEqual([time.textContent, reason.textContent, ring.vars['--left'], box.hidden], ['5:00', why, '1', false], 'its words are text, and never markup');
+  assert.equal(box.title, `Orion comes back by itself: ${why}`, 'the whole reason, when the card cuts it short');
+  assert.deepEqual([time.attrs.role, ring.attrs['aria-hidden'], x.attrs['aria-label'], x.type], ['timer', 'true', 'Let this wait go', 'button']);
+  chip.draw({ left: 4 * M + 400, ms: 5 * M, why, state: 'waiting' });
+  assert.equal(time.textContent, '4:01', 'a second that has begun is still to come, so it ends on 0:01 and never sits on 0:00');
+  assert.ok(Math.abs(ring.vars['--left'] - 0.8) < 0.01);
+  chip.draw({ left: 0, ms: 5 * M, why, state: 'due' });
+  assert.deepEqual([time.textContent, reason.textContent, ring.vars['--left'], box.dataset.state], ['', 'back as soon as it can', '0', 'due']);
+  chip.draw(null);
+  assert.equal(box.hidden, true);
+  chip.draw({ left: 90 * M, ms: 90 * M, why: '', state: 'waiting' });
+  assert.deepEqual([time.textContent, reason.textContent, box.title, box.hidden], ['1:30:00', 'until Orion is back', 'Orion comes back by itself', false]);
+  assert.equal(doc.body.kids.length, 1, 'one card, used again');
+  x.on.click();
+  assert.equal(gone, 1);
+});
+
+await ok('the breath: six to the minute, in over a few seconds and out the same way, never in a step', () => {
+  const breath = createBreath(), dt = 1 / 60;
+  let last = 0, before = 0, far = 0, tops = 0, most = 0;
+  const run = (seconds, on) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      const v = breath(dt, on);
+      far = Math.max(far, Math.abs(v - last)); most = Math.max(most, v);
+      if (last > before && last >= v) tops += 1;
+      before = last; last = v;
+    }
+  };
+  run(5, false);
+  assert.equal(most, 0, 'none at rest');
+  run(60, true);
+  assert.equal(tops, 60 / BREATH_SECONDS);
+  assert.ok(most > 0.99 && most <= 1, `at its fullest it was ${most}`);
+  run(5, true);                                         // let go at the fullest of a breath
+  assert.ok(last > 0.9, 'the check lets go where it would show the most');
+  run(30, false);
+  assert.equal(last, 0, 'wholly gone');
+  assert.ok(far < 0.015, `one frame moved it by ${far}`);
+});
+
+await ok('on the body: laid over the posture and taken off again, never part of it, beats and all', () => {
+  const src = read('src/body.js');
+  const from = src.indexOf('    // THE BREATH COMES OFF FIRST'), to = src.indexOf('    // THE PHASES MOVE AT THE SPEEDS JUST EASED');
+  assert.ok(from > 0 && to > from, 'the ease loop is not where it was');
+  const frame = new Function('d', `with (d) { ${src.slice(from, to)} }`);
+  const BREATH = new Function(`return ${/const BREATH = (\{[^}]+\});/.exec(src)[1]}`)();
+  const hold = { radius: 1.1, amp: 0.2, val: 0.9, sat: 0.5 };
+  const d = { EASE_KEYS: Object.keys(hold), EASE_U: Object.fromEntries(Object.entries(hold).map(([k, value]) => [k, { value }])), target: hold, swell: 1,
+    beatOff: {}, beatPeak: {}, breathOff: Object.fromEntries(Object.keys(BREATH).map((k) => [k, 0])), BREATH, breath: createBreath(), breathing: true, step: 1 / 60, lerp: (a, b, k) => a + (b - a) * k, k: 0.045, kAtk: 0.35, kRel: 0.045 };
+  const high = { ...hold }, low = { ...hold };
+  const run = (seconds) => { for (let i = 0; i < seconds * 60; i++) { frame(d); for (const k in hold) { high[k] = Math.max(high[k], d.EASE_U[k].value); low[k] = Math.min(low[k], d.EASE_U[k].value); } } };
+  run(120);
+  for (const k in BREATH) assert.ok(high[k] - hold[k] > BREATH[k] * 0.98 && high[k] - hold[k] < BREATH[k] * 1.001, `${k} went up by ${high[k] - hold[k]}`);
+  for (const k in hold) assert.ok(low[k] > hold[k] - 1e-9, `${k} sank below what it holds`);
+  assert.equal(d.EASE_U.sat.value, 0.5, 'what the breath does not touch stays still');
+  d.beatPeak.radius = 0.2;                              // a beat in the middle of a breath
+  run(1);
+  assert.ok(high.radius - hold.radius > BREATH.radius * 1.5, 'the beat was lost in the breath');
+  d.breathing = false;
+  run(40);
+  for (const k in hold) assert.ok(Math.abs(d.EASE_U[k].value - hold[k]) < 1e-9, `${k} kept some of it: ${d.EASE_U[k].value}`);
+  assert.match(src, /breathe\(on\) \{ breathing = !!on && !reducedMotion\(\); \}/, 'a person who asked for less movement sees no breath');
+});
+
+console.log('the page (main.js), run as it is written:');
+
+const MAIN = read('src/main.js');
+const part = (from, to) => {
+  const a = MAIN.indexOf(from);
+  assert.ok(a > 0 && MAIN.indexOf(from, a + 1) < 0, `once in main.js: ${from}`);
+  return MAIN.slice(a, MAIN.indexOf(to, a) + to.length);
+};
+const WIRING = [part('const waitChip = createWaitChip(', '\n});\n'), part('function untold(r) {', '\n}\n'), part('function howItWent(r) {', '\n}\n')].join('');
+const REFUSED = new Set(/export const REFUSED = new Set\(\[([^\]]+)\]\)/.exec(read('src/tend.js'))[1].match(/\w+/g));
+
+// a room of the person's own, signed in and quiet, with that wiring in it
+function room({ begins = true } = {}) {
+  const r = { at: 1_000_000, drawn: [], breaths: [], toasts: [], asked: [], homes: 0, tick: null, end: null, kept: new Map() };
+  const d = r.d = {
+    account: { id: 'u1' }, myPresence: { handle: 'orion' }, presenceName: () => 'Orion', waits: null,
+    busy: false, currentSpeak: null, micHeld: () => false, queued: [], openingDone: true, browsesHere: () => true,
+    social: { isHosting: () => false }, navigator: { onLine: true }, document: { hidden: false },
+    sessionStorage: { getItem: (k) => r.kept.get(k) ?? null, setItem: (k, v) => r.kept.set(k, v), removeItem: (k) => r.kept.delete(k) },
+    handle: (said, picture, how) => {
+      r.asked.push([said, picture, how]);
+      if (!begins) return Promise.resolve();
+      d.busy = true;
+      return new Promise((res) => { r.end = async (result) => { d.busy = false; res(result); await flush(); }; });
+    },
+    body: { breathe: (on) => r.breaths.push(on) },
+    toast: (words, ms) => r.toasts.push([words, ms]), toastTo: (words, ms, go) => r.toasts.push([words, ms, go]), showHome: () => { r.homes += 1; },
+    createWaits: (o) => { r.opts = o; return createWaits({ ...o, now: () => r.at, every: (fn) => { r.tick = fn; return 1; }, stopEvery: () => { r.tick = null; } }); },
+    createWaitChip: (o) => { r.chip = o; return { draw: (v) => r.drawn.push(v) }; },
+    waitNote, WAIT_SEEN_MS, REFUSED,
+  };
+  Object.assign(r, new Function('d', `with (d) { ${WIRING}\nreturn { howItWent }; }`)(d));
+  r.pass = (ms) => { for (let left = ms; left > 0; left -= S) { r.at += Math.min(S, left); r.tick?.(); } };
+  return r;
+}
+
+await ok('a wait, from the reply that sets it to the turn it leads to', async () => {
+  const r = room();
+  assert.equal(r.d.waits.take(tea, { foreign: true }), 'set');
+  assert.ok(r.kept.has(WAIT_KEY), 'a reload would lose it');
+  r.pass(5 * M - S);
+  assert.deepEqual([r.asked.length, r.drawn.at(-1).left, r.breaths.at(-1)], [0, S, true], 'it breathes while it waits');
+  r.pass(S);
+  assert.equal(r.asked.length, 1);
+  const [said, picture, how] = r.asked[0];
+  assert.deepEqual([said, picture, how.foreign], ['', null, true], 'nothing is put in the person\'s mouth, and whose words led here goes with it');
+  assert.match(how.page.cue, /^\(Your wait is up: you asked for 5 minutes, and it has been 5 minutes\. You meant to: “ask how the tea is”\./);
+  assert.deepEqual([r.drawn.at(-1), r.breaths.at(-1)], [null, false], 'the card and the breath go as its turn begins');
+  await r.end({ speech: 'how is the tea?' });
+  r.pass(10 * M);
+  assert.equal(r.asked.length, 1, 'said once');
+  // a turn that did not begin (the box was open, a sheet stood) is asked for again
+  const no = room({ begins: false });
+  no.d.waits.take(tea);
+  no.pass(5 * M + 3 * S);
+  assert.equal(no.asked.length, 4);
+  assert.equal(no.drawn.at(-1).state, 'due', 'and the card goes on saying it is coming');
+  assert.equal(no.breaths.at(-1), false);
+  // ✕ on the card
+  const x = room();
+  x.d.waits.take(tea);
+  x.chip.letGo();
+  x.pass(6 * M);
+  assert.deepEqual([x.asked.length, x.drawn.at(-1), x.breaths.at(-1), x.kept.size], [0, null, false, 0]);
+  assert.equal(x.chip.name(), 'Orion');
+});
+
+await ok('what holds its turn back, each on its own', () => {
+  const holds = {
+    'a turn is running': (d) => { d.busy = true; },
+    'something is being said': (d) => { d.currentSpeak = {}; },
+    'somebody is at the microphone': (d) => { d.micHeld = () => true; },
+    'words of the person\'s wait to be sent': (d) => { d.queued = ['and another thing']; },
+    'the first words of the visit are still to come': (d) => { d.openingDone = false; },
+    'they are somewhere else on the page': (d) => { d.browsesHere = () => false; },
+    'the room is live': (d) => { d.social = { isHosting: () => true }; },
+    'there is no network': (d) => { d.navigator = { onLine: false }; },
+  };
+  assert.equal(room().opts.may({ late: 0 }), true, 'a quiet room of their own');
+  for (const [why, hold] of Object.entries(holds)) {
+    const r = room();
+    hold(r.d);
+    assert.equal(r.opts.may({ late: 0 }), false, why);
+  }
+  const hidden = room();
+  hidden.d.document = { hidden: true };
+  assert.equal(hidden.opts.may({ late: WAIT_SEEN_MS - S }), true, 'a tab behind another still hears it');
+  assert.equal(hidden.opts.may({ late: WAIT_SEEN_MS }), false, 'ten minutes late, it waits to be looked at');
+  assert.equal(room().opts.may({ late: WAIT_SEEN_MS * 9 }), true);
+  // it counts from the end of its words: nothing thought about, nothing said
+  const still = room();
+  assert.equal(still.opts.speaking(), false);
+  still.d.currentSpeak = {}; assert.equal(still.opts.speaking(), true);
+  still.d.currentSpeak = null; still.d.busy = true; assert.equal(still.opts.speaking(), true);
+  // whose it is: nobody's, until both the account and its presence are known
+  const who = room();
+  assert.equal(who.opts.who(), 'u1:orion');
+  who.d.myPresence = null; assert.equal(who.opts.who(), null);
+  who.d.account = null; assert.equal(who.opts.who(), null);
+});
+
+await ok('how its turn went, from what the reply was', () => {
+  const { howItWent } = room();
+  const went = [
+    [null, 'again'], [undefined, 'again'], [{}, 'again'], [{ local: true, speech: 'I lost my words.' }, 'again'],
+    [{ why: 'offline', local: true, speech: 'You are offline.' }, 'offline'],
+    [{ nobrain: true, seeded: true, speech: 'Choose what I think on.' }, 'never'],
+    ...[...REFUSED].map((why) => [{ why, local: true, speech: 'No.' }, 'never']),
+    [{ why: 'reload', local: true }, 'told'],
+    [{ speech: 'how is the tea?' }, 'told'], [{ seeded: true, speech: '' }, 'told'], [{ hands: { text: 'x' } }, 'told'],
+    [{ wait: { ms: 5 * M }, speech: '' }, 'told'],
+  ];
+  assert.equal(REFUSED.size, 4);
+  for (const [reply, how] of went) assert.equal(howItWent(reply), how, JSON.stringify(reply));
+});
+
+await ok('what the person is told: once if they are elsewhere, with the way home', () => {
+  const r = room();
+  r.d.waits.take(tea);
+  r.d.browsesHere = () => false;
+  r.pass(6 * M);
+  assert.equal(r.toasts.length, 1);
+  const [words, , go] = r.toasts[0];
+  assert.equal(words, waitNote('held', tea, 'Orion'));
+  go();
+  assert.equal(r.homes, 1);
+  r.d.waits.take({ unread: 'until six' });
+  assert.deepEqual([r.toasts.length, r.toasts[1][0], r.toasts[1].length], [2, waitNote('unread', { words: 'until six' }, 'Orion'), 2]);
+  r.opts.note('nothing to say', {});
+  assert.equal(r.toasts.length, 2);
+});
+
+await ok('where the page asks for its turn, and where it is picked up after a reload', () => {
+  // after the person's own words and its hands' news, and before it listens again: at the end of a reply, and between two listens
+  assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(waits\?\.tryNow\(\)\) return;\n[\s\S]{0,300}?voice/);
+  assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);
+  assert.match(MAIN, /\n  if \(tryHandsBack\(\)\) return;[^\n]*\n  if \(waits\?\.tryNow\(\)\) return;/);
+  // (what a turn tells the site and which replies set one: room-hands.test.mjs, run beside the hands' own reach)
+  assert.match(MAIN, /\n    showHome\(\);\n    waits\?\.resume\(\);/, 'after a reload it is picked up once the person and their presence are known');
+});
+
+await ok('signing out lets go of the one this tab was keeping', () => {
+  const brain = read('src/brain.js'), at = brain.indexOf('export function forgetAccount(');
+  assert.ok(at > 0);
+  assert.ok(brain.slice(at, brain.indexOf('\n}\n', at)).includes(`sessionStorage.removeItem('${WAIT_KEY}')`));
+});
+
 console.log(`\n${passed} checks passed.`);
-void read;

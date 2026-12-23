@@ -1437,8 +1437,9 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 const makeHandle = new Function('d', `
   const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false } = d;
   // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
-  // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js)
-  let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '', roomHands = null; const camOwners = new Set();
+  // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js;
+  // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)
+  let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '', roomHands = null, waits = null; const camOwners = new Set();
   const room = d.room;
   ${fnOf('handle')}
   return { handle };

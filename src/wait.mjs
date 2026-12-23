@@ -86,18 +86,20 @@ function kept(w) {
 // who:     whose presence this is, as one string (account and presence), or null while that is not known
 // may:     ({ late }) → may it have a turn this instant?
 // away:    is the person somewhere on the page where it cannot speak to them (kode, a game)?
+// speaking: is the reply that set it still being said? Its clock starts once that is over
 // go:      (cue, wait) → a promise of how its turn went, or null when none began:
 //          'told', 'again' (its mind was not reached), 'offline' (nothing was sent), 'never' (its mind refuses: no key, no credit)
 // changed: (view) → draw it: null, or { left, ms, why, state: 'waiting' | 'due' }
 // note:    (kind, what) → tell the person (waitNote)
-export function createWaits({ who, may, go, away = () => false, changed = () => {}, note = () => {}, now = () => Date.now(), store = null,
+export function createWaits({ who, may, go, away = () => false, speaking = () => false, changed = () => {}, note = () => {}, now = () => Date.now(), store = null,
   every = (fn) => setInterval(fn, 1000), stopEvery = (t) => clearInterval(t) }) {
   let wait = null;       // the one under way
   let row = 0;           // the times it came back by itself since the person's last word
   let telling = false;   // its turn is running: the wait is out of `wait`, and a new one may be set
   let timer = null;      // it ticks only while there is something to count
 
-  const view = () => (wait ? { left: Math.max(0, wait.due - now()), ms: wait.ms, why: wait.why, state: now() < wait.due ? 'waiting' : 'due' } : null);
+  const left = () => (wait.fresh ? wait.ms : Math.max(0, wait.due - now()));
+  const view = () => (wait ? { left: left(), ms: wait.ms, why: wait.why, state: left() > 0 ? 'waiting' : 'due' } : null);
   const save = () => {
     try {
       if (wait) store?.setItem(WAIT_KEY, JSON.stringify({ v: 1, row, wait }));
@@ -124,14 +126,26 @@ export function createWaits({ who, may, go, away = () => false, changed = () => 
     if (row >= WAITS_IN_A_ROW) { note('full', {}); return 'full'; }
     const at = now();
     wait = { who: me, set: at, due: at + asked.ms, ms: asked.ms, asked: asked.asked || 0, why: String(asked.why || '').slice(0, WAIT_WHY_MAX),
-      foreign: !!foreign, tries: 0, next: 0, held: false };
+      foreign: !!foreign, tries: 0, next: 0, held: false, fresh: !!speaking() };
     settle();
     return 'set';
+  }
+
+  // FIVE SECONDS OF QUIET ARE COUNTED FROM THE END OF ITS WORDS. A reply that
+  // takes ten to say would have used a short wait up before it was over, so the
+  // clock starts when nothing is being said any more. (A reload in the middle
+  // of them counts from when it was set.)
+  function begin() {
+    if (speaking()) return;
+    const at = now();
+    wait = { ...wait, set: at, due: at + wait.ms, fresh: false };
+    settle();
   }
 
   // Its turn, if it is time and the room can give it one. → did a turn begin?
   function tryNow() {
     if (!wait || telling) return false;
+    if (wait.fresh) { begin(); return false; }
     const at = now(), late = at - wait.due;
     if (late < 0 || late > WAIT_OLD_MS || at < wait.next || who() !== wait.who || !may({ late })) return false;
     const w = wait;
@@ -160,6 +174,7 @@ export function createWaits({ who, may, go, away = () => false, changed = () => 
   function tick() {
     if (!wait) { settle(); return; }
     if (who() && who() !== wait.who) { forget(); return; }
+    if (wait.fresh) { begin(); return; }
     const late = now() - wait.due;
     if (late > WAIT_OLD_MS) { const w = wait; letGo(); note('old', w); return; }
     if (late >= 0 && tryNow()) return;
@@ -190,7 +205,7 @@ export function createWaits({ who, may, go, away = () => false, changed = () => 
     // for the site, with a turn of the person's (server.mjs WAIT_HINT): what is under way, or that one may be asked for
     info() {
       if (!who()) return null;
-      if (wait) return { left: Math.max(0, wait.due - now()), why: wait.why };
+      if (wait) return { left: left(), why: wait.why };
       return row >= WAITS_IN_A_ROW ? { full: true } : {};
     },
   };

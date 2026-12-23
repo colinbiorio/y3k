@@ -36,7 +36,7 @@ const HOURS_CAP = 0.15;
 // A key its provider turned away, an account with no credit, a model the key
 // cannot use: the next beat would be refused the same way, so the life rests
 // and says which (brain.js whyLine) rather than glowing on, doing nothing.
-const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': OpenRouter's free models, out until midnight UTC
+export const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': OpenRouter's free models, out until midnight UTC
 // EVERY OTHER BEAT THAT DID NOT LAND SAYS WHY (6 Dec 2026). A beat on its
 // owner's own Claude plan that failed (the plan's limit, Claude Code signed
 // out, y3kode offline or unpaired, a turn that ran out of time) came back as a
