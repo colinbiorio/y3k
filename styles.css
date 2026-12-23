@@ -6284,6 +6284,60 @@ body.kode-chat.chat-typing .cv-input { max-height: none; height: auto !important
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); color: #e8ebef; font-size: 13px; line-height: 1.35;
   transition: bottom 0.42s cubic-bezier(0.22, 0.61, 0.36, 1); animation: pane-in 0.25s ease both; }
 body.in-code .home-run { display: none; }
+
+/* THE SMALL CARD THAT COUNTS (src/wait-chip.js): its presence means to come
+   back by itself, and this is how long until then. It sits in the top left of
+   the room's opening, across from an invitation and from komputer's window:
+   the middle belongs to the grip and the model's name, and it stops short of
+   them. In a narrow window no corner is free (the name, the model's line and
+   its row above, what is said below), so it sits at the orb's foot, inside its
+   circle. While the presence is awake its thoughts hang in that corner, and it
+   sits between that window and its memory's. Only beside the orb: the other
+   screens' corners are their own. */
+.wait-chip {
+  position: fixed; z-index: 42;
+  top: calc(var(--hole-t, 0px) + 14px); left: calc(var(--hole-l, 0px) + 14px);
+  max-width: min(320px, calc(50vw - var(--hole-l, 0px) - 84px)); box-sizing: border-box;
+  display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
+  background: rgba(18, 20, 26, 0.74);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: #e8ebef; font-size: 13px; line-height: 1.35;
+  animation: pane-in 0.25s ease both;
+  transition: top 0.42s cubic-bezier(0.22, 0.61, 0.36, 1), left 0.42s cubic-bezier(0.22, 0.61, 0.36, 1), right 0.42s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+body.nav-dragging .wait-chip { transition: none; }
+.wait-chip[hidden], body:is(.panel-open, .gated, .viewing) .wait-chip { display: none; }
+@media (max-width: 720px) {   /* no corner wide enough: down the middle, at the orb's foot */
+  .wait-chip { top: calc(50vh + 30vmin - 42px); top: calc(50dvh + 30vmin - 42px); left: var(--hole-l, 0px); right: var(--hole-r, 0px); width: fit-content; margin: 0 auto;
+    max-width: min(320px, calc(100vw - var(--hole-l, 0px) - var(--hole-r, 0px) - 24px)); }
+}
+body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: their left, their width, the middle of the gap between them) */
+  z-index: 44; top: calc((100vh - 4px + min(34vh, 300px) - min(32vh, 300px)) / 2 - 19px);
+  left: max(calc(var(--rail-w) + 10px), calc(env(safe-area-inset-left) + 88px)); right: auto; margin: 0; max-width: min(270px, 40vw);
+}
+@media (max-width: 560px) {   /* (there the page it reads opens under its thoughts, so it sits just over its memory) */
+  body.alive:not(.dancing) .wait-chip { top: auto; bottom: calc(84px + 20vh + 10px); left: 8px; max-width: min(78vw, 300px); }
+}
+.wc-ring {
+  flex: none; width: 14px; height: 14px; border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--left, 1) * 360deg), rgba(255, 255, 255, 0.16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+}
+.wc-time { flex: none; font-variant-numeric: tabular-nums; }
+.wc-time:empty { display: none; }
+.wc-why { min-width: 0; color: var(--muted, #9aa3ad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wait-chip:is([data-whole], :has(:focus-visible)) { border-radius: 16px; }   /* the whole of a long reason: a press on it, or the keyboard on its cross (never a finger on the cross: it would move away under it) */
+.wait-chip:is([data-whole], :has(:focus-visible)) .wc-why { white-space: normal; overflow-wrap: anywhere; }
+.wc-x {
+  flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--muted, #9aa3ad); font: inherit; line-height: 1; cursor: pointer;
+}
+.wc-x:hover, .wc-x:focus-visible { color: #e8ebef; background: rgba(255, 255, 255, 0.08); }
+@media (prefers-reduced-motion: reduce) { .wait-chip { animation: none; transition: none; } }
+:root[data-motion="less"] .wait-chip { animation: none; transition: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }
 .home-run[data-tone="run"] .hr-dot { animation: cv-pulse 1.4s ease-in-out infinite; }
 .home-run[data-tone="ask"] .hr-dot { background: #ffbd2e; }

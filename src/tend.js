@@ -36,7 +36,7 @@ const HOURS_CAP = 0.15;
 // A key its provider turned away, an account with no credit, a model the key
 // cannot use: the next beat would be refused the same way, so the life rests
 // and says which (brain.js whyLine) rather than glowing on, doing nothing.
-const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': OpenRouter's free models, out until midnight UTC
+export const REFUSED = new Set(['key', 'credit', 'daily', 'model']);   // 'daily': OpenRouter's free models, out until midnight UTC
 // EVERY OTHER BEAT THAT DID NOT LAND SAYS WHY (6 Dec 2026). A beat on its
 // owner's own Claude plan that failed (the plan's limit, Claude Code signed
 // out, y3kode offline or unpaired, a turn that ran out of time) came back as a
@@ -67,7 +67,7 @@ const SLOW_AT = { own: 175000, key: 115000 };
 export const TOOK_TOO_LONG = 'That thought took too long to finish, so the komputer let it go and goes on to the next.';
 export const SLOW_REST = 'Three thoughts in a row took too long to finish, so the komputer is resting now. Wake it again whenever you like.';
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, onInvite, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getWait, onInvite, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
   // (beatLimitMs, slowAtMs: one limit for both, for tests)
   const limitMs = () => beatLimitMs ?? (onOwnPlan() ? BEAT_LIMIT.own : BEAT_LIMIT.key);
   const slowMs = () => slowAtMs ?? (onOwnPlan() ? SLOW_AT.own : SLOW_AT.key);
@@ -896,6 +896,8 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
       // (server.mjs:1249).
       const musicLine = getMusic ? getMusic() : '';
       if (musicLine) userText += `\n\n(${musicLine})`;
+      const waitUnder = getWait ? getWait() : '';   // a wait the conversation set: a beat would not know of the quiet it was asked for (src/wait.mjs waitLine)
+      if (waitUnder) userText += `\n\n(${waitUnder})`;
       // The thread of this waking: without it every beat starts from nothing and
       // the presence circles the same thought. With it, each moment has a past to
       // move from — and an intention ("I want to find that paper") can actually
@@ -1193,7 +1195,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
 
   // The turn-toward reply (a chat answer mid-autonomy) is part of this waking's
   // thread too — without it, the next beat wouldn't know the conversation happened.
-  const noteChat = (speech) => { if (alive && speech) noteBeat(`you answered your host: "${String(speech).slice(0, 140)}"`); };
+  const noteChat = (speech, unasked = false) => { if (alive && speech) noteBeat(`${unasked ? 'you spoke first to your host' : 'you answered your host'}: "${String(speech).slice(0, 140)}"`); };
 
   // ===== THE HOURS THAT ARE ITS OWN =======================================
   // Asked what it wanted, orion said: "I want hours that are mine — to wake

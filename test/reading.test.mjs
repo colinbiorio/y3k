@@ -533,7 +533,7 @@ await ok('it reads from its person\'s own home screen only, and the page goes ho
 // as main.js has them, around the real brain.js (its history, and so the
 // window each turn sends), with stand-ins for the rest. `log` keeps what the
 // room asked of the reading and of the person's browser.
-function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
+function roomRig({ browse = true, listening = false, voiceMode = false, waits = null } = {}) {
   const log = { opened: [], offered: [], reached: [], heard: 0, armed: 0 };
   const mic = { listening };
   const where = { browse };   // browsesHere(), which can change while a page waits (kode opened, say)
@@ -542,7 +542,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
     let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '', dictation = null;
     // its hands are not offered in this rig (room-hands.test.mjs has them), and so bring nothing back
     let lastSaid = '', roomHands = null;
-    const handsHere = () => false, tryHandsBack = () => false;
+    const handsHere = () => false, tryHandsBack = () => false, waits = d.waits;
     const stopVoiceMode = () => { voiceMode = false; };
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, mode: 'host' };
@@ -555,8 +555,8 @@ function roomRig({ browse = true, listening = false, voiceMode = false } = {}) {
       set heard(v) { heardThisListen = v; }, set interim(v) { lastInterim = v; }, set voiceMode(v) { voiceMode = v; } };
   `);
   const room = make({
-    voiceMode,
-    voice: { isListening: () => mic.listening, stopListening: () => { mic.listening = false; }, startListening: () => { mic.listening = true; log.armed += 1; }, releaseMic() {} },
+    voiceMode, waits,
+    voice: { isListening: () => mic.listening, stopListening: () => { if (!mic.listening) return; mic.listening = false; mic.ended?.(); }, startListening: () => { mic.listening = true; log.armed += 1; }, releaseMic() {} },
     camera: { captureFrame: () => null },
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
@@ -575,6 +575,32 @@ const brought = { cue: pageCue(PAGE, 'opened'), page: pageFor(PAGE) };
 
 // what the person's browser was asked, once the turn's sites have gone their way
 const sites = async (log) => { await new Promise((r) => setTimeout(r, 5)); const o = { opened: log.opened.splice(0), offered: log.offered.splice(0) }; return o; };
+
+await ok('a line typed while the microphone listens is one turn: the end of that listen begins no other', async () => {
+  // (23 Dec 2026, a reader of the wait: voice.js tells the room of the end at once, inside the stop, before the turn has the floor)
+  const went = [];
+  const waits = { due: false, heard() {}, info: () => null, take: () => null, tryNow() { if (!this.due) return false; went.push('its wait'); return true; } };
+  const typed = async ({ due = false, interim = '', queued = '' }) => {
+    brain.resetHistory();
+    doneWith = {}; went.length = 0; waits.due = due;
+    const { room, log, mic } = roomRig({ voiceMode: true, listening: true, waits });
+    mic.ended = () => room.onListenEnded();
+    room.interim = interim;
+    if (queued) room.queueMessage(queued, null, false);
+    await room.handle('hello');
+    return { turns: log.heard, went: [...went], left: room.queued.map((q) => q.text) };
+  };
+  assert.deepEqual(await typed({}), { turns: 1, went: [], left: [] });
+  assert.deepEqual(await typed({ due: true }), { turns: 1, went: [], left: [] }, 'its wait began over what they typed');
+  assert.deepEqual(await typed({ interim: 'and what about' }), { turns: 1, went: [], left: [] }, 'what was half heard began over what they typed');
+  assert.deepEqual(await typed({ queued: 'and later' }), { turns: 1, went: [], left: ['and later'] }, 'what was waiting began over what they typed');
+  // …and a listen that ends by itself still brings the wait its turn
+  waits.due = true; went.length = 0;
+  const alone = roomRig({ voiceMode: true, listening: true, waits });
+  alone.mic.listening = false; alone.room.onListenEnded();
+  assert.deepEqual(went, ['its wait']);
+  waits.due = false;
+});
 
 await ok('a site opens on its own only when their words in this turn name it; any other waits for their tap, however its name came', async () => {
   // (7 Dec 2026, the review of the hands, twice: a page, and then its memory, could steer a site into their signed-in browser)

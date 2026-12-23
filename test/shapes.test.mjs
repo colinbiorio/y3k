@@ -2115,7 +2115,7 @@ const makeChat = new Function('d', `
   const computerLine = () => false;   // the orb using the computer (computer.test.mjs has its own)
   // its hands bring nothing back here (room-hands.test.mjs has them); leaving home forgets what was last said to them
   let lastSaid = '';
-  const tryHandsBack = () => false;
+  const tryHandsBack = () => false, waits = null;
   const speedReadout = { start() {}, text() {}, done() {} };   // how fast it wrote (speed.test.mjs has its own)
   // the name under the wordmark told what answered (own-brain-page.test.mjs and room-turn.test.mjs have their own)
   const roomPick = () => null, onOwnPlan = () => false, answeredBy = () => null, noteAnswered = () => {}, showThinking = () => {};

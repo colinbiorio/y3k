@@ -763,7 +763,7 @@ ok('the wordless rescue carries it too', () => {
   // the rescue is a SECOND paid call whose reply replaces the first; every other
   // silent channel is forwarded off it by name, and one that is not is lost
   const src = read('server.mjs');
-  const rescue = src.match(/if \(rescue\.ok && rescue\.speech[\s\S]*?\n {8}\}/);
+  const rescue = src.match(/if \(rescue\.ok && \(hushed \|\| \(rescue\.speech[\s\S]*?\n {8}\}/);
   assert.ok(rescue, 'found the rescue branch');
   assert.ok(/rescue\.noticed/.test(rescue[0]),
     'the rescue branch forwards remember, memoryWrites, journal and invite but ' +

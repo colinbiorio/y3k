@@ -85,6 +85,9 @@ export const WORDLESS = {
   reply: '[tender orb] <<memory short: the tide table is pinned by the door>> <<journal: I kept the tide table, and said nothing.>>',
   usage: { in: 900, out: 7000 },
 };
+// QUIET_WAIT is a turn that asks for ten minutes without a word: answered with
+// only a wait, and with words when it is asked again (test/talk-read.test.mjs).
+export const QUIET_WAIT = '(ten minutes without a word)';
 const thoughtAway = new Set();   // the turns already answered without a word
 
 // → { kind, reply, usage } for one call, or null when no script answers it.
@@ -114,6 +117,10 @@ const SCRIPTS = {
       if (input.includes(THOUGHT_AWAY) && !thoughtAway.has(input)) {
         thoughtAway.add(input);
         return { kind: 'wordless', ...WORDLESS };
+      }
+      if (input.includes(QUIET_WAIT) && !thoughtAway.has(input)) {
+        thoughtAway.add(input);
+        return { kind: 'quiet', reply: '[calm] <<wait: 10m, tell them to get up>>', usage: { in: 900, out: 20 } };
       }
       return { kind: 'chat', reply: '[calm] I heard you, and I am answering before I go on.', usage: { in: 900, out: 120 } };
     }

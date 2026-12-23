@@ -137,14 +137,14 @@ await ok('talking to the presence from Code never publishes, not even to your ow
   // …and only from the tab that is broadcasting (2026-10-08: a second tab sent
   // every line to the stream another one had open; client-audit.test.mjs runs it)
   assert.match(main, /if \(hosting && !priv && social\.isHosting\(\) && text && !text\.startsWith\('\('\)\) social\.publishWords/);
-  assert.match(main, /if \(!priv\) goLiveAndPublish\(/);
+  assert.match(main, /if \(!priv && !unasked\) goLiveAndPublish\(/);
   assert.match(main, /queueMessage\(t, null, true\); return;/);
   // nor through the waking: the aside and the thread both feed autonomous
   // beats, and a beat can post to the feed (2026-10-02)
   assert.match(main, /if \(hosting && !priv && tend\.isAlive\(\) && text/, 'a Code line becomes the host aside the next beat reads');
   const awake = main.slice(main.indexOf('if (roomGen === gen && hosting && tend.isAlive()'), main.indexOf('// --- The opening moment'));
   assert.ok(awake.length > 100 && awake.length < 800, 'the awake block of handle() cannot be located');
-  assert.match(awake, /if \(!priv\) \{\s*tend\.noteChat\(r\.speech\);\s*if \(social\.isHosting\(\)\) social\.publishMonologue\(hosting, r\.speech\);\s*\}/,
+  assert.match(awake, /if \(!priv\) \{\s*tend\.noteChat\(r\.speech, unasked\);\s*if \(social\.isHosting\(\) && !unasked\) social\.publishMonologue\(hosting, r\.speech\);\s*\}/,
     'a reply to Code goes into the waking\'s thread, or onto the air');
   assert.equal(main.split('tend.noteChat(').length, 2, 'the waking hears a chat from a second place, past the !priv gate');
   // and held lines never change privacy: one entry per kind (run in shapes.test.mjs)

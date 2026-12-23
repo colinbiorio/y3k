@@ -259,10 +259,16 @@ await ok('after words were said, never asked again: what the person saw was the 
   assert.deepEqual(heard, ['I was just about to ']);
   assert.equal(calls.length, 1, 'a half-said reply was paid for twice');
   assert.equal(r.speech, 'The connection dropped before the reply was finished. Try again.');
+  assert.equal(r.partly, true, 'nothing says that some of it was heard: a turn nobody asked for would be told twice');
   // the provider's own reason still wins when there is one
   const busy = await turn([ev('mood', { mood: 'calm' }), ev('text', { text: 'I was ' }), refusedEvent('busy')]);
   assert.equal(calls.length, 1);
   assert.match(busy.speech, /^Anthropic is overloaded/);
+  assert.equal(busy.partly, true);
+  // …and one that failed before a word was not heard at all
+  const none = await turn([ev('mood', { mood: 'calm' }), refusedEvent('busy')]);
+  assert.match(none.speech, /^Anthropic is overloaded/);
+  assert.ok(!('partly' in none));
 });
 
 await ok('the idle watchdog ends a stream that has gone silent, and the turn is asked once more', async () => {
