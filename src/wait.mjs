@@ -15,8 +15,8 @@
 // What it will not do:
 // - speak over anyone. The turn waits for a quiet room (`may`, main.js): no
 //   turn running, nothing being said, nobody at the microphone, nothing of the
-//   person's still waiting, and the person on their own home screen. Somewhere
-//   else on the page (kode, a game), they are told once that it is up.
+//   person's still waiting, and the person at home with it. Somewhere else
+//   (kode, another's live room), they are told once that it is up.
 // - speak out of a closed lid. More than ten minutes late, it waits until the
 //   page is looked at; more than a day late, it lets go and says so.
 // - go on for ever with nobody there. Twelve times in a row with no word from
@@ -85,7 +85,7 @@ function kept(w) {
 
 // who:     whose presence this is, as one string (account and presence), or null while that is not known
 // may:     ({ late }) → may it have a turn this instant?
-// away:    is the person somewhere on the page where it cannot speak to them (kode, a game)?
+// away:    is the person somewhere on the page where it cannot speak to them (kode, another's live room)?
 // speaking: is the reply that set it still being said? Its clock starts once that is over
 // go:      (cue, wait) → a promise of how its turn went, or null when none began:
 //          'told', 'again' (its mind was not reached), 'offline' (nothing was sent), 'never' (its mind refuses: no key, no credit)

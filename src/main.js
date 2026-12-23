@@ -428,7 +428,9 @@ enterApp.now = function enterAppNow() {
     body.setSpeaking(false); body.setAudioLevel(0); body.setMood('calm');
     await loadMyPresence(); // your one presence — the home orb becomes it
     showHome();
-    waits?.resume();   // the wait it was keeping in this tab, after a reload (src/wait.mjs)
+    // the wait it was keeping in this tab, after a reload (src/wait.mjs): once the room is seen, so its turn never
+    // comes behind the intro
+    (veil ? veil.opened : Promise.resolve()).then(() => waits?.resume());
     const coded = revealCode(health);
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
@@ -2595,13 +2597,16 @@ if (kodeHere()) setTimeout(heardEngine, 4000);   // so the first turn already kn
 // ITS OWN WAIT (src/wait.mjs). Asked to come back in five minutes, or meaning
 // to, it sets a wait in its reply: a small card counts it, the body breathes
 // while it does, and once it is up the turn is its own as soon as the room is
-// quiet, on the terms its hands' news has (tryHandsBack).
+// quiet, on the terms its hands' news has (tryHandsBack). An opening line holds
+// it back only by being a turn like any other: on an ordinary visit none is
+// ever said (openingMoment runs once a brain has just been connected), and a
+// wait that asked for one counted down and never got its turn.
 const waitChip = createWaitChip({ letGo: () => waits.letGo(), name: presenceName });
 waits = createWaits({
   store: (() => { try { return sessionStorage; } catch { return null; } })(),
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   speaking: () => busy || !!currentSpeak,
-  may: ({ late }) => !busy && !currentSpeak && !micHeld() && !queued.length && openingDone && browsesHere() && !social.isHosting()
+  may: ({ late }) => !busy && !currentSpeak && !micHeld() && !queued.length && browsesHere() && !social.isHosting()
     && navigator.onLine !== false && (late < WAIT_SEEN_MS || !document.hidden),
   away: () => !browsesHere(),
   go: (cue, w) => { const turn = handle('', null, { page: { cue }, foreign: w.foreign }); return busy ? turn.then(howItWent) : null; },

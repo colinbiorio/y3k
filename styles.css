@@ -6286,11 +6286,14 @@ body.kode-chat.chat-typing .cv-input { max-height: none; height: auto !important
 body.in-code .home-run { display: none; }
 
 /* THE SMALL CARD THAT COUNTS (src/wait-chip.js): its presence means to come
-   back by itself, and this is how long until then. */
+   back by itself, and this is how long until then. It sits in the top left of
+   the room's opening, across from an invitation and from komputer's window:
+   the middle belongs to the grip and the model's name, and it stops short of
+   them. Only beside the orb: the other screens' corners are their own. */
 .wait-chip {
   position: fixed; z-index: 42;
-  top: calc(var(--hole-t, 0px) + 18px); left: 0; right: 0; width: fit-content; margin: 0 auto;
-  max-width: min(320px, calc(100vw - 32px)); box-sizing: border-box;
+  top: calc(var(--hole-t, 0px) + 14px); left: calc(var(--hole-l, 0px) + 14px);
+  max-width: min(320px, calc(50vw - var(--hole-l, 0px) - 84px)); box-sizing: border-box;
   display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 11px;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px;
   background: rgba(18, 20, 26, 0.74);
@@ -6299,7 +6302,11 @@ body.in-code .home-run { display: none; }
   color: #e8ebef; font-size: 13px; line-height: 1.35;
   animation: pane-in 0.25s ease both;
 }
-.wait-chip[hidden], body.in-code .wait-chip { display: none; }
+.wait-chip[hidden], body:is(.panel-open, .gated, .viewing) .wait-chip { display: none; }
+@media (max-width: 720px) {   /* no corner wide enough: down the middle, under the model's name */
+  .wait-chip { top: calc(var(--hole-t, 0px) + 74px); left: var(--hole-l, 0px); right: var(--hole-r, 0px); width: fit-content; margin: 0 auto;
+    max-width: min(320px, calc(100vw - var(--hole-l, 0px) - var(--hole-r, 0px) - 24px)); }
+}
 .wc-ring {
   flex: none; width: 14px; height: 14px; border-radius: 50%;
   background: conic-gradient(currentColor calc(var(--left, 1) * 360deg), rgba(255, 255, 255, 0.16) 0);

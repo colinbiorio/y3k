@@ -569,12 +569,13 @@ const part = (from, to) => {
 const WIRING = [part('const waitChip = createWaitChip(', '\n});\n'), part('function untold(r) {', '\n}\n'), part('function howItWent(r) {', '\n}\n')].join('');
 const REFUSED = new Set(/export const REFUSED = new Set\(\[([^\]]+)\]\)/.exec(read('src/tend.js'))[1].match(/\w+/g));
 
-// a room of the person's own, signed in and quiet, with that wiring in it
+// a room of the person's own, signed in and quiet, with that wiring in it. An ordinary visit: no opening line was said
+// in it, and there is nothing here for the wiring to ask about one (it did, and no wait ever got its turn)
 function room({ begins = true } = {}) {
   const r = { at: 1_000_000, drawn: [], breaths: [], toasts: [], asked: [], homes: 0, tick: null, end: null, kept: new Map() };
   const d = r.d = {
     account: { id: 'u1' }, myPresence: { handle: 'orion' }, presenceName: () => 'Orion', waits: null,
-    busy: false, currentSpeak: null, micHeld: () => false, queued: [], openingDone: true, browsesHere: () => true,
+    busy: false, currentSpeak: null, micHeld: () => false, queued: [], browsesHere: () => true,
     social: { isHosting: () => false }, navigator: { onLine: true }, document: { hidden: false },
     sessionStorage: { getItem: (k) => r.kept.get(k) ?? null, setItem: (k, v) => r.kept.set(k, v), removeItem: (k) => r.kept.delete(k) },
     handle: (said, picture, how) => {
@@ -631,7 +632,6 @@ await ok('what holds its turn back, each on its own', () => {
     'something is being said': (d) => { d.currentSpeak = {}; },
     'somebody is at the microphone': (d) => { d.micHeld = () => true; },
     'words of the person\'s wait to be sent': (d) => { d.queued = ['and another thing']; },
-    'the first words of the visit are still to come': (d) => { d.openingDone = false; },
     'they are somewhere else on the page': (d) => { d.browsesHere = () => false; },
     'the room is live': (d) => { d.social = { isHosting: () => true }; },
     'there is no network': (d) => { d.navigator = { onLine: false }; },
@@ -690,13 +690,27 @@ await ok('what the person is told: once if they are elsewhere, with the way home
   assert.equal(r.toasts.length, 2);
 });
 
-await ok('where the page asks for its turn, and where it is picked up after a reload', () => {
+await ok('where the page asks for its turn, and where it is picked up after a reload', async () => {
   // after the person's own words and its hands' news, and before it listens again: at the end of a reply, and between two listens
   assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(waits\?\.tryNow\(\)\) return;\n[\s\S]{0,300}?voice/);
   assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);
   assert.match(MAIN, /\n  if \(tryHandsBack\(\)\) return;[^\n]*\n  if \(waits\?\.tryNow\(\)\) return;/);
   // (what a turn tells the site and which replies set one: room-hands.test.mjs, run beside the hands' own reach)
-  assert.match(MAIN, /\n    showHome\(\);\n    waits\?\.resume\(\);/, 'after a reload it is picked up once the person and their presence are known');
+  // after a reload it is picked up once the person and their presence are known, and the room is seen: never behind the intro
+  const pickUp = part('(veil ? veil.opened : Promise.resolve()).then(() => waits', ';\n');
+  const known = MAIN.indexOf('await loadMyPresence();'), home = MAIN.indexOf('\n    showHome();\n', known);
+  assert.ok(known > 0 && home > known && MAIN.indexOf(pickUp) > home);
+  let open, picked = 0;
+  const enter = (veil) => new Function('veil', 'waits', pickUp)(veil, { resume: () => { picked += 1; } });
+  enter({ opened: new Promise((r) => { open = r; }) });
+  await flush();
+  assert.equal(picked, 0, 'picked up behind the intro');
+  open();
+  await flush();
+  assert.equal(picked, 1);
+  enter(null);
+  await flush();
+  assert.equal(picked, 2, 'with no intro it is picked up at once');
 });
 
 await ok('signing out lets go of the one this tab was keeping', () => {
