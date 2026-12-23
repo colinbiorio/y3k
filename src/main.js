@@ -2309,7 +2309,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? roomHands.info() : null, wait: browse && hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
+    hands: offered ? roomHands.info() : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room

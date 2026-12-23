@@ -76,7 +76,7 @@ export function waitNote(kind, w, name) {
 
 // A wait read back after a reload is only believed whole.
 function kept(w) {
-  if (!w || typeof w !== 'object' || typeof w.who !== 'string' || typeof w.why !== 'string') return null;
+  if (!w || typeof w !== 'object' || typeof w.why !== 'string') return null;
   if (![w.set, w.due, w.ms].every(Number.isFinite) || w.ms < WAIT_MIN_MS || w.ms > WAIT_MAX_MS || w.due !== w.set + w.ms) return null;
   const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
   return { who: w.who, set: w.set, due: w.due, ms: w.ms, asked: n(w.asked), why: w.why.slice(0, WAIT_WHY_MAX),
@@ -125,7 +125,7 @@ export function createWaits({ who, may, go, away = () => false, speaking = () =>
     if (!Number.isFinite(asked.ms) || asked.ms < WAIT_MIN_MS || asked.ms > WAIT_MAX_MS) return null;
     if (row >= WAITS_IN_A_ROW) { note('full', {}); return 'full'; }
     const at = now();
-    wait = { who: me, set: at, due: at + asked.ms, ms: asked.ms, asked: asked.asked || 0, why: String(asked.why || '').slice(0, WAIT_WHY_MAX),
+    wait = { who: me, set: at, due: at + asked.ms, ms: asked.ms, asked: asked.asked || 0, why: asked.why || '',
       foreign: !!foreign, tries: 0, next: 0, held: false, fresh: !!speaking() };
     settle();
     return 'set';
@@ -185,13 +185,13 @@ export function createWaits({ who, may, go, away = () => false, speaking = () =>
   // After a reload: the one this tab was keeping, if it is still this person's.
   function resume() {
     const me = who();
-    if (!me || wait || telling) return false;
+    if (!me || wait) return false;
     let was = null;
     try { was = JSON.parse(store?.getItem(WAIT_KEY) || 'null'); } catch { /* not a wait */ }
     const w = was?.v === 1 ? kept(was.wait) : null;
     if (w?.who === me && w.set <= now()) {
       wait = w;
-      row = Math.min(WAITS_IN_A_ROW, Math.max(0, Math.floor(Number(was.row) || 0)));
+      row = was.row > 0 ? was.row : 0;
     }
     settle();
     return !!wait;

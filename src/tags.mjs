@@ -1293,7 +1293,8 @@ export function stripHands(s) {
 // shorter or longer than a wait may be, { stop: true }, { unread } when the
 // words are there and no length can be read in them ("until six"), or null.
 // Never spoken, and stripWait keeps its words from being read as colours.
-// Linear by construction, like the hands block above.
+// Linear by construction: a try at it ends at the next '<<' or '>>', so there
+// is nothing to cut off first (closable).
 export const WAIT_MIN_MS = 5_000;
 export const WAIT_MAX_MS = 6 * 3_600_000;
 export const WAIT_WHY_MAX = 200;
@@ -1346,7 +1347,7 @@ function lengthAtStart(s) {
   return { ms, rest };
 }
 export function parseWait(s) {
-  const m = closable(String(s || '')).match(WAIT_BLOCK);
+  const m = String(s || '').match(WAIT_BLOCK);
   if (!m) return null;
   const said = m[1].slice(0, 600).replace(/```|"""/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!said) return null;
@@ -1359,9 +1360,7 @@ export function parseWait(s) {
   return { ms, why, ...(ms !== Math.round(read.ms) ? { asked: Math.round(read.ms) } : {}) };
 }
 export function stripWait(s) {
-  const t = String(s || '');
-  const shut = closable(t);
-  return shut.replace(WAIT_BLOCKS, '') + t.slice(shut.length);
+  return String(s || '').replace(WAIT_BLOCKS, '');
 }
 
 // --- The world: leading a society, leaving a mark ------------------------------

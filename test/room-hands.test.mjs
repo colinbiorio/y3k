@@ -721,7 +721,7 @@ globalThis.fetch = async (url, o) => {
 store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-own', model: 'm' }));
 function reachRig() {
   const log = { reach: [], stop: 0, heard: 0, toast: [], wait: [], waitHeard: 0 };
-  const env = { offered: true, browse: true, mark: {}, homeRun: false, mode: 'host', wait: {} };
+  const env = { offered: true, browse: true, mark: {}, homeRun: false, mode: 'host', wait: {}, leaves: false };
   // its own wait, as src/wait.mjs answers for it (the clock itself: wait.test.mjs)
   const waits = { info: () => env.wait, heard: () => { log.waitHeard += 1; }, take: (w, o) => { log.wait.push({ ...w, ...o }); } };
   const roomHands = {
@@ -740,7 +740,7 @@ function reachRig() {
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} };
-    async function runReply(call) { busy = true; try { return { ...(await call({})), ...d.env.mark }; } finally { busy = false; } }
+    async function runReply(call) { busy = true; try { return { ...(await call({})), ...d.env.mark }; } finally { busy = false; if (d.env.leaves) roomGen += 1; } }
     ${fnOf('handle')}
     return { handle, get lastSaid() { return lastSaid; } };
   `);
@@ -792,6 +792,11 @@ await ok('a reach is acted on only from a turn of this room that offered them, w
     assert.equal(log.reach.length, 2, JSON.stringify(mark));
   }
   env.mark = {};
+  // they went on to another room while it answered
+  env.leaves = true;
+  await room.handle('fix it');
+  env.leaves = false;
+  assert.equal(log.reach.length, 2, 'what it put its hands to in one room was begun from another');
   // home-run's line at work: one card over the chat bar
   env.homeRun = true;
   await room.handle('fix it');
@@ -839,6 +844,11 @@ await ok('its own wait goes the same way (src/wait.mjs): the site is told of it 
     assert.ok(!('wait' in sent.at(-1).body), k);
     env[k] = was;
   }
+  // they went on to another room while it answered: nothing it set there starts here
+  env.leaves = true;
+  await room.handle('come back in five');
+  env.leaves = false;
+  assert.equal(log.wait.length, 4, 'a wait from another room began in this one');
   // a notice, or a line that broke partway, asks for nothing
   for (const mark of [{ local: true }, { seeded: true }]) { env.mark = mark; await room.handle('come back in five'); }
   assert.equal(log.wait.length, 4);

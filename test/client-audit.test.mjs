@@ -382,9 +382,11 @@ await ok('…and on the road that is not streamed, where the page tells the site
   sent.length = 0;
   await brain.respondStream('hello', { wait });
   assert.ok(sent.length && sent.every(([, body]) => !('wait' in body)), 'a turn from elsewhere told the site of a wait');
-  // and with no words and no wait there is still no reply
-  plain = { available: true, mood: 'calm', speech: '' };
-  assert.ok((await brain.respondStream('hello', { browse: true, wait: {} })).local, 'nothing was said, and it stood as a reply');
+  // and with no words and no length there is still no reply: letting one go, or words nobody could read, is none
+  for (const wait of [undefined, { stop: true }, { unread: 'until six' }]) {
+    plain = { available: true, mood: 'calm', speech: '', wait };
+    assert.ok((await brain.respondStream('hello', { browse: true, wait: {} })).local, `nothing was said, and it stood as a reply: ${JSON.stringify(wait)}`);
+  }
 });
 
 await ok('a shape, then the stream drops: what was shown stands, no second call', async () => {

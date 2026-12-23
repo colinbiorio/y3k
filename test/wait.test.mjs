@@ -67,6 +67,12 @@ await ok('how long, in the ways it is said, and what it is for', () => {
   for (const [words, ms, why] of reads) assert.deepEqual(block(words), { ms, why }, words);
 });
 
+await ok('a second length joins the first only when it is smaller, and a fence in the words is taken out', () => {
+  assert.deepEqual(block('5m 2h walk'), { ms: 5 * M, why: '2h walk' });
+  assert.deepEqual(block('1h 30m, the bread'), { ms: 90 * M, why: 'the bread' });
+  assert.deepEqual(block('5m, see """ the ``` notes'), { ms: 5 * M, why: 'see the notes' });
+});
+
 await ok('what holds no length is said to hold none, never guessed at', () => {
   for (const words of ['until six, dinner', 'a while', '0m', '3 months', '10 things to do', '1:30, x', '5:30 tea', '5-10 minutes', '5 to 10 minutes', '.5h',
     'two and a half hours', 'twenty five minutes', 'tea', 'soon, to see how you are']) {
@@ -257,6 +263,57 @@ await ok('the room\'s own quiet moments ask too, and never early', () => {
   assert.equal(p.waits.tryNow(), false, 'its turn is running');
 });
 
+await ok('one turn at a time: a wait that is up while another\'s turn still runs goes after it', async () => {
+  const p = page();
+  p.waits.take(tea);
+  p.pass(5 * M);
+  p.waits.take({ ms: M, why: 'the jam' });
+  p.pass(2 * M);
+  assert.equal(p.turns.length, 1, 'two turns at once');
+  assert.equal(p.waits.view().state, 'due');
+  await p.turns[0].end('told');
+  p.pass(S);
+  assert.deepEqual(p.turns.map((t) => t.w.why), [tea.why, 'the jam']);
+});
+
+await ok('a turn that never began is not counted toward the twelve', () => {
+  const p = page();
+  p.waits.take(tea);
+  p.begins = false;
+  p.pass(5 * M + 20 * S);
+  assert.equal(p.turns.length, 0);
+  assert.equal(p.waits.take(tea), 'set');
+  assert.equal(JSON.parse(p.store.get(WAIT_KEY)).row, 0);
+});
+
+await ok('its turn failed while things changed: a newer wait stands, their word is not undone, and nobody known is no reason to drop it', async () => {
+  const p = page();
+  p.waits.take(tea);
+  p.pass(5 * M);
+  p.waits.take({ ms: 9 * M, why: 'the bread' });
+  await p.turns[0].end('again');
+  assert.deepEqual([p.waits.view().why, p.waits.view().left], ['the bread', 9 * M], 'the one that failed took the new one\'s place');
+  const q = page();
+  q.waits.take(tea);
+  q.pass(5 * M);
+  q.waits.heard();                 // they spoke while its turn was out
+  await q.turns[0].end('again');
+  assert.equal(JSON.parse(q.store.get(WAIT_KEY)).row, 0, 'counted below none');
+  const r = page();
+  r.waits.take(tea);
+  r.pass(5 * M);
+  r.who = null;                    // the page lost sight of who is here as it failed
+  await r.turns[0].end('again');
+  assert.equal(r.waits.view()?.why, tea.why);
+});
+
+await ok('one held to the edge: its turn is told what it asked for, and what it got', () => {
+  const p = page();
+  p.waits.take({ ms: 5 * S, why: '', asked: 2 * S });
+  p.pass(5 * S);
+  assert.match(p.turns[0].cue, /^\(Your wait is up: you asked for 2 seconds, the shortest wait kept here is 5 seconds, and it has been 5 seconds\./);
+});
+
 await ok('the person is somewhere else on the page: they are told once that it is up', () => {
   const p = page();
   p.waits.take(tea);
@@ -265,6 +322,7 @@ await ok('the person is somewhere else on the page: they are told once that it i
   assert.deepEqual(p.notes, [], 'not before its time');
   p.pass(3 * M);
   assert.deepEqual(p.notes, [['held', tea.why]]);
+  assert.equal(JSON.parse(p.store.get(WAIT_KEY)).wait.held, true, 'a reload would say it again');
   const q = page();
   q.waits.take(tea);
   q.quiet = false;                 // at home, with the room busy: nothing to say, it speaks in a moment
@@ -326,6 +384,12 @@ await ok('twelve times in a row with no word from them, and then it waits for on
   p.waits.heard();
   assert.deepEqual(p.waits.info(), {});
   assert.equal(p.waits.take({ ms: M, why: 'more' }), 'set');
+  // a word while one is under way: the count a reload brings back begins again too
+  p.pass(M); await p.turns.at(-1).end('told');
+  p.waits.take({ ms: M, why: 'and more' });
+  assert.equal(JSON.parse(p.store.get(WAIT_KEY)).row, 1);
+  p.waits.heard();
+  assert.equal(JSON.parse(p.store.get(WAIT_KEY)).row, 0);
 });
 
 await ok('a try that never reached its mind does not count toward the twelve', async () => {
@@ -377,13 +441,30 @@ await ok('a reload keeps it, with its time, its marks and the count; another acc
   assert.equal(r.store.has(WAIT_KEY), true, 'while the page does not know who is here, nothing is thrown away');
 });
 
+await ok('every mark comes along over a reload, and what is under way is not written over', () => {
+  const kept = { who: 'u1:orion', set: 400_000, due: 405_000, ms: 5 * S, why: 'x', asked: 2 * S, foreign: true, tries: 1, next: 1_020_000, held: true };
+  const p = page({ store: new Map([[WAIT_KEY, JSON.stringify({ v: 1, row: 3, wait: kept })]]) });
+  assert.equal(p.waits.resume(), true);
+  assert.deepEqual(JSON.parse(p.store.get(WAIT_KEY)), { v: 1, row: 3, wait: kept });
+  const q = page();
+  q.speaking = true;
+  q.waits.take(tea);
+  assert.equal(q.waits.resume(), false);
+  q.pass(10 * S);
+  assert.equal(q.waits.view().left, 5 * M, 'what the store held took the place of the one under way');
+});
+
 await ok('what the store holds is believed only whole', () => {
   const w = { who: 'u1:orion', set: 999_000, due: 999_000 + 5 * M, ms: 5 * M, asked: 0, why: 'x', foreign: false, tries: 0, next: 0, held: false };
   const back = (text) => { const p = page({ store: new Map([[WAIT_KEY, text]]) }); return p.waits.resume(); };
   assert.equal(back(JSON.stringify({ v: 1, row: 0, wait: w })), true);
   for (const bad of ['', '{', 'null', '7', JSON.stringify({ v: 2, row: 0, wait: w }), JSON.stringify({ v: 1, row: 0 }), JSON.stringify({ v: 1, wait: { ...w, due: w.due + 1 } }),
     JSON.stringify({ v: 1, wait: { ...w, ms: 1000, due: w.set + 1000 } }), JSON.stringify({ v: 1, wait: { ...w, ms: 7 * H, due: w.set + 7 * H } }), JSON.stringify({ v: 1, wait: { ...w, why: 7 } }),
-    JSON.stringify({ v: 1, wait: { ...w, set: 'now' } }), JSON.stringify({ v: 1, wait: { ...w, set: 2_000_000, due: 2_000_000 + 5 * M } })]) assert.equal(back(bad), false, bad);
+    JSON.stringify({ v: 1, wait: { ...w, set: 'now' } }), JSON.stringify({ v: 1, wait: { ...w, set: null, due: 5 * M } }), JSON.stringify({ v: 1, wait: { ...w, set: 2_000_000, due: 2_000_000 + 5 * M } })]) assert.equal(back(bad), false, bad);
+  // what is no number, or runs too long, is put right as it is read
+  const mended = page({ store: new Map([[WAIT_KEY, JSON.stringify({ v: 1, row: -4, wait: { ...w, why: 'y'.repeat(300), asked: 'x', tries: -5, next: 'later' } })]]) });
+  assert.equal(mended.waits.resume(), true);
+  assert.deepEqual(JSON.parse(mended.store.get(WAIT_KEY)), { v: 1, row: 0, wait: { ...w, why: 'y'.repeat(200) } });
   // a browser that keeps nothing at all: the wait lasts as long as the page
   let v = null;
   const bare = createWaits({ who: () => 'a', may: () => true, go: () => null, changed: (x) => { v = x; }, now: () => 5, every: () => 1, stopEvery() {},
@@ -393,7 +474,7 @@ await ok('what the store holds is believed only whole', () => {
   assert.equal(v.left, 5 * M);
 });
 
-await ok('whose it is: another account or presence never hears of it, and no one at all is no reason to drop it', () => {
+await ok('whose it is: another account or presence never hears of it, and no one at all is no reason to drop it', async () => {
   const p = page();
   p.waits.take(tea);
   p.who = null;                    // the page lost sight of who is here for a moment
@@ -410,6 +491,14 @@ await ok('whose it is: another account or presence never hears of it, and no one
   q.pass(S);
   assert.equal(q.drawn, null);
   assert.equal(q.store.has(WAIT_KEY), false);
+  // …and the times it came back in a row are not another presence's either
+  const r = page();
+  r.waits.take(tea); r.pass(5 * M); await r.turns[0].end('told');
+  r.waits.take(tea);
+  r.who = 'u1:nova';
+  r.pass(S);
+  assert.equal(r.waits.take(tea), 'set');
+  assert.equal(JSON.parse(r.store.get(WAIT_KEY)).row, 0);
 });
 
 await ok('a turn that fails after the page became someone else\'s is not tried again there', async () => {
@@ -429,7 +518,9 @@ await ok('a lid shut for more than a day: let go, and said', () => {
   p.at += 5 * M + WAIT_OLD_MS;
   p.quiet = false; p.ticking();
   assert.equal(p.waits.view().state, 'due', 'a day to the second is still told');
-  p.quiet = true; p.at += 1; p.ticking();
+  p.quiet = true; p.at += 1;
+  assert.equal(p.waits.tryNow(), false, 'nor does a quiet moment of the room\'s tell it');
+  p.ticking();
   assert.equal(p.turns.length, 0);
   assert.deepEqual(p.notes, [['old', tea.why]]);
   assert.equal(p.drawn, null);
@@ -468,6 +559,23 @@ await ok('its clock starts when its words have been said, so a short wait is not
   assert.equal(again.waits.view().left, 5 * M - 10 * S);
 });
 
+await ok('left to the browser\'s own clock it ticks once a second, and stops when there is nothing to count', () => {
+  const own = [globalThis.setInterval, globalThis.clearInterval], set = [], cleared = [];
+  globalThis.setInterval = (fn, ms) => { set.push(ms); return 7; };
+  globalThis.clearInterval = (t) => { cleared.push(t); };
+  try {
+    const kept = new Map();
+    const w = createWaits({ who: () => 'me', may: () => false, go: () => null,
+      store: { getItem: () => null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) } });
+    assert.equal(w.take(tea), 'set');
+    assert.ok(Math.abs(JSON.parse(kept.get(WAIT_KEY)).wait.set - Date.now()) < 10 * S, 'left to itself it reads the real clock');
+    assert.deepEqual([set, cleared], [[S], []]);
+    assert.ok(w.view().left > 5 * M - 10 * S && w.view().left <= 5 * M, `it began at ${w.view().left}`);
+    assert.ok(w.letGo());
+    assert.deepEqual([set, cleared], [[S], [7]]);
+  } finally { [globalThis.setInterval, globalThis.clearInterval] = own; }
+});
+
 console.log('the small card (wait-chip.js) and the breath (breath.js):');
 
 // just as much of a page as the card touches
@@ -497,6 +605,7 @@ await ok('the card: how long is left, what it is for, and one press lets it go',
   assert.deepEqual([time.textContent, reason.textContent, ring.vars['--left'], box.hidden], ['5:00', why, '1', false], 'its words are text, and never markup');
   assert.equal(box.title, `Orion comes back by itself: ${why}`, 'the whole reason, when the card cuts it short');
   assert.deepEqual([time.attrs.role, ring.attrs['aria-hidden'], x.attrs['aria-label'], x.type], ['timer', 'true', 'Let this wait go', 'button']);
+  assert.deepEqual([box.attrs.role, box.attrs['aria-label']], ['group', 'Orion comes back by itself']);
   chip.draw({ left: 4 * M + 400, ms: 5 * M, why, state: 'waiting' });
   assert.equal(time.textContent, '4:01', 'a second that has begun is still to come, so it ends on 0:01 and never sits on 0:00');
   assert.ok(Math.abs(ring.vars['--left'] - 0.8) < 0.01);
@@ -525,7 +634,7 @@ await ok('the breath: six to the minute, in over a few seconds and out the same 
   run(5, false);
   assert.equal(most, 0, 'none at rest');
   run(60, true);
-  assert.equal(tops, 60 / BREATH_SECONDS);
+  assert.deepEqual([tops, BREATH_SECONDS], [6, 10]);
   assert.ok(most > 0.99 && most <= 1, `at its fullest it was ${most}`);
   run(5, true);                                         // let go at the fullest of a breath
   assert.ok(last > 0.9, 'the check lets go where it would show the most');
@@ -540,6 +649,7 @@ await ok('on the body: laid over the posture and taken off again, never part of 
   assert.ok(from > 0 && to > from, 'the ease loop is not where it was');
   const frame = new Function('d', `with (d) { ${src.slice(from, to)} }`);
   const BREATH = new Function(`return ${/const BREATH = (\{[^}]+\});/.exec(src)[1]}`)();
+  assert.deepEqual(BREATH, { radius: 0.035, amp: 0.012, val: 0.04 }, 'a breath is a small thing: it moves the light, not the body');
   const hold = { radius: 1.1, amp: 0.2, val: 0.9, sat: 0.5 };
   const d = { EASE_KEYS: Object.keys(hold), EASE_U: Object.fromEntries(Object.entries(hold).map(([k, value]) => [k, { value }])), target: hold, swell: 1,
     beatOff: {}, beatPeak: {}, breathOff: Object.fromEntries(Object.keys(BREATH).map((k) => [k, 0])), BREATH, breath: createBreath(), breathing: true, step: 1 / 60, lerp: (a, b, k) => a + (b - a) * k, k: 0.045, kAtk: 0.35, kRel: 0.045 };
@@ -696,6 +806,7 @@ await ok('where the page asks for its turn, and where it is picked up after a re
   assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);
   assert.match(MAIN, /\n  if \(tryHandsBack\(\)\) return;[^\n]*\n  if \(waits\?\.tryNow\(\)\) return;/);
   // (what a turn tells the site and which replies set one: room-hands.test.mjs, run beside the hands' own reach)
+  assert.ok(MAIN.includes('hands: result?.hands || null, wait: result?.wait || null, '), 'runReply does not hand on the wait a reply set');
   // after a reload it is picked up once the person and their presence are known, and the room is seen: never behind the intro
   const pickUp = part('(veil ? veil.opened : Promise.resolve()).then(() => waits', ';\n');
   const known = MAIN.indexOf('await loadMyPresence();'), home = MAIN.indexOf('\n    showHome();\n', known);
@@ -717,6 +828,26 @@ await ok('signing out lets go of the one this tab was keeping', () => {
   const brain = read('src/brain.js'), at = brain.indexOf('export function forgetAccount(');
   assert.ok(at > 0);
   assert.ok(brain.slice(at, brain.indexOf('\n}\n', at)).includes(`sessionStorage.removeItem('${WAIT_KEY}')`));
+});
+
+// (the rows above hand the wiring its names. In the page they have to be brought in, from files that give them.)
+await ok('the names the wiring leans on are brought in, each from a file that gives it', () => {
+  for (const [name, from] of [['REFUSED', 'tend.js'], ['createWaits', 'wait.mjs'], ['waitNote', 'wait.mjs'], ['WAIT_SEEN_MS', 'wait.mjs'], ['createWaitChip', 'wait-chip.js']]) {
+    assert.match(MAIN, new RegExp(`\nimport \\{[^}]*\\b${name}\\b[^}]*\\} from '\\./${from.replace('.', '\\.')}';`), `${name} is not brought in from ${from}`);
+    assert.match(read(`src/${from}`), new RegExp(`\nexport (?:const|function) ${name}\\b`), `${from} does not give ${name}`);
+  }
+});
+
+console.log('what goes with it (styles.css, legal.html, package.json):');
+
+await ok('the card is drawn only beside the orb, the terms say what the code does, and this file is in the chain', () => {
+  assert.ok(read('styles.css').includes('.wait-chip[hidden], body:is(.panel-open, .gated, .viewing) .wait-chip { display: none; }'));
+  const terms = /<li id="terms-waits">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
+  assert.deepEqual([WAIT_MIN_MS, WAIT_MAX_MS, WAITS_IN_A_ROW], [5 * S, 6 * H, 12]);
+  for (const words of ['on your own home screen', 'from five seconds to six hours', 'one press lets it go', 'After twelve in a row with no word from you', 'closing the tab or signing out ends it']) {
+    assert.ok(terms.includes(words), `the terms do not say: ${words}`);
+  }
+  assert.match(read('package.json'), / && node test\/wait\.test\.mjs"/, 'this file is not in npm test');
 });
 
 console.log(`\n${passed} checks passed.`);
