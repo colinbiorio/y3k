@@ -2309,8 +2309,11 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // of the person's own in the room starts the count of reaches in a row
   // again, and goes beside the next line its hands are given.
   const offered = browse && handsHere();
-  if (said && !priv) { lastSaid = said; roomHands?.heard(); waits?.heard(); }
+  // (a picture they send with nothing beside it is a word of theirs too)
+  const theirs = !priv && (!!said || (!!attachedImage && !unasked && !page));
+  if (theirs) { if (said) lastSaid = said; roomHands?.heard(); waits?.heard(); }
   else if (unasked) roomHands?.cameBack();   // what it reaches for now, or in a turn this one leads to, waits for their yes
+  const alone = roomHands?.alone === true;   // (as this turn begins: what it reaches for is judged by the turn it was written in)
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2341,7 +2344,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? roomHands.info() : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2383,7 +2386,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   if (roomGen === gen && browse && offered && r?.hands && !r.local && !r.seeded) {
     if (r.hands.stop) roomHands.stop();
     else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
-    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true }).catch(() => { /* the card says what it can */ });
+    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true, alone, own: theirs }).catch(() => { /* the card says what it can */ });
   }
   takeWait(r);
   // While awake, the turn-toward reply is part of its stream of thought too —

@@ -949,6 +949,7 @@ const SEEDED_OPENINGS = [
 export async function openingStream({ onMood, onText, onForm, onScheme, onPaint, onShape } = {}, presence) {
   const cfg = getBrainConfig();
   const canBrain = cfg?.key || (await ownReady());
+  const stranger = {};   // (as in respondStream: strangerIf)
   let spoke = '';
   if (canBrain) {
     try {
@@ -956,6 +957,7 @@ export async function openingStream({ onMood, onText, onForm, onScheme, onPaint,
       if (presence) body.presence = presence;
       Object.assign(body, keyFields(), roomFields({ talk: false }));   // the key, and the rung chosen here; the room's model
       const r = await streamRequest(body, {
+        onOthers: () => { stranger.stranger = true; },   // (as in respondStream)
         onMood, onForm, onScheme, onPaint, onShape,
         onText: (t) => { spoke += t; onText?.(t); },
         timeoutMs: 30000, // the opening lands fast or not at all
@@ -964,14 +966,14 @@ export async function openingStream({ onMood, onText, onForm, onScheme, onPaint,
       history.push({ role: 'user', content: OPENING_CUE, t: Date.now() });
       // Silence is a real turn — record that it noticed and chose quiet, so it
       // isn't puzzled by its own wordless opening next time.
-      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(stayed quiet)'), t: Date.now() });
+      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(stayed quiet)'), t: Date.now(), ...stranger });
       return { ...r, silent: !r.speech };
     } catch (e) {
       // If part of the line already went out, let it stand — never double-speak.
       // Keep what was actually heard in history so orion's context matches.
       if (spoke.trim()) {
         history.push({ role: 'user', content: OPENING_CUE, t: Date.now() });
-        history.push({ role: 'assistant', content: asAssistant('calm', null, null, scrubTags(spoke)), t: Date.now() });
+        history.push({ role: 'assistant', content: asAssistant('calm', null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
         return { mood: 'calm', form: null, scheme: null, speech: '', paint: null, seeded: true };
       }
       // Refused with a reason (a revoked key, no credit, a model the key

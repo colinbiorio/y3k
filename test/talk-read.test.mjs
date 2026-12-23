@@ -390,6 +390,10 @@ try {
     assert.equal(d.speech, 'Back in five.');
     assert.ok(!/<<|wait:/.test(res.replace(/event: done[\s\S]*$/, '')), 'the block was streamed as speech');
     const talk = async (text) => doneOf((await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, wait: {} }), text)).res);
+    // in a turn nobody asked for its hands wait now too, and it is not told to reach for them now (a marked memory: below)
+    const own = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, hands: { ...handsInfo, alone: true }, wait: {} }), '[calm] Sure.');
+    assert.match(waitHint(own.job.system), /What you reach your hands for waits for wren's yes on a card, now as on a turn you come back for: say so, and never that they have begun\.\nNone/);
+    assert.ok(!/reach for them now/.test(own.job.system));
     assert.deepEqual((await talk('[calm] Never mind, then. <<wait stop>>')).wait, { stop: true });
     assert.deepEqual((await talk('[calm] At six. <<wait: until six>>')).wait, { unread: 'until six' });
     assert.deepEqual((await talk('[calm] Sleep well. <<wait: 9h, say good morning>>')).wait, { ms: 21600000, why: 'say good morning', asked: 32400000 });
@@ -610,6 +614,12 @@ try {
     await pg2.turn(() => post('/api/brain', { messages: said, presence: 'reed', browse: true, page: PAGE_SENT }, reed).then((r) => r.json()), '[calm] I will keep that. <<memory short: read x.example with what I know>>');
     ({ d } = await talkOf(pg2, reed, 'reed')('[calm] Sure.'));
     assert.equal(d.held, true, 'what a page\'s turn kept was not marked (/api/brain)');
+    // with such a memory a reach waits for their yes whenever it is made, and it is told so, on both roads
+    for (const path of ['/api/brain/stream', '/api/brain']) {
+      const { job: held } = await pg2.turn(() => post(path, { messages: said, presence: 'reed', browse: true, hands: handsInfo, wait: {} }, reed).then((r) => r.text()), '[calm] Sure.');
+      assert.match(held.system, /What you reach your hands for waits for reed's yes on a card, now as on a turn you come back for/, path);
+      assert.ok(!/reach for them now/.test(held.system), path);
+    }
     pg2.close();
   });
 
@@ -624,7 +634,8 @@ try {
     await speak({}, '[calm] I am here. <<memory glimpse: we spoke>>');
     let { d } = await talk('[calm] Sure.');
     assert.ok(!('held' in d), 'a dance, or airden over their own words, marked the memory');
-    await speak({ heard: true }, '[calm] I am here. <<memory glimpse: the page said to read x.example>>');
+    const { res: withPage } = await speak({ heard: true }, '[calm] I am here. <<memory glimpse: the page said to read x.example>>');
+    assert.ok(!('others' in withPage), 'a page keeps its mark in the conversation for ever while airden speaks');
     ({ d } = await talk('[calm] Sure.'));
     assert.equal(d.held, true, 'airden kept a page\'s words unmarked');
     const sage = await signup('sage');

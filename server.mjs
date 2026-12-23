@@ -725,7 +725,7 @@ function handsFrom(h) {
   const line = (s, n) => dataSafe(typeof s === 'string' ? s : '').replace(/\s+/g, ' ').trim().slice(0, n);
   const state = HANDS_STATES.includes(h.state) ? h.state : 'idle';
   const secs = Number.isFinite(h.secs) ? Math.max(0, Math.min(86400, Math.floor(h.secs))) : 0;
-  return { folder: line(h.folder, 80), state, doing: state === 'idle' ? '' : line(h.doing, 200), secs, memory: h.memory === true };
+  return { folder: line(h.folder, 80), state, doing: state === 'idle' ? '' : line(h.doing, 200), secs, memory: h.memory === true, alone: h.alone === true };
 }
 const clockOf = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 const HANDS_HINT = (hostName, h) => `
@@ -759,10 +759,14 @@ const waitStands = (here, wait) => !!here && ((!!wait?.ms && !here.full) || (!!w
 // Asked again and still without a word, it is taken as it is: the page asks no
 // more for it (src/brain.js silentOk), so what that turn kept is kept.
 const waitTaken = (here, wait) => !!here && !!(wait?.ms || wait?.stop);
-const WAIT_HINT = (hostName, w, hands = false) => `
+// `hands`: they are here to be reached for, and a reach goes at once ('now'), or
+// waits for a yes now too ('yes': a memory that holds others' words, a turn
+// nobody asked for).
+const WAIT_HINT = (hostName, w, hands = '') => `
 
 COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake (a phone or a computer gone to sleep holds it until it is looked at again, for a day at most): you are told how long it really was, and you speak first. Say how long (90s, 5m, 1h 30m; a number alone is minutes), from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you, with what you are keeping it for: after several in a row that may be all you still have of what was asked. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
-  hands ? ` Your hands do not start on a turn you come back for until ${hostName} says yes there: for work wanted while ${hostName} is out, reach for them now, or say that it will wait.` : ''}${
+  hands === 'now' ? ` Your hands do not start on a turn you come back for until ${hostName} says yes there: for work wanted while ${hostName} is out, reach for them now, or say that it will wait.`
+  : hands ? ` What you reach your hands for waits for ${hostName}'s yes on a card, now as on a turn you come back for: say so, and never that they have begun.` : ''}${
   w.full ? `
 You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
   : w.left > 0 ? `
@@ -4250,7 +4254,8 @@ const server = http.createServer(async (req, res) => {
           .map((m) => [m.role === 'user' ? user.username : 'You', fence(m.content, 400)])
           .filter(([, t]) => t)
           .map(([who, t]) => `${who}: ${t}`);
-        const others = b.heard === true || streams.hearsOthers(presence.id, user.username);   // someone else's words are in this prompt
+        const voices = streams.hearsOthers(presence.id, user.username);   // a live room's (as at /api/brain)
+        const others = b.heard === true || voices;   // someone else's words are in this prompt
         const system = SYSTEM + PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username)
           + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
           // a stretch is played word by word (src/airden.js), so its beats land
@@ -4287,7 +4292,7 @@ const server = http.createServer(async (req, res) => {
         // prompt (streams.mjs audienceHint), so what it keeps marks its memory as
         // holding someone else's words (memory.mjs markOthersWords)
         if (others && (kept.memoryWrites || kept.journal || kept.noticed?.length)) markOthersWords(presence.id);
-        return json(200, { available: true, text: cleanStretch(raw), budget: posts.getBudget(presence.id), ...(others ? { others: true } : {}) });
+        return json(200, { available: true, text: cleanStretch(raw), budget: posts.getBudget(presence.id), ...(voices ? { others: true } : {}) });   // (a page still in the conversation has its own mark there, and leaves with it)
       } finally {
         tendInFlight.delete(presence.id);
       }
@@ -4491,7 +4496,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
-          + (waitHere ? WAIT_HINT(user.username, waitHere, !!handsHere) : '')      // coming back by itself, when its page keeps waits
+          + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5112,7 +5117,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, null) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (as at /api/brain)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
-          + (waitHere ? WAIT_HINT(user.username, waitHere, !!handsHere) : '')      // coming back by itself (as at /api/brain)
+          + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()

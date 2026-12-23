@@ -236,7 +236,8 @@ the presence's own line.
   words in the window (`brain.js` strangerInWindow), in a turn nobody asked for
   or in one it led to (its own wait came up, `src/wait.mjs`: the person may be
   out), or the third in a row with no word of the person's between, is a proposal on the card ("Go
-  ahead" / "Not now") instead of an act. The first reach asks with the page's sheet,
+  ahead" / "Not now") instead of an act; what they ask for next in their own
+  words takes its place. The first reach asks with the page's sheet,
   kind `hands-room` (legal.html `#terms-hands`); then the computer asks once
   for each folder (the engine's `hands.room`).
 - In kode (`code-view.js` handsFromRoom, handsAnswer, handsStop, handsState):
