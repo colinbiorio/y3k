@@ -1010,7 +1010,10 @@ const voice = createVoice({
     if (!final) lastInterim = text || lastInterim;
     // A finished utterance: stop the mic (never hear our own reply), then answer
     // — or queue it if a turn is already running, so it's never dropped.
-    if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening(); if (computerLine(text)) return; if (busy) queueMessage(text, null, false); else handle(text); }
+    if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening();
+      // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
+      if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
+      if (busy) queueMessage(text, null, false); else handle(text); }
   },
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and
@@ -1025,7 +1028,7 @@ const voice = createVoice({
   // what stops the room asking three times a second, and the reason is said
   // once. Code's own dictation ends the same way, through its lease.
   onMicError: (code, why) => {
-    if (dictation) { const d = dictation; dictation = null; try { d.onState?.(false); } catch { /* ignore */ } }
+    if (dictation) { const d = dictation; dictation = null; voice.stopListening(); voice.releaseMic(); try { d.onState?.(false); } catch { /* ignore */ } }
     if (voiceMode) stopVoiceMode();
     if (why) toast(why, 10000);
     if (!busy) flushQueued();   // a page that waited for the microphone goes now (pageTurn)
@@ -2548,7 +2551,7 @@ const computerUse = createComputerUse({
   where: computerVia,
   onStep: (v) => screenCard.show(v),
   onSay: (line) => { showCaption(line, 'y3k'); },
-  onState: (s) => { if (s === 'working') { body.setMood('thinking'); setMoodTag('thinking'); } else { body.setMood('calm'); setMoodTag(currentMood); } },
+  onState: (s) => { if (s === 'working') { body.setMood('thinking'); setMoodTag('thinking'); } else if (voice.isListening()) { body.setMood('listening'); setMoodTag('listening'); } else { body.setMood('calm'); setMoodTag(currentMood); } },
 });
 // (15 Dec 2026) The room's own lines for komputer (computer.js createComputerChat): "stop" stops a run going on whatever
 // the switch, through its window; "do: …" starts one while it is switched on; switched off in the middle of a run (in

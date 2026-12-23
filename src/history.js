@@ -33,10 +33,12 @@ export function createHistory() {
 
   const MAX = 100;
   const GAP = 7;
+  const SOFT = 14;   // how soon a reply too tall for its lane fades out at the edge that cuts it
   // { who, node, text, plain, parts, nodes, revealed, h, w, x, align, enter,
   //   baseOpacity, hidden, op, tf, clip }
   const entries = [];
   let scroll = 0;       // px the stack is slid down; 0 = the newest line at its anchor
+  const cuts = new WeakMap();   // a line → what its lane cuts away of it, [above, below] in px (positionPass)
 
 
   const R = () => Math.min(innerWidth, innerHeight) * 0.30;  // the orb's visual radius
@@ -362,8 +364,14 @@ export function createHistory() {
       // or the whole band, so a line lets go exactly as it leaves the room it
       // was given — at the wordmark in one layout, at the orb's rim in another.
       const age = entries.length - 1 - i;
-      const offTop = Math.max(0, (lane.top + 8) - top) / 56;
-      const offBot = Math.max(0, (top + en.h) - lane.bottom) / 56;
+      // A LINE TALLER THAN ITS LANE STICKS OUT OF IT WHEREVER IT STANDS, and
+      // what must stick out costs it nothing (`over`). Counted like the rest
+      // it took the whole line to zero at every place it could be: on a phone
+      // a reply of five lines was never seen. Now its last lines rest on the
+      // floor, the way captions run, and a drag brings its beginning down.
+      const over = Math.max(0, en.h - laneH + 8);
+      const offTop = Math.max(0, (lane.top + 8) - top - over) / 56;
+      const offBot = Math.max(0, (top + en.h) - lane.bottom - over) / 56;
       en.baseOpacity = Math.max(0, Math.min(1,
         (age === 0 ? 1 : Math.max(0.3, 0.82 - age * 0.07)) - offTop - offBot));
       if (i > 0) shared -= GAP + entries[i - 1].h;
@@ -388,13 +396,19 @@ export function createHistory() {
       // each line is clipped to its lane's floor and ceiling as well.
       const cutT = Math.max(0, lane.top - top), cutB = Math.max(0, (top + en.h) - lane.bottom);
       const clip = (cutT || cutB) ? `inset(${cutT.toFixed(1)}px 0px ${cutB.toFixed(1)}px 0px)` : '';
-      if (clip !== en.clip) { en.clip = clip; n.style.clipPath = clip; }
+      if (clip !== en.clip) { en.clip = clip; n.style.clipPath = clip; cuts.set(n, [cutT, cutB]); }
+      // …and one too tall for its lane is READ while it is cut, so the edge
+      // that cuts it is soft: a row of letters going under, not half a row.
+      const soft = over && clip ? 'linear-gradient(to bottom, '
+        + `transparent ${cutT.toFixed(1)}px, #000 ${(cutT + Math.min(SOFT, cutT)).toFixed(1)}px, `
+        + `#000 ${(en.h - cutB - Math.min(SOFT, cutB)).toFixed(1)}px, transparent ${(en.h - cutB).toFixed(1)}px)` : '';
+      if (soft !== en.soft) { en.soft = soft; n.style.webkitMaskImage = soft; n.style.maskImage = soft; }
       // Words climbing out of the band go INTO the screen, the same depth cue
       // the sphere column had. Only where there is depth to travel: a stacked
       // lane is a couple of lines tall and the perspective origin sits at the
       // orb, so a tilt there leans the text the wrong way AND slides it out
       // from under its own clip rect.
-      const up = Math.max(0, (lane.top + laneH * 0.45) - (top + en.h / 2));
+      const up = Math.max(0, (lane.top + laneH * 0.45) - (top + en.h / 2) - over / 2);
       const tilt = L.split ? Math.min(52, (up / (laneH * 0.45)) * 52) : 0;
       const tf = `translateY(${top.toFixed(1)}px)` + (tilt ? ` rotateX(${tilt.toFixed(1)}deg)` : '');
       if (tf !== en.tf) { en.tf = tf; n.style.transform = tf; }
@@ -431,7 +445,7 @@ export function createHistory() {
   // Lines are layered while ANY of the three is moving them: a spring, a drag,
   // or a wheel that has ticked in the last quarter second. One question, asked
   // in one place, so none of them can drop the layers out from under another.
-  let scrollAnim = null, dragging = false, wheelRest = 0;
+  let scrollAnim = null, goingHome = false, dragging = false, wheelRest = 0;
   const settleLayers = () => layer(!!scrollAnim || dragging || !!wheelRest);
   function stopScrollAnim() { scrollAnim?.stop(); scrollAnim = null; settleLayers(); }
   function springScrollTo(target, velocity) {
@@ -442,7 +456,7 @@ export function createHistory() {
       type: 'spring', stiffness: 160, damping: 26, velocity: velocity || 0, restDelta: 0.4,
       onUpdate: (v) => { scroll = v; positionPass(); },
     });
-    scrollAnim = anim;
+    scrollAnim = anim; goingHome = target <= 0;
     anim.finished?.then(() => { if (scrollAnim === anim) { scrollAnim = null; settleLayers(); } }, () => {});
   }
 
@@ -566,6 +580,16 @@ export function createHistory() {
       speak(last, t);
       moved();
       measure(last);
+      // Someone who has gone back to read stays where they are while the reply
+      // goes on arriving below, and what they are reading does not move. (Every
+      // word used to bring them home; under a finger the line flickered between
+      // the two. A new line still brings them home.)
+      if (who !== 'you' && (dragging || (scroll > 4 && !(scrollAnim && goingHome)))) {
+        const grew = last.h - was;
+        if (grew && !scrollAnim) { scroll += grew; raw += grew; }
+        if (grew) relayout();
+        return;
+      }
       // Most deltas add a word to a line that does not wrap: the height is the
       // same, nothing in the column moves, and there is nothing to lay out.
       const away = scroll !== 0 || scrollAnim;
@@ -583,7 +607,7 @@ export function createHistory() {
     // line under reduced motion. Decided once, so a line never changes kind
     // halfway through being said.
     const entry = { who, node: n, text: '', plain: who === 'you' || still, h: 0, w: -1, x: 0, enter: still ? 1 : 0,
-      baseOpacity: 1, revealed: 0, hidden: false, op: '', tf: '', clip: '' };
+      baseOpacity: 1, revealed: 0, hidden: false, op: '', tf: '', clip: '', soft: '' };
     speak(entry, t);
     entries.push(entry);
     watch(entry);
@@ -636,7 +660,7 @@ export function createHistory() {
   // numbers that matter — it let you drag a tall column into empty space and,
   // in a short lane, stopped short of the oldest line.
   function maxScroll() {
-    const L = lanesNow(), room = (l) => Math.max(60, l.bottom - l.top);
+    const L = lanesNow(), room = (l) => Math.max(1, l.bottom - l.top);
     if (!L.split && !L.merged) {
       let a = 0, b = 0;
       for (const en of entries) { if (en.who === 'you') b += en.h + GAP; else a += en.h + GAP; }
@@ -709,6 +733,7 @@ export function createHistory() {
   const HANDS_OFF = [
     '#chat', '#home-nav', '#home-nav-right', '#home-nav-top', '#home-nav-bottom',
     '#home-brand',          // the wordmark: a div, and it spins under the hand
+    '#home-model', '#home-choice',   // the model's mark, which turns under it too, and the row it opens
     '#cam-popup',           // the camera preview, title bar and all
     '.mind-win',            // the windows: drag bars, tabs, resize edges
     '#portal', '.budget-pop',
@@ -728,17 +753,15 @@ export function createHistory() {
   // scrolling near the column is what a wheel is for). Only the DRAG narrows.
   const PAD_X = 10, PAD_Y = 8;
   // A line taken off the screen (visibility, above) is not somewhere the words
-  // are, so it is not measured and cannot be pressed on.
-  function lineRects() {
-    const out = [];
-    for (const line of el.querySelectorAll('.hl')) {
-      if (line.style.visibility === 'hidden') continue;
-      const r = line.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      out.push(r);
-    }
-    return out;
+  // are, so it is not measured and cannot be pressed on. Nor is what its lane
+  // cuts away: a box knows nothing of clip-path, and a long reply's ran up
+  // behind the header, over the model's mark, and took the presses there.
+  function seen(line) {
+    if (line.style.visibility === 'hidden') return null;
+    const r = line.getBoundingClientRect(), [above, below] = cuts.get(line) || [0, 0];
+    return r.width && r.height - above - below > 0 ? { left: r.left, right: r.right, top: r.top + above, bottom: r.bottom - below } : null;
   }
+  const lineRects = () => [...el.querySelectorAll('.hl')].map(seen).filter(Boolean);
   const onWords = (x, y) => {
     if (!wordRects) wordRects = lineRects();
     for (const r of wordRects) {
@@ -764,9 +787,8 @@ export function createHistory() {
   // The orb's disc and the hands-off furniture stay theirs.
   function lineAt(x, y) {
     for (const line of el.querySelectorAll('.hl')) {
-      if (line.style.visibility === 'hidden') continue;
-      const r = line.getBoundingClientRect();
-      if (r.width && r.height && x >= r.left - PAD_X && x <= r.right + PAD_X && y >= r.top - PAD_Y && y <= r.bottom + PAD_Y) return line;
+      const r = seen(line);
+      if (r && x >= r.left - PAD_X && x <= r.right + PAD_X && y >= r.top - PAD_Y && y <= r.bottom + PAD_Y) return line;
     }
     return null;
   }
@@ -816,6 +838,7 @@ export function createHistory() {
   window.addEventListener('resize', () => {
     laneCache = null;
     for (const en of entries) { en.w = -1; measure(en); }  // widths and wraps both move
+    scroll = Math.min(scroll, maxScroll()); raw = scroll;  // a taller lane reaches less far back: past that the lines are gone, and nothing is left to drag
     relayout();
   });
   // Showing, hiding, folding and the frame's insets all live on <body> — its
