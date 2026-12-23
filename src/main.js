@@ -1010,7 +1010,10 @@ const voice = createVoice({
     if (!final) lastInterim = text || lastInterim;
     // A finished utterance: stop the mic (never hear our own reply), then answer
     // — or queue it if a turn is already running, so it's never dropped.
-    if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening(); if (computerLine(text)) return; if (busy) queueMessage(text, null, false); else handle(text); }
+    if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening();
+      // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
+      if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
+      if (busy) queueMessage(text, null, false); else handle(text); }
   },
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and

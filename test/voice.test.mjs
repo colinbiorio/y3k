@@ -943,6 +943,59 @@ console.log('\na microphone that cannot listen, and one that went away:');
       voice.stopListening(); voice.releaseMic();
       assert.equal(opened.at(-1).tr[0].stopped, 1);
     });
+    await ok('let go while the microphone is still opening: nothing listens once it has, and with the switch off it is closed at once', async () => {
+      const ask = navigator.mediaDevices.getUserMedia; let open = null;
+      navigator.mediaDevices.getUserMedia = () => new Promise((res) => { open = async () => { res(await ask()); await sleep(0); }; });
+      try {
+        // a line was typed meanwhile (main.js handle): nothing may hear the reply
+        const on = [];
+        const voice = V.createVoice({ onTranscript: () => {}, onListeningChange: (x) => on.push(x) });
+        const n = recs.length, began = voice.startListening();
+        voice.stopListening();
+        await open(); await began;
+        assert.equal(recs.length, n, 'a listen let go of went on once the microphone opened');
+        assert.deepEqual([voice.isListening(), on], [false, [true, false]]);
+        await voice.startListening();                          // the next one is its own, and the microphone is there
+        assert.deepEqual([recs.length, voice.isListening()], [n + 1, true]);
+        voice.stopListening(); voice.releaseMic();
+        // switched off meanwhile (main.js stopVoiceMode)
+        const off = V.createVoice({ onTranscript: () => {} });
+        const later = off.startListening();
+        off.stopListening(); off.releaseMic();
+        await open(); await later;
+        assert.equal(opened.at(-1).tr[0].stopped, 1, 'the microphone stood open with the switch off');
+        assert.equal(recs.length, n + 1);
+        // let go of, and asked for again before the first had opened: one listen, one microphone
+        const twice = V.createVoice({ onTranscript: () => {} });
+        const first = twice.startListening(), one = open;
+        twice.stopListening();
+        const second = twice.startListening(), two = open;
+        await one(); await first;
+        assert.equal(recs.length, n + 1, 'the listen that was let go of went on in the name of the next');
+        await two(); await second;
+        assert.deepEqual([recs.length, twice.isListening()], [n + 2, true]);
+        assert.deepEqual(opened.slice(-2).map((s) => s.tr[0].stopped), [0, 1], 'two microphones stood open');
+        twice.stopListening(); twice.releaseMic();
+        assert.equal(opened.at(-2).tr[0].stopped, 1);
+      } finally { navigator.mediaDevices.getUserMedia = ask; }
+    });
+    await ok('a spoken line that komputer takes opens the microphone again, and has no reply; any other has its turn', async () => {
+      const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
+      const from = main.indexOf('  onTranscript: ({ text, final }) => {'), to = main.indexOf('\n  },\n', from);
+      assert.ok(from > 0 && to > from);
+      const heard = async (text, { busy = false, voiceMode = true } = {}) => {
+        const log = [];
+        const d = { dictation: null, busy, voiceMode, lastInterim: '', heardThisListen: false, showCaption() {}, computerLine: (t) => /^do: /.test(t),
+          voice: { stopListening: () => log.push('let go') }, queueMessage: (t) => log.push('queued'), handle: (t) => log.push('turn'), armListen: () => log.push('listens'), setTimeout: (fn, ms) => { assert.equal(ms, 300); fn(); } };
+        new Function('d', `with (d) { return ({ ${main.slice(from, to)}\n} }).onTranscript; }`)(d)({ text, final: true });
+        return log;
+      };
+      assert.deepEqual(await heard('do: open the notes'), ['let go', 'listens'], 'the room is deaf after a line of komputer\'s');
+      assert.deepEqual(await heard('do: open the notes', { voiceMode: false }), ['let go']);
+      assert.deepEqual(await heard('do: open the notes', { busy: true }), ['let go'], 'the end of that reply opens it');
+      assert.deepEqual(await heard('how are you?'), ['let go', 'turn']);
+      assert.deepEqual(await heard('how are you?', { busy: true }), ['let go', 'queued']);
+    });
     await ok('the room ends the spoken conversation on such an error, and says why once', () => {
       const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
       const h = main.slice(main.indexOf('onMicError: (code, why) => {'), main.indexOf('});', main.indexOf('onMicError: (code, why) => {')));

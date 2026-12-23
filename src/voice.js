@@ -148,14 +148,25 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
   // Acquire the mic ONCE and keep it for the session: continuous voice re-arms
   // many times, and re-getUserMedia every utterance flickers the OS mic
   // indicator. releaseMic() frees it when voice mode ends.
+  // LET GO WHILE IT WAS OPENING (23 Dec 2026). The first time, the browser asks
+  // the person, and that can take a while. A listen let go of meanwhile (a line
+  // typed) went on when the microphone opened, over the reply: it heard it, and
+  // answered it. And one switched off meanwhile stood open with the switch off.
+  // So each listen has a number, and so has each letting go of the microphone.
+  let listenNo = 0, letGo = 0;
   async function ensureMic() {
     // kept for the session, but only while it is still a microphone: a track
     // the browser or the system ended is let go and asked for again, where it
     // used to be "already open" for ever, with a meter reading nothing
     if (micStream && micStream.getAudioTracks().some((t) => t.readyState === 'live')) return true;
     if (micStream) releaseMic();
-    try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    const since = letGo;
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch { return false; }
+    // let go of since, or another listen opened one first: this one is closed at once
+    if (since !== letGo || micStream) { stream.getTracks().forEach((t) => t.stop()); return !!micStream; }
+    micStream = stream;
     const ctx = getCtx();
     meterSrc = ctx.createMediaStreamSource(micStream);
     meterAnalyser = ctx.createAnalyser();
@@ -184,6 +195,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
   }
   function stopMeter() { cancelAnimationFrame(rafId); rafId = 0; onLevel?.(0); } // keeps the stream alive
   function releaseMic() {
+    letGo += 1;
     stopMeter();
     try { meterSrc?.disconnect(); meterAnalyser?.disconnect(); } catch { /* ignore */ }
     meterSrc = null; meterAnalyser = null;
@@ -200,9 +212,11 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
   async function startListening() {
     if (listening || !sttSupported) return;
     listening = true;
+    const listen = ++listenNo;
     onListeningChange?.(true);
 
     await ensureMic(); // best-effort meter; recognition works even if this fails
+    if (!listening || listen !== listenNo) return;   // let go of while the microphone was opening
     startMeter();
 
     recog = new SpeechRecognition();
