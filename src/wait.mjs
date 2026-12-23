@@ -60,7 +60,7 @@ export function waitCue(w, at) {
     : `you asked for ${lengthWords(w.ms)}`;
   const late = at - w.due > Math.max(20_000, w.ms / 10) ? ', because the room could not give you a turn before now' : '';
   return `(Your wait is up: ${asked}, and it has been ${lengthWords(at - w.set)}${late}.`
-    + (w.why ? ` You meant to: ${quoted(w.why)}.` : '') + ' The turn is yours: you speak first.)';
+    + (w.why ? ` You meant to: ${quoted(w.why)}${/[.!?]$/.test(w.why) ? '' : '.'}` : '') + ' The turn is yours: you speak first.)';
 }
 
 // What the person is told, when there is something to tell.

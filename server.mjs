@@ -753,7 +753,7 @@ function waitFrom(w) {
 }
 const WAIT_HINT = (hostName, w) => `
 
-COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>> in a reply gives you a turn of your own once that long has passed, for as long as this page stays open: you are told how long it really was, and you speak first. Say how long, from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you. ${hostName} sees it counting down with your reason beside it, and can let it go too.${
+COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>> in a reply gives you a turn of your own once that long has passed, for as long as this page stays open: you are told how long it really was, and you speak first. Say how long, from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
   w.full ? `
 You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
   : w.left > 0 ? `
@@ -2025,9 +2025,13 @@ const lastAutoPost = new Map(); // presenceId -> ms of last autonomous post
 // close a data fence nor smuggle a << >> / [tag] control block back in.
 function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|\[[a-z]/gi, ' '); }
 
-async function chatWithRescue(p, key, model, messages, image, paint, opts) {
+// `waits`: this turn may set a wait (waitFrom). Asked for ten minutes of quiet,
+// a presence may set one and say nothing: that is a whole reply, so nothing
+// buys it words.
+async function chatWithRescue(p, key, model, messages, image, paint, opts, waits = false) {
   let out = await p.chat(key, model, messages, image, paint, opts);
   if (out.ok && (!out.speech || out.speech === '…')) {
+    if (waits && out.wait?.ms) return { ...out, speech: '' };
     let retry;
     try { retry = await p.chat(key, model, messages, image, paint, { ...opts, noThink: true }); } catch (err) {
       // LET GO DURING THE RETRY (7 Dec 2026, the review of the hands). On a
@@ -4539,7 +4543,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // line, a noticing, an intention, the work) marks the memory as holding
         // them (carriesOthers, above)
         if (carriesOthers && (out.memoryWrites || out.journal || out.noticed?.length || out.intend?.length || out.workWrites)) markOthersWords(presence.id);
-        if (out.speech || (tendMode && (out.clips?.length || out.post || out.memoryWrites || out.journal))) {
+        // (…and so does a conversation turn that set a wait and chose to say nothing: chatWithRescue)
+        if (out.speech || (waitHere && out.wait?.ms) || (tendMode && (out.clips?.length || out.post || out.memoryWrites || out.journal))) {
           if (presence && out.memoryWrites) writePresenceMemory(presence.id, out.memoryWrites);
           else if (!presence && user && out.remember) addMemory(user.id, out.remember);
           // The permanent record: one line, kept forever, never moderated. It is
@@ -4702,7 +4707,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           try {
             out = tendMode
               ? await p.chat(key, useModel, tendMessages, image, paint, o)
-              : await chatWithRescue(p, key, useModel, messages, image, paint, o);
+              : await chatWithRescue(p, key, useModel, messages, image, paint, o, !!waitHere);
           } catch (err) { out = thrownOut(err); } // a dead connection is said as one, not as a 500
           // Let go with nobody left to answer. What the provider did before it
           // stopped is not known, so a beat draws the floor a beat on a key
@@ -4747,7 +4752,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
             ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
-            : await chatWithRescue(own.p, null, own.model, messages, image, paint, o);
+            : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, !!waitHere);
           if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
           return await finish(out, own.model, own.pid);
         }
@@ -5220,7 +5225,14 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // lands twice, when a cut connection does ask again, costs less than one
       // that never lands).
       let left = false;
-      if (!speech.trim() && !closed && !opening && !paintOut && !shapeOut) {
+      // WHOLE WITHOUT WORDS: an opening that chose silence, an answer given
+      // with the body, and a wait set in quiet ("ten minutes without a word,
+      // then tell me to get up"). The page asks none of these again (src/brain.js
+      // silentOk), so nothing is bought for them here, and what they keep is
+      // kept below: there is no retry for it to ride.
+      const quiet = !!waitHere && !!reached.wait?.ms;
+      const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet;
+      if (!whole() && !closed) {
         const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
         left = closed;
         // The rescue is a SECOND full paid call. Its usage has to be added to
@@ -5255,12 +5267,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (paintOut) sse('paint', { anchors: paintOut });
         }
       }
-      // Memory is tended only by a turn that actually delivered speech: a
-      // wordless done makes the client discard the turn and re-ask, and the
-      // writes should ride the retry, not land twice. Presence turns tend the
-      // tiered presence memory; personal turns keep the note list.
+      // Memory is tended only by a turn the page will not ask again (whole,
+      // above): any other wordless done makes the client discard the turn and
+      // re-ask, and the writes should ride the retry, not land twice. Presence
+      // turns tend the tiered presence memory; personal turns keep the note list.
       // …and by one whose page left during its rescue (left, above).
-      const keeps = !!speech.trim() || left;
+      const keeps = whole() || left;
       if (keeps) {
         if (presence && memoryWrites) writePresenceMemory(presence.id, memoryWrites);
         else if (!presence && user && remember) addMemory(user.id, remember);

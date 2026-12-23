@@ -123,6 +123,7 @@ await ok('the words its turn opens with: what it asked, how long it really was, 
   assert.ok(waitCue(W({ ms: 6 * H, due: 1000 + 6 * H, asked: 9 * H }), 1000 + 6 * H).startsWith('(Your wait is up: you asked for 9 hours, the longest wait kept here is 6 hours, and it has been 6 hours.'));
   assert.ok(waitCue(W({ ms: 5 * S, due: 6000, asked: 2 * S }), 6000).startsWith('(Your wait is up: you asked for 2 seconds, the shortest wait kept here is 5 seconds, and it has been 5 seconds.'));
   assert.ok(waitCue(W({ why: 'say “hi” back' }), 1000 + 5 * M).includes('You meant to: “say "hi" back”.'));
+  assert.ok(waitCue(W({ why: 'tell wren to get up.' }), 1000 + 5 * M).includes('You meant to: “tell wren to get up.” The turn'), 'two full stops');
 });
 
 await ok('what the person is told, by name and with the reason', () => {

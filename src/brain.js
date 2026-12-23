@@ -125,6 +125,7 @@ export function forgetAccount() {
     if (!k || !(k === OWNER_KEY || ACCOUNT_KEYS.includes(k) || ACCOUNT_PREFIXES.some((p) => k.startsWith(p)))) continue;
     try { localStorage.removeItem(k); } catch { /* private window: nothing was kept */ }
   }
+  try { sessionStorage.removeItem('y3k.wait'); } catch { /* no storage */ }   // the wait its presence set in this tab (src/wait.mjs WAIT_KEY)
   modelChanged();
 }
 // A SIGN-OUT COUNTS ONLY ON THE SITE'S YES ({ ok: true }, auth.mjs). With no answer the session may still stand, and
@@ -504,6 +505,13 @@ export function resetHistory() { history.length = 0; }
 // and the way through it, and sites to open in its person's own browser
 // (open-sites.js), sent only for a turn its person asked from their own home
 // screen. Only the fields that came, each in the shape it should have.
+function waitOf(w) {
+  if (!w || typeof w !== 'object') return {};
+  if (w.stop === true) return { wait: { stop: true } };
+  if (typeof w.unread === 'string' && w.unread.trim()) return { wait: { unread: w.unread.slice(0, 200) } };
+  if (!Number.isFinite(w.ms) || w.ms <= 0) return {};
+  return { wait: { ms: w.ms, why: typeof w.why === 'string' ? w.why.slice(0, 200) : '', ...(Number.isFinite(w.asked) && w.asked > 0 ? { asked: w.asked } : {}) } };
+}
 function reachOf(p) {
   if (!p || typeof p !== 'object') return {};
   const open = Array.isArray(p.open) ? p.open.filter((u) => typeof u === 'string' && u).slice(0, 3) : [];
@@ -516,6 +524,8 @@ function reachOf(p) {
     // what it put its hands to (src/room-hands.js), sent only when this page offered them
     ...(p.hands?.stop === true ? { hands: { stop: true } }
       : typeof p.hands?.text === 'string' && p.hands.text.trim() ? { hands: { text: p.hands.text.slice(0, 1200) } } : {}),
+    // when it means to come back by itself (src/wait.mjs), sent only when this page keeps waits
+    ...waitOf(p.wait),
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without
     // their tap only what their own words decide is done there, whatever the
@@ -594,8 +604,8 @@ function localZone() {
 // (own-relay.mjs).
 const ASK_MS = 400000;
 
-// extra: { browse, page, hands, foreign } as respondStream's (its fallback), below
-export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, foreign = false } = {}) {
+// extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
+export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
@@ -616,6 +626,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
       if (browse && foreign) body.foreign = true;   // someone else's words without a page (its hands' news): what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
+      if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
@@ -643,15 +654,15 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       }
       // this page is another account's now (claimBrowser): nothing was written
       if (reloaded(r)) return unanswered('reload');
-      if (r.available && r.speech) {
+      if (r.available && (r.speech || r.wait?.ms)) {   // (a wait set in quiet is a whole reply: silentOk, below)
         const mood = MOODS.includes(r.mood) ? r.mood : 'calm';
         const form = FORMS.includes(r.form) ? r.form : null;
 
         const scheme = SCHEMES.includes(r.scheme) ? r.scheme : null;
         const morph = MORPHS.includes(r.morph) ? r.morph : null;
-        const speech = scrubTags(r.speech);
+        const speech = scrubTags(r.speech || '');
         const anchors = Array.isArray(r.paint) ? r.paint : null;
-        history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech), t: Date.now(), ...stranger });
+        history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech || '(stayed quiet)'), t: Date.now(), ...stranger });
         return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null, ...reachOf(r) };
       }
       // the provider's reason, when the server could name it (whyLine)
@@ -767,8 +778,10 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // chosen silence, cleanly delivered: an opening that said nothing, or a turn
     // answered with the body alone (a shape or a painting and no words). The
     // server keeps its wordless rescue off for that second kind so as not to
-    // buy a second call, and this used to throw and buy one anyway.
-    const silentOk = (allowSilent || shape || anchors) && gotMood;
+    // buy a second call, and this used to throw and buy one anyway. And a wait
+    // set in quiet: asked for ten minutes without a word, it says none and comes
+    // back then (server.mjs, whole; the page shows the wait).
+    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms) && gotMood;
     // A wordless done is asked again as it always was: the server's comment on
     // memory says the writes ride that retry.
     if (!silentOk && (!gotMood || !speech.trim())) throw fail(null, { again: true });
@@ -807,7 +820,8 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // handsInfo). foreign: this turn carries someone else's words without a page
 // (its hands' news), and is marked as one that brought a page; the site is
 // told, so that what it keeps marks the memory (server.mjs carriesOthers).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, foreign = false } = {}) {
+// wait: the wait under way, or {} when it may set one (src/wait.mjs info).
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -837,6 +851,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (page) body.page = page;
       if (browse && foreign) body.foreign = true;
       if (browse && hands) body.hands = hands;
+      if (browse && wait) body.wait = wait;
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
@@ -864,9 +879,9 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       });
       history.push({ role: 'user', content: text, t: askedAt, ...stranger });
       // Tag format, NOT JSON — its own past turns must not few-shot teach it JSON.
-      // A turn answered with the body alone is said so, or a bare tag would
-      // teach it to answer without words.
-      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || '(answered with its body)'), t: Date.now(), ...stranger });
+      // A turn answered with the body alone is said so, and one that set a wait
+      // in quiet, or a bare tag would teach it to answer without words.
+      history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || (r.shape || r.paint ? '(answered with its body)' : '(stayed quiet)')), t: Date.now(), ...stranger });
       return r;
     } catch (e) {
       // A refusal with its reason (streamRequest's again === false) says why,
@@ -899,7 +914,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, foreign });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------

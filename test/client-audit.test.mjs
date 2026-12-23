@@ -344,6 +344,49 @@ await ok('a reply in the body alone (a shape, no words) is a reply, not a failur
   assert.ok(t.turns.some((m) => m.role === 'assistant' && /answered with its body/.test(m.content)), 'a bare tag in history teaches it to answer without words');
 });
 
+await ok('a wait set in quiet is a reply too: asked for ten minutes without a word, it is not asked again for words', async () => {
+  const t = await turn([['mood', { mood: 'calm' }], ['done', { mood: 'calm', speech: '', wait: { ms: 600000, why: 'tell them to get up', asked: 5, odd: 1 } }]]);
+  assert.equal(t.second, 0, 'a quiet it chose bought a second call');
+  assert.deepEqual([t.r.speech, t.r.wait], ['', { ms: 600000, why: 'tell them to get up', asked: 5 }]);
+  assert.ok(t.turns.some((m) => m.role === 'assistant' && /\(stayed quiet\)/.test(m.content) && !/answered with its body/.test(m.content)), 'a bare tag in history teaches it to answer without words');
+  // letting one go, a length nobody could read, and what is no wait at all, are no words either: asked again, as any wordless reply
+  for (const wait of [{ stop: true }, { unread: 'until six' }, { ms: 'soon' }, { ms: -1 }, { ms: 0 }, 5, 'x', null]) {
+    assert.equal((await turn([['mood', { mood: 'calm' }], ['done', { mood: 'calm', speech: '', wait }]])).second, 1, JSON.stringify(wait));
+  }
+  // beside words each comes through whole, and what is no wait does not come through
+  const said = async (wait) => (await turn([['mood', { mood: 'calm' }], ['text', { text: 'Sure.' }], ['done', { mood: 'calm', speech: 'Sure.', wait }]])).r;
+  assert.deepEqual((await said({ stop: true, ms: 5 })).wait, { stop: true });
+  assert.deepEqual((await said({ unread: 'until six' })).wait, { unread: 'until six' });
+  assert.deepEqual((await said({ ms: 5000, why: 7 })).wait, { ms: 5000, why: '' });
+  for (const wait of [{ ms: 'soon' }, { unread: ' ' }, 5, [], null, undefined]) assert.ok(!('wait' in await said(wait)), JSON.stringify(wait));
+});
+
+await ok('…and on the road that is not streamed, where the page tells the site of waits as well', async () => {
+  store.clear(); brain.resetHistory();
+  store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-turn', model: 'm' }));
+  const sent = [];
+  let plain = { available: true, mood: 'calm', speech: '', wait: { ms: 600000, why: 'tell them to get up' } };
+  route = async (url, opts) => {
+    if (url === '/api/health') return answer({ ownBrain: false });
+    if (String(url).startsWith('/api/brain')) sent.push([url, JSON.parse(opts.body)]);
+    if (url === '/api/brain/stream') return sse([['mood', { mood: 'calm' }], ['error', {}]]);
+    if (url === '/api/brain') return answer(plain);
+    return { ok: false, json: async () => ({}) };
+  };
+  const wait = { left: 60000, why: 'tea' };
+  const r = await brain.respondStream('hello', { browse: true, wait });
+  assert.deepEqual(sent.map(([url, body]) => [url, body.wait]), [['/api/brain/stream', wait], ['/api/brain', wait]]);
+  assert.deepEqual([r.speech, r.wait, !!r.local], ['', plain.wait, false], 'a quiet it chose was said as a reply that never came');
+  assert.ok(brain.recentTurns(4).some((m) => m.role === 'assistant' && /\(stayed quiet\)/.test(m.content)));
+  // a turn not asked from its person's own home screen tells of none
+  sent.length = 0;
+  await brain.respondStream('hello', { wait });
+  assert.ok(sent.length && sent.every(([, body]) => !('wait' in body)), 'a turn from elsewhere told the site of a wait');
+  // and with no words and no wait there is still no reply
+  plain = { available: true, mood: 'calm', speech: '' };
+  assert.ok((await brain.respondStream('hello', { browse: true, wait: {} })).local, 'nothing was said, and it stood as a reply');
+});
+
 await ok('a shape, then the stream drops: what was shown stands, no second call', async () => {
   const t = await turn([['mood', { mood: 'excited' }], ['shape', { shape: { shape: 'ring' } }], ['error', {}]]);
   assert.equal(t.second, 0);
