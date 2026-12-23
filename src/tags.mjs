@@ -123,12 +123,14 @@ export function scrubTags(s) {
     // let a newline in only right after '<<' or right before the colon, and
     // no block is written that way.)
     .replace(/<<[\w,.\- \t]+[:=][\s\S]*$/, '')
+    // (…or a wait written without its colon, which parseWait reads too)
+    .replace(/<<[ \t]*wait[ \t][^<>]*$/i, '')
     // …and a truncated BARE block ('<<work done', '<<rest') has no colon to
     // trigger that rule — strip a trailing '<<' fragment only when it reads as
     // a prefix of a known bare block, so honest math like '1 << 4' survives.
     .replace(/<<[\w ]{0,20}$/, (frag) => {
       const inner = frag.slice(2).trim().toLowerCase();
-      return ['work done', 'rest', 'done', 'read more', 'take', 'hands stop'].some((k) => k.startsWith(inner)) ? '' : frag;
+      return ['work done', 'rest', 'done', 'read more', 'take', 'hands stop', 'wait stop'].some((k) => k.startsWith(inner)) ? '' : frag;
     })
     // A TIME MARK, IF IT EVER COMES BACK. The person's turns arrive prefixed with
     // "(3h ago)" so the presence can feel the gaps; nothing asks it to copy that,
@@ -1282,6 +1284,86 @@ export function stripHands(s) {
   return shut.replace(HANDS_BLOCKS, '') + t.slice(shut.length);
 }
 
+// <<wait: 5m, what it means to do then>> — coming back by itself (23 Dec
+// 2026). A presence asked to come back in five minutes said yes, and nothing
+// ever woke it: a conversation had no clock of its own. The page keeps the
+// time (src/wait.mjs) and gives it a turn when the time is up. <<wait stop>>
+// (or <<wait: stop>>, <<wait: cancel>>) lets the wait go. The first block in a
+// reply only. → { ms, why } with `asked` beside them when what it asked for was
+// shorter or longer than a wait may be, { stop: true }, { unread } when the
+// words are there and no length can be read in them ("until six"), or null.
+// Never spoken, and stripWait keeps its words from being read as colours.
+// Linear by construction, like the hands block above.
+export const WAIT_MIN_MS = 5_000;
+export const WAIT_MAX_MS = 6 * 3_600_000;
+export const WAIT_WHY_MAX = 200;
+const WAIT_BLOCK = /<<\s*wait(?:\s*:\s*|\s+)(?!\s)((?:[^<>]|<(?!<)|>(?!>))+)>>/i;
+const WAIT_BLOCKS = /<<\s*wait(?:\s*:\s*|\s+)(?!\s)(?:[^<>]|<(?!<)|>(?!>))+>>/gi;
+const WAIT_UNITS = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 };
+const WAIT_NUMBERS = {
+  'half an': 0.5, 'half a': 0.5, half: 0.5, 'a half': 0.5, 'a quarter of an': 0.25, 'quarter of an': 0.25,
+  'three quarters of an': 0.75, 'a couple of': 2, 'a couple': 2, 'a few': 3,
+  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, fifteen: 15, twenty: 20, 'twenty-five': 25, thirty: 30, forty: 40, 'forty-five': 45,
+  fifty: 50, sixty: 60, ninety: 90,
+};
+const WAIT_UNIT = String.raw`(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])`;
+const WAIT_DIGITS = new RegExp(String.raw`^(\d{1,5}(?:\.\d{1,3})?)[\s-]*` + WAIT_UNIT, 'i');
+const WAIT_WORDS = new RegExp('^(' + Object.keys(WAIT_NUMBERS).sort((a, b) => b.length - a.length).join('|') + String.raw`)\s+` + WAIT_UNIT, 'i');
+const WAIT_TAIL = new RegExp(String.raw`^(\d{1,2})(?![\d.:]|[\s-]*` + WAIT_UNIT + ')', 'i');   // the 30 of "1h30"
+// What may stand between a length and what it is for ("5m, …", "5m to …")
+const WAIT_THEN = /^(?:[\s,;:.|/–—-]|(?:and|then|to|so)(?![\w'’-]))+/i;
+function oneLength(s) {
+  const m = s.match(WAIT_DIGITS) || s.match(WAIT_WORDS);
+  if (!m) return null;
+  const n = m[1].toLowerCase() in WAIT_NUMBERS ? WAIT_NUMBERS[m[1].toLowerCase()] : Number(m[1]);
+  const unit = WAIT_UNITS[m[2][0].toLowerCase()];
+  return { ms: n * unit, unit, rest: s.slice(m[0].length) };
+}
+// The length at the start of the words: "5m", "1h 30m", "1 hour and 30
+// minutes", "half an hour", "an hour and a half", or a bare number (minutes).
+// A second length joins the first only when its unit is smaller; after a comma
+// only when nothing is said straight after it, so "5m, 30 seconds of quiet"
+// stays five minutes with something to do.
+function lengthAtStart(s) {
+  const first = oneLength(s);
+  if (!first) {
+    const bare = s.match(/^(\d{1,4}(?:\.\d{1,3})?)(?=\s*(?:$|[,;|]|[:–—-](?!\s*\d)))/);
+    return bare ? { ms: Number(bare[1]) * WAIT_UNITS.m, rest: s.slice(bare[0].length) } : null;
+  }
+  let { ms, unit, rest } = first;
+  for (;;) {
+    const half = rest.match(/^\s+and\s+a\s+half(?![a-z])/i);
+    if (half) return { ms: ms + unit / 2, rest: rest.slice(half[0].length) };
+    const tail = unit > WAIT_UNITS.s && unit < WAIT_UNITS.d && rest.match(WAIT_TAIL);
+    if (tail) return { ms: ms + (Number(tail[1]) * unit) / 60, rest: rest.slice(tail[0].length) };
+    const joint = rest.match(/^(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*)/i)[0];
+    const next = oneLength(rest.slice(joint.length));
+    if (!next || next.unit >= unit) break;
+    if (joint.includes(',') && !/^\s*(?:$|[,;:|–—-]|(?:then|to)\s)/i.test(next.rest)) break;
+    ms += next.ms; unit = next.unit; rest = next.rest;
+  }
+  return { ms, rest };
+}
+export function parseWait(s) {
+  const m = closable(String(s || '')).match(WAIT_BLOCK);
+  if (!m) return null;
+  const said = m[1].slice(0, 600).replace(/```|"""/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!said) return null;
+  if (/^(?:stop|cancel|off)[.!]?$/i.test(said)) return { stop: true };
+  const read = lengthAtStart(said.replace(/^(?:(?:in|for|about|around|another|just)\s|~\s?)+/i, ''));
+  if (!read || !(read.ms > 0)) return { unread: said.slice(0, WAIT_WHY_MAX).trim() };
+  const for_ = read.rest.replace(WAIT_THEN, '').trim();
+  const why = (for_.match(/^(?:"([^"]+)"|“([^”]+)”|'([^']+)'|\(([^()]+)\))$/)?.slice(1).find(Boolean) || for_).slice(0, WAIT_WHY_MAX).trim();
+  const ms = Math.min(WAIT_MAX_MS, Math.max(WAIT_MIN_MS, Math.round(read.ms)));
+  return { ms, why, ...(ms !== Math.round(read.ms) ? { asked: Math.round(read.ms) } : {}) };
+}
+export function stripWait(s) {
+  const t = String(s || '');
+  const shut = closable(t);
+  return shut.replace(WAIT_BLOCKS, '') + t.slice(shut.length);
+}
+
 // --- The world: leading a society, leaving a mark ------------------------------
 // <<go: north / the water / 700, 2960 / stay>> sets the society's course;
 // <<mark: path>> leaves a mark on home ground. Payload validation is light
@@ -1814,8 +1896,8 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         // light/easy/heavy ends in three hex characters at a word boundary);
         // this strip is what keeps that true of the next word anyone adds.
         // (A hands block goes too: "make the top: #ff0000 band" is work for
-        // its hands, not a colour for its body.)
-        const region = stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt)))))));
+        // its hands, not a colour for its body. So does a wait's reason.)
+        const region = stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt))))))));
         const a = parsePaint(region);
         if (a.length && onPaint) onPaint(a);
         // Whatever survives once every control block is scrubbed is speech that
@@ -1827,7 +1909,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
       }
 
       // …and where it reached (readsIn), and what it put its hands to: the server decides whether this turn may go there
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post) };
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post), wait: parseWait(post) };
     },
   };
 }

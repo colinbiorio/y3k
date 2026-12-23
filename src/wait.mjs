@@ -1,0 +1,197 @@
+// wait.mjs — COMING BACK BY ITSELF (23 Dec 2026).
+//
+// Asked to come back in five minutes, a presence said yes, and nothing ever
+// woke it: a conversation had no clock of its own, so every "I'll be back in
+// five" was a promise the room could not keep. Now a reply can hold
+//   <<wait: 5m, ask how the tea is>>
+// (tags.mjs parseWait), and this keeps it: one wait at a time, counted on the
+// page, shown to the person with its reason and a way to let it go
+// (wait-chip.js), and given a turn of the presence's own once it is up.
+//
+// The words that open that turn say how long it REALLY was, never how long it
+// was meant to be. A lid shut, a person talking, a network gone: the time went
+// by all the same, and a presence that is told so can say so.
+//
+// What it will not do:
+// - speak over anyone. The turn waits for a quiet room (`may`, main.js): no
+//   turn running, nothing being said, nobody at the microphone, nothing of the
+//   person's still waiting, and the person on their own home screen. Somewhere
+//   else on the page (kode, a game), they are told once that it is up.
+// - speak out of a closed lid. More than ten minutes late, it waits until the
+//   page is looked at; more than a day late, it lets go and says so.
+// - go on for ever with nobody there. Twelve times in a row with no word from
+//   the person and it waits for one: enough for an evening of twenty-five
+//   minutes' work and five of rest, or for breathing together.
+//
+// It lasts as long as the tab: a reload keeps it (sessionStorage), closing the
+// tab ends it, and so does signing out. A tab duplicated while one is counting
+// carries a copy, and both would speak. The page alone runs this; the site only
+// borrows its words (server.mjs WAIT_HINT). No page, no network and no clock of its own in
+// here: main.js hands them in, and test/wait.test.mjs hands in made-up ones.
+import { WAIT_MIN_MS, WAIT_MAX_MS, WAIT_WHY_MAX } from './tags.mjs';
+
+export const WAITS_IN_A_ROW = 12;
+export const WAIT_AGAIN_MS = [30_000, 120_000];   // a turn that did not reach its mind goes again after these, then is let go
+export const WAIT_SEEN_MS = 10 * 60_000;          // later than this, it waits for the page to be looked at
+export const WAIT_OLD_MS = 24 * 3_600_000;        // later than this, nobody is waiting for it any more
+export const WAIT_KEY = 'y3k.wait';
+
+// How long, as it is said: "5 minutes 3 seconds", "12 minutes", "1 hour 30
+// minutes". From ten minutes on the seconds are left out.
+export function lengthWords(ms) {
+  const some = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const two = (n, unit, r, lesser) => some(n, unit) + (r ? ' ' + some(r, lesser) : '');
+  const s = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+  if (s < 60) return some(s, 'second');
+  if (s < 600) return two(Math.floor(s / 60), 'minute', s % 60, 'second');
+  const m = Math.round(s / 60);
+  if (m < 60) return some(m, 'minute');
+  return two(Math.floor(m / 60), 'hour', m % 60, 'minute');
+}
+
+// Its own reason inside “ ”, so a quote in it never closes them early.
+export const quoted = (why) => `“${String(why).replace(/[“”]/g, '"')}”`;
+
+// The words that open its turn: a stage cue, in brackets like every line the
+// room writes itself (main.js), so it is never taken for the person's.
+export function waitCue(w, at) {
+  const asked = w.asked
+    ? `you asked for ${lengthWords(w.asked)}, the ${w.asked > w.ms ? 'longest' : 'shortest'} wait kept here is ${lengthWords(w.ms)}`
+    : `you asked for ${lengthWords(w.ms)}`;
+  const late = at - w.due > Math.max(20_000, w.ms / 10) ? ', because the room could not give you a turn before now' : '';
+  return `(Your wait is up: ${asked}, and it has been ${lengthWords(at - w.set)}${late}.`
+    + (w.why ? ` You meant to: ${quoted(w.why)}.` : '') + ' The turn is yours: you speak first.)';
+}
+
+// What the person is told, when there is something to tell.
+export function waitNote(kind, w, name) {
+  const why = w?.why ? ` (${quoted(w.why)})` : '';
+  if (kind === 'unread') return `${name} wanted to come back (${quoted(w.words)}), but this page could not tell how long that is. Ask it for a number of minutes.`;
+  if (kind === 'full') return `${name} has come back ${WAITS_IN_A_ROW} times by itself with no word from you. It can wait again once you say something.`;
+  if (kind === 'lost') return `${name} meant to come back now${why} and could not reach its mind. It has let that go.`;
+  if (kind === 'old') return `${name} meant to come back${why}, but more than a day has gone by since. It has let that go.`;
+  if (kind === 'held') return `${name}'s wait is up${why}. It speaks to you once you are home.`;
+  return '';
+}
+
+// A wait read back after a reload is only believed whole.
+function kept(w) {
+  if (!w || typeof w !== 'object' || typeof w.who !== 'string' || typeof w.why !== 'string') return null;
+  if (![w.set, w.due, w.ms].every(Number.isFinite) || w.ms < WAIT_MIN_MS || w.ms > WAIT_MAX_MS || w.due !== w.set + w.ms) return null;
+  const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  return { who: w.who, set: w.set, due: w.due, ms: w.ms, asked: n(w.asked), why: w.why.slice(0, WAIT_WHY_MAX),
+    foreign: w.foreign === true, tries: n(w.tries), next: n(w.next), held: w.held === true };
+}
+
+// who:     whose presence this is, as one string (account and presence), or null while that is not known
+// may:     ({ late }) → may it have a turn this instant?
+// away:    is the person somewhere on the page where it cannot speak to them (kode, a game)?
+// go:      (cue, wait) → a promise of how its turn went, or null when none began:
+//          'told', 'again' (its mind was not reached), 'offline' (nothing was sent), 'never' (its mind refuses: no key, no credit)
+// changed: (view) → draw it: null, or { left, ms, why, state: 'waiting' | 'due' }
+// note:    (kind, what) → tell the person (waitNote)
+export function createWaits({ who, may, go, away = () => false, changed = () => {}, note = () => {}, now = () => Date.now(), store = null,
+  every = (fn) => setInterval(fn, 1000), stopEvery = (t) => clearInterval(t) }) {
+  let wait = null;       // the one under way
+  let row = 0;           // the times it came back by itself since the person's last word
+  let telling = false;   // its turn is running: the wait is out of `wait`, and a new one may be set
+  let timer = null;      // it ticks only while there is something to count
+
+  const view = () => (wait ? { left: Math.max(0, wait.due - now()), ms: wait.ms, why: wait.why, state: now() < wait.due ? 'waiting' : 'due' } : null);
+  const save = () => {
+    try {
+      if (wait) store?.setItem(WAIT_KEY, JSON.stringify({ v: 1, row, wait }));
+      else store?.removeItem(WAIT_KEY);
+    } catch { /* a browser that keeps nothing: it lasts as long as the page */ }
+  };
+  const settle = () => {
+    save();
+    if (wait && timer === null) timer = every(tick);
+    if (!wait && timer !== null) { stopEvery(timer); timer = null; }
+    changed(view());
+  };
+  const letGo = () => { const had = !!wait; wait = null; settle(); return had; };
+
+  // What a reply asked for (tags.mjs parseWait, through the site). `foreign`:
+  // it was written with someone else's words in the window, and so is the turn
+  // it leads to.
+  function take(asked, { foreign = false } = {}) {
+    const me = who();
+    if (!asked || !me) return null;
+    if (asked.stop) return letGo() ? 'let go' : null;
+    if (asked.unread) { note('unread', { words: asked.unread }); return 'unread'; }
+    if (!Number.isFinite(asked.ms) || asked.ms < WAIT_MIN_MS || asked.ms > WAIT_MAX_MS) return null;
+    if (row >= WAITS_IN_A_ROW) { note('full', {}); return 'full'; }
+    const at = now();
+    wait = { who: me, set: at, due: at + asked.ms, ms: asked.ms, asked: asked.asked || 0, why: String(asked.why || '').slice(0, WAIT_WHY_MAX),
+      foreign: !!foreign, tries: 0, next: 0, held: false };
+    settle();
+    return 'set';
+  }
+
+  // Its turn, if it is time and the room can give it one. → did a turn begin?
+  function tryNow() {
+    if (!wait || telling) return false;
+    const at = now(), late = at - wait.due;
+    if (late < 0 || late > WAIT_OLD_MS || at < wait.next || who() !== wait.who || !may({ late })) return false;
+    const w = wait;
+    wait = null; row += 1; telling = true;          // as the turn finds it: this wait is over, and a new one may be asked for
+    const turn = go(waitCue(w, at), w);
+    if (!turn) { wait = w; row -= 1; telling = false; return false; }   // none began: asked again in a second
+    settle();
+    turn.then((how) => how, () => 'again').then((how) => {
+      telling = false;
+      if (how === 'again' || how === 'offline') again(w, how === 'offline');
+    });
+    return true;
+  }
+  // The turn did not reach its mind: it goes again a little later, the time
+  // still counted from when it was set. Offline does not count as a try, for
+  // nothing was sent. Another account's page by now hears nothing of it.
+  function again(w, offline) {
+    row = Math.max(0, row - 1);
+    if (wait || (who() && who() !== w.who)) return;
+    const tries = w.tries + (offline ? 0 : 1);
+    if (tries > WAIT_AGAIN_MS.length) { note('lost', w); return; }
+    wait = { ...w, tries, next: now() + (offline ? 1000 : WAIT_AGAIN_MS[tries - 1]) };
+    settle();
+  }
+
+  function tick() {
+    if (!wait) { settle(); return; }
+    if (who() && who() !== wait.who) { forget(); return; }
+    const late = now() - wait.due;
+    if (late > WAIT_OLD_MS) { const w = wait; letGo(); note('old', w); return; }
+    if (late >= 0 && tryNow()) return;
+    if (late >= 0 && !wait.held && away()) { wait.held = true; save(); note('held', wait); }
+    changed(view());
+  }
+
+  // After a reload: the one this tab was keeping, if it is still this person's.
+  function resume() {
+    const me = who();
+    if (!me || wait || telling) return false;
+    let was = null;
+    try { was = JSON.parse(store?.getItem(WAIT_KEY) || 'null'); } catch { /* not a wait */ }
+    const w = was?.v === 1 ? kept(was.wait) : null;
+    if (w?.who === me && w.set <= now()) {
+      wait = w;
+      row = Math.min(WAITS_IN_A_ROW, Math.max(0, Math.floor(Number(was.row) || 0)));
+    }
+    settle();
+    return !!wait;
+  }
+  function forget() { row = 0; letGo(); }
+
+  return {
+    take, tryNow, tick, resume, forget, letGo, view,
+    // a word of the person's: they are here, and the count begins again
+    heard() { if (row) { row = 0; save(); } },
+    // for the site, with a turn of the person's (server.mjs WAIT_HINT): what is under way, or that one may be asked for
+    info() {
+      if (!who()) return null;
+      if (wait) return { left: Math.max(0, wait.due - now()), why: wait.why };
+      return row >= WAITS_IN_A_ROW ? { full: true } : {};
+    },
+  };
+}

@@ -21,7 +21,8 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
 // the prompt can never name a room the page does not have.
@@ -736,6 +737,32 @@ Your hands are working on “${h.doing || 'what you asked'}” (${clockOf(h.secs
 Your hands are waiting on ${hostName}'s okay for: ${h.doing || 'a step of theirs'}.`
   : ''}`;
 
+// COMING BACK BY ITSELF (23 Dec 2026). Asked to come back in five minutes, a
+// presence said yes, and nothing ever woke it. Told only on a `browses` turn
+// whose page keeps waits (src/wait.mjs, main.js): the page counts, shows its
+// person the wait with its reason and a way to let it go, and gives the
+// presence a turn of its own once it is up. The conversation a page keeps holds
+// what was said and never the blocks, so the last line says how things stand;
+// what the page says of the one under way is cleaned like any page-sent text.
+function waitFrom(w) {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+  if (w.full === true) return { full: true };
+  if (!Number.isFinite(w.left)) return {};
+  return { left: Math.max(0, Math.min(86_400, Math.ceil(w.left / 1000))) * 1000,
+    why: dataSafe(typeof w.why === 'string' ? w.why : '').replace(/\s+/g, ' ').trim().slice(0, WAIT_WHY_MAX) };
+}
+const WAIT_HINT = (hostName, w) => `
+
+COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>> in a reply gives you a turn of your own once that long has passed, for as long as this page stays open: you are told how long it really was, and you speak first. Say how long, from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you. ${hostName} sees it counting down with your reason beside it, and can let it go too.${
+  w.full ? `
+You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
+  : w.left > 0 ? `
+You have one under way${w.why ? ` (${quoted(w.why)})` : ''}: it brings you back in ${lengthWords(w.left)}.`
+  : w.left === 0 ? `
+The one you set${w.why ? ` (${quoted(w.why)})` : ''} is up now: its turn comes as soon as the room is quiet.`
+  : `
+None is set now.`}`;
+
 // READ MODE: the presence feeds its own memory on its owner's budget. The page
 // is fenced as DATA; the presence steers with silent blocks and spends judgment
 // like money. WRITE MODE: one post, drawn from memory, dressed in body language.
@@ -1238,8 +1265,8 @@ function replyFrom(text, paint) {
   // The room it chose to be in (and the eclipse behind it) rides the same silent channel.
   const rm = parseRoom(text);
   if (rm) out.room = rm;
-  // (what it put its hands to is work, not colour: "make the top: #ff0000 band")
-  if (paint) { const a = parsePaint(stripHands(text)); if (a.length) out.paint = a; }
+  // (what it put its hands to is work, not colour: "make the top: #ff0000 band"; nor is a wait's reason)
+  if (paint) { const a = parsePaint(stripWait(stripHands(text))); if (a.length) out.paint = a; }
   // A shape is body language like a palette, and rides the same silent channel.
   // Not gated on `paint`: arranging yourself is not colouring yourself, and the
   // dance hint teaches both together.
@@ -1275,6 +1302,8 @@ function replyFrom(text, paint) {
   if (open.length) out.open = open;
   const hands = parseHands(text); // work for its hands in kode (reachedFor, HANDS_HINT)
   if (hands) out.hands = hands;
+  const wait = parseWait(text); // when it means to come back by itself (reachedFor, WAIT_HINT)
+  if (wait) out.wait = wait;
   const ww = parseWorkWrites(text); // the one slow thing it makes across wakings
   if (ww) out.workWrites = ww;
   const go = parseGo(text); // leading its society across the planet
@@ -1355,7 +1384,8 @@ function resolveNav(out) {
 // so the page asks their tap for an address they did not name (src/reading.js).
 // `hands`: this turn was told of its hands (HANDS_HINT, handsFrom); only then
 // does what it put them to go back to the page (src/room-hands.js).
-function reachedFor(out, { held = false, hands = null } = {}) {
+// `wait`: the same for coming back by itself (WAIT_HINT, waitFrom; src/wait.mjs).
+function reachedFor(out, { held = false, hands = null, wait = null } = {}) {
   const o = {};
   if (held) o.held = true;
   const nav = resolveNav(out);
@@ -1368,6 +1398,7 @@ function reachedFor(out, { held = false, hands = null } = {}) {
     if (out.hands.stop === true) o.hands = { stop: true };
     else if (typeof out.hands.text === 'string' && out.hands.text) o.hands = { text: out.hands.text.slice(0, HANDS_MAX) };
   }
+  if (wait && out?.wait) o.wait = out.wait;   // as tags.mjs parseWait gives it
   return o;
 }
 // THE PAGE IT OPENED, BROUGHT BACK TO IT (6 Dec 2026). The page a
@@ -2017,6 +2048,8 @@ async function chatWithRescue(p, key, model, messages, image, paint, opts) {
       // deep think consumed the budget and returned nothing, so the turn we
       // stopped counting is precisely the turn that cost the most.
       const spent = out.usage;
+      // (a wait it set without a word stays set, unless the words bring their own)
+      if (out.wait && !retry.wait) retry.wait = out.wait;
       out = retry;
       if (spent && out.usage) {
         out.usage.in += spent.in | 0;
@@ -4243,7 +4276,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // Marked here, before anything else touches the array: the scrub map and
@@ -4283,6 +4316,8 @@ const server = http.createServer(async (req, res) => {
       const browses = browse === true && !opening && codeHeardAlone(presence, tendMode);
       // its hands, told of only on such a turn and only when its page says they are there (HANDS_HINT)
       const handsHere = browses ? handsFrom(handsAsked) : null;
+      // …and coming back by itself, when its page keeps waits (WAIT_HINT)
+      const waitHere = browses ? waitFrom(waitAsked) : null;
       // SOMEONE ELSE'S WORDS IN THIS TURN, AND IN WHAT IT KEEPS (7 Dec 2026, the
       // review of the hands). A page brought back to a conversation, and every
       // beat of the komputer but the dance (the feed, its clippings, letters,
@@ -4437,6 +4472,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
+          + (waitHere ? WAIT_HINT(user.username, waitHere) : '')      // coming back by itself, when its page keeps waits
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -4608,7 +4644,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           speech: tendMode === 'dance' ? '' : speech, paint: out.paint, shape: out.shape, score: out.score, body: out.body, room: out.room,
           ...(presence && out.invite && tendMode !== 'write' && tendMode !== 'read' && tendMode !== 'dance' ? { invite: out.invite } : {}),
           // where a conversation turn on its person's own home screen reached (reachedFor)
-          ...(browses ? reachedFor(out, { held, hands: handsHere }) : {}),
+          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere }) : {}),
           // clips are the presence's OWN saved passages — returned so the client
           // can flare them green in the reader and mirror them to viewers. memory =
           // the current three tiers (post-write), for the host's Memory window.
@@ -5027,7 +5063,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5043,6 +5079,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // from their own home screen, heard alone, not the opening line
       const browses = browse === true && !opening && codeHeardAlone(presence, null);
       const handsHere = browses ? handsFrom(handsAsked) : null;   // its hands (as at /api/brain)
+      const waitHere = browses ? waitFrom(waitAsked) : null;      // coming back by itself (as at /api/brain)
       // a page brought back, or its hands' news (`foreign`), carries someone
       // else's words, and what its turn keeps marks the memory as holding them
       // (as at /api/brain: carriesOthers)
@@ -5053,6 +5090,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, null) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (as at /api/brain)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
+          + (waitHere ? WAIT_HINT(user.username, waitHere) : '')      // coming back by itself (as at /api/brain)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5149,7 +5187,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         console.error(`[upstream] stream ${pid} ${out.status} ${out.detail || ''}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
       }
 
-      // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead
+      // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead (but for a wait, below)
       let { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, shape: shapeParsed, score: scoreOut, body: bodyOut, remember, memoryWrites, noticed, journal: journalLine, invite, room: roomOut, ...reached } = parser.end();
       // WHICH MODEL ANSWERED, on the person's own sign-in: their y3kode names it
       // (own-relay.mjs answer, checked there), and the name under the wordmark
@@ -5206,7 +5244,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (rescue.noticed?.length) noticed = rescue.noticed;
           if (rescue.journal) journalLine = rescue.journal;
           if (rescue.invite) invite = rescue.invite;
-          reached = rescue;
+          // (a wait it set without a word stays set, unless the words bring their own)
+          reached = reached.wait && !rescue.wait ? { ...rescue, wait: reached.wait } : rescue;
           if (rescue.paint) paintOut = rescue.paint;
           if (rescue.shape) { shapeOut = rescue.shape; sse('shape', { shape: shapeOut, t0: Date.now() }); }
           sse('mood', { mood: finalMood });
@@ -5274,7 +5313,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere }) : {}) });
       return res.end();
     }
 

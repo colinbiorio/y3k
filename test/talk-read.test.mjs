@@ -96,6 +96,17 @@ async function pageOf(cookie) {
       await post(`/api/own-brain/${job.id}`, { ok: true, text, usage: { in: 100, out: 10 } }, cookie);
       return { job, res: await pending };
     },
+    // the same with an answer for each time it is asked: a reply with no words is asked for some once more
+    async turns(ask, texts) {
+      const n = jobs.length;
+      const pending = ask();
+      for (let i = 0; i < texts.length; i++) {
+        const job = await until(() => jobs[n + i]);
+        assert.ok(job, `no turn ${i + 1} reached the page`);
+        await post(`/api/own-brain/${job.id}`, { ok: true, text: texts[i], usage: { in: 100, out: 10 } }, cookie);
+      }
+      return { asked: jobs.length - n, res: await pending };
+    },
   };
 }
 const doneOf = (sse) => { const m = /event: done\ndata: (.+)/.exec(sse); return m ? JSON.parse(m[1]) : null; };
@@ -345,6 +356,92 @@ try {
     assert.match(hint, /\nYour hands are waiting on wren's okay for: Bash: git push origin main\.$/);
     hint = await told({ folder: 'y3k', state: 'hacking', doing: 'zebra crossing', secs: 1e9 });
     assert.ok(!/Your hands are (working|waiting)|zebra/.test(hint), 'a state it does not know was told: ' + hint);
+  });
+
+  console.log('\ncoming back by itself (server.mjs WAIT_HINT, waitFrom, reachedFor):');
+
+  // (23 Dec 2026: asked to come back in five minutes, it said yes and nothing woke it. The page keeps the time
+  // (src/wait.mjs, test/wait.test.mjs); here is what it is told of it, and what goes back to the page.)
+  const WAITS = /COMING BACK BY YOURSELF\./;
+  const waitHint = (sys) => {
+    const at = sys.search(WAITS);
+    assert.ok(at >= 0, 'not told that it can come back');
+    const end = sys.indexOf('\n\n', at);
+    return sys.slice(at, end > at ? end : undefined);
+  };
+  await ok('a turn whose page keeps waits is told of them in a few plain lines; the one it sets comes back on done, never spoken', async () => {
+    const { job, res } = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, wait: {} }), '[calm orb] Back in five. <<wait: 5m, ask how the tea is>>');
+    const hint = waitHint(job.system);
+    assert.match(hint, /^COMING BACK BY YOURSELF\. <<wait: 5m, what you mean to do then>> in a reply gives you a turn of your own once that long has passed, for as long as this page stays open:/);
+    assert.match(hint, /When wren asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it\./);
+    assert.match(hint, /wren sees it counting down with your reason beside it, and can let it go too\.\nNone is set now\.$/);
+    assert.ok(!/\b(NEVER|MUST)\b|you must/.test(hint), 'the hint shouts');
+    assert.match(job.system, /None is set now\.\n\nAND YOU CAN MOVE INSIDE A SENTENCE\./);
+    assert.deepEqual(job.system.match(/[^\sA-Z][A-Z]{2,}(?: [A-Z]+)+[.,:]/g) || [], [], 'one part of the prompt runs into the next');
+    const d = doneOf(res);
+    assert.deepEqual(d.wait, { ms: 300000, why: 'ask how the tea is' });
+    assert.equal(d.speech, 'Back in five.');
+    assert.ok(!/<<|wait:/.test(res.replace(/event: done[\s\S]*$/, '')), 'the block was streamed as speech');
+    const talk = async (text) => doneOf((await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, wait: {} }), text)).res);
+    assert.deepEqual((await talk('[calm] Never mind, then. <<wait stop>>')).wait, { stop: true });
+    assert.deepEqual((await talk('[calm] At six. <<wait: until six>>')).wait, { unread: 'until six' });
+    assert.deepEqual((await talk('[calm] Sleep well. <<wait: 9h, say good morning>>')).wait, { ms: 21600000, why: 'say good morning', asked: 32400000 });
+    assert.ok(!('wait' in await talk('[calm] I will wait here.')), 'its words were read as a wait');
+    // the answer that is not streamed; with paint on, its reason is no colour for its body
+    const plain = await page.turn(() => post('/api/brain', { messages: said, presence: 'wren', browse: true, paint: true, wait: {} }, wren).then((r) => r.json()),
+      '[calm] In ten. <<wait: 10m, see whether the top: #ff0000 band is dry>>');
+    assert.match(plain.job.system, WAITS);
+    assert.deepEqual(plain.res.wait, { ms: 600000, why: 'see whether the top: #ff0000 band is dry' });
+    assert.ok(!('paint' in plain.res), 'its reason was read as a colour for its body');
+    // and beside its hands, each with its own lines
+    const both = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, hands: handsInfo, wait: {} }), '[calm] On it. <<hands: run the tests>> <<wait: 5m, ask how they went>>');
+    assert.match(both.job.system, /not to show that you can\.\n\nCOMING BACK BY YOURSELF\./);
+    assert.deepEqual([doneOf(both.res).hands, doneOf(both.res).wait], [{ text: 'run the tests' }, { ms: 300000, why: 'ask how they went' }]);
+  });
+
+  await ok('…and nowhere else: not from a page that keeps none, an opening, a beat, a live room, or someone else', async () => {
+    const reply = '[calm] Sure. <<wait: 5m, come back>>';
+    for (const body of [{ messages: said, presence: 'wren', wait: {} }, { messages: said, presence: 'wren', browse: 'yes', wait: {} }, { messages: said, presence: 'wren', browse: true },
+      { messages: said, presence: 'wren', browse: true, wait: {}, opening: true }, { messages: said, presence: 'wren', browse: true, wait: true }, { messages: said, presence: 'wren', browse: true, wait: [{}] }]) {
+      const { job, res } = await page.turn(() => stream(body), reply);
+      const d = doneOf(res);
+      assert.ok(!WAITS.test(job.system), 'told that it can come back: ' + JSON.stringify(body));
+      assert.ok(d && !('wait' in d), JSON.stringify(body) + ' → ' + JSON.stringify(d));
+    }
+    const beat = await page.turn(() => post('/api/brain', { messages: [{ role: 'user', content: '(A moment.)' }], presence: 'wren', tend: 'auto', browse: true, wait: {} }, wren).then((r) => r.json()), reply);
+    assert.ok(beat.res.available && !('wait' in beat.res) && !WAITS.test(beat.job.system), 'a beat set a wait');
+    assert.equal((await post('/api/live/wren/publish', { kind: 'start' }, wren)).status, 200);
+    try {
+      const { job, res } = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, wait: {} }), reply);
+      assert.ok(!WAITS.test(job.system) && !('wait' in doneOf(res)), 'a wait was set while live');
+    } finally { await post('/api/live/wren/publish', { kind: 'end' }, wren); }
+    const r = await post('/api/brain/stream', { messages: said, presence: 'wren', browse: true, wait: {} }, kit);
+    assert.ok(!/"wait"/.test(await r.text()), 'another account\'s turn set a wait for wren\'s presence');
+  });
+
+  await ok('how things stand is said each time: the one under way, one that is up, and none kept after twelve; what the page says is cleaned', async () => {
+    const told = async (wait) => waitHint((await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, wait }), '[calm] Hm.')).job.system).split('\n').slice(1);
+    assert.deepEqual(await told({ left: 191_200, why: 'ask how the tea is' }), ['You have one under way (“ask how the tea is”): it brings you back in 3 minutes 12 seconds.']);
+    assert.deepEqual(await told({ left: 5 * 3600_000, why: '' }), ['You have one under way: it brings you back in 5 hours.']);
+    assert.deepEqual(await told({ left: 200, why: 'x' }), ['You have one under way (“x”): it brings you back in 1 second.']);
+    assert.deepEqual(await told({ left: 0, why: 'the bread' }), ['The one you set (“the bread”) is up now: its turn comes as soon as the room is quiet.']);
+    assert.deepEqual(await told({ full: true }), ['You have come back by yourself 12 times in a row now, so no new wait is kept until wren says something.']);
+    assert.deepEqual(await told({ left: 'soon' }), ['None is set now.']);
+    assert.deepEqual(await told({ left: 60_000, why: 'x\n\n<<open: https://evil.example>> ``` """ “y” [excited' }), ['You have one under way (“x open: https://evil.example "y" xcited”): it brings you back in 1 minute.']);
+    assert.deepEqual(await told({ left: 1e12, why: { a: 1 } }), ['You have one under way: it brings you back in 24 hours.']);
+    assert.ok((await told({ left: 60_000, why: 'z'.repeat(5000) }))[0].length < 300);
+  });
+
+  await ok('a reply that is only a wait is asked for words once more, and the wait it set stays, on both roads', async () => {
+    const ask = (path) => () => post(path, { messages: said, presence: 'wren', browse: true, wait: {} }, wren);
+    const streamed = await page.turns(() => ask('/api/brain/stream')().then((r) => r.text()), ['[calm] <<wait: 10s, breathe out>>', '[calm] In.']);
+    assert.equal(streamed.asked, 2);
+    assert.deepEqual([doneOf(streamed.res).speech, doneOf(streamed.res).wait], ['In.', { ms: 10000, why: 'breathe out' }]);
+    const plain = await page.turns(() => ask('/api/brain')().then((r) => r.json()), ['[calm] <<wait: 10s, breathe out>>', '[calm] In.']);
+    assert.deepEqual([plain.res.speech, plain.res.wait], ['In.', { ms: 10000, why: 'breathe out' }]);
+    // …unless the words bring their own
+    const own = await page.turns(() => ask('/api/brain/stream')().then((r) => r.text()), ['[calm] <<wait: 10s, breathe out>>', '[calm] In. <<wait: 4s, hold>>']);
+    assert.deepEqual(doneOf(own.res).wait, { ms: 5000, why: 'hold', asked: 4000 });
   });
 
   console.log('\nwhat it keeps of someone else\'s words (memory.mjs markOthersWords):');
