@@ -105,6 +105,14 @@
         </button>
       </div>
       <button type="button" id="login-toggle" class="login-alt">have an account? sign in</button>
+      <!-- THE DOOR'S LINE (src/door.js, 22 Dec 2026): what the door has to say.
+           While the site has not answered whether someone is signed in here;
+           before a guest's entry that would forget what this browser keeps
+           for an account; and while the site has said who this is and a
+           sign-in by hand is still on its way. Empty the rest of the time,
+           and always in the page: a line that appears already filled is not
+           read out by every screen reader. -->
+      <p class="login-wait" id="login-wait" role="status"></p>
       <!-- The guest's door says what is open to a guest: watching is, by
            design (the feed, someone live, the planet). The space before the
            second line is for a screen reader, which reads both as one name. -->

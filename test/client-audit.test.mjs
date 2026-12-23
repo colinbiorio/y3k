@@ -106,6 +106,81 @@ await ok('a guest walking in after an account finds nothing of it either', () =>
   assert.deepEqual(leftOf(), [], 'an account inherits what a guest typed in');
 });
 
+// WHAT THE DOOR ASKS BEFORE A GUEST GOES IN (src/door.js, 22 Dec 2026): does this browser keep something for an
+// account that a guest's entry would forget? Asked only while the site has not said who is here.
+const PASSING = ['y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess.pkce', 'y3k.openrouter.pkce'];
+await ok('keptForAccount: only a browser whose owner is an account, and which keeps a key, a choice or a yes of theirs', () => {
+  fill();                                   // no owner: kept before y3k.owner existed, and a guest's entry forgets none of it
+  assert.equal(brain.keptForAccount(), false, 'keys with no owner survive a guest, so there is nothing to warn of');
+  fill(); store.set('y3k.owner', 'guest');  // a guest's own stay a guest's
+  assert.equal(brain.keptForAccount(), false, 'a guest was warned about a guest\'s own keys');
+  store.clear(); store.set('y3k.owner', 'a');
+  assert.equal(brain.keptForAccount(), false, 'an account that keeps nothing here has nothing to lose');
+  for (const [k, v] of Object.entries(THE_BROWSERS)) store.set(k, v);
+  for (const k of PASSING) store.set(k, '{}');
+  assert.equal(brain.keptForAccount(), false, 'the browser\'s own things, and what only passes through, are nothing to lose');
+  // the ids of the accounts that chose Claude Code here stay at a guest's entry (brain.js), so they are nothing to warn of
+  store.set('y3k.ownBrain.accounts', '["a"]');
+  assert.equal(brain.keptForAccount(), false, 'what a guest\'s entry never forgets raised a warning');
+  // each thing an account keeps, alone, is something to lose
+  const kept = [...Object.keys(ACCOUNT_STATE), 'y3k.openrouter.key', 'y3k.consent.openrouter'].filter((k) => !PASSING.includes(k));
+  assert.ok(kept.length >= 22, 'the list of what an account keeps got short');
+  for (const k of kept) {
+    store.clear(); store.set('y3k.owner', 'a'); store.set(k, ACCOUNT_STATE[k] ?? 'x');
+    assert.equal(brain.keptForAccount(), true, k + ' alone is not counted');
+    store.set('y3k.owner', 'guest');
+    assert.equal(brain.keptForAccount(), false, k + ' is a guest\'s own here');
+    store.delete('y3k.owner');
+    assert.equal(brain.keptForAccount(), false, k + ' has no owner here');
+  }
+  // …wherever it stands among the browser's names, the first of them too
+  store.clear(); store.set('y3k.brain', ACCOUNT_STATE['y3k.brain']); store.set('y3k.owner', 'a');
+  assert.equal(brain.keptForAccount(), true, 'the first of the browser\'s names was passed over');
+  // …and each passing one, alone, is not
+  for (const k of PASSING) {
+    store.clear(); store.set('y3k.owner', 'a'); store.set(k, '{}');
+    assert.equal(brain.keptForAccount(), false, k + ' alone is counted');
+  }
+  // what the question reads it leaves as it was
+  fill(); store.set('y3k.owner', 'a');
+  const before = JSON.stringify([...store]);
+  assert.equal(brain.keptForAccount(), true);
+  assert.equal(JSON.stringify([...store]), before, 'asking changed what the browser keeps');
+});
+
+await ok('keptForAccount: its passing names are among those a guest\'s entry forgets, storage that cannot be read keeps nothing, and a guest\'s entry forgets what it said', () => {
+  const b = read('src/brain.js');
+  const list = b.slice(b.indexOf('const ACCOUNT_KEYS'), b.indexOf('const ACCOUNT_PREFIXES'));
+  for (const k of PASSING) assert.ok(list.includes(`'${k}'`), k + ' is not among the account\'s keys');
+  assert.ok(b.includes(`const PASSING_KEYS = [${PASSING.map((k) => `'${k}'`).join(', ')}];`), 'the passing names changed: this file\'s list goes with them');
+  const real = globalThis.localStorage;
+  try {
+    const denied = () => { throw new Error('denied'); };
+    globalThis.localStorage = { getItem: denied, key: denied, get length() { return denied(); } };
+    assert.equal(brain.keptForAccount(), false);
+    // the owner can be read, the names cannot
+    globalThis.localStorage = { getItem: () => 'a', key: denied, get length() { return 2; } };
+    assert.equal(brain.keptForAccount(), false);
+    globalThis.localStorage = { getItem: () => 'a', key: () => 'y3k.brain', get length() { return denied(); } };
+    assert.equal(brain.keptForAccount(), false);
+    // a name that is not there (a browser that answers null past the end) is passed over
+    globalThis.localStorage = { getItem: () => 'a', key: (i) => (i === 1 ? 'y3k.brain' : null), get length() { return 2; } };
+    assert.equal(brain.keptForAccount(), true);
+  } finally { globalThis.localStorage = real; }
+  fill(); store.set('y3k.owner', 'a');
+  assert.equal(brain.keptForAccount(), true, 'the real storage was not put back');
+  // and a guest's entry does forget what the question said it would: the two agree
+  brain.claimBrowser(null);
+  assert.deepEqual(leftOf(), [], 'a guest\'s entry kept what the door said it would forget');
+  assert.equal(store.get('y3k.owner'), 'guest');
+  assert.equal(brain.keptForAccount(), false);
+  // (the account at the door again, with nothing kept: as the checks below found it before these two were here.
+  // keyFields names whoever came through the door last)
+  brain.claimBrowser({ id: 'a' });
+  assert.equal(store.get('y3k.owner'), 'a');
+  assert.deepEqual(leftOf(), []);
+});
+
 await ok('every name the client keeps a key or the hours under is one sign-out forgets', () => {
   const b = read('src/brain.js');
   const list = b.slice(b.indexOf('const ACCOUNT_KEYS'), b.indexOf('const OWNER_KEY'));

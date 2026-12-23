@@ -143,9 +143,15 @@ ok('every account, however it came in, is remembered as having been here', () =>
   const fn = main.slice(main.indexOf('function enterApp() {'), main.indexOf('enterApp.now = function'));
   assert.ok(/if \(account\) \{ markBeen\(\); hideArrive\(\); \}/.test(fn), 'an account is not remembered');
   // a late session check takes a guest in as a sign-in: their arrival card goes
-  assert.ok(/asked\.then\(\(late\) => \{ if \(late && !account && !authBusy\) \{ account = late; enterApp\(\); \} \}\)/.test(main), 'a late session check no longer comes through enterApp');
+  // (since 22 Dec 2026 it comes through the door, src/door.js, which tells a late "someone" from no answer at all,
+  // and keeps the answer while a sign-in by hand is on its way)
+  assert.ok(/someone: \(who\) => \{ if \(account\) return true; if \(authBusy\) return false; account = who; enterApp\(\); return true; \}/.test(main), 'a late session check no longer comes through enterApp');
   assert.ok(fn.indexOf('markBeen()') < fn.indexOf('needsTerms()'), 'someone held at the terms card is not remembered');
-  assert.ok(/account = who;[\s\S]{0,200}enterApp\(\);/.test(main), 'the remembered session does not come through enterApp');
+  // the remembered way, read inside its own branch (the door's line above also says `account = who; enterApp();`)
+  const at = main.indexOf('  if (who) {\n'), END = '    enterApp();\n    return;\n  }\n';
+  assert.ok(at > 0 && main.indexOf(END, at) > at, 'the remembered way is not where it was');
+  const remembered = main.slice(at, main.indexOf(END, at) + END.length);
+  assert.ok(/\n    account = who;\n[\s\S]{0,200}\n    enterApp\(\);\n    return;\n/.test(remembered), 'the remembered session does not come through enterApp');
   assert.ok(/account = data\.user;[\s\S]{0,200}setTimeout\(enterApp, 480\);/.test(main), 'a password sign-in does not come through enterApp');
 });
 
@@ -177,7 +183,8 @@ ok('every row of the card rises, in the order it stands', () => {
     }
   }
   // 13 since 18 Nov 2026: the door's line to the other two places (travel.js), the last row, rising with the catch-all
-  assert.equal(childCount(html, '<form id="login-form" class="login-card"'), 13, 'the entrance changed shape: check its rise and this count together');
+  // 14 since 22 Dec 2026: the door's own line while the site has not said who this is (door.js), above the guest's door
+  assert.equal(childCount(html, '<form id="login-form" class="login-card"'), 14, 'the entrance changed shape: check its rise and this count together');
   // and they rise in order, the catch-all last
   const keys = [...delays.keys()].sort((a, b) => a - b);
   keys.forEach((k, i) => { assert.equal(k, i + 1, 'a gap in the stagger'); if (i) assert.ok(delays.get(k) > delays.get(keys[i - 1]), `row ${k} rises before row ${keys[i - 1]}`); });
