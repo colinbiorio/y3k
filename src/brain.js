@@ -514,8 +514,8 @@ export function resetHistory() { history.length = 0; }
 // screen. Only the fields that came, each in the shape it should have.
 function waitOf(w) {
   if (!w || typeof w !== 'object') return {};
-  if (w.stop === true) return { wait: { stop: true } };
-  if (typeof w.unread === 'string' && w.unread.trim()) return { wait: { unread: w.unread.slice(0, 200) } };
+  const unread = typeof w.unread === 'string' && w.unread.trim() ? { unread: w.unread.slice(0, 200) } : null;
+  if (w.stop === true || unread) return { wait: { ...(w.stop === true ? { stop: true } : {}), ...unread } };
   if (!Number.isFinite(w.ms) || w.ms <= 0) return {};
   return { wait: { ms: w.ms, why: typeof w.why === 'string' ? w.why.slice(0, 200) : '', ...(Number.isFinite(w.asked) && w.asked > 0 ? { asked: w.asked } : {}) } };
 }
@@ -549,7 +549,8 @@ function reachOf(p) {
 // turn's say-so (the hands: room-hands.js) asks this first: such a turn may
 // talk about what it read, not act on it. (`foreign`: a turn that carries
 // another's words some other way, its hands' news, is marked the same.)
-export const strangerInWindow = () => history.slice(-11).some((m) => m.stranger === true);
+const holdsStranger = (msgs) => msgs.some((m) => m.stranger === true);
+export const strangerInWindow = () => holdsStranger(history.slice(-11));
 const strangerIf = (page) => (page ? { stranger: true } : {});
 
 // AIRDEN'S SPEECH IN THE CONVERSATION (src/airden.js). What the presence says
@@ -560,9 +561,10 @@ const strangerIf = (page) => (page ? { stranger: true } : {});
 // came) and then everything said, the newest kept when it grows long.
 const SPOKE_CUE = '(you were speaking on your own)';
 const SPOKEN_KEEP = 1600;
-export function noteSpoken(text) {
+export function noteSpoken(text, { foreign = false } = {}) {
   const t = String(text || '').trim();
   if (!t) return;
+  const stranger = strangerIf(foreign);   // (it was said with someone else's words in it: strangerInWindow)
   const last = history[history.length - 1];
   const prev = history[history.length - 2];
   if (last?.role === 'assistant' && last.spoken && prev?.content === SPOKE_CUE) {
@@ -570,10 +572,11 @@ export function noteSpoken(text) {
     last.spoken = all.length > SPOKEN_KEEP ? all.slice(-SPOKEN_KEEP).replace(/^\S*\s/, '') : all;
     last.content = asAssistant('calm', null, null, last.spoken);
     last.t = Date.now();
+    Object.assign(last, stranger);
     return;
   }
   history.push({ role: 'user', content: SPOKE_CUE, t: Date.now() });
-  history.push({ role: 'assistant', content: asAssistant('calm', null, null, t), spoken: t, t: Date.now() });
+  history.push({ role: 'assistant', content: asAssistant('calm', null, null, t), spoken: t, t: Date.now(), ...stranger });
 }
 // The latest of the conversation, plain: what you said and what it said, with
 // no tags — for the next stretch to turn toward. Its own speaking is left out
@@ -632,7 +635,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (browse) body.browse = true;          // asked from its person's own home screen: it may read
       if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
-      if (browse && foreign) body.foreign = true;   // someone else's words without a page (its hands' news): what it keeps is marked (server.mjs carriesOthers)
+      if (browse && (foreign || holdsStranger(msgs))) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago): what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
@@ -857,7 +860,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
       if (browse) body.browse = true;
       if (page) body.page = page;
-      if (browse && foreign) body.foreign = true;
+      if (browse && (foreign || holdsStranger(msgs))) body.foreign = true;
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
@@ -900,7 +903,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
           history.push({ role: 'user', content: text, t: askedAt, ...stranger });
           history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
         }
-        return notice(e.why, e.provider);
+        return { ...notice(e.why, e.provider), ...(spoke.trim() ? { partly: true } : {}) };   // (partly: some of it was heard, so it is not told again: main.js untold)
       }
       // Part of it already went out: let it stand, and keep what was actually
       // heard in history. seeded keeps it off the air and out of the caption

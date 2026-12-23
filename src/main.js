@@ -2176,8 +2176,9 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   } catch { result = null; } // a failed turn still settles the UI below
   answered();
   // A turn nobody asked for (its wait's, its hands' news) that did not reach its
-  // mind is asked again, without a word: only a mind that refuses is said, once.
-  if (unasked && result?.notice && !refuses(result)) result = { ...result, speech: '' };
+  // mind is asked again, without a word: only a mind that refuses is said, once,
+  // and one cut off in the middle of its words, which is not asked again.
+  if (unasked && result?.notice && !result.partly && !refuses(result)) result = { ...result, speech: '' };
   speedReadout.done(result?.speed);
   // THE NAME SAYS WHAT ANSWERED (Colin, 6 Dec 2026: "it says fable now, but i'm
   // using opus 5.5"): on your own sign-in, the model Claude Code says took this
@@ -2233,8 +2234,8 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
   return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
-    // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again
-    held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true,
+    // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
+    held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
     nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
@@ -2686,13 +2687,13 @@ function tryHandsBack() {
 }
 // A TELLING THAT DID NOT REACH THE CONVERSATION: the room changed under it
 // (runReply's null), the brain did not answer it (a notice: brain.js `local`),
-// or the turn broke before a word or a reach. One partly said (`seeded`), or
-// answered with the body alone (a colour, a shape), was heard and is kept:
-// never said twice. A page that is another account's now ('reload') is
+// or the turn broke before a word or a reach. One partly said (`seeded`, or
+// `partly` when why it stopped was said), or answered with the body alone (a
+// colour, a shape), was heard and is kept: never said twice. A page that is another account's now ('reload') is
 // reloading for whoever is here, and the news is not theirs.
 function untold(r) {
   if (!r) return true;
-  if (r.why === 'reload') return false;
+  if (r.why === 'reload' || r.partly) return false;
   return !!r.local || (!r.seeded && !r.speech && !r.hands && !r.wait && !r.paint && !r.shaped);   // (a wait set in quiet is a whole reply)
 }
 // ITS MIND REFUSES: no key, no credit, its plan's limit, signed out. Asked again
@@ -2702,6 +2703,7 @@ function refuses(r) {
 }
 // How a turn of its own went, for the wait it came from (src/wait.mjs `go`).
 function howItWent(r) {
+  if (r?.partly) return 'told';                // heard in part, and why it stopped was said
   if (r?.why === 'offline') return 'offline';   // the site could not be reached: looked for again, and not counted
   if (refuses(r)) return 'never';
   return untold(r) ? 'again' : 'told';
@@ -2759,7 +2761,7 @@ async function sayOutcome(done) {
   for (let i = 0; i < 120 && (busy || currentSpeak); i++) await new Promise((r) => setTimeout(r, 500));
   if (busy || currentSpeak) return;
   showCaption(said, 'y3k');
-  noteSpoken(said);
+  noteSpoken(said, { foreign: true });   // the coder's words, and what it read may be in them (as its hands' news)
   codeLink.speak(said);
 }
 

@@ -6329,8 +6329,8 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 .wc-time { flex: none; font-variant-numeric: tabular-nums; }
 .wc-time:empty { display: none; }
 .wc-why { min-width: 0; color: var(--muted, #9aa3ad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wait-chip:is([data-whole], :focus-within) { border-radius: 16px; }   /* the whole of a long reason: a press on it, or the keyboard on its cross */
-.wait-chip:is([data-whole], :focus-within) .wc-why { white-space: normal; overflow-wrap: anywhere; }
+.wait-chip:is([data-whole], :has(:focus-visible)) { border-radius: 16px; }   /* the whole of a long reason: a press on it, or the keyboard on its cross (never a finger on the cross: it would move away under it) */
+.wait-chip:is([data-whole], :has(:focus-visible)) .wc-why { white-space: normal; overflow-wrap: anywhere; }
 .wc-x {
   flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
   background: none; color: var(--muted, #9aa3ad); font: inherit; line-height: 1; cursor: pointer;

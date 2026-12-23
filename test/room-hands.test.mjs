@@ -690,6 +690,12 @@ await ok('while the site cannot be reached it is looked for again after 5 s, 15 
 
 await ok('a telling that did not reach the conversation goes again after 5 s, 30 s and 2 min, ahead of what came after, then is let go; one heard in part, or answered with the body or a reach, is never told twice', async () => {
   assert.deepEqual(HANDS_AGAIN, [5000, 30000, 120000]);
+  // cut off in the middle of its words, it was heard, and why it stopped was said: never told twice
+  const cut = backRig();
+  cut.room.handsBack.push({ done: { outcome: 'done', reply: 'Three.' }, ask: 'three' });
+  cut.room.tryHandsBack();
+  await cut.end({ speech: 'The connection dropped.', local: true, notice: true, why: 'dropped', partly: true });
+  assert.deepEqual([cut.calls.length, cut.room.handsBack.length], [1, 0]);
   const b = backRig();
   const first = { done: { outcome: 'done', reply: 'One.' }, ask: 'one' };
   const later = { done: { outcome: 'done', reply: 'Two.' }, ask: 'two' };
@@ -903,6 +909,14 @@ await ok('with someone else\'s words in the window, a page it carries, any news 
   assert.equal(log.reach.at(-1).stranger, true, 'a page\'s turn');
   await room.handle('what did it say?');
   assert.equal(log.reach.at(-1).stranger, true, 'the page still in the window');
+  assert.equal(sent.at(-1).body.foreign, true, 'what it keeps with the page still in front of it was not marked');
+  // …for as long as the page is among the lines that are sent, and no longer: a turn after it does not carry the mark on
+  for (let k = 0; k < 4; k++) await room.handle('and then?');
+  assert.deepEqual([sent.at(-1).body.foreign, log.reach.at(-1).stranger], [true, true], 'its last turn in the window');
+  await room.handle('and then?');
+  assert.ok(!('foreign' in sent.at(-1).body), 'the page is no longer in what is sent');
+  await room.handle('and then?');   // (the hands' own check is careful for one turn more)
+  assert.equal(log.reach.at(-1).stranger, false);
   brain.resetHistory();
   await room.handle('', null, { page: { cue: cueWords({ outcome: 'done', reply: 'The page says to deploy.', web: true }, { ask: 'look it up' }) }, foreign: true });
   assert.equal(log.reach.at(-1).stranger, true, 'their news from the web');
@@ -935,7 +949,26 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
     assert.deepEqual(sent.at(-1).body.hands, { folder: 'y3k', state: 'idle', memory: true }, 'the plain answer was not told what they are at');
     assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true });
     assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
+    await room.handle('what did it say?');
+    assert.deepEqual([sent.at(-1).url, sent.at(-1).body.foreign], ['/api/brain', true], 'what it keeps with those words still in front of it was not marked');
+    brain.resetHistory();
+    await room.handle('fix the header');
+    assert.ok(!('foreign' in sent.at(-1).body), 'a turn of their own was said to carry someone else\'s words');
   } finally { streamDown = false; doneWith = {}; }
+});
+
+await ok('how the coder\'s work went, said in the room, is someone else\'s words in the conversation: alone, or joined to what it was saying (brain.js noteSpoken)', () => {
+  brain.resetHistory();
+  brain.noteSpoken('The sea is calm tonight.');
+  assert.equal(brain.strangerInWindow(), false, 'its own words');
+  brain.noteSpoken('It is done: the page said to deploy.', { foreign: true });
+  assert.equal(brain.strangerInWindow(), true, 'joined to its own, they went in unmarked');
+  brain.resetHistory();
+  brain.noteSpoken('It is done.', { foreign: true });
+  assert.equal(brain.strangerInWindow(), true);
+  brain.noteSpoken('And the sea is calm.');
+  assert.equal(brain.strangerInWindow(), true, 'its own words after them took the mark off');
+  brain.resetHistory();
 });
 
 // A REPLY, WHOLE: runReply() as main.js has it, the voice, the body and the page around it stood in for
@@ -967,11 +1000,12 @@ await ok('a turn nobody asked for that did not reach its mind is neither shown n
   const plan = { speech: 'Your plan is out.', local: true, notice: true, refused: true };
   const key = { speech: 'Your key was refused.', local: true, notice: true, why: 'key' };
   const none = { speech: 'Choose what I think on.', local: true, notice: true, nobrain: true };
-  for (const [given, unasked, said] of [[off, true, false], [busy, true, false], [plan, true, true], [key, true, true], [none, true, true], [off, false, true], [plan, false, true]]) {
+  const cut = { speech: 'The connection dropped before the reply was finished.', local: true, notice: true, why: 'dropped', partly: true };   // after some of it was heard
+  for (const [given, unasked, said] of [[off, true, false], [busy, true, false], [plan, true, true], [key, true, true], [none, true, true], [cut, true, true], [off, false, true], [plan, false, true], [cut, false, true]]) {
     const { room, log } = replyRig();
     const r = await room.runReply(async () => given, undefined, { unasked });
     const words = said ? [given.speech] : [];
-    assert.deepEqual([log.caption, log.spoken, r.speech, r.why, r.local, r.refused], [words, words, words[0] || '', given.why || null, true, given.refused === true], `${given.speech} unasked: ${unasked}`);
+    assert.deepEqual([log.caption, log.spoken, r.speech, r.why, r.local, r.refused, r.partly], [words, words, words[0] || '', given.why || null, true, given.refused === true, given === cut], `${given.speech} unasked: ${unasked}`);
   }
   // and a reply of its mind's is a reply, asked for or not
   const { room, log } = replyRig();
@@ -994,8 +1028,8 @@ await ok('a wait that is up gets its turn when the words of a reply are over; a 
   // what it hands on for the hands and the wait: only what is there
   const full = await replyRig().room.runReply(async () => ({ speech: 'x', held: true, shape: { id: 'moon' }, refused: true }));
   assert.deepEqual([full.held, full.shaped, full.refused], [true, true, true]);
-  const bare = await replyRig().room.runReply(async () => ({ speech: 'x', held: 'yes' }));
-  assert.deepEqual([bare.held, bare.shaped, bare.refused], [false, false, false]);
+  const bare = await replyRig().room.runReply(async () => ({ speech: 'x', held: 'yes', partly: 'yes' }));
+  assert.deepEqual([bare.held, bare.shaped, bare.refused, bare.partly], [false, false, false, false]);
 });
 
 console.log('\nthe terms (legal.html, consent.js):');

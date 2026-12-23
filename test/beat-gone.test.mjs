@@ -144,7 +144,8 @@ try {
     const src = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
     const fn = (name) => { const a = src.indexOf(name); assert.ok(a >= 0, name); let i = src.indexOf('{', src.indexOf(')', a)), d = 0; for (let j = i; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) return src.slice(a, j + 1); } return ''; };
     const thrownOut = new Function(`return ${fn('const thrownOut = (err) =>').replace(/^const thrownOut = /, '')}`)();
-    const chatWithRescue = new Function('thrownOut', `return ${fn('async function chatWithRescue(')}`)(thrownOut);
+    const waitStands = new Function(`return ${/\nconst waitStands = (.+);\n/.exec(src)[1]}`)();
+    const chatWithRescue = new Function('thrownOut', 'waitStands', `return ${fn('async function chatWithRescue(')}`)(thrownOut, waitStands);
     const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
     let n = 0;
     const p = { chat: async () => { n += 1; if (n === 1) return { ok: true, speech: '', usage: { in: 7, out: 900 } }; throw timeout; } };

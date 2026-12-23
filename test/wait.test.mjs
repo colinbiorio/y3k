@@ -96,6 +96,7 @@ await ok('shorter and longer than a wait may be: held to the edge, and what it a
   assert.deepEqual(block('2s, x'), { ms: 5 * S, why: 'x', asked: 2 * S });
   assert.deepEqual(block('9h, sleep'), { ms: 6 * H, why: 'sleep', asked: 9 * H });
   assert.deepEqual(block('1d'), { ms: 6 * H, why: '', asked: 24 * H });
+  assert.deepEqual(block('0.1 days 30'), { ms: 2.4 * H, why: '30' }, 'only an hour or a minute has sixty parts');
   assert.deepEqual(block('5s'), { ms: 5 * S, why: '' });
   assert.deepEqual(block('6 hours'), { ms: 6 * H, why: '' });
   assert.equal(block('5m, ' + 'y'.repeat(900)).why.length, WAIT_WHY_MAX);
@@ -105,7 +106,11 @@ await ok('letting it go, the last one with a length, with no colon, and what is 
   for (const s of ['<<wait stop>>', '<<wait: stop>>', '<<wait: cancel>>', '<< Wait : Stop. >>', '<<wait off>>', '<<wait stop, they are back>>', '<<wait: stop please>>']) assert.deepEqual(parseWait(s), { stop: true }, s);
   // a new one takes the old one's place in the same breath too: the last with a length counts, whatever stands around it
   for (const [s, ms, why] of [['<<wait: 5m, one>> and <<wait: 9m, two>>', 9 * M, 'two'], ['<<wait stop>> <<wait: 10m, tea>>', 10 * M, 'tea'], ['<<wait: 10m, tea>> <<wait stop>>', 10 * M, 'tea'],
-    ['<<wait: 5m, tea>> <<wait: until six, up>>', 5 * M, 'tea']]) assert.deepEqual(parseWait(s), { ms, why }, s);
+    ['<<wait: 5m, tea>> <<wait: until six, up>>', 5 * M, 'tea'], ['<<wait stop>> <<wait: until six>> <<wait: 5m, tea>>', 5 * M, 'tea']]) assert.deepEqual(parseWait(s), { ms, why }, s);
+  // one let go for another whose length cannot be read: both hold, the letting go and the words
+  assert.deepEqual(parseWait('<<wait stop>> <<wait: until six, dinner>>'), { stop: true, unread: 'until six, dinner' });
+  assert.deepEqual(parseWait('<<wait stop>> <<wait: until six>> <<wait: until seven>>'), { stop: true, unread: 'until seven' });
+  assert.deepEqual(parseWait('<<wait: until six, dinner>> <<wait stop>>'), { stop: true });
   assert.deepEqual(parseWait('Sure. <<wait 5m, tea>>'), { ms: 5 * M, why: 'tea' });
   for (const s of ['', null, undefined, 'wait 5m', '<<wait>>', '<<wait: >>', '<<waiting: 5m>>', '<<wait: 5m', '<<journal: wait 5m>>']) assert.equal(parseWait(s), null, JSON.stringify(s));
 });
@@ -245,6 +250,9 @@ await ok('let go: by the person, by the presence, and at sign-out', () => {
   p.waits.take(tea);
   assert.equal(p.waits.take({ stop: true }), 'let go');
   assert.equal(p.waits.take({ stop: true }), null, 'nothing to let go of');
+  p.waits.take(tea);
+  assert.equal(p.waits.take({ stop: true, unread: 'until six' }), 'unread');
+  assert.deepEqual([p.waits.view(), p.notes.pop()], [null, ['unread', 'until six']], 'the old one let go, and the new one said');
   p.waits.take(tea);
   p.waits.forget();
   p.pass(H);
@@ -542,6 +550,12 @@ await ok('whose it is: another account or presence never hears of it, and no one
   r.pass(S);
   assert.equal(r.waits.take(tea), 'set');
   assert.equal(JSON.parse(r.store.get(WAIT_KEY)).row, 0);
+  // …nor is what one meant to come back for, when its mind refuses and another is here by then
+  const s = page();
+  s.waits.take(tea); s.pass(5 * M);
+  s.who = 'u1:nova';
+  await s.turns[0].end('never');
+  assert.deepEqual(s.notes, []);
 });
 
 await ok('a turn that fails after the page became someone else\'s is not tried again there', async () => {
@@ -569,6 +583,12 @@ await ok('up: could it go this instant, but for the presence speaking on its own
   assert.equal(p.waits.tryNow(), true);
   assert.equal(p.floors.at(-1), true);
   assert.equal(p.waits.up(), false, 'its turn is running');
+  const again = page();
+  again.waits.take(tea); again.pass(5 * M);
+  again.waits.take({ ms: 5 * S, why: 'x' }); again.pass(6 * S);
+  assert.equal(again.waits.up(), false, 'one asked for in that turn waits for the end of it');
+  await again.turns[0].end('told');
+  assert.equal(again.waits.up(), true);
   await p.turns[0].end('again');
   assert.equal(p.waits.up(), false, 'not before it goes again');
   const q = page();
@@ -582,6 +602,48 @@ await ok('what the site is told of one written under someone else\'s words: that
   assert.deepEqual(p.waits.info(), { left: 5 * M, why: '' });
   p.waits.take(tea);
   assert.deepEqual(p.waits.info(), { left: 5 * M, why: tea.why });
+});
+
+await ok('what there is to tell them is said once, and when they would read it: never into a hidden tab', async () => {
+  const p = page();
+  p.waits.take(tea); p.pass(5 * M);
+  p.seen = false;
+  await p.turns[0].end('never');
+  p.pass(10 * M);
+  assert.deepEqual(p.notes, [], 'said into a hidden tab');
+  assert.equal(p.waits.view(), null);
+  p.seen = true; p.pass(S);
+  assert.deepEqual(p.notes, [['lost', tea.why]], 'never said at all');
+  p.pass(5 * S);
+  assert.deepEqual([p.notes.length, p.ticking], [1, null], 'said once, and then nothing is left to count');
+  // the same for one tried until it gives up, one that grew old, one it could not read and one too many
+  const worn = page();
+  worn.waits.take(tea); worn.pass(5 * M); worn.seen = false;
+  for (let i = 0; i <= WAIT_AGAIN_MS.length; i++) { await worn.turns[i].end('again'); worn.pass(WAIT_AGAIN_MS[i] || S); }
+  assert.deepEqual([worn.turns.length, worn.notes], [WAIT_AGAIN_MS.length + 1, []]);
+  worn.seen = true; worn.pass(S);
+  assert.deepEqual(worn.notes, [['lost', tea.why]]);
+  const old = page();
+  old.waits.take(tea); old.seen = false; old.at += 5 * M + WAIT_OLD_MS + 1; old.ticking();
+  assert.deepEqual(old.notes, []);
+  old.waits.take({ unread: 'until six' });
+  old.seen = true; old.pass(S);
+  assert.deepEqual(old.notes, [['old', tea.why]], 'one at a time, in the order they came');
+  old.pass(S);
+  assert.deepEqual([old.notes.length, old.notes[1], old.ticking], [2, ['unread', 'until six'], null]);
+  // …to nobody else: another presence in the seat by then, or signed out since
+  const gone = page();
+  gone.waits.take(tea); gone.pass(5 * M); gone.seen = false;
+  await gone.turns[0].end('never');
+  gone.who = null; gone.seen = true; gone.pass(S);
+  assert.deepEqual(gone.notes, [], 'said while nobody is known to be here');
+  gone.who = 'u1:nova'; gone.pass(S);
+  assert.deepEqual([gone.notes, gone.ticking], [[], null]);
+  const out = page();
+  out.waits.take(tea); out.pass(5 * M); out.seen = false;
+  await out.turns[0].end('never');
+  out.waits.forget(); out.seen = true; out.pass(S);
+  assert.deepEqual([out.notes, out.ticking], [[], null], 'signing out ends it');
 });
 
 await ok('a lid shut for more than a day: let go, and said', () => {
@@ -790,7 +852,7 @@ await ok('a wait, from the reply that sets it to the turn it leads to', async ()
   r.pass(S);
   assert.equal(r.asked.length, 1);
   const [said, picture, how] = r.asked[0];
-  assert.deepEqual([said, picture, how.foreign], ['', null, true], 'nothing is put in the person\'s mouth, and whose words led here goes with it');
+  assert.deepEqual([said, picture, how.foreign, how.unasked], ['', null, true, true], 'nothing is put in the person\'s mouth, and whose words led here goes with it');
   assert.match(how.page.cue, /^\(Your wait is up: you asked for 5 minutes, and it has been 5 minutes\. You meant to: “ask how the tea is”\./);
   assert.deepEqual([r.drawn.at(-1), r.breaths.at(-1)], [null, false], 'the card and the breath go as its turn begins');
   await r.end({ speech: 'how is the tea?' });
@@ -859,6 +921,8 @@ await ok('how its turn went, from what the reply was', () => {
     [{ speech: 'how is the tea?' }, 'told'], [{ seeded: true, speech: '' }, 'told'], [{ hands: { text: 'x' } }, 'told'],
     [{ wait: { ms: 5 * M }, speech: '' }, 'told'],
     [{ paint: [{}], speech: '' }, 'told'], [{ shaped: true, speech: '' }, 'told'], [{ refused: true, local: true, speech: 'Your plan is out.' }, 'never'], [{ local: true, speech: '' }, 'again'],
+    // cut off in the middle of its words: heard in part, and why it stopped was said
+    [{ partly: true, local: true, why: 'dropped', speech: 'The connection dropped.' }, 'told'], [{ partly: true, refused: true, local: true, speech: 'Your plan is out.' }, 'told'], [{ partly: true, local: true, why: 'credit', speech: 'No credit.' }, 'told'],
   ];
   assert.equal(REFUSED.size, 4);
   for (const [reply, how] of went) assert.equal(howItWent(reply), how, JSON.stringify(reply));
@@ -935,8 +999,36 @@ await ok('signing out lets go of the one this tab was keeping, and of the one ev
 });
 
 // (the rows above hand the wiring its names. In the page they have to be brought in, from files that give them.)
+await ok('a line said outside a turn (the life, a game) is heard until its end, and for its own length at most', () => {
+  const lines = part('let aloudUntil = 0;', 'const aloud = () => Date.now() < aloudUntil;') + `\nconst link = { ${part('  speak(text, { onEnd } = {}) {', '\n  },\n')} };`;
+  const r = { at: 1_000_000, ends: [] };
+  const d = {
+    Date: { now: () => r.at }, busy: false, body: { setSpeaking() {}, setAudioLevel() {} }, settings: { speakWith: () => ({}), getActive: () => null },
+    voice: { speaker: (o) => { r.ends.push(o.onEnd); return { push() {}, end() {}, stop() {} }; } },
+  };
+  const { link, aloud } = new Function('d', `with (d) { ${lines}\nreturn { link, aloud }; }`)(d);
+  assert.equal(aloud(), false);
+  link.speak('Good morning.');
+  r.at += 14_999;
+  assert.equal(aloud(), true);
+  r.ends[0]();
+  assert.equal(aloud(), false, 'its end is the end of it');
+  // a browser that never says it ended: as long as the line could take, and no longer
+  link.speak('x'.repeat(100));
+  r.at += 21_999;
+  assert.equal(aloud(), true);
+  r.at += 1;
+  assert.equal(aloud(), false);
+  // two of them: the end of the first is not the end of the second
+  link.speak('One.'); r.at += S; link.speak('Two.');
+  r.ends[2]();
+  assert.equal(aloud(), true);
+  r.ends[3]();
+  assert.equal(aloud(), false);
+});
+
 await ok('the names the wiring leans on are brought in, each from a file that gives it', () => {
-  for (const [name, from] of [['REFUSED', 'tend.js'], ['createWaits', 'wait.mjs'], ['waitNote', 'wait.mjs'], ['WAIT_SEEN_MS', 'wait.mjs'], ['createWaitChip', 'wait-chip.js']]) {
+  for (const [name, from] of [['REFUSED', 'tend.js'], ['createWaits', 'wait.mjs'], ['waitLine', 'wait.mjs'], ['waitNote', 'wait.mjs'], ['WAIT_SEEN_MS', 'wait.mjs'], ['createWaitChip', 'wait-chip.js']]) {
     assert.match(MAIN, new RegExp(`\nimport \\{[^}]*\\b${name}\\b[^}]*\\} from '\\./${from.replace('.', '\\.')}';`), `${name} is not brought in from ${from}`);
     assert.match(read(`src/${from}`), new RegExp(`\nexport (?:const|function) ${name}\\b`), `${from} does not give ${name}`);
   }
@@ -948,7 +1040,7 @@ await ok('the card is drawn only beside the orb, the terms say what the code doe
   assert.ok(read('styles.css').includes('.wait-chip[hidden], body:is(.panel-open, .gated, .viewing) .wait-chip { display: none; }'));
   const terms = /<li id="terms-waits">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
   assert.deepEqual([WAIT_MIN_MS, WAIT_MAX_MS, WAITS_IN_A_ROW], [5 * S, 6 * H, 12]);
-  for (const words of ['on your own home screen', 'from five seconds to six hours', 'one press lets it go', 'After twelve in a row with no word from you', 'signing out ends it, and so does closing the tab']) {
+  for (const words of ['on your own home screen', 'from five seconds to six hours', 'one press lets it go', 'After twelve in a row with no word from you', 'signing out ends it, and so does closing the tab', 'holds it until you are back, for a day at most.']) {
     assert.ok(terms.includes(words), `the terms do not say: ${words}`);
   }
   assert.match(read('package.json'), / && node test\/wait\.test\.mjs"/, 'this file is not in npm test');
@@ -964,7 +1056,8 @@ await ok('where it sits: at the orb’s foot in a narrow window, over its window
   const awake = /\nbody\.alive:not\(\.dancing\) \.wait-chip \{([^}]*)\}/.exec(css)?.[1] || '';
   const card = +/z-index: (\d+);/.exec(awake)?.[1], windows = +/\n\.mind-win \{[^}]*z-index: (\d+);/.exec(css)?.[1];
   assert.ok(card > windows, `the card (${card}) is not over its windows (${windows})`);
-  assert.match(css, /\n\.wait-chip:is\(\[data-whole\], :focus-within\) \.wc-why \{ white-space: normal;/);
+  assert.match(css, /\n\.wait-chip:is\(\[data-whole\], :has\(:focus-visible\)\) \.wc-why \{ white-space: normal;/);
+  assert.ok(!/\.wait-chip[^{\n]*:focus-within/.test(css), 'a finger on the cross opens the reason, and the cross moves away under it');
 });
 
 console.log(`\n${passed} checks passed.`);

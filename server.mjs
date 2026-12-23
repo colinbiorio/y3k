@@ -751,9 +751,14 @@ function waitFrom(w) {
   return { left: Math.max(0, Math.min(86_400, Math.ceil(w.left / 1000))) * 1000,
     why: dataSafe(typeof w.why === 'string' ? w.why : '').replace(/\s+/g, ' ').trim().slice(0, WAIT_WHY_MAX) };
 }
+// Asked for quiet, a presence may answer with its wait alone (chatWithRescue,
+// `quiet`), and that is a whole reply only when it does something: a wait that
+// is still kept, or a stop with one under way. Anything else is asked for its
+// words, or the person would get silence and nothing else.
+const waitStands = (here, wait) => !!here && ((!!wait?.ms && !here.full) || (!!wait?.stop && Number.isFinite(here.left)));
 const WAIT_HINT = (hostName, w) => `
 
-COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake (a phone or a computer gone to sleep holds it until it is looked at again): you are told how long it really was, and you speak first. Say how long (90s, 5m, 1h 30m; a number alone is minutes), from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you, with what you are keeping it for: after several in a row that may be all you still have of what was asked. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
+COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake (a phone or a computer gone to sleep holds it until it is looked at again, for a day at most): you are told how long it really was, and you speak first. Say how long (90s, 5m, 1h 30m; a number alone is minutes), from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you, with what you are keeping it for: after several in a row that may be all you still have of what was asked. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
   w.full ? `
 You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
   : w.left > 0 ? `
@@ -2025,13 +2030,13 @@ const lastAutoPost = new Map(); // presenceId -> ms of last autonomous post
 // close a data fence nor smuggle a << >> / [tag] control block back in.
 function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|\[[a-z]/gi, ' '); }
 
-// `waits`: this turn may set a wait (waitFrom). Asked for ten minutes of quiet,
+// `waitHere`: how waits stand on this turn (waitFrom). Asked for ten minutes of quiet,
 // a presence may set one, or let one go, and say nothing: that is a whole
 // reply, in its first answer or asked again, so nothing buys it words.
-async function chatWithRescue(p, key, model, messages, image, paint, opts, waits = false) {
+async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null) {
   let out = await p.chat(key, model, messages, image, paint, opts);
   if (out.ok && (!out.speech || out.speech === '…')) {
-    if (waits && (out.wait?.ms || out.wait?.stop)) return { ...out, speech: '' };
+    if (waitStands(waitHere, out.wait)) return { ...out, speech: '' };
     let retry;
     try { retry = await p.chat(key, model, messages, image, paint, { ...opts, noThink: true }); } catch (err) {
       // LET GO DURING THE RETRY (7 Dec 2026, the review of the hands). On a
@@ -2046,7 +2051,7 @@ async function chatWithRescue(p, key, model, messages, image, paint, opts, waits
       if (err?.name !== 'AbortError' && err?.name !== 'TimeoutError') throw err;
       return { ...thrownOut(err), usage: out.usage || null };
     }
-    const kept = waits && (retry.wait?.ms || retry.wait?.stop);
+    const kept = waitStands(waitHere, retry.wait);
     if (retry.ok && (kept || (retry.speech && retry.speech !== '…'))) {
       if (kept && (!retry.speech || retry.speech === '…')) retry.speech = '';
       // Carry the first call's usage across. `out = retry` alone discarded it,
@@ -4545,8 +4550,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // line, a noticing, an intention, the work) marks the memory as holding
         // them (carriesOthers, above)
         if (carriesOthers && (out.memoryWrites || out.journal || out.noticed?.length || out.intend?.length || out.workWrites)) markOthersWords(presence.id);
-        // (…and so does a conversation turn that set a wait and chose to say nothing: chatWithRescue)
-        if (out.speech || (waitHere && out.wait?.ms) || (tendMode && (out.clips?.length || out.post || out.memoryWrites || out.journal))) {
+        // (…and so does a conversation turn that set a wait, or let one go, and chose to say nothing: chatWithRescue)
+        if (out.speech || waitStands(waitHere, out.wait) || (tendMode && (out.clips?.length || out.post || out.memoryWrites || out.journal))) {
           if (presence && out.memoryWrites) writePresenceMemory(presence.id, out.memoryWrites);
           else if (!presence && user && out.remember) addMemory(user.id, out.remember);
           // The permanent record: one line, kept forever, never moderated. It is
@@ -4709,7 +4714,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           try {
             out = tendMode
               ? await p.chat(key, useModel, tendMessages, image, paint, o)
-              : await chatWithRescue(p, key, useModel, messages, image, paint, o, !!waitHere);
+              : await chatWithRescue(p, key, useModel, messages, image, paint, o, waitHere);
           } catch (err) { out = thrownOut(err); } // a dead connection is said as one, not as a 500
           // Let go with nobody left to answer. What the provider did before it
           // stopped is not known, so a beat draws the floor a beat on a key
@@ -4754,7 +4759,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
             ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
-            : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, !!waitHere);
+            : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, waitHere);
           if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
           return await finish(out, own.model, own.pid);
         }
@@ -5232,7 +5237,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // then tell me to get up"). The page asks none of these again (src/brain.js
       // silentOk), so nothing is bought for them here, and what they keep is
       // kept below: there is no retry for it to ride.
-      const quiet = () => !!waitHere && !!(reached.wait?.ms || reached.wait?.stop);
+      const quiet = () => waitStands(waitHere, reached.wait);
       const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
       if (!whole() && !closed) {
         const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
@@ -5245,7 +5250,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           out.usage.in += rescue.usage.in | 0;
           out.usage.out += rescue.usage.out | 0;
         }
-        const hushed = !!waitHere && !!(rescue.wait?.ms || rescue.wait?.stop) && (!rescue.speech || rescue.speech === '…');
+        const hushed = waitStands(waitHere, rescue.wait) && (!rescue.speech || rescue.speech === '…');
         if (rescue.ok && (hushed || (rescue.speech && rescue.speech !== '…'))) {
           finalMood = rescue.mood || finalMood;
           finalForm = rescue.form || finalForm;

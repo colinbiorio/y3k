@@ -103,7 +103,7 @@ function kept(w) {
 // who:     whose presence this is, as one string (account and presence), or null while that is not known
 // may:     ({ late, floor }) → may it have a turn this instant? floor false: would it, if the presence speaking on its own (airden.js) gave up the floor?
 // away:    is the person somewhere on the page where it cannot speak to them (kode, another's live room, their own broadcast)?
-// seen:    would they read a line said to them now? (`held` is said once, so never into a hidden tab)
+// seen:    would they read a line said to them now? (each is said once, so never into a hidden tab: it is kept until they look)
 // speaking: is the reply that set it still being said? Its clock starts once that is over
 // go:      (cue, wait) → a promise of how its turn went, or null when none began:
 //          'told', 'again' (its mind was not reached), 'offline' (the site could not be reached), 'never' (its mind refuses: no key, no credit, its plan's limit)
@@ -114,7 +114,8 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
   let wait = null;       // the one under way
   let row = 0;           // the times it came back by itself since the person's last word
   let telling = false;   // its turn is running: the wait is out of `wait`, and a new one may be set
-  let timer = null;      // it ticks only while there is something to count
+  let timer = null;      // it ticks only while there is something to count, or to say
+  const owed = [];       // lines for the person, kept until they would read them
 
   const left = () => (wait.fresh ? wait.ms : Math.max(0, wait.due - now()));
   const view = () => (wait ? { left: left(), ms: wait.ms, why: wait.why, state: left() > 0 ? 'waiting' : 'due' } : null);
@@ -124,13 +125,21 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
       else store?.removeItem(WAIT_KEY);
     } catch { /* a browser that keeps nothing: it lasts as long as the page */ }
   };
-  const settle = () => {
-    save();
-    if (wait && timer === null) timer = every(tick);
-    if (!wait && timer !== null) { stopEvery(timer); timer = null; }
-    changed(view());
+  const keepTime = () => {
+    const more = !!wait || owed.length > 0;
+    if (more && timer === null) timer = every(tick);
+    if (!more && timer !== null) { stopEvery(timer); timer = null; }
   };
+  const settle = () => { save(); keepTime(); changed(view()); };
   const letGo = () => { const had = !!wait; wait = null; settle(); return had; };
+  // Said once, so said when it would be read: at once, or as soon as they look.
+  // One at a time, and only to the person it was about.
+  function tell(kind, what, whose = who()) { owed.push({ kind, what, whose }); sayOwed(); keepTime(); }
+  function sayOwed() {
+    if (!owed.length || !who() || !seen()) return;
+    const { kind, what, whose } = owed.shift();
+    if (whose === who()) note(kind, what);
+  }
 
   // What a reply asked for (tags.mjs parseWait, through the site). `foreign`:
   // it was written with someone else's words in the window, and so is the turn
@@ -138,10 +147,11 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
   function take(asked, { foreign = false } = {}) {
     const me = who();
     if (!asked || !me) return null;
-    if (asked.stop) return letGo() ? 'let go' : null;
-    if (asked.unread) { note('unread', { words: asked.unread }); return 'unread'; }
+    const had = asked.stop ? letGo() : false;
+    if (asked.unread) { tell('unread', { words: asked.unread }); return 'unread'; }   // (one let go for another that could not be read: both hold)
+    if (asked.stop) return had ? 'let go' : null;
     if (!Number.isFinite(asked.ms) || asked.ms < WAIT_MIN_MS || asked.ms > WAIT_MAX_MS) return null;
-    if (row >= WAITS_IN_A_ROW) { note('full', {}); return 'full'; }
+    if (row >= WAITS_IN_A_ROW) { tell('full', {}); return 'full'; }
     const at = now();
     wait = { who: me, set: at, due: at + asked.ms, ms: asked.ms, asked: asked.asked || 0, why: asked.why || '',
       foreign: !!foreign, tries: 0, off: 0, next: 0, held: false, fresh: !!speaking() };
@@ -181,7 +191,7 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
     turn.then((how) => how, () => 'again').then((how) => {
       telling = false;
       if (how === 'again' || how === 'offline') again(w, how === 'offline');
-      else if (how === 'never' && who() === w.who) note('lost', w);   // why it refuses has been said; this says what it meant to come back for
+      else if (how === 'never') tell('lost', w, w.who);   // why it refuses has been said; this says what it meant to come back for
     });
     return true;
   }
@@ -194,17 +204,18 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
     row = Math.max(0, row - 1);
     if (wait || (who() && who() !== w.who)) return;
     const tries = w.tries + (offline ? 0 : 1), off = offline ? w.off + 1 : 0;
-    if (tries > WAIT_AGAIN_MS.length) { note('lost', w); return; }
+    if (tries > WAIT_AGAIN_MS.length) { tell('lost', w, w.who); return; }
     wait = { ...w, tries, off, next: now() + (offline ? WAIT_OFFLINE_MS[Math.min(off, WAIT_OFFLINE_MS.length) - 1] : WAIT_AGAIN_MS[tries - 1]) };
     settle();
   }
 
   function tick() {
-    if (!wait) { settle(); return; }
+    sayOwed();
+    if (!wait) { keepTime(); return; }
     if (who() && who() !== wait.who) { forget(); return; }
     if (wait.fresh) { begin(); return; }
     const late = now() - wait.due;
-    if (late > WAIT_OLD_MS) { const w = wait; letGo(); note('old', w); return; }
+    if (late > WAIT_OLD_MS) { const w = wait; letGo(); tell('old', w, w.who); return; }
     if (late >= 0 && tryNow()) return;
     if (late >= 0 && !wait.held && away() && seen()) { wait.held = true; save(); note('held', wait); }
     changed(view());
@@ -224,7 +235,7 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
     settle();
     return !!wait;
   }
-  function forget() { row = 0; letGo(); }
+  function forget() { row = 0; owed.length = 0; letGo(); }
 
   return {
     take, tryNow, tick, resume, forget, letGo, view,

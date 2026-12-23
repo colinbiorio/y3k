@@ -1374,7 +1374,7 @@ export function parseWait(s) {
   let got = null;
   for (const m of String(s || '').matchAll(WAIT_BLOCKS)) {
     const one = oneWait(m[1]);
-    if (one && (one.ms || !got?.ms)) got = one;
+    if (one && (one.ms || !got?.ms)) got = one.unread && got?.stop ? { stop: true, unread: one.unread } : one;   // (a stop holds, whatever could not be read after it)
   }
   return got;
 }

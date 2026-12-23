@@ -361,6 +361,9 @@ await ok('a wait set in quiet is a reply too: asked for ten minutes without a wo
   const said = async (wait) => (await turn([['mood', { mood: 'calm' }], ['text', { text: 'Sure.' }], ['done', { mood: 'calm', speech: 'Sure.', wait }]])).r;
   assert.deepEqual((await said({ stop: true, ms: 5 })).wait, { stop: true });
   assert.deepEqual((await said({ unread: 'until six' })).wait, { unread: 'until six' });
+  assert.deepEqual((await said({ stop: true, unread: 'until six' })).wait, { stop: true, unread: 'until six' });
+  assert.deepEqual((await said({ stop: true, unread: 5 })).wait, { stop: true });
+  assert.equal((await said({ unread: 'u'.repeat(900) })).wait.unread.length, 200);
   assert.deepEqual((await said({ ms: 5000, why: 7 })).wait, { ms: 5000, why: '' });
   for (const wait of [{ ms: 'soon' }, { unread: ' ' }, 5, [], null, undefined]) assert.ok(!('wait' in await said(wait)), JSON.stringify(wait));
 });

@@ -179,7 +179,8 @@ await ok('how it went is said by the presence: through the translator at the Per
   assert.match(fn, /const rank = getRank\(\);/);
   assert.match(fn, /codeLink\.voice\(\{ text: plain, rank, where: done\.project \|\| '', recent: \[\] \}\)/);
   assert.match(fn, /while|for \(let i = 0; i < 120 && \(busy \|\| currentSpeak\)/, 'never over its own turn');
-  assert.ok(fn.indexOf('showCaption(said') < fn.indexOf('noteSpoken(said)') && fn.indexOf('noteSpoken(said)') < fn.indexOf('codeLink.speak(said)'));
+  const noted = fn.indexOf('noteSpoken(said, { foreign: true })');   // the coder's words: what it reaches for with them in the conversation waits for a yes (room-hands.test.mjs)
+  assert.ok(fn.indexOf('showCaption(said') < noted && noted < fn.indexOf('codeLink.speak(said)'));
 });
 await ok('social makes kode without opening the room, and the card is not drawn in it', () => {
   assert.match(social, /async function kodeRun\(text, onTick\) \{\n\s+if \(!codeView\) \{/);
