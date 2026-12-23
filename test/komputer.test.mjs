@@ -95,11 +95,11 @@ function quick() {
 // a fresh page and one tend on it; `rig.press()` is a press of the komputer mark.
 // s.win keeps what the windows were asked to show; `aside` is a line of their
 // host's waiting for the next beat (main.js hostAside).
-function rig({ speak = async () => {}, beatLimitMs, slowAtMs, reading, aside = null } = {}) {
+function rig({ speak = async () => {}, beatLimitMs, slowAtMs, reading, aside = null, wait } = {}) {
   docEls = {};
   docBody.clear();
   docBody.add('in-home');
-  const s = { busy: false, gen: 0, said: [], spoken: [], alive: [], asides: [], busyWhenSpoken: [], win: [], invites: [], aside };
+  const s = { busy: false, gen: 0, said: [], spoken: [], alive: [], asides: [], busyWhenSpoken: [], win: [], invites: [], aside, wait };
   const tend = createTend({
     body: new Proxy({}, { get: () => () => {} }),
     social: new Proxy({ isHosting: () => false }, { get: (t, k) => t[k] || (() => {}) }),
@@ -108,7 +108,7 @@ function rig({ speak = async () => {}, beatLimitMs, slowAtMs, reading, aside = n
     getBusy: () => s.busy, setBusy: (v) => { s.busy = v; }, getGen: () => s.gen,
     speak: async (t) => { s.spoken.push(t); s.busyWhenSpoken.push(s.busy); await speak(t); }, stopSpeak() {},
     onAlive: (on) => s.alive.push(on), getHostAside: () => { const a = s.aside; s.aside = null; return a; }, restoreHostAside: (a) => s.asides.push(a),
-    getMusic: () => '', onInvite: (i) => s.invites.push(i), isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(slowAtMs ? { slowAtMs } : {}), ...(reading ? { reading } : {}),
+    getMusic: () => '', onInvite: (i) => s.invites.push(i), isEngaged: () => false, ...(beatLimitMs ? { beatLimitMs } : {}), ...(slowAtMs ? { slowAtMs } : {}), ...(reading ? { reading } : {}), ...(wait ? { getWait: () => s.wait } : {}),
   });
   return { tend, s, press: () => docEls['brain-toggle'].fire('click'), dance: () => docEls['chat-dance'].fire('click') };
 }
@@ -393,6 +393,30 @@ await ok('a thought let go as it lands keeps what the site already did with it; 
       assert.match(next, re, 'its next beat does not know: ' + re);
     }
     assert.ok(!/While you were thinking, your host said to you/.test(next), 'the aside was heard twice');
+  } finally { tend.stop(); done(); }
+});
+
+await ok('a beat is told of a wait the conversation set, for as long as it stands (src/wait.mjs), and what it said to its host of its own accord is told from an answer', async () => {
+  assert.ok(read('src/main.js').includes('\n  getWait: () => waitLine(waits?.info()),\n'), 'the komputer is not told of the wait');
+  onKey();
+  const first = defer();
+  answering((n) => (n === 1 ? first.p : new Promise(() => {})));
+  const done = quick();
+  const { tend, s, press } = rig({ wait: 'A wait of your own is under way.' });
+  try {
+    asked.length = 0;
+    press();
+    assert.ok(await until(() => beats().length === 1));
+    assert.ok(beats()[0].body.messages[0].content.includes('\n\n(A wait of your own is under way.)'), 'the beat was not told');
+    s.wait = '';
+    tend.noteChat('It is steeping.');
+    tend.noteChat('');   // a turn with no words is no line of the thread
+    tend.noteChat('The tea is ready.', true);
+    first.res(said('A thought.'));
+    assert.ok(await until(() => beats().length === 2), 'the waking stopped');
+    const next = beats()[1].body.messages[0].content;
+    assert.ok(!/wait of your own/.test(next), 'told of a wait that is over');
+    assert.match(next, /- you answered your host: "It is steeping\."\n- you spoke first to your host: "The tea is ready\."/);
   } finally { tend.stop(); done(); }
 });
 

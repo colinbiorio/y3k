@@ -2496,7 +2496,7 @@ ok('a wordless gesture does not buy a second paid call', () => {
   const srv = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
   // A dance beat is wordless BY CONTRACT. Without !shapeOut, a reply that said
   // everything it meant with a shape looks empty and triggers the rescue retry.
-  assert.ok(/const whole = \(\) => !!speech\.trim\(\) \|\| !!opening \|\| !!paintOut \|\| !!shapeOut \|\| quiet;\n\s*if \(!whole\(\) && !closed\) \{/.test(srv),
+  assert.ok(/const whole = \(\) => !!speech\.trim\(\) \|\| !!opening \|\| !!paintOut \|\| !!shapeOut \|\| quiet\(\);\n\s*if \(!whole\(\) && !closed\) \{/.test(srv),
     'a shape-only reply would bill a second full call');
   // and every seam the shape has to cross to reach a body
   assert.ok(/sse\('shape', \{ shape: shapeOut, t0: Date\.now\(\) \}\)/.test(srv), 'the shape is not streamed');

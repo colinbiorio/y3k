@@ -347,6 +347,27 @@ await ok('a voice that never starts says so once per speaking, before the first 
   assert.equal(reading(s.log).length, 0);
 });
 
+await ok('main.js: what is waiting is a line of theirs, or its own wait come up (src/wait.mjs), and the floor given back goes to them in that order', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const at = main.indexOf('const airden = createAirden({');
+  const made = /\n  floor: (\{.*\}),\n  waiting: (.*?),   \/\/ /.exec(main.slice(at, main.indexOf('\n});\n', at)));
+  assert.ok(made, 'airden is not told whose the floor is, or who waits for it');
+  const s = { typed: 0, up: false, tried: 0 };
+  const page = new Function('d', `let busy = true; const queued = { get length() { return d.typed; } }, flushQueued = () => d.typed > 0, waits = { up: () => d.up, tryNow: () => { d.tried += 1; } };
+    return { floor: ${made[1]}, waiting: ${made[2]}, get busy() { return busy; } };`)(s);
+  assert.equal(page.waiting(), false);
+  s.up = true;
+  assert.equal(page.waiting(), true, 'its own wait come up is not waited for');
+  page.floor.give();
+  assert.deepEqual([page.busy, page.floor.held(), s.tried], [false, false, 1]);
+  s.up = false; s.typed = 1;
+  assert.equal(page.waiting(), true);
+  page.floor.take();
+  assert.equal(page.floor.held(), true);
+  page.floor.give();
+  assert.equal(s.tried, 1, 'its wait went before their line');
+});
+
 await ok('main.js captions it, in the words asked for, only on that phase', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /const READING_INSTEAD = '\(my voice did not start, so I am reading this instead\)';/);

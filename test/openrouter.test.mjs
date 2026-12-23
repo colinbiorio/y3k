@@ -415,10 +415,10 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /else if \(speech && !byCard\) pushSpeak\(speech\);/);
   // (6 Dec 2026: the turn carries where it may read from, and a page it read, after its presence: src/reading.js;
   // 10 Dec: and its hands where they are offered, and whether its news has someone else's words: src/room-hands.js)
-  assert.match(main, /presence: hosting,\n\s+hands: offered \? roomHands\.info\(\) : null, foreign, browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\), undefined, \{ wake: !priv \}\);/, 'a private (kode) line would be left unsaid for a card that never shows');
+  assert.match(main, /presence: hosting,\n\s+hands: offered \? roomHands\.info\(\) : null, wait: hosting \? waits\?\.info\(\) \|\| null : null, foreign, browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\), undefined, \{ wake: !priv, unasked \}\);/, 'a private (kode) line would be left unsaid for a card that never shows');
   // …and the reply runner hands the mark on (it returns a chosen set of fields: the first run in a browser lost it)
   // (6 Dec 2026: …and where the reply reached, after it)
-  assert.match(main, /invite: result\?\.invite \|\| null, nobrain: !!result\?\.nobrain,[^\n]*\n[^\n]*\n\s+nav: result\?\.nav \|\| null, follow: result\?\.follow \|\| null, scroll: result\?\.scroll \|\| null, readMore: !!result\?\.readMore, open: result\?\.open \|\| null \};/);
+  assert.match(main, /invite: result\?\.invite \|\| null, nobrain: !!result\?\.nobrain,[^\n]*\n[^\n]*\n\s+held: result\?\.held === true, shaped: !!result\?\.shape, refused: result\?\.refused === true,\n[^\n]*\n\s+nav: result\?\.nav \|\| null, follow: result\?\.follow \|\| null, scroll: result\?\.scroll \|\| null, readMore: !!result\?\.readMore, open: result\?\.open \|\| null \};/);
   // the conversation column is as it was: nothing to take back
   assert.ok(!/dropLast/.test(main) && !/dropLast/.test(read('src/history.js')));
   // (2.5 s after the room is seen: an account comes in through the intro, src/intro.js, and the card waits for it)

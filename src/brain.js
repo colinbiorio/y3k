@@ -125,9 +125,12 @@ export function forgetAccount() {
     if (!k || !(k === OWNER_KEY || ACCOUNT_KEYS.includes(k) || ACCOUNT_PREFIXES.some((p) => k.startsWith(p)))) continue;
     try { localStorage.removeItem(k); } catch { /* private window: nothing was kept */ }
   }
-  try { sessionStorage.removeItem('y3k.wait'); } catch { /* no storage */ }   // the wait its presence set in this tab (src/wait.mjs WAIT_KEY)
+  forgetWait();
   modelChanged();
 }
+// The wait its presence set in this tab (src/wait.mjs WAIT_KEY): it goes with the account here, and in every other tab as
+// that one hears whose this browser is now (watchOwner).
+function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); } catch { /* no storage */ } }
 // A SIGN-OUT COUNTS ONLY ON THE SITE'S YES ({ ok: true }, auth.mjs). With no answer the session may still stand, and
 // what this browser keeps would be forgotten for someone who is still signed in here. So it goes once the site has
 // said yes; false says that nothing was forgotten.
@@ -198,7 +201,7 @@ function watchOwner(win = globalThis.window) {
     if (e?.key != null && e.key !== OWNER_KEY) return;   // key null: the whole storage was cleared
     let owner = null;
     try { owner = localStorage.getItem(OWNER_KEY); } catch { /* unreadable: nobody's */ }
-    if (owner !== doorId()) reloadPage();
+    if (owner !== doorId()) { forgetWait(); reloadPage(); }
   });
 }
 
@@ -491,7 +494,11 @@ function notice(why, provider) {
   // `nobrain`: the line said is the one for nothing chosen at all, and the
   // room offers the one-click key beside it (main.js showWake)
   const nobrain = !named && !keyed && !own && nothingChosen();
-  return { mood: 'calm', form: null, scheme: null, morph: null, speech: line, local: true, notice: true, ...(known(why) ? { why } : {}), ...(nobrain ? { nobrain: true } : {}) };
+  // `refused`: their own Claude said no for a reason y3kode named (its plan's
+  // limit, signed out, not running), and asked again in a minute it says the
+  // same. Only 'busy' passes by itself.
+  const failed = own ? recentOwnFailure() : null, refused = failed?.code !== 'busy' && ownNamedWhy(failed);
+  return { mood: 'calm', form: null, scheme: null, morph: null, speech: line, local: true, notice: true, ...(known(why) ? { why } : {}), ...(nobrain ? { nobrain: true } : {}), ...(refused ? { refused: true } : {}) };
 }
 function unanswered(why, provider) {
   history.pop();   // the person's turn went unanswered; don't record it as if it had been
@@ -570,9 +577,10 @@ export function noteSpoken(text) {
 }
 // The latest of the conversation, plain: what you said and what it said, with
 // no tags — for the next stretch to turn toward. Its own speaking is left out
-// (that travels as `said`), and so is the cue.
+// (that travels as `said`), and so are the cue and every line the room wrote
+// itself, in brackets (main.js): none of them is the person's.
 export function recentTurns(n = 4) {
-  return history.filter((m) => !m.spoken && m.content !== SPOKE_CUE).slice(-n)
+  return history.filter((m) => !m.spoken && m.content !== SPOKE_CUE && !(m.role === 'user' && String(m.content || '').startsWith('('))).slice(-n)
     .map((m) => ({ role: m.role, content: scrubTags(String(m.content || '')) }))
     .filter((m) => m.content);
 }
@@ -654,7 +662,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       }
       // this page is another account's now (claimBrowser): nothing was written
       if (reloaded(r)) return unanswered('reload');
-      if (r.available && (r.speech || r.wait?.ms)) {   // (a wait set in quiet is a whole reply: silentOk, below)
+      if (r.available && (r.speech || r.wait?.ms || r.wait?.stop)) {   // (a wait set, or let go, in quiet is a whole reply: silentOk, below)
         const mood = MOODS.includes(r.mood) ? r.mood : 'calm';
         const form = FORMS.includes(r.form) ? r.form : null;
 
@@ -779,9 +787,9 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // answered with the body alone (a shape or a painting and no words). The
     // server keeps its wordless rescue off for that second kind so as not to
     // buy a second call, and this used to throw and buy one anyway. And a wait
-    // set in quiet: asked for ten minutes without a word, it says none and comes
+    // set, or let go, in quiet: asked for ten minutes without a word, it says none and comes
     // back then (server.mjs, whole; the page shows the wait).
-    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms) && gotMood;
+    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms || reach.wait?.stop) && gotMood;
     // A wordless done is asked again as it always was: the server's comment on
     // memory says the writes ride that retry.
     if (!silentOk && (!gotMood || !speech.trim())) throw fail(null, { again: true });

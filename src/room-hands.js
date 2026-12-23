@@ -124,7 +124,7 @@ export function handsCard(view, now = Date.now(), name = DEFAULT_PRESENCE_NAME) 
   if (!view) return { ...c, line: 'Starting…' };
   if (view.phase === 'propose') {
     return { ...c, tone: 'ask', head: `Let ${hands} do this?`, line: `“${oneLine(view.ask, 220)}”`,
-      note: view.why === 'stranger' ? 'Asked just after reading the web, so it waits for your yes.' : 'The third time in a row without a word from you, so it waits for your yes.',
+      note: view.why === 'stranger' ? 'It may be asking because of something it read, so it waits for your yes.' : 'The third time in a row without a word from you, so it waits for your yes.',
       yes: 'Go ahead', no: 'Not now' };
   }
   if (view.phase === 'notice') return { ...c, tone: ['capped', 'live', 'busy'].includes(view.why) ? 'stopped' : 'failed', line: noticeLine(view, now), close: true };

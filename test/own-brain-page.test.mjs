@@ -314,6 +314,16 @@ await ok('on the person\'s own plan, a turn the relay refused as busy or full sa
         assert.ok(!/—/.test(x.speech));
       }
     }
+    // a reason y3kode named that would be the same a minute on is a refusal, said once and not asked again by the
+    // room (main.js refuses); 'busy' passes by itself, and one it did not name may be anything
+    why = undefined;
+    for (const [code, no] of [['limit', true], ['signed-out', true], ['offline', true], ['unpaired', true], ['needs-key', true], ['not-installed', true], ['busy', false], ['failed', false]]) {
+      noteOwnFailure({ ok: false, code, error: 'x' });
+      const r = await brain.respondStream('hello');
+      assert.deepEqual([r.notice, r.refused === true], [true, no], code);
+    }
+    noteOwnFailure(null);
+    assert.ok(!('refused' in await brain.respondStream('hello')), 'refused with nothing heard from y3kode');
     // own-busy is also the relay's own MAX_JOBS, which refuses before y3kode
     // is asked (and was, until 2026-10-12, a shared address holding its whole
     // share of the relay): the line says what is true of each

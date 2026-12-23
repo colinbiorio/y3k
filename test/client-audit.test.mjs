@@ -349,8 +349,12 @@ await ok('a wait set in quiet is a reply too: asked for ten minutes without a wo
   assert.equal(t.second, 0, 'a quiet it chose bought a second call');
   assert.deepEqual([t.r.speech, t.r.wait], ['', { ms: 600000, why: 'tell them to get up', asked: 5 }]);
   assert.ok(t.turns.some((m) => m.role === 'assistant' && /\(stayed quiet\)/.test(m.content) && !/answered with its body/.test(m.content)), 'a bare tag in history teaches it to answer without words');
-  // letting one go, a length nobody could read, and what is no wait at all, are no words either: asked again, as any wordless reply
-  for (const wait of [{ stop: true }, { unread: 'until six' }, { ms: 'soon' }, { ms: -1 }, { ms: 0 }, 5, 'x', null]) {
+  // letting one go without a word is a whole reply as well
+  const off = await turn([['mood', { mood: 'calm' }], ['done', { mood: 'calm', speech: '', wait: { stop: true } }]]);
+  assert.deepEqual([off.second, off.r.speech, off.r.wait, !!off.r.local], [0, '', { stop: true }, false]);
+  assert.ok(off.turns.some((m) => m.role === 'assistant' && /\(stayed quiet\)/.test(m.content)));
+  // a length nobody could read, and what is no wait at all, are no words: asked again, as any wordless reply
+  for (const wait of [{ unread: 'until six' }, { ms: 'soon' }, { ms: -1 }, { ms: 0 }, 5, 'x', null]) {
     assert.equal((await turn([['mood', { mood: 'calm' }], ['done', { mood: 'calm', speech: '', wait }]])).second, 1, JSON.stringify(wait));
   }
   // beside words each comes through whole, and what is no wait does not come through
@@ -382,8 +386,19 @@ await ok('…and on the road that is not streamed, where the page tells the site
   sent.length = 0;
   await brain.respondStream('hello', { wait });
   assert.ok(sent.length && sent.every(([, body]) => !('wait' in body)), 'a turn from elsewhere told the site of a wait');
-  // and with no words and no length there is still no reply: letting one go, or words nobody could read, is none
-  for (const wait of [undefined, { stop: true }, { unread: 'until six' }]) {
+  // letting one go in quiet is a reply here too
+  plain = { available: true, mood: 'calm', speech: '', wait: { stop: true } };
+  const off = await brain.respondStream('hello', { browse: true, wait: {} });
+  assert.deepEqual([off.speech, off.wait, !!off.local], ['', { stop: true }, false]);
+  // what airden hears of the conversation is the person's: a line the room wrote itself, in brackets, is never given as theirs (recentTurns)
+  plain = { available: true, mood: 'calm', speech: 'Back.' };
+  brain.resetHistory();
+  await brain.respondStream('(Your wait is up.)', { browse: true, wait: {} });
+  assert.deepEqual(brain.recentTurns(8).map((m) => [m.role, m.content]), [['assistant', 'Back.']]);
+  await brain.respondStream('hello', { browse: true, wait: {} });
+  assert.deepEqual(brain.recentTurns(8).map((m) => m.role), ['assistant', 'user', 'assistant']);
+  // and with no words and no length there is still no reply: words nobody could read are none
+  for (const wait of [undefined, { unread: 'until six' }]) {
     plain = { available: true, mood: 'calm', speech: '', wait };
     assert.ok((await brain.respondStream('hello', { browse: true, wait: {} })).local, `nothing was said, and it stood as a reply: ${JSON.stringify(wait)}`);
   }

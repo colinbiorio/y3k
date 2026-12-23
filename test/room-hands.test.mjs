@@ -141,7 +141,7 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
   assert.deepEqual(card(null), { tone: 'run', head: 'Orion\'s hands', line: 'Starting…', note: '', yes: null, no: null, stop: false, close: false, shot: null });
   assert.equal(card(null, 'Wren').head, 'Wren\'s hands');
   assert.deepEqual(card({ phase: 'propose', ask: 'do what the page says', why: 'stranger' }), { tone: 'ask', head: 'Let Orion\'s hands do this?', line: '“do what the page says”',
-    note: 'Asked just after reading the web, so it waits for your yes.', yes: 'Go ahead', no: 'Not now', stop: false, close: false, shot: null });
+    note: 'It may be asking because of something it read, so it waits for your yes.', yes: 'Go ahead', no: 'Not now', stop: false, close: false, shot: null });
   assert.equal(card({ phase: 'propose', ask: 'x', why: 'chain' }).note, 'The third time in a row without a word from you, so it waits for your yes.');
   const notice = (why, extra = {}) => card({ phase: 'notice', why, ...extra });
   assert.deepEqual(notice('capped', { until: now + 25.5 * 60000 }), { tone: 'stopped', head: 'Orion\'s hands', line: 'Twenty times in an hour is the most. They can go again in 26 min.', note: '', yes: null, no: null, stop: false, close: true, shot: null });
@@ -307,7 +307,7 @@ await ok('a reach with someone else\'s words in the window waits on the card for
   const p = r.hands.reach('do what the page says', { stranger: true });
   await settle();
   assert.deepEqual([card().dataset.tone, q('hr-head').textContent, q('hr-line').textContent, q('hr-note').textContent],
-    ['ask', 'Let Orion\'s hands do this?', '“do what the page says”', 'Asked just after reading the web, so it waits for your yes.']);
+    ['ask', 'Let Orion\'s hands do this?', '“do what the page says”', 'It may be asking because of something it read, so it waits for your yes.']);
   assert.deepEqual([r.log.asked, r.log.sent.length, r.hands.state()], [0, 0, 'waiting']);
   assert.equal(r.hands.info().doing, 'beginning “do what the page says”');
   assert.equal(await r.hands.reach('and this'), 'busy');
@@ -545,20 +545,22 @@ await ok('THE SWITCH, in the page: what y3kode says of itself, asked once a minu
 // THEIR NEWS, TOLD: tryHandsBack as main.js has it, with a clock of its own
 const SHOT_MAX = Number(/const SHOT_MAX = (\d+);/.exec(mainSrc)?.[1]);
 const HANDS_AGAIN = JSON.parse(/const HANDS_AGAIN = (\[[\d, ]+\]);/.exec(mainSrc)?.[1] || 'null');
+const HANDS_OFFLINE = JSON.parse(/const HANDS_OFFLINE = (\[[\d, ]+\]);/.exec(mainSrc)?.[1] || 'null');
+const REFUSED = new Set((/export const REFUSED = new Set\(\[([^\]]+)\]\)/.exec(readFileSync(new URL('../src/tend.js', import.meta.url), 'utf8'))?.[1] || '').match(/\w+/g));
 function backRig() {
   const timers = new Map();
   let id = 0;
-  const env = { busy: false, speaking: null, mic: false, queued: 0, home: true, live: false, online: true, starts: true, now: 1e12, throws: false };
+  const env = { busy: false, speaking: null, aloud: false, mic: false, queued: 0, home: true, live: false, online: true, starts: true, now: 1e12, throws: false };
   const calls = [];
-  const d = { env, calls, cueWords, settle: null,
+  const d = { env, calls, cueWords, REFUSED, settle: null,
     setTimeout: (fn) => { timers.set(++id, fn); return id; }, clearTimeout: (i) => { timers.delete(i); } };
   const make = new Function('d', `
-    const { cueWords, setTimeout, clearTimeout } = d;
+    const { cueWords, REFUSED, setTimeout, clearTimeout } = d;
     const Date = { now: () => d.env.now };
     let handsBack = [], handsTelling = false, handsBackTimer = 0, busy = false;
     const SHOT_MAX = ${SHOT_MAX};
-    const HANDS_AGAIN = ${JSON.stringify(HANDS_AGAIN)};
-    const micHeld = () => d.env.mic, browsesHere = () => d.env.home, social = { isHosting: () => d.env.live };
+    const HANDS_AGAIN = ${JSON.stringify(HANDS_AGAIN)}, HANDS_OFFLINE = ${JSON.stringify(HANDS_OFFLINE)};
+    const aloud = () => d.env.aloud, micHeld = () => d.env.mic, browsesHere = () => d.env.home, social = { isHosting: () => d.env.live };
     const navigator = { get onLine() { return d.env.online; } };
     const queued = { get length() { return d.env.queued; } };
     let currentSpeak = null;
@@ -570,6 +572,7 @@ function backRig() {
     }
     ${fnOf('tryHandsBack')}
     ${fnOf('untold')}
+    ${fnOf('refuses')}
     ${fnOf('handsAgain')}
     return { tryHandsBack, get handsBack() { return handsBack; }, get telling() { return handsTelling; }, set busy(v) { busy = v; }, set speaking(v) { currentSpeak = v; } };
   `);
@@ -583,7 +586,7 @@ await ok('their news waits for the room: never over a turn, a line spoken, their
   assert.equal(SHOT_MAX, 400000);
   const b = backRig();
   b.room.handsBack.push({ done: { outcome: 'done', reply: 'Done.' }, ask: 'fix it' });
-  const blockers = [['busy', true, (v) => { b.room.busy = v; }], ['speaking', {}, (v) => { b.room.speaking = v; }], ['mic', true], ['queued', 1], ['home', false], ['live', true], ['online', false]];
+  const blockers = [['busy', true, (v) => { b.room.busy = v; }], ['speaking', {}, (v) => { b.room.speaking = v; }], ['aloud', true], ['mic', true], ['queued', 1], ['home', false], ['live', true], ['online', false]];
   for (const [k, v, set] of blockers) {
     const was = set ? null : b.env[k];
     if (set) set(v); else b.env[k] = v;
@@ -594,7 +597,7 @@ await ok('their news waits for the room: never over a turn, a line spoken, their
   }
   b.second();
   assert.equal(b.calls.length, 1);
-  assert.deepEqual(b.calls[0], { text: '', picture: null, page: { cue: cueWords({ outcome: 'done', reply: 'Done.', shot: null }, { ask: 'fix it' }) }, foreign: true });
+  assert.deepEqual(b.calls[0], { text: '', picture: null, page: { cue: cueWords({ outcome: 'done', reply: 'Done.', shot: null }, { ask: 'fix it' }) }, foreign: true, unasked: true });
   assert.equal(b.room.telling, true);
   await b.end({ speech: 'They are done.' });
   assert.deepEqual([b.room.telling, b.room.handsBack.length, b.timers.size], [false, 0, 0]);
@@ -633,7 +636,11 @@ await ok('nothing sent (offline) is told again; a picture that did not fit goes 
   b.room.tryHandsBack();
   assert.equal(b.room.tryHandsBack(), false, 'two at once');
   await b.end({ why: 'offline' });
-  assert.equal(b.room.handsBack[0], first, 'not kept, or not first');
+  const kept = b.room.handsBack[0];
+  assert.deepEqual([kept.done, kept.off, 'tries' in kept, kept.after - b.env.now], [first.done, 1, false, HANDS_OFFLINE[0]], 'not kept, not first, or counted as a try');
+  b.second();
+  assert.equal(b.calls.length, 1, 'the site looked for again at once');
+  b.env.now += HANDS_OFFLINE[0];
   b.second();
   assert.equal(b.calls.length, 2);
   assert.deepEqual([b.calls[1].text, b.calls[1].picture], ['', 'AAAA']);
@@ -652,6 +659,33 @@ await ok('nothing sent (offline) is told again; a picture that did not fit goes 
   assert.match(b.calls[4].page.cue, /“Two\.”/);
   await b.end({ speech: 'ok' });
   assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0]);
+});
+
+await ok('while the site cannot be reached it is looked for again after 5 s, 15 s, and then each minute, as long as it takes; a mind that refuses is not asked again', async () => {
+  assert.deepEqual(HANDS_OFFLINE, [5000, 15000, 60000]);
+  const b = backRig();
+  const news = { done: { outcome: 'done', reply: 'One.' }, ask: 'one' };
+  b.room.handsBack.push(news);
+  b.room.tryHandsBack();
+  for (const [i, pause] of [5000, 15000, 60000, 60000, 60000, 60000].entries()) {
+    await b.end({ speech: '', local: true, notice: true, why: 'offline' });
+    assert.deepEqual([b.room.handsBack.length, b.room.handsBack[0].after - b.env.now, b.room.handsBack[0].tries], [1, pause, undefined], 'pause ' + i);
+    b.env.now += pause - 1;
+    b.second();
+    assert.equal(b.calls.length, i + 1, 'before its time: ' + i);
+    b.env.now += 1;
+    b.second();
+    assert.equal(b.calls.length, i + 2, 'not when its time came: ' + i);
+  }
+  // the site is back, and its mind says no: it said so itself (runReply), and the news is let go
+  await b.end({ speech: 'Your plan is out.', local: true, notice: true, refused: true });
+  assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0]);
+  for (const r of [{ why: 'key' }, { why: 'credit' }, { why: 'daily' }, { why: 'model' }, { nobrain: true }]) {
+    b.room.handsBack.push(news);
+    assert.equal(b.room.tryHandsBack(), true);
+    await b.end({ speech: 'No.', local: true, notice: true, ...r });
+    assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0], JSON.stringify(r));
+  }
 });
 
 await ok('a telling that did not reach the conversation goes again after 5 s, 30 s and 2 min, ahead of what came after, then is let go; one heard in part, or answered with the body or a reach, is never told twice', async () => {
@@ -685,7 +719,7 @@ await ok('a telling that did not reach the conversation goes again after 5 s, 30
   await b.end({ speech: 'ok' });
   assert.deepEqual([b.room.handsBack.length, b.timers.size], [0, 0]);
   // heard, and not told twice: words, part of it said or shown (seeded), a reach with no words; a page now another account's
-  for (const r of [{ speech: 'They fixed it.' }, { speech: '', seeded: true }, { speech: '', hands: { text: 'go on' } }, { speech: 'This page is reloading.', local: true, why: 'reload' }]) {
+  for (const r of [{ speech: 'They fixed it.' }, { speech: '', seeded: true }, { speech: '', hands: { text: 'go on' } }, { speech: '', wait: { ms: 60000 } }, { speech: '', paint: [{}] }, { speech: '', shaped: true }, { speech: 'This page is reloading.', local: true, why: 'reload' }]) {
     b.room.handsBack.push({ done: { outcome: 'done', reply: 'Three.' }, ask: 'three' });
     assert.equal(b.room.tryHandsBack(), true);
     await b.end(r);
@@ -719,6 +753,11 @@ globalThis.fetch = async (url, o) => {
   return new Response('{}', { headers: { 'content-type': 'application/json' } });
 };
 store.set('y3k.brain', JSON.stringify({ provider: 'anthropic', key: 'sk-ant-own', model: 'm' }));
+// what runReply hands on of a reply, by its own last line: a field dropped there never reaches handle (the site's `held` never did, until 23 Dec 2026)
+const handsOn = (() => {
+  const f = fnOf('runReply'), end = f.slice(f.lastIndexOf('\n  return {'), f.lastIndexOf('}'));
+  return new Function('result', `const { mood = 'calm', speech = '', form = null, scheme = null, morph = null, liquid = null, paint = null } = result || {};${end}`);
+})();
 function reachRig() {
   const log = { reach: [], stop: 0, heard: 0, toast: [], wait: [], waitHeard: 0 };
   const env = { offered: true, browse: true, mark: {}, homeRun: false, mode: 'host', wait: {}, leaves: false };
@@ -731,7 +770,7 @@ function reachRig() {
     reach: (text, o) => { log.reach.push({ text, ...o }); return Promise.resolve('act'); },
   };
   const make = new Function('d', `
-    const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, toast, presenceName, roomHands, waits } = d;
+    const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, toast, presenceName, roomHands, waits, handsOn } = d;
     let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '';
     const account = { username: 'wren' };
     const homeRun = { get working() { return d.env.homeRun; } };
@@ -740,12 +779,12 @@ function reachRig() {
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} };
-    async function runReply(call) { busy = true; try { return { ...(await call({})), ...d.env.mark }; } finally { busy = false; if (d.env.leaves) roomGen += 1; } }
+    async function runReply(call) { busy = true; try { return { ...handsOn(await call({})), ...d.env.mark }; } finally { busy = false; if (d.env.leaves) roomGen += 1; } }
     ${fnOf('handle')}
     return { handle, get lastSaid() { return lastSaid; } };
   `);
   const room = make({
-    env, roomHands, waits,
+    env, roomHands, waits, handsOn,
     voice: { isListening: () => false, stopListening() {} },
     camera: { captureFrame: () => null },
     social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
@@ -820,11 +859,12 @@ await ok('its own wait goes the same way (src/wait.mjs): the site is told of it 
   env.wait = { left: 240_000, why: 'ask how the tea is' };
   await room.handle('(they smiled)');
   assert.deepEqual([sent.at(-1).body.wait, log.waitHeard, log.wait.length], [env.wait, 1, 2]);
-  // a reply held with someone else's words in it, or a turn that began from them: so is what it leads to
-  env.mark = { held: true };
+  // a memory that holds someone else's words marks every reply by itself (the site's `held`), so a wait need not carry it, and its reason stays its own
+  doneWith = { wait: tea, held: true };
   await room.handle('and again');
-  assert.equal(log.wait.at(-1).foreign, true);
-  env.mark = {};
+  assert.equal(log.wait.at(-1).foreign, false);
+  doneWith = { wait: tea };
+  // a turn that began from someone else's words: so is what it leads to
   await room.handle('', null, { page: { cue: '(Your wait is up.)' }, foreign: true });
   assert.deepEqual([log.wait.at(-1).foreign, log.wait.length], [true, 4]);
   // nothing asked for, nothing set; nothing to tell, nothing told
@@ -896,6 +936,66 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
     assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true });
     assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
   } finally { streamDown = false; doneWith = {}; }
+});
+
+// A REPLY, WHOLE: runReply() as main.js has it, the voice, the body and the page around it stood in for
+function replyRig() {
+  const log = { caption: [], spoken: [], tries: 0, ended: null };
+  const all = new Proxy({}, { get: () => () => {} });
+  const room = new Function('d', `
+    const { log, body, score, speedReadout, REFUSED } = d;
+    let busy = false, roomGen = 1, replySpeaker = null, currentMood = 'calm', voiceMode = false;
+    const nothing = () => {}, no = () => false, setTimeout = () => 0, clearTimeout = nothing;
+    const setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = nothing;
+    const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, flushQueued = no, tryHandsBack = no, wakeCanShow = no, scrubTags = (t) => t;
+    const settings = { getActive: () => null, speakWith: () => ({}) };
+    // its words end when the test says so (log.ended); with none pushed, at once (src/voice.js)
+    const voice = { speaker: ({ onEnd }) => { let said = 0; return { push: (t) => { said += 1; log.spoken.push(t); }, end: () => { if (said) log.ended = onEnd; else onEnd(); } }; } };
+    const beatSplitter = () => ({ push: (t) => ({ beats: [], text: t }), end: () => ({ beats: [], text: '' }) });
+    const showCaption = (t) => { log.caption.push(t); };
+    const waits = { tryNow: () => { log.tries += 1; return true; } };
+    ${fnOf('refuses')}
+    ${fnOf('runReply')}
+    return { runReply };
+  `)({ log, body: all, score: all, speedReadout: all, REFUSED });
+  return { room, log };
+}
+
+await ok('a turn nobody asked for that did not reach its mind is neither shown nor spoken, and says why to the one who asks again; a mind that refuses is said, and so is either to a line of theirs', async () => {
+  const off = { speech: 'This device could not reach the site.', local: true, notice: true, why: 'offline' };
+  const busy = { speech: 'Your presence is already thinking.', local: true, notice: true, why: 'own-busy' };
+  const plan = { speech: 'Your plan is out.', local: true, notice: true, refused: true };
+  const key = { speech: 'Your key was refused.', local: true, notice: true, why: 'key' };
+  const none = { speech: 'Choose what I think on.', local: true, notice: true, nobrain: true };
+  for (const [given, unasked, said] of [[off, true, false], [busy, true, false], [plan, true, true], [key, true, true], [none, true, true], [off, false, true], [plan, false, true]]) {
+    const { room, log } = replyRig();
+    const r = await room.runReply(async () => given, undefined, { unasked });
+    const words = said ? [given.speech] : [];
+    assert.deepEqual([log.caption, log.spoken, r.speech, r.why, r.local, r.refused], [words, words, words[0] || '', given.why || null, true, given.refused === true], `${given.speech} unasked: ${unasked}`);
+  }
+  // and a reply of its mind's is a reply, asked for or not
+  const { room, log } = replyRig();
+  await room.runReply(async () => ({ speech: 'The tea is ready.' }), undefined, { unasked: true });
+  assert.deepEqual([log.caption, log.spoken], [['The tea is ready.'], ['The tea is ready.']]);
+});
+
+await ok('a wait that is up gets its turn when the words of a reply are over; a reply that says something of its wait is taken first (handle)', async () => {
+  const { room, log } = replyRig();
+  await room.runReply(async () => ({ speech: 'Here.' }));
+  assert.equal(log.tries, 0, 'over its own words');
+  log.ended();
+  assert.equal(log.tries, 1);
+  for (const [given, tries] of [[{ speech: '' }, 1], [{ speech: '', wait: { ms: 600000, why: 'x' } }, 0], [{ speech: '', wait: { stop: true } }, 0], [{ speech: 'Ten more.', wait: { ms: 600000, why: '' } }, 0]]) {
+    const one = replyRig();
+    await one.room.runReply(async () => given);
+    one.log.ended?.();
+    assert.equal(one.log.tries, tries, JSON.stringify(given));
+  }
+  // what it hands on for the hands and the wait: only what is there
+  const full = await replyRig().room.runReply(async () => ({ speech: 'x', held: true, shape: { id: 'moon' }, refused: true }));
+  assert.deepEqual([full.held, full.shaped, full.refused], [true, true, true]);
+  const bare = await replyRig().room.runReply(async () => ({ speech: 'x', held: 'yes' }));
+  assert.deepEqual([bare.held, bare.shaped, bare.refused], [false, false, false]);
 });
 
 console.log('\nthe terms (legal.html, consent.js):');

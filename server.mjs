@@ -753,7 +753,7 @@ function waitFrom(w) {
 }
 const WAIT_HINT = (hostName, w) => `
 
-COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>> in a reply gives you a turn of your own once that long has passed, for as long as this page stays open: you are told how long it really was, and you speak first. Say how long, from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
+COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake (a phone or a computer gone to sleep holds it until it is looked at again): you are told how long it really was, and you speak first. Say how long (90s, 5m, 1h 30m; a number alone is minutes), from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you, with what you are keeping it for: after several in a row that may be all you still have of what was asked. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
   w.full ? `
 You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
   : w.left > 0 ? `
@@ -2026,12 +2026,12 @@ const lastAutoPost = new Map(); // presenceId -> ms of last autonomous post
 function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|\[[a-z]/gi, ' '); }
 
 // `waits`: this turn may set a wait (waitFrom). Asked for ten minutes of quiet,
-// a presence may set one and say nothing: that is a whole reply, so nothing
-// buys it words.
+// a presence may set one, or let one go, and say nothing: that is a whole
+// reply, in its first answer or asked again, so nothing buys it words.
 async function chatWithRescue(p, key, model, messages, image, paint, opts, waits = false) {
   let out = await p.chat(key, model, messages, image, paint, opts);
   if (out.ok && (!out.speech || out.speech === '…')) {
-    if (waits && out.wait?.ms) return { ...out, speech: '' };
+    if (waits && (out.wait?.ms || out.wait?.stop)) return { ...out, speech: '' };
     let retry;
     try { retry = await p.chat(key, model, messages, image, paint, { ...opts, noThink: true }); } catch (err) {
       // LET GO DURING THE RETRY (7 Dec 2026, the review of the hands). On a
@@ -2046,7 +2046,9 @@ async function chatWithRescue(p, key, model, messages, image, paint, opts, waits
       if (err?.name !== 'AbortError' && err?.name !== 'TimeoutError') throw err;
       return { ...thrownOut(err), usage: out.usage || null };
     }
-    if (retry.ok && retry.speech && retry.speech !== '…') {
+    const kept = waits && (retry.wait?.ms || retry.wait?.stop);
+    if (retry.ok && (kept || (retry.speech && retry.speech !== '…'))) {
+      if (kept && (!retry.speech || retry.speech === '…')) retry.speech = '';
       // Carry the first call's usage across. `out = retry` alone discarded it,
       // and the discarded one is the EXPENSIVE call — a wordless reply means a
       // deep think consumed the budget and returned nothing, so the turn we
@@ -5226,12 +5228,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // that never lands).
       let left = false;
       // WHOLE WITHOUT WORDS: an opening that chose silence, an answer given
-      // with the body, and a wait set in quiet ("ten minutes without a word,
+      // with the body, and a wait set, or let go, in quiet ("ten minutes without a word,
       // then tell me to get up"). The page asks none of these again (src/brain.js
       // silentOk), so nothing is bought for them here, and what they keep is
       // kept below: there is no retry for it to ride.
-      const quiet = !!waitHere && !!reached.wait?.ms;
-      const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet;
+      const quiet = () => !!waitHere && !!(reached.wait?.ms || reached.wait?.stop);
+      const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
       if (!whole() && !closed) {
         const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
         left = closed;
@@ -5243,13 +5245,14 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           out.usage.in += rescue.usage.in | 0;
           out.usage.out += rescue.usage.out | 0;
         }
-        if (rescue.ok && rescue.speech && rescue.speech !== '…') {
+        const hushed = !!waitHere && !!(rescue.wait?.ms || rescue.wait?.stop) && (!rescue.speech || rescue.speech === '…');
+        if (rescue.ok && (hushed || (rescue.speech && rescue.speech !== '…'))) {
           finalMood = rescue.mood || finalMood;
           finalForm = rescue.form || finalForm;
 
           finalScheme = rescue.scheme || finalScheme;
           finalMorph = rescue.morph || finalMorph;
-          speech = opening ? firstSentences(rescue.speech) : rescue.speech;
+          speech = hushed ? '' : opening ? firstSentences(rescue.speech) : rescue.speech;
           if (ownP && typeof rescue.model === 'string') answeredBy = rescue.model;   // the words said are the rescue's
           if (rescue.remember) remember = rescue.remember;
           if (rescue.memoryWrites) memoryWrites = rescue.memoryWrites;
@@ -5263,7 +5266,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           sse('mood', { mood: finalMood });
           if (finalForm) sse('form', { form: finalForm });
           if (finalScheme) sse('scheme', { scheme: finalScheme });
-          sse('text', { text: speech });
+          if (speech) sse('text', { text: speech });
           if (paintOut) sse('paint', { anchors: paintOut });
         }
       }

@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseWait, stripWait, scrubTags, makeLeadStreamParser, WAIT_MIN_MS, WAIT_MAX_MS, WAIT_WHY_MAX } from '../src/tags.mjs';
-import { createWaits, lengthWords, waitCue, waitNote, WAITS_IN_A_ROW, WAIT_AGAIN_MS, WAIT_SEEN_MS, WAIT_OLD_MS, WAIT_KEY } from '../src/wait.mjs';
+import { createWaits, lengthWords, waitCue, waitNote, waitLine, WAITS_IN_A_ROW, WAIT_AGAIN_MS, WAIT_OFFLINE_MS, WAIT_SEEN_MS, WAIT_OLD_MS, WAIT_KEY } from '../src/wait.mjs';
 import { createWaitChip } from '../src/wait-chip.js';
 import { createBreath, BREATH_SECONDS } from '../src/breath.js';
 
@@ -63,6 +63,16 @@ await ok('how long, in the ways it is said, and what it is for', () => {
     ['5m, one\n  two', 5 * M, 'one two'],
     // a length in the reason is not more of the wait
     ['5m, 30 seconds of breathing', 5 * M, '30 seconds of breathing'],
+    ['5m 30 pushups', 5 * M, '30 pushups'],
+    ['5m: 30 seconds of quiet', 5 * M, '30 seconds of quiet'],
+    ['5m:30 seconds of quiet', 5 * M, '30 seconds of quiet'],
+    ['5,30 pushups', 5 * M, '30 pushups'],
+    ['5,30 seconds of quiet', 5 * M, '30 seconds of quiet'],
+    // the second number said without its unit, and halves and quarters as they are said and written
+    ['1h 30, the oven', 90 * M, 'the oven'], ['1h 30 then the oven', 90 * M, 'the oven'], ['1 hour 30', 90 * M, ''], ['one hour thirty', 90 * M, ''],
+    ['1h:30m', 90 * M, ''], ['an hour and a half', 90 * M, ''], ['1,5 h', 90 * M, ''], ['0,5 h, up', 30 * M, 'up'], ['an hour and fifteen', 75 * M, ''],
+    ['an hour and a quarter', 75 * M, ''], ['an hour and three quarters, tea', 105 * M, 'tea'], ['2h 15, x', 135 * M, 'x'], ['3 hours and 20', 200 * M, ''],
+    ['1 min 30', 90 * S, ''], ['1,5', 90 * S, ''],
   ];
   for (const [words, ms, why] of reads) assert.deepEqual(block(words), { ms, why }, words);
 });
@@ -75,7 +85,7 @@ await ok('a second length joins the first only when it is smaller, and a fence i
 
 await ok('what holds no length is said to hold none, never guessed at', () => {
   for (const words of ['until six, dinner', 'a while', '0m', '3 months', '10 things to do', '1:30, x', '5:30 tea', '5-10 minutes', '5 to 10 minutes', '.5h',
-    'two and a half hours', 'twenty five minutes', 'tea', 'soon, to see how you are']) {
+    'two and a half hours', 'twenty five minutes', 'tea', 'soon, to see how you are', 'stopwatch', 'off to bed in 5m', '1:30', '10-15 minutes, x']) {
     assert.deepEqual(block(words), { unread: words }, words);
   }
   assert.equal(block('until ' + 'x'.repeat(500)).unread.length, WAIT_WHY_MAX);
@@ -91,9 +101,11 @@ await ok('shorter and longer than a wait may be: held to the edge, and what it a
   assert.equal(block('5m, ' + 'y'.repeat(900)).why.length, WAIT_WHY_MAX);
 });
 
-await ok('letting it go, the first block only, with no colon, and what is no wait at all', () => {
-  for (const s of ['<<wait stop>>', '<<wait: stop>>', '<<wait: cancel>>', '<< Wait : Stop. >>', '<<wait off>>']) assert.deepEqual(parseWait(s), { stop: true }, s);
-  assert.deepEqual(parseWait('<<wait: 5m, one>> and <<wait: 9m, two>>'), { ms: 5 * M, why: 'one' });
+await ok('letting it go, the last one with a length, with no colon, and what is no wait at all', () => {
+  for (const s of ['<<wait stop>>', '<<wait: stop>>', '<<wait: cancel>>', '<< Wait : Stop. >>', '<<wait off>>', '<<wait stop, they are back>>', '<<wait: stop please>>']) assert.deepEqual(parseWait(s), { stop: true }, s);
+  // a new one takes the old one's place in the same breath too: the last with a length counts, whatever stands around it
+  for (const [s, ms, why] of [['<<wait: 5m, one>> and <<wait: 9m, two>>', 9 * M, 'two'], ['<<wait stop>> <<wait: 10m, tea>>', 10 * M, 'tea'], ['<<wait: 10m, tea>> <<wait stop>>', 10 * M, 'tea'],
+    ['<<wait: 5m, tea>> <<wait: until six, up>>', 5 * M, 'tea']]) assert.deepEqual(parseWait(s), { ms, why }, s);
   assert.deepEqual(parseWait('Sure. <<wait 5m, tea>>'), { ms: 5 * M, why: 'tea' });
   for (const s of ['', null, undefined, 'wait 5m', '<<wait>>', '<<wait: >>', '<<waiting: 5m>>', '<<wait: 5m', '<<journal: wait 5m>>']) assert.equal(parseWait(s), null, JSON.stringify(s));
 });
@@ -141,7 +153,14 @@ await ok('what the person is told, by name and with the reason', () => {
   assert.ok(waitNote('full', {}, 'Orion').startsWith('Orion has come back 12 times by itself with no word from you.'));
   assert.ok(waitNote('lost', W(), 'Orion').startsWith('Orion meant to come back now (“ask how the tea is”) and could not reach its mind.'));
   assert.ok(waitNote('old', W({ why: '' }), 'Orion').startsWith('Orion meant to come back, but more than a day has gone by'));
+  assert.equal(waitNote('live', W(), 'Orion'), 'Orion\'s wait is up (“ask how the tea is”). It speaks to you once the broadcast is over.');
   assert.equal(waitNote('nothing', W(), 'Orion'), '');
+});
+
+await ok('a thought of its own while a wait is under way is told of it (waitLine, tend.js)', () => {
+  for (const none of [null, undefined, {}, { full: true }]) assert.equal(waitLine(none), '');
+  assert.equal(waitLine({ left: 4 * M, why: 'ask how the tea is' }), 'A wait of your own is under way (“ask how the tea is”): it brings you back to your host in 4 minutes. If they asked for quiet until then, keep it.');
+  assert.equal(waitLine({ left: 0, why: '' }), 'A wait of your own is up: its turn comes as soon as the room is quiet.');
 });
 
 console.log('the page\'s clock (wait.mjs createWaits):');
@@ -150,11 +169,12 @@ console.log('the page\'s clock (wait.mjs createWaits):');
 // and turns that begin when it is asked for one and end when the test says how.
 const flush = () => new Promise((r) => setImmediate(r));
 function page({ store = new Map(), at = 1_000_000 } = {}) {
-  const p = { at, store, who: 'u1:orion', quiet: true, away: false, speaking: false, begins: true, turns: [], notes: [], drawn: undefined, draws: 0, ticking: null, lates: [], timers: 0 };
+  const p = { at, store, who: 'u1:orion', quiet: true, away: false, seen: true, speaking: false, begins: true, turns: [], notes: [], drawn: undefined, draws: 0, ticking: null, lates: [], floors: [], timers: 0 };
   p.waits = createWaits({
     who: () => p.who,
-    may: ({ late }) => { p.lates.push(late); return p.quiet; },
+    may: ({ late, floor }) => { p.lates.push(late); p.floors.push(floor); return p.quiet; },
     away: () => p.away,
+    seen: () => p.seen,
     speaking: () => p.speaking,
     go: (cue, w) => {
       if (!p.begins) return null;
@@ -328,6 +348,15 @@ await ok('the person is somewhere else on the page: they are told once that it i
   q.quiet = false;                 // at home, with the room busy: nothing to say, it speaks in a moment
   q.pass(6 * M);
   assert.deepEqual(q.notes, []);
+  // nobody would read it (a hidden tab): it is said when somebody can, and only once
+  const h = page();
+  h.waits.take(tea);
+  h.quiet = false; h.away = true; h.seen = false;
+  h.pass(6 * M);
+  assert.deepEqual(h.notes, []);
+  h.seen = true;
+  h.pass(5 * S);
+  assert.deepEqual(h.notes, [['held', tea.why]]);
 });
 
 await ok('its turn did not reach its mind: again in half a minute, then in two, then let go, and said', async () => {
@@ -354,17 +383,31 @@ await ok('its turn did not reach its mind: again in half a minute, then in two, 
   assert.deepEqual(WAIT_AGAIN_MS, [30 * S, 120 * S]);
 });
 
-await ok('offline is no try: it goes again as soon as it may. A mind that refuses is asked no more', async () => {
+await ok('offline is no try: it looks again less and less often, for as long as it takes. A mind that refuses is asked no more, and what it meant to come back for is said', async () => {
+  assert.deepEqual(WAIT_OFFLINE_MS, [5 * S, 15 * S, 60 * S]);
   const p = page();
   p.waits.take(tea);
   p.pass(5 * M);
-  for (let i = 0; i < 6; i++) { await p.turns[i].end('offline'); p.pass(S); }
-  assert.equal(p.turns.length, 7);
-  assert.deepEqual(p.notes, []);
+  for (const [i, pause] of [5, 15, 60, 60, 60, 60].map((s) => s * S).entries()) {
+    await p.turns[i].end('offline');
+    p.pass(pause - S);
+    assert.equal(p.turns.length, i + 1, `before its pause was over (${i})`);
+    p.pass(S);
+    assert.equal(p.turns.length, i + 2, String(i));
+  }
+  assert.deepEqual(p.notes, [], 'a site that cannot be reached counts as no try');
   await p.turns[6].end('never');
   p.pass(H);
   assert.equal(p.turns.length, 7);
-  assert.deepEqual(p.notes, [], 'the refusal itself was said in the room');
+  assert.deepEqual(p.notes, [['lost', tea.why]]);
+  // reached in between, the pauses begin again
+  const q = page();
+  q.waits.take(tea); q.pass(5 * M);
+  await q.turns[0].end('offline'); q.pass(5 * S);
+  await q.turns[1].end('offline'); q.pass(15 * S);
+  await q.turns[2].end('again'); q.pass(30 * S);
+  await q.turns[3].end('offline'); q.pass(5 * S);
+  assert.equal(q.turns.length, 5);
 });
 
 await ok('twelve times in a row with no word from them, and then it waits for one', async () => {
@@ -396,7 +439,7 @@ await ok('a try that never reached its mind does not count toward the twelve', a
   const p = page();
   p.waits.take({ ms: M, why: 'x' });
   p.pass(M);
-  for (let i = 0; i < 20; i++) { await p.turns[i].end('offline'); p.pass(S); }
+  for (let i = 0; i < 20; i++) { await p.turns[i].end('offline'); p.pass(M); }
   await p.turns[20].end('told');
   for (let i = 0; i < 11; i++) { assert.equal(p.waits.take({ ms: M, why: 'y' }), 'set', String(i)); p.pass(M); await p.turns.at(-1).end('told'); }
   assert.equal(p.waits.take({ ms: M, why: 'z' }), 'full');
@@ -442,7 +485,7 @@ await ok('a reload keeps it, with its time, its marks and the count; another acc
 });
 
 await ok('every mark comes along over a reload, and what is under way is not written over', () => {
-  const kept = { who: 'u1:orion', set: 400_000, due: 405_000, ms: 5 * S, why: 'x', asked: 2 * S, foreign: true, tries: 1, next: 1_020_000, held: true };
+  const kept = { who: 'u1:orion', set: 400_000, due: 405_000, ms: 5 * S, why: 'x', asked: 2 * S, foreign: true, tries: 1, off: 2, next: 1_020_000, held: true };
   const p = page({ store: new Map([[WAIT_KEY, JSON.stringify({ v: 1, row: 3, wait: kept })]]) });
   assert.equal(p.waits.resume(), true);
   assert.deepEqual(JSON.parse(p.store.get(WAIT_KEY)), { v: 1, row: 3, wait: kept });
@@ -455,14 +498,14 @@ await ok('every mark comes along over a reload, and what is under way is not wri
 });
 
 await ok('what the store holds is believed only whole', () => {
-  const w = { who: 'u1:orion', set: 999_000, due: 999_000 + 5 * M, ms: 5 * M, asked: 0, why: 'x', foreign: false, tries: 0, next: 0, held: false };
+  const w = { who: 'u1:orion', set: 999_000, due: 999_000 + 5 * M, ms: 5 * M, asked: 0, why: 'x', foreign: false, tries: 0, off: 0, next: 0, held: false };
   const back = (text) => { const p = page({ store: new Map([[WAIT_KEY, text]]) }); return p.waits.resume(); };
   assert.equal(back(JSON.stringify({ v: 1, row: 0, wait: w })), true);
   for (const bad of ['', '{', 'null', '7', JSON.stringify({ v: 2, row: 0, wait: w }), JSON.stringify({ v: 1, row: 0 }), JSON.stringify({ v: 1, wait: { ...w, due: w.due + 1 } }),
     JSON.stringify({ v: 1, wait: { ...w, ms: 1000, due: w.set + 1000 } }), JSON.stringify({ v: 1, wait: { ...w, ms: 7 * H, due: w.set + 7 * H } }), JSON.stringify({ v: 1, wait: { ...w, why: 7 } }),
     JSON.stringify({ v: 1, wait: { ...w, set: 'now' } }), JSON.stringify({ v: 1, wait: { ...w, set: null, due: 5 * M } }), JSON.stringify({ v: 1, wait: { ...w, set: 2_000_000, due: 2_000_000 + 5 * M } })]) assert.equal(back(bad), false, bad);
   // what is no number, or runs too long, is put right as it is read
-  const mended = page({ store: new Map([[WAIT_KEY, JSON.stringify({ v: 1, row: -4, wait: { ...w, why: 'y'.repeat(300), asked: 'x', tries: -5, next: 'later' } })]]) });
+  const mended = page({ store: new Map([[WAIT_KEY, JSON.stringify({ v: 1, row: -4, wait: { ...w, why: 'y'.repeat(300), asked: 'x', tries: -5, off: 'x', next: 'later' } })]]) });
   assert.equal(mended.waits.resume(), true);
   assert.deepEqual(JSON.parse(mended.store.get(WAIT_KEY)), { v: 1, row: 0, wait: { ...w, why: 'y'.repeat(200) } });
   // a browser that keeps nothing at all: the wait lasts as long as the page
@@ -510,6 +553,35 @@ await ok('a turn that fails after the page became someone else\'s is not tried a
   assert.equal(p.waits.view(), null);
   p.pass(H);
   assert.equal(p.turns.length, 1);
+});
+
+await ok('up: could it go this instant, but for the presence speaking on its own', async () => {
+  const p = page();
+  assert.equal(p.waits.up(), false, 'nothing is waiting');
+  p.waits.take(tea);
+  assert.equal(p.waits.up(), false, 'not before its time');
+  p.quiet = false;
+  p.pass(6 * M);
+  assert.deepEqual([p.turns.length, p.waits.up()], [0, false], 'the room is not quiet');
+  p.quiet = true;
+  assert.equal(p.waits.up(), true);
+  assert.equal(p.floors.at(-1), false, 'asked as if the presence had given up the floor');
+  assert.equal(p.waits.tryNow(), true);
+  assert.equal(p.floors.at(-1), true);
+  assert.equal(p.waits.up(), false, 'its turn is running');
+  await p.turns[0].end('again');
+  assert.equal(p.waits.up(), false, 'not before it goes again');
+  const q = page();
+  q.speaking = true; q.waits.take({ ms: 5 * S, why: '' }); q.at += H;
+  assert.equal(q.waits.up(), false, 'its own words are not over');
+});
+
+await ok('what the site is told of one written under someone else\'s words: that it is there, not what it says', () => {
+  const p = page();
+  p.waits.take(tea, { foreign: true });
+  assert.deepEqual(p.waits.info(), { left: 5 * M, why: '' });
+  p.waits.take(tea);
+  assert.deepEqual(p.waits.info(), { left: 5 * M, why: tea.why });
 });
 
 await ok('a lid shut for more than a day: let go, and said', () => {
@@ -618,6 +690,10 @@ await ok('the card: how long is left, what it is for, and one press lets it go',
   assert.equal(doc.body.kids.length, 1, 'one card, used again');
   x.on.click();
   assert.equal(gone, 1);
+  // a long reason is cut short: a press on it shows the whole, another cuts it again, and a card that goes forgets it
+  reason.on.click(); assert.ok('whole' in box.dataset);
+  reason.on.click(); assert.ok(!('whole' in box.dataset));
+  reason.on.click(); chip.draw(null); assert.ok(!('whole' in box.dataset));
 });
 
 await ok('the breath: six to the minute, in over a few seconds and out the same way, never in a step', () => {
@@ -676,7 +752,7 @@ const part = (from, to) => {
   assert.ok(a > 0 && MAIN.indexOf(from, a + 1) < 0, `once in main.js: ${from}`);
   return MAIN.slice(a, MAIN.indexOf(to, a) + to.length);
 };
-const WIRING = [part('const waitChip = createWaitChip(', '\n});\n'), part('function untold(r) {', '\n}\n'), part('function howItWent(r) {', '\n}\n')].join('');
+const WIRING = [part('const waitChip = createWaitChip(', '\n});\n'), part('function untold(r) {', '\n}\n'), part('function refuses(r) {', '\n}\n'), part('function howItWent(r) {', '\n}\n')].join('');
 const REFUSED = new Set(/export const REFUSED = new Set\(\[([^\]]+)\]\)/.exec(read('src/tend.js'))[1].match(/\w+/g));
 
 // a room of the person's own, signed in and quiet, with that wiring in it. An ordinary visit: no opening line was said
@@ -685,7 +761,7 @@ function room({ begins = true } = {}) {
   const r = { at: 1_000_000, drawn: [], breaths: [], toasts: [], asked: [], homes: 0, tick: null, end: null, kept: new Map() };
   const d = r.d = {
     account: { id: 'u1' }, myPresence: { handle: 'orion' }, presenceName: () => 'Orion', waits: null,
-    busy: false, currentSpeak: null, micHeld: () => false, queued: [], browsesHere: () => true,
+    busy: false, currentSpeak: null, aloud: () => false, micHeld: () => false, queued: [], browsesHere: () => true, room: { mode: 'host' }, noticeBusy: () => false,
     social: { isHosting: () => false }, navigator: { onLine: true }, document: { hidden: false },
     sessionStorage: { getItem: (k) => r.kept.get(k) ?? null, setItem: (k, v) => r.kept.set(k, v), removeItem: (k) => r.kept.delete(k) },
     handle: (said, picture, how) => {
@@ -740,17 +816,20 @@ await ok('what holds its turn back, each on its own', () => {
   const holds = {
     'a turn is running': (d) => { d.busy = true; },
     'something is being said': (d) => { d.currentSpeak = {}; },
+    'a line is being said outside a turn (the life, a game)': (d) => { d.aloud = () => true; },
     'somebody is at the microphone': (d) => { d.micHeld = () => true; },
     'words of the person\'s wait to be sent': (d) => { d.queued = ['and another thing']; },
     'they are somewhere else on the page': (d) => { d.browsesHere = () => false; },
     'the room is live': (d) => { d.social = { isHosting: () => true }; },
     'there is no network': (d) => { d.navigator = { onLine: false }; },
   };
-  assert.equal(room().opts.may({ late: 0 }), true, 'a quiet room of their own');
+  assert.equal(room().opts.may({ late: 0, floor: true }), true, 'a quiet room of their own');
   for (const [why, hold] of Object.entries(holds)) {
     const r = room();
     hold(r.d);
-    assert.equal(r.opts.may({ late: 0 }), false, why);
+    assert.equal(r.opts.may({ late: 0, floor: true }), false, why);
+    // its own speaking is the one thing it can give up (airden.js); everything else still holds it
+    assert.equal(r.opts.may({ late: 0, floor: false }), why === 'a turn is running', why);
   }
   const hidden = room();
   hidden.d.document = { hidden: true };
@@ -779,6 +858,7 @@ await ok('how its turn went, from what the reply was', () => {
     [{ why: 'reload', local: true }, 'told'],
     [{ speech: 'how is the tea?' }, 'told'], [{ seeded: true, speech: '' }, 'told'], [{ hands: { text: 'x' } }, 'told'],
     [{ wait: { ms: 5 * M }, speech: '' }, 'told'],
+    [{ paint: [{}], speech: '' }, 'told'], [{ shaped: true, speech: '' }, 'told'], [{ refused: true, local: true, speech: 'Your plan is out.' }, 'never'], [{ local: true, speech: '' }, 'again'],
   ];
   assert.equal(REFUSED.size, 4);
   for (const [reply, how] of went) assert.equal(howItWent(reply), how, JSON.stringify(reply));
@@ -798,11 +878,31 @@ await ok('what the person is told: once if they are elsewhere, with the way home
   assert.deepEqual([r.toasts.length, r.toasts[1][0], r.toasts[1].length], [2, waitNote('unread', { words: 'until six' }, 'Orion'), 2]);
   r.opts.note('nothing to say', {});
   assert.equal(r.toasts.length, 2);
+  // on the air at home: it waits for the end of the broadcast, and there is nowhere to go
+  const live = room();
+  live.d.waits.take(tea);
+  live.d.social = { isHosting: () => true };
+  live.pass(6 * M);
+  assert.deepEqual([live.toasts.length, live.toasts[0][0], live.toasts[0].length], [1, waitNote('live', tea, 'Orion'), 2]);
+  // nobody is looking: said once there is somebody
+  const away = room();
+  away.d.browsesHere = () => false; away.d.noticeBusy = () => true;
+  away.d.waits.take(tea);
+  away.pass(6 * M);
+  assert.equal(away.toasts.length, 0);
+  away.d.noticeBusy = () => false;
+  away.pass(2 * S);
+  assert.equal(away.toasts.length, 1);
+  // in another's room the orb is theirs, and does not breathe for this
+  const visiting = room();
+  visiting.d.room = { mode: 'guest' };
+  visiting.d.waits.take(tea);
+  assert.equal(visiting.breaths.at(-1), false);
 });
 
 await ok('where the page asks for its turn, and where it is picked up after a reload', async () => {
   // after the person's own words and its hands' news, and before it listens again: at the end of a reply, and between two listens
-  assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(waits\?\.tryNow\(\)\) return;\n[\s\S]{0,300}?voice/);
+  assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(!result\?\.wait && waits\?\.tryNow\(\)\) return;[^\n]*\n[\s\S]{0,300}?voice/);   // (a turn that set one, or let it go, gives no old one its turn: the new word is taken first, in handle)
   assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);
   assert.match(MAIN, /\n  if \(tryHandsBack\(\)\) return;[^\n]*\n  if \(waits\?\.tryNow\(\)\) return;/);
   // (what a turn tells the site and which replies set one: room-hands.test.mjs, run beside the hands' own reach)
@@ -824,10 +924,14 @@ await ok('where the page asks for its turn, and where it is picked up after a re
   assert.equal(picked, 2, 'with no intro it is picked up at once');
 });
 
-await ok('signing out lets go of the one this tab was keeping', () => {
-  const brain = read('src/brain.js'), at = brain.indexOf('export function forgetAccount(');
-  assert.ok(at > 0);
-  assert.ok(brain.slice(at, brain.indexOf('\n}\n', at)).includes(`sessionStorage.removeItem('${WAIT_KEY}')`));
+await ok('signing out lets go of the one this tab was keeping, and of the one every other tab keeps', () => {
+  const brain = read('src/brain.js'), body = (start) => { const at = brain.indexOf(start); assert.ok(at > 0, start); return brain.slice(at, brain.indexOf('\n}\n', at)); };
+  assert.ok(body('export function forgetAccount(').includes('\n  forgetWait();\n'));
+  // (another tab hears that the browser is someone else's now, or nobody's, and starts again: without the wait it kept)
+  assert.ok(body('function watchOwner(').includes('{ forgetWait(); reloadPage(); }'));
+  const gone = [];
+  new Function('sessionStorage', `${/\nfunction forgetWait\(\) \{.*\}\n/.exec(brain)[0]}; forgetWait();`)({ removeItem: (k) => gone.push(k) });
+  assert.deepEqual(gone, [WAIT_KEY]);
 });
 
 // (the rows above hand the wiring its names. In the page they have to be brought in, from files that give them.)
@@ -844,10 +948,23 @@ await ok('the card is drawn only beside the orb, the terms say what the code doe
   assert.ok(read('styles.css').includes('.wait-chip[hidden], body:is(.panel-open, .gated, .viewing) .wait-chip { display: none; }'));
   const terms = /<li id="terms-waits">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
   assert.deepEqual([WAIT_MIN_MS, WAIT_MAX_MS, WAITS_IN_A_ROW], [5 * S, 6 * H, 12]);
-  for (const words of ['on your own home screen', 'from five seconds to six hours', 'one press lets it go', 'After twelve in a row with no word from you', 'closing the tab or signing out ends it']) {
+  for (const words of ['on your own home screen', 'from five seconds to six hours', 'one press lets it go', 'After twelve in a row with no word from you', 'signing out ends it, and so does closing the tab']) {
     assert.ok(terms.includes(words), `the terms do not say: ${words}`);
   }
   assert.match(read('package.json'), / && node test\/wait\.test\.mjs"/, 'this file is not in npm test');
+});
+
+await ok('where it sits: at the orb’s foot in a narrow window, over its windows while it is awake, and the whole of a long reason on a press', () => {
+  const css = read('styles.css');
+  // in a narrow window the corner is the house's name, the model's line and the row that opens under it
+  const narrow = /@media \(max-width: 720px\) \{[^\n]*\n\s*\.wait-chip \{([^}]*)\}/.exec(css)?.[1] || '';
+  assert.match(narrow, /top: calc\(50dvh \+ 30vmin - 42px\);/);
+  assert.match(narrow, /left: var\(--hole-l, 0px\); right: var\(--hole-r, 0px\); width: fit-content; margin: 0 auto;/);
+  // while it is awake its thoughts' window opens in that corner: the card is over it, so its ✕ can always be pressed
+  const awake = /\nbody\.alive:not\(\.dancing\) \.wait-chip \{([^}]*)\}/.exec(css)?.[1] || '';
+  const card = +/z-index: (\d+);/.exec(awake)?.[1], windows = +/\n\.mind-win \{[^}]*z-index: (\d+);/.exec(css)?.[1];
+  assert.ok(card > windows, `the card (${card}) is not over its windows (${windows})`);
+  assert.match(css, /\n\.wait-chip:is\(\[data-whole\], :focus-within\) \.wc-why \{ white-space: normal;/);
 });
 
 console.log(`\n${passed} checks passed.`);

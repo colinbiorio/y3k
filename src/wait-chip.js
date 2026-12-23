@@ -20,6 +20,7 @@ export function createWaitChip({ letGo, name = () => 'Your presence', doc = docu
     x.type = 'button'; x.textContent = '✕'; x.title = 'Let this wait go';
     x.setAttribute('aria-label', 'Let this wait go');
     x.addEventListener('click', () => letGo());
+    why.addEventListener('click', () => { if ('whole' in box.dataset) delete box.dataset.whole; else box.dataset.whole = ''; });   // a long reason is cut short: a press shows the whole of it
     box.append(ring, time, why, x);
     doc.body.append(box);
     return { box, ring, time, why };
@@ -29,7 +30,7 @@ export function createWaitChip({ letGo, name = () => 'Your presence', doc = docu
   // there is nothing to count. The reason is the presence's own words: it goes
   // in as text and never as markup, and the whole of it is the card's title.
   function draw(view) {
-    if (!view) { if (card) card.box.hidden = true; return; }
+    if (!view) { if (card) { card.box.hidden = true; delete card.box.dataset.whole; } return; }
     card ||= make();
     const due = view.state === 'due';
     const back = `${name()} comes back by itself`;

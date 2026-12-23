@@ -376,7 +376,7 @@ try {
   await ok('a turn whose page keeps waits is told of them in a few plain lines; the one it sets comes back on done, never spoken', async () => {
     const { job, res } = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, wait: {} }), '[calm orb] Back in five. <<wait: 5m, ask how the tea is>>');
     const hint = waitHint(job.system);
-    assert.match(hint, /^COMING BACK BY YOURSELF\. <<wait: 5m, what you mean to do then>> in a reply gives you a turn of your own once that long has passed, for as long as this page stays open:/);
+    assert.match(hint, /^COMING BACK BY YOURSELF\. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake \(a phone or a computer gone to sleep holds it until it is looked at again\):/);
     assert.match(hint, /When wren asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it\./);
     assert.match(hint, /wren sees it counting down with your reason beside it, so keep that to a few words, and can let it go too\.\nNone is set now\.$/);
     assert.ok(!/\b(NEVER|MUST)\b|you must/.test(hint), 'the hint shouts');
@@ -471,9 +471,20 @@ try {
     assert.deepEqual([onKey.available, onKey.speech, onKey.wait], [true, '', TEN]);
   });
 
-  await ok('…a reply with only its wait let go, or a length nobody can read, is asked for words once more, and what it asked stays', async () => {
+  await ok('…letting it go without a word is one too, and so is either of them in a second answer, when the first came back empty', async () => {
     for (const path of ROADS) {
-      for (const [text, wait] of [['[calm] <<wait stop>>', { stop: true }], ['[calm] <<wait: until six>>', { unread: 'until six' }]]) {
+      const gone = await hushAsks(path, ['[calm] <<wait stop>>']);
+      assert.deepEqual([gone.asked, gone.res.speech, gone.res.wait], [1, '', { stop: true }], path);
+      for (const [second, wait] of [['[calm] <<wait: 10m, get up>>', { ms: 600000, why: 'get up' }], ['[calm] <<wait stop>>', { stop: true }]]) {
+        const { asked, res } = await hushAsks(path, ['[calm]', second]);
+        assert.deepEqual([asked, res.speech, res.wait], [2, '', wait], `${path} ${second}`);
+      }
+    }
+  });
+
+  await ok('…a length nobody can read, and nothing beside it, is asked for words once more, and what it asked stays', async () => {
+    for (const path of ROADS) {
+      for (const [text, wait] of [['[calm] <<wait: until six>>', { unread: 'until six' }]]) {
         const { asked, res } = await hushAsks(path, [text, '[calm] Done.']);
         assert.deepEqual([asked, res.speech, res.wait], [2, 'Done.', wait], `${path} ${text}`);
         // …unless the words bring their own
@@ -481,7 +492,7 @@ try {
         assert.deepEqual([own.asked, own.res.wait], [2, { ms: 5000, why: 'hold', asked: 4000 }], `${path} ${text}`);
       }
       // asked again and still without a word, it said nothing: what it wrote rides the page's own asking again, never kept twice
-      const mute = `[calm] <<wait stop>> <<journal: a gull hour, never said>>`;
+      const mute = `[calm] <<wait: until six>> <<journal: a gull hour, never said>>`;
       assert.equal((await hushAsks(path, [mute, mute])).asked, 2);
       const graph = await fetch(`${BASE}/api/memorygraph/hush`, { headers: { cookie: hush } }).then((r) => r.text());
       assert.ok(!graph.includes('a gull hour'), `${path}: a reply that said nothing kept its line, and the next asking keeps it again`);

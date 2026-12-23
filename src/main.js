@@ -49,7 +49,7 @@ import { kodeLine } from './kode-route.mjs';
 import { openTravel } from './travel.js';
 import { createHomeRun, outcomeWords } from './home-run.js';
 import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
-import { createWaits, waitNote, WAIT_SEEN_MS } from './wait.mjs';
+import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
@@ -1091,6 +1091,11 @@ let lastSaid = '';         // what the person last said in the room, given to th
 let handsTelling = false;  // the turn that tells their news is running
 let roomHands = null;      // the hands' controller and card (made beside home-run's, below)
 let waits = null;          // its own wait to come back by itself (src/wait.mjs; made below, after the hands)
+// A LINE SAID OUTSIDE A TURN (codeLink.speak: the life's, a game's, how its
+// hands' work went) sets neither `busy` nor `currentSpeak`. This is until when
+// it may still be heard, at most, so nothing of the presence's own starts over it.
+let aloudUntil = 0;
+const aloud = () => Date.now() < aloudUntil;
 // at work, or back and not yet told: the room does not go live meanwhile, and they are not used on the air
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
@@ -1315,7 +1320,8 @@ const codeLink = {
     const t = String(text || '').trim();
     if (!t || busy) { onEnd?.(); return () => {}; }
     let done = false;
-    const finish = () => { if (done) return; done = true; body.setSpeaking(false); body.setAudioLevel(0); onEnd?.(); };
+    const until = aloudUntil = Date.now() + Math.max(15000, t.length * 220);
+    const finish = () => { if (done) return; done = true; if (aloudUntil === until) aloudUntil = 0; body.setSpeaking(false); body.setAudioLevel(0); onEnd?.(); };
     body.setSpeaking(true);
     const sp = voice.speaker({ ...settings.speakWith(settings.getActive()), onLevel: (v, hz) => body.setAudioLevel(v, hz), onEnd: finish });
     sp.push(t); sp.end();
@@ -1391,6 +1397,7 @@ const tend = createTend({
   // What is playing in the room, as one line, read fresh at each beat. Empty
   // when nothing is playing, so a silent room costs the presence nothing.
   getMusic: () => nowPlayingLine(music.state()),
+  getWait: () => waitLine(waits?.info()),
   // A one-shot aside: the last thing the host said mid-autonomy, surfaced to the
   // presence on its next beat as a suggestion it may follow or fold in.
   getHostAside: () => { const a = hostAside; hostAside = null; return a; },
@@ -1453,8 +1460,8 @@ const airden = createAirden({
       // the site could not be reached: said as that (brain.js whyLine), not as the provider
       (e) => ({ available: false, reason: 'network', ...(e?.name === 'TypeError' ? { why: 'offline' } : {}) })),
   context: () => ({ exchange: recentTurns(4), heard: strangerInWindow(), tz: localTz(), keyFields: keyFields() }),
-  floor: { held: () => busy, take: () => { busy = true; }, give: () => { busy = false; flushQueued(); } },
-  waiting: () => queued.length > 0,
+  floor: { held: () => busy, take: () => { busy = true; }, give: () => { busy = false; if (!flushQueued()) waits?.tryNow(); } },
+  waiting: () => queued.length > 0 || !!waits?.up(),   // something of theirs, or its own wait come up (src/wait.mjs)
   gen: () => roomGen,
   // its own voice, the one you chose (the browser's when its service has no
   // key of yours, voice.js browserVoice); a browser that cannot speak reads instead
@@ -2036,7 +2043,7 @@ function browsesHere() {
 // one of orion's turns — whether the visitor prompted it (handle) or orion is
 // speaking first, unprompted (openingMoment). onSettled fires exactly once when
 // the turn has fully landed (speech done, UI back to calm).
-async function runReply(call, onSettled, { wake = false } = {}) {
+async function runReply(call, onSettled, { wake = false, unasked = false } = {}) {
   busy = true;
   body.setMood('thinking');
   setMoodTag('thinking');
@@ -2075,7 +2082,7 @@ async function runReply(call, onSettled, { wake = false } = {}) {
     // …then tell what its hands came back with (tryHandsBack)…
     if (tryHandsBack()) return;
     // …then the turn its own wait has come to (src/wait.mjs)…
-    if (waits?.tryNow()) return;
+    if (!result?.wait && waits?.tryNow()) return;   // (a reply that says something of its wait: that is taken first, in handle)
     // …otherwise, in voice conversation mode, listen for the next message.
     if (voiceMode) armListen();
   };
@@ -2168,6 +2175,9 @@ async function runReply(call, onSettled, { wake = false } = {}) {
     });
   } catch { result = null; } // a failed turn still settles the UI below
   answered();
+  // A turn nobody asked for (its wait's, its hands' news) that did not reach its
+  // mind is asked again, without a word: only a mind that refuses is said, once.
+  if (unasked && result?.notice && !refuses(result)) result = { ...result, speech: '' };
   speedReadout.done(result?.speed);
   // THE NAME SAYS WHAT ANSWERED (Colin, 6 Dec 2026: "it says fable now, but i'm
   // using opus 5.5"): on your own sign-in, the model Claude Code says took this
@@ -2223,6 +2233,8 @@ async function runReply(call, onSettled, { wake = false } = {}) {
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
   return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+    // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again
+    held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
     nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
@@ -2245,9 +2257,11 @@ function goLiveAndPublish(gen, hosting, r) {
 // `page`: a page it opened, brought back (pageTurn): { cue, page }; or its
 // hands' news, { cue } (tryHandsBack). `foreign`: someone else's words came
 // with it some other way (all of the hands' news), and the turn is marked as
-// one with a page.
+// one with a page. `unasked`: nobody asked for this turn (its own wait's, its
+// hands' news), so it is never published, and what goes wrong with it is asked
+// again rather than said.
 // → the turn (runReply's), or nothing when none ran.
-async function handle(text, attachedImage, { private: priv = false, page = null, foreign = false } = {}) {
+async function handle(text, attachedImage, { private: priv = false, page = null, foreign = false, unasked = false } = {}) {
   if (busy) return;
   // a page that came back while they were speaking (pageTurn) goes with what they say now
   if (!priv && !page && queued[0]?.page && !queued[0].private) {
@@ -2309,7 +2323,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? roomHands.info() : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv });
+    hands: offered ? roomHands.info() : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv, unasked });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2320,7 +2334,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     chatInput.value = [text, chatInput.value.trim()].filter(Boolean).join('\n');
     autoGrow(chatInput);
   }
-  if (!priv) goLiveAndPublish(gen, hosting, r);
+  if (!priv && !unasked) goLiveAndPublish(gen, hosting, r);
   // nothing chosen to think on: the one-click key, in place of the line that
   // says so (runReply left that line unsaid when the card could show)
   if (r?.nobrain && !priv) showWake();
@@ -2355,7 +2369,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // WHEN IT MEANS TO COME BACK (src/wait.mjs): counted from the end of its
   // words and shown on its small card. One written with someone else's words in
   // the window leads to a turn that is treated the same way.
-  if (roomGen === gen && browse && hosting && r?.wait && !r.local && !r.seeded) waits?.take(r.wait, { foreign: stranger || r.held === true });
+  if (roomGen === gen && browse && hosting && r?.wait && !r.local && !r.seeded) waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, above)
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2364,8 +2378,8 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   if (roomGen === gen && hosting && tend.isAlive() && r?.speech && !r.seeded && !r.local) {
     windows.monoAppend(r.speech);
     if (!priv) {
-      tend.noteChat(r.speech);
-      if (social.isHosting()) social.publishMonologue(hosting, r.speech);
+      tend.noteChat(r.speech, unasked);
+      if (social.isHosting() && !unasked) social.publishMonologue(hosting, r.speech);
     }
   }
   return r;
@@ -2606,14 +2620,17 @@ waits = createWaits({
   store: (() => { try { return sessionStorage; } catch { return null; } })(),
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   speaking: () => busy || !!currentSpeak,
-  may: ({ late }) => !busy && !currentSpeak && !micHeld() && !queued.length && browsesHere() && !social.isHosting()
+  // floor false: would it go if the presence, speaking on its own, gave up the floor? (airden's `waiting`, above)
+  may: ({ late, floor }) => (!floor || !busy) && !currentSpeak && !aloud() && !micHeld() && !queued.length && browsesHere() && !social.isHosting()
     && navigator.onLine !== false && (late < WAIT_SEEN_MS || !document.hidden),
-  away: () => !browsesHere(),
-  go: (cue, w) => { const turn = handle('', null, { page: { cue }, foreign: w.foreign }); return busy ? turn.then(howItWent) : null; },
-  changed: (v) => { waitChip.draw(v); body.breathe?.(v?.state === 'waiting'); },
+  away: () => !browsesHere() || social.isHosting(),
+  seen: () => !noticeBusy(),
+  go: (cue, w) => { const turn = handle('', null, { page: { cue }, foreign: w.foreign, unasked: true }); return busy ? turn.then(howItWent) : null; },
+  changed: (v) => { waitChip.draw(v); body.breathe?.(v?.state === 'waiting' && room?.mode === 'host'); },   // (in another's room the orb is theirs)
   note: (kind, w) => {
-    const words = waitNote(kind, w, presenceName());
-    if (kind === 'held') toastTo(words, 9000, () => showHome());
+    const live = kind === 'held' && social.isHosting();   // it waits for the broadcast's end, and they may be home already
+    const words = waitNote(live ? 'live' : kind, w, presenceName());
+    if (kind === 'held' && !live) toastTo(words, 9000, () => showHome());
     else if (words) toast(words, 9000);
   },
 });
@@ -2631,11 +2648,12 @@ waits = createWaits({
 let handsBackTimer = 0;
 const SHOT_MAX = 400000;   // a picture this long in base64 would crowd the conversation out: the words go alone
 const HANDS_AGAIN = [5000, 30000, 120000];   // a telling that did not reach the conversation goes again after these, then is let go
+const HANDS_OFFLINE = [5000, 15000, 60000];   // the site could not be reached: looked for again after these, the last for as long as it takes
 function tryHandsBack() {
   clearTimeout(handsBackTimer); handsBackTimer = 0;
   if (!handsBack.length || handsTelling) return false;
   const wait = (handsBack[0].after || 0) - Date.now();   // one tried again waits its turn, and what came after waits behind it
-  if (wait > 0 || busy || currentSpeak || micHeld() || queued.length || !browsesHere() || social.isHosting() || navigator.onLine === false) {
+  if (wait > 0 || busy || currentSpeak || aloud() || micHeld() || queued.length || !browsesHere() || social.isHosting() || navigator.onLine === false) {
     handsBackTimer = setTimeout(tryHandsBack, Math.max(1000, wait));
     return false;
   }
@@ -2646,7 +2664,7 @@ function tryHandsBack() {
   const picture = thumb && thumb.length <= SHOT_MAX && !next.bare ? thumb : null;
   const done = picture ? next.done : { ...next.done, shot: null };   // the words say there is a picture only when there is
   handsTelling = true;
-  const turn = handle('', picture, { page: { cue: cueWords(done, { ask: next.ask }) }, foreign: true });
+  const turn = handle('', picture, { page: { cue: cueWords(done, { ask: next.ask }) }, foreign: true, unasked: true });
   if (!busy) {   // it did not start (handle returned before its turn): asked again in a second
     handsTelling = false;
     handsBack.unshift(next);
@@ -2654,9 +2672,12 @@ function tryHandsBack() {
     return false;
   }
   turn.then((r) => {
-    if (r?.why === 'offline') handsBack.unshift(next);                 // nothing was sent: again, once they are back online
+    if (r?.why === 'offline') {   // not counted: the site is looked for again, less and less often
+      const off = (next.off || 0) + 1;
+      handsBack.unshift({ ...next, off, after: Date.now() + HANDS_OFFLINE[Math.min(off, HANDS_OFFLINE.length) - 1] });
+    }
     else if (r?.unsent && picture) handsBack.unshift({ ...next, bare: true });   // the picture did not fit: the words alone
-    else if (untold(r)) handsAgain(next);
+    else if (!refuses(r) && untold(r)) handsAgain(next);   // (a mind that refuses has said so, and would again)
   }, () => handsAgain(next)).finally(() => {
     handsTelling = false;
     if (handsBack.length && !handsBackTimer) handsBackTimer = setTimeout(tryHandsBack, 1000);
@@ -2665,19 +2686,24 @@ function tryHandsBack() {
 }
 // A TELLING THAT DID NOT REACH THE CONVERSATION: the room changed under it
 // (runReply's null), the brain did not answer it (a notice: brain.js `local`),
-// or the turn broke before a word or a reach. One partly said, or answered
-// with the body alone (`seeded`), was heard and is kept: never said twice. A
-// page that is another account's now ('reload') is reloading for whoever is
-// here, and the news is not theirs.
+// or the turn broke before a word or a reach. One partly said (`seeded`), or
+// answered with the body alone (a colour, a shape), was heard and is kept:
+// never said twice. A page that is another account's now ('reload') is
+// reloading for whoever is here, and the news is not theirs.
 function untold(r) {
   if (!r) return true;
   if (r.why === 'reload') return false;
-  return !!r.local || (!r.seeded && !r.speech && !r.hands && !r.wait);   // (a wait set in quiet is a whole reply)
+  return !!r.local || (!r.seeded && !r.speech && !r.hands && !r.wait && !r.paint && !r.shaped);   // (a wait set in quiet is a whole reply)
+}
+// ITS MIND REFUSES: no key, no credit, its plan's limit, signed out. Asked again
+// in a minute it says the same, and the notice for that has been said.
+function refuses(r) {
+  return !!r?.nobrain || r?.refused === true || REFUSED.has(r?.why);
 }
 // How a turn of its own went, for the wait it came from (src/wait.mjs `go`).
 function howItWent(r) {
-  if (r?.why === 'offline') return 'offline';               // nothing was sent
-  if (r?.nobrain || REFUSED.has(r?.why)) return 'never';    // its mind refuses, and the notice for that has been said
+  if (r?.why === 'offline') return 'offline';   // the site could not be reached: looked for again, and not counted
+  if (refuses(r)) return 'never';
   return untold(r) ? 'again' : 'told';
 }
 function handsAgain(next) {

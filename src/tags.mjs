@@ -1288,18 +1288,19 @@ export function stripHands(s) {
 // 2026). A presence asked to come back in five minutes said yes, and nothing
 // ever woke it: a conversation had no clock of its own. The page keeps the
 // time (src/wait.mjs) and gives it a turn when the time is up. <<wait stop>>
-// (or <<wait: stop>>, <<wait: cancel>>) lets the wait go. The first block in a
-// reply only. → { ms, why } with `asked` beside them when what it asked for was
-// shorter or longer than a wait may be, { stop: true }, { unread } when the
-// words are there and no length can be read in them ("until six"), or null.
+// (or <<wait: stop>>, <<wait: cancel>>) lets the wait go. One wait comes of a
+// reply: the last block with a length in it, for one beside it, or a stop before
+// or after it, only made room ("<<wait stop>> <<wait: 10m, tea>>").
+// → { ms, why } with `asked` beside them when what it asked for was shorter or
+// longer than a wait may be, { stop: true }, { unread } when the words are
+// there and no length can be read in them ("until six"), or null.
 // Never spoken, and stripWait keeps its words from being read as colours.
 // Linear by construction: a try at it ends at the next '<<' or '>>', so there
 // is nothing to cut off first (closable).
 export const WAIT_MIN_MS = 5_000;
 export const WAIT_MAX_MS = 6 * 3_600_000;
 export const WAIT_WHY_MAX = 200;
-const WAIT_BLOCK = /<<\s*wait(?:\s*:\s*|\s+)(?!\s)((?:[^<>]|<(?!<)|>(?!>))+)>>/i;
-const WAIT_BLOCKS = /<<\s*wait(?:\s*:\s*|\s+)(?!\s)(?:[^<>]|<(?!<)|>(?!>))+>>/gi;
+const WAIT_BLOCKS = /<<\s*wait(?:\s*:\s*|\s+)(?!\s)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
 const WAIT_UNITS = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1_000 };
 const WAIT_NUMBERS = {
   'half an': 0.5, 'half a': 0.5, half: 0.5, 'a half': 0.5, 'a quarter of an': 0.25, 'quarter of an': 0.25,
@@ -1308,56 +1309,74 @@ const WAIT_NUMBERS = {
   eleven: 11, twelve: 12, fifteen: 15, twenty: 20, 'twenty-five': 25, thirty: 30, forty: 40, 'forty-five': 45,
   fifty: 50, sixty: 60, ninety: 90,
 };
+const numberOf = (w) => WAIT_NUMBERS[w.toLowerCase()] ?? Number(w.replace(',', '.'));
+const longestFirst = (words) => words.sort((a, b) => b.length - a.length).join('|');
 const WAIT_UNIT = String.raw`(days?|d|hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])`;
-const WAIT_DIGITS = new RegExp(String.raw`^(\d{1,5}(?:\.\d{1,3})?)[\s-]*` + WAIT_UNIT, 'i');
-const WAIT_WORDS = new RegExp('^(' + Object.keys(WAIT_NUMBERS).sort((a, b) => b.length - a.length).join('|') + String.raw`)\s+` + WAIT_UNIT, 'i');
+// "1.5", and "1,5" as much of the world writes it: one figure after the comma,
+// or a quarter, so "5,30 pushups" is five minutes with something to do
+const WAIT_PARTS = String.raw`(?:\.\d{1,3}|,(?:\d|[27]5)(?!\d))?`;
+const WAIT_DIGITS = new RegExp(String.raw`^(\d{1,5}${WAIT_PARTS})[\s-]*` + WAIT_UNIT, 'i');
+const WAIT_BARE = new RegExp(String.raw`^(\d{1,4}${WAIT_PARTS})(?=\s*(?:$|[,;|]|[:–—-](?!\s*\d)))`);
+const WAIT_WORDS = new RegExp('^(' + longestFirst(Object.keys(WAIT_NUMBERS)) + String.raw`)\s+` + WAIT_UNIT, 'i');
 const WAIT_TAIL = new RegExp(String.raw`^(\d{1,2})(?![\d.:]|[\s-]*` + WAIT_UNIT + ')', 'i');   // the 30 of "1h30"
+// …and of "1h 30", "one hour thirty", "an hour and fifteen": with a space only
+// when nothing more is said of it, so "5m 30 pushups" stays five minutes
+const WAIT_REST = new RegExp(String.raw`^(?:\s+and\s+|\s+|:)([0-5]?\d|`
+  + longestFirst(Object.keys(WAIT_NUMBERS).filter((w) => !w.startsWith('a ') && WAIT_NUMBERS[w] >= 2 && WAIT_NUMBERS[w] < 60))
+  + String.raw`)(?=\s*(?:$|[,;|]|[.!?](?!\d)|[:–—](?!\s*\d)|-(?!\s*\d|[a-z])|(?:then|to)\s+[a-z]))`, 'i');
+const WAIT_PART = /^\s+and\s+(?:(a\s+half)|(a\s+quarter)|three[\s-]+quarters)(?![a-z])(?:\s+of\s+an?\s+(?:hour|minute)(?![a-z]))?/i;
 // What may stand between a length and what it is for ("5m, …", "5m to …")
 const WAIT_THEN = /^(?:[\s,;:.|/–—-]|(?:and|then|to|so)(?![\w'’-]))+/i;
 function oneLength(s) {
   const m = s.match(WAIT_DIGITS) || s.match(WAIT_WORDS);
   if (!m) return null;
-  const n = m[1].toLowerCase() in WAIT_NUMBERS ? WAIT_NUMBERS[m[1].toLowerCase()] : Number(m[1]);
   const unit = WAIT_UNITS[m[2][0].toLowerCase()];
-  return { ms: n * unit, unit, rest: s.slice(m[0].length) };
+  return { ms: numberOf(m[1]) * unit, unit, rest: s.slice(m[0].length) };
 }
 // The length at the start of the words: "5m", "1h 30m", "1 hour and 30
-// minutes", "half an hour", "an hour and a half", or a bare number (minutes).
-// A second length joins the first only when its unit is smaller; after a comma
-// only when nothing is said straight after it, so "5m, 30 seconds of quiet"
-// stays five minutes with something to do.
+// minutes", "half an hour", "an hour and a half", "1h 30", or a bare number
+// (minutes). A second length joins the first only when its unit is smaller;
+// after a comma or a colon only when nothing is said straight after it, so
+// "5m, 30 seconds of quiet" stays five minutes with something to do.
 function lengthAtStart(s) {
   const first = oneLength(s);
   if (!first) {
-    const bare = s.match(/^(\d{1,4}(?:\.\d{1,3})?)(?=\s*(?:$|[,;|]|[:–—-](?!\s*\d)))/);
-    return bare ? { ms: Number(bare[1]) * WAIT_UNITS.m, rest: s.slice(bare[0].length) } : null;
+    const bare = s.match(WAIT_BARE);
+    return bare ? { ms: numberOf(bare[1]) * WAIT_UNITS.m, rest: s.slice(bare[0].length) } : null;
   }
   let { ms, unit, rest } = first;
   for (;;) {
-    const half = rest.match(/^\s+and\s+a\s+half(?![a-z])/i);
-    if (half) return { ms: ms + unit / 2, rest: rest.slice(half[0].length) };
-    const tail = unit > WAIT_UNITS.s && unit < WAIT_UNITS.d && rest.match(WAIT_TAIL);
-    if (tail) return { ms: ms + (Number(tail[1]) * unit) / 60, rest: rest.slice(tail[0].length) };
-    const joint = rest.match(/^(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*)/i)[0];
+    const part = rest.match(WAIT_PART);
+    if (part) return { ms: ms + unit * (part[1] ? 0.5 : part[2] ? 0.25 : 0.75), rest: rest.slice(part[0].length) };
+    const tail = unit > WAIT_UNITS.s && unit < WAIT_UNITS.d && (rest.match(WAIT_TAIL) || rest.match(WAIT_REST));
+    if (tail) return { ms: ms + (numberOf(tail[1]) * unit) / 60, rest: rest.slice(tail[0].length) };
+    const joint = rest.match(/^(?:\s*,\s*(?:and\s+)?|\s+and\s+|:(?=\d)|\s*)/i)[0];
     const next = oneLength(rest.slice(joint.length));
     if (!next || next.unit >= unit) break;
-    if (joint.includes(',') && !/^\s*(?:$|[,;:|–—-]|(?:then|to)\s)/i.test(next.rest)) break;
+    if (/[,:]/.test(joint) && !/^\s*(?:$|[,;:|–—-]|(?:then|to)\s)/i.test(next.rest)) break;
     ms += next.ms; unit = next.unit; rest = next.rest;
   }
   return { ms, rest };
 }
-export function parseWait(s) {
-  const m = String(s || '').match(WAIT_BLOCK);
-  if (!m) return null;
-  const said = m[1].slice(0, 600).replace(/```|"""/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+// One block's words, as parseWait answers them.
+function oneWait(words) {
+  const said = words.slice(0, 600).replace(/```|"""/g, ' ').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!said) return null;
-  if (/^(?:stop|cancel|off)[.!]?$/i.test(said)) return { stop: true };
+  if (/^(?:(?:stop|cancel)(?![\w'’-])|off[.!]?$)/i.test(said)) return { stop: true };
   const read = lengthAtStart(said.replace(/^(?:(?:in|for|about|around|another|just)\s|~\s?)+/i, ''));
   if (!read || !(read.ms > 0)) return { unread: said.slice(0, WAIT_WHY_MAX).trim() };
   const for_ = read.rest.replace(WAIT_THEN, '').trim();
   const why = (for_.match(/^(?:"([^"]+)"|“([^”]+)”|'([^']+)'|\(([^()]+)\))$/)?.slice(1).find(Boolean) || for_).slice(0, WAIT_WHY_MAX).trim();
   const ms = Math.min(WAIT_MAX_MS, Math.max(WAIT_MIN_MS, Math.round(read.ms)));
   return { ms, why, ...(ms !== Math.round(read.ms) ? { asked: Math.round(read.ms) } : {}) };
+}
+export function parseWait(s) {
+  let got = null;
+  for (const m of String(s || '').matchAll(WAIT_BLOCKS)) {
+    const one = oneWait(m[1]);
+    if (one && (one.ms || !got?.ms)) got = one;
+  }
+  return got;
 }
 export function stripWait(s) {
   return String(s || '').replace(WAIT_BLOCKS, '');
