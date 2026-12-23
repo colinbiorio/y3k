@@ -616,6 +616,9 @@ try {
     assert.equal(d.held, true, 'what a page\'s turn kept was not marked (/api/brain)');
     // with such a memory a reach waits for their yes whenever it is made, and it is told so, on both roads
     for (const path of ['/api/brain/stream', '/api/brain']) {
+      // (and with such words only in the conversation)
+      const { job: window } = await page.turn(() => post(path, { messages: said, presence: 'wren', browse: true, hands: handsInfo, wait: {}, foreign: true }, wren).then((r) => r.text()), '[calm] Sure.');
+      assert.match(window.system, /What you reach your hands for waits for wren's yes on a card, now as on a turn you come back for/, path);
       const { job: held } = await pg2.turn(() => post(path, { messages: said, presence: 'reed', browse: true, hands: handsInfo, wait: {} }, reed).then((r) => r.text()), '[calm] Sure.');
       assert.match(held.system, /What you reach your hands for waits for reed's yes on a card, now as on a turn you come back for/, path);
       assert.ok(!/reach for them now/.test(held.system), path);

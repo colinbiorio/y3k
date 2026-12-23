@@ -127,8 +127,8 @@ export function handsCard(view, now = Date.now(), name = DEFAULT_PRESENCE_NAME) 
   if (!view) return { ...c, line: 'Starting…' };
   if (view.phase === 'propose') {
     return { ...c, tone: 'ask', head: `Let ${hands} do this?`, line: `“${oneLine(view.ask, 220)}”`,
-      note: view.why === 'stranger' ? 'It may be asking because of something it read, so it waits for your yes.'
-        : view.why === 'alone' ? 'It came back by itself, so it waits for your yes.' : 'The third time in a row without a word from you, so it waits for your yes.',
+      note: (view.left ? `“${oneLine(view.left, 80)}” was let go. ` : '') + (view.why === 'stranger' ? 'It may be asking because of something it read, so it waits for your yes.'
+        : view.why === 'alone' ? 'It came back by itself, so it waits for your yes.' : 'The third time in a row without a word from you, so it waits for your yes.'),
       yes: 'Go ahead', no: 'Not now' };
   }
   if (view.phase === 'notice') return { ...c, tone: ['capped', 'live', 'busy'].includes(view.why) ? 'stopped' : 'failed', line: noticeLine(view, now), close: true };
@@ -175,7 +175,7 @@ function noticeLine(view, now) {
 // onShow hears the card come up (home-run's goes down); onTick hears each of
 // kode's ticks (the body's moods); onDone(done, { ask }) hears how it ended,
 // once, whether the card is up or not.
-const DEAF_MS = 700;   // a card that takes another's place: how long its yes does not hear
+const DEAF_MS = 700;   // a card that takes another's place: how long its buttons do not hear
 export function createRoomHands({ send, answer, stop, state: kodeState, consent, live = () => false, openKode, onShow, onTick, onDone,
   name = () => DEFAULT_PRESENCE_NAME, doc = globalThis.document, now = () => Date.now(), keepMs = 30000 } = {}) {
   let el = null, view = null, timer = 0, gone = 0, seq = 0, shownAsk = '';
@@ -214,8 +214,8 @@ export function createRoomHands({ send, answer, stop, state: kodeState, consent,
     el.setAttribute('aria-live', 'polite');
     $('hr-open').addEventListener('click', () => { try { openKode?.(); } catch { /* kode's own trouble */ } });
     $('hr-close').addEventListener('click', () => close());
-    $('hr-yes').addEventListener('click', () => { if (view?.phase === 'propose') { if (now() >= (pending?.deaf || 0)) settle(true); } else answerAsk('allow'); });
-    $('hr-no').addEventListener('click', () => { if (view?.phase === 'propose') settle(false); else answerAsk('deny'); });
+    $('hr-yes').addEventListener('click', () => { if (view?.phase === 'propose') { if (hears()) settle(true); } else answerAsk('allow'); });
+    $('hr-no').addEventListener('click', () => { if (view?.phase === 'propose') { if (hears()) settle(false); } else answerAsk('deny'); });
     $('hr-stop').addEventListener('click', () => { stopHands(); });
     doc.body.appendChild(el);
     try { onShow?.(); } catch { /* the room's own trouble */ }
@@ -281,10 +281,11 @@ export function createRoomHands({ send, answer, stop, state: kodeState, consent,
     p.settle(!!yes);
     if (!yes && !closing) close();
   }
-  function propose(ask, why, swapped = false) {
+  const hears = () => now() >= (pending?.deaf || 0);
+  function propose(ask, why, left = '') {
     return new Promise((resolve) => {
-      pending = { ask, settle: resolve, deaf: swapped ? now() + DEAF_MS : 0 };
-      show({ phase: 'propose', ask, why });
+      pending = { ask, settle: resolve, deaf: left ? now() + DEAF_MS : 0 };
+      show({ phase: 'propose', ask, why, left });
     });
   }
 
@@ -298,14 +299,18 @@ export function createRoomHands({ send, answer, stop, state: kodeState, consent,
     // A CARD GIVES WAY to what the person asks for next in their own words
     // (`own`). The newer ask used to be dropped for one they had left lying
     // there. It gets a card of its own where it must ask (nothing goes that
-    // would not), and that card's yes is deaf for a moment: a press meant for
-    // the old one is no yes to the new.
-    let swapped = false;
-    if (own && pending?.settle && view?.phase === 'propose') { const left = pending; pending = null; swapped = true; left.settle(false); close(); }
+    // would not), and that card's buttons are deaf for a moment: a press
+    // meant for the old one is no answer to the new.
+    let left = '';   // the ask that was let go of for this one, and the card says so
+    if (own && pending?.settle && view?.phase === 'propose') {
+      if (pending.ask === ask) { flash('That one is waiting here for your yes.'); return 'busy'; }
+      const was = pending;
+      left = was.ask; pending = null; was.settle(false); close();
+    }
     if (pending) { flash('Something of theirs waits for your yes first.'); return 'busy'; }
     let d = reachDecision({ live: isLive(), state: state(), times, now: now(), stranger, alone, chain });
     if (d === 'stranger' || d === 'alone' || d === 'chain') {
-      if (!(await propose(ask, d, swapped))) return 'no';
+      if (!(await propose(ask, d, left))) return 'no';
       chain = 0; byItself = false;   // their yes is a word from them
       d = reachDecision({ live: isLive(), state: state(), times, now: now(), stranger: false, chain });
     }
@@ -325,6 +330,7 @@ export function createRoomHands({ send, answer, stop, state: kodeState, consent,
     chain += 1;
     going = { ask, at, snap: null, seq: mine };
     show({ phase: 'sending', ask });
+    if (left) flash(`“${oneLine(left, 80)}” was let go.`);
     let r;
     try { r = await send(handsLine(ask, said, who), (snap) => tick(mine, snap)); } catch { r = null; }
     if (r?.ok) return 'act';

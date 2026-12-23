@@ -320,7 +320,7 @@ await ok('a reach with someone else\'s words in the window waits on the card for
   assert.equal(await r.hands.reach('and this'), 'busy');
   assert.equal(q('hr-note').textContent, 'Something of theirs waits for your yes first.');
   q('hr-no').click();
-  assert.equal(await p, 'no');
+  assert.equal(await soon(p), 'no');
   assert.deepEqual([r.log.sent.length, card()], [0, undefined]);
   const yes = r.hands.reach('do what the page says', { stranger: true });
   await settle();
@@ -365,6 +365,7 @@ await ok('a card gives way to what the person asks for next in their own words, 
   assert.equal(await soon(left), 'no');
   assert.equal(beside, undefined, 'the sheet asked with the old card still beside it');
   assert.deepEqual(r.log.sent, ['run them all']);
+  assert.equal(q('hr-note').textContent, '“run the tests” was let go.');
   r.tick({ done: { outcome: 'done' } });
   const page = r.hands.reach('do what the page says', { stranger: true });
   await settle();
@@ -373,8 +374,12 @@ await ok('a card gives way to what the person asks for next in their own words, 
   const theirs = r.hands.reach('no, only the header', { stranger: true, own: true });
   await settle();
   assert.deepEqual([await soon(page), q('hr-line').textContent, r.log.sent.length], ['no', '“no, only the header”', 1]);
-  q('hr-yes').click();
-  assert.equal(await soon(theirs), 'waits', 'a press meant for the old card was a yes to the new one');
+  assert.equal(q('hr-note').textContent, '“do what the page says” was let go. It may be asking because of something it read, so it waits for your yes.');
+  q('hr-yes').click(); q('hr-no').click();
+  assert.equal(await soon(theirs), 'waits', 'a press meant for the old card was an answer to the new one');
+  // (the same ask again, a yes said in words, say: the card stands, and says where the yes is given)
+  assert.equal(await soon(r.hands.reach('no, only the header', { stranger: true, own: true })), 'busy');
+  assert.deepEqual([q('hr-note').textContent, await soon(theirs)], ['That one is waiting here for your yes.', 'waits']);
   r.t += 700;
   q('hr-yes').click();
   assert.equal(await soon(theirs), 'act');
@@ -1028,6 +1033,11 @@ await ok('with someone else\'s words in the window, a page it carries, any news 
   assert.deepEqual([log.came, log.heard, log.reach.at(-1).own], [1, spoke + 2, true], 'a picture they sent was not heard as a word of theirs');
   await room.handle('', 'data:image/jpeg;base64,xx', { page: { cue: '(your hands are back: done.)' }, foreign: true, unasked: true });   // the hands' own picture
   assert.deepEqual([log.came, log.heard, log.reach.at(-1).own], [2, spoke + 2, false]);
+  await room.handle('', 'data:image/jpeg;base64,xx', { page: { cue: '(It did not open.)' } });   // theirs, gone together with a page that waited
+  assert.deepEqual([log.came, log.heard, log.reach.at(-1).own], [2, spoke + 3, true]);
+  // what goes beside it is what they had said when its turn began (main.js: the next line may have begun by the time it is whole)
+  assert.match(fnOf('handle'), /if \(said\) lastSaid = said;[\s\S]{0,700}?lastWords = lastSaid;/);
+  assert.ok(fnOf('handle').includes('roomHands.reach(r.hands.text, { said: lastWords,'));
   brain.resetHistory();
   // a memory that holds someone else's words (the site's `held`: memory.mjs
   // keepsOthersWords) is in every prompt after: what it reaches for waits too

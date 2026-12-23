@@ -2310,10 +2310,11 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // again, and goes beside the next line its hands are given.
   const offered = browse && handsHere();
   // (a picture they send with nothing beside it is a word of theirs too)
-  const theirs = !priv && (!!said || (!!attachedImage && !unasked && !page));
+  const theirs = !priv && (!!said || (!!attachedImage && !unasked));
   if (theirs) { if (said) lastSaid = said; roomHands?.heard(); waits?.heard(); }
   else if (unasked) roomHands?.cameBack();   // what it reaches for now, or in a turn this one leads to, waits for their yes
-  const alone = roomHands?.alone === true;   // (as this turn begins: what it reaches for is judged by the turn it was written in)
+  // (as this turn begins: what it reaches for is judged by the turn it was written in, and goes with what they had said by then)
+  const alone = roomHands?.alone === true, lastWords = lastSaid;
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2386,7 +2387,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   if (roomGen === gen && browse && offered && r?.hands && !r.local && !r.seeded) {
     if (r.hands.stop) roomHands.stop();
     else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
-    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true, alone, own: theirs }).catch(() => { /* the card says what it can */ });
+    else roomHands.reach(r.hands.text, { said: lastWords, who: account?.username || '', stranger: stranger || r.held === true, alone, own: theirs }).catch(() => { /* the card says what it can */ });
   }
   takeWait(r);
   // While awake, the turn-toward reply is part of its stream of thought too —
