@@ -1482,8 +1482,8 @@ const airden = createAirden({
     if (form) body.setForm(form);
     if (scheme) body.setScheme(scheme);
   },
-  said: (t) => {
-    noteSpoken(t);
+  said: (t, others) => {
+    noteSpoken(t, { foreign: others === true });
     const h = room?.presence?.handle;
     if (h && social.isHosting()) social.publishMonologue(h, t);
   },
@@ -2075,7 +2075,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
       currentMood = 'calm';
     }
     busy = false;
-    onSettled?.();
+    onSettled?.(result);
     if (stale()) return;
     waits?.said();   // (a wait set in these words is counted from here)
     // Answer anything the visitor sent while this turn was running…
@@ -2310,6 +2310,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // again, and goes beside the next line its hands are given.
   const offered = browse && handsHere();
   if (said && !priv) { lastSaid = said; roomHands?.heard(); waits?.heard(); }
+  else if (unasked) roomHands?.cameBack();   // what it reaches for now, or in a turn this one leads to, waits for their yes
   // Steer-by-chat: if the presence is awake, remember what you said so its next
   // autonomous beat can weigh it (follow a URL you mentioned, or not — its call).
   // The chat turn itself still happens right now: it turns toward you and replies.
@@ -2326,10 +2327,21 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // mode in every tab, so a second tab or device sent each private line to the
   // stream another one had open (and kept that stream alive by doing it).
   if (hosting && !priv && social.isHosting() && text && !text.startsWith('(')) social.publishWords(hosting, text);
+  // WHEN IT MEANS TO COME BACK (src/wait.mjs): counted from the end of its
+  // words and shown on its small card. One written with someone else's words in
+  // the window leads to a turn that is treated the same way. It is taken once,
+  // as soon as the reply is whole; a reply with no words is over by then, and
+  // its wait is taken at that end, before a line typed meanwhile has its turn.
+  let taken = false;
+  const takeWait = (r) => {
+    if (taken || roomGen !== gen || !browse || !hosting || !r?.wait || r.local || r.seeded) return;
+    taken = true;
+    waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, below)
+  };
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? roomHands.info() : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), undefined, { wake: !priv, unasked });
+    hands: offered ? roomHands.info() : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2366,17 +2378,14 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // written with someone else's words in the window (`stranger`), or with a
   // memory that holds some (`held`: kept from a page, a beat, a letter, and
   // carried in every prompt after: memory.mjs keepsOthersWords), one in a turn
-  // nobody asked for (`unasked`: its wait came up, and they may be out), or the
+  // nobody asked for (its wait came up, and they may be out: cameBack), or the
   // third in a row with no word of theirs between, waits on the card for their yes.
   if (roomGen === gen && browse && offered && r?.hands && !r.local && !r.seeded) {
     if (r.hands.stop) roomHands.stop();
     else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
-    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true, alone: unasked }).catch(() => { /* the card says what it can */ });
+    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true }).catch(() => { /* the card says what it can */ });
   }
-  // WHEN IT MEANS TO COME BACK (src/wait.mjs): counted from the end of its
-  // words and shown on its small card. One written with someone else's words in
-  // the window leads to a turn that is treated the same way.
-  if (roomGen === gen && browse && hosting && r?.wait && !r.local && !r.seeded) waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, above)
+  takeWait(r);
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2627,6 +2636,7 @@ waits = createWaits({
   store: (() => { try { return sessionStorage; } catch { return null; } })(),
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   speaking: () => busy || !!currentSpeak,
+  hands: () => handsHere(),
   // floor false: would it go if the presence, speaking on its own, gave up the floor? (airden's `waiting`, above)
   may: ({ late, floor }) => (!floor || !busy) && !currentSpeak && !aloud() && !micHeld() && !queued.length && browsesHere() && !social.isHosting()
     && navigator.onLine !== false && (late < WAIT_SEEN_MS || !document.hidden),

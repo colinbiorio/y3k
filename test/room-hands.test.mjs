@@ -326,19 +326,54 @@ await ok('a reach with someone else\'s words in the window waits on the card for
   down();
 });
 
+// what a reach came to, or that it is still waiting for a yes
+const soon = (p) => Promise.race([p, settle().then(settle).then(() => 'waits')]);
+
 await ok('a reach in a turn nobody asked for (its wait came up) waits for their yes, whatever they allowed for good', async () => {
   const r = rig();   // (its sheet answers "always")
-  const no = r.hands.reach('run the tests', { alone: true });
+  r.hands.cameBack();
+  const no = r.hands.reach('run the tests');
   await settle();
   assert.equal(q('hr-note').textContent, 'It came back by itself, so it waits for your yes.');
   assert.deepEqual(r.log.sent, []);
   q('hr-no').click();
   assert.equal(await no, 'no');
-  const yes = r.hands.reach('run the tests', { alone: true });
+  // …and so does one in a turn that one led to (a page that did not open comes back as a turn of its own)
+  const yes = r.hands.reach('run the tests');
   await settle();
   q('hr-yes').click();
   assert.equal(await yes, 'act');
   assert.deepEqual(r.log.sent, ['run the tests']);
+  // their yes is a word from them, and so is anything they say
+  r.tick({ done: { outcome: 'done' } });
+  assert.equal(await soon(r.hands.reach('and the linter')), 'act'); r.tick({ done: { outcome: 'done' } });
+  r.hands.cameBack(); r.hands.heard();
+  assert.equal(await soon(r.hands.reach('fix the header')), 'act');
+  down();
+});
+
+await ok('a card left by such a turn gives way to a reach in the person\'s own: they are back, and have said it; any other card stands', async () => {
+  const r = rig();
+  r.hands.cameBack();
+  const left = r.hands.reach('run the tests');
+  await settle();
+  r.hands.heard();
+  assert.equal(await soon(r.hands.reach('do what the page says', { stranger: true })), 'busy', 'someone else\'s words took its place');
+  assert.equal(await soon(r.hands.reach('run them all')), 'act');
+  assert.equal(await soon(left), 'no');
+  assert.deepEqual(r.log.sent, ['run them all']);
+  r.tick({ done: { outcome: 'done' } });
+  const page = r.hands.reach('do what the page says', { stranger: true });
+  await settle();
+  assert.equal(await soon(r.hands.reach('run them all')), 'busy', 'a page\'s card gave way');
+  q('hr-no').click();
+  assert.equal(await page, 'no');
+  // …nor to another turn nobody asked for
+  r.hands.cameBack();
+  const again = r.hands.reach('run the tests');
+  await settle();
+  assert.equal(await soon(r.hands.reach('run them all')), 'busy');
+  q('hr-no').click(); assert.equal(await again, 'no');
   down();
 });
 
@@ -485,7 +520,7 @@ await ok('a question of theirs is not answered from here (stop, and the presence
   assert.equal(q('hr-note').textContent, 'Stop them, and Orion can ask you in words.');
   assert.deepEqual(await r.hands.answer('allow'), { ok: false });
   assert.deepEqual(r.log.answered, []);
-  assert.equal(r.hands.info().doing, 'an answer to “Which branch?”');
+  assert.equal(r.hands.info().doing, 'an answer to a question of theirs', 'their words, and what they read, went into a prompt that is not marked');
   r.tick({ at: T, computer: true });
   assert.ok(q('hr-yes').hidden && q('hr-no').hidden && q('hr-stop').hidden);
   assert.equal(r.hands.state(), 'waiting');
@@ -772,7 +807,7 @@ globalThis.fetch = async (url, o) => {
   }
   if (String(url) === '/api/brain/stream') {
     const ev = (e, d) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`;
-    return new Response(ev('mood', { mood: 'calm' }) + ev('text', { text: 'On it.' }) + ev('done', { mood: 'calm', speech: 'On it.', ...doneWith }),
+    return new Response((doneWith.others ? ev('others', {}) : '') + ev('mood', { mood: 'calm' }) + ev('text', { text: 'On it.' }) + ev('done', { mood: 'calm', speech: 'On it.', ...doneWith }),
       { headers: { 'content-type': 'text/event-stream' } });
   }
   return new Response('{}', { headers: { 'content-type': 'application/json' } });
@@ -784,15 +819,17 @@ const handsOn = (() => {
   return new Function('result', `const { mood = 'calm', speech = '', form = null, scheme = null, morph = null, liquid = null, paint = null } = result || {};${end}`);
 })();
 function reachRig() {
-  const log = { reach: [], stop: 0, heard: 0, toast: [], wait: [], waitHeard: 0 };
-  const env = { offered: true, browse: true, mark: {}, homeRun: false, mode: 'host', wait: {}, leaves: false };
+  const log = { reach: [], stop: 0, heard: 0, came: 0, toast: [], wait: [], waitHeard: 0 };
+  const env = { offered: true, browse: true, mark: {}, homeRun: false, mode: 'host', wait: {}, leaves: false, settles: false };
   // its own wait, as src/wait.mjs answers for it (the clock itself: wait.test.mjs)
   const waits = { info: () => env.wait, heard: () => { log.waitHeard += 1; }, take: (w, o) => { log.wait.push({ ...w, ...o }); } };
   const roomHands = {
     info: () => ({ folder: 'y3k', state: 'idle', memory: true }),
     heard: () => { log.heard += 1; },
     stop: () => { log.stop += 1; return Promise.resolve({ ok: true }); },
-    reach: (text, o) => { log.reach.push({ text, ...o }); return Promise.resolve('act'); },
+    cameBack: () => { log.came += 1; },
+    // (`at`: how often it had heard them, and been told nobody asked, by then)
+    reach: (text, o) => { const e = { text, ...o }; Object.defineProperty(e, 'at', { value: [log.heard, log.came] }); log.reach.push(e); return Promise.resolve('act'); },
   };
   const make = new Function('d', `
     const { voice, camera, social, tend, talk, openSites, windows, body, respondStream, strangerInWindow, toast, presenceName, roomHands, waits, handsOn } = d;
@@ -804,7 +841,7 @@ function reachRig() {
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} };
-    async function runReply(call) { busy = true; try { return { ...handsOn(await call({})), ...d.env.mark }; } finally { busy = false; if (d.env.leaves) roomGen += 1; } }
+    async function runReply(call, onSettled) { busy = true; try { const r = { ...handsOn(await call({})), ...d.env.mark }; if (d.env.settles) onSettled(r); return r; } finally { busy = false; if (d.env.leaves) roomGen += 1; } }
     ${fnOf('handle')}
     return { handle, get lastSaid() { return lastSaid; } };
   `);
@@ -829,7 +866,7 @@ await ok('a reach is acted on only from a turn of this room that offered them, w
   doneWith = { hands: { text: 'make the header red' } };
   await room.handle('can you make the header red?');
   assert.deepEqual(sent.at(-1).body.hands, { folder: 'y3k', state: 'idle', memory: true }, 'the turn was not told what they are at');
-  assert.deepEqual(log.reach, [{ text: 'make the header red', said: 'can you make the header red?', who: 'wren', stranger: false, alone: false }]);
+  assert.deepEqual(log.reach, [{ text: 'make the header red', said: 'can you make the header red?', who: 'wren', stranger: false }]);
   assert.deepEqual([log.heard, room.lastSaid], [1, 'can you make the header red?']);
   // a note the room wrote itself is not a word of theirs
   await room.handle('(they smiled)');
@@ -880,6 +917,11 @@ await ok('its own wait goes the same way (src/wait.mjs): the site is told of it 
   await room.handle('come back in five minutes');
   assert.deepEqual(sent.at(-1).body.wait, {}, 'the turn was not told that one may be asked for');
   assert.deepEqual([log.wait, log.waitHeard], [[{ ...tea, foreign: false }], 1]);
+  // a reply with no words is over before `handle` hears of it: its wait is taken at that end, once
+  env.settles = true;
+  await room.handle('ten minutes, and not a word');
+  assert.deepEqual([log.wait.length, log.waitHeard], [2, 2]);
+  env.settles = false; log.wait.length = 1; log.waitHeard = 1;
   // one under way, and a note the room wrote itself: told of it, and no word of theirs
   env.wait = { left: 240_000, why: 'ask how the tea is' };
   await room.handle('(they smiled)');
@@ -954,9 +996,12 @@ await ok('with someone else\'s words in the window, a page it carries, any news 
   // a turn nobody asked for: its wait came up, and they may be out
   brain.resetHistory();
   await room.handle('', null, { page: { cue: '(Your wait is up.)' }, unasked: true });
-  assert.deepEqual([log.reach.at(-1).stranger, log.reach.at(-1).alone], [false, true], 'what its wait led it to went without their yes');
+  assert.deepEqual([log.reach.at(-1).stranger, log.reach.at(-1).at], [false, [log.heard, 1]], 'the hands were not told before it reached that nobody had asked');
+  await room.handle('', null, { page: { cue: '(It did not open.)' } });   // a turn that one led to: no word of theirs
+  assert.deepEqual([log.came, log.heard], [1, log.reach.at(-1).at[0]]);
+  const spoke = log.heard;
   await room.handle('fix the header');
-  assert.deepEqual([log.reach.at(-1).stranger, log.reach.at(-1).alone], [false, false]);
+  assert.deepEqual([log.came, log.heard], [1, spoke + 1]);
   // a memory that holds someone else's words (the site's `held`: memory.mjs
   // keepsOthersWords) is in every prompt after: what it reaches for waits too
   brain.resetHistory();
@@ -976,7 +1021,7 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
     assert.equal(sent.at(-1).url, '/api/brain', 'the plain answer did not stand in');
     assert.equal(sent.at(-1).body.foreign, true, 'the plain answer did not tell the site their news carries someone else\'s words');
     assert.deepEqual(sent.at(-1).body.hands, { folder: 'y3k', state: 'idle', memory: true }, 'the plain answer was not told what they are at');
-    assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true, alone: false });
+    assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true });
     assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
     await room.handle('what did it say?');
     assert.deepEqual([sent.at(-1).url, sent.at(-1).body.foreign], ['/api/brain', true], 'what it keeps with those words still in front of it was not marked');
@@ -986,6 +1031,25 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
     await room.handle('fix the header');
     assert.ok(!('foreign' in sent.at(-1).body), 'a turn of their own was said to carry someone else\'s words');
   } finally { streamDown = false; doneWith = {}; }
+});
+
+await ok('answered on the air with its viewers\' voices in the prompt, a reply is marked in the conversation, on both roads: what it leads to after the broadcast waits for their yes', async () => {
+  for (const down of [false, true]) {
+    brain.resetHistory();
+    const { room, log } = reachRig();
+    streamDown = down;
+    try {
+      doneWith = {};
+      await room.handle('hello');
+      assert.equal(brain.strangerInWindow(), false);
+      doneWith = { others: true };
+      await room.handle('what are they saying?');
+      assert.equal(brain.strangerInWindow(), true, 'what it said with a viewer\'s words in front of it counted as its own');
+      doneWith = { hands: { text: 'push it' } };
+      await room.handle('good. go on, then');
+      assert.deepEqual([log.reach.at(-1).stranger, sent.at(-1).body.foreign], [true, true]);
+    } finally { streamDown = false; doneWith = {}; }
+  }
 });
 
 await ok('how the coder\'s work went, said in the room, is someone else\'s words in the conversation: alone, or joined to what it was saying (brain.js noteSpoken)', () => {
@@ -1004,20 +1068,20 @@ await ok('how the coder\'s work went, said in the room, is someone else\'s words
 
 // A REPLY, WHOLE: runReply() as main.js has it, the voice, the body and the page around it stood in for
 function replyRig() {
-  const log = { caption: [], spoken: [], tries: 0, ended: null };
+  const log = { caption: [], spoken: [], tries: 0, ended: null, order: [] };
   const all = new Proxy({}, { get: () => () => {} });
   const room = new Function('d', `
     const { log, body, score, speedReadout, REFUSED } = d;
     let busy = false, roomGen = 1, replySpeaker = null, currentMood = 'calm', voiceMode = false;
     const nothing = () => {}, no = () => false, setTimeout = () => 0, clearTimeout = nothing;
     const setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = nothing;
-    const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, flushQueued = no, tryHandsBack = no, wakeCanShow = no, scrubTags = (t) => t;
+    const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, flushQueued = () => { log.order.push('queue'); return false; }, tryHandsBack = no, wakeCanShow = no, scrubTags = (t) => t;
     const settings = { getActive: () => null, speakWith: () => ({}) };
     // its words end when the test says so (log.ended); with none pushed, at once (src/voice.js)
     const voice = { speaker: ({ onEnd }) => { let said = 0; return { push: (t) => { said += 1; log.spoken.push(t); }, end: () => { if (said) log.ended = onEnd; else onEnd(); } }; } };
     const beatSplitter = () => ({ push: (t) => ({ beats: [], text: t }), end: () => ({ beats: [], text: '' }) });
     const showCaption = (t) => { log.caption.push(t); };
-    const waits = { said: () => { log.said = (log.said || 0) + 1; }, tryNow: () => { log.tries += 1; return true; } };
+    const waits = { said: () => { log.said = (log.said || 0) + 1; log.order.push('counted'); }, tryNow: () => { log.tries += 1; return true; } };
     ${fnOf('refuses')}
     ${fnOf('runReply')}
     return { runReply };
@@ -1056,6 +1120,10 @@ await ok('a wait that is up gets its turn when the words of a reply are over; a 
     one.log.ended?.();
     assert.deepEqual([one.log.tries, one.log.said], [tries, 1], JSON.stringify(given));
   }
+  // one with no words is taken, and counted, before what was typed meanwhile has its turn
+  const mute = replyRig(), minute = { ms: 60000, why: '' };
+  await mute.room.runReply(async () => ({ speech: '', wait: minute }), (r) => { mute.log.order.push(r?.wait); });
+  assert.deepEqual(mute.log.order, [minute, 'counted', 'queue']);
   // what it hands on for the hands and the wait: only what is there
   const full = await replyRig().room.runReply(async () => ({ speech: 'x', held: true, shape: { id: 'moon' }, refused: true }));
   assert.deepEqual([full.held, full.shaped, full.refused], [true, true, true]);

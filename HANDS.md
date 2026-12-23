@@ -131,11 +131,15 @@ lines:
 2. Only while present: a chat turn of the person's own, on their own home
    screen; never in its hours, never while live, and the first reach asks
    with the page's consent sheet (`hands-room`, legal.html `#terms-hands`).
+   In a turn it comes back for by itself (its own wait, `src/wait.mjs`) it may
+   ask for them and not start them (line 3): nobody may be there.
 3. Taint at the gate, not in the prompt (`src/room-hands.js` reachDecision):
    a reach made with a stranger's words in the window (`brain.js`
    strangerInWindow), or in reply to news from hands that read the web, is a
-   proposal the person says yes to before anything runs. So is the third reach
-   in a row with no word of theirs between, and there are twenty an hour.
+   proposal the person says yes to before anything runs. So is one in a turn
+   nobody asked for, or in one that turn led to, until they say something; and
+   the third reach in a row with no word of theirs between. There are twenty
+   an hour.
 4. Bent by Colin's words: in that folder the hands read, change and run things
    without a yes for each (kode's `auto` mode, else `acceptEdits`); what
    "changes the live site or pushes code" asks every time, with no always:

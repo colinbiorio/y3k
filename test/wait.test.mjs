@@ -150,6 +150,9 @@ await ok('the words its turn opens with: what it asked, how long it really was, 
   assert.ok(waitCue(W({ ms: 5 * S, due: 6000, asked: 2 * S }), 6000).startsWith('(Your wait is up: you asked for 2 seconds, the shortest wait kept here is 5 seconds, and it has been 5 seconds.'));
   assert.ok(waitCue(W({ why: 'say “hi” back' }), 1000 + 5 * M).includes('You meant to: “say "hi" back”.'));
   assert.ok(waitCue(W({ why: 'tell wren to get up.' }), 1000 + 5 * M).includes('You meant to: “tell wren to get up.” The turn'), 'two full stops');
+  // with its hands there to be reached for, it is told that they wait for a yes (room-hands.js, 'alone')
+  assert.ok(waitCue(W(), 1000 + 5 * M, true).endsWith('” Your host may be out: what you reach your hands for now waits for their yes, and has not begun before it. The turn is yours: you speak first.)'.replace('” ', '”. ')));
+  assert.ok(!/hands|yes/.test(waitCue(W(), 1000 + 5 * M)));
 });
 
 await ok('what the person is told, by name and with the reason', () => {
@@ -181,6 +184,7 @@ function page({ store = new Map(), at = 1_000_000 } = {}) {
     away: () => p.away,
     seen: () => p.seen,
     speaking: () => p.speaking,
+    hands: () => p.hands === true,
     go: (cue, w) => {
       if (!p.begins) return null;
       let end; const turn = new Promise((res, rej) => { end = { res, rej }; });
@@ -213,6 +217,8 @@ await ok('one wait: it counts, it is drawn, and at its time it has a turn that s
   p.pass(S);
   assert.equal(p.turns.length, 1);
   assert.equal(p.turns[0].cue, waitCue({ ...tea, set: 1_000_000, due: 1_000_000 + 5 * M }, p.at));
+  const handy = page(); handy.hands = true; handy.waits.take(tea); handy.pass(5 * M);
+  assert.match(handy.turns[0].cue, /waits for their yes/);
   assert.deepEqual(p.turns[0].info, {}, 'as its turn goes out nothing is under way, and another may be asked for');
   assert.equal(p.drawn, null, 'the card goes when its turn begins');
   assert.equal(p.ticking, null);
@@ -849,7 +855,7 @@ function room({ begins = true } = {}) {
   const r = { at: 1_000_000, drawn: [], breaths: [], toasts: [], asked: [], homes: 0, tick: null, end: null, kept: new Map() };
   const d = r.d = {
     account: { id: 'u1' }, myPresence: { handle: 'orion' }, presenceName: () => 'Orion', waits: null,
-    busy: false, currentSpeak: null, aloud: () => false, micHeld: () => false, queued: [], browsesHere: () => true, room: { mode: 'host' }, noticeBusy: () => false,
+    busy: false, currentSpeak: null, aloud: () => false, micHeld: () => false, handsHere: () => r.hands === true, queued: [], browsesHere: () => true, room: { mode: 'host' }, noticeBusy: () => false,
     social: { isHosting: () => false }, navigator: { onLine: true }, document: { hidden: false },
     sessionStorage: { getItem: (k) => r.kept.get(k) ?? null, setItem: (k, v) => r.kept.set(k, v), removeItem: (k) => r.kept.delete(k) },
     handle: (said, picture, how) => {
@@ -879,7 +885,9 @@ await ok('a wait, from the reply that sets it to the turn it leads to', async ()
   assert.equal(r.asked.length, 1);
   const [said, picture, how] = r.asked[0];
   assert.deepEqual([said, picture, how.foreign, how.unasked], ['', null, true, true], 'nothing is put in the person\'s mouth, and whose words led here goes with it');
-  assert.match(how.page.cue, /^\(Your wait is up: you asked for 5 minutes, and it has been 5 minutes\. You meant to: “ask how the tea is”\./);
+  assert.match(how.page.cue, /^\(Your wait is up: you asked for 5 minutes, and it has been 5 minutes\. You meant to: “ask how the tea is”\. The turn/);
+  const handy = room(); handy.hands = true; handy.d.waits.take(tea); handy.pass(5 * M);
+  assert.match(handy.asked[0][2].page.cue, /what you reach your hands for now waits for their yes/, 'its hands are there, and it is not told that they wait');
   assert.deepEqual([r.drawn.at(-1), r.breaths.at(-1)], [null, false], 'the card and the breath go as its turn begins');
   await r.end({ speech: 'how is the tea?' });
   r.pass(10 * M);
@@ -992,7 +1000,7 @@ await ok('what the person is told: once if they are elsewhere, with the way home
 
 await ok('where the page asks for its turn, and where it is picked up after a reload', async () => {
   // one set in its words is counted from their end, whatever comes next (and nothing of a room that was left)
-  assert.match(MAIN, /\n    busy = false;\n    onSettled\?\.\(\);\n    if \(stale\(\)\) return;\n    waits\?\.said\(\);[^\n]*\n/);
+  assert.match(MAIN, /\n    busy = false;\n    onSettled\?\.\(result\);\n    if \(stale\(\)\) return;\n    waits\?\.said\(\);[^\n]*\n/);
   // after the person's own words and its hands' news, and before it listens again: at the end of a reply, and between two listens
   assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(!result\?\.wait && waits\?\.tryNow\(\)\) return;[^\n]*\n[\s\S]{0,300}?voice/);   // (a turn that set one, or let it go, gives no old one its turn: the new word is taken first, in handle)
   assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);

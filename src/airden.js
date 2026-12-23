@@ -95,7 +95,7 @@ export function createAirden({
   voice,             // (handlers) => { push, end, stop } | null (null: read, don't speak)
   show,              // (text) => the growing line in the conversation ring
   play = () => {},   // (piece) => a { tag } or { beat } on the body
-  said = () => {},   // (spokenSentence) => it was said: the history, the room
+  said = () => {},   // (spokenSentence, others) => it was said: the history, the room. others: someone else's words were in front of it
   onState = () => {},// ({ on, phase, why, budget, upstream, provider }) => the mark, the body, the caption
   onBudget = () => {},// (budget) => what is left after a stretch was paid for
   isLast = () => true,// (text) => is this still the ring's newest line? (someone else's words go below it)
@@ -112,6 +112,7 @@ export function createAirden({
   let inflight = false;
   let short = true;       // the next stretch is a short one (an opening, or after you spoke)
   let fresh = false;      // the conversation moved: drop the bank before saying more
+  let others = false;     // a stretch of this speaking was written with someone else's words in front of it (server.mjs /api/speak)
   let holding = false;    // this module holds the floor
   let sp = null;          // the voice for this run
   let mute = false;       // the voice never started: read the rest of this speaking
@@ -131,7 +132,7 @@ export function createAirden({
     if (!h) return false;
     on = true; epoch += 1; myGen = gen();
     bank = []; inVoice = []; short = true; fresh = false; mute = false;
-    saidTail = ''; line = ''; fails = 0; retryAt = 0;
+    saidTail = ''; line = ''; fails = 0; retryAt = 0; others = false;
     onState({ on: true, phase: 'gathering' });
     pump();
     return true;
@@ -233,6 +234,7 @@ export function createAirden({
     }
     fails = 0;
     short = false;
+    if (r.others === true) others = true;
     bank.push(...got);
   }
 
@@ -306,7 +308,7 @@ export function createAirden({
     item.ended = true;
     finishReveal(item);
     saidTail = `${saidTail} ${item.spoken}`.trim().slice(-3000);
-    said(item.spoken);
+    said(item.spoken, others);
   }
 
   // The words appear as they are heard: spread across how long the sentence

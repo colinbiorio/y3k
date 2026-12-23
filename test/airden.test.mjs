@@ -94,7 +94,7 @@ function rig({ replies = [], typed = () => false, hidden = () => false, isLast =
     },
     show: (t) => log.shown.push(t),
     play: (p) => log.played.push(p),
-    said: (s) => log.said.push(s),
+    said: (s, others) => { log.said.push(s); log.others = others; },
     onState: (s) => log.states.push(s),
     onBudget: (b) => log.budgets.push(b),
     hidden,
@@ -138,6 +138,20 @@ await ok('a stretch is queued behind the voice, and the next — a long one — 
   assert.equal(r.log.requests[1].size, 'long');
   assert.deepEqual(r.log.budgets, [{ remaining: 4.5 }]);
   assert.ok(4 < REFILL_AT);
+});
+
+await ok('what it says with someone else\'s words in front of it is handed on as such, and not once it is begun anew', async () => {
+  const r = rig({ replies: [stretch('One here. Two here.', { others: true }), stretch('Three here.'), stretch('Four here.')] });
+  r.a.start(); await r.c.tick(10);
+  const hear = async (v, i) => { r.voices[v].start(i, 200); await r.c.tick(300); r.voices[v].end_(i); await r.c.tick(0); };
+  await hear(0, 0);
+  assert.deepEqual([r.log.said, r.log.others], [['One here.'], true], 'it counted as its own words');
+  r.a.stop('person');
+  const own = rig({ replies: [stretch('One here.')] });
+  own.a.start(); await own.c.tick(10); own.voices[0].start(0, 200); await own.c.tick(300); own.voices[0].end_(0); await own.c.tick(0);
+  assert.deepEqual([own.log.said, own.log.others], [['One here.'], false]);
+  // …and main.js marks it so in the conversation (brain.js noteSpoken)
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /\n  said: \(t, others\) => \{\n    noteSpoken\(t, \{ foreign: others === true \}\);\n/);
 });
 
 await ok('words appear as they are heard, the tags land on their word, and only what was heard is remembered', async () => {

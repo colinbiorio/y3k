@@ -215,9 +215,10 @@ export function digest(presenceId) {
   };
 }
 
-// Whether anyone in the room has spoken: a live turn has their words in its
-// prompt, and what it keeps marks the memory (server.mjs carriesOthers).
-export const hearsOthers = (presenceId) => !!digest(presenceId)?.recent.length;
+// Whether anyone but its person (`host`, their username) has spoken in the room:
+// a live turn has their words in its prompt, and what it keeps marks the memory
+// (server.mjs carriesOthers).
+export const hearsOthers = (presenceId, host) => !!digest(presenceId)?.recent.some((c) => c.who !== host);
 
 // Rendered for the system prompt — one compact paragraph, whatever the crowd
 // size. Comment text is UNTRUSTED: strip the characters that could break out of

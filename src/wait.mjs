@@ -59,13 +59,17 @@ export const quoted = (why) => `“${String(why).replace(/[“”]/g, '"')}”`;
 
 // The words that open its turn: a stage cue, in brackets like every line the
 // room writes itself (main.js), so it is never taken for the person's.
-export function waitCue(w, at) {
+// `hands`: its hands are here to be reached for, and in a turn nobody asked for
+// they wait for the person's yes (room-hands.js, 'alone').
+export function waitCue(w, at, hands = false) {
   const asked = w.asked
     ? `you asked for ${lengthWords(w.asked)}, the ${w.asked > w.ms ? 'longest' : 'shortest'} wait kept here is ${lengthWords(w.ms)}`
     : `you asked for ${lengthWords(w.ms)}`;
   const late = at - w.due > Math.max(20_000, w.ms / 10) ? ', because the room could not give you a turn before now' : '';
   return `(Your wait is up: ${asked}, and it has been ${lengthWords(at - w.set)}${late}.`
-    + (w.why ? ` You meant to: ${quoted(w.why)}${/[.!?]$/.test(w.why) ? '' : '.'}` : '') + ' The turn is yours: you speak first.)';
+    + (w.why ? ` You meant to: ${quoted(w.why)}${/[.!?]$/.test(w.why) ? '' : '.'}` : '')
+    + (hands ? ' Your host may be out: what you reach your hands for now waits for their yes, and has not begun before it.' : '')
+    + ' The turn is yours: you speak first.)';
 }
 
 // What the person is told, when there is something to tell.
@@ -109,7 +113,7 @@ function kept(w) {
 //          'told', 'again' (its mind was not reached), 'offline' (the site could not be reached), 'never' (its mind refuses: no key, no credit, its plan's limit)
 // changed: (view) → draw it: null, or { left, ms, why, state: 'waiting' | 'due' }
 // note:    (kind, what) → tell the person (waitNote)
-export function createWaits({ who, may, go, away = () => false, seen = () => true, speaking = () => false, changed = () => {}, note = () => {}, now = () => Date.now(), store = null,
+export function createWaits({ who, may, go, away = () => false, seen = () => true, speaking = () => false, hands = () => false, changed = () => {}, note = () => {}, now = () => Date.now(), store = null,
   every = (fn) => setInterval(fn, 1000), stopEvery = (t) => clearInterval(t) }) {
   let wait = null;       // the one under way
   let row = 0;           // the times it came back by itself since the person's last word
@@ -185,7 +189,7 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
     if (!ready(at)) return false;
     const w = wait;
     wait = null; row += 1; telling = true;          // as the turn finds it: this wait is over, and a new one may be asked for
-    const turn = go(waitCue(w, at), w);
+    const turn = go(waitCue(w, at, hands()), w);
     if (!turn) { wait = w; row -= 1; telling = false; return false; }   // none began: asked again in a second
     settle();
     turn.then((how) => how, () => 'again').then((how) => {

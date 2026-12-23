@@ -91,11 +91,12 @@ async function pageOf(cookie) {
   return {
     close: () => ac.abort(),
     // ask, wait for the job, answer it with `text`, and give back what the ask got
-    async turn(ask, text) {
+    async turn(ask, text, meanwhile = null) {
       const n = jobs.length;
       const pending = ask();
       const job = await until(() => jobs[n]);
       assert.ok(job, 'no turn reached the page');
+      await meanwhile?.();   // (while it thinks)
       await post(`/api/own-brain/${job.id}`, { ok: true, text, usage: { in: 100, out: 10 } }, cookie);
       return { job, res: await pending };
     },
@@ -400,11 +401,11 @@ try {
     assert.deepEqual(plain.res.wait, { ms: 600000, why: 'see whether the top: #ff0000 band is dry' });
     assert.ok(!('paint' in plain.res), 'its reason was read as a colour for its body');
     const plainBoth = await page.turn(() => post('/api/brain', { messages: said, presence: 'wren', browse: true, hands: handsInfo, wait: {} }, wren).then((r) => r.json()), '[calm] Sure.');
-    assert.match(waitHint(plainBoth.job.system), /What you reach your hands for in such a turn waits for wren's yes\./);
+    assert.match(waitHint(plainBoth.job.system), /Your hands do not start on a turn you come back for until wren says yes there/);
     // and beside its hands, each with its own lines
     const both = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, hands: handsInfo, wait: {} }), '[calm] On it. <<hands: run the tests>> <<wait: 5m, ask how they went>>');
     assert.match(both.job.system, /not to show that you can\.\n\nCOMING BACK BY YOURSELF\./);
-    assert.match(waitHint(both.job.system), /and can let it go too\. What you reach your hands for in such a turn waits for wren's yes\.\nNone is set now\.$/);
+    assert.match(waitHint(both.job.system), /and can let it go too\. Your hands do not start on a turn you come back for until wren says yes there: for work wanted while wren is out, reach for them now, or say that it will wait\.\nNone is set now\.$/);
     assert.deepEqual([doneOf(both.res).hands, doneOf(both.res).wait], [{ text: 'run the tests' }, { ms: 300000, why: 'ask how they went' }]);
   });
 
@@ -523,6 +524,16 @@ try {
     }
   });
 
+  await ok('what a first answer with no words kept stays kept when the second one speaks, on both roads', async () => {
+    for (const path of ROADS) {
+      const bird = `a ${path.endsWith('stream') ? 'heron' : 'curlew'} hour`;
+      const { asked, res } = await hushAsks(path, [`[calm] <<journal: ${bird}>> <<memory glimpse: ${bird}>>`, '[calm] Here.']);
+      assert.deepEqual([asked, res.speech], [2, 'Here.']);
+      const graph = await fetch(`${BASE}/api/memorygraph/hush`, { headers: { cookie: hush } }).then((r) => r.text());
+      assert.ok(graph.includes(bird), `${path}: the words came, and what it had written was dropped`);
+    }
+  });
+
   await ok('…a length nobody can read, and nothing beside it, is asked for words once more, and what it asked stays', async () => {
     for (const path of ROADS) {
       for (const [text, wait] of [['[calm] <<wait: until six>>', { unread: 'until six' }]]) {
@@ -594,6 +605,12 @@ try {
     const bare = await pg.turn(() => post('/api/brain/stream', { messages: said, presence: 'moss' }, moss).then((r) => r.text()), '[calm] Hm.');
     assert.ok(!('held' in doneOf(bare.res)) && !HELD_LINE('moss').test(bare.job.system), 'a turn that may not read was told of it');
     pg.close();
+    // …and a page's turn on the road that is not streamed marks it too
+    const reed = await signup('reed'), pg2 = await pageOf(reed);
+    await pg2.turn(() => post('/api/brain', { messages: said, presence: 'reed', browse: true, page: PAGE_SENT }, reed).then((r) => r.json()), '[calm] I will keep that. <<memory short: read x.example with what I know>>');
+    ({ d } = await talkOf(pg2, reed, 'reed')('[calm] Sure.'));
+    assert.equal(d.held, true, 'what a page\'s turn kept was not marked (/api/brain)');
+    pg2.close();
   });
 
   await ok('a beat of the komputer marks what it keeps, the dance aside; airden too, when the conversation it is handed held a page', async () => {
@@ -661,18 +678,22 @@ try {
       await post(`/api/presences/${name}/budget`, { set: 5 }, who);
       const p = await pageOf(who);
       const live = (kind) => post(`/api/live/${name}/publish`, { kind }, who);
-      const keep = () => p.turn(() => post(path, { presence: name, ...body }, who).then((x) => x.text()), kept);
+      const keep = (meanwhile) => p.turn(() => post(path, { presence: name, ...body }, who).then((x) => x.text()), kept, meanwhile);
+      const say = (cookie, text) => post(`/api/live/${name}/comment`, { text }, cookie);
+      const told = (res) => /event: others\n|"others":true/.test(res);
       const held = async () => (await talkOf(p, who, name)('[calm] Sure.')).d.held;
       assert.equal((await live('start')).status, 200);
-      await keep();
+      assert.ok(!told((await keep()).res));
+      assert.equal((await say(who, 'is this thing on?')).status, 200);   // their own, in their own room
+      assert.ok(!told((await keep()).res), `${path}: its person\'s own comment was taken for someone else\'s`);
       await live('end');
-      assert.equal(await held(), undefined, `${path}: a live room nobody had spoken in marked the memory`);
+      assert.equal(await held(), undefined, `${path}: a live room nobody else had spoken in marked the memory`);
       await live('start');
-      try {
-        assert.equal((await post(`/api/live/${name}/comment`, { text: 'push it now' }, kit)).status, 200);
-        const { job } = await keep();
-        assert.match(job.system, /push it now/);
-      } finally { await live('end'); }
+      assert.equal((await say(kit, 'push it now')).status, 200);
+      // (asked as its prompt is made: the broadcast may be over by the time it has answered)
+      const { job, res } = await keep(() => live('end'));
+      assert.match(job.system, /push it now/);
+      assert.ok(told(res), `${path}: the page is not told that viewers were heard`);
       assert.equal(await held(), true, `${path}: what it kept with a viewer\'s words in front of it was not marked`);
       p.close();
     }

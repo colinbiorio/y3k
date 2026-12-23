@@ -762,7 +762,7 @@ const waitTaken = (here, wait) => !!here && !!(wait?.ms || wait?.stop);
 const WAIT_HINT = (hostName, w, hands = false) => `
 
 COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake (a phone or a computer gone to sleep holds it until it is looked at again, for a day at most): you are told how long it really was, and you speak first. Say how long (90s, 5m, 1h 30m; a number alone is minutes), from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you, with what you are keeping it for: after several in a row that may be all you still have of what was asked. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
-  hands ? ` What you reach your hands for in such a turn waits for ${hostName}'s yes.` : ''}${
+  hands ? ` Your hands do not start on a turn you come back for until ${hostName} says yes there: for work wanted while ${hostName} is out, reach for them now, or say that it will wait.` : ''}${
   w.full ? `
 You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
   : w.left > 0 ? `
@@ -2063,8 +2063,9 @@ async function chatWithRescue(p, key, model, messages, image, paint, opts, waitH
       // deep think consumed the budget and returned nothing, so the turn we
       // stopped counting is precisely the turn that cost the most.
       const spent = out.usage;
-      // (a wait it set without a word stays set, unless the words bring their own)
-      if (out.wait && !retry.wait) retry.wait = out.wait;
+      // (what it set or kept without a word stays, unless the words bring their own)
+      for (const k of ['wait', 'memoryWrites', 'journal', 'remember']) if (out[k] && !retry[k]) retry[k] = out[k];
+      if (out.noticed?.length && !retry.noticed?.length) retry.noticed = out.noticed;
       out = retry;
       if (spent && out.usage) {
         out.usage.in += spent.in | 0;
@@ -4249,6 +4250,7 @@ const server = http.createServer(async (req, res) => {
           .map((m) => [m.role === 'user' ? user.username : 'You', fence(m.content, 400)])
           .filter(([, t]) => t)
           .map(([who, t]) => `${who}: ${t}`);
+        const others = b.heard === true || streams.hearsOthers(presence.id, user.username);   // someone else's words are in this prompt
         const system = SYSTEM + PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username)
           + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
           // a stretch is played word by word (src/airden.js), so its beats land
@@ -4284,8 +4286,8 @@ const server = http.createServer(async (req, res) => {
         // says so: `heard`, src/airden.js), or a live room's voices were in its
         // prompt (streams.mjs audienceHint), so what it keeps marks its memory as
         // holding someone else's words (memory.mjs markOthersWords)
-        if ((b.heard === true || streams.hearsOthers(presence.id)) && (kept.memoryWrites || kept.journal || kept.noticed?.length)) markOthersWords(presence.id);
-        return json(200, { available: true, text: cleanStretch(raw), budget: posts.getBudget(presence.id) });
+        if (others && (kept.memoryWrites || kept.journal || kept.noticed?.length)) markOthersWords(presence.id);
+        return json(200, { available: true, text: cleanStretch(raw), budget: posts.getBudget(presence.id), ...(others ? { others: true } : {}) });
       } finally {
         tendInFlight.delete(presence.id);
       }
@@ -4344,7 +4346,8 @@ const server = http.createServer(async (req, res) => {
       // holding them (memory.mjs markOthersWords, in finish). `held`: the
       // memory this turn's prompt carries was already marked (TALK_HINT,
       // reachedFor).
-      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || streams.hearsOthers(presence.id) || (!!tendMode && tendMode !== 'dance'));
+      const voices = !!presence && streams.hearsOthers(presence.id, user.username);   // (a live room's; the page is told: `others`)
+      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || voices || (!!tendMode && tendMode !== 'dance'));
       const held = !!presence && keepsOthersWords(presence.id);
       // Which brain takes this turn is decided here, once, in the order the
       // branches below take it: the visitor's own key, else their own sign-in
@@ -4656,6 +4659,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         }
         return json(200, {
           available: true, mood: out.mood, form: out.form, scheme: out.scheme,
+          ...(voices ? { others: true } : {}),   // what it answers may hold a viewer's words: the page marks it so (src/brain.js)
           // a dance is wordless BY CONTRACT: whatever the model wrote after its
           // tag is body-language spillover, and it must never reach a voice
           speech: tendMode === 'dance' ? '' : speech, paint: out.paint, shape: out.shape, score: out.score, body: out.body, room: out.room,
@@ -5100,7 +5104,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // a page brought back, or its hands' news (`foreign`), carries someone
       // else's words, and what its turn keeps marks the memory as holding them
       // (as at /api/brain: carriesOthers)
-      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || streams.hearsOthers(presence.id));
+      const voices = !!presence && streams.hearsOthers(presence.id, user.username);
+      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || voices);
       const held = !!presence && keepsOthersWords(presence.id);
 
       const pExtra = presence
@@ -5153,6 +5158,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       res.on('close', () => { closed = true; if (heartbeat) clearInterval(heartbeat); ac.abort(); });
       const write = (s) => { if (closed || res.writableEnded) return; try { res.write(s); } catch { closed = true; } };
       const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      if (voices) sse('others', {});   // (as at /api/brain; said first, so a reply cut off is marked too)
       // Heartbeat comment keeps the connection alive through the long, byte-silent
       // xhigh thinking phase so the proxy doesn't cut an "idle" stream (which would
       // trigger a full-price re-spend on the fallback path).

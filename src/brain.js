@@ -665,6 +665,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       }
       // this page is another account's now (claimBrowser): nothing was written
       if (reloaded(r)) return unanswered('reload');
+      if (r.others === true) stranger.stranger = true;   // a live room's viewers were in its prompt (server.mjs voices)
       if (r.available && (r.speech || r.wait?.ms || r.wait?.stop)) {   // (a wait set, or let go, in quiet is a whole reply: silentOk, below)
         const mood = MOODS.includes(r.mood) ? r.mood : 'calm';
         const form = FORMS.includes(r.form) ? r.form : null;
@@ -703,7 +704,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
 // a turn.
 const IDLE_MS = 45000;
 
-async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, timeoutMs, allowSilent } = {}) {
+async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, timeoutMs, allowSilent } = {}) {
   const ac = new AbortController();
   let idle = false;
   let watch = 0;
@@ -776,6 +777,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'paint') { if (Array.isArray(p.anchors) && p.anchors.length) { anchors = p.anchors; onPaint?.(anchors); } }
         else if (ev === 'shape') { if (p.shape) { shape = p.shape; onShape?.(shape, p.t0 || 0); } }
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
+        else if (ev === 'others') onOthers?.();
 
         else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
@@ -883,6 +885,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // visit could change the body and no later word could.
       const r = await streamRequest(body, {
         onForm, onScheme, onMorph,
+        onOthers: () => { stranger.stranger = true; },   // a live room's viewers were in its prompt (server.mjs voices)
         onMood: (m) => { mood = m; onMood?.(m); },
         onText: (t) => { spoke += t; onText?.(t); },
         onShape: (...a) => { shown = true; onShape?.(...a); },
