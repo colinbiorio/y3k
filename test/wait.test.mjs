@@ -639,6 +639,23 @@ await ok('what there is to tell them is said once, and when they would read it: 
   assert.deepEqual(gone.notes, [], 'said while nobody is known to be here');
   gone.who = 'u1:nova'; gone.pass(S);
   assert.deepEqual([gone.notes, gone.ticking], [[], null]);
+  // …and a moment in which it is not known who is here loses nothing: said once they are back
+  const back = page(), me = back.who;
+  back.waits.take(tea); back.pass(5 * M); back.seen = false;
+  await back.turns[0].end('never');
+  back.who = null; back.seen = true; back.pass(3 * S);
+  assert.deepEqual(back.notes, []);
+  back.who = me; back.pass(S);
+  assert.deepEqual(back.notes, [['lost', tea.why]], 'let go of while nobody was known to be here');
+  const tired = page();
+  tired.waits.take(tea); tired.pass(5 * M);
+  for (let i = 0; i < WAIT_AGAIN_MS.length; i++) { await tired.turns[i].end('again'); tired.pass(WAIT_AGAIN_MS[i]); }
+  tired.who = null;
+  await tired.turns[WAIT_AGAIN_MS.length].end('again');
+  tired.pass(S);
+  assert.deepEqual(tired.notes, []);
+  tired.who = me; tired.pass(S);
+  assert.deepEqual(tired.notes, [['lost', tea.why]], 'the last try ended while nobody was known to be here');
   const out = page();
   out.waits.take(tea); out.pass(5 * M); out.seen = false;
   await out.turns[0].end('never');
