@@ -635,7 +635,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (presence) body.presence = presence; // hosting: the presence's own memory + audience
       if (browse) body.browse = true;          // asked from its person's own home screen: it may read
       if (page) body.page = page;              // the page it opened, for this turn alone (server.mjs withPage)
-      if (browse && (foreign || holdsStranger(msgs))) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago): what it keeps is marked (server.mjs carriesOthers)
+      if (foreign || holdsStranger(msgs)) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago), whatever screen asks: what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
@@ -860,7 +860,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (room) body.room = room;             // the room on this screen, so the readout can name it (honest senses)
       if (browse) body.browse = true;
       if (page) body.page = page;
-      if (browse && (foreign || holdsStranger(msgs))) body.foreign = true;
+      if (foreign || holdsStranger(msgs)) body.foreign = true;
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort

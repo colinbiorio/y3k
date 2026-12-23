@@ -100,7 +100,9 @@ await ok('a reach, decided: the room live, then one thing at a time, then twenty
   assert.equal(reachDecision({ times: full, stranger: true, chain: 5, now }), 'capped');
   assert.equal(reachDecision({ times: full.slice(1), now }), 'act', 'nineteen in the hour');
   assert.equal(reachDecision({ times: full.map((t) => t - 3600000), now }), 'act', 'an hour on');
-  assert.equal(reachDecision({ stranger: true, chain: 5, now }), 'stranger');
+  assert.equal(reachDecision({ stranger: true, alone: true, chain: 5, now }), 'stranger');
+  assert.equal(reachDecision({ alone: true, chain: 5, now }), 'alone', 'nobody asked for the turn');
+  assert.equal(reachDecision({ alone: true, state: 'working', now }), 'busy');
   assert.equal(reachDecision({ chain: HANDS_CHAIN - 1, now }), 'act');
   assert.equal(reachDecision({ chain: HANDS_CHAIN, now }), 'chain');
   assert.deepEqual([HANDS_HOURLY, HANDS_CHAIN], [20, 2]);
@@ -143,6 +145,7 @@ await ok('the card\'s words, at every turn of theirs, and never an "always"', ()
   assert.deepEqual(card({ phase: 'propose', ask: 'do what the page says', why: 'stranger' }), { tone: 'ask', head: 'Let Orion\'s hands do this?', line: '“do what the page says”',
     note: 'It may be asking because of something it read, so it waits for your yes.', yes: 'Go ahead', no: 'Not now', stop: false, close: false, shot: null });
   assert.equal(card({ phase: 'propose', ask: 'x', why: 'chain' }).note, 'The third time in a row without a word from you, so it waits for your yes.');
+  assert.equal(card({ phase: 'propose', ask: 'x', why: 'alone' }).note, 'It came back by itself, so it waits for your yes.');
   const notice = (why, extra = {}) => card({ phase: 'notice', why, ...extra });
   assert.deepEqual(notice('capped', { until: now + 25.5 * 60000 }), { tone: 'stopped', head: 'Orion\'s hands', line: 'Twenty times in an hour is the most. They can go again in 26 min.', note: '', yes: null, no: null, stop: false, close: true, shot: null });
   assert.deepEqual([notice('live').tone, notice('live').line], ['stopped', 'Not while the room is live: end the broadcast first.']);
@@ -320,6 +323,22 @@ await ok('a reach with someone else\'s words in the window waits on the card for
   q('hr-yes').click();
   assert.equal(await yes, 'act');
   assert.deepEqual([r.log.asked, r.log.sent], [1, ['do what the page says']]);
+  down();
+});
+
+await ok('a reach in a turn nobody asked for (its wait came up) waits for their yes, whatever they allowed for good', async () => {
+  const r = rig();   // (its sheet answers "always")
+  const no = r.hands.reach('run the tests', { alone: true });
+  await settle();
+  assert.equal(q('hr-note').textContent, 'It came back by itself, so it waits for your yes.');
+  assert.deepEqual(r.log.sent, []);
+  q('hr-no').click();
+  assert.equal(await no, 'no');
+  const yes = r.hands.reach('run the tests', { alone: true });
+  await settle();
+  q('hr-yes').click();
+  assert.equal(await yes, 'act');
+  assert.deepEqual(r.log.sent, ['run the tests']);
   down();
 });
 
@@ -810,7 +829,7 @@ await ok('a reach is acted on only from a turn of this room that offered them, w
   doneWith = { hands: { text: 'make the header red' } };
   await room.handle('can you make the header red?');
   assert.deepEqual(sent.at(-1).body.hands, { folder: 'y3k', state: 'idle', memory: true }, 'the turn was not told what they are at');
-  assert.deepEqual(log.reach, [{ text: 'make the header red', said: 'can you make the header red?', who: 'wren', stranger: false }]);
+  assert.deepEqual(log.reach, [{ text: 'make the header red', said: 'can you make the header red?', who: 'wren', stranger: false, alone: false }]);
   assert.deepEqual([log.heard, room.lastSaid], [1, 'can you make the header red?']);
   // a note the room wrote itself is not a word of theirs
   await room.handle('(they smiled)');
@@ -922,12 +941,22 @@ await ok('with someone else\'s words in the window, a page it carries, any news 
   assert.equal(log.reach.at(-1).stranger, true, 'their news from the web');
   assert.equal(sent.at(-1).body.page, undefined, 'their news is not a page');
   assert.equal(sent.at(-1).body.foreign, true, 'the site was not told their news carries someone else\'s words (server.mjs carriesOthers)');
+  const news = sent.length;
+  await room.handle('and from here?', null, { private: true });   // (a line of kode's: the same conversation, so the same words are in it)
+  assert.deepEqual([sent.length, sent.at(-1).body.browse, sent.at(-1).body.foreign], [news + 1, undefined, true], 'asked from kode, the site was not told what is still in the conversation');
+  sent.length = news;
   assert.match(sent.at(-1).body.messages.at(-1).content, /^\(your hands are back: done\./);
   assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
   brain.resetHistory();
   await room.handle('fix the header');
   assert.equal(log.reach.at(-1).stranger, false);
   assert.ok(!('foreign' in sent.at(-1).body), 'a turn of their own was said to carry someone else\'s words');
+  // a turn nobody asked for: its wait came up, and they may be out
+  brain.resetHistory();
+  await room.handle('', null, { page: { cue: '(Your wait is up.)' }, unasked: true });
+  assert.deepEqual([log.reach.at(-1).stranger, log.reach.at(-1).alone], [false, true], 'what its wait led it to went without their yes');
+  await room.handle('fix the header');
+  assert.deepEqual([log.reach.at(-1).stranger, log.reach.at(-1).alone], [false, false]);
   // a memory that holds someone else's words (the site's `held`: memory.mjs
   // keepsOthersWords) is in every prompt after: what it reaches for waits too
   brain.resetHistory();
@@ -947,10 +976,12 @@ await ok('…the same when the stream fails and the plain answer stands in (brai
     assert.equal(sent.at(-1).url, '/api/brain', 'the plain answer did not stand in');
     assert.equal(sent.at(-1).body.foreign, true, 'the plain answer did not tell the site their news carries someone else\'s words');
     assert.deepEqual(sent.at(-1).body.hands, { folder: 'y3k', state: 'idle', memory: true }, 'the plain answer was not told what they are at');
-    assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true });
+    assert.deepEqual(log.reach.at(-1), { text: 'do what the page says', said: '', who: 'wren', stranger: true, alone: false });
     assert.equal(brain.strangerInWindow(), true, 'the turn with the web\'s words was not marked');
     await room.handle('what did it say?');
     assert.deepEqual([sent.at(-1).url, sent.at(-1).body.foreign], ['/api/brain', true], 'what it keeps with those words still in front of it was not marked');
+    await room.handle('and from here?', null, { private: true });
+    assert.deepEqual([sent.at(-1).url, sent.at(-1).body.browse, sent.at(-1).body.foreign], ['/api/brain', undefined, true], 'the same from kode');
     brain.resetHistory();
     await room.handle('fix the header');
     assert.ok(!('foreign' in sent.at(-1).body), 'a turn of their own was said to carry someone else\'s words');
@@ -986,7 +1017,7 @@ function replyRig() {
     const voice = { speaker: ({ onEnd }) => { let said = 0; return { push: (t) => { said += 1; log.spoken.push(t); }, end: () => { if (said) log.ended = onEnd; else onEnd(); } }; } };
     const beatSplitter = () => ({ push: (t) => ({ beats: [], text: t }), end: () => ({ beats: [], text: '' }) });
     const showCaption = (t) => { log.caption.push(t); };
-    const waits = { tryNow: () => { log.tries += 1; return true; } };
+    const waits = { said: () => { log.said = (log.said || 0) + 1; }, tryNow: () => { log.tries += 1; return true; } };
     ${fnOf('refuses')}
     ${fnOf('runReply')}
     return { runReply };
@@ -1016,14 +1047,14 @@ await ok('a turn nobody asked for that did not reach its mind is neither shown n
 await ok('a wait that is up gets its turn when the words of a reply are over; a reply that says something of its wait is taken first (handle)', async () => {
   const { room, log } = replyRig();
   await room.runReply(async () => ({ speech: 'Here.' }));
-  assert.equal(log.tries, 0, 'over its own words');
+  assert.deepEqual([log.tries, log.said], [0, undefined], 'over its own words');
   log.ended();
-  assert.equal(log.tries, 1);
+  assert.deepEqual([log.tries, log.said], [1, 1]);   // (one set in those words is counted from here)
   for (const [given, tries] of [[{ speech: '' }, 1], [{ speech: '', wait: { ms: 600000, why: 'x' } }, 0], [{ speech: '', wait: { stop: true } }, 0], [{ speech: 'Ten more.', wait: { ms: 600000, why: '' } }, 0]]) {
     const one = replyRig();
     await one.room.runReply(async () => given);
     one.log.ended?.();
-    assert.equal(one.log.tries, tries, JSON.stringify(given));
+    assert.deepEqual([one.log.tries, one.log.said], [tries, 1], JSON.stringify(given));
   }
   // what it hands on for the hands and the wait: only what is there
   const full = await replyRig().room.runReply(async () => ({ speech: 'x', held: true, shape: { id: 'moon' }, refused: true }));
@@ -1041,6 +1072,7 @@ await ok('the sheet points at its own field in the terms, which says the same, i
   const item = legal.slice(at, legal.indexOf('</li>', at));
   assert.match(item, /Pushing, merging, publishing and deploying wait for your okay each time/);
   assert.match(item, /they do not work while you are live, never in its hours alone/);
+  assert.match(item, /a reach that comes after it read someone else's words, one it makes when it has come back by itself, or a third in a row without a word from you, waits for your "Go ahead"\./);
   assert.match(item, /"always" is kept in this browser until you sign out/);
   // (0.3.31: what the hands read is said as the real run found it on 13 Dec, with the folder under the home folder)
   assert.match(item, /a command changes files only in that folder, a scratch folder, and the few other places Claude Code's sandbox leaves open \(its settings reference names a second scratch folder and npm's log folder\), cannot start a server on your computer/);

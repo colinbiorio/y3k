@@ -156,7 +156,7 @@ await ok('what the person is told, by name and with the reason', () => {
   assert.equal(waitNote('held', W(), 'Orion'), 'Orion\'s wait is up (“ask how the tea is”). It speaks to you once you are home.');
   assert.equal(waitNote('unread', { words: 'until six' }, 'Orion'), 'Orion wanted to come back (“until six”), but this page could not tell how long that is. Ask it for a number of minutes.');
   assert.ok(waitNote('full', {}, 'Orion').startsWith('Orion has come back 12 times by itself with no word from you.'));
-  assert.ok(waitNote('lost', W(), 'Orion').startsWith('Orion meant to come back now (“ask how the tea is”) and could not reach its mind.'));
+  assert.ok(waitNote('lost', W(), 'Orion').startsWith('Orion meant to come back (“ask how the tea is”) and could not reach its mind.'));
   assert.ok(waitNote('old', W({ why: '' }), 'Orion').startsWith('Orion meant to come back, but more than a day has gone by'));
   assert.equal(waitNote('live', W(), 'Orion'), 'Orion\'s wait is up (“ask how the tea is”). It speaks to you once the broadcast is over.');
   assert.equal(waitNote('nothing', W(), 'Orion'), '');
@@ -702,6 +702,15 @@ await ok('its clock starts when its words have been said, so a short wait is not
   assert.equal(q.turns.length, 0);
   q.pass(S);
   assert.equal(q.turns.length, 1);
+  // the end of its words starts it there and then: speaking on by itself, it may have the floor again before the page's next second
+  const s = page();
+  s.speaking = true; s.waits.take(tea); s.waits.said(); s.pass(500);
+  assert.equal(s.waits.view().left, 5 * M, 'it counted while its own words went on');
+  s.speaking = false; s.waits.said();
+  s.speaking = true; s.pass(M);
+  assert.equal(s.waits.view().left, 4 * M);
+  s.speaking = false; s.waits.said();
+  assert.equal(s.waits.view().left, 4 * M, 'the end of later words started it over');
   // a reload in the middle of its words counts from when it was set
   const r = page();
   r.speaking = true; r.waits.take(tea); r.pass(10 * S);
@@ -982,6 +991,8 @@ await ok('what the person is told: once if they are elsewhere, with the way home
 });
 
 await ok('where the page asks for its turn, and where it is picked up after a reload', async () => {
+  // one set in its words is counted from their end, whatever comes next (and nothing of a room that was left)
+  assert.match(MAIN, /\n    busy = false;\n    onSettled\?\.\(\);\n    if \(stale\(\)\) return;\n    waits\?\.said\(\);[^\n]*\n/);
   // after the person's own words and its hands' news, and before it listens again: at the end of a reply, and between two listens
   assert.match(MAIN, /if \(flushQueued\(\)\) return;[\s\S]{0,400}?\n    if \(tryHandsBack\(\)\) return;\n[^\n]*\n    if \(!result\?\.wait && waits\?\.tryNow\(\)\) return;[^\n]*\n[\s\S]{0,300}?voice/);   // (a turn that set one, or let it go, gives no old one its turn: the new word is taken first, in handle)
   assert.match(MAIN, /\n  if \(!voiceMode\) \{ if \(!busy && !heardThisListen && !flushQueued\(\) && !tryHandsBack\(\)\) waits\?\.tryNow\(\); return; \}\n/);

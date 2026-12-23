@@ -73,7 +73,7 @@ export function waitNote(kind, w, name) {
   const why = w?.why ? ` (${quoted(w.why)})` : '';
   if (kind === 'unread') return `${name} wanted to come back (${quoted(w.words)}), but this page could not tell how long that is. Ask it for a number of minutes.`;
   if (kind === 'full') return `${name} has come back ${WAITS_IN_A_ROW} times by itself with no word from you. It can wait again once you say something.`;
-  if (kind === 'lost') return `${name} meant to come back now${why} and could not reach its mind. It has let that go.`;
+  if (kind === 'lost') return `${name} meant to come back${why} and could not reach its mind. It has let that go.`;
   if (kind === 'old') return `${name} meant to come back${why}, but more than a day has gone by since. It has let that go.`;
   if (kind === 'held') return `${name}'s wait is up${why}. It speaks to you once you are home.`;
   if (kind === 'live') return `${name}'s wait is up${why}. It speaks to you once the broadcast is over.`;
@@ -239,6 +239,10 @@ export function createWaits({ who, may, go, away = () => false, seen = () => tru
 
   return {
     take, tryNow, tick, resume, forget, letGo, view,
+    // the end of its words: one set in them is counted from here (main.js, finish).
+    // The page's own second would come too late when the presence, speaking on
+    // its own, takes the floor again at once (airden.js)
+    said() { if (wait?.fresh) begin(); },
     // could it go this instant, but for the presence speaking on its own? (airden gives up the floor for it: main.js)
     up: () => !!wait && !telling && !wait.fresh && ready(now(), false),
     // a word of the person's: they are here, and the count begins again

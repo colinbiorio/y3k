@@ -756,9 +756,13 @@ function waitFrom(w) {
 // is still kept, or a stop with one under way. Anything else is asked for its
 // words, or the person would get silence and nothing else.
 const waitStands = (here, wait) => !!here && ((!!wait?.ms && !here.full) || (!!wait?.stop && Number.isFinite(here.left)));
-const WAIT_HINT = (hostName, w) => `
+// Asked again and still without a word, it is taken as it is: the page asks no
+// more for it (src/brain.js silentOk), so what that turn kept is kept.
+const waitTaken = (here, wait) => !!here && !!(wait?.ms || wait?.stop);
+const WAIT_HINT = (hostName, w, hands = false) => `
 
 COMING BACK BY YOURSELF. <<wait: 5m, what you mean to do then>>, after your spoken words, gives you a turn of your own once that long has passed, for as long as this page stays open and awake (a phone or a computer gone to sleep holds it until it is looked at again, for a day at most): you are told how long it really was, and you speak first. Say how long (90s, 5m, 1h 30m; a number alone is minutes), from a few seconds to six hours, never a time of day (for a time of day, count the minutes from now). When ${hostName} asks you to wait, to remind them of something or to come back in a while, use it: without it nothing wakes you, however you word it. One wait at a time: a new one takes the old one's place, and <<wait stop>> lets it go. To keep a rhythm, set the next one in the turn it gives you, with what you are keeping it for: after several in a row that may be all you still have of what was asked. ${hostName} sees it counting down with your reason beside it, so keep that to a few words, and can let it go too.${
+  hands ? ` What you reach your hands for in such a turn waits for ${hostName}'s yes.` : ''}${
   w.full ? `
 You have come back by yourself ${WAITS_IN_A_ROW} times in a row now, so no new wait is kept until ${hostName} says something.`
   : w.left > 0 ? `
@@ -4277,9 +4281,10 @@ const server = http.createServer(async (req, res) => {
         if (kept.memoryWrites) writePresenceMemory(presence.id, kept.memoryWrites);
         if (kept.journal) journal.addEntry(presence.id, kept.journal);
         // the latest exchange it was handed held a page brought back (the page
-        // says so: `heard`, src/airden.js), so what it keeps marks its memory as
+        // says so: `heard`, src/airden.js), or a live room's voices were in its
+        // prompt (streams.mjs audienceHint), so what it keeps marks its memory as
         // holding someone else's words (memory.mjs markOthersWords)
-        if (b.heard === true && (kept.memoryWrites || kept.journal || kept.noticed?.length)) markOthersWords(presence.id);
+        if ((b.heard === true || streams.hearsOthers(presence.id)) && (kept.memoryWrites || kept.journal || kept.noticed?.length)) markOthersWords(presence.id);
         return json(200, { available: true, text: cleanStretch(raw), budget: posts.getBudget(presence.id) });
       } finally {
         tendInFlight.delete(presence.id);
@@ -4339,7 +4344,7 @@ const server = http.createServer(async (req, res) => {
       // holding them (memory.mjs markOthersWords, in finish). `held`: the
       // memory this turn's prompt carries was already marked (TALK_HINT,
       // reachedFor).
-      const carriesOthers = !!presence && ((browses && ((!!page && typeof page === 'object') || foreign === true)) || (!!tendMode && tendMode !== 'dance'));
+      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || streams.hearsOthers(presence.id) || (!!tendMode && tendMode !== 'dance'));
       const held = !!presence && keepsOthersWords(presence.id);
       // Which brain takes this turn is decided here, once, in the order the
       // branches below take it: the visitor's own key, else their own sign-in
@@ -4483,7 +4488,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
-          + (waitHere ? WAIT_HINT(user.username, waitHere) : '')      // coming back by itself, when its page keeps waits
+          + (waitHere ? WAIT_HINT(user.username, waitHere, !!handsHere) : '')      // coming back by itself, when its page keeps waits
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -4551,7 +4556,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // them (carriesOthers, above)
         if (carriesOthers && (out.memoryWrites || out.journal || out.noticed?.length || out.intend?.length || out.workWrites)) markOthersWords(presence.id);
         // (…and so does a conversation turn that set a wait, or let one go, and chose to say nothing: chatWithRescue)
-        if (out.speech || waitStands(waitHere, out.wait) || (tendMode && (out.clips?.length || out.post || out.memoryWrites || out.journal))) {
+        if (out.speech || waitTaken(waitHere, out.wait) || (tendMode && (out.clips?.length || out.post || out.memoryWrites || out.journal))) {
           if (presence && out.memoryWrites) writePresenceMemory(presence.id, out.memoryWrites);
           else if (!presence && user && out.remember) addMemory(user.id, out.remember);
           // The permanent record: one line, kept forever, never moderated. It is
@@ -5095,14 +5100,14 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // a page brought back, or its hands' news (`foreign`), carries someone
       // else's words, and what its turn keeps marks the memory as holding them
       // (as at /api/brain: carriesOthers)
-      const carriesOthers = !!presence && browses && ((!!page && typeof page === 'object') || foreign === true);
+      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || streams.hearsOthers(presence.id));
       const held = !!presence && keepsOthersWords(presence.id);
 
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, null) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (as at /api/brain)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
-          + (waitHere ? WAIT_HINT(user.username, waitHere) : '')      // coming back by itself (as at /api/brain)
+          + (waitHere ? WAIT_HINT(user.username, waitHere, !!handsHere) : '')      // coming back by itself (as at /api/brain)
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5279,8 +5284,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // above): any other wordless done makes the client discard the turn and
       // re-ask, and the writes should ride the retry, not land twice. Presence
       // turns tend the tiered presence memory; personal turns keep the note list.
-      // …and by one whose page left during its rescue (left, above).
-      const keeps = whole() || left;
+      // …and by one whose page left during its rescue (left, above), or that is
+      // still without a word on a wait or a stop (waitTaken).
+      const keeps = whole() || left || waitTaken(waitHere, reached.wait);
       if (keeps) {
         if (presence && memoryWrites) writePresenceMemory(presence.id, memoryWrites);
         else if (!presence && user && remember) addMemory(user.id, remember);

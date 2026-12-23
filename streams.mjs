@@ -215,6 +215,10 @@ export function digest(presenceId) {
   };
 }
 
+// Whether anyone in the room has spoken: a live turn has their words in its
+// prompt, and what it keeps marks the memory (server.mjs carriesOthers).
+export const hearsOthers = (presenceId) => !!digest(presenceId)?.recent.length;
+
 // Rendered for the system prompt — one compact paragraph, whatever the crowd
 // size. Comment text is UNTRUSTED: strip the characters that could break out of
 // the quoting, fake another voice, or imitate a control block, and fence the

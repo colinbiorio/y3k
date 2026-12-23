@@ -2077,6 +2077,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
     busy = false;
     onSettled?.();
     if (stale()) return;
+    waits?.said();   // (a wait set in these words is counted from here)
     // Answer anything the visitor sent while this turn was running…
     if (flushQueued()) return;
     // …then tell what its hands came back with (tryHandsBack)…
@@ -2278,7 +2279,11 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // (Decided before the microphone is touched: a page that goes nowhere never
   // cuts off what they are saying, to the room or to the coder.)
   if (page && !browse) { if (!text) return; page = null; }
-  if (voice.isListening()) voice.stopListening(); // a turn is starting — don't capture orion's own reply
+  // a turn is starting: don't capture orion's own reply, and let the end of that
+  // listen begin nothing (onListenEnded). With its wait due, its hands' news in,
+  // or words half heard, it began a second turn over this one. What was half
+  // heard still comes when the recogniser hands it over, and waits its turn.
+  if (voice.isListening()) { heardThisListen = true; voice.stopListening(); }
   // Vision: an image attached to the chat turn wins; otherwise the live camera
   // frame if the eye is open. Y3K always drives its own posture AND color.
   // THE PICTURE RIDES ON THE CHAT LEASE, NEVER ON THE DEVICE. The camera can be
@@ -2360,12 +2365,13 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // it; only on a turn of this room that was told of them (`offered`). One
   // written with someone else's words in the window (`stranger`), or with a
   // memory that holds some (`held`: kept from a page, a beat, a letter, and
-  // carried in every prompt after: memory.mjs keepsOthersWords), or the third
-  // in a row with no word of theirs between, waits on the card for their yes.
+  // carried in every prompt after: memory.mjs keepsOthersWords), one in a turn
+  // nobody asked for (`unasked`: its wait came up, and they may be out), or the
+  // third in a row with no word of theirs between, waits on the card for their yes.
   if (roomGen === gen && browse && offered && r?.hands && !r.local && !r.seeded) {
     if (r.hands.stop) roomHands.stop();
     else if (homeRun.working) toast(`${presenceName()}'s hands wait: kode is at something of yours already.`);
-    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true }).catch(() => { /* the card says what it can */ });
+    else roomHands.reach(r.hands.text, { said: lastSaid, who: account?.username || '', stranger: stranger || r.held === true, alone: unasked }).catch(() => { /* the card says what it can */ });
   }
   // WHEN IT MEANS TO COME BACK (src/wait.mjs): counted from the end of its
   // words and shown on its small card. One written with someone else's words in

@@ -26,6 +26,7 @@
 // Not every reach goes at once. One written while someone else's words are in
 // the conversation (a page it read, any news of its hands: brain.js
 // strangerInWindow) or in its memory (memory.mjs keepsOthersWords: `held`),
+// one in a turn nobody asked for (its wait came up: the person may be out),
 // or the third in a row with no word from the person between, waits on this
 // card for their yes: the web's words are to tell, never to follow, and the
 // hands do not run on by themselves. Twenty in an
@@ -65,16 +66,17 @@ export function handsOffered({ paired = false, version = null, hands = false, ho
   return !!paired && hands === true && versionAtLeast(version, HANDS_ENGINE) && !!home && !live;
 }
 
-// What a reach does now. 'act' goes. 'stranger' and 'chain' wait for the
-// person's yes on the card. 'live' (the room is on the air: the hands are not
+// What a reach does now. 'act' goes. 'stranger', 'alone' (nobody asked for
+// the turn) and 'chain' wait for the person's yes on the card. 'live' (the room is on the air: the hands are not
 // used before an audience), 'busy' (they are at one thing already, and take
 // one at a time; the hint says so) and 'capped' (twenty in the last hour) do
 // not go, and the card says why.
-export function reachDecision({ live = false, state = 'off', times = [], now = Date.now(), stranger = false, chain = 0 } = {}) {
+export function reachDecision({ live = false, state = 'off', times = [], now = Date.now(), stranger = false, alone = false, chain = 0 } = {}) {
   if (live) return 'live';
   if (state === 'working' || state === 'waiting') return 'busy';
   if (times.filter((t) => now - t < HOUR).length >= HANDS_HOURLY) return 'capped';
   if (stranger) return 'stranger';
+  if (alone) return 'alone';
   if (chain >= HANDS_CHAIN) return 'chain';
   return 'act';
 }
@@ -124,7 +126,8 @@ export function handsCard(view, now = Date.now(), name = DEFAULT_PRESENCE_NAME) 
   if (!view) return { ...c, line: 'Starting…' };
   if (view.phase === 'propose') {
     return { ...c, tone: 'ask', head: `Let ${hands} do this?`, line: `“${oneLine(view.ask, 220)}”`,
-      note: view.why === 'stranger' ? 'It may be asking because of something it read, so it waits for your yes.' : 'The third time in a row without a word from you, so it waits for your yes.',
+      note: view.why === 'stranger' ? 'It may be asking because of something it read, so it waits for your yes.'
+        : view.why === 'alone' ? 'It came back by itself, so it waits for your yes.' : 'The third time in a row without a word from you, so it waits for your yes.',
       yes: 'Go ahead', no: 'Not now' };
   }
   if (view.phase === 'notice') return { ...c, tone: ['capped', 'live', 'busy'].includes(view.why) ? 'stopped' : 'failed', line: noticeLine(view, now), close: true };
@@ -282,16 +285,16 @@ export function createRoomHands({ send, answer, stop, state: kodeState, consent,
     });
   }
 
-  // reach(text, { said, who, stranger }) → what became of it: 'act' (handed
+  // reach(text, { said, who, stranger, alone }) → what became of it: 'act' (handed
   // to kode) · 'no' (not now, or the sheet's cancel) · 'busy' · 'live' ·
   // 'capped' · 'empty' · kode's why (nofolder, old, offline, unpaired,
   // declined, refused, busy)
-  async function reach(text, { said = '', who = '', stranger = false } = {}) {
+  async function reach(text, { said = '', who = '', stranger = false, alone = false } = {}) {
     const ask = String(text ?? '').replace(/\s+/g, ' ').trim().replace(/^[\s/]+/, '').slice(0, 1200);
     if (!ask) return 'empty';
     if (pending) { flash('Something of theirs waits for your yes first.'); return 'busy'; }
-    let d = reachDecision({ live: isLive(), state: state(), times, now: now(), stranger, chain });
-    if (d === 'stranger' || d === 'chain') {
+    let d = reachDecision({ live: isLive(), state: state(), times, now: now(), stranger, alone, chain });
+    if (d === 'stranger' || d === 'alone' || d === 'chain') {
       if (!(await propose(ask, d))) return 'no';
       chain = 0;   // their yes is a word from them
       d = reachDecision({ live: isLive(), state: state(), times, now: now(), stranger: false, chain });
