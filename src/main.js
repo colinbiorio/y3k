@@ -11,7 +11,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, forgetAccount, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow } from './brain.js';
+import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -26,6 +26,7 @@ import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
 import { createVersionWatch, newVersionNote } from './ship.js';
+import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
 import { arrival } from './arrive.mjs';
@@ -252,9 +253,11 @@ function askTerms() {
     } catch { fail('Could not reach the server.'); go.disabled = false; }
   });
   out?.addEventListener('click', async () => {
-    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* leaving anyway */ }
-    forgetAccount();   // as Settings' sign-out does (brain.js)
-    location.reload();
+    // a sign-out counts only on the site's yes, and forgets only what is theirs: nobody has come in yet (brain.js signOut)
+    fail(''); out.disabled = true;
+    if (await signOut(account)) { location.reload(); return; }
+    out.disabled = false;
+    fail('The site did not answer, so you may still be signed in here. Try again.');
   });
 }
 
@@ -365,15 +368,15 @@ wireDownloadGlyph({ el: $('home-download'), setup: () => (account ? siteSetup() 
 wireInert();
 
 function enterApp() {
+  // whoever comes in, however: the door stops asking the site who this is, and its line goes (door.js)
+  door.entered();
   // next time the card opens on sign in; and a guest's arrival card goes, for
   // a session check that answers after the guest went in (it is a sign-in)
   if (account) { markBeen(); hideArrive(); }
-  // …and this browser is theirs now. They went in as a guest, so the door
-  // (enterApp.now, below) is not passed again for them: left as the guest's,
-  // what they keep in it this visit was forgotten as a guest's at their next
-  // sign-in (brain.js claimBrowser).
-  // (and only now say so to their other devices: the door that would have was a guest's)
-  if (account && loginEl?.classList.contains('gone')) { claimBrowser(account); remoteEye.start(); }
+  // A GUEST WHO TURNS OUT TO BE SOMEONE (a late answer, or a sign-in that ended after they went in). The room was
+  // made for a guest, and terms still owed would be asked on a card that is gone. So the page loads again and
+  // brings them in whole: the door claims this browser for them, and says so to their other devices.
+  if (account && enterApp.asGuest) { reloadPage(); return; }
   // THE FOUNDER'S PAGE FOLLOWS THE DEPLOY (src/ship.js): when the live commit is
   // no longer the one this page was loaded on, it reloads itself. The
   // founder's account only; everyone else keeps the page they have.
@@ -385,6 +388,7 @@ function enterApp() {
 
 enterApp.now = function enterAppNow() {
   if (!loginEl || loginEl.classList.contains('gone')) return;
+  enterApp.asGuest = !account;   // whose room this page is made for (enterApp, above)
   // WHOSE KEYS THESE ARE. Every way in passes here, so this is where keys left
   // in this browser by someone else (a session that ran out, a guest) are
   // forgotten, before the hours, the brain or Settings can read them.
@@ -488,6 +492,9 @@ $('login-toggle')?.addEventListener('click', () =>
   setAuthMode(loginForm.dataset.mode === 'signin' ? 'signup' : 'signin'));
 
 let authBusy = false;
+// (The door is told when the form is sent, door.sent(): words asking for a second press on the guest's door are taken
+// back. And when a sign-in by hand ends without taking anyone in, door.offer(): if the site said in the meantime that
+// this browser is signed in, the door kept that answer, and they come in as who it says.)
 async function submitAuth() {
   if (authBusy || !loginForm) return;
   const mode = loginForm.dataset.mode;
@@ -499,49 +506,101 @@ async function submitAuth() {
   if (mode === 'signup' && !$('login-age')?.checked) { showLoginError('You must be 17 or older to join.'); return; }
   if (mode === 'signup' && !$('login-terms')?.checked) { showLoginError('Please accept the terms and privacy policy.'); return; }
   authBusy = true;
+  door.sent();
   try {
     const url = mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
     const payload = mode === 'signin'
       ? { identifier: id, password }
       : { email: id, username, password, age17: !!$('login-age')?.checked, terms: !!$('login-terms')?.checked };
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) { showLoginError(data.error || 'Something went wrong. Try again.'); authBusy = false; return; }
+    const data = (await r.json().catch(() => null)) || {};
+    if (!r.ok) { showLoginError(data.error || 'Something went wrong. Try again.'); authBusy = false; door.offer(); return; }
+    // SIGNED IN, BUT AS WHOM COULD NOT BE READ (the body was cut off on its way). The session's cookie came with the
+    // headers, so the page loads again and brings them in whole; it is never a guest's entry. (authBusy stays true.)
+    if (!data.user) { reloadPage(); return; }
     account = data.user;
     const univi = loginForm.querySelector('.univi');
     if (univi) univi.classList.add('bloom');
     setTimeout(enterApp, 480);
-  } catch { showLoginError('Could not reach the server.'); authBusy = false; }
+  } catch { showLoginError('Could not reach the server.'); authBusy = false; door.offer(); }
 }
+
+// THE DOOR WHILE THE SITE HAS NOT SAID WHO THIS IS (src/door.js, 22 Dec 2026).
+// No answer is not "nobody": the card says so in a line of its own above the
+// guest's door, the door goes on asking, and the first real answer wins.
+// In a browser that keeps something for an account, a press on the guest's
+// door is answered first with what a guest's entry would forget, whether the
+// site has not answered or has said "nobody" (a sign-in ends by itself after
+// thirty days, with the account's keys still here), and after "nobody" the site
+// is asked once more: they may have signed in from another tab since. A second
+// press goes in.
+// And once the site has said who this is, a press on the guest's door is never
+// a guest's entry: if a sign-in by hand is on its way, the door keeps the
+// answer until that sign-in ends (submitAuth offers it again when it fails).
+const loginWait = $('login-wait');
+const door = createDoor({
+  kept: keptForAccount,
+  // a sign-in by hand is on its way: who this is, is being asked again
+  busy: () => authBusy,
+  // the line is always in the page, empty when there is nothing to say: a status line that appears already filled is not read out by every screen reader
+  say: (line, caution) => { if (loginWait) { loginWait.textContent = line || ''; loginWait.classList.toggle('caution', !!caution); } },
+  // a late answer saying this is someone takes them in as a sign-in would. An account already in: nothing to do.
+  // A sign-in by hand on its way: not now (false), and the door keeps the answer as owed (door.offer, in submitAuth)
+  someone: (who) => { if (account) return true; if (authBusy) return false; account = who; enterApp(); return true; },
+  // the site answers after all: the sign-in buttons it can honour are asked for again, if they were not heard
+  nobody: () => { askProviders(); },
+});
 loginForm?.addEventListener('submit', (e) => { e.preventDefault(); submitAuth(); });
-$('login-skip')?.addEventListener('click', () => enterApp()); // guest — no account
+$('login-skip')?.addEventListener('click', (e) => { // guest — no account (the door is asked first: door.js)
+  if (door.press()) { enterApp(); return; }
+  // answered in words instead: they open above this button, and in a short window would push it out of sight
+  e.currentTarget.scrollIntoView?.({ block: 'nearest' });
+});
+// a key held down is one press: its repeats never count as the second one (Enter only, so a held Tab still moves on)
+$('login-skip')?.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 $('login-travel')?.addEventListener('click', () => openTravel()); // the three places, from the door too (travel.js)
 
 // Google / Apple: the entrance only offers a button the server can honour, so
-// nobody ever clicks into a dead end. A failed round trip comes back as
-// ?auth_error=… and is shown in the card's own error line.
-(async () => {
+// nobody ever clicks into a dead end. Asked at load, and once more when the
+// site says nobody is signed in here after not answering (the door, above): an
+// ask that ended unheard can be made again (one still on its way cannot: it
+// has no time limit of its own), and once the answer is known it is never
+// made again, so no button gets a second listener.
+async function askProviders() {
+  if (askProviders.asking || askProviders.known) return;
+  askProviders.asking = true;
   try {
     const r = await fetch('/api/auth/providers');
-    if (!r.ok) return;
-    const p = await r.json();
-    const wrap = $('login-oauth');
-    let any = false;
-    for (const [name, id] of [['google', 'login-google'], ['apple', 'login-apple']]) {
-      if (!p[name]) continue;
-      const btn = $(id);
-      if (!btn) continue;
-      btn.hidden = false; any = true;
-      btn.addEventListener('click', () => { window.location.href = `/api/auth/oauth/${name}/start`; });
+    if (r.ok) {
+      const p = await r.json();
+      if (p && typeof p === 'object') {
+        askProviders.known = true;   // before the buttons are touched, so none ever gets a second listener
+        const wrap = $('login-oauth');
+        let any = false;
+        for (const [name, id] of [['google', 'login-google'], ['apple', 'login-apple']]) {
+          if (!p[name]) continue;
+          const btn = $(id);
+          if (!btn) continue;
+          btn.hidden = false; any = true;
+          btn.addEventListener('click', () => { window.location.href = `/api/auth/oauth/${name}/start`; });
+        }
+        if (any && wrap) wrap.hidden = false;
+      }
     }
-    if (any && wrap) wrap.hidden = false;
-  } catch { /* no providers configured; password sign-in stands alone */ }
+  } catch { /* no answer, or none that can be read: the password sign-in stands alone */ }
+  askProviders.asking = false;
+}
+askProviders();
+// A failed round trip comes back as ?auth_error=… and is shown in the card's
+// own error line. Read at once at load (22 Dec 2026): it used to wait behind
+// the ask above, and was lost when that ask came back as an error page.
+{
   const err = new URLSearchParams(location.search).get('auth_error');
   if (err) {
     showLoginError(err);
     window.history.replaceState(null, '', location.pathname);
   }
-})();
+}
 
 // THE INTRO, FOR A SIGNED-IN ARRIVAL (src/intro.js): the black, the y3k mark poured, the gate that opens when the room
 // under it is whole. Its mark is the liquid's (none without WebGL2: then its picture), its gate the liquid's own word
@@ -571,12 +630,14 @@ if (hasBeen()) intro.prepare();
   const curtain = document.getElementById('curtain');
   const done = () => { document.body.classList.remove('entering'); };
   // whichever resolves LAST decides, and neither can hang the door: a session
-  // check that never answers is a guest, and liquid that never mounts is a
-  // page that still has to open.
+  // check that has not answered in time puts the card up, with the door
+  // (src/door.js) still listening for the answer, and liquid that never mounts
+  // is a page that still has to open.
   const withTimeout = (p, ms, fallback) => Promise.race([
     p.catch(() => fallback), new Promise((res) => setTimeout(() => res(fallback), ms)),
   ]);
-  const asked = fetch('/api/auth/me').then((r) => r.json()).then((d) => (d && d.user) || null);
+  // who this is, asked through the door, which tells someone, nobody and no answer apart
+  const asked = door.ask();
   const who = await withTimeout(asked, 2500, null);
   // the liquid's own readiness: the mount sweep sets this once every mark is
   // poured. Only when there is a liquid to wait for: without WebGL2 (or with a
@@ -608,10 +669,12 @@ if (hasBeen()) intro.prepare();
     return;
   }
 
-  // A SLOW ANSWER IS NOT A GUEST. A session check that comes back after the
-  // card is up, saying this is someone, takes them in as a sign-in would,
-  // unless they have already signed in by hand.
-  asked.then((late) => { if (late && !account && !authBusy) { account = late; enterApp(); } }).catch(() => {});
+  // A SLOW ANSWER IS NOT A GUEST, AND NO ANSWER IS NOT "NOBODY" (src/door.js).
+  // From here the card is the door's: an answer that comes after the card is
+  // up, saying this is someone, takes them in as a sign-in would (or waits for
+  // a sign-in by hand that is on its way to end); and while the site has not
+  // answered, the card says so and the door goes on asking.
+  door.watch();
 
   // NOT REMEMBERED. The wordmark pours itself into being out of a droplet, and
   // the rest of the card surfaces behind it a beat later — late enough that the

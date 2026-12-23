@@ -95,6 +95,29 @@ const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels',
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room'];
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
+// WHAT A GUEST'S ENTRY WOULD FORGET HERE (22 Dec 2026). Asked by the door
+// (src/door.js) at a press on the guest's door, before anyone goes in.
+// True only when this browser's last owner was an account and it keeps
+// something of theirs they would miss: a key, a choice, a yes. What only
+// passes through (the hours' turn and lease, a verifier waiting for a key or a
+// token on its way) is forgotten with the rest and is not counted: losing a
+// verifier costs the one click that asked for the key, again. Keys with no
+// owner are not forgotten at a guest's entry (claimBrowser, below; they
+// become the guest's, and the next account to sign in forgets them), and a
+// guest's own stay a guest's, so neither counts.
+const PASSING_KEYS = ['y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess.pkce', 'y3k.openrouter.pkce'];
+export function keptForAccount() {
+  try {
+    const owner = localStorage.getItem(OWNER_KEY);
+    if (!owner || owner === 'guest') return false;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || PASSING_KEYS.includes(k)) continue;
+      if (ACCOUNT_KEYS.includes(k) || ACCOUNT_PREFIXES.some((p) => k.startsWith(p))) return true;
+    }
+  } catch { /* storage that cannot be read keeps nothing that can be said */ }
+  return false;
+}
 export function forgetAccount() {
   let names = [];
   try { for (let i = 0; i < localStorage.length; i++) names.push(localStorage.key(i)); } catch { names = []; }
@@ -104,6 +127,24 @@ export function forgetAccount() {
   }
   modelChanged();
 }
+// A SIGN-OUT COUNTS ONLY ON THE SITE'S YES ({ ok: true }, auth.mjs). With no answer the session may still stand, and
+// what this browser keeps would be forgotten for someone who is still signed in here. So it goes once the site has
+// said yes; false says that nothing was forgotten.
+export async function signOut(who = null) {
+  try {
+    const signal = globalThis.AbortSignal?.timeout?.(10_000);
+    const r = await fetch('/api/auth/logout', signal ? { method: 'POST', signal } : { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok || d?.ok !== true) return false;
+  } catch { return false; }
+  // (on the terms card nobody has claimed this browser yet: what it keeps may be another account's, and is not theirs to forget.
+  // What a guest kept goes with any sign-out, as the site's own words say: the next guest would think on it)
+  let owner = null;
+  try { owner = localStorage.getItem(OWNER_KEY); } catch { /* nothing can be read, nor kept */ }
+  if (!owner || owner === 'guest' || !who?.id || owner === String(who.id)) forgetAccount();
+  return true;
+}
+
 // Called at the door (main.js enterApp), before anything reads a key. Keys
 // kept for anyone else (another account, or a guest) are forgotten; keys kept
 // before this existed have no owner, and whoever comes in next claims them.

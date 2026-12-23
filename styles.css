@@ -786,6 +786,19 @@ body.intro-out .intro-halo {
   color: #ff9db0;
 }
 .login-error[hidden] { display: none; }
+/* THE DOOR'S LINE (src/door.js, 22 Dec 2026): what the card says while the
+   site has not answered whether someone is signed in here, and the few other
+   things the door has to say. Quiet, as the card's small print is; brighter
+   when it says what a guest's entry forgets. */
+.login-wait { margin: 2px 0 -4px; font-size: 12.5px; line-height: 1.45; text-align: center; text-wrap: balance; color: var(--muted); }
+/* empty, it stays in the page (a screen reader reads out a status line that changes, not one that appears
+   already filled) but out of the card's column: no room, no gap, and its rise waits for its words */
+.login-wait:empty { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); animation: none; }
+.login-wait.caution { color: var(--ink); }
+/* a press on the guest's door that is answered in words keeps the door in sight (main.js), with a little air */
+#login-skip { scroll-margin-block: 14px; }
+/* said after the card has risen, it comes at once: a row's turn in the rise is for the card's first moments only */
+body.entered .login-card > .login-wait { animation-delay: 0s; animation-duration: 0.35s; }
 /* Sign-in mode only needs an identifier + password. */
 #login-form[data-mode="signin"] #login-user-field { display: none; }
 
@@ -892,7 +905,8 @@ body.intro-out .intro-halo {
 .login-card > *:nth-child(10) { animation-delay: 0.78s; }
 .login-card > *:nth-child(11) { animation-delay: 0.86s; }
 .login-card > *:nth-child(12) { animation-delay: 0.94s; }
-.login-card > *:nth-child(n+13) { animation-delay: 1.02s; }
+.login-card > *:nth-child(13) { animation-delay: 1.02s; }
+.login-card > *:nth-child(n+14) { animation-delay: 1.10s; }
 @keyframes login-rise {
   /* the blur is the whole difference between rising and surfacing: a thing
      coming up through water resolves before it arrives */

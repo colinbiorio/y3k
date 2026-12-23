@@ -301,15 +301,17 @@ ok('an absent time is absent everywhere it is stored', () => {
     acct = null;                   // signed out again
     assert.equal(brain.noBrain(), brain.NO_PROVIDER_GUEST);
     acct = { id: 'acct-late' };
-    // main.js says how to ask, once, and claims this browser for a late sign-in
-    // the door was not passed again for (else what they keep here this visit
-    // is forgotten as a guest's at their next sign-in)
+    // main.js says how to ask, once, and loads the page again for a late sign-in
+    // (someone who had gone in as a guest), so the door claims this browser as
+    // theirs (else what they keep here this visit is forgotten as a guest's)
     const main = readFileSync(join(ROOT, 'src/main.js'), 'utf8');
     assert.match(main, /\naccountHere\(\(\) => account\);\n/, 'main.js never says how to ask who is here');
     assert.match(main, /import \{[^}]*\baccountHere\b[^}]*\} from '\.\/brain\.js';/);
-    assert.match(main, /asked\.then\(\(late\) => \{ if \(late && !account && !authBusy\) \{ account = late; enterApp\(\); \} \}\)/);
+    // (since 22 Dec 2026 the late answer comes through the door, src/door.js, which tells a late "someone" from no answer at all,
+    // and keeps it while a sign-in by hand is on its way)
+    assert.match(main, /someone: \(who\) => \{ if \(account\) return true; if \(authBusy\) return false; account = who; enterApp\(\); return true; \}/);
     const door = main.slice(main.indexOf('function enterApp() {'), main.indexOf('enterApp.now = function'));
-    assert.match(door, /\n  if \(account && loginEl\?\.classList\.contains\('gone'\)\) \{ claimBrowser\(account\); remoteEye\.start\(\); \}\n/,
+    assert.match(door, /\n  if \(account && enterApp\.asGuest\) \{ reloadPage\(\); return; \}\n/,
       'a late sign-in after the guest went in leaves this browser the guest\'s');
   });
 

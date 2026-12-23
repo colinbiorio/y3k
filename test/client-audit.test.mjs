@@ -26,7 +26,7 @@ let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const settle = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
 const defer = () => { let res; const p = new Promise((r) => { res = r; }); return { p, res }; };
-const answer = (d) => ({ ok: true, json: async () => d });
+const answer = (d) => ({ ok: true, status: 200, json: async () => d });
 
 // The page's storage, walkable the way forgetAccount walks it (length, key(i)).
 const store = new Map();
@@ -49,6 +49,7 @@ globalThis.fetch = (url, o) => route(String(url), o);
 const brain = await import('../src/brain.js');
 const ownBrain = await import('../src/own-brain.js');
 const openrouter = await import('../src/openrouter.js');
+const { askWho, SOMEONE, NOBODY, NO_ANSWER } = await import('../src/door.js');
 
 // a recorder: every call on it is kept, in order, as [name, ...args]
 const recorder = (calls) => new Proxy({}, { get: (_, k) => (...a) => { calls.push([String(k), ...a]); } });
@@ -83,6 +84,70 @@ await ok('signing out forgets every key, the hours and the choices made with the
   assert.equal(brain.keyFor('anthropic'), null);
 });
 
+await ok('a sign-out counts only on the site\'s yes: with no answer nothing is forgotten', async () => {
+  const wasRoute = route;
+  const held = () => JSON.stringify([...store.entries()]);
+  try {
+    for (const [why, says] of [
+      ['a 502 whose body says ok', async () => ({ ok: false, status: 502, json: async () => ({ ok: true }) })],
+      ['a page instead of an answer', async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } })],
+      ['an answer that says nothing', async () => answer({})],
+      ['an empty answer', async () => answer(null)],
+      ['no network', async () => { throw new TypeError('Failed to fetch'); }],
+    ]) {
+      fill(); const before = held();
+      route = says;
+      assert.equal(await brain.signOut(), false, why);
+      assert.equal(held(), before, `${why}: something was forgotten`);
+    }
+    fill();
+    const asked = [];
+    route = async (url, o) => { asked.push([url, o?.method, o?.signal instanceof AbortSignal, leftOf().length]); return answer({ ok: true }); };
+    assert.equal(await brain.signOut(), true);
+    assert.deepEqual(asked, [['/api/auth/logout', 'POST', true, Object.keys(ACCOUNT_STATE).length]], 'not asked once, with a limit, before anything is forgotten');
+    assert.deepEqual(leftOf(), [], 'still in this browser after sign-out');
+    for (const k of Object.keys(THE_BROWSERS)) assert.ok(store.has(k), k + ' is this browser\'s, not the account\'s, and went too');
+    // a browser that cannot put a limit on a request still signs out
+    const had = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout');
+    try {
+      Object.defineProperty(AbortSignal, 'timeout', { configurable: true, writable: true, value: undefined });
+      fill();
+      assert.equal(await brain.signOut(), true);
+      assert.equal(asked[1][2], false);
+      assert.deepEqual(leftOf(), []);
+    } finally { Object.defineProperty(AbortSignal, 'timeout', had); }
+  } finally { route = wasRoute; }
+});
+
+// ON THE TERMS CARD nobody has claimed this browser yet: what it keeps may be another account's (brain.js signOut).
+await ok('a sign-out that says who it is for forgets what is theirs or a guest\'s, and leaves another account\'s things alone', async () => {
+  const wasRoute = route;
+  route = async () => answer({ ok: true });
+  const all = Object.keys(ACCOUNT_STATE).length;
+  try {
+    for (const [owner, who, stays] of [
+      ['a', { id: 'b' }, true],
+      ['guest', { id: 'b' }, false],       // (the site's own words: signing out removes a key from this browser)
+      ['b', { id: 'b' }, false], ['7', { id: 7 }, false],
+      [null, { id: 'b' }, false], ['a', null, false], ['a', {}, false], ['a', undefined, false],
+    ]) {
+      const why = `${owner} keeps it, ${JSON.stringify(who)} signs out`;
+      fill();
+      if (owner) store.set('y3k.owner', owner);
+      assert.equal(await brain.signOut(who), true, why);
+      assert.equal(leftOf().length, stays ? all : 0, why);
+      assert.equal(store.get('y3k.owner') ?? null, stays ? owner : null, why);
+    }
+    // a browser whose storage cannot be read still signs out
+    const real = globalThis.localStorage;
+    try {
+      const denied = () => { throw new Error('denied'); };
+      globalThis.localStorage = { getItem: denied, key: denied, removeItem: denied, get length() { return denied(); } };
+      assert.equal(await brain.signOut({ id: 'b' }), true);
+    } finally { globalThis.localStorage = real; }
+  } finally { route = wasRoute; }
+});
+
 await ok('a different account at the door finds nothing of the last one; the same account keeps its own', () => {
   fill();                                   // kept before y3k.owner existed: no owner
   brain.claimBrowser({ id: 'a' });
@@ -104,6 +169,81 @@ await ok('a guest walking in after an account finds nothing of it either', () =>
   fill(); store.set('y3k.owner', 'guest');
   brain.claimBrowser({ id: 'a' });
   assert.deepEqual(leftOf(), [], 'an account inherits what a guest typed in');
+});
+
+// WHAT THE DOOR ASKS BEFORE A GUEST GOES IN (src/door.js, 22 Dec 2026): does this browser keep something for an
+// account that a guest's entry would forget? Asked at a press on the guest's door.
+const PASSING = ['y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess.pkce', 'y3k.openrouter.pkce'];
+await ok('keptForAccount: only a browser whose owner is an account, and which keeps a key, a choice or a yes of theirs', () => {
+  fill();                                   // no owner: kept before y3k.owner existed, and a guest's entry forgets none of it
+  assert.equal(brain.keptForAccount(), false, 'keys with no owner survive a guest, so there is nothing to warn of');
+  fill(); store.set('y3k.owner', 'guest');  // a guest's own stay a guest's
+  assert.equal(brain.keptForAccount(), false, 'a guest was warned about a guest\'s own keys');
+  store.clear(); store.set('y3k.owner', 'a');
+  assert.equal(brain.keptForAccount(), false, 'an account that keeps nothing here has nothing to lose');
+  for (const [k, v] of Object.entries(THE_BROWSERS)) store.set(k, v);
+  for (const k of PASSING) store.set(k, '{}');
+  assert.equal(brain.keptForAccount(), false, 'the browser\'s own things, and what only passes through, are nothing to lose');
+  // the ids of the accounts that chose Claude Code here stay at a guest's entry (brain.js), so they are nothing to warn of
+  store.set('y3k.ownBrain.accounts', '["a"]');
+  assert.equal(brain.keptForAccount(), false, 'what a guest\'s entry never forgets raised a warning');
+  // each thing an account keeps, alone, is something to lose
+  const kept = [...Object.keys(ACCOUNT_STATE), 'y3k.openrouter.key', 'y3k.consent.openrouter'].filter((k) => !PASSING.includes(k));
+  assert.ok(kept.length >= 22, 'the list of what an account keeps got short');
+  for (const k of kept) {
+    store.clear(); store.set('y3k.owner', 'a'); store.set(k, ACCOUNT_STATE[k] ?? 'x');
+    assert.equal(brain.keptForAccount(), true, k + ' alone is not counted');
+    store.set('y3k.owner', 'guest');
+    assert.equal(brain.keptForAccount(), false, k + ' is a guest\'s own here');
+    store.delete('y3k.owner');
+    assert.equal(brain.keptForAccount(), false, k + ' has no owner here');
+  }
+  // …wherever it stands among the browser's names, the first of them too
+  store.clear(); store.set('y3k.brain', ACCOUNT_STATE['y3k.brain']); store.set('y3k.owner', 'a');
+  assert.equal(brain.keptForAccount(), true, 'the first of the browser\'s names was passed over');
+  // …and each passing one, alone, is not
+  for (const k of PASSING) {
+    store.clear(); store.set('y3k.owner', 'a'); store.set(k, '{}');
+    assert.equal(brain.keptForAccount(), false, k + ' alone is counted');
+  }
+  // what the question reads it leaves as it was
+  fill(); store.set('y3k.owner', 'a');
+  const before = JSON.stringify([...store]);
+  assert.equal(brain.keptForAccount(), true);
+  assert.equal(JSON.stringify([...store]), before, 'asking changed what the browser keeps');
+});
+
+await ok('keptForAccount: its passing names are among those a guest\'s entry forgets, storage that cannot be read keeps nothing, and a guest\'s entry forgets what it said', () => {
+  const b = read('src/brain.js');
+  const list = b.slice(b.indexOf('const ACCOUNT_KEYS'), b.indexOf('const ACCOUNT_PREFIXES'));
+  for (const k of PASSING) assert.ok(list.includes(`'${k}'`), k + ' is not among the account\'s keys');
+  assert.ok(b.includes(`const PASSING_KEYS = [${PASSING.map((k) => `'${k}'`).join(', ')}];`), 'the passing names changed: this file\'s list goes with them');
+  const real = globalThis.localStorage;
+  try {
+    const denied = () => { throw new Error('denied'); };
+    globalThis.localStorage = { getItem: denied, key: denied, get length() { return denied(); } };
+    assert.equal(brain.keptForAccount(), false);
+    // the owner can be read, the names cannot
+    globalThis.localStorage = { getItem: () => 'a', key: denied, get length() { return 2; } };
+    assert.equal(brain.keptForAccount(), false);
+    globalThis.localStorage = { getItem: () => 'a', key: () => 'y3k.brain', get length() { return denied(); } };
+    assert.equal(brain.keptForAccount(), false);
+    // a name that is not there (a browser that answers null past the end) is passed over
+    globalThis.localStorage = { getItem: () => 'a', key: (i) => (i === 1 ? 'y3k.brain' : null), get length() { return 2; } };
+    assert.equal(brain.keptForAccount(), true);
+  } finally { globalThis.localStorage = real; }
+  fill(); store.set('y3k.owner', 'a');
+  assert.equal(brain.keptForAccount(), true, 'the real storage was not put back');
+  // and a guest's entry does forget what the question said it would: the two agree
+  brain.claimBrowser(null);
+  assert.deepEqual(leftOf(), [], 'a guest\'s entry kept what the door said it would forget');
+  assert.equal(store.get('y3k.owner'), 'guest');
+  assert.equal(brain.keptForAccount(), false);
+  // (the account at the door again, with nothing kept: as the checks below found it before these two were here.
+  // keyFields names whoever came through the door last)
+  brain.claimBrowser({ id: 'a' });
+  assert.equal(store.get('y3k.owner'), 'a');
+  assert.deepEqual(leftOf(), []);
 });
 
 await ok('every name the client keeps a key or the hours under is one sign-out forgets', () => {
@@ -137,12 +277,20 @@ await ok('every name the client keeps a key or the hours under is one sign-out f
 await ok('every way out forgets, and every way in claims, before anything reads a key', () => {
   const set = read('src/settings.js');
   const out = set.slice(set.indexOf("$('auth-signout').addEventListener"), set.indexOf('// --- Shelf'));
-  assert.ok(/forgetAccount\(\);[^\n]*\n\s*location\.reload\(\);/.test(out), 'Settings → Sign out reloads without forgetting');
+  assert.ok(/if \(await signOut\(\)\) \{ location\.reload\(\); return; \}/.test(out), 'a sign-out reloads without the site\'s yes');
+  assert.ok(!out.includes('forgetAccount('), 'a sign-out forgets by itself, whatever the site said');
+  assert.equal(out.split('location.reload()').length - 1, 1);
+  assert.ok(/you may still be signed in here/.test(out), 'a sign-out the site did not answer says nothing');
+  assert.ok(/return; \}\n      b\.disabled = false; b\.textContent = 'Sign out';\n      msg\.textContent = 'The site did not answer/.test(out), 'the button stays shut after no answer');
   const del = set.slice(set.indexOf("msg.textContent = 'Account deleted.';"), set.indexOf("msg.textContent = 'Account deleted.';") + 160);
   assert.ok(/forgetAccount\(\);/.test(del), 'a deleted account leaves its keys behind');
   const main = read('src/main.js');
   const terms = main.slice(main.indexOf('function askTerms()'), main.indexOf('// YOUR OWN SIGN-IN, OFFERED TO THE SITE'));
-  assert.ok(/forgetAccount\(\);[^\n]*\n\s*location\.reload\(\);/.test(terms), 'the terms card\'s sign-out leaves the keys behind');
+  assert.ok(/if \(await signOut\(account\)\) \{ location\.reload\(\); return; \}/.test(terms), 'a sign-out reloads without the site\'s yes');
+  assert.ok(!terms.includes('forgetAccount('), 'a sign-out forgets by itself, whatever the site said');
+  assert.equal(terms.split('location.reload()').length - 1, 1);
+  assert.ok(/you may still be signed in here/.test(terms), 'a sign-out the site did not answer says nothing');
+  assert.ok(/return; \}\n    out\.disabled = false;\n    fail\('The site did not answer/.test(terms), 'the button stays shut after no answer');
   const door = main.slice(main.indexOf('enterApp.now = function enterAppNow() {'), main.indexOf('if (account) remoteEye.start();'));
   assert.ok(/claimBrowser\(account\);/.test(door), 'entering does not check whose keys these are');
   // and the page says so where the key is pasted
@@ -243,7 +391,7 @@ function element(id) {
 let liveNow = false;   // whether this page thinks for the site (own-brain.js ownLive), as the stand-in says
 let wakes = 0;   // presses of Connect OpenRouter (the pane hands them to main.js's createWake)
 const wakeStub = () => { wakes += 1; };
-function openBrainPane({ pick = null, kept = null, inUse = null, own = null } = {}) {
+function openBrainPane({ pick = null, kept = null, inUse = null, own = null, here = true } = {}) {
   liveNow = false;
   listeners['y3k:own-brain-state'] = [];   // only this pane hears what own-brain.js says
   store.clear();
@@ -276,12 +424,13 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null } = 
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said
     wake: wakeStub, pickFreeModel: openrouter.pickFreeModel, isFreeModel: openrouter.isFreeModel,
+    askWho: () => askWho(fetch), SOMEONE, NOBODY, NO_ANSWER, isSignedIn: () => here,
   };
   new Function('__s', `with (__s) {\n${helpers}\n${brainPane}\n}`)(new Proxy(stubs, { has: (t, k) => Object.prototype.hasOwnProperty.call(t, k) }));
   const models = (list) => answer({ models: list });
   return { els, me, lookups, models, provider: () => els['brain-provider'].value, keyField: () => els['brain-key'].value };
 }
-const meIs = (user) => answer({ user });
+const meIs = (user) => answer({ user: user && { id: 'u-any', ...user } });   // (a real one always has an id: auth.mjs)
 
 await ok('a stale pick of the Site default there no longer is never puts the kept key in use, whichever answer comes first', async () => {
   // Site default chosen once (y3k.brainPick 'site', stored with a no to
@@ -350,6 +499,127 @@ await ok('Claude Code is on every account\'s list, and on no guest\'s', async ()
   assert.ok(!guest.values.includes('claude'), 'a guest is offered a relay that needs an account');
   assert.deepEqual(guest.values, ['anthropic', 'openai', 'openrouter']);
   assert.notEqual(guest.p.provider(), 'claude');
+  // the site does not say (src/door.js NO_ANSWER): the list goes by what this page already knows
+  for (const here of [true, false]) {
+    const p = openBrainPane({ pick: 'claude', own: 'claude', here });
+    p.me.res({ ok: false, status: 502, json: async () => ({ user: { id: 'u-1' } }) });
+    await settle();
+    assert.equal(p.els['brain-provider'].options.some((o) => o.value === 'claude'), here, `no answer, on the page of ${here ? 'someone signed in' : 'a guest'}`);
+  }
+});
+
+// SETTINGS → ACCOUNT WHEN THE SITE DOES NOT SAY WHO IS HERE (23 Dec 2026). "You are not signed in" stood there for
+// someone signed in whenever that one ask failed. The pane's own lines run here, on elements of their own.
+const accountPane = between(SET, "    hideTab('inherit');", '\n    // ---- THE INHERITANCE');
+function openAccountPane({ here }) {
+  const els = { 'auth-sec': { hidden: true }, 'acct-close-wrap': { hidden: true },
+    'auth-none-line': { textContent: 'You are not signed in. Sign in to post.' }, 'auth-signin': { textContent: 'Sign in' } };
+  const tabs = [], blocks = [], asks = [], shown = {};
+  const $ = (id) => (els[id] ||= { hidden: false, textContent: '', innerHTML: '', type: 'password', placeholder: '', autocomplete: '', named: '', setAttribute(k, v) { this.named = `${k}=${v}`; } });
+  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown',
+    `let askAccountNow = null;\n${accountPane}\nreturn askAccountNow;`)(
+    $, () => here, () => { const d = defer(); asks.push(d); return d.p; }, SOMEONE, NOBODY, NO_ANSWER, (s) => String(s).replace(/</g, '&lt;'),
+    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown);
+  // which of its two halves stands: the account's, or "You are not signed in"
+  const stands = () => [!$('auth-sec').hidden && 'account', !$('auth-none').hidden && 'not signed in'].filter(Boolean).join(' and ');
+  return { $, tabs, blocks, asks, again, shown, stands };
+}
+
+await ok('Settings → Account: no answer is not "not signed in", and the site is asked again when it is opened again', async () => {
+  const p = openAccountPane({ here: true });
+  assert.equal(p.stands(), 'account', 'before any answer, the pane does not say what this page already knows');
+  assert.equal(p.$('auth-who').textContent, 'Signed in');
+  assert.equal(p.asks.length, 1);
+  p.again(); p.shown.account();                              // opened again while the ask is on its way: one is enough
+  assert.equal(p.asks.length, 1);
+  p.asks[0].res({ is: NO_ANSWER }); await settle();
+  assert.equal(p.stands(), 'account', 'no answer is told as "not signed in"');
+  assert.equal(p.$('auth-who').innerHTML, '');
+  assert.equal(p.blocks.length, 0);
+  p.again();
+  assert.equal(p.asks.length, 2, 'an ask that was not answered is never made again');
+  p.asks[1].res({ is: SOMEONE, who: { id: 'u1', username: 'a<da', founder: false, hasPassword: true } }); await settle();
+  assert.equal(p.stands(), 'account');
+  assert.equal(p.$('auth-who').innerHTML, 'Signed in as <strong>a&lt;da</strong>');
+  assert.equal(p.$('acct-close-wrap').hidden, false);
+  assert.equal(p.$('acct-close-pw').type, 'password');
+  assert.equal(p.blocks.length, 1);
+  assert.deepEqual(p.tabs, ['hide inherit'], 'the inheritance is shown to someone who is not the founder');
+  p.again(); p.shown.account();
+  assert.equal(p.asks.length, 2, 'asked again after an answer');
+  assert.ok(/\n    refreshName\(\);\n    askAccountNow\?\.\(\);/.test(SET), 'opening the sheet again does not ask');
+});
+
+await ok('…and an answer is taken as it is: nobody, a guest, the founder, an account with no password', async () => {
+  const over = openAccountPane({ here: true });              // the session ended somewhere else
+  over.asks[0].res({ is: NOBODY }); await settle();
+  assert.equal(over.stands(), 'not signed in');
+  over.again();
+  assert.equal(over.asks.length, 1, '"nobody" is asked again');
+  const guest = openAccountPane({ here: false });
+  assert.equal(guest.stands(), 'not signed in');
+  guest.asks[0].res({ is: NO_ANSWER }); await settle();
+  assert.equal(guest.stands(), 'not signed in', 'a guest is told they are signed in');
+  guest.shown.account();                                     // (the pane itself, opened again)
+  assert.equal(guest.asks.length, 2);
+  const keeper = openAccountPane({ here: true });
+  keeper.asks[0].res({ is: SOMEONE, who: { id: 'u0', username: 'keeper', founder: true } }); await settle();
+  assert.deepEqual(keeper.tabs, ['hide inherit', 'show inherit', 'wire']);
+  assert.equal(keeper.$('acct-close-wrap').hidden, true, 'the founder\'s account can be closed from here');
+  const noPassword = openAccountPane({ here: true });
+  noPassword.asks[0].res({ is: SOMEONE, who: { id: 'u2', username: 'g', hasPassword: false } }); await settle();
+  const pw = noPassword.$('acct-close-pw');
+  assert.deepEqual([pw.type, pw.placeholder, pw.named, pw.autocomplete], ['text', 'Type your username to confirm', 'aria-label=Type your username to confirm', 'off']);
+});
+
+await ok('…and a page that came in as a guest does not say "Signed in as": it says who this browser is signed in as, and offers to load again', async () => {
+  const p = openAccountPane({ here: false });
+  const own = [p.$('auth-none-line').textContent, p.$('auth-signin').textContent];
+  p.asks[0].res({ is: SOMEONE, who: { id: 'u1', username: 'a<da', founder: true, hasPassword: true } }); await settle();
+  assert.equal(p.stands(), 'not signed in', '"Signed in as" stands over a page that treats them as a guest');
+  assert.equal(p.$('auth-none-line').textContent, 'This browser is signed in as a<da, but this page came in as a guest. Load it again to come in as a<da.');
+  assert.equal(p.$('auth-signin').textContent, 'Load again');
+  assert.equal(p.$('auth-who').innerHTML, '');
+  assert.deepEqual(p.tabs, ['hide inherit'], 'the inheritance is opened on a guest\'s page');
+  assert.equal(p.blocks.length, 0);
+  assert.equal(p.$('acct-close-wrap').hidden, true);
+  // asked again each time it is opened; and when the site then says nobody, the guest's own words are back, and that stands
+  p.again();
+  assert.equal(p.asks.length, 2);
+  p.asks[1].res({ is: NOBODY }); await settle();
+  assert.equal(p.stands(), 'not signed in');
+  assert.deepEqual([p.$('auth-none-line').textContent, p.$('auth-signin').textContent], own);
+  p.again();
+  assert.equal(p.asks.length, 2);
+  // what the two are in the sheet itself: a line with a name of its own, and a button that loads the page again
+  assert.ok(SET.includes('<div id="auth-none"><div class="auth-row"><span id="auth-none-line" class="muted">You are not signed in.'), 'the line has no name of its own');
+  assert.ok(SET.includes("$('auth-signin')?.addEventListener('click', () => location.reload());"), 'the button does not load the page again');
+});
+
+// THE PHONE'S PAGE (src/eye.js), the same way: "not signed in" and "Sign in first" stood there whenever the ask failed.
+await ok('the phone\'s page: no answer is not "not signed in", and someone signed in is taken in', async () => {
+  const src = read('src/eye.js');
+  const at = src.indexOf('(async () => {\n  const me = await askWho();');
+  assert.ok(at > 0, 'cannot find how the phone\'s page begins');
+  const open = async (says) => {
+    const els = {}, notes = [], polls = [], painted = [];
+    const $ = (id) => (els[id] ||= { textContent: '', disabled: false, kids: [], appendChild(k) { this.kids.push(k); } });
+    await new Function('askWho', 'SOMEONE', 'NO_ANSWER', '$', 'note', 'document', 'paintScreens', 'screens', 'state', 'setInterval', 'return ' + src.slice(at))(
+      async () => says, SOMEONE, NO_ANSWER, $, (t, warn) => notes.push([t, !!warn]), { createElement: (tag) => ({ tag }) },
+      (s) => painted.push(s), async () => 'the screens', { running: false }, (f, ms) => polls.push(ms));
+    return { who: $('who').textContent, shut: $('go').disabled, notes, link: $('note').kids.some((k) => k.href === '/'), polls: polls.length, painted };
+  };
+  const quiet = await open({ is: NO_ANSWER });
+  assert.equal(quiet.who, 'the site did not answer');
+  assert.deepEqual(quiet.notes, [['The site did not say whether you are signed in here. Reload this page to ask again.', true]]);
+  assert.deepEqual([quiet.shut, quiet.link, quiet.polls, quiet.painted], [true, false, 0, []]);
+  const nobody = await open({ is: NOBODY });
+  assert.equal(nobody.who, 'not signed in');
+  assert.match(nobody.notes[0][0], /^Sign in first, in this browser/);
+  assert.deepEqual([nobody.shut, nobody.link, nobody.polls, nobody.painted], [true, true, 0, []]);
+  const ada = await open({ is: SOMEONE, who: { id: 'u1', username: 'ada' } });
+  assert.equal(ada.who, 'signed in as ada');
+  assert.deepEqual([ada.shut, ada.notes, ada.polls, ada.painted], [false, [], 1, ['the screens']]);
 });
 
 // The Model row is the same value as the orb screen's list (own-brain.js roomChosen): a pick there stood for good, and
