@@ -243,7 +243,8 @@ const settingsSrc = read('src/settings.js');
 ok('the remote eye starts for an account, never for a guest, and for a guest who turns out to be signed in', () => {
   assert.ok(/\n  if \(account\) remoteEye\.start\(\);/.test(main), 'every guest announces a device: a 401 every fifteen seconds');
   assert.ok(!/\n  remoteEye\.start\(\);/.test(main), 'an ungated start is still there');
-  assert.ok(/if \(account && loginEl\?\.classList\.contains\('gone'\)\) \{ claimBrowser\(account\); remoteEye\.start\(\); \}/.test(main),
+  // (the page loads again and brings them in whole, through the start above)
+  assert.ok(/if \(account && enterApp\.asGuest\) \{ reloadPage\(\); return; \}/.test(main),
     'a guest whose session answered late is never announced to their other devices');
 });
 
@@ -253,7 +254,8 @@ ok("a guest's Settings asks for no account's shelf, usage or devices", () => {
   const shelf = settingsSrc.slice(settingsSrc.indexOf('const paintShelf = async () => {'), settingsSrc.indexOf("const r = await fetch('/api/shelf');"));
   assert.ok(/if \(!isSignedIn\(\)\) \{ list\.textContent = 'Sign in to give your presence a text\.'; return; \}/.test(shelf), 'the shelf asks as a guest');
   assert.ok(/const r = !isSignedIn\(\) \? null : await fetch\('\/api\/remote\/screens'/.test(settingsSrc), 'the devices are asked for every 2.5 s as a guest');
-  assert.ok(/if \(isSignedIn\(\)\) try \{ v = \(await fetch\('\/api\/usage'\)/.test(settingsSrc), 'the usage asks as a guest');
+  const usage = settingsSrc.slice(settingsSrc.indexOf('async function refreshUsage() {'), settingsSrc.indexOf("fetch('/api/usage')"));
+  assert.ok(/if \(!isSignedIn\(\)\) \{ el\.textContent = 'Sign in to see your usage\.'; return; \}/.test(usage), 'the usage asks as a guest');
 });
 
 ok("a profile's counts stay inside a phone's panel", () => {

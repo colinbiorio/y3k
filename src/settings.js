@@ -10,7 +10,8 @@
 // the room is the HUMAN's side of the space, so that part is customizable.
 // All selections persist in localStorage; usage comes from the server ledger.
 
-import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, keyFields } from './brain.js';
+import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
+import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
 import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, heardModels, engineCmd } from './own-brain.js';
 import { ownName } from './model-mark.js';
@@ -121,6 +122,7 @@ export function createSettings(body, { music, cameraIsOn = null, setFace = null,
   // in front (the graphics notice is not said over its own pane).
   let shownPane = '';
   let showPaneNow = null;
+  let askAccountNow = null;   // asks again who this is, when the last ask was not answered (the account pane, in build())
   let currentSample = null; // the one audition/preview clip currently playing
   let onRoomChanged = null; // the Room pane's refresh, once it is built
 
@@ -606,8 +608,8 @@ function kommandPane() {
         // ----- Account (populated after build from /api/auth/me) -----
         pane('account',
           '<div id="auth-sec" hidden><div class="auth-row"><span id="auth-who" class="muted"></span>' +
-            '<button id="auth-signout" class="btn small">Sign out</button></div></div>' +
-          '<div id="auth-none"><div class="auth-row"><span class="muted">You are not signed in. Sign in to post, keep a presence and see your API usage.</span>' +
+            '<button id="auth-signout" class="btn small">Sign out</button></div><div id="auth-msg" class="muted" role="status"></div></div>' +
+          '<div id="auth-none"><div class="auth-row"><span id="auth-none-line" class="muted">You are not signed in. Sign in to post, keep a presence and see your API usage.</span>' +
             '<button id="auth-signin" class="btn small">Sign in</button></div></div>' +
           // WHO YOU HAVE SILENCED. A block is the reader's, so it is listed
           // where the reader's own things are, and undone in one tap.
@@ -1003,27 +1005,44 @@ function kommandPane() {
     // guest branch below returns early, so hiding-on-not-founder would leave a
     // signed-out visitor looking at it; only revealing is safe.
     hideTab('inherit');
-    fetch('/api/auth/me').then((r) => r.json()).then((d) => {
-      if (!d || !d.user) return; // guest — leave the section hidden
-      $('auth-who').innerHTML = 'Signed in as <strong>' + esc(d.user.username) + '</strong>';
+    // NO ANSWER IS NOT "NOBODY" (door.js). When the site does not say, the pane stays on what this page already
+    // knows, and the site is asked again when the pane or the sheet is opened again.
+    if (isSignedIn()) { $('auth-who').textContent = 'Signed in'; $('auth-sec').hidden = false; $('auth-none').hidden = true; }
+    // the half for someone not signed in keeps its own words, to be said again if the site changes its mind
+    const guestWords = [$('auth-none-line').textContent, $('auth-signin').textContent];
+    const notIn = ([words, button]) => { $('auth-none-line').textContent = words; $('auth-signin').textContent = button; $('auth-sec').hidden = true; $('auth-none').hidden = false; };
+    let accountAsked = false;
+    async function askAccount() {
+      if (accountAsked) return;
+      accountAsked = true;
+      const a = await askWho();
+      if (a.is === NO_ANSWER) { accountAsked = false; return; }
+      if (a.is === NOBODY) { notIn(guestWords); return; }   // a guest
+      const u = a.who;
+      // SIGNED IN HERE, BUT THIS PAGE CAME IN AS A GUEST (23 Dec 2026): "Signed in as" stood over a page that treats them as a guest everywhere else.
+      // The button loads the page again, which brings them in; asked again each time the pane is opened.
+      if (!isSignedIn()) { accountAsked = false; notIn([`This browser is signed in as ${u.username}, but this page came in as a guest. Load it again to come in as ${u.username}.`, 'Load again']); return; }
+      $('auth-who').innerHTML = 'Signed in as <strong>' + esc(u.username) + '</strong>';
       // the inheritance is the keeper's alone — the rail entry does not exist
       // for anyone else, and the route refuses them anyway
-      if (d.user.founder) showTab('inherit'), wireInheritance();
+      if (u.founder) showTab('inherit'), wireInheritance();
       $('auth-sec').hidden = false;
       $('auth-none').hidden = true;
       // only a signed-in person has one to close, and the founder's is never
       // closed from here (the server refuses it)
-      $('acct-close-wrap').hidden = !!d.user.founder;
+      $('acct-close-wrap').hidden = !!u.founder;
       // an account opened through Google or Apple has no password here: it
       // confirms with its username (auth.mjs confirmIdentity)
-      if (d.user.hasPassword === false) {
+      if (u.hasPassword === false) {
         $('acct-close-pw').type = 'text';
         $('acct-close-pw').placeholder = 'Type your username to confirm';
         $('acct-close-pw').setAttribute('aria-label', 'Type your username to confirm');   // its name is what it asks for
         $('acct-close-pw').autocomplete = 'off';
       }
       paintBlocks();
-    }).catch(() => { /* ignore */ });
+    }
+    askAccountNow = onPaneShown.account = askAccount;
+    askAccount();
 
     // ---- THE INHERITANCE ---------------------------------------------------
     // Two deliberate acts, never one. The first reads the presence's LIVE stores
@@ -1173,10 +1192,12 @@ function kommandPane() {
     // keys a guest left in this browser are forgotten on the way in (claimBrowser).
     $('auth-signin')?.addEventListener('click', () => location.reload());
     $('auth-signout').addEventListener('click', async () => {
-      const b = $('auth-signout'); b.disabled = true; b.textContent = 'Signing out…';
-      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
-      forgetAccount();   // the keys, the hours and the choices made with them stay with the account (brain.js)
-      location.reload(); // back to the entrance
+      const b = $('auth-signout'), msg = $('auth-msg');
+      b.disabled = true; b.textContent = 'Signing out…'; msg.textContent = '';
+      // (signOut forgets the keys, the hours and the choices made with them, and only on the site's yes; then back to the entrance)
+      if (await signOut()) { location.reload(); return; }
+      b.disabled = false; b.textContent = 'Sign out';
+      msg.textContent = 'The site did not answer, so you may still be signed in here. Nothing was forgotten. Try again.';
     });
 
     // --- Shelf: hand the presence whole things --------------------------------
@@ -2163,8 +2184,9 @@ function kommandPane() {
       // provider chosen (showKey). (/api/auth/me says only whether this is an
       // account: Claude Code is every account's.)
       fill(); provSel.value = current(); paint();
-      fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((me) => {
-        signedIn = !!me?.user; meId = me?.user?.id || null; settled = true;
+      // (no answer is not "nobody": then the list goes by what this page already knows)
+      askWho().then((a) => {
+        signedIn = a.is === NO_ANSWER ? isSignedIn() : a.is === SOMEONE; meId = a.who?.id || null; settled = true;
         fill(); provSel.value = current(); paint();
         // a key typed in the gap stands; a lookup still in flight puts nothing in use
         if (isKey(provSel.value)) { if (!keyEl.value) showKey(provSel.value); }
@@ -2302,6 +2324,7 @@ function kommandPane() {
     if (typeof pane === 'string' && bodyEl.querySelector('.set-tab[data-pane="' + pane + '"]')) showPaneNow?.(pane);
     refreshUsage();
     refreshName();
+    askAccountNow?.();   // (an account pane whose ask was not answered asks again)
   }
   // the name row: shown to a signed-in person, filled with their AI's name (never while they are typing in it)
   function sayName(text, wrong = false) {
@@ -2326,9 +2349,10 @@ function kommandPane() {
   async function refreshUsage() {
     const el = $('usage-panel');
     if (!el) return;
-    let v;
-    if (isSignedIn()) try { v = (await fetch('/api/usage').then((x) => x.json())).usage; } catch { /* fall through */ }
-    if (!v) { el.textContent = 'Sign in to see your usage.'; return; }
+    if (!isSignedIn()) { el.textContent = 'Sign in to see your usage.'; return; }
+    let v = null, refused = false;
+    try { const r = await fetch('/api/usage'); refused = r.status === 401; if (!refused) v = (await r.json())?.usage; } catch { /* no answer: said below */ }
+    if (!v) { el.textContent = refused ? 'Sign in to see your usage.' : 'The site did not answer. Open Settings again to see your usage.'; return; }
     const line = (b) => `${b.requests} calls · ${tok(b.in)} in / ${tok(b.out)} out · <strong>${money(b.cost)}</strong>`;
     // The days as a skyline (pattern after Bklit UI's design-engineered charts,
     // re-grown in vanilla soil): one bar per day, height by cost, the details

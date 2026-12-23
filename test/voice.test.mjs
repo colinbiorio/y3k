@@ -462,10 +462,10 @@ console.log('\nthe voice, on your own key only:');
       assert.ok(!/voice-house|syncHouseVoice|listOnHouse|houseVoiceResting|site brain|site voice|\.house\b/.test(SET), 'Settings still counts an allowance on the site\'s keys');
       // the Usage pane: the person's own ledger, whatever an older server sends
       const empty = { requests: 0, in: 0, out: 0, cost: 0 };
-      let usage = null;
+      let usage = null, here = true, asks = 0;
       const pane = new Function('$', 'fetch', 'esc', 'reducedMotion', 'animate', 'isSignedIn',
         `${cut('  const money = (n)', '\n  }\n')}\nreturn { refreshUsage };`)(
-        $, async () => ({ json: async () => usage }), (s) => String(s), () => true, () => {}, () => true);
+        $, async () => { asks += 1; if (usage === 'down') throw new TypeError('Failed to fetch'); return { status: usage?.error ? 401 : usage === 'page' ? 502 : 200, json: async () => { if (usage === 'page') throw new SyntaxError('Unexpected token <'); return usage; } }; }, (s) => String(s), () => true, () => {}, () => here);
       usage = { usage: { lifetime: { ...empty, requests: 3, cost: 0.42 }, today: empty, byDay: [], byModel: [] },
         house: { brain: { spentUsd: 0.42, capUsd: 2, siteResting: false }, voice: { usedChars: 1200, capChars: 20000, siteResting: false } } };
       await pane.refreshUsage();
@@ -474,6 +474,17 @@ console.log('\nthe voice, on your own key only:');
       usage = { error: 'sign in' };
       await pane.refreshUsage();
       assert.equal(els['usage-panel'].textContent, 'Sign in to see your usage.');
+      // no answer is not "sign in" (23 Dec 2026): the site down, a page instead of an answer, an answer that says nothing
+      for (const u of ['down', 'page', {}]) {
+        usage = u; els['usage-panel'].textContent = '';
+        await pane.refreshUsage();
+        assert.equal(els['usage-panel'].textContent, 'The site did not answer. Open Settings again to see your usage.', JSON.stringify(u));
+      }
+      // and a guest is told to sign in without the site being asked
+      here = false; const before = asks;
+      await pane.refreshUsage();
+      assert.equal(els['usage-panel'].textContent, 'Sign in to see your usage.');
+      assert.equal(asks, before, 'a guest\'s usage is asked for');
     });
 
     // --- why the voice changed ----------------------------------------------

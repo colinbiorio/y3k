@@ -795,6 +795,8 @@ body.intro-out .intro-halo {
    already filled) but out of the card's column: no room, no gap, and its rise waits for its words */
 .login-wait:empty { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); animation: none; }
 .login-wait.caution { color: var(--ink); }
+/* a press on the guest's door that is answered in words keeps the door in sight (main.js), with a little air */
+#login-skip { scroll-margin-block: 14px; }
 /* said after the card has risen, it comes at once: a row's turn in the rise is for the card's first moments only */
 body.entered .login-card > .login-wait { animation-delay: 0s; animation-duration: 0.35s; }
 /* Sign-in mode only needs an identifier + password. */

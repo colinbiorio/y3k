@@ -297,11 +297,11 @@ ok('the inheritance panel is revealed to the founder, never hidden from everyone
   // direction. /api/auth/me RETURNS EARLY for a guest, so "hide when not
   // founder" never runs for the one visitor who most needs it hidden.
   const set = readFileSync(new URL('../src/settings.js', import.meta.url), 'utf8');
-  const meAt = set.indexOf("fetch('/api/auth/me')");
+  const meAt = set.indexOf('const a = await askWho();');
   const hideAt = set.indexOf("hideTab('inherit')");
   assert.ok(hideAt > 0 && hideAt < meAt,
     'the tab must be hidden BEFORE the /api/auth/me round trip, not after it');
-  assert.ok(/if \(d\.user\.founder\) showTab\('inherit'\)/.test(set),
+  assert.ok(/if \(u\.founder\) showTab\('inherit'\)/.test(set),
     'the founder branch must REVEAL — hiding in the else branch leaves it up for a guest');
   assert.ok(!/else hideTab\('inherit'\)/.test(set), 'that is the wrong direction');
 

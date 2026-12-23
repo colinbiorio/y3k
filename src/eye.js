@@ -32,6 +32,7 @@
 // ============================================================================
 
 import { pack, weigh, answerOf } from './eyewire.js';
+import { askWho, SOMEONE, NO_ANSWER } from './door.js';
 
 const $ = (id) => document.getElementById(id);
 const VISION = '@mediapipe/tasks-vision';
@@ -66,10 +67,6 @@ const note = (t, warn = false) => { const n = $('note'); n.textContent = t; n.cl
 const stat = (id, v) => { $(id).textContent = v; };
 
 // ---- who are we, and what is waiting -------------------------------------
-async function whoami() {
-  const r = await fetch('/api/auth/me', { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
-  return r && r.user ? r.user : null;
-}
 
 async function screens() {
   const r = await fetch('/api/remote/screens', { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
@@ -354,8 +351,14 @@ $('flip').addEventListener('click', async () => {
 });
 
 (async () => {
-  const me = await whoami();
-  if (!me) {
+  const me = await askWho();
+  if (me.is === NO_ANSWER) {                               // no answer is not "not signed in" (door.js)
+    $('who').textContent = 'the site did not answer';
+    note('The site did not say whether you are signed in here. Reload this page to ask again.', true);
+    $('go').disabled = true;
+    return;
+  }
+  if (me.is !== SOMEONE) {
     $('who').textContent = 'not signed in';
     note('Sign in first, in this browser, with the same account as the screen. Then come back here.', true);
     $('go').disabled = true;
@@ -364,7 +367,7 @@ $('flip').addEventListener('click', async () => {
     $('note').appendChild(document.createElement('br')); $('note').appendChild(a);
     return;
   }
-  $('who').textContent = `signed in as ${me.username || me.name || 'you'}`;
+  $('who').textContent = `signed in as ${me.who.username || me.who.name || 'you'}`;
   const refresh = async () => paintScreens(await screens());
   await refresh();
   // The desktop announces itself on a timer, so this list is only ever a few
