@@ -69,7 +69,7 @@ export const LIFE_DREAM_ENGINE = '0.3.49';
 // it is never said aloud and never written into the presence's record again. Waking it ends the dream.
 export const TURN_MS = 700;      // the words go, then the next picture and its words come
 /** Still one sentence, but of words that were answered, the last: that is the one the answer is to. (The first of
- *  "Then I will see you at the hall, Margot. Berthe! Good morning" stood over Berthe's answer.) */
+ *  a line said to two people stood over the second one's answer.) */
 export function answeredSentence(text) {
   const all = String(text || '').replace(/\s+/g, ' ').trim().match(/.*?[.!?…]+(?=\s|$)|.+$/g) || [];
   return (all[all.length - 1] || '').trim();

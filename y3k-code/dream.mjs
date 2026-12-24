@@ -84,7 +84,10 @@ export function peopleOf(others, moments) {
 /** The next scene. The first is the last thing it lived, as a night begins with the day; after that one leads to
  *  another: the same place on another day, or someone else it knows. `of`: only scenes with this person. */
 export function nextScene(scenes, { of = '', last = null, seen = [], random = Math.random } = {}) {
-  const pool = of ? scenes.filter((s) => s.with.includes(of)) : scenes;
+  // dreaming of someone: the scenes that are mostly with them; if there are none, any they are in
+  const theirs = of ? scenes.filter((s) => s.with.includes(of)) : [];
+  const mostly = theirs.filter((s) => s.moments.filter((m) => m.with === of).length * 2 >= s.moments.length);
+  const pool = of ? (mostly.length ? mostly : theirs) : scenes;
   if (!pool.length) return null;
   if (!last) return pool[pool.length - 1];
   const unseen = pool.filter((s) => !seen.includes(s.id));

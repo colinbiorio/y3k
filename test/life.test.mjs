@@ -505,28 +505,30 @@ await ok('a scene is moments one after another in one place; a night, a gap, a m
 
 await ok('it begins with the last thing it lived, dreams of whom it is asked to, and does not go round in a circle', () => {
   const lines = [];
-  for (let i = 0; i < 40; i++) lines.push(line(i * 10, withWho('o1', 'Odile')), line(i * 10 + 1, withWho('o1', 'Odile')));
-  lines.push(line(900, withWho('o2', 'Berthe')), line(901, withWho('o2', 'Berthe')), line(950, withWho('o1', 'Odile')), line(951, withWho('o1', 'Odile')));
+  for (let i = 0; i < 40; i++) lines.push(line(i * 10, withWho('o1', 'Ann')), line(i * 10 + 1, withWho('o1', 'Ann')));
+  lines.push(line(900, withWho('o2', 'Ben')), line(901, withWho('o2', 'Ben')), line(950, withWho('o1', 'Ann')), line(951, withWho('o1', 'Ann')));
   const scenes = scenesOf(momentsOf(lines.join('\n')));
   assert.equal(nextScene(scenes).id, 950);
   assert.equal(nextScene(scenes, { of: 'o2' }).id, 900);
   assert.equal(nextScene(scenes, { of: 'nobody' }), null);
+  const mixed = scenesOf(momentsOf([line(1, withWho('o2', 'Ben')), line(2, withWho('o2', 'Ben')), line(10, withWho('o1', 'Ann')), line(11, withWho('o1', 'Ann')), line(12, withWho('o2', 'Ben'))].join('\n')));
+  assert.equal(nextScene(mixed, { of: 'o2' }).id, 1, 'dreaming of someone is not a scene they only passed through');
   let last = null, seen = [];
   const met = new Set();
   for (let i = 0; i < scenes.length; i++) { last = nextScene(scenes, { last, seen }); assert.ok(!seen.includes(last.id), 'dreamed twice before the others were'); seen.push(last.id); met.add(last.with[0]); }
   assert.equal(seen.length, scenes.length); assert.ok(met.has('o2'));
   assert.ok(nextScene(scenes, { last, seen }), 'all dreamed: it begins again');
-  assert.deepEqual(peopleOf([{ id: 'o2', name: 'Berthe' }, { id: 'o1', name: 'Odile' }, { id: 'o3', name: 'Nobody met' }], momentsOf(lines.join('\n'))).map((p) => p.name), ['Odile', 'Berthe']);
+  assert.deepEqual(peopleOf([{ id: 'o2', name: 'Ben' }, { id: 'o1', name: 'Ann' }, { id: 'o3', name: 'Nobody met' }], momentsOf(lines.join('\n'))).map((p) => p.name), ['Ann', 'Ben']);
 });
 
 await ok('it only reads: the folder is untouched, a picture is found by its number alone, and a life awake has no dream', () => {
-  const dir = lifeFolder([line(1, withWho('o1', 'Odile')), line(2)], { places: [{ id: 'p1', name: 'the kitchen' }], pics: [1, 2] });
+  const dir = lifeFolder([line(1, withWho('o1', 'Ann')), line(2)], { places: [{ id: 'p1', name: 'the kitchen' }], pics: [1, 2] });
   writeFileSync(join(dir, 'frames', '000009.jpg'), 'not a picture');
   const state = () => JSON.stringify(readdirSync(dir, { recursive: true }).sort().map((f) => [f, statSync(join(dir, f)).size, statSync(join(dir, f)).mtimeMs]));
   const before = state();
   const d = createDream({ dir: () => dir });
   const r = d.dream({ first: true });
-  assert.deepEqual(r.scene.moments[0], { n: 1, place: 'the kitchen', when: '', thought: 'thought 1. And more.', say: 'said 1. And more.', answer: 'Odile: “Odile answers”' });
+  assert.deepEqual(r.scene.moments[0], { n: 1, place: 'the kitchen', when: '', thought: 'thought 1. And more.', say: 'said 1. And more.', answer: 'Ann: “Ann answers”' });
   assert.equal(d.picture({ n: 1 }).frame, PIC.toString('base64'));
   for (const n of [3, 9, -1, 1.5, '1', '../journal', undefined, 1e12]) assert.equal(d.picture({ n }).ok, false, `a picture for ${n}`);
   assert.equal(state(), before, 'the life\'s folder was written to');
@@ -554,7 +556,7 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   const { serialize } = await import('./fakes/mini-dom.mjs');
   const { createLifeView, holdFor, dreamLine, answeredSentence, LIFE_DREAM_ENGINE } = await import('../src/life.js');
   assert.equal(LIFE_DREAM_ENGINE, '0.3.49');
-  assert.equal(answeredSentence('I will see you there, Margot. Berthe! Good morning'), 'Good morning'); assert.equal(answeredSentence('Really?! Yes…'), 'Yes…'); assert.equal(answeredSentence(''), '');
+  assert.equal(answeredSentence('I will see you there, Dee. Ben! Good morning'), 'Good morning'); assert.equal(answeredSentence('Really?! Yes…'), 'Yes…'); assert.equal(answeredSentence(''), '');
   assert.equal(holdFor({ say: 'Yes.' }), 6000); assert.equal(holdFor({ say: 'x'.repeat(300), answer: 'y'.repeat(300) }), 14000);
   assert.equal(dreamLine({ when: 'Sunday, morning', place: 'The bakery' }), 'asleep · dreaming of Sunday, morning · The bakery');
   assert.equal(dreamLine({ when: '', place: 'The bakery' }), 'asleep · dreaming · The bakery');
@@ -565,14 +567,14 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   const run = async (ms) => { const i = q.findIndex((x) => x.ms === ms); assert.ok(i >= 0, `nothing waits ${ms}: ` + q.map((x) => x.ms).join(',')); const [x] = q.splice(i, 1); x.fn(); await settle(); };
   const make = (version, extra = {}) => {
     const asked = [], posts = [], said = [], state = { running: false };
-    const scenes = { '': [{ n: 7, place: 'The bakery', when: 'Sunday, morning', thought: 't', say: 'Your jar, Josette. Back before seven.', answer: 'Josette: “Spectacles, she says.”' }, { n: 8, place: 'The bakery', when: 'Sunday, morning', thought: 'It is quiet here. Good.', say: '', answer: '' }], o2: [{ n: 3, place: 'the hens', when: '', thought: 't', say: 'Good morning, Berthe.', answer: 'Berthe: “Two, is it.”' }] };
+    const scenes = { '': [{ n: 7, place: 'The bakery', when: 'Sunday, morning', thought: 't', say: 'Your book, Cleo. Back before seven.', answer: 'Cleo: “Thank you, then.”' }, { n: 8, place: 'The bakery', when: 'Sunday, morning', thought: 'It is quiet here. Good.', say: '', answer: '' }], o2: [{ n: 3, place: 'the gate', when: '', thought: 't', say: 'Good morning, Ben.', answer: 'Ben: “Two of you.”' }] };
     const view = createLifeView({
       toast: () => {}, speak: (t) => { said.push(t); }, openKode: () => {}, schedule, unschedule,
       cmd: async (c) => {
         asked.push(c);
         if (c.cmd === 'life.state') return { ok: true, installed: true, running: state.running, frameN: 0 };
         if (c.cmd === 'engine.hello') return { ok: true, version, update: true };
-        if (c.cmd === 'life.dream') return { ok: true, scene: { id: 1, moments: scenes[c.of || ''] }, people: [{ id: 'o1', name: 'Odile' }, { id: 'o2', name: 'Berthe' }] };
+        if (c.cmd === 'life.dream') return { ok: true, scene: { id: 1, moments: scenes[c.of || ''] }, people: [{ id: 'o1', name: 'Ann' }, { id: 'o2', name: 'Ben' }] };
         if (c.cmd === 'life.picture') return { ok: true, n: c.n, frame: 'P' + c.n };
         return { ok: true };
       },
@@ -584,7 +586,7 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   const a = make('0.3.49');
   a.view.open(); await settle();
   assert.equal(a.asked.find((c) => c.cmd === 'life.dream').first, true, 'it begins with the last thing it lived');
-  assert.match(a.html(), /“Back before seven\.”/, 'the sentence that was answered: the last'); assert.match(a.html(), /Josette: “Spectacles, she says\.”/);
+  assert.match(a.html(), /“Back before seven\.”/, 'the sentence that was answered: the last'); assert.match(a.html(), /Cleo: “Thank you, then\.”/);
   assert.match(a.html(), /asleep · dreaming of Sunday, morning · The bakery/); assert.ok([...document.body.querySelectorAll('img.life-frame')].some((x) => /base64,P7$/.test(x.src || '')), 'the picture it saw then');
   const hold = q.find((x) => x.ms >= 6000 && x.ms <= 14000).ms;
   await run(hold);
@@ -596,7 +598,7 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   a.names()[1].click(); await settle();
   assert.equal(a.asked.filter((c) => c.cmd === 'life.dream').at(-1).of, 'o2');
   await run(700);
-  assert.match(a.html(), /Good morning, Berthe\./); assert.equal(a.names()[1].getAttribute('aria-pressed'), 'true');
+  assert.match(a.html(), /Good morning, Ben\./); assert.equal(a.names()[1].getAttribute('aria-pressed'), 'true');
   a.names()[1].click(); await settle();
   assert.equal(a.asked.filter((c) => c.cmd === 'life.dream').at(-1).of, undefined, 'a second press lets it wander');
   assert.deepEqual([a.said, a.posts], [[], []], 'a memory is not said, and not kept again');
