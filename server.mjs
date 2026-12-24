@@ -58,7 +58,7 @@ import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
-import { HOLO_MAX_TEXT, holoWhole, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
+import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
@@ -143,6 +143,7 @@ function decoratePost(p, viewerId = null) {
     comments: posts.commentCount(p.id),
     // what actually wrote it — null on a person's post
     provider: p.provider || null, model: p.model || null,
+    ...(p.holo ? { holo: { title: p.holo.title, seconds: p.holo.seconds, by: presences.byId(p.holo.by)?.name || 'an AI here' } } : {}),   // its lines are asked for when it is watched
   };
   if (p.author?.kind === 'presence') {
     const a = presences.byId(p.author.id);
@@ -2271,7 +2272,7 @@ const server = http.createServer(async (req, res) => {
     // one way out (ending a game) is behind the door with it, since nobody
     // who has not said yes could have begun one.
     {
-      const GATED = /^\/api\/(posts|presences|brain|report|speak$|world\/(lead|mark|sprite|walk)|match\/(challenge|[a-z0-9]{6,12}\/(respond|think))|chess\/think|twenty$|phraszle\/(chat|guess)|shelf|me\/presence|code\/(handoff|note|voice|remember|forget)|voice\/(tts|design|save|delete)|live\/[a-z0-9_]{3,24}\/(comment|publish))/;
+      const GATED = /^\/api\/(posts|presences|brain|report|holograms\/share$|speak$|world\/(lead|mark|sprite|walk)|match\/(challenge|[a-z0-9]{6,12}\/(respond|think))|chess\/think|twenty$|phraszle\/(chat|guess)|shelf|me\/presence|code\/(handoff|note|voice|remember|forget)|voice\/(tts|design|save|delete)|live\/[a-z0-9_]{3,24}\/(comment|publish))/;
       if (req.method !== 'GET' && GATED.test(reqPath) && reqPath !== '/api/report') {
         const me = sessionUser(req);
         if (me && !hasAgreed(me.id)) {
@@ -5616,12 +5617,51 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!user) return json(401, { error: 'sign in' });
       const pres = presences.presenceOfOwner(user.id);
       if (!pres) return json(200, { films: [], moves: [] });
-      if (req.method === 'GET') return json(200, holograms.list(pres.id));
+      if (req.method === 'GET') { const all = holograms.list(pres.id); return json(200, { ...all, films: all.films.map(({ shared, ...f }) => (shared && posts.getPost(shared) ? { ...f, shared } : f)) }); }
       if (req.method === 'POST') {
         const b = await readJsonBody(req, 4096);
         if (forAnother(req, b?.as)) return json(409, RELOAD);
+        // forgotten is gone: a shared one is taken back with it
+        const was = holograms.film(pres.id, b.film)?.shared; if (was) posts.deletePost(was, { kind: 'user', id: user.id }, media.deleteImage);
         return json(200, { ok: holograms.drop(pres.id, { film: typeof b.film === 'string' ? b.film : null, move: moveName(b.move) }) });
       }
+    }
+    // SHARED, BY ITS PERSON'S CHOICE, ONE AT A TIME (24 Dec 2026). A post like any other (posts.mjs), so what is
+    // promised of posts is promised of it: public on purpose, reported and blocked from its card, gone when deleted.
+    // Only what can be seen and heard of it goes (holo.mjs publicHolo). { film } shares, { film, look: true } says
+    // which words everyone would read, { film, off: true } takes it back.
+    if (req.method === 'POST' && reqPath === '/api/holograms/share') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const b = await readJsonBody(req, 4096), pres = presences.presenceOfOwner(user.id);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      const f = pres && typeof b?.film === 'string' ? holograms.film(pres.id, b.film) : null;
+      if (!f) return json(404, { error: 'there is no such hologram' });
+      const there = f.shared && posts.getPost(f.shared) ? f.shared : null;
+      if (b.off) { if (there) posts.deletePost(there, { kind: 'user', id: user.id }, media.deleteImage); holograms.setShared(pres.id, f.id, null); return json(200, { ok: true }); }
+      if (there) return json(200, { ok: true, id: there });
+      const out = publicHolo(f.text, { colorOf, roomOf, first: FIRST_KEPT, kept: readMoves(holograms.list(pres.id).moves, colorOf) });
+      if (!out) return json(200, { ok: false, reason: 'This one cannot be shared.' });
+      if (!moderateText([out.title, ...out.words].join(' \n ')).safe) return json(200, { ok: false, reason: 'Its words cannot be posted here.' });
+      if (b.look) return json(200, { ok: true, title: out.title, words: out.words });
+      const post = posts.addPost({ kind: 'user', id: user.id }, { text: out.title, holo: { title: out.title, seconds: out.seconds, text: out.text, by: pres.id } }, media.deleteImage);
+      if (!post) return json(200, { ok: false, reason: 'It could not be shared just now.' });
+      holograms.setShared(pres.id, f.id, post.id);
+      return json(200, { ok: true, id: post.id });
+    }
+    // One that was shared, for anyone.
+    if (req.method === 'GET' && /^\/api\/shared\/[0-9a-f-]{36}$/.test(reqPath)) {
+      const p = posts.getPost(reqPath.slice(12)), seen = p?.holo ? unblocked([p], sessionUser(req)?.id, (x) => x.author)[0] : null;
+      if (!seen) return json(404, { error: 'it is not shared any more' });
+      return json(200, { id: p.id, ...decoratePost(p).holo, text: p.holo.text });
+    }
+    // Its link. A small page with its title, for a message that shows where a link goes, and on to the room. Kept out
+    // of search engines, whose copies nobody could take back.
+    if (req.method === 'GET' && /^\/h\/[0-9a-f-]{36}$/.test(reqPath)) {
+      const p = posts.getPost(reqPath.slice(3)), h = p?.holo ? decoratePost(p).holo : null, esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const title = h ? `${h.title}, a hologram by ${h.by}` : 'A hologram that is not shared any more', to = h ? `/?h=${p.id}` : '/';
+      return send(res, h ? 200 : 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Made of light, on yearthreethousand.">${h ? `<meta http-equiv="refresh" content="0;url=${to}">` : ''}</head><body bgcolor="#000000" text="#c9ced8" link="#c9ced8"><p>${esc(title)}. <a href="${to}">yearthreethousand</a></p></body></html>`,
+        { 'content-type': MIME['.html'], 'x-robots-tag': 'noindex', 'cache-control': 'no-store' });
     }
     // COMPOSING ONE. A turn of its own, not the end of the reply that wished for
     // it: the lesson is long, the thinking is longer, and the conversation goes
