@@ -24,6 +24,7 @@ import { reducedMotion } from './motion.js';
 import { createBreath } from './breath.js';
 import { createOneEuro3 } from './euro.js';
 import { due, stats as paceStats } from './pace.js';
+import { CARRY_GLSL, carryUniforms, createCarry, paceOf } from './carry.js';
 
 // A phone is not a small desktop. It renders at dpr 3, has a fraction of the
 // fill rate, and this scene is expensive in every direction at once: 24k
@@ -1143,6 +1144,9 @@ uniform vec3  uOffset;     // where the body is, in world units. (0,0,0) is home
 attribute float aRand;
 attribute float aRank;     // this node's place in a random permutation, 0..1
 attribute vec3 aColor;                 // per-node color for paint mode
+attribute vec3 aColorWas;              // the painting before it, while one becomes the other
+uniform float uPaintT;                 // 0 the last painting .. 1 this one
+uniform float uShapeSoft;              // the form's arrival, eased: only the density rule reads it (uShapeMix lands whole when a change is carried)
 attribute float aMem;                  // which memory claimed this mote, or -1
 attribute float aHalo;                 // 1 at the node, falling off through its neighbours
 uniform float uMemOn;                  // eased 0->1 as the layer comes up
@@ -1172,6 +1176,7 @@ float fbm(vec3 p){
   return f;
 }
 ${SHAPE_GLSL}
+${CARRY_GLSL}
 void main(){
   // CULLED NODES COST A VERTEX AND NOTHING ELSE — and now they really cost
   // nothing else. This test only needs aRank, and it used to sit at the END of
@@ -1180,7 +1185,9 @@ void main(){
   // rasterises no fragments, and the position is pushed outside the clip volume
   // so a driver that clamps point size to a minimum of 1 cannot draw a stray
   // speck anyway; the varyings a culled node never writes are never read.
+#ifndef CARRY_OUT
   if (aRank > uKeep) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+#endif
   vec3 dir=normalize(position);
   // MESH. Every node sits on a fibonacci sphere, which is why nothing the body
   // does ever shows a LINE: the scatter is even by design. The reference reels
@@ -1262,6 +1269,25 @@ void main(){
     pos = mix(pos, fp, uShapeMix);
   }
 
+  // ---- THE CARRY: a change is travelled, never cut (carry.js) ---------------
+  // What the ladder left in the colour accumulators, spent once here, so the
+  // colour words are carried from form to form as the motes are.
+  vec4 cTint = vec4(gHue, gSat, gVal, gDim) * uShapeMix;
+  float cSize = uShapeMix > 0.001 ? mix(1.0, gSize, uShapeMix) : 1.0;
+#ifdef CARRY_OUT
+  carryOut(pos, cTint, cSize, dir);
+  return;
+#endif
+  if (uCarryT >= 0.0) {
+    ivec2 cat = carryTexel();
+    vec4 cp = texelFetch(uCarryP, cat, 0), cv = texelFetch(uCarryV, cat, 0);
+    vec3 cvel;
+    pos += carryOff(cp, cv.xyz, dir, cvel);
+    float cf = carryFade(cp.w);
+    cSize += cv.w * cf;
+    cTint += texelFetch(uCarryC, cat, 0) * cf;
+  }
+
   // ---- CONDENSE, and WHERE IT IS -------------------------------------------
   // The collapse happens after the posture, so a shape can condense as a shape.
   // The offset is last, because it moves whatever the body has become.
@@ -1305,8 +1331,8 @@ void main(){
   // OWN compression, by how far in it actually travelled. Free, and it cannot
   // be wrong about a form nobody has written yet.
 
-  gl_PointSize*=mix(1.0, clamp(length(pos)/max(uRadius,1e-3), 0.30, 1.0), uShapeMix);
-  gl_PointSize*=mix(1.0, gSize, uShapeMix);   // a thin form (a lune, a knot) packs the field small and would bloom white
+  gl_PointSize*=mix(1.0, clamp(length(pos)/max(uRadius,1e-3), 0.30, 1.0), uShapeSoft);
+  gl_PointSize*=max(0.0, cSize);   // a thin form (a lune, a knot) packs the field small and would bloom white
   // Condense needs its own, deeper floor. The line above exists because gathering
   // the cloud raises points-per-pixel until the sphere goes white, and it bottoms
   // out at 0.30 — which is right for a posture and nowhere near enough for a full
@@ -1372,22 +1398,22 @@ void main(){
   // the colour eases in with the shape and eases out when the shape is let go.
   // Line 1: body.js owns the transition, and until now it owned it for position
   // alone.
-  hue += gHue * uShapeMix;               // the hue move, in turns — see gHue
+  hue += cTint.x;               // the hue move, in turns — see gHue
   vHue=fract(hue);
   vSat=mix(uSat, mix(0.05,0.95,spk), uSpeckle);
   vVal=uVal;
   // the sat and bright moves, pushes toward an extreme; clamped so a 9 stays a
   // colour rather than white or nothing
-  vSat=clamp(vSat + gSat * uShapeMix, 0.0, 1.0);
-  vVal=clamp(vVal * (1.0 + gVal * uShapeMix * 0.9), 0.0, 1.0);
-  vDim=clamp(1.0 - gDim * uShapeMix, 0.0, 1.0);        // the dim move, spent in the fragment as alpha
+  vSat=clamp(vSat + cTint.y, 0.0, 1.0);
+  vVal=clamp(vVal * (1.0 + cTint.z * 0.9), 0.0, 1.0);
+  vDim=clamp(1.0 - cTint.w, 0.0, 1.0);        // the dim move, spent in the fragment as alpha
   // THE FLASH: a smooth fall to 40% and back once a period, computed here from
   // uTime so the fragment needs no clock. It was a hard switch between 5% and
   // full on every dot, a strobe over most of the screen; a soft, shallow pulse
   // is still a flash and is far gentler on the eye (2026-10-08, with the
   // period floor in score.js flashPeriod). fract keeps cos's argument small.
   vFlash = uFlashPeriod > 0.0 ? mix(0.4, 1.0, 0.5 + 0.5 * cos(6.2831853 * fract(uTime / uFlashPeriod))) : 1.0;
-  vPaintCol=tone(hueSpin(aColor, gHue * uShapeMix * 6.2831853), gSat * uShapeMix, gVal * uShapeMix);   // the same words work a painting
+  vPaintCol=tone(hueSpin(mix(aColorWas, aColor, uPaintT), cTint.x * 6.2831853), cTint.y, cTint.z);   // the same words work a painting
   vShade=clamp(disp*1.5+0.5,0.0,1.0);   // crests bright, troughs dim
   vFil=pow(clamp(disp,0.0,1.0),2.0);     // near-white filaments on the peaks
 }`;
@@ -1439,9 +1465,9 @@ void main(){
   float edge=smoothstep(0.5,DOT_RIM,r);
   // Paint mode: each node wears the color Y3K painted; otherwise the generative
   // HSV scheme field. Both keep the crest shading so the body reads as 3D.
-  vec3 col = (uPaint>0.5)
-    ? vPaintCol*(0.5+0.6*vShade)
-    : hsv2rgb(vec3(vHue, vSat, vVal*(0.45+0.6*vShade)));
+  // A palette becomes a painting the way a form becomes a form: uPaint is eased.
+  vec3 col = uPaint > 0.001 ? vPaintCol*(0.5+0.6*vShade) : vec3(0.0);
+  if (uPaint < 0.999) col = mix(hsv2rgb(vec3(vHue, vSat, vVal*(0.45+0.6*vShade))), col, uPaint);
   col+=vFil*0.55;                        // light up the crest filaments
   col*=(1.0+vRibbon*1.7);                // ribbons = bright surges of the field's own color
   col=mix(col, vec3(1.0,0.95,0.85), vRibbon*0.3);  // a hot white-gold crest on the brightest
@@ -1481,6 +1507,7 @@ void main(){
 }`;
 
 const lerp = (a, b, t) => a + (b - a) * t;
+const settleTo = (a, b, k) => (Math.abs(b - a) < 0.002 ? b : lerp(a, b, k));   // an ease that ends
 
 // Radial-gradient sprite texture for the glowing core.
 function glowTexture() {
@@ -1631,6 +1658,7 @@ varying float vDimL;                   // the dim move, carried to the web — s
 ${SNOISE}
 float fbm(vec3 p){ float f=0.0,a=0.5; for(int i=0;i<4;i++){ if (float(i) >= uOct) break; f+=a*snoise(p); p*=2.02; a*=0.5; } return f; }
 ${SHAPE_GLSL}
+${CARRY_GLSL}
 void main(){
   vec3 dir=normalize(position);
   vec3 dir0=dir;                        // the index is read from here, below, untouched by the mesh
@@ -1685,10 +1713,27 @@ void main(){
     float C = min(2.1, max(1.45, 1.32 * uRadius)); fp *= (L > C) ? (C / L) : 1.0;   // grows with the body — see the dots shader
     // THE WEB STANDS DOWN when the body is let go of. Its randoms are hashed
     // from direction (it has no aRand), so its endpoints would scatter to
-    // places the dots are not — a lattice strung between nothing. Culled the
-    // way the dots cull a node past uKeep: parked outside clip space.
-    if (uScatter.x > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // places the dots are not — a lattice strung between nothing. Dimmed to
+    // nothing rather than parked, so it goes the way it comes: carried.
+    if (uScatter.x > 0.5) gDim = 1.0;
     pos = mix(pos, fp, uShapeMix);
+  }
+
+  // ---- THE CARRY: a change is travelled, never cut (carry.js) ---------------
+  // The web and the memory edges travel by the same law as the dots.
+  vec4 cTint = vec4(gHue, gSat, gVal, gDim) * uShapeMix;
+  float cSize = 1.0;
+#ifdef CARRY_OUT
+  carryOut(pos, cTint, cSize, dir);
+  return;
+#endif
+  if (uCarryT >= 0.0) {
+    ivec2 cat = carryTexel();
+    vec4 cp = texelFetch(uCarryP, cat, 0), cv = texelFetch(uCarryV, cat, 0);
+    vec3 cvel;
+    pos += carryOff(cp, cv.xyz, dir, cvel);
+    float cf = carryFade(cp.w);
+    cTint += texelFetch(uCarryC, cat, 0) * cf;
   }
 
   pos = mix(pos, vec3(0.0), uCondense);
@@ -1701,7 +1746,7 @@ void main(){
   // no colour word reached the constellation and 'dim 9' left a fully lit web
   // hanging in the air where the body had been. dim is the one worth carrying:
   // a hue on the web would be a second palette, a dim is the web going with it.
-  vDimL = clamp(1.0 - gDim * uShapeMix, 0.0, 1.0);
+  vDimL = clamp(1.0 - cTint.w, 0.0, 1.0);
   pos += uOffset;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.0);
 }`;
@@ -2277,7 +2322,8 @@ export function createBody(container) {
   // Retint both orb-glow lights to the orb's current color.
   const _glow = new THREE.Color();
   let glowScale = 1; // settings → Room: how strongly the orb lights the walls
-  function setRoomGlow(c) { _glow.set(c); orbAmbient.color.copy(_glow); orbLight.color.copy(_glow); }
+  function setRoomGlow(c) { _glow.set(c); }                        // where the light is going; the frame takes it there
+  function easeLight(k) { orbAmbient.color.lerp(_glow, k); orbLight.color.lerp(_glow, k); }
 
   // --- Room customization (settings → Room) ---------------------------------
   // brightness scales the panel albedo; grooves deepens/erases the milled seams;
@@ -2409,6 +2455,10 @@ export function createBody(container) {
   // elastic like the pinch. Declared HERE, above the loop (the TDZ rule).
   let faceHeld = null;             // { dir, t, q, spins } or null
   let faceTheta = 0;               // the turn a spinning face has made, radians
+  // A PICTURE IS SHOWN. A heart or a butterfly seen edge-on is a line, and the idle turn spent half its time there. A
+  // form that has a front comes round to the glass and sways either side of it, unless the presence said how to turn.
+  let shown = false, shownT = 0;
+  const HAS_FRONT = new Set(['butterfly', 'heart', 'clover', 'moon', 'made']);
   let lastMorphName = 'settle';   // the named pace to return to when a score ends
   // A trail the GRAMMAR set, as opposed to one a person set from the debug API.
   // Only the first is subject to the count gate below, and only the first is
@@ -2550,6 +2600,12 @@ export function createBody(container) {
       rig.quaternion.slerp(qFace, k);
       return;                        // the turn is inside the face, or stopped by it
     }
+    if (shown && idleTurn === 1 && resumeTimer === 0 && !handPush.held && !pinches[0] && !pinches[1]) {
+      if (idleEnabled) shownT += dtN / 60;
+      qFace.setFromAxisAngle(_yAxis, 0.42 * Math.sin(shownT * 0.42));
+      rig.quaternion.slerp(qFace, k * 0.7);
+      return;
+    }
     if (idleEnabled && resumeTimer === 0 && idleTurn !== 0) spin(IDLE_SPEED * idleTurn * dtN, 0);
   }
 
@@ -2678,6 +2734,8 @@ export function createBody(container) {
   geo.setAttribute('aRand', new THREE.BufferAttribute(rand, 1));
   geo.setAttribute('aRank', new THREE.BufferAttribute(rankAttr, 1));
   geo.setAttribute('aColor', new THREE.BufferAttribute(colorAttr, 3));
+  const colorWas = new Float32Array(COUNT * 3).fill(1);
+  geo.setAttribute('aColorWas', new THREE.BufferAttribute(colorWas, 3));
   geo.setAttribute('aMem', new THREE.BufferAttribute(memAttr, 1));
   geo.setAttribute('aHalo', new THREE.BufferAttribute(haloAttr, 1));
   // the pendulum's positions, rewritten every frame it is held — dynamic usage
@@ -2715,7 +2773,8 @@ export function createBody(container) {
     // uTime accumulates each frame's own step per tab, so two people watching one
     // broadcast would sit at different phases of every sine in the stack.
     uShapeMix: { value: 0 }, uShapeId: { value: 0 }, uShapeA: { value: 0 }, uShapeC: { value: 0 }, uShapeD: { value: 0 }, uFlowAmp: { value: 0 }, uFlowSpeed: { value: 1 },
-    uShapeB: { value: 0 }, uShapeTime: { value: 0 },
+    uShapeB: { value: 0 }, uShapeTime: { value: 0 }, uShapeSoft: { value: 0 }, uPaintT: { value: 1 },
+    ...carryUniforms(),
     uNoiseAmp: { value: 0 }, uNoiseFreq: { value: 1 },
     uPatch: { value: new THREE.Vector4(0, 0, 0, 0) },       // @patch: cycles per R (0 = none said), seed — see SHAPE_GLSL
     // The memory layer. uMemTex is a 64x64 byte texture, one texel per memory,
@@ -2810,7 +2869,7 @@ export function createBody(container) {
   // output. So "never fade" is not stable enough, it is exactly stable.
   const TRAIL_SCALE = 0.5;
   let trailA = null, trailB = null, trailOn = false, trailT = 1.0;
-  const trailUniforms = Object.assign({}, uniforms, {
+  const trailUniforms = Object.assign({}, uniforms, {   // (the carry's too: the wake follows the road the motes take)
     // gl_PointSize is in DEVICE PIXELS and knows nothing about the target it
     // draws into: at half scale the same points would cover twice the world
     // area and the wake would read twice too fat under the upsample. uPointK is
@@ -3013,6 +3072,7 @@ export function createBody(container) {
   lineGeo.setAttribute('aW', new THREE.BufferAttribute(new Float32Array(conVerts.length / 3).fill(1), 1));
   const lineMat = new THREE.ShaderMaterial({
     uniforms: {
+      ...carryUniforms(),
       uMotionAt: uniforms.uMotionAt, uOct: uniforms.uOct, uAmp: uniforms.uAmp, uFreq: uniforms.uFreq,
       uRadius: uniforms.uRadius, uAudio: uniforms.uAudio,
       uCondense: uniforms.uCondense, uOffset: uniforms.uOffset, uScatter: uniforms.uScatter,
@@ -3080,6 +3140,7 @@ export function createBody(container) {
       // by reference, for the same reason spelled out above the constellation's
       // map: a shape uniform left out here never reaches these lines, and the
       // edges would sit on a sphere the body had already left.
+      ...carryUniforms(),
       uMotionAt: uniforms.uMotionAt, uOct: uniforms.uOct, uAmp: uniforms.uAmp, uFreq: uniforms.uFreq,
       uRadius: uniforms.uRadius, uAudio: uniforms.uAudio,
       uCondense: uniforms.uCondense, uOffset: uniforms.uOffset, uScatter: uniforms.uScatter,
@@ -3104,6 +3165,13 @@ export function createBody(container) {
   const memLines = new THREE.LineSegments(memEdgeGeo, memLineMat);
   memLines.visible = false;
   rig.add(memLines);
+
+  // THE THREE THINGS THAT TAKE A FORM, and the memory that carries each from one form to the next.
+  const carry = createCarry({ renderer, layers: [
+    { geometry: geo, count: COUNT, uniforms, vertexShader: VERT },
+    { geometry: lineGeo, count: conVerts.length / 3, uniforms: lineMat.uniforms, vertexShader: LINE_VERT },
+    { geometry: memEdgeGeo, count: MEM_EDGE_VERTS, uniforms: memLineMat.uniforms, vertexShader: LINE_VERT },
+  ] });
 
   // Pull the camera back so the whole sphere fits whichever FOV axis is tighter
   // (portrait phones are limited by horizontal FOV). setLength keeps the current
@@ -3339,7 +3407,10 @@ export function createBody(container) {
   // Each used to write the uniform directly, which means whichever ran last
   // wins and turning off one silently restores full brightness under the other.
   // The frame resolves them instead, and the darker wish carries.
-  let dotFadeForm = 1.0;
+  // The core and the web come and go like everything else: how much of each is wanted, and how much is there.
+  let coreWant = 1, coreNow = 1, webWant = 0, webNow = 0;
+  const coreColor = new THREE.Color(coreMat.color), lineColor = new THREE.Color(lineMat.uniforms.uLineColor.value);
+  let grainWant = 1;
   let memEdgeEase = 0;
   let memJob = null;            // the in-progress claim, if any
   const MEM_SLICE_MS = 4;
@@ -3413,6 +3484,7 @@ export function createBody(container) {
     memEdgeGeo.attributes.position.needsUpdate = true;
     memEdgeGeo.attributes.aW.needsUpdate = true;
     memEdgeGeo.setDrawRange(0, v);
+    carry.drop(2);              // new edges were nowhere before: nothing to carry them from
   }
 
   function startMemJob(graph) {
@@ -3567,6 +3639,15 @@ export function createBody(container) {
   }
 
   let shapeMixTarget = 0;
+  // GO TO A FORM. Called BEFORE anything of the new form is written: what is on screen is remembered, and then the
+  // form can land whole, because every mote is carried from where it was.
+  function goShape(to, write) {
+    const carried = carry.hold();
+    if (write) write();
+    shapeMixTarget = to;
+    if (!to) shown = false;
+    if (carried) uniforms.uShapeMix.value = to;
+  }
   // --- BEATS: the transient layer ---------------------------------------------
   // Everything above this line is a STATE the body holds. A beat is the other
   // kind of thing: a transient the field makes at one moment in the speech and
@@ -3675,6 +3756,18 @@ export function createBody(container) {
   let paintJob = null;          // { anchors, i, glow, show } while a palette is being laid down
   let paintBuf = null;          // made on the first paint: most sessions never paint
   const PAINT_SLICE_MS = 3;
+  let paintWant = 0;            // 0 the palette, 1 the painting: uPaint is eased to it
+  // One painting becomes the next: what is showing now is kept, mixed as far as it had got, and faded from.
+  function wearColors(buf) {
+    const T = uniforms.uPaintT, m = T.value;
+    if (uniforms.uPaint.value > 0.01) {
+      for (let i = 0; i < colorWas.length; i++) colorWas[i] += (colorAttr[i] - colorWas[i]) * m;
+      geo.attributes.aColorWas.needsUpdate = true;
+      T.value = 0;
+    } else T.value = 1;
+    colorAttr.set(buf);
+    geo.attributes.aColor.needsUpdate = true;
+  }
   function stepPaint() {
     const job = paintJob;
     const A = job.anchors, nA = A.length;
@@ -3702,11 +3795,10 @@ export function createBody(container) {
     }
     job.i = i;
     if (i < COUNT) return;
-    colorAttr.set(paintBuf);
-    geo.attributes.aColor.needsUpdate = true;
+    wearColors(paintBuf);
     hasPainted = true;
     if (job.show) {
-      uniforms.uPaint.value = 1;
+      paintWant = 1;
       if (job.glow) setRoomGlow(job.glow);
     }
     paintJob = null;
@@ -3827,7 +3919,20 @@ export function createBody(container) {
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
+    // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
+    // carry's programs are still being built, and on a machine that cannot draw into a texture.)
     uniforms.uShapeMix.value = lerp(uniforms.uShapeMix.value, shapeMixTarget, k);
+    uniforms.uShapeSoft.value = lerp(uniforms.uShapeSoft.value, shapeMixTarget, k);
+    // COLOUR AND LIGHT, by the same law and at the same pace.
+    uniforms.uPaint.value = settleTo(uniforms.uPaint.value, paintWant, k);
+    uniforms.uPaintT.value = settleTo(uniforms.uPaintT.value, 1, k);
+    uniforms.uGrain.value = settleTo(uniforms.uGrain.value, grainWant, k);
+    coreNow = settleTo(coreNow, coreWant, k); core.visible = coreNow > 0;
+    webNow = settleTo(webNow, webWant, k); lines.visible = webNow > 0;
+    lineMat.uniforms.uLineOpacity.value = 0.62 * webNow;
+    coreMat.color.lerp(coreColor, k);
+    lineMat.uniforms.uLineColor.value.lerp(lineColor, k); memLineMat.uniforms.uLineColor.value.lerp(lineColor, k);
+    easeLight(k);
     // the one form with a clock of its own: integrate, then hand the shader
     // this frame's positions
     if (swarm) { swarm.step(dt); swarm.write(simAttr.array); simAttr.needsUpdate = true; }
@@ -3858,7 +3963,7 @@ export function createBody(container) {
     const edgeShow = memEdgeEase * uniforms.uMemOn.value;
     memLineMat.uniforms.uLineOpacity.value = MEM_EDGE_ALPHA(memEdgeCount) * edgeShow;
     memLines.visible = edgeShow > 0.01;
-    uniforms.uDotFade.value = Math.min(dotFadeForm, 1 - (1 - MEM_DOT_FADE) * edgeShow);
+    uniforms.uDotFade.value = Math.min(1 - 0.6 * webNow, 1 - (1 - MEM_DOT_FADE) * edgeShow);
     // the room breathes as Y3K speaks — at the strength the Room glow slider set
     orbLight.intensity = (4.0 + uniforms.uAudio.value * 4.0) * glowScale;
 
@@ -3872,8 +3977,8 @@ export function createBody(container) {
 
     if (core.visible) {
       const a = uniforms.uAudio.value;
-      core.scale.setScalar((0.5 + a * 0.7) * (0.95 + 0.05 * Math.sin(uniforms.uTime.value * 1.6)));
-      coreMat.opacity = 0.7 + a * 0.3;
+      core.scale.setScalar((0.5 + a * 0.7) * (0.95 + 0.05 * Math.sin(uniforms.uTime.value * 1.6)) * (0.55 + 0.45 * coreNow) * (1 - 0.6 * uniforms.uShapeSoft.value));   // a form is seen by its motes: the core steps back inside one
+      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value);
     }
 
     // THE HANDS TURN IT. Applied before updateTrackball so the velocity a
@@ -3922,6 +4027,7 @@ export function createBody(container) {
     aimOffset();
     offWorld.lerp(fieldTarget.off, k);
     uniforms.uOffset.value.copy(offWorld).applyQuaternion(_invRig());   // rig-local, see offWorld
+    carry.step(step, paceOf(morphK[0]));   // the change asked for since the last picture, begun or carried on
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
     brandLayer.before();
@@ -4211,6 +4317,7 @@ export function createBody(container) {
     const rt = composer.readBuffer;
     // one after another, so no two batches poll the same material's program
     compileFor(scene, null)
+      .then(() => (carry.able ? compileFor(carry.scene, carry.target, carry.scene).then(() => carry.arm()) : null))
       .then(() => compileFor(scene, rt))
       .then(() => compileFor(bloomOff, rt, bloomOff))
       .then(() => compileFor(bloomOn2, null, bloomOn2))
@@ -4455,12 +4562,11 @@ export function createBody(container) {
     setScheme(key) {
       currentSchemeKey = SCHEME_BY_KEY[key] ? key : 'aurora';
       target = fullTarget(currentMoodName, currentSchemeKey);
-      coreMat.color.set(coreColorFor(currentSchemeKey));
+      coreColor.set(coreColorFor(currentSchemeKey));
       setRoomGlow(schemeGlowFor(currentSchemeKey)); // the room's glow tracks the palette
-      lineMat.uniforms.uLineColor.value.set(lineColorFor(currentSchemeKey));
-      memLineMat.uniforms.uLineColor.value.set(lineColorFor(currentSchemeKey));
+      lineColor.set(lineColorFor(currentSchemeKey));
 
-      uniforms.uPaint.value = 0; // a generative palette overrides any painting
+      paintWant = 0; // a generative palette overrides any painting
       if (paintJob) { paintJob.show = false; paintJob.glow = null; }   // including one still being laid down
       paintCount = 0;
     },
@@ -4472,13 +4578,13 @@ export function createBody(container) {
     enterPaint() {
       if (paintJob) { paintJob.show = true; return; }    // on its way, and it turns itself on
       if (!hasPainted) applyPaint(DEFAULT_PAINT);
-      else uniforms.uPaint.value = 1;
+      else paintWant = 1;
     },
     // Painting its own colors also switches the field INTO paint mode (uPaint=1),
     // so Y3K can move freely between a named palette and painting per reply.
 
     paintColors(anchors) {
-      if (!applyPaint(anchors, anchors && anchors.length ? avgAnchorColor(anchors) : null)) uniforms.uPaint.value = 1;
+      if (!applyPaint(anchors, anchors && anchors.length ? avgAnchorColor(anchors) : null)) paintWant = 1;
       paintCount = anchors ? anchors.length : 0;
     },
     // THE POSTURE, as a program rather than as positions. Takes what
@@ -4489,9 +4595,12 @@ export function createBody(container) {
       // holding an identity transform at full mix.
 
       const bare = !spec || (spec.shape === 'sphere' && !(spec.ops || []).length && !(spec.pull || []).length);
-      if (bare) { shapeMixTarget = 0; currentShape = null; swarm = null; if (onceTimer) { clearTimeout(onceTimer); onceTimer = null; } return; }
+      if (bare) { goShape(0); currentShape = null; swarm = null; if (onceTimer) { clearTimeout(onceTimer); onceTimer = null; } return; }
       const id = SHAPE_ID[spec.shape];
-      if (id === undefined) { shapeMixTarget = 0; currentShape = null; swarm = null; return; }
+      if (id === undefined) { goShape(0); currentShape = null; swarm = null; return; }
+      goShape(1);
+      if (!shown) shownT = 0;
+      shown = HAS_FRONT.has(spec.shape);
       currentShape = spec;
       // released fresh on every ask, from the digit's ε; anything else lets it go
       swarm = spec.shape === 'pendulum' ? createSwarm({ count: COUNT, rand, eps: epsOf(spec.a | 0) }) : null;
@@ -4555,7 +4664,6 @@ export function createBody(container) {
         pulls[i].set(d[0], d[1], d[2], Math.min(1, (pl.amount | 0) / 9));
       });
 
-      shapeMixTarget = 1;
       // THE ENVELOPE. Default is standing: a posture holds until the presence
       // changes it. `once` is a gesture — it arrives and then lets go, without
       // needing a second reply (and therefore a second paid call) to end it.
@@ -4563,7 +4671,7 @@ export function createBody(container) {
 
       // a gesture lets go — and the worn record has to let go with it, or the
       // presence would be told it is holding a posture that ended a turn ago
-      if (spec.once) onceTimer = setTimeout(() => { shapeMixTarget = 0; onceTimer = null; currentShape = null; swarm = null; }, 1400);
+      if (spec.once) onceTimer = setTimeout(() => { goShape(0); onceTimer = null; currentShape = null; swarm = null; }, 1400);
     },
     // THE ORB IS MADE OF ITS MEMORIES. Hand it a graph from memorygraph.mjs and
     // each memory claims a mote that is already there and brightens it.
@@ -4586,16 +4694,19 @@ export function createBody(container) {
     // into the state.
     // it waits to come back by itself (main.js), or it does not any more
     breathe(on) { breathing = !!on && !reducedMotion(); },
+    // where every mote is, for the continuity check; null until the carry is ready
+    motes: () => carry.read(),
+    travelling: () => carry.moving(),
     beatLevel() { const o = {}; for (const k of Object.keys(beatOff)) if (beatOff[k]) o[k] = +beatOff[k].toFixed(4); return o; },
-    setCore(on) { core.visible = on; if (!on) coreMat.opacity = 0; },
-    setConstellation(on) { lines.visible = on; dotFadeForm = on ? 0.4 : 1.0; },
+    setCore(on) { coreWant = on ? 1 : 0; },
+    setConstellation(on) { webWant = on ? 1 : 0; },
     // Posture: set core + web + plasma together from a named form (body language).
 
     setForm(name) {
       currentFormName = FORM_MAP[name] ? name : 'orb';
       const f = FORM_MAP[name] || FORM_MAP.orb;
-      core.visible = f.core; if (!f.core) coreMat.opacity = 0;
-      lines.visible = f.lines; dotFadeForm = f.lines ? 0.4 : 1.0;
+      coreWant = f.core ? 1 : 0;
+      webWant = f.lines ? 1 : 0;
       plasmaTarget = f.plasma ? 1 : 0;
     },
 
@@ -4642,9 +4753,9 @@ export function createBody(container) {
     // GRAIN: the size of each point. 4 is the size that shipped; 0 is dust, 9 pebbles.
     setGrain(digit) {
       const d = Math.max(0, Math.min(9, digit | 0));
-      uniforms.uGrain.value = 0.45 + d * 0.14;
+      grainWant = 0.45 + d * 0.14;
     },
-    grain() { return Math.round((uniforms.uGrain.value - 0.45) / 0.14); },
+    grain() { return Math.round((grainWant - 0.45) / 0.14); },
     // MESH: 0 the even scatter, 9 a lat/long grid of the same nodes — forms
     // read as dotted wireframes. Eases at the body's pace like a form does.
     setMesh(digit) { meshTarget = Math.max(0, Math.min(9, digit | 0)) / 9; },
@@ -4797,7 +4908,7 @@ export function createBody(container) {
       if (trailByWord) { this.setTrail(0); trailByWord = false; }
       this.setSwell(1);
       idleTurn = 1; faceHeld = null; faceTheta = 0;
-      uniforms.uGrain.value = 1;
+      grainWant = 1;
       meshTarget = 0; glowTarget = 0.8;
       uniforms.uFlashPeriod.value = 0;
       this.home();

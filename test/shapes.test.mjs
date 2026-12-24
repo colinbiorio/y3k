@@ -216,7 +216,7 @@ ok('flow is a move, hoisted like noise, and it leaves the trail buffer alone', (
   // Trails composite with MaxEquation and were built for a sparse wake: over a
   // full body they saturate to a solid white disc within frames (three renders
   // said so). Flow must not switch them on; that pairing waits for condense.
-  const setShapeBody = body.slice(body.indexOf('setShape(spec) {'), body.indexOf('shapeMixTarget = 1;', body.indexOf('setShape(spec) {')));
+  const setShapeBody = body.slice(body.indexOf('setShape(spec) {'), body.indexOf('// THE ENVELOPE', body.indexOf('setShape(spec) {')));
   assert.ok(!/setTrail\(/.test(setShapeBody), 'a shape is turning the trail buffer on — that is a white disc over a full body');
   assert.ok(!/trailByFlow|flowTrails/.test(body), 'the flow-trail coupling is back');
 });
@@ -392,17 +392,18 @@ ok('the mask function has no catch-all either — @wedge is guarded, @part is na
 });
 
 ok('hue moves nothing, and is spent in BOTH colour modes', () => {
+  assert.equal((body.match(/vec4 cTint = vec4\(gHue, gSat, gVal, gDim\) \* uShapeMix;/g) || []).length, 2, 'the colour words no longer arrive with their form, in the dots and the web');
   assert.ok(/else if \(o\.x < 10\.5\) gHue \+= A \* w;/.test(apply), 'the hue arm is missing or touches p');
   // read outside the posture block, so it MUST be initialised at declaration
   assert.ok(/\nfloat gHue = 0\.0;/.test(glsl), 'gHue is not initialised at declaration — undefined on every node with no posture');
   // a trailing comment on the first line is allowed; anything between them is not
-  assert.ok(/\n  hue \+= gHue \* uShapeMix;[^\n]*\n  vHue=fract\(hue\);/.test(body), 'a scheme body ignores the hue move, or it is added after the wrap, or it is not eased by the form\'s own arrival');
+  assert.ok(/\n  hue \+= cTint\.x;[^\n]*\n  vHue=fract\(hue\);/.test(body), 'a scheme body ignores the hue move, or it is added after the wrap, or it is not eased by the form\'s own arrival');
   // presence of the spin in the assignment, not the whole line — sat and bright wrap it
-  assert.ok(/vPaintCol=[^;\n]*hueSpin\(aColor, gHue \* uShapeMix \* 6\.2831853\)/.test(body), 'a painted body ignores the hue move — the word would silently do nothing when the presence wears its own colours');
+  assert.ok(/vPaintCol=[^;\n]*hueSpin\(mix\(aColorWas, aColor, uPaintT\), cTint\.x \* 6\.2831853\)/.test(body), 'a painted body ignores the hue move — the word would silently do nothing when the presence wears its own colours');
   assert.ok(/vec3 hueSpin\(vec3 c, float a\) \{/.test(glsl) && /const vec3 k = vec3\(0\.57735027\);/.test(glsl), 'hueSpin is gone, or not about the grey axis');
   // and the order holds: the move ladder runs before the hue is decided
   // by prefix: the spend line carries the uShapeMix easing now and may grow again
-  const spendAt = body.indexOf('hue += gHue');
+  const spendAt = body.indexOf('hue += cTint.x');
   assert.ok(spendAt > 0, 'the hue spend line cannot be found');
   assert.ok(body.indexOf('fp = shapeApply(fp, dir, u, uShapeTime, aRand, az, uRadius);') < spendAt, 'the hue is spent before the ladder has accumulated it');
 });
@@ -517,8 +518,8 @@ ok('both shaders see it, and each does the honest thing with it', () => {
   // and a scatter built on it is seven slanted lines, not a field
   assert.ok(/float sr2 = fract\(sin\(aRand \* 12\.9898\) \* 43758\.5453\);/.test(body) && /float sr3 = fract\(sin\(aRand \* 78\.2330\) \* 43758\.5453\);/.test(body), 'the scatter\'s y and z are not decorrelated from its x — it draws stripes');
   assert.ok(!/fract\(aRand \* 7\.31\) - 0\.5\) \* 2\.0 \* uScatter/.test(body), 'the sawtooth is back');
-  // the web: culled, because it cannot scatter to the dots' places
-  assert.ok(/if \(uScatter\.x > 0\.5\) \{ gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\); return; \}/.test(body), 'the constellation web is drawn under a scatter — a lattice strung between nothing');
+  // the web: dimmed to nothing, because it cannot scatter to the dots' places
+  assert.ok(/if \(uScatter\.x > 0\.5\) gDim = 1\.0;/.test(body), 'the constellation web is drawn under a scatter — a lattice strung between nothing');
   assert.ok(body.indexOf('if (uScatter.x > 0.5)') > body.indexOf('const LINE_VERT'), 'the cull is in the wrong shader');
 });
 
@@ -556,20 +557,20 @@ ok('three more accumulators, initialised where they are declared, moving nothing
 });
 
 ok('spent in BOTH colour modes, and dim reaches the fragment as alpha', () => {
-  assert.ok(/vSat=clamp\(vSat \+ gSat \* uShapeMix, 0\.0, 1\.0\);/.test(body), 'a scheme body ignores sat, or it is not eased by the form\'s arrival');
-  assert.ok(/vVal=clamp\(vVal \* \(1\.0 \+ gVal \* uShapeMix \* 0\.9\), 0\.0, 1\.0\);/.test(body), 'a scheme body ignores bright, or a 9 can blow it to white');
-  assert.ok(/vPaintCol=tone\(hueSpin\(aColor, gHue \* uShapeMix \* 6\.2831853\), gSat \* uShapeMix, gVal \* uShapeMix\);/.test(body), 'a painted body ignores sat and bright — the words would do nothing when the presence wears its own colours');
+  assert.ok(/vSat=clamp\(vSat \+ cTint\.y, 0\.0, 1\.0\);/.test(body), 'a scheme body ignores sat, or it is not eased by the form\'s arrival');
+  assert.ok(/vVal=clamp\(vVal \* \(1\.0 \+ cTint\.z \* 0\.9\), 0\.0, 1\.0\);/.test(body), 'a scheme body ignores bright, or a 9 can blow it to white');
+  assert.ok(/vPaintCol=tone\(hueSpin\(mix\(aColorWas, aColor, uPaintT\), cTint\.x \* 6\.2831853\), cTint\.y, cTint\.z\);/.test(body), 'a painted body ignores sat and bright — the words would do nothing when the presence wears its own colours');
   assert.ok(/vec3 tone\(vec3 c, float sat, float val\) \{/.test(glsl) && /return clamp\(s \* \(1\.0 \+ val \* 0\.9\), 0\.0, 1\.0\);/.test(glsl), 'tone() is gone, or unclamped');
   // the varying, in BOTH halves of the dots shader, or the fragment does not compile
   assert.equal((body.match(/\nvarying float vDim;/g) || []).length, 2, 'vDim is not declared in both halves of the dots shader');
-  assert.ok(/vDim=clamp\(1\.0 - gDim \* uShapeMix, 0\.0, 1\.0\);/.test(body), 'dim is never written to the varying, or arrives before its form');
+  assert.ok(/vDim=clamp\(1\.0 - cTint\.w, 0\.0, 1\.0\);/.test(body), 'dim is never written to the varying, or arrives before its form');
   assert.ok(/float alpha=edge\*\(0\.40\+0\.60\*vShade\)\*uDotFade\*vFlash\*vDim;/.test(body), 'the dot alpha ignores dim');
   assert.ok(/alpha=max\(alpha, edge\*vRibbon\*0\.85\*vDim\);/.test(body), 'a dimmed part still glows through its ribbons');
   // ...and the constellation web goes with it: the ladder runs in LINE_VERT too,
   // so gDim is there for the taking, and without this 'dim 9' left a lit web
   // hanging where the body had been
   assert.equal((body.match(/\nvarying float vDimL;/g) || []).length, 2, 'vDimL is not declared in both LINE_VERT and LINE_FRAG');
-  assert.ok(/vDimL = clamp\(1\.0 - gDim \* uShapeMix, 0\.0, 1\.0\);/.test(body), 'the web never reads the dim');
+  assert.ok(/vDimL = clamp\(1\.0 - cTint\.w, 0\.0, 1\.0\);/.test(body), 'the web never reads the dim');
   assert.ok(/uLineOpacity\*\(0\.3\+0\.7\*vSh\)\*w\*vDimL\);/.test(body), 'the web\'s alpha ignores the dim — a dimmed body leaves its web lit');
   const lv = body.slice(body.indexOf('const LINE_VERT'), body.indexOf('const LINE_FRAG'));
   assert.ok(lv.indexOf('fp = shapeApply(fp, dir, u, uShapeTime, rnd, az, uRadius);') < lv.indexOf('vDimL = clamp('), 'the web reads gDim before its ladder has run');
@@ -879,10 +880,10 @@ ok('gSize: declared and initialised in SHAPE_GLSL, reset on the way into every f
   const head = glsl.slice(glsl.indexOf('vec3 shapeForm('), glsl.indexOf('if (uShapeId == 1)')).replace(/\/\/[^\n]*/g, '');
   assert.ok(/^\s*gSize = 1\.0;/m.test(head), 'shapeForm does not reset gSize — a lune\'s small dots would leak into the next form');
   const vert = body.slice(body.indexOf('const VERT'), body.indexOf('const LINE_VERT'));
-  assert.equal((vert.match(/gl_PointSize\*=mix\(1\.0, gSize, uShapeMix\);/g) || []).length, 1, 'the dots do not spend gSize, or spend it twice');
+  assert.equal((vert.match(/gl_PointSize\*=max\(0\.0, cSize\);/g) || []).length, 1, 'the dots do not spend gSize, or spend it twice');
   // after the radial rule, which sees only how far IN a node travelled — a lune
   // at |p| = R packs the field into a slice and that rule does nothing for it
-  assert.ok(vert.indexOf('gl_PointSize*=mix(1.0, clamp(length(pos)') < vert.indexOf('gl_PointSize*=mix(1.0, gSize, uShapeMix);'), 'gSize is spent before the radial rule');
+  assert.ok(vert.indexOf('gl_PointSize*=mix(1.0, clamp(length(pos)') < vert.indexOf('gl_PointSize*=max(0.0, cSize);'), 'gSize is spent before the radial rule');
   assert.ok(!/gl_PointSize/.test(glsl.replace(/\/\/[^\n]*/g, '')), 'a point size is written inside SHAPE_GLSL — the line shader has no such thing');
 });
 
@@ -1216,7 +1217,7 @@ ok('gSize is declared inside SHAPE_GLSL, initialised, reset by shapeForm, and sp
   const head = glsl.slice(glsl.indexOf('vec3 shapeForm('), glsl.indexOf('if (uShapeId == 1)')).replace(/\/\/[^\n]*/g, '');
   assert.ok(/^\s*gSize = 1\.0;/m.test(head), 'shapeForm does not reset gSize — a thin form\'s point size would leak into the next');
   const vert = body.slice(body.indexOf('const VERT'), body.indexOf('const LINE_VERT'));
-  assert.ok(/gl_PointSize\*=mix\(1\.0, gSize, uShapeMix\);/.test(vert), 'the dots do not spend gSize — every thin form on the shelf blooms white');
+  assert.ok(/gl_PointSize\*=max\(0\.0, cSize\);/.test(vert) && /cSize = uShapeMix > 0\.001 \? mix\(1\.0, gSize, uShapeMix\) : 1\.0;/.test(vert), 'the dots do not spend gSize — every thin form on the shelf blooms white');
 });
 
 // the CPU peak, as SHAPE_UNITS computes it, mirrored here word for word
@@ -1645,7 +1646,10 @@ ok('face: a side of you turned to the glass and held, and the turn goes on insid
   const tb = tbAt < 0 ? '' : bodyCode.slice(tbAt, bodyCode.indexOf('\n  }', tbAt));
   assert.ok(tb.length > 100, 'updateTrackball does not take the frame\'s k');
   assert.ok(/rig\.quaternion\.slerp\(qFace, k\);/.test(tb), 'the face does not arrive by slerp inside updateTrackball');
-  assert.equal((bodyCode.match(/rig\.quaternion\.slerp\(/g) || []).length, 1, 'rig.quaternion is slerped somewhere other than updateTrackball');
+  // two of them: the face it holds, and a form with a front coming round to the
+  // glass (2026-12-24). Both live in updateTrackball, and the held face is first.
+  assert.equal((bodyCode.match(/rig\.quaternion\.slerp\(/g) || []).length, (tb.match(/rig\.quaternion\.slerp\(/g) || []).length, 'rig.quaternion is slerped somewhere other than updateTrackball');
+  assert.ok(tb.indexOf('if (faceHeld') >= 0 && tb.indexOf('if (faceHeld') < tb.indexOf('if (shown'), 'a face the presence chose does not come before the one its form has');
   assert.ok(!/rig\.quaternion\.copy\(qFace/.test(bodyCode), 'the face snaps — the presence would be authoring the transition');
   assert.ok(/if \(faceHeld && !dragging && !handPush\.held && resumeTimer === 0 && !pinches\[0\] && !pinches\[1\] && Math\.abs\(velX\) < 1e-5 && Math\.abs\(velY\) < 1e-5\)/.test(tb), 'a held face fights a drag, a hand, a pinch or a fling instead of yielding to it');
   assert.ok(/faceTheta \+= IDLE_SPEED \* idleTurn(?: \* dtN)?;/.test(tb) && /qFace\.copy\(faceHeld\.q\)\.multiply\(_q\);/.test(tb), 'a top face does not keep the turn about the body\'s own axis — no Saturn');

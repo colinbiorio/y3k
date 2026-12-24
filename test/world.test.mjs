@@ -2220,7 +2220,7 @@ ok('the orb can be given a posture, and it cannot escape the frame', () => {
   assert.ok(/fp = \(q > 1e-8 && q < 16\.0\) \? fp : dir \* uRadius;/.test(b), 'a NaN could take the whole frame');
   // compression raises points-per-pixel, and body.js's own comment says where
   // that ends: the sphere goes white
-  assert.ok(/gl_PointSize\*=mix\(1\.0, clamp\(length\(pos\)\/max\(uRadius,1e-3\), 0\.30, 1\.0\), uShapeMix\);/.test(b),
+  assert.ok(/gl_PointSize\*=mix\(1\.0, clamp\(length\(pos\)\/max\(uRadius,1e-3\), 0\.30, 1\.0\), uShapeSoft\);/.test(b),
     'the density term is gone — a gathered form will blow out the bloom');
   // shell by aRand: u is affine in latitude, so fract(u*N) stacks bowls
   assert.ok(/float k = floor\(rnd \* n\);/.test(b), 'shell went back to stacking bowls instead of nesting shells');
@@ -2259,7 +2259,7 @@ ok('the memory edges are their own layer, and every line carries a strength', ()
   assert.ok(!/mem/i.test(webRow[0]), 'the memory graph was hung on the dance form');
   assert.ok(/memLines\.visible = edgeShow > 0\.01/.test(b), 'the memory edges no longer have their own visibility');
   assert.ok(/memEdgesOn && memEdgeCount > 0/.test(b), 'the memory edges lost their own toggle');
-  assert.ok(/lines\.visible = f\.lines/.test(b), 'the constellation stopped following the form');
+  assert.ok(/webWant = f\.lines \? 1 : 0;/.test(b) && /lines\.visible = webNow > 0;/.test(b), 'the constellation stopped following the form');
 
   // THE SILENT-ZERO TRAP. LINE_VERT is shared, and an attribute a geometry
   // never supplies reads as zero in the shader — which would dim whichever
@@ -2292,9 +2292,9 @@ ok('the memory edges are their own layer, and every line carries a strength', ()
   // restored full brightness underneath the other.
   const writes = [...b.matchAll(/uniforms\.uDotFade\.value\s*=/g)];
   assert.equal(writes.length, 1, `uDotFade is written in ${writes.length} places — they will fight`);
-  assert.ok(/Math\.min\(dotFadeForm, 1 - \(1 - MEM_DOT_FADE\) \* edgeShow\)/.test(b),
+  assert.ok(/Math\.min\(1 - 0\.6 \* webNow, 1 - \(1 - MEM_DOT_FADE\) \* edgeShow\)/.test(b),
     'the two fades no longer resolve to the darker wish');
-  assert.ok(/dotFadeForm = f\.lines \? 0\.4 : 1\.0/.test(b), 'the dance form stopped asking for its fade');
+  assert.ok(/webWant = f\.lines \? 1 : 0;/.test(b), 'the dance form stopped asking for its fade');
 
   // the ease is the toggle's alone: multiplying uMemOn into the STATE makes it
   // a feedback term that settles well short of 1 and the edges never arrive.

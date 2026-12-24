@@ -156,7 +156,7 @@ ok('THE TURN IS IN SECONDS: the same spin, fling and grace at 30, 60, 120 and 14
   assert.ok(!/resumeTimer--|resumeTimer = 45/.test(body), 'the resume grace is counted in frames again');
   assert.ok(/updateTrackball\(dtN(?:, k)?\);/.test(body.slice(body.indexOf('  function frame() {'))), 'the loop does not hand the trackball its frame length');
   const rig = new Function('DAMP', 'IDLE_SPEED', `
-    let halted = false, dragging = false, idleEnabled = true, idleTurn = 1;
+    let halted = false, dragging = false, idleEnabled = true, idleTurn = 1, shown = false, shownT = 0;   // no form with a front: the spin alone
     let velX = 0, velY = 0, resumeTimer = 0, turned = 0;
     const faceHeld = null, handPush = { held: false }, pinches = [null, null];   // no held face: the spin alone
     const spin = (x) => { turned += x; };
@@ -513,7 +513,7 @@ ok('cheaper frames: no garbage in the loop, the claim and the paint in slices, t
   assert.ok(!/best\.push\(\[m, dot\]\)|new Set\(\)/.test(body.slice(body.indexOf('function startMemJob'), body.indexOf('function stepMemJob'))) && /const memBestD = new Float64Array\(MEM_BEST\);/.test(body), 'the memory claim allocates per mote again');
   assert.ok(/if \(late && !memSkipped\) memSkipped = true;/.test(frameSrc), 'the claim slice runs on a frame that is already late');
   // the paint: sliced, then handed over whole
-  assert.ok(/if \(paintJob\) stepPaint\(\);/.test(frameSrc) && /colorAttr\.set\(paintBuf\);/.test(body), 'the palette is not laid down in slices and handed over whole');
+  assert.ok(/if \(paintJob\) stepPaint\(\);/.test(frameSrc) && /wearColors\(paintBuf\);/.test(body), 'the palette is not laid down in slices and handed over whole');
   // the Room: panels only for brightness and grooves, seeded, in place; the glow reaches the light
   assert.ok(/if \(b !== panelsAt\.b \|\| g !== panelsAt\.g\)/.test(body), 'every Room slider rebuilds three 1024px textures again');
   const pt = body.slice(body.indexOf('function panelTexture('), body.indexOf('function panelTexture(') + 1600);
