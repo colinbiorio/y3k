@@ -1464,6 +1464,14 @@ export function parseName(s) {
   const n = m ? m[1].replace(/\s+/g, ' ').trim().replace(/^["“'‘](.+)["”'’]$/, '$1') : '';
   return n && n.length <= 64 ? n : null;
 }
+// <<tell: ...>> — one line left for its person, in a moment nobody was watching (24 Dec 2026; left.mjs). The last one
+// in a reply is the one that waits. Never spoken; stripTell keeps its words from being read as colours.
+const TELL_BLOCKS = /<<\s*tell\s*:([^<>]{0,900})>>/gi;
+export function parseTell(s) {
+  const said = [...String(s || '').matchAll(TELL_BLOCKS)].map((m) => m[1].replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return said.length ? said[said.length - 1] : null;
+}
+export const stripTell = (s) => String(s || '').replace(TELL_BLOCKS, '');
 export const stripName = (s) => String(s || '').replace(NAME_BLOCKS, '');
 
 // --- The world: leading a society, leaving a mark ------------------------------
@@ -1999,7 +2007,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         // this strip is what keeps that true of the next word anyone adds.
         // (A hands block goes too: "make the top: #ff0000 band" is work for
         // its hands, not a colour for its body. So does a wait's reason.)
-        const region = stripName(stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt))))))))));
+        const region = stripTell(stripName(stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt)))))))))));
         const a = parsePaint(region);
         if (a.length && onPaint) onPaint(a);
         // Whatever survives once every control block is scrubbed is speech that

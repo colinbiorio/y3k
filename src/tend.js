@@ -67,7 +67,7 @@ const SLOW_AT = { own: 175000, key: 115000 };
 export const TOOK_TOO_LONG = 'That thought took too long to finish, so the komputer let it go and goes on to the next.';
 export const SLOW_REST = 'Three thoughts in a row took too long to finish, so the komputer is resting now. Wake it again whenever you like.';
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getWait, onInvite, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getWait, onInvite, onBack, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
   // (beatLimitMs, slowAtMs: one limit for both, for tests)
   const limitMs = () => beatLimitMs ?? (onOwnPlan() ? BEAT_LIMIT.own : BEAT_LIMIT.key);
   const slowMs = () => slowAtMs ?? (onOwnPlan() ? SLOW_AT.own : SLOW_AT.key);
@@ -1261,6 +1261,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   };
   const humanIsBack = () => {
     lastHumanAt = Date.now();
+    if (aliveAlone || hoursReceiptDue) onBack?.();   // a line it left for them (src/left.mjs)
     if (aliveAlone) { stopAlive(); refreshBudget(); }   // their return ends it — the hours were theirs to give
     if (hoursReceiptDue) {
       hoursReceiptDue = false;
