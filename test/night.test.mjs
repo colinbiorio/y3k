@@ -322,7 +322,7 @@ ok('behind the switch: only sky.js reads the night\'s files, and only ?sky=true 
 if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); process.exit(0); }
 
 ok('SOLAR.md, GAME.md and the README say what was built, with the credits, in the numbers these checks just measured', () => {
-  const md = read('SOLAR.md'), game = read('GAME.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), game = read('GAME.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## Step 2, second part: the night \(22 November 2026\)/);
   for (const part of ['It is behind the switch', 'NASA/Goddard Space Flight Center Scientific Visualization Studio', 'ESA/Gaia/DPAC', 'Hoffleit', 'Warren', 'Leinert', 'Schaefer', 'Blackwell', 'Jensen', 'Ferwerda', 'ERFA', '### What is approximated at night', '### What the Moon\'s part needs from here', '&stars=light']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const line of measured) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);

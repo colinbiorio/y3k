@@ -229,7 +229,7 @@ await ok('nothing new is asked of the site: the setup the y3kode screen reads, n
 await ok('in npm test, and the README says what it is', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.scripts.test.includes('node test/download-glyph.test.mjs'));
-  const readme = read('README.md').replace(/\s+/g, ' ');   // a quote may wrap anywhere
+  const readme = (read('README.md') + read('CHANGELOG.md')).replace(/\s+/g, ' ');   // a quote may wrap anywhere
   assert.ok(readme.includes('src/download-glyph.js'), 'the README does not say where it lives');
   assert.ok(readme.includes("as a download app glyph titled 'download'"), 'the README does not quote the ask');
 });

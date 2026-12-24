@@ -701,7 +701,7 @@ ok('the third slice: the GPU draws the rings from the same numbers: the chunk wr
 if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); console.log('--- the second slice'); for (const line of measured2) console.log(line); console.log('--- the third slice'); for (const line of measured3) console.log(line); process.exit(0); }
 
 ok('SOLAR.md and the README say what was built, with each map\'s credit, in the numbers these checks just measured', () => {
-  const md = read('SOLAR.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## The solar system's base layer, its first slice: the planets as globes \(29 November 2026\)/);
   for (const part of ['Lommel-Seeliger', 'Minnaert', 'Mallama', 'PIA07782', 'MESSENGER', 'NASA 3D Resources', 'globe-maps.py', 'base.py', '### What is approximated in the globes', '### What the next slices need from here']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const id of IDS) assert.ok(md.includes(GLOBE_MAPS[id].credit), 'SOLAR.md credits the map of ' + id);
@@ -711,7 +711,7 @@ ok('SOLAR.md and the README say what was built, with each map\'s credit, in the 
 });
 
 ok('SOLAR.md and the README say what the second slice built, with every map\'s credit, in the numbers these checks just measured', () => {
-  const md = read('SOLAR.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## The solar system's base layer, its second slice: every other body as a globe \(1 December 2026\)/);
   for (const part of ['Eq. 11', 'Eq. 12', 'Ortiz', 'PIA18668', 'PIA06193', 'PIA17474', 'nh_derived', 'STOPGAP', 'saturn-bands.py', 'pluto-nh.py', '### What is approximated in the second slice', 'Saturn\'s step', '**Rough until the third slice**']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const id of ALL) assert.ok(md.includes(GLOBE_MAPS[id].credit), 'SOLAR.md credits the map (or says there is none) of ' + id);
@@ -721,7 +721,7 @@ ok('SOLAR.md and the README say what the second slice built, with every map\'s c
 });
 
 ok('SOLAR.md and the README say what the third slice built, with the rings\' credits, in the numbers these checks just measured', () => {
-  const md = read('SOLAR.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## The solar system's base layer, its third slice: Saturn's rings \(2 December 2026\)/);
   for (const part of ['VG_2801', 'PIA06193', 'rings.py', 'ringmaps.js', 'Eq. 10', 'single-scattering slab', 'tilt effect', '### What is approximated in the third slice', '### What the next slices need from here', 'the paper\'s two equations disagree']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const line of measured3) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);
@@ -731,7 +731,7 @@ ok('SOLAR.md and the README say what the third slice built, with the rings\' cre
 });
 
 ok('SOLAR.md and the README say where the twelve measured moons\' and dwarfs\' colours come from, and which are still owed', () => {
-  const md = read('SOLAR.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## The colours of twelve moons and dwarfs \(2 December 2026\)/);
   for (const part of ['Icarus 375, 114803', 'Alvarez-Candal', 'ApJ 639, 1238', 'ApJ 752, 5', 'scripts/solar/colours.py', 'Mayorga', 'byte for byte', '**Still grey, owed**']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const id of ['mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'eris', 'haumea', 'makemake']) assert.ok(md.includes('0x' + BODIES[id].color.toString(16).padStart(6, '0')), id + ': its colour in SOLAR.md');

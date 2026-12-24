@@ -1,3 +1,8 @@
+> **Built; kept as history (24 December 2026).** This was the brief the eye, the hands and the phone remote were built
+> from in September. It is not instructions for today: its paths, line numbers and "what to build" are of that day (the
+> repository is not worked on in `~/Desktop/univispira/body` any more). For how it is now, read `src/perceive.js`,
+> `src/handview.js`, `src/twohand.js`, `src/reach.js` and `src/remote-eye.js`.
+
 # BUILD BRIEF — Three Ways In
 
 > **Read this whole document before you touch anything.** It is a prompt, written by a Claude session that spent its time reading the tree and checking the libraries rather than writing code, and handed to you to implement. Every `file:line` was read, and every library fact in §2b was fetched and verified, on 2026-09-19. §10 says exactly where the certainty stops.
