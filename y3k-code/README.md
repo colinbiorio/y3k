@@ -44,7 +44,9 @@ was said, so a conversation read again later shows each message's own time.
 **Thinking for airden (0.3.54).** 4irden.com can use the y3kode running here to
 think on your Claude Code sign-in: *connect this computer* in its settings, and
 your yes in the terminal or the approval window. It may ask for a thought, with
-no tools and no access to your files, and nothing else. `y3kode status` lists
+no tools and no access to your files, and nothing else: 200 in a day at most
+(`y3kode thoughts <n>` changes it; the site cannot), one at a time, always on
+your Claude plan and never on an API key you gave y3kode. `y3kode status` lists
 it; *stop using it* there, or `y3kode revoke` here, ends it.
 
 **Keep going (0.3.11).** A switch in the Code screen's toolbar. While it is on,

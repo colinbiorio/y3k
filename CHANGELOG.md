@@ -12,7 +12,9 @@ top, and move "(latest)" to it.*
   no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
   it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
   pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
-  for it; it is not counted as a paired browser. The sign-in stays on the computer, and each person's thoughts go only
+  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
+  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
+  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
   to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
   `test/airden-thinks.test.mjs`.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,

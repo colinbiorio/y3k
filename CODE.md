@@ -177,6 +177,9 @@ token is of a kind of its own, good from that origin alone, and opens four
 things: a hello that says y3kode is here and can think, `brain.complete`,
 `brain.partial` for its own thoughts, and giving the token back. No session,
 folder, command or event stream, and nothing about them in what it is told.
+What one yes can come to is held here (`think-sites.mjs`), out of the site's
+reach: 200 thoughts a day, one at a time and never in the presence's place, the
+five models it offers at one effort, and the person's plan, never a key.
 
 ## the handoff between orion and the coder
 

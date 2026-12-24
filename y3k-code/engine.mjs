@@ -15,6 +15,7 @@ import { createBus, createCoalescer, COALESCED } from './bus.mjs';
 import { createAudit } from './audit.mjs';
 import { describe, KINDS } from './consent.mjs';
 import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, listFiles, matchFiles } from './workspace.mjs';
+import { SITE_MODELS, SITE_EFFORT, countThought, thoughtsPerDay, onPlan, planEnv } from './think-sites.mjs';
 import { PROVIDERS, VIA_OPENCODE, isProvider, isKeyTarget, chooseAuth, checkKey, installCommand, publicCatalog, authState, keyChoice } from './providers.mjs';
 import { hideIn, hideSaid } from './hide.mjs';
 import { resolveBin, reap, liveChildren, liveCount } from './proc.mjs';
@@ -569,8 +570,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     detected[id] = { ...d, account: { state: 'signed-out', method: d.account?.method ?? null } };
     emit({ type: 'provider.status', providers: catalog() });
   }
-  async function cannotGetIn(id) {
-    const state = () => authState(id, { config: store.config(), secrets: store.secrets(), detected });
+  async function cannotGetIn(id, cfg = () => store.config()) {
+    const state = () => authState(id, { config: cfg(), secrets: store.secrets(), detected });
     if (state() !== 'signed-out' && state() !== 'needs-key') return null;
     await detectOne(id).catch(() => {});
     emit({ type: 'provider.status', providers: catalog() });
@@ -690,7 +691,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   // One turn of thinking for the presence, through the client the person signed
   // in to. Asked once per client on this computer; then each turn is the
   // client run once, with no tools, in an empty folder. Two at a time at most.
-  let thinking = 0;
+  let thinking = 0;       // the presence's own, two at most
+  let siteThinking = 0;   // a thinking site's, one at most, in a slot of its own (think-sites.mjs)
   const askingThink = new Map();   // provider → the question on its way (asked once, not per turn)
   // The words of each turn so far, by the tag the page gave it (the site's job
   // id), so the page can pass them on while the turn is still going
@@ -704,28 +706,37 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (!detected[provider]) await detectOne(provider);
     const d = detected[provider];
     if (!d?.installed) return { ok: false, code: 'not-installed', error: `${p.label} is not installed on this computer.`, install: installCommand(provider) };
-    const why = await cannotGetIn(provider);
+    // a thinking site is held to the person's own sign-in, whatever was chosen for y3kode (think-sites.mjs)
+    const site = ctx.think || null;
+    if (site && !SITE_MODELS.includes(model || '')) return { ok: false, code: 'not-allowed', error: 'This site may not choose that model.' };
+    const cfg = () => (site ? { ...store.config(), auth: keyChoice(store.config(), provider, false) } : store.config());
+    const why = await cannotGetIn(provider, cfg);
     if (why) return why;
-    const auth = chooseAuth(provider, { config: store.config(), secrets: store.secrets() });
+    const auth = chooseAuth(provider, { config: cfg(), secrets: store.secrets() });
     if (auth.error) return { ok: false, code: auth.code, error: auth.error };
+    if (site && !onPlan(detected[provider]?.account, env)) return { ok: false, code: 'no-plan', error: 'Claude Code here is not signed in with a Claude plan.' };
     // (a site that may only think was given its yes, by name, when it connected: http.mjs thinkOnly)
-    if (!ctx.think && !store.config().ownBrain?.[provider]) {
+    if (!site && !store.config().ownBrain?.[provider]) {
       if (!askingThink.has(provider)) askingThink.set(provider, ask('brain.own', { label: p.label }).finally(() => askingThink.delete(provider)));
       if (!(await askingThink.get(provider))) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
       store.setConfig({ ownBrain: { ...(store.config().ownBrain || {}), [provider]: true } });
     }
     if (thinking >= 2) return { ok: false, code: 'busy', error: 'Your presence is already thinking twice over — try again in a moment.' };
-    thinking++;
+    if (site) {
+      if (siteThinking >= 1) return { ok: false, code: 'busy', error: 'One thought at a time — try again in a moment.' };
+      if (!countThought(store, site, now())) return { ok: false, code: 'daily', error: `That was today's ${thoughtsPerDay(store.config())} thoughts for this site.` };
+      siteThinking++;
+    } else thinking++;
     const keyed = tagOf(tag, ctx);
     try {
       if (keyed) partials.set(keyed, '');
-      const r = await thinkWithClaude({ bin: d.bin, env: claude.claudeEnv(env, { auth: auth.method, apiKey: auth.key }), tmpDir: join(store.tmpDir, 'brain'), system, prompt, model, effort, image,
+      const r = await thinkWithClaude({ bin: d.bin, env: claude.claudeEnv(site ? planEnv(env) : env, { auth: auth.method, apiKey: auth.key }), tmpDir: join(store.tmpDir, 'brain'), system, prompt, model, effort: site ? SITE_EFFORT : effort, image: site ? undefined : image,
         ...(keyed ? { onPart: (t) => partials.set(keyed, t) } : {}) });
-      audit.write('brain.complete', { provider, chars: prompt.length, ok: r.ok, code: r.code || null, ...(ctx.think ? { site: ctx.think } : {}) });
+      audit.write('brain.complete', { provider, chars: prompt.length, ok: r.ok, code: r.code || null, ...(site ? { site } : {}) });
       if (r.code === 'signed-out' && auth.method === 'subscription') sawSignedOut(provider);
       return r;
     } finally {
-      thinking--;
+      if (site) siteThinking--; else thinking--;
       // a turn that threw is over too: its words are not left "still coming" (a second reader, 2026-11-08)
       if (keyed) partials.delete(keyed);
     }
@@ -1740,7 +1751,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   return {
     epoch: bus.epoch, get seq() { return bus.seq; }, since: bus.since, subscribe: bus.subscribe,
-    handle, hello, ask, shutdown, notice, detectAll, audit, orb, ownerOf, ownerHash,
+    handle, hello, ask, thoughtsPerDay: () => thoughtsPerDay(store.config()), shutdown, notice, detectAll, audit, orb, ownerOf, ownerHash,
     get sessionCount() { return sessions.size; }, liveChildren: liveCount,
   };
 }

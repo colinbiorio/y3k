@@ -282,7 +282,7 @@ export function createHttp({ engine, pairing, origins = [], thinkOrigins = THINK
       const agent = browserName(String(req.headers['user-agent'] || '').replace(/[^\x20-\x7e]/g, '').slice(0, 120));
       askingFor.add(origin);
       let yes = false;
-      try { yes = await engine.ask('think.site', { origin, agent }); } finally { askingFor.delete(origin); }
+      try { yes = await engine.ask('think.site', { origin, agent, perDay: engine.thoughtsPerDay() }); } finally { askingFor.delete(origin); }
       if (!yes) return send(res, 403, { error: 'Not allowed on the computer.' }, origin);
       const t = pairing.mint({ origin, agent, think: origin });
       engine.audit.write('pair', { origin, agent, think: true });
