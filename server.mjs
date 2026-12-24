@@ -5756,8 +5756,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const b = await readJsonBody(req, 4096);
         if (forAnother(req, b?.as)) return json(409, RELOAD);
         // forgotten is gone: a shared one is taken back with it
-        const was = holograms.film(pres.id, b.film)?.shared; if (was) posts.deletePost(was, { kind: 'user', id: user.id }, media.deleteImage);
-        return json(200, { ok: holograms.drop(pres.id, { film: typeof b.film === 'string' ? b.film : null, move: moveName(b.move) }) });
+        const was = holograms.film(pres.id, b?.film)?.shared; if (was) posts.deletePost(was, { kind: 'user', id: user.id }, media.deleteImage);
+        return json(200, { ok: holograms.drop(pres.id, { film: typeof b?.film === 'string' ? b.film : null, move: moveName(b?.move) }) });
       }
     }
     // SHARED, BY ITS PERSON'S CHOICE, ONE AT A TIME (24 Dec 2026). A post like any other (posts.mjs), so what is
@@ -5833,11 +5833,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
         sse('begun', {});
-        let text = '', scenes = 0, sent = 0;
+        let text = '', scenes = 0, sent = 0, whole = null;
         const take = (c) => {
           text = (text + c).slice(0, HOLO_MAX_TEXT);
           // a scene begins, so the ones before it are whole: they go now, and can be watched while this one is written
-          const { n, cut } = holoWhole(text);
+          const { n, cut } = whole = holoWhole(text, whole);
           if (n !== scenes) { scenes = n; sse('scene', { n, add: text.slice(sent, cut) }); sent = cut; }
         };
         const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
@@ -5897,7 +5897,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
         let text = '', sent = 0;
-        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); if (mend) return; const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
+        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); if (mend || !c.includes('\n')) return; const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
         const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, pic, false, ac.signal,
           { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req), attached: !!pic }).catch(thrownOut);
         if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
@@ -5941,10 +5941,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const write = (t) => { if (closed || res.writableEnded) return; try { res.write(t); } catch { closed = true; } };
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
-        let text = '', scenes = 0, sent = 0;
+        let text = '', scenes = 0, sent = 0, whole = null;
         const take = (c) => {
           text = (text + c).slice(0, HOLO_MAX_TEXT);
-          const { n, cut } = holoWhole(text);
+          const { n, cut } = whole = holoWhole(text, whole);
           if (n !== scenes) { scenes = n; if (cut > sent) sse('scene', { add: text.slice(sent, cut) }); sent = cut; }
         };
         const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,

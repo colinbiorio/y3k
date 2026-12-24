@@ -5,7 +5,7 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Its places have eyes: a picture becomes the place, and it
+- **2026-12-25** (latest) — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
   first, without what a camera writes into a file, such as where it was taken; it goes to
@@ -16,11 +16,25 @@ top, and move "(latest)" to it.*
   it made" turns it off, and `/place undo` puts the last change back. And `mist`: low
   cloud that fills a valley and is a sea from above, since clouds built of balls never
   looked like cloud. In a bright place most of its dust takes deep colour (`src/body.js`
-  uDay): against a noon sky a body of light was all but gone. And a
-  bright place goes down like a theatre's lights while a hologram plays. Tried with real Claude Opus on five pictures. Most came nearer to
+  uDay): against a noon sky a body of light was all but gone. And a bright place goes
+  down like a theatre's lights while a hologram plays. Tried with real Claude Opus on
+  four pictures. Most came nearer to
   their picture when mended and one garden came out plainer, which is why there is an
   undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
   free model.
+- **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
+  Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
+  rehearsal rests about every millisecond of work, and one film may ask only so
+  much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
+  so far). Past that the rest of a scene's movement is left out, and the page
+  says so in a line.
+- **2026-12-24** — **The newest parts, tried as a stranger would.**
+  Recovery codes, the copy of your data, shared holograms, places, the endless
+  performance and cutting in, on a private server with made-up people
+  (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was
+  made with is changed, and Settings says so. A hologram being written is read
+  once as it grows, not from its beginning at every word (`src/holo.mjs`
+  holoWhole).
 - **2026-12-24** — **Any place it wants.** Your AI makes the whole world
   around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
   have more control over its background, less 'choose a background' and more 'create any
