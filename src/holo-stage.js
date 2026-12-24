@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { HOLO_MAX_SCENES, holoGlsl, isSo, livingGlsl, movesGlsl, rehearse, rehearsing, talk, whereAt } from './holo.mjs';
 import { standOn } from './make.mjs';
+import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
 
 const WIDE = 160;                  // texels a row, as carry.js
 export const STAGE = 1.5 / 9;      // the stage's nine is a little inside the frame a phone shows
@@ -94,6 +95,30 @@ void main(){
   float far = length(P); if (far > 16.0) P *= 16.0 / far;
   vP = vec4(uOut * (P - at) * ${STAGE.toFixed(6)}, clamp(E.y, 0.0, 4.0));
   vC = vec4(clamp(C, 0.0, 1.0), clamp(K, 0.0, 1.0)); vE = vec4(clamp(E.x, 0.0, 2.5), clamp(E.z, 0.0, 1.0), 0.0, 0.0);
+  ${PLACE}
+}`;
+
+// The mirror (meet.mjs): a mote between three points of a face, wherever they are now. Lit as a relief from above and
+// a little to one side, in the body's own colours: a likeness in light, with nothing of the camera's picture in it.
+const mirrorVert = HEAD + /* glsl */`
+uniform sampler2D uSeat, uFacePts; uniform float uT, uWarm, uSmall;     // uSmall: 1 on a phone's narrow glass, where a mote is fainter
+vec3 fp(float i){ return texelFetch(uFacePts, ivec2(int(i + 0.5), 0), 0).xyz; }
+float hHash(uint n){ n = (n ^ 61u) ^ (n >> 16u); n *= 9u; n = n ^ (n >> 4u); n *= 0x27d4eb2du; n = n ^ (n >> 15u); return float(n & 0xffffffu) / 16777216.0; }
+void main(){
+  ${RANDOMS}
+  vec4 seat = texelFetch(uSeat, texel(), 0); vec3 P; float glow, size = 0.8;
+  if (seat.w > 1.5) {
+    float a = uR.x * 6.2831853 + uT * (0.05 + 0.06 * uR.z), h = uR.y * 2.0 - 1.0;
+    P = vec3(cos(a) * sqrt(1.0 - h * h) * 6.6, h * 7.6, sin(a) * sqrt(1.0 - h * h) * 5.0 - 2.5) * (1.0 + 0.12 * uR.z); glow = 0.45; size = 0.7;
+  } else {
+    vec3 A = fp(seat.x), B = fp(seat.y), D = fp(seat.z); float u = uR.x, v = uR.y; if (u + v > 1.0) { u = 1.0 - u; v = 1.0 - v; }
+    P = A + (B - A) * u + (D - A) * v;
+    vec3 n = cross(B - A, D - A); n = normalize(n + vec3(0.0, 0.0, 1e-6)); if (n.z < 0.0) n = -n;
+    float lit = max(0.0, dot(n, normalize(vec3(-0.45, 0.62, 0.64))));
+    glow = 0.3 + 1.6 * lit * lit; glow = min(glow, 1.25); P += 0.03 * sin(uT * vec3(1.3, 1.1, 0.9) + uR * 6.2831853);
+    if (seat.w > 0.5) { glow = 1.5; size = 0.6; P.z += 0.05; }
+  }
+  vP = vec4(uOut * P * ${STAGE.toFixed(6)}, size * (1.0 + 0.45 * uSmall)); vC = vec4(1.0, 0.68, 0.36, 0.55 * uWarm); vE = vec4(min(glow * (1.0 + 0.9 * uSmall), 2.2), 1.0, 0.0, 0.0);
   ${PLACE}
 }`;
 
@@ -286,6 +311,34 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     way = { l, now, p, ending: false, rules: l.rules.map((v) => ({ ...v, on: true, next: v.every ? v.every * (0.5 + Math.random() * 0.5) : 0 })) };
     return true;
   }
+  // ---- the mirror ----------------------------------------------------------
+  // look(): the newest reading of their face (perceive.js mesh), or null while there is none.
+  let look = null, glass = null, shown = 0, last = 0, seen = false;
+  const want4 = new Float32Array(FACE_POINTS * 4), now4 = new Float32Array(FACE_POINTS * 4);
+  async function mirror(fn) {
+    look = fn || null;
+    if (!look) return true;
+    return able();
+  }
+  const making = { busy: false, failed: false };
+  async function silver(edges) {
+    making.busy = true;
+    const tex = (a, w, h) => { const t = new THREE.DataTexture(a, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+    const all = new Float32Array(WIDE * rows * 4); all.set(motesOnFace(edges, count, want4));
+    const pts = tex(now4, FACE_POINTS, 1), p = program(mirrorVert, { uSeat: { value: tex(all, WIDE, rows) }, uFacePts: { value: pts }, uT: { value: 0 }, uWarm: { value: 0 }, uSmall: { value: 0 } });
+    await build(p.scene, into());
+    if (stands(p)) glass = { p, pts }; else { making.failed = true; p.free(); }
+    making.busy = false;
+  }
+  /** Once a frame: their newest places, eased between readings, for the tracker looks less often than this draws. → is it to be seen? */
+  function glance(dt) {
+    const m = look?.(), s = m && senses();
+    if (m && m.n !== last && onStage(m.points, m.aspect, want4, { x: feel.facex, y: feel.facey, close: feel.close })) { last = m.n; if (!shown) now4.set(want4); }
+    if (m && !glass && !making.busy && !making.failed && m.edges && last) silver(m.edges).catch((e) => { making.busy = false; making.failed = true; console.warn('[mirror]', e); });
+    if (glass && shown > 0) { const k = 1 - Math.exp(-dt / 0.055); for (let i = 0; i < now4.length; i++) now4[i] += (want4[i] - now4[i]) * k; glass.pts.needsUpdate = true; }
+    return !!(look && glass && feel.face > 0.5 && !film && !(s || senses())?.away);
+  }
+
   // The senses, smoothed: a voice is heard in its swells, not its syllables, so light that follows it cannot flicker.
   function sense(dt) {
     const s = senses() || {}, k = 1 - Math.exp(-dt / 0.25), to = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
@@ -316,7 +369,9 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   }
 
   return {
-    able, load, learn, living,
+    able, load, learn, living, mirror,
+    /** How far the body has become their face: 0 to 1. */
+    get mirrored() { return shown; }, get mirroring() { return seen; },
     /** How it lives now, as it was written; and what it feels of who is there. */
     get way() { return way && !way.ending ? way.l.src : null; }, get feels() { return { ...feel, much }; },
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
@@ -342,15 +397,25 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** Once a frame, after the body is where it is this frame. */
     step(dt) {
       life += dt;
+      seen = look || shown ? glance(dt) : false; const glassy = seen || shown > 0;
       if (way) {
-        const s = sense(dt), want = !film && !way.ending && !s.away ? 1 : 0;
-        much = Math.max(0, Math.min(1, much + (want ? dt : -dt) / (film ? 0.5 : TURN_S)));
+        const s = sense(dt), want = !film && !way.ending && !s.away && !glassy ? 1 : 0;
+        much = Math.max(0, Math.min(1, much + (want ? dt : -dt) / (film || glassy ? 0.5 : TURN_S)));
         live.uMuch.value = much * much * (3 - 2 * much); live.uGo.value = Math.min(1, live.uGo.value + dt / TURN_S);
         live.uAge.value += dt; live.uAgeWas.value += dt;
         if (way.ending && !much) { way.p.free(); way = null; }
         else if (want) heed(dt);
       }
       const lives = !!way && much > 0;
+      if (glassy && !run.length && !lives) {        // what was going on is laid down first, as for a film
+        front.copy(rig.quaternion).invert();       // a mirror faces whoever looks in it, however the body was turned
+        shown = Math.max(0, Math.min(1, shown + (seen ? dt / LEAVE_S : -dt / (film ? 0.7 : LEAVE_S))));
+        shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
+        glass.p.u.uT.value = life; glass.p.u.uWarm.value = feel.smile; glass.p.u.uSmall.value = Math.max(0, Math.min(1, (900 - (renderer.domElement.clientWidth || 900)) / 450));
+        draw(glass.p); uniforms.uGuideMode.value = 1; uniforms.uGuide.value = shown;
+        if (!shown && !look) { want4.fill(0); now4.fill(0); glass.pts.needsUpdate = true; last = 0; }     // put away: no face is kept
+        return;
+      }
       if (film && !run.length && !lives) {          // a movement already begun is finished first, and how it lives is laid down
         if (playing && !leaving) {
           const w = whereAt(film.holo, T), end = w.from + film.holo.scenes[w.k].seconds;

@@ -76,7 +76,7 @@ await ok('the wiring: told only on its person\'s own turn, carried back on both 
   const sv = read('server.mjs'), br = read('src/brain.js'), mn = read('src/main.js');
   assert.equal(sv.split('const namingHere = browses && namingAsked === true;').length, 3);
   assert.equal(sv.split('(namingHere ? NAME_HINT(user.username, presence) : \'\')').length, 3);
-  assert.equal(sv.split('naming: namingHere })').length, 3);
+  assert.equal(sv.split('naming: namingHere, heard: speech.trim() ? null : heardHere })').length, 3);
   assert.equal(br.split('if (browse) body.naming = true;').length, 3);
   assert.match(mn, /if \(r\.name\) naming\.take\(r\.name, said\); else if \(r\.speech\) naming\.tell\(\);/);
   assert.match(mn, /&& !viewing\(\) && naming\.typed\(text\)\)/);

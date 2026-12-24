@@ -4016,8 +4016,8 @@ export function createBody(container) {
     uniforms.uPaint.value = settleTo(uniforms.uPaint.value, madeRgb ? 1 : paintWant, k);
     uniforms.uPaintT.value = settleTo(uniforms.uPaintT.value, 1, k);
     uniforms.uGrain.value = settleTo(uniforms.uGrain.value, grainWant, k);
-    coreNow = settleTo(coreNow, standing || (stage.on && !stage.leaving) ? 0 : coreWant, k)   /* a made thing has its own middle */; core.visible = coreNow > 0;
-    webNow = settleTo(webNow, stage.on ? 0 : webWant, k); lines.visible = webNow > 0;
+    coreNow = settleTo(coreNow, standing || (stage.on && !stage.leaving) || stage.mirroring ? 0 : coreWant, k)   /* a made thing has its own middle */; core.visible = coreNow > 0;
+    webNow = settleTo(webNow, stage.on || stage.mirroring ? 0 : webWant, k); lines.visible = webNow > 0;
     lineMat.uniforms.uLineOpacity.value = 0.62 * webNow;
     coreMat.color.lerp(coreColor, k);
     lineMat.uniforms.uLineColor.value.lerp(lineColor, k); memLineMat.uniforms.uLineColor.value.lerp(lineColor, k);

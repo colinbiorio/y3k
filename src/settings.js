@@ -543,6 +543,7 @@ function kommandPane() {
     eg('/new', 'a new conversation; otherwise the last one goes on') +
     eg('/holograms', 'the performances your presence has made, to play again') +
     eg('/face', 'face to face: with your camera on, its body answers you') +
+    eg('/mirror', 'and the body takes the shape of your own face') +
     eg('/name Nova', 'names your AI; or just tell it: “I\u2019ll call you Nova”') +
     eg('color/red,blue/form/sphere/size/8', 'all at once, in any order: size/8/color/red,blue/form/sphere is the same') +
     '<h4>The words</h4>' +
