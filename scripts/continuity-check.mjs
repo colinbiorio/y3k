@@ -3,7 +3,7 @@
 // faster than they can arrive, and the check fails if any mote's step CHANGES by more than a bound from one frame to
 // the next. A big step is only a fast mote; a cut is a big change of step (it is one to two radii). Needs a real GPU:
 //
-//   node scripts/continuity-check.mjs [--shots <dir>]
+//   node scripts/continuity-check.mjs [--shots <dir>] [--engine webkit]
 //
 // A throwaway server and browser, both of which die with this script. Playwright-core is found through PW_CORE (a
 // folder with it installed) or this machine's scratch copy.
@@ -34,9 +34,13 @@ let bad = 0;
 try {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) break; } catch {} await sleep(250); }
   const pw = createRequire(join(process.env.PW_CORE || join(homedir(), 'y3k-code/.scratch/pw-core'), 'x.js'))('playwright-core');
-  const cache = join(homedir(), 'Library/Caches/ms-playwright'), hit = readdirSync(cache).filter((d) => /^chromium-\d/.test(d)).sort().at(-1);
-  browser = await pw.chromium.launch({ executablePath: join(cache, hit, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
-    args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+  // --engine webkit is what Safari and every iPhone browser run; Chromium when nothing is said
+  const engine = process.argv.includes('--engine') ? process.argv[process.argv.indexOf('--engine') + 1] : 'chromium';
+  const cache = join(homedir(), 'Library/Caches/ms-playwright'), hit = readdirSync(cache).filter((d) => new RegExp('^' + engine + '-\\d').test(d)).sort().at(-1);
+  if (!hit) throw new Error('no ' + engine + ' here');
+  const at = { chromium: 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing', webkit: 'pw_run.sh' }[engine];
+  browser = await pw[engine].launch({ executablePath: join(cache, hit, at),
+    args: engine === 'chromium' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] : [] });
   const page = await (await browser.newContext({ viewport: { width: 1200, height: 800 } })).newPage();
   page.on('pageerror', (e) => { bad++; console.log('✗ the page broke: ' + e.message); });
   page.on('console', (m) => { if (m.type() === 'error') { bad++; console.log('✗ ' + m.text().slice(0, 600)); } });
