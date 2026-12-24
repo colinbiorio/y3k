@@ -28,7 +28,7 @@ import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
 // the prompt can never name a room the page does not have.
 const ROOM_NAMES = ENVIRONMENTS.map((e) => e.name).join(', ');
-import { handleAuthRoute, sessionUser as cookieUser, userById, founderUid, publicProfile, setBio, usernameById, idByUsername,
+import { handleAuthRoute, sessionUser as cookieUser, openedAt, userById, founderUid, publicProfile, setBio, usernameById, idByUsername,
   confirmIdentity, clearSessionCookie, deleteAccount, hasAgreed, founderReady, accountTag } from './auth.mjs';
 import { getMemory, addMemory, getPresenceMemory, writePresenceMemory, addClipping, getClippings,
   forget as forgetMemory, addCodeTurn, dropCodeTurn, codeHistoryFor, keepsOthersWords, markOthersWords } from './memory.mjs';
@@ -56,6 +56,7 @@ import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
@@ -287,7 +288,8 @@ const PAGE_POLICY_TAG = 'content-security-policy ' + appShellCsp([], { dev: CSP_
 // (snappy) | 'xhigh' (default, strongest interactive) | 'max' (deepest, slow).
 // There is no ANTHROPIC_API_KEY here: nothing on this server spends the site's
 // money, for anyone, the founder included. Set one in the environment and it
-// is never read.
+// is never read. (One exception, off unless FIRST_REPLIES_KEY is set: a new
+// account's first ten replies, held to a few dollars a month: first-replies.mjs.)
 const MODEL = process.env.MODEL || 'claude-opus-4-8';
 const EFFORT = process.env.EFFORT || 'xhigh';
 // Our public origin, used ONLY for OpenRouter's optional HTTP-Referer
@@ -1549,7 +1551,7 @@ const BRAIN_PROVIDERS = {
       return { ok: true, usage, ...replyFrom(text, paint) };
     },
     async chatStream(key, model, messages, onDelta, image, paint, signal, opts) {
-      const body = { model, max_tokens: 16000, system: opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME, messages: attachImage(messages, image, 'anthropic'), stream: true };
+      const body = { model, max_tokens: opts?.maxTokens || 16000, system: opts?.system || (paint ? SYSTEM + PAINT_HINT : SYSTEM) + GUEST_NAME, messages: attachImage(messages, image, 'anthropic'), stream: true };
       if (!opts?.noThink && /(opus-4-[678]|sonnet-4-6|fable-5)/.test(model)) {
         body.thinking = { type: 'adaptive' };
         body.output_config = { effort: opts?.effort || EFFORT };
@@ -1981,6 +1983,9 @@ function lifeBrain(user, { key, provider, model, own: asked } = {}) {
   if (own) return { ...own, key: null };
   return null;
 }
+// A new account's first replies: off unless this variable is set (first-replies.mjs)
+const firstReplies = createFirstReplies({ key: (process.env.FIRST_REPLIES_KEY || '').trim(), dir: process.env.DATA_DIR || '' });
+const asNew = (u) => u && { id: u.id, createdAt: openedAt(u.id) };
 // what the person's ledger is charged: nothing for a turn on their own sign-in
 const ledgerCost = (pid, model, usage) => (pid === OWN_PID ? 0 : posts.estimateCost(model, usage.in, usage.out));
 // what a presence's budget is drawn for a turn: the turn's price on a key, at
@@ -2291,6 +2296,8 @@ const server = http.createServer(async (req, res) => {
         // this session has its own brain open (lifeBrain): the page stops
         // asking it for a key it does not need
         ownBrain: !!ownFor(sessionUser(req)),
+        // …and how many first replies the site has for them (first-replies.mjs), said only where there are any
+        ...(firstReplies.left(asNew(sessionUser(req))) ? { first: firstReplies.left(asNew(sessionUser(req))) } : {}),
         // which version is live, and since when (scripts/ship.mjs, src/ship.js)
         commit: COMMIT, since: SINCE });
     }
@@ -2658,6 +2665,7 @@ const server = http.createServer(async (req, res) => {
       phraszle.forget(uid);
       twentyGames.forget(uid);   // its games of twenty questions, secrets and all
       apiUsage.forget(uid);
+      firstReplies.forget(uid);
       mind.forget(pids);
       patterns.forget(pids);   // what it noticed about itself
       worn.forget(pids);       // what it was wearing
@@ -5230,7 +5238,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, naming: namingAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5277,6 +5285,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // sign-in unless this page declined it (ownRung), else nothing.
       const own = ownRung(user, { key, own: ownAsked });
       let pid; let useKey; let useModel; let ownP = null;
+      let firstTurn = null;   // one of a new account's first replies (first-replies.mjs), when it is one
       if (key && typeof key === 'string') {
         pid = (provider && Object.hasOwn(BRAIN_PROVIDERS, provider)) ? provider : detectProvider(key);
         if (!pid) return json(400, { error: 'unrecognized API key', why: 'key' });
@@ -5292,6 +5301,16 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         opts.attached = attached === true;
         // the orb screen's model, and its effort for a conversation turn (the wordless rescue below thinks not at all)
         Object.assign(opts, ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening }));
+      } else if (firstAsked === true && presence && !opening && !page && !foreign && firstReplies.left(asNew(user))) {
+        // A NEW ACCOUNT'S FIRST REPLIES (first-replies.mjs; off unless its key is
+        // set): the person's words and a small prompt, on the model named there,
+        // counted and paid for at its highest before it is asked.
+        messages = trimmed(messages);
+        opts.system = SYSTEM + PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + BEAT_HINT + FIRST_HINT(firstReplies.left(asNew(user)) - 1);
+        opts.noThink = true; opts.maxTokens = OUT_MAX; image = undefined; paint = false;
+        pid = 'anthropic'; useKey = firstReplies.key; useModel = FIRST_MODEL;
+        firstTurn = messages.length ? firstReplies.take(asNew(user), Buffer.byteLength(JSON.stringify([opts.system, messages]))) : null;
+        if (!firstTurn) return json(200, { available: false, reason: 'first' });
       } else {
         // the site has no key of its own (see /api/brain above): the page says
         // how to bring one
@@ -5352,6 +5371,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // sends nothing for 45s (src/brain.js, the idle watchdog) and asks the
       // non-streaming route, which would pay for the turn a third time. It
       // stops before 'done', and at 'close' however the stream ends.
+      if (firstTurn) firstTurn.settle({ usage: out.usage, refused: !out.ok && Number(out.status) >= 400, said: !!speech.trim() });   // (before anything can end this turn)
       if (!out.ok) clearInterval(heartbeat);
       if (closed) return res.end(); // client already gone
       // The reason rides on the error event (upstreamRefused, above), and with
@@ -5402,7 +5422,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // silentOk), so nothing is bought for them here, and what they keep is
       // kept below: there is no retry for it to ride.
       const quiet = () => waitStands(waitHere, reached.wait);
-      const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
+      const whole = () => !!firstTurn || !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
       if (!whole() && !closed) {
         const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
         left = closed;
@@ -5462,7 +5482,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       //
       // The estimate survives only as a fallback for a provider that genuinely
       // reports nothing, and it stays flagged so the panel can say so.
-      if (user) {
+      if (user && !firstTurn) {   // (a first reply is on the site, not on their ledger)
         const real = out.usage && (out.usage.in || out.usage.out) ? out.usage : null;
         const inTok = real
           ? real.in + (real.cacheRead | 0) + (real.cacheWrite | 0)
@@ -5500,7 +5520,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });
       return res.end();
     }
 

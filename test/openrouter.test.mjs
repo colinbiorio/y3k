@@ -78,7 +78,7 @@ await ok('the desktop app is not offered a click it cannot finish (its windows o
   // and the lines say only the ways that work there
   const b = read('src/brain.js');
   assert.match(b, /const accountLine = \(to\) => \(oneClickHere\(\)/);
-  assert.match(b, /: `\$\{to\}, add your own API key or choose Claude Code in Settings → Brain\. The site has no AI key of its own\.`\);/);
+  assert.match(b, /: `\$\{to\}, add your own API key or choose Claude Code in Settings → Brain\.`\);/);
   assert.match(b, /const guestLine = \(to\) => \(oneClickHere\(\)/);
 });
 
@@ -382,7 +382,7 @@ await ok('the consent note and the terms say the same things, and the terms carr
   for (const f of ['src/openrouter.js', 'src/brain.js', 'src/settings.js', 'legal.html', 'README.md']) assert.ok(!/until (?:you add|the account adds) credits|then 1,000/.test(read(f)), `${f} says any credit unlocks 1,000`);
   // and the privacy page no longer says the site thinks on a key of its own (gone 2026-10-12)
   assert.ok(!/talks on y3k's own Anthropic key|daily\s+allowance per account that we pay for/.test(legal), 'the privacy page says the site pays for a brain');
-  assert.match(legal, /The site has no AI key and no voice account of its own/);
+  assert.match(legal, /except for the first replies this site may offer a new account/);
 });
 
 await ok('the page may reach OpenRouter, and only its host: the key comes from there, not through this site', () => {
@@ -421,11 +421,11 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /presence: hosting,\n\s+hands: offered \? \{ \.\.\.roomHands\.info\(\), \.\.\.\(alone \? \{ alone \} : \{\}\) \} : null, wait: hosting \? waits\?\.info\(\) \|\| null : null, holo: !!hosting && body\.stage\?\.able\(\), heard: hosting && browse && theirs \? hearing\.tell\(\) : null, foreign, browse, page: page\?\.page \|\| null, cue: page\?\.cue \|\| '' \}\), takeWait, \{ wake: !priv, unasked \}\);/, 'a private (kode) line would be left unsaid for a card that never shows');
   // …and the reply runner hands the mark on (it returns a chosen set of fields: the first run in a browser lost it)
   // (6 Dec 2026: …and where the reply reached, after it)
-  assert.match(main, /invite: result\?\.invite \|\| null, nobrain: !!result\?\.nobrain,[^\n]*\n[^\n]*\n\s+held: result\?\.held === true, shaped: !!result\?\.shape, refused: result\?\.refused === true, partly: result\?\.partly === true,\n[^\n]*\n\s+nav: result\?\.nav \|\| null, follow: result\?\.follow \|\| null, scroll: result\?\.scroll \|\| null, readMore: !!result\?\.readMore, open: result\?\.open \|\| null \};/);
+  assert.match(main, /invite: result\?\.invite \|\| null, nobrain: !!result\?\.nobrain,[^\n]*\n[^\n]*\n\s+held: result\?\.held === true, shaped: !!result\?\.shape, lastFirst: result\?\.lastFirst === true, refused: result\?\.refused === true, partly: result\?\.partly === true,\n[^\n]*\n\s+nav: result\?\.nav \|\| null, follow: result\?\.follow \|\| null, scroll: result\?\.scroll \|\| null, readMore: !!result\?\.readMore, open: result\?\.open \|\| null \};/);
   // the conversation column is as it was: nothing to take back
   assert.ok(!/dropLast/.test(main) && !/dropLast/.test(read('src/history.js')));
   // (2.5 s after the room is seen: an account comes in through the intro, src/intro.js, and the card waits for it)
-  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\) && !firstMinute\(\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
+  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\) && !firstOn\(\) && !firstMinute\(\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
   // taken only after whoever came in has claimed the browser: a key left for someone else is forgotten first
   const door = main.slice(main.indexOf('enterApp.now = function enterAppNow()'));
   assert.ok(door.indexOf('claimBrowser(account);') < door.indexOf('wakeFlow.take({ any: true });'), 'the key is taken before the door forgets what is not theirs');
@@ -434,7 +434,7 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /who: \(\) => \(account\?\.id \? String\(account\.id\) : 'guest'\),/);
   assert.match(main, /viewing\(\) \|\| !\$\('wake'\)\?\.hidden\) return;/, 'the guest\'s arrival card can land on the wake card');
   assert.match(main, /createSettings\(body, \{[^}]*wake: oneClickHere\(\) \? \(\) => wakeFlow\.wake\(\) : null \}\)/);
-  assert.match(main, /if \(!\$\('wake'\) \|\| !oneClickHere\(\)\) return false;/, 'the desktop app is offered a click it cannot finish');
+  assert.match(main, /if \(!\$\('wake'\) \|\| \(!oneClickHere\(\) && !firstOffered\(\)\)\) return false;/, 'the desktop app is offered a click it cannot finish');
   const html = read('index.html');
   assert.match(readFileSync(new URL('../styles.css', import.meta.url), 'utf8'), /@media \(max-width: 560px\) \{ #wake \{ top: auto; bottom: calc\(var\(--hole-b, 0px\) \+ 14px\);/, 'on a phone the card stands over the orb again');
   for (const id of ['wake', 'wake-line', 'wake-go', 'wake-other', 'wake-later']) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
