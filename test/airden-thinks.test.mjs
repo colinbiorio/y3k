@@ -1,4 +1,4 @@
-// AIRDEN MAY THINK HERE, AND NOTHING ELSE (y3kode 0.3.54). Run: node test/airden-thinks.test.mjs
+// AIRDEN MAY THINK HERE, AND NOTHING ELSE (y3kode 0.3.55). Run: node test/airden-thinks.test.mjs
 //
 // Colin, 24 Dec 2026, of 4irden.com: "if you could make it possible to use subscription just like y3k, that'd be
 // great". The engine lets one more site in, and only as far as a thought: these checks pin how far that is, through the

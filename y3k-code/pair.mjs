@@ -14,7 +14,7 @@
 // wrong tries, and only through the same /v1/pair door with the same Origin
 // rule — a page on any other site still cannot knock.
 //
-// A SITE THAT MAY ONLY THINK (0.3.54: airden, http.mjs THINK_ORIGINS) has a
+// A SITE THAT MAY ONLY THINK (0.3.55: airden, http.mjs THINK_ORIGINS) has a
 // token of another kind: `think`, the one origin it was given to. It opens
 // nothing but one thought at a time, only from that origin, and it is never
 // counted as a paired browser (list): a y3kode with only such a site connected

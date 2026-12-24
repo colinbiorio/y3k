@@ -27,7 +27,7 @@
 //     again when it loses it: a site that pops this window open under a
 //     person's double-click gets the second click on a button that is off
 //
-// AIRDEN MAY THINK HERE, AND NOTHING ELSE (0.3.54; Colin, 24 Dec 2026: "make it
+// AIRDEN MAY THINK HERE, AND NOTHING ELSE (0.3.55; Colin, 24 Dec 2026: "make it
 // possible to use subscription just like y3k"). 4irden.com, his other home for
 // an AI, may ask this engine for a thought on the person's own sign-in. It is
 // let through 3, and then everything is narrower (thinkOnly, below): it pairs by

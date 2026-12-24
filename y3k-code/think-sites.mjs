@@ -1,4 +1,4 @@
-// WHAT A SITE THAT MAY ONLY THINK IS HELD TO (0.3.54; http.mjs THINK_ORIGINS, engine.mjs think).
+// WHAT A SITE THAT MAY ONLY THINK IS HELD TO (0.3.55; http.mjs THINK_ORIGINS, engine.mjs think).
 //
 // One yes connects such a site, and after it nobody is asked again: so what that yes can come to is settled here, on the
 // person's own computer, and nothing the site sends can change it (a safety reading, 24 Dec 2026, had thirty of the

@@ -5,7 +5,7 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
+- **2026-12-24** (latest) — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
   `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
   it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
   reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
@@ -17,6 +17,21 @@ top, and move "(latest)" to it.*
   effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
   to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
   `test/airden-thinks.test.mjs`.
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
+  map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
+  pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
+  No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.54) on the person's own computer.
+- **2026-12-24** — **Walk through the town it lives in** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/life.js`).
+  Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
+  the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
+  life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
+  Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
+  it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
+  neither woken nor changed. "let it dream" goes back.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
   `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
   what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the

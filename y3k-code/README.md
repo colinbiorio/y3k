@@ -41,7 +41,7 @@ in the Code screen's context panel (`awake.set`; `awake` in config.json), on
 unless you turn it off. Every row of a conversation's file keeps the time it
 was said, so a conversation read again later shows each message's own time.
 
-**Thinking for airden (0.3.54).** 4irden.com can use the y3kode running here to
+**Thinking for airden (0.3.55).** 4irden.com can use the y3kode running here to
 think on your Claude Code sign-in: *connect this computer* in its settings, and
 your yes in the terminal or the approval window. It may ask for a thought, with
 no tools and no access to your files, and nothing else: 200 in a day at most
@@ -640,6 +640,7 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `providers.mjs` | every provider, how to install it and sign in to it, whether you are signed in, and when a key is used instead |
 | `life.mjs` | the site's **life** mode: runs lucid (`lucid.py --serve`, `~/y3k-code/lucid` or `Y3K_LUCID`) on your own Claude sign-in after asking here (`life.run`), passes it the window's own controls, and lets it rest after ten minutes nobody watched (`life.status`, `life.start`, `life.state`, `life.do`, `life.stop`) |
 | `dream.mjs` | what a sleeping life dreams of: scenes of days it lived, read from lucid's journal and pictures and never written (`life.dream`, `life.picture`); and what a line said to its presence in the room brings back of them (`life.remember`) |
+| `walk.mjs` | a walk through the places a sleeping life has lived in: what each looked like, what was said there, and the ways on, which are the ones it took (`life.walk`, `life.place`); read, never written |
 
 The screen lives in `src/code/` (loaded only when someone opens Code): the
 transport to this engine, a reducer that builds everything from events, and
