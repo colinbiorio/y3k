@@ -13,7 +13,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createOrb, TOOL, WORDS, ORB_TOOL_ID, KOMMAND_MAX } from '../y3k-code/orb.mjs';
+import { createOrb, TOOL, WORDS, ORB_TOOL_ID, KOMMAND_MAX, MAKE_MAX, MAKE_EXAMPLES } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
@@ -21,6 +21,7 @@ import { createHttp, createOrbServer } from '../y3k-code/http.mjs';
 import { denyRules } from '../y3k-code/adapters/claude.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
 import { parseKommand } from '../src/tags.mjs';
+import { MAKE_MAX_BLOCK, MAKE_KINDS } from '../src/make.mjs';
 import { EVENTS as PAGE_EVENTS, COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,7 +45,27 @@ await ok('every word it teaches is a word the page understands', () => {
   assert.ok(ex.length >= 4);
   for (const k of ex) assert.ok(parseKommand(k)?.ok, k);
   assert.ok(parseKommand('size/8')?.ok && parseKommand('form/home')?.ok);
-  assert.equal(TOOL.inputSchema.properties.kommand.maxLength, KOMMAND_MAX);
+  assert.equal(TOOL.inputSchema.properties.kommand.maxLength, MAKE_MAX);
+});
+
+await ok('a body of its own (0.3.48): every example stands, the parts it teaches are the page\'s, and an equation reaches the page whole', async () => {
+  assert.equal(MAKE_MAX, MAKE_MAX_BLOCK);
+  for (const e of MAKE_EXAMPLES) { const k = parseKommand('/' + e); assert.ok(k?.ok && k.shape.made.length && !/left out/.test(k.said), e + ': ' + (k?.why || k?.said)); assert.ok(TOOL.description.includes(e)); }
+  for (const kind of MAKE_KINDS) assert.ok(TOOL.description.includes(kind + ' '), 'never told of ' + kind);
+  // what it could not read is said, so the coder can mend it
+  assert.match(parseKommand('/make: ball 0 0 0 1 | blob 2 3').said, /^make: ball \(left out, not understood: blob/);
+  assert.match(parseKommand('/make: math "x=nope(u), y=v, z=u"').why, /nothing in it stands/);
+  assert.equal(parseKommand('/make: ' + 'ball 0 0 0 1 | '.repeat(200)).ok, false);
+  // a sentence is never one: only with the slash the page puts there
+  assert.equal(parseKommand('make: a list of what we need'), null);
+  const sent = [];
+  const orb = createOrb({ emit: (e) => { sent.push(e); orb.done({ id: e.id, ok: true, said: 'make: math' }); }, hasPage: () => true });
+  const long = 'make: math "x=cos(u)*(2+cos(v)/2),\ny=sin(u)/3,\nz=v"\n' + 'ball 0 0 0 1 gold\n'.repeat(30);
+  assert.ok(long.length > KOMMAND_MAX);
+  const r = await orb.rpc('s', rpc('tools/call', { name: 'orb', arguments: { kommand: long } }));
+  assert.equal(r.result.isError, false); assert.equal(sent[0].kommand, long.trim());
+  assert.equal(parseKommand('/' + sent[0].kommand).shape.made.length, 31);
+  assert.equal((await orb.rpc('s', rpc('tools/call', { name: 'orb', arguments: { kommand: 'make: ' + 'x'.repeat(MAKE_MAX) } }))).result.isError, true);
 });
 
 await ok('MCP: it introduces itself, lists the one tool, ignores notifications', async () => {

@@ -867,6 +867,8 @@ export function stripRoom(s) { return String(s || '').replace(ROOM_BLOCK, ''); }
 // (spin/3) turn the form it already has rather than a sphere.
 export function parseKommand(text, now = {}) {
   const raw = String(text || '').trim();
+  const block = MAKE_LONG.exec(raw);
+  if (block) return makeBlock(block[1].replace(/>>\s*$/, ''));
   if (!looksLikeKommand(raw)) return null;
   const k = readKommand(raw, now);
   // A REFUSAL THAT READS AS A SENTENCE WAS ONE. Without a slash in front, a
@@ -1043,6 +1045,21 @@ function readKommand(raw, now) {
   if (!said.length) return { ok: false, why: 'that says nothing yet — like color/red or form/heart' };
   out.said = said.join('/');
   return out;
+}
+
+// /make: ball 0 3 0 2 gold | math "r=2+cos(5*theta)" — the presence's own block, whole, for the coder's orb tool
+// (y3k-code/orb.mjs): an equation is full of slashes and commas, which the short way below cannot carry. Only with the
+// slash in front (the page puts it there for the coder), so nobody's sentence is taken for one. What it stepped over is said.
+const MAKE_LONG = /^\/\s*(?:<<\s*)?make\s*:([\s\S]*)$/i;
+function makeBlock(inside) {
+  if (inside.length > MAKE_MAX_BLOCK) return { ok: false, why: 'keep a body under ' + MAKE_MAX_BLOCK + ' characters' };
+  const odd = [];
+  const made = readMade(inside, colorOf, odd);
+  const missed = [...new Set(odd.map((o) => String(o).slice(0, 40)))].slice(0, 6).join(', ');
+  if (!made) return { ok: false, why: (missed ? 'nothing in it stands (not understood: ' + missed + ')' : 'nothing in it stands') + ' — parts are ' + MAKE_KINDS.join(', ') + ', like ball 0 3 0 2 gold | math "r=2+cos(5*theta)"' };
+  const n = {}; for (const p of made) n[p.k] = (n[p.k] || 0) + 1;
+  return { ok: true, shape: { shape: 'made', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [], made },
+    said: 'make: ' + Object.entries(n).map(([k, c]) => (c > 1 ? c + ' × ' : '') + k).join(', ') + (missed ? ' (left out, not understood: ' + missed + ')' : '') };
 }
 
 // /make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue — a form out of parts, by hand.
