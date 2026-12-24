@@ -484,7 +484,7 @@ rl.on('line', (line) => {
         interrupted = true;
         if (waiting) { out({ type: 'control_cancel_request', request_id: waiting.id }); waiting.resolve({ behavior: 'deny' }); waiting = null; }
         ok(m.request_id);
-        return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted', session_id: sessionId, usage: {}, total_cost_usd: 0 });
+        return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming', session_id: sessionId, usage: {}, total_cost_usd: 0 });
       default: return ok(m.request_id);
     }
   }

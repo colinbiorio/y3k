@@ -251,7 +251,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   async function doHello() {
     // what this page held as running when it asked (see below)
     const before = liveSessions(S).map((x) => x.sid);
-    const r = await cmd({ cmd: 'engine.hello' });
+    // THE FIRST HELLO SAYS WHOSE IT IS TOO (0.3.55). A page just loaded does not know the engine's version until it is
+    // answered, so withSelf leaves the account's tag off it (an older engine refuses a field it does not know), and the
+    // engine then lists no conversation of the account's: a page reloaded over a running conversation showed the
+    // folders, and their "Continue" began a new one beside it. Answered by an engine that knows the tag, it is asked again.
+    const knew = engineHasSelf();
+    let r = await cmd({ cmd: 'engine.hello' });
+    if (r?.ok && !knew && selfBind && versionAtLeast(r.version, SELF_ENGINE)) { hello = r; r = await cmd({ cmd: 'engine.hello' }); }
     if (!r?.ok) { if (reloadLive) retryHello(); return; }
     // anything asked for while this one was on its way, it answers
     helloAgain = false;
@@ -351,15 +357,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // said Continue was the one sure way to lose the thread (2026-11-01).
   function continueIn(cwd, provider) {
     if (continuing) return continuing;
-    return pickUp(async () => ((await cmd({ cmd: 'session.list', cwd }))?.sessions || []).filter((x) => x && (!provider || x.provider === provider)));
+    return pickUp(async () => ((await cmd({ cmd: 'session.list', cwd }))?.sessions || []).filter((x) => x && (!provider || x.provider === provider)), { live: true });
   }
-  function pickUp(list) {
+  // live: one still running in the engine and not on this page is that conversation too, and is shown, not begun anew
+  function pickUp(list, { live = false } = {}) {
     home.continuing = true;   // (the folders are not shown while it is picked up: renderHome)
     if (ui) redrawHome();
     continuing = (async () => {
       // (a second opinion: marked by the engine since 0.3.12, known by the title /compare gave it before;
       // the presence's hands, marked since 0.3.27, are never the conversation picked up here)
-      const rows = ((await list()) || []).filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
+      const all = (await list()) || [];
+      const up = live && all.find((x) => x && x.live && !x.aside && !x.hands && x.sid);
+      if (up) {
+        if (!have.has(up.sid) || !S.sessions.has(up.sid)) await loadInto(up.sid);
+        if (S.sessions.has(up.sid)) { showSession(up.sid); return true; }
+      }
+      const rows = all.filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
       // newest first; one the coder has no transcript of is passed over for
       // the one before it (LOST, below) — each tried once, a few at most. An
       // engine that knows already (0.3.9: the row marked `lost`, or a resume

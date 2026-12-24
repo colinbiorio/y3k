@@ -1075,7 +1075,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     fastTurnRefused = false;
     emit({ type: 'usage.turn', inputTokens: u.input_tokens | 0, outputTokens: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0, costUsd: e.total_cost_usd ?? null, durationMs: e.duration_ms | 0, apiMs, model: mu ? mu[0] : model, ...(ranFast ? { fast: true } : {}) });
     if (e.total_cost_usd != null) emit({ type: 'usage.cost', totalUsd: e.total_cost_usd, apiEquivalent: true });
-    const status = e.is_error ? (e.terminal_reason === 'aborted' || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
+    // (0.3.55: a stop is `aborted_streaming` or `aborted_tools`, heard from 2.1.332; the word was looked for alone, so
+    // every Esc said "Something went wrong: error_during_execution", and a turn of keep going's was taken for a failure)
+    const status = e.is_error ? (/^aborted(_|$)/.test(e.terminal_reason || '') || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
     const auth = !!e.is_error && AUTH_FAIL.test(String(e.result || ''));
     if (auth) signedOut();
     else if (status === 'success') signedOutSaid = false;
