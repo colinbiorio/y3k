@@ -42,6 +42,21 @@
 // (the five hours, the week) waits, as before, and so does the last step. The
 // person choosing a model themselves wins: it never moves them back over their
 // choice. Plan models only: nothing here spends.
+//
+// WHEN THE CONNECTION DROPS (0.3.51). Colin, 2026-12-24: "i keep leaving my
+// computer running and i come back to see that the work has stopped". A turn
+// cut off because the provider could not be reached (the network went, the
+// computer slept in the middle of a reply) used to be left where it fell when
+// the turn was the person's, and counted towards the three failures when it
+// was the switch's own. Now either is tried again: after a minute, then two,
+// five, ten, fifteen, and every half hour, with a line that says why, until a
+// turn gets through. The person speaking takes it back, as always.
+//
+// THE CHECKLIST FIRST (0.3.51). With nothing asked, the coder is told to take
+// the first thing still open on the checklist it keeps with the person
+// (orb.mjs LIST_TOOL), and to say in one line what the person can do now that
+// they could not before. It has free reign only when that list is empty, or
+// when it has no such tool.
 
 export const KEEP_GRACE_MS = 20_000;        // after a window resets, before going on
 export const KEEP_IDLE_MS = 5 * 60_000;     // a turn ended and nothing asked: this long before it chooses
@@ -49,25 +64,36 @@ export const KEEP_RETRY_MS = 15 * 60_000;   // a limit with no reset time known
 export const KEEP_RESTART_MS = 30_000;      // the engine came up with the switch on: this long before it goes on
 export const KEEP_BUSY_MS = 60_000;         // a turn was running when its time came: look again after this
 export const KEEP_FAILS = 3;                // its own turns failing in a row: it pauses
+export const KEEP_NET_STEPS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000, 30 * 60_000];   // (0.3.51) a turn the connection cut off: this long before each new try, the last over and over
+// (0.3.51) a turn cut off because the provider could not be reached, as Claude Code says it: "Can't reach the API
+// server — check your internet or DNS (ENOTFOUND)", "Your computer went to sleep mid-response", "Connection dropped
+// (ECONNRESET)"; and a provider that is overloaded, or answers with an error of its own (5xx)
+export const NET_TEXT = /can.t reach the api server|went to sleep mid-response|connection (?:dropped|error|reset|refused|closed|timed out)|\b(?:ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|ENETDOWN|EPIPE)\b|fetch failed|socket hang up|network (?:error|is unreachable|connection)|check your internet|overloaded|\bAPI Error: 5\d\d\b|request timed out/i;
 // how Claude Code names it: "You've hit your limit · resets 4pm", "Claude AI usage limit reached", "rate_limit_error", 429
 export const LIMIT_TEXT = /rate[_ -]?limit|usage limit|\blimit\b.*\b(reset|reached|hit)|\bresets? (at|in)\b|too many requests|\b429\b|reached your [\w .'-]{0,40}limit|switch to another model/i;
 
 // What it says, on the person's behalf. Said as the person's standing word —
 // the switch — not as the coder's own thought, so the coder knows who asked.
+// (0.3.51) the checklist first: what the person and the coder planned together comes before what the coder would choose
+const LIST_FIRST = 'take the first thing still open on the checklist we keep (your checklist tool, if you have it: do show)';
 const GO_ON_REST = 'Go on from where you stopped, as if nothing had interrupted you: '
-  + 'if a task was in the middle, finish it to a clean, tested, shipped point. If nothing is left, choose what is worth doing next '
+  + 'if a task was in the middle, finish it to a clean, tested, shipped point. If nothing is left, ' + LIST_FIRST + '; with nothing on it, choose what is worth doing next '
   + '— the open work in your memory and the READMEs, the life (lived in short sessions), the site — and do one session\'s worth of it, '
   + 'then say plainly what you did and what comes next. Stop short of what only I decide: outward posts, sharing the life, keys. '
   + 'When the limit is near, stop at a clean point.';
 export const GO_ON = '[keep going] The plan\'s limit has lifted. ' + GO_ON_REST;
-export const FREE_REIGN = '[keep going] Nothing is waiting from me. You have free reign: choose the one thing most worth doing now '
+export const FREE_REIGN = '[keep going] Nothing is waiting from me. T' + LIST_FIRST.slice(1) + ' and do one session\'s worth of it '
+  + 'to a clean, tested, shipped point. Mark it done only when it is done, and say in one line what I can do now that I could not before. '
+  + 'If nothing is open on it, or you have no such tool, you have free reign: choose the one thing most worth doing now '
   + '— the open work in your memory and the READMEs\' owed lists, the life (go live it, in short sessions, and improve it), the site — '
-  + 'and do one session\'s worth of it to a clean, tested, shipped point. Then say plainly what you did and what comes next, and stop; '
+  + 'add it to the checklist if you can, and do one session\'s worth of it to a clean, tested, shipped point. Then say plainly what you did and what comes next, and stop; '
   + 'the switch brings you back. Stop short of what only I decide: outward posts, sharing the life, keys.';
+// (0.3.51) after a turn the connection cut off
+export const NET_GO_ON = '[keep going] The connection dropped and the last turn was cut off. ' + GO_ON_REST;
 export const RESTARTED = '[keep going] y3kode restarted and the switch is still on. Go on from where you stopped: '
-  + 'if a task was in the middle, finish it; if nothing is left, choose what is worth doing next and do one session\'s worth, '
+  + 'if a task was in the middle, finish it; if nothing is left, ' + LIST_FIRST + ', or with nothing on it choose what is worth doing next, and do one session\'s worth, '
   + 'then say plainly what you did and what comes next. Stop short of what only I decide: outward posts, sharing the life, keys.';
-export const SAYS = { limit: GO_ON, idle: FREE_REIGN, restart: RESTARTED, busy: FREE_REIGN };
+export const SAYS = { limit: GO_ON, idle: FREE_REIGN, restart: RESTARTED, busy: FREE_REIGN, net: NET_GO_ON };
 
 // THE STEP-DOWN (0.3.34): the ladder, in Claude Code's own short names for the models.
 export const MODEL_STEPS = ['fable', 'opus', 'sonnet', 'haiku'];
@@ -126,12 +152,13 @@ export function limitUntil(ev) {
 export function createKeeper({ config, setConfig, now = () => Date.now(), emit, notice = () => {}, sessions, row = () => null, revive, send, audit = null, held = () => false,
   setModel = null, modelOf = null,
   graceMs = KEEP_GRACE_MS, idleMs = KEEP_IDLE_MS, retryMs = KEEP_RETRY_MS, restartMs = KEEP_RESTART_MS, busyMs = KEEP_BUSY_MS, fails = KEEP_FAILS,
-  stepMs = STEP_MS, stepBackMs = STEP_BACK_MS } = {}) {
+  stepMs = STEP_MS, stepBackMs = STEP_BACK_MS, netSteps = KEEP_NET_STEPS } = {}) {
   const off = () => ({ on: false, sid: null, cwd: null, provider: null, since: null, waiting: null, paused: null, fails: 0, stepped: null });
   let st = off();
   let timer = null;
   let disposed = false;             // the engine shut down: inert, whatever still arrives
   let autoTurn = false;             // the turn now running (or next) is one it asked for
+  let nets = 0;                     // (0.3.51) turns in a row that the connection cut off
   const limits = new Map();         // sid -> the newest usage.limits (to know a reset when a turn is refused)
   const lastEnd = new Map();        // sid -> how its last turn ended ('limit' when refused by the plan)
   const lastErr = new Map();        // sid -> what a refusal said, when its last turn was refused by a limit
@@ -410,12 +437,19 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
       switch (ev.type) {
         case 'message.user':
           // the person is here: their turn is answered; the clock starts again when it ends
-          if (!ev.auto) { clear(); st.waiting = null; st.fails = 0; autoTurn = false; if (st.paused === 'stopped' || st.paused === 'errors') st.paused = null; changed(); }
+          if (!ev.auto) { clear(); st.waiting = null; st.fails = 0; nets = 0; autoTurn = false; if (st.paused === 'stopped' || st.paused === 'errors') st.paused = null; changed(); }
           break;
         case 'turn.ended': {
           const mine = autoTurn; autoTurn = false;
           if (lastEnd.get(s.sid) === 'limit') { if (!stepDown(s, ev)) limited(s.sid); break; }
-          if (ev.status === 'success') { st.fails = 0; if (!st.paused) wait(now() + idleMs, 'idle'); break; }
+          if (ev.status === 'success') { st.fails = 0; nets = 0; if (!st.paused) wait(now() + idleMs, 'idle'); break; }
+          // (0.3.51) cut off because the provider could not be reached (the network went, the computer slept): tried
+          // again, the person's turn as its own, and not counted towards the three. Their next word takes it back.
+          if (ev.status === 'error' && !ev.auth && NET_TEXT.test(String(ev.error || ''))) {
+            if (!st.paused) wait(now() + netSteps[Math.min(nets, netSteps.length - 1)], 'net');
+            nets++;
+            break;
+          }
           if (ev.status === 'error' && mine) { failed(ev.error); break; }
           // interrupted, or the person's own turn failing: theirs to see to
           clear(); st.waiting = null; changed();

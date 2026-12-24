@@ -135,6 +135,19 @@ command-line tool and turns what it does into one stream the page can draw.
    seconds before a step is the step); a person speaking while it moves the
    model is answered, not spoken over; the whole plan's limits, and a refusal
    on the last step, still wait for the reset.
+   A dropped connection, the checklist, and staying awake (0.3.51; Colin, 24
+   Dec 2026: "the most harmful glitch is that i keep leaving my computer
+   running and i come back to see that the work has stopped"): a turn cut off
+   because the provider could not be reached, the person's or the switch's
+   own, is tried again (after a minute, two, five, ten, fifteen, then every
+   half hour) and is not counted towards the three; the person speaking takes
+   it back. With nothing asked, the coder is told to take the first thing
+   still open on the checklist it keeps with the person, and has free reign
+   only when nothing is. And while the switch is due to go on and the computer
+   is plugged in, the engine keeps it from going to sleep
+   (`y3k-code/awake.mjs`; it has its own switch, in the context panel, and a
+   turn that is running holds the computer awake on battery too). The sheet
+   that asks for the switch says each of these.
 
 ## your presence, thinking on your own sign-in
 

@@ -349,6 +349,8 @@ export function createWaker({ config = () => ({}), setConfig = () => {}, now = (
     stopped: (sid) => cancel(sid, 'stopped'),
     // (0.3.42) every coding session stopped by the person (the y3k app's menu): each one waiting for a reset is called
     // off as its own stop would, and the disk with it, so the engine after it sends no line. "Always" stays their word.
+    // (0.3.51) a line is armed and waits for its reset: the computer is kept awake for it (awake.mjs)
+    waiting: () => !disposed && [...pending.values()].some((p) => !!p.by),
     stoppedAll: () => { if (disposed) return 0; let n = 0; for (const sid of [...pending.keys()]) if (cancel(sid, 'stopped')) n++; return n; },
     // (0.3.37) the person chose a model in the picker: heard as it is asked (the engine's session.setModel)
     picking: (sid, model) => picked(sid, model),

@@ -29,11 +29,27 @@ asked in that terminal **and** on a small local page,
 `http://127.0.0.1:<port>/approve` (the Code screen has an *Open the approval
 window* button). Answer in either; the first answer counts.
 
+**Stays awake while there is work (0.3.51).** On a Mac the engine keeps the
+computer from going to sleep (`awake.mjs`, with macOS's own `caffeinate`, tied
+to the engine's process): while a turn is running, on battery too; while
+something works in the background, or the engine is due to go on by itself
+(keep going, a line waiting for a limit's reset, burn), only while it is
+plugged in. The screen still sleeps; closing the lid, or choosing Sleep, still
+puts the computer to sleep. If it slept while there was something to stay
+awake for, every conversation that is up says from when to when. The switch is
+in the Code screen's context panel (`awake.set`; `awake` in config.json), on
+unless you turn it off. Every row of a conversation's file keeps the time it
+was said, so a conversation read again later shows each message's own time.
+
 **Keep going (0.3.11).** A switch in the Code screen's toolbar. While it is on,
 the engine keeps the conversation on the screen by itself (`keep.mjs`): when
 your plan's limit lifts it tells the coder to go on from where it stopped;
 when a turn has ended and you have asked nothing for five minutes it tells
-the coder it has free reign — to choose what is worth doing next and do it;
+the coder to take the first thing still open on the checklist it keeps with you
+or, with nothing on it, that it has free reign — to choose what is worth doing
+next and do it; when a dropped connection cuts a turn off, yours or its own, it
+tells the coder to go on, and tries again (after a minute, two, five, ten,
+fifteen, then every half hour) until a turn gets through (0.3.51);
 after the engine restarts (you quit the app, an update, a crash) it picks the conversation up again. Every line it
 sends is shown in the room as its own, and is in the activity record. It
 works with the page closed, in the mode chosen for the conversation; in ask

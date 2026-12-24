@@ -15,6 +15,7 @@ export function createState() {
     active: null,
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
+    awake: null,          // staying awake while there is work (y3kode 0.3.51): { able, on, held, why, plugged } from the engine's hello and awake.changed
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
@@ -327,6 +328,10 @@ export function apply(S, e, { replay = false } = {}) {
     case 'compact.changed':
       S.compact = { window: e.window | 0, own: e.own || null, choices: Array.isArray(e.choices) ? e.choices : [], default: e.default | 0 };
       out.engine = true; return out;
+    // staying awake while there is work (y3kode 0.3.51): the switch, and what the computer is held awake for now
+    case 'awake.changed':
+      S.awake = e.able ? { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null } : null;
+      out.engine = true; return out;
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0,
         ...(e.stepped && typeof e.stepped === 'object' ? { stepped: e.stepped } : {}) };   // (0.3.34: on a lower model while one model's own limit resets)
@@ -508,7 +513,7 @@ export function apply(S, e, { replay = false } = {}) {
     case 'tool.call': {
       let it = s.byKey.get('t:' + e.callId);
       if (!it) {
-        it = item('tool', { callId: e.callId, name: e.name, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, status: 'running', output: null, diff: null, children: [], at: e.t || Date.now() });
+        it = item('tool', { callId: e.callId, name: e.name, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, status: 'running', output: null, diff: null, children: [], at: e.t || (replay ? null : Date.now()) });
         s.byKey.set('t:' + e.callId, it);
         place(s, it, e.parentCallId);
       }
@@ -665,7 +670,7 @@ export function apply(S, e, { replay = false } = {}) {
       // says when it resets, and where usage credits are his to turn on. Once a refusal: a second word of the same
       // refusal while that line is the newest thing in the room is not a second line.
       if (e.status === 'rejected' && !(s.items.at(-1)?.kind === 'limit')) {
-        const it = item('limit', { windows: windows.filter((w) => w.resetsAt), credits, at: e.t || Date.now() });
+        const it = item('limit', { windows: windows.filter((w) => w.resetsAt), credits, at: e.t || (replay ? null : Date.now()) });
         s.items.push(it); touch(it);
       }
       out.meta = true; break;

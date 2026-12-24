@@ -78,7 +78,10 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // open:   whether the breakdown is showing
 // busy:   a turn is running (no compacting mid-turn)
 // room:   { window, own, choices } | null — how full a conversation gets before it makes room (y3kode 0.3.28)
-export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, onToggle, onCompact, onRoom, now = Date.now() } = {}) {
+// awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.51)
+const AWAKE_WHY = { turn: 'a turn is running', background: 'something is working in the background', keep: 'keep going is due to go on by itself',
+  wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on' };
+export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, awake = null, onToggle, onCompact, onRoom, onAwake, now = Date.now() } = {}) {
   const parts = Array.isArray(ctx?.breakdown) ? ctx.breakdown.filter((p) => p && typeof p.tokens === 'number') : [];
   const limit = ctx?.limit || null;
   const used = ctx?.used ?? null;
@@ -137,6 +140,26 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
       })),
     h('div.cx-muted.cx-roomnote', 'Every step re-reads the whole conversation: a smaller room spends your plan slower, and forgets detail sooner. It holds from the next time a conversation starts.')) : null;
 
+  // STAYS AWAKE WHILE THERE IS WORK (y3kode 0.3.51). Colin, 24 Dec 2026: "i keep leaving my computer running and i come
+  // back to see that the work has stopped": his Mac put itself to sleep ten minutes after he left it. The engine holds
+  // it awake now, and this is its switch; under it, what holds at this moment, in plain words. Drawn as the room's row
+  // is, with its kind of button (the panel gives the keyboard back to one by its word).
+  const awakeSays = !awake ? '' : !awake.on ? 'Off: this computer goes to sleep when it is idle, and the work stops with it.'
+    : !awake.held ? 'Nothing to stay awake for right now.'
+    : awake.held === 'wait' && awake.plugged === false ? 'On battery it stays awake only while a turn is running. Plugged in, it stays awake for work that waits too.'
+    : `Awake now: ${AWAKE_WHY[awake.why] || 'there is work'}.`;
+  const awakeRow = awake ? h('div.cx-room.cx-awake',
+    h('div.cx-roomhead', h('span.cx-roomname', 'Stays awake while there is work')),
+    h('div.cx-roomopts', { role: 'group', 'aria-label': 'Whether y3kode keeps this computer awake while there is work' },
+      ...[['on', true], ['off', false]].map(([word, v]) => {
+        const sel = !!awake.on === v;
+        const b = h('button.cx-roomopt' + (sel ? '.on' : ''), { type: 'button', 'aria-pressed': String(sel),
+          title: v ? 'Keep this computer awake while a turn runs and, plugged in, while work waits to go on' : 'Let this computer go to sleep when it is idle, whatever is running' }, word);
+        b.addEventListener('click', () => { if (!sel) onAwake?.(v); });
+        return b;
+      })),
+    h('div.cx-muted.cx-roomnote', `${awakeSays} The screen still sleeps, and a closed lid still puts the computer to sleep.`)) : null;
+
   // the plan
   const ws = (limits?.windows || []).filter((w) => w && w.utilization != null);
   const plansec = ws.length ? h('div.cx-plan',
@@ -152,7 +175,7 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
   more.addEventListener('click', () => onToggle?.());
 
   return h('div.cx-panel', { role: 'dialog', 'aria-label': 'Context window and plan usage' },
-    h('div.cx-ctx', head, bar, rows, foot, roomRow),
+    h('div.cx-ctx', head, bar, rows, foot, roomRow, awakeRow),
     h('div.cx-rule'),
     plansec,
     parts.length ? more : null);
