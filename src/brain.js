@@ -664,7 +664,7 @@ function localZone() {
 const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
-export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, foreign = false } = {}) {
+export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, lived = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
@@ -688,6 +688,8 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && holo) body.holo = true;    // this page can show a hologram (HOLO_HINT)
+      const back = browse && lived ? await lived : null;
+      if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
@@ -889,7 +891,8 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // wait: the wait under way, or {} when it may set one (src/wait.mjs info).
 // heard: for a line said aloud, why it was taken as for the presence, and how
 // many lines near it were not (address.mjs tell).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, foreign = false } = {}) {
+// lived: what the line brings back of the life it lived in lucid, or a promise of it (lived.mjs).
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, lived = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -922,6 +925,8 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && wait) body.wait = wait;
       if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
+      const back = browse && lived ? await lived : null;
+      if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       if (byFirst) body.first = true;
@@ -990,7 +995,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, foreign });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, lived, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------
