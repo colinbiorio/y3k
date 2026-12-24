@@ -486,6 +486,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null, her
     // how fast it writes (speed.js, 2026-10-19): the pane's Speed section, standing still here
     speedShown: () => true, setSpeedShown() {}, recentSpeeds: () => [], speedsByModel: () => [], fmtRate: String, fmtSec: String,
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
+    breaksIn: () => false, setBreaksIn: (v) => v, howOn: () => null, setHow: (v) => v, soundOn: () => false, setSound: (v) => v, HOW_SAID: '', SOUND_SAID: '',   // (mayi.mjs, sound.mjs)
     hearsHere: () => false, canHearHere: () => false, setHearsHere: async () => false,   // the sound kept on this device (voice.js)
     livedOn: () => false, setLived: () => false, LIVED_SAID: '',   // days it lived in lucid (lived.mjs)
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said

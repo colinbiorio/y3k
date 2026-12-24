@@ -76,11 +76,11 @@ const fnOf = (name) => { const at = MAIN.search(new RegExp('\\n(async )?function
 function page() {
   const log = []; let me = null, sp = null; const all = new Proxy({}, { get: () => () => {} });
   const p = new Function('d', `const { log, body, score, speedReadout, scrubTags, beatSplitter } = d;
-    let busy = false, roomGen = 1, replySpeaker = null, unsaid = '', currentMood = 'calm', voiceMode = true, dictation = null, queued = [];
+    let overOwn = true, busy = false, roomGen = 1, replySpeaker = null, unsaid = '', currentMood = 'calm', voiceMode = true, dictation = null, queued = [];
     const no = () => false, nothing = () => {}, setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = () => log.push('listens');
     const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, tryHandsBack = no, wakeCanShow = no, waits = null, canCutIn = () => true, turnMark = () => 4;
     const cutShort = (m, s) => log.push('kept ' + m + ' ' + s), history = { drop: (w, t) => log.push('dropped ' + t) }, hearing = { spoke() {}, cutIn: (o) => log.push('told ' + o.said + ' / ' + o.left) };
-    const cutIn = { begin: (r) => d.begin(r), end() {}, finished: no }, settings = { getActive: () => null, speakWith: () => ({}) }, voice = { speaker: (o) => d.speaker(o) }, showCaption = (t, w) => log.push(w + ': ' + t);
+    const cutIn = { begin: (r) => d.begin(r), end() {}, finished: no }, settings = { getActive: () => null, speakWith: () => ({}) }, voice = { speaker: (o) => d.speaker(o), takeSound: () => null }, showCaption = (t, w) => log.push(w + ': ' + t);
     ${fnOf('queueMessage')}
     const flushQueued = () => { if (!queued.length) return false; log.push('turn ' + queued.shift().text); return true; };
     ${fnOf('refuses')}
