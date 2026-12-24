@@ -61,6 +61,9 @@ ok('beside other parts, over several lines, and back in its own words', () => {
   for (const t of ['r=1>>', 'x=alert(1), y=1', 7, null, 'r="1"', { a: 1 }]) { const c = cleanMade([{ k: 'math', n: [0, 0, 0, 1], t }]); assert.ok(!c || !/[<>"|]/.test(c[0].t)); }
   assert.equal(cleanMade([{ k: 'math', n: [0, 0, 0, 1], t: 'x=alert(1), y=1' }]), null);
 });
+ok('a body in its own colours keeps them, however excited it is', () => {
+  assert.match(read('src/body.js'), /plasmaTarget \* \(1 - 0\.75 \* uniforms\.uPaint\.value\)/);
+});
 ok('in a reply it is worn and never said; in a hologram it stands too; the words teach it', () => {
   const t = 'Watch. <<make: math "r=3+sin(5*theta), hue=phi" gold | ball 0 0 0 1>>';
   assert.equal(parseShape(t).made.length, 2); assert.equal(scrubTags(t).trim(), 'Watch.'); assert.equal(stripShape(t).trim(), 'Watch.');
