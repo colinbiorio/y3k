@@ -16,7 +16,7 @@ import { respondStream, openingStream, openThread, newThread, getBrainConfig, se
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
-import { consent } from './consent.js';
+import { consent, remembered } from './consent.js';
 import { modelName, modelsFor } from './models.js';
 import { createComputerUse, createComputerChat } from './computer.js';
 import { createScreenCard } from './screen-card.js';
@@ -65,6 +65,7 @@ import { createScore } from './score.js';
 // bake and the orb's build below); inert without ?perf.
 import { startPerfHud } from './perf-hud.js';
 import { createPerceive } from './perceive.js';
+import { createMeeting } from './meet.mjs';
 import { createHandView } from './handview.js';
 import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevice } from './remote-eye.js';
 import { createReach } from './reach.js';
@@ -756,7 +757,7 @@ if (hasBeen()) intro.prepare();
 // A way through to the other world. It lights itself when it is first seen.
 createPortal();
 
-const camera = createCamera($('cam'), { onEnded: () => camEnded() });
+const camera = createCamera($('cam'), { onEnded: () => { camEnded(); meetEnded(); } });
 // THE EYE GATE. Nothing here fetches a byte or touches the GPU until the
 // camera is actually on — see perceive.js, where the reason (about 15 MB) and
 // the teardown promise both live. It is a pull API: features poll a snapshot
@@ -864,6 +865,8 @@ body.setFollowSource('pointer', () => pointerAt);
 //             you: while it is held, each turn carries a still from the camera.
 //   'track' — the switches in the room settings. They open the camera and read
 //             it on this machine, and NOTHING is captured, sent or stored.
+//   'meet'  — face to face (setMeet, meet.mjs): read here too, for the body
+//             to answer, and nothing of it leaves either.
 //
 // The stream is opened when the first owner asks and closed when the last one
 // leaves, so two features never fight over it and the light goes out the moment
@@ -987,7 +990,9 @@ function syncHands() {
 // The tracking switches. Each one owns a piece of the same camera lease.
 function applyTracking() {
   if (camViewWanted) wantCam('view');
-  perceive.setFace(faceWanted);
+  if (meetWanted) perceive.setSmile(true);
+  perceive.setFace(faceWanted || meetWanted);
+  if (!meetWanted) perceive.setSmile(false);   // after, so that switching off does not load the model once more
   // Lending needs the HANDS specifically: they are what crosses the wire.
   perceive.setHands(handsWanted || lending);
   body.setEye(faceWanted ? eyeGain() : 0);
@@ -996,6 +1001,7 @@ function applyTracking() {
   // ITS OWN LEASE, not a share of the tracking one. Switching your own hand
   // tracking off while another device is watching through you must not close
   // the lens on it, and giving the camera back must not leave it open.
+  if (!meetWanted) dropCam('meet');
   if (lending) wantCam('lend');
   else dropCam('lend');
 }
@@ -1012,6 +1018,29 @@ function setHands(on) {
   handsWanted = Boolean(on);
   try { localStorage.setItem('y3k.hands', handsWanted ? '1' : '0'); } catch { /* private mode */ }
   applyTracking();
+}
+// FACE TO FACE (meet.mjs; Colin, 24 Dec 2026). The body answers a face at once: where it is, a smile, coming nearer.
+// Off until a person turns it on, and what happens is said before the camera opens (consent.js; legal.html#terms-face).
+// "Always" is what lets it open by itself on the next visit. Neither the site nor the mind is told anything it saw: the
+// hearing's own question, are they facing it, still asks only the head tracking's switch (hearing, below).
+let meetWanted = false;
+const meeting = createMeeting();
+function meetEnded() { if (meetWanted) { meetWanted = false; holos.facing(false); perceive.setFace(faceWanted); perceive.setSmile(false); } }   // the lens closed on its own (camEnded): not opened again
+async function setMeet(on) {
+  const keep = (v) => { try { localStorage.setItem('y3k.meet', v); } catch { /* private mode */ } };
+  if (!on) { meetWanted = false; keep('0'); holos.facing(false); applyTracking(); return false; }
+  if (meetWanted) return true;
+  const who = presenceName();
+  const a = await consent({ kind: 'face', terms: 'terms-face', title: 'Face to face?',
+    note: `Your camera turns on, and ${who}'s body answers whoever is in front of it: it looks back at you, warms when you smile, and comes closer when you do.\n\nThis is worked out on this device, and each frame is thrown away as soon as it is read. No picture, and nothing about your face, is sent to us or to ${who}'s mind. The part that reads faces is downloaded from Google the first time (about 4 MB).\n\nType /face again to stop. "Always" also lets the camera open by itself when you come back.`,
+    always: 'always', once: 'just this time' });
+  if (!a) return false;
+  meetWanted = true;
+  if (!(await wantCam('meet'))) { meetWanted = false; toast('The camera did not open. Your browser may have refused it: look beside the address.', 7000); applyTracking(); return false; }
+  if (!meetWanted) { dropCam('meet'); return false; }     // switched off again while the browser was asking
+  if (a === 'always') keep('1');
+  applyTracking(); holos.facing(true);
+  return true;
 }
 function setCamView(on) {
   camViewWanted = Boolean(on);
@@ -1060,13 +1089,35 @@ const hearing = createHearing({
   sounds: { get: () => JSON.parse(localStorage.getItem(HEARING_SOUNDS) || '[]'), set: (l) => localStorage.setItem(HEARING_SOUNDS, JSON.stringify(l)) },
 });
 const PASSED_MS = 9000;
+// WHEN IT CANNOT TELL (address.mjs WHEN IT CANNOT TELL, IT WONDERS): the body tilts its head, the tag says it is
+// wondering, and a small line asks. A yes, its name or a tap answers the line; a no, or this long, lets it go.
+const WONDER_MS = 16000;     // a yes begun in time is still being heard for a few seconds
+let wonderTimer = 0;
 let passedAlready = false;   // the note has been shown for this run of lines: a talk between two people is not a row of notes
-// → true when the line was not for it, and has been let go
+// → true when the line is not to be answered: let go, or wondered about; a line of words when that is what to answer
+// instead (they said yes to one it wondered about); false when the line itself is for it
 function passedBy(text) {
   if (!voiceMode) return false;   // the microphone was switched off on the last word: that was for it
-  if (hearing.judge(text).to) { passedAlready = false; return false; }
+  const { to, wonder, line } = hearing.judge(text);
+  clearTimeout(wonderTimer);
+  if (to && (!line || line === text)) { passedAlready = false; return false; }
   if (document.body.classList.contains('in-home')) history.drop('you', text);
   clearCaption(); $('caption').classList.remove('show');
+  if (to) { passedAlready = false; $('toast').classList.remove('show', 'act'); showCaption(line, 'you'); return line; }
+  if (wonder) {
+    passedAlready = true;   // unanswered, it is let go without a second note
+    body.beat('do', 'wonder');
+    wonderTimer = setTimeout(() => { hearing.letGo(); if (voiceMode && voice.isListening()) setMoodTag('listening'); }, WONDER_MS);
+    const who = (room?.mode === 'view' && room.presence?.name) || presenceName();
+    toastTo(`Was that for ${who}? Say "yes", or tap.`, PASSED_MS, () => {
+      if (!hearing.wondering()) return;
+      clearTimeout(wonderTimer); passedAlready = false;
+      hearing.corrected(text);
+      showCaption(text, 'you');
+      if (busy) queueMessage(text, null, false); else handle(text);
+    });
+    return true;
+  }
   if (!passedAlready) {
     passedAlready = true;
     let held = text;
@@ -1089,7 +1140,7 @@ const voice = createVoice({
     $('chat-voice')?.classList.toggle('active', on && !d);   // Code's listening is not the chat's red dot
     if (on) body.setMood('listening');
     else if (!busy) setMoodTag(currentMood);
-    if (on) setMoodTag('listening');
+    if (on) setMoodTag(!d && hearing.wondering?.() ? 'wondering' : 'listening');
     if (d) { try { d.onState?.(on); } catch { /* Code's listener must never break the mic */ } return; }
     if (!on) onListenEnded();
   },
@@ -1105,8 +1156,9 @@ const voice = createVoice({
       // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
       if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
       // not for it: as after a listen that heard nothing, what was waiting has its turn, or the microphone opens again
-      if (passedBy(text)) { heardThisListen = false; onListenEnded(); return; }
-      if (busy) queueMessage(text, null, false); else handle(text); }
+      const was = passedBy(text), line = was || text;   // (a yes to its wondering is answered as the line it wondered about)
+      if (was === true) { heardThisListen = false; onListenEnded(); return; }
+      if (busy) queueMessage(line, null, false); else handle(line); }
   },
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and
@@ -1169,7 +1221,7 @@ wakeFlow.prepare();
 // a key put in use in another tab of this browser: this tab's card has nothing left to offer
 window.addEventListener('storage', (e) => { if (e?.key === 'y3k.brain' && e.newValue) hideWake(); });
 
-const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setFace, setHands, setCamView,
+const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setMeet, meets: () => meetWanted, setFace, setHands, setCamView,
   // the AI's name, edited under Brain: read from the presence, and the presence loaded again once it is kept
   presence: () => myPresence, onPresence: () => loadMyPresence(),
   isSignedIn: () => !!account, wake: oneClickHere() ? () => wakeFlow.wake() : null });
@@ -2839,7 +2891,8 @@ holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
 let typedAt = 0;
 chatInput.addEventListener('input', () => { typedAt = performance.now(); });
-body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing() }));
+body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing(), ...(meetWanted ? meeting(perceive.snapshot().head, performance.now()) : null) }));
+try { if (localStorage.getItem('y3k.meet') === '1' && remembered('face')) setMeet(true); } catch { /* private mode */ }
 // A PHONE LEFT ALONE DRAWS HALF AS OFTEN (ease.js): never while either of them is speaking, or anything here is being watched.
 createEase({ gfx, busy: () => {
   const b = document.body.classList, f = body.stage.feels;
@@ -3008,6 +3061,7 @@ function sendChat() {
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
+  if (/^\/face$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); const was = meetWanted; setMeet(!was).then((on) => { if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000); }); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
@@ -3280,7 +3334,7 @@ function micAgreed() {
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
 function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
-function stopVoiceMode() { voiceMode = false; if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
+function stopVoiceMode() { voiceMode = false; clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
   heardThisListen = false;
@@ -3302,10 +3356,9 @@ function onListenEnded() {
   if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
-  if (caught.split(/\s+/).length >= 2 && !passedBy(caught)) {
-    heardThisListen = true;
-    handle(caught);
-    return;
+  if (caught.split(/\s+/).length >= 2 || (caught && hearing.wondering?.())) {   // one word is enough for a yes
+    const was = passedBy(caught);
+    if (was !== true) { heardThisListen = true; handle(was || caught); return; }
   }
   if (flushQueued()) return;
   if (tryHandsBack()) return;   // what its hands came back with, between two listens

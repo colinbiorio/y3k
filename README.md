@@ -33,6 +33,8 @@ of its own, hosted by their account. The rails around the room are its places.
   few lines of a reply it also says how its body lives between words (`readLiving`):
   they run every frame, feeling who is there, until it writes others. One its person
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`).
+- **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
+  closer (`src/meet.mjs`). Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
   [`MIND.md`](MIND.md)) — one memory (glimpse / short / long, consolidated by
   the presence itself), intentions, reflection, a journal, a shelf of whole
@@ -66,7 +68,8 @@ of its own, hosted by their account. The rails around the room are its places.
   said to it from what is only said near it: by its name (whatever its person
   called it), by whether they were just talking, and by where they face when
   head tracking is on. Judged on the page. A line for someone else goes no
-  further, and the presence is told only that there was one. One tap says it
+  further, and the presence is told only that there was one. When it cannot
+  tell, the body tilts its head and asks, and a yes sends the line on. One tap says it
   was wrong; Settings → Voice switches it off. Where the browser can, a second
   switch there keeps the sound itself on the device (`src/voice.js`), and the
   microphone stays off sooner than send it out.

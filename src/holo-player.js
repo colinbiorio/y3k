@@ -16,6 +16,7 @@
 // Meanwhile any kept one can be turned to and played.
 import { readHolo, readLiving, readMoves } from './holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
+import { withFace } from './meet.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -99,7 +100,8 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     films = [...(visit ? [visit] : []), ...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves); live(r.living);
   }
   // How it lives between words: what it last wrote, or what a body does until it has written any.
-  function live(text) { stage.living(readLiving(text, { colorOf }) || readLiving(FIRST_LIVING, { colorOf })).catch((e) => console.warn('[living]', e)); }
+  let lives = '', facing = false;
+  function live(text) { lives = text; const l = readLiving(text, { colorOf }) || readLiving(FIRST_LIVING, { colorOf }); stage.living(facing ? withFace(l, { colorOf }) : l).catch((e) => console.warn('[living]', e)); }
 
   // ---- composing ----------------------------------------------------------
   // An answer the site streams: begun, scene (how many are written), done, error.
@@ -337,6 +339,8 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
         if (j >= 0) { at = j; ready(); }
       }
     },
+    /** Somebody is in front of it now, or is not (main.js setMeet). */
+    facing(on) { if (facing !== !!on) { facing = !!on; live(lives); } },
     /** One somebody shared (/h/…, and the feed's cards): it comes up ready to be pressed. */
     async visit(id) {
       if (state === 'playing') return false;

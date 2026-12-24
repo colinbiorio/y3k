@@ -318,6 +318,8 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
   let faceTask = null;            // the landmarker: holds the GPU, always closed
   let handTask = null;            // the same, for hands — its own switch, its own 7.46 MB
   let wantFace = true;            // the window wants this; hands are opt-in
+  let wantSmile = false;          // how the mouth is held (setSmile): only for being face to face
+  let faceSmiles = false;         // …and whether the loaded model was asked for it
   let wantHands = false;          // opt-in: 7.46 MB and the more expensive model
   let loading = false;
   let asked = null;               // the delegate we REQUESTED; not knowable after
@@ -389,7 +391,9 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
   }
 
   async function ensureFace() {
-    if (faceTask) return faceTask;
+    if (faceTask && faceSmiles === wantSmile) return faceTask;
+    if (faceTask) { try { faceTask.close(); } catch (e) { blame('face:close', e); } faceTask = null; }
+    const smiles = wantSmile;
     const fs = await ensureFileset();
     const { FaceLandmarker } = fs.__mod;
     say('loading', 'the face model (3.6 MB)');
@@ -402,10 +406,10 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
       numFaces: 1,                 // two faces is not a better effect, it is a fight
       // The one that matters for the window: a 4x4 mapping the canonical face
       // onto this one, so its translation IS the head's position, already
-      // solved. Blendshapes stay off — nothing needs them until the percept
-      // line, and they are not free.
+      // solved. Blendshapes are not free, so they are off unless a smile
+      // is being looked for (setSmile, meet.mjs).
       outputFacialTransformationMatrixes: true,
-      outputFaceBlendshapes: false,
+      outputFaceBlendshapes: smiles,
     });
     try {
       faceTask = await FaceLandmarker.createFromOptions(fs, opts('GPU'));
@@ -417,6 +421,7 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
       faceTask = await FaceLandmarker.createFromOptions(fs, opts('CPU'));
       asked = 'CPU';
     }
+    faceSmiles = smiles;
     await warmUp(faceTask, 'face');
     return faceTask;
   }
@@ -624,6 +629,8 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
     head.span = eyeSpan(lm);
     head.nose = [lm[NOSE].x, lm[NOSE].y];
     head.points = lm.length;
+    const held = res.faceBlendshapes?.[0]?.categories;
+    head.smile = held ? held.reduce((n, c) => n + (c.categoryName === 'mouthSmileLeft' || c.categoryName === 'mouthSmileRight' ? c.score / 2 : 0), 0) : 0;
     head.ok = true;
     head.age = 0;
     head.seenAt = now;
@@ -778,7 +785,7 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
   }
 
   // Is a model that is wanted not loaded yet?
-  function missing() { return (wantFace && !faceTask) || (wantHands && !handTask); }
+  function missing() { return (wantFace && (!faceTask || faceSmiles !== wantSmile)) || (wantHands && !handTask); }
 
   // Reconcile with the camera twice a second. sync() is called directly by the
   // toggle for immediacy; this exists because the camera can also stop for
@@ -811,6 +818,7 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
     snapshot() {
       const sh = snap.head;
       sh.x = head.x; sh.y = head.y; sh.z = head.z; sh.turn = head.turn; sh.ok = head.ok; sh.age = head.age;
+      sh.span = head.span; sh.nose = head.nose; sh.smile = head.smile;
       snap.hands.length = 0;
       for (let i = 0; i < hands.length; i++) snap.hands.push(hands[i]);
       snap.t = t;
@@ -831,6 +839,8 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
       wantFace = Boolean(on);
       if (!wantFace && faceTask) halt(); else sync();
     },
+    // How the mouth is held, too: another output of the same model, which is loaded again with it.
+    setSmile(on) { if (wantSmile === Boolean(on)) return; wantSmile = Boolean(on); fails = 0; retryAt = 0; sync(); },
     setHands(on) {
       const was = wantHands;
       wantHands = Boolean(on);

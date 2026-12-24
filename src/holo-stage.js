@@ -265,8 +265,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // What it goes on doing while it is only there, with someone (holo.mjs readLiving).
   const TURN_S = 1.6;                       // one way of living becomes the next in this long
   let way = null, asked = 0, much = 0, stale = true, rest = 0;
-  const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0 };
-  const live = { uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() } };
+  const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0, face: 0, facex: 0, facey: 0, smile: 0, close: 0 };
+  const live = { uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uFaceAt: { value: new THREE.Vector2() } };
   /** From now on, this (null: nothing). */
   async function living(l) {
     const mine = ++asked;
@@ -289,8 +289,10 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // The senses, smoothed: a voice is heard in its swells, not its syllables, so light that follows it cannot flicker.
   function sense(dt) {
     const s = senses() || {}, k = 1 - Math.exp(-dt / 0.25), to = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
-    for (const n of ['voice', 'them', 'thinking', 'near']) feel[n] += (to(s[n]) - feel[n]) * k;
+    for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] += (to(s[n]) - feel[n]) * k;
     if (s.near) { feel.nx += (S9(s.nx) - feel.nx) * k; feel.ny += (S9(s.ny) - feel.ny) * k; }
+    if (s.face) { feel.facex += (S9(s.facex) - feel.facex) * k; feel.facey += (S9(s.facey) - feel.facey) * k; }
+    live.uFace.value.set(feel.face, feel.smile, feel.close); live.uFaceAt.value.set(feel.facex, feel.facey);
     feel.quiet = feel.voice > 0.06 || feel.them > 0.06 || feel.thinking > 0.3 ? 0 : feel.quiet + dt;
     live.uSense.value.set(feel.voice, feel.them, feel.thinking, feel.near); live.uWhere.value.set(feel.nx, feel.ny, Math.min(feel.quiet, 1e4));
     return s;

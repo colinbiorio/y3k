@@ -225,7 +225,7 @@ await (async () => {
     const { $, camera, perceive, syncHands, voice, armListen, document } = d;
     const camOwners = new Set();
     let opening = null, camViewWanted = false, voiceMode = false, lastInterim = '', dictation = null, passedAlready = false;   // dictation: y3kode's lease on the microphone (main.js)
-    const hearing = { open() {} };   // (who is spoken to: address.test.mjs)
+    let wonderTimer = 0; const hearing = { open() {} };   // (who is spoken to: address.test.mjs)
     ${['wantCam', 'dropCam', 'applyCam'].map(fn).join('\n')}
     ${line('startVoiceMode')}
     ${line('stopVoiceMode')}
@@ -338,7 +338,7 @@ await (async () => {
     assert.match(toasts[0], /Press the camera to open it again/);
     // tracking alone: the other sentence, and nothing about being seen
     assert.ok(!/see you/.test(toasts[1]) && /Settings/.test(toasts[1]), toasts[1]);
-    assert.ok(/createCamera\(\$\('cam'\), \{ onEnded: \(\) => camEnded\(\) \}\)/.test(main), 'the camera is not told whom to tell');
+    assert.ok(/createCamera\(\$\('cam'\), \{ onEnded: \(\) => \{ camEnded\(\); meetEnded\(\); \} \}\)/.test(main), 'the camera is not told whom to tell');
   });
 })();
 
