@@ -433,6 +433,7 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /createSettings\(body, \{[^}]*wake: oneClickHere\(\) \? \(\) => wakeFlow\.wake\(\) : null \}\)/);
   assert.match(main, /if \(!\$\('wake'\) \|\| !oneClickHere\(\)\) return false;/, 'the desktop app is offered a click it cannot finish');
   const html = read('index.html');
+  assert.match(readFileSync(new URL('../styles.css', import.meta.url), 'utf8'), /@media \(max-width: 560px\) \{ #wake \{ top: auto; bottom: calc\(var\(--hole-b, 0px\) \+ 14px\);/, 'on a phone the card stands over the orb again');
   for (const id of ['wake', 'wake-line', 'wake-go', 'wake-later']) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
   const set = read('src/settings.js');
   assert.match(set, /orConnect\.hidden = v !== 'openrouter' \|\| !wake;/);
