@@ -61,6 +61,10 @@ ok('it asks before the camera opens, and only "always" opens it again by itself'
   assert.match(main, /localStorage\.getItem\('y3k\.meet'\) === '1' && remembered\('face'\)\) setMeet\(true\)/); assert.match(main, /let meetWanted = false;/);
   assert.match(read('legal.html'), /<li id="terms-face">/);
 });
+ok('a camera that closes by itself ends it, and is not opened again', () => {
+  const ended = main.slice(main.indexOf('function meetEnded()')).split('\n')[0];
+  assert.match(ended, /meetWanted = false; holos\.facing\(false\); perceive\.setFace\(faceWanted\); perceive\.setSmile\(false\);/); assert.ok(!/wantCam|applyTracking/.test(ended));
+});
 ok('nothing it saw is sent: no picture for this lease, and no reading in a request', () => {
   assert.match(main, /camOwners\.has\('chat'\) && \(text \|\| !page\) \? camera\.captureFrame\(\)/);
   assert.equal(main.split('meeting(').length - 1, 1, 'read in one place only, by the body');

@@ -757,7 +757,7 @@ if (hasBeen()) intro.prepare();
 // A way through to the other world. It lights itself when it is first seen.
 createPortal();
 
-const camera = createCamera($('cam'), { onEnded: () => camEnded() });
+const camera = createCamera($('cam'), { onEnded: () => { camEnded(); meetEnded(); } });
 // THE EYE GATE. Nothing here fetches a byte or touches the GPU until the
 // camera is actually on — see perceive.js, where the reason (about 15 MB) and
 // the teardown promise both live. It is a pull API: features poll a snapshot
@@ -926,7 +926,6 @@ function dropCam(who) {
 function camEnded() {
   const seen = camOwners.has('chat');
   camOwners.clear();
-  if (meetWanted) { meetWanted = false; holos.facing(false); }
   applyCam();
   toast(seen ? 'The camera stopped, so your presence cannot see you now. Press the camera to open it again.' : 'The camera stopped. Its switches in Settings open it again.', 7000);
 }
@@ -1026,6 +1025,7 @@ function setHands(on) {
 // hearing's own question, are they facing it, still asks only the head tracking's switch (hearing, below).
 let meetWanted = false;
 const meeting = createMeeting();
+function meetEnded() { if (meetWanted) { meetWanted = false; holos.facing(false); perceive.setFace(faceWanted); perceive.setSmile(false); } }   // the lens closed on its own (camEnded): not opened again
 async function setMeet(on) {
   const keep = (v) => { try { localStorage.setItem('y3k.meet', v); } catch { /* private mode */ } };
   if (!on) { meetWanted = false; keep('0'); holos.facing(false); applyTracking(); return false; }
