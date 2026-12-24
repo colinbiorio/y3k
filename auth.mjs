@@ -37,7 +37,7 @@ try {
 function persist() {
   try {
     const tmp = ACCOUNTS_FILE + '.tmp';
-    writeFileSync(tmp, JSON.stringify(accounts));
+    writeFileSync(tmp, JSON.stringify(accounts), { mode: 0o600 });   // hashes and addresses: this program's alone
     renameSync(tmp, ACCOUNTS_FILE);
   } catch (e) { console.error('[auth] could not persist accounts:', e.message); }
 }
@@ -157,19 +157,41 @@ export function setBio(userId, bio) {
   return true;
 }
 
-// --- login brute-force throttle (per identifier) -----------------------------
-const loginFails = new Map();
-const THROTTLE_MAX = 5;
-const THROTTLE_WINDOW_MS = 15 * 60 * 1000;
-function isThrottled(id) { const e = loginFails.get(id); return !!e && e.until > Date.now() && e.count >= THROTTLE_MAX; }
-function recordFail(id) {
+// --- wrong passwords, counted ---------------------------------------------------
+// COUNTED BEFORE THE PASSWORD IS CHECKED, and given back when it was right (24 Dec 2026, the safety review). It was
+// counted after, and a check takes a moment: any number sent at once were all let through before the first was counted.
+// Counted for the ACCOUNT, however it was named: the email and the username were two budgets. And counted by who asks
+// (security.mjs sourceOf): five wrong ones from anywhere used to keep the owner out too, so anybody could shut anybody
+// out. Now those five stop the one asking; only many machines at once (TRIES_ACCOUNT) stop everyone for that account.
+const tries = new Map();             // key -> { count, until }
+const TRIES_HERE = 5;                // for one account, from one source (or for a password asked for again)
+const TRIES_ACCOUNT = 60;            // for one account, from everywhere
+const TRIES_SOURCE = 100;            // from one source, for every account: one password tried on many names
+const TRIES_WINDOW_MS = 15 * 60 * 1000;
+const TRIES_KEPT = 10000;
+// Take one try against each [key, most]. null: too many already, and nothing is counted. Otherwise a function to call
+// when the password was right.
+function takeTry(limits) {
   const now = Date.now();
-  let e = loginFails.get(id);
-  if (!e || e.until < now) e = { count: 0, until: now + THROTTLE_WINDOW_MS };
-  e.count += 1; loginFails.set(id, e);
-  if (loginFails.size > 10000) loginFails.delete(loginFails.keys().next().value); // memory guard
+  const held = limits.map(([key, most]) => { const e = tries.get(key); return { key, most, e: e && e.until > now ? e : null }; });
+  if (held.some((h) => h.e && h.e.count >= h.most)) return null;
+  for (const h of held) {
+    if (!h.e) { h.e = { count: 0, until: now + TRIES_WINDOW_MS }; tries.delete(h.key); tries.set(h.key, h.e); }
+    h.e.count += 1;
+  }
+  if (tries.size > TRIES_KEPT) {     // memory guard: what is over goes first, then the oldest
+    for (const [k, e] of tries) if (e.until <= now) tries.delete(k);
+    while (tries.size > TRIES_KEPT) tries.delete(tries.keys().next().value);
+  }
+  return () => {
+    held[0].e.count = 0;             // the first is theirs alone: right once, and their slips are forgotten
+    for (const h of held.slice(1)) h.e.count = Math.max(0, h.e.count - 1);
+  };
 }
-const clearFails = (id) => loginFails.delete(id);
+const signInLimits = (who, source) => [[`in:${who}|${source || ''}`, TRIES_HERE], [`in:${who}`, TRIES_ACCOUNT], [`from:${source || ''}`, TRIES_SOURCE]];
+const againLimits = (uid) => [[`again:${uid}`, TRIES_HERE]];
+// A new password: the wrong ones before it were about another.
+function forgetTries(uid) { for (const k of tries.keys()) if (k === `in:${uid}` || k.startsWith(`in:${uid}|`) || k === `again:${uid}`) tries.delete(k); }
 
 // --- operations --------------------------------------------------------------
 const MAX_ACCOUNTS_TOTAL = 20000; // durable-store bound (this is a v1, not a hyperscaler)
@@ -240,19 +262,20 @@ async function signup(body, source) {
   return { status: 200, user };
 }
 
-async function login(body) {
+async function login(body, source) {
   const id = String(body.identifier || body.email || '').trim().toLowerCase();
   if (!id || typeof body.password !== 'string') return { status: 400, error: 'Enter your email or username and password.' };
-  if (isThrottled(id)) return { status: 429, error: 'Too many attempts — wait a few minutes.' };
   const user = accounts.find((a) => a.emailLower === id || a.usernameLower === id);
-  if (!user) { await scrypt(body.password, 'decoy-salt'); recordFail(id); return { status: 401, error: 'No account matches those details.' }; }
+  const right = takeTry(signInLimits(user ? user.id : `?${id.slice(0, 200)}`, source));
+  if (!right) return { status: 429, error: 'Too many attempts — wait a few minutes.' };
+  if (!user) { await scrypt(body.password, 'decoy-salt'); return { status: 401, error: 'No account matches those details.' }; }
   // An account created through Google/Apple has no password to check.
   if (!user.hash || !user.salt) {
     const via = Object.keys(user.oauth || {})[0] || 'Google or Apple';
     return { status: 409, error: `That account signs in with ${via === 'google' ? 'Google' : via === 'apple' ? 'Apple' : via}.` };
   }
-  if (!(await verifyPassword(body.password, user.salt, user.hash))) { recordFail(id); return { status: 401, error: 'Incorrect password.' }; }
-  clearFails(id);
+  if (!(await verifyPassword(body.password, user.salt, user.hash))) return { status: 401, error: 'Incorrect password.' };
+  right();
   return { status: 200, user };
 }
 
@@ -269,11 +292,11 @@ const newCode = () => [...crypto.randomBytes(20)].map((b, i) => (i && i % 4 === 
 const NOT_THESE = 'Those details do not match. Check the code, and the email or username.';   // never which of them was wrong
 
 async function isTheirs(u, password) {   // their password, asked for again; tries are counted as a sign-in's are
-  const key = `again:${u.id}`;
-  if (isThrottled(key)) return { status: 429, error: 'Too many attempts. Wait a few minutes.' };
   if (!u.hash || !u.salt) return { status: 409, error: 'This account signs in with Google or Apple, and has no password here.' };
-  if (!(await verifyPassword(String(password || ''), u.salt, u.hash))) { recordFail(key); return { status: 401, error: 'That is not your current password.' }; }
-  clearFails(key);
+  const right = takeTry(againLimits(u.id));
+  if (!right) return { status: 429, error: 'Too many attempts. Wait a few minutes.' };
+  if (!(await verifyPassword(String(password || ''), u.salt, u.hash))) return { status: 401, error: 'That is not your current password.' };
+  right();
   return null;
 }
 function setPassword(u, { salt, hash }) { u.salt = salt; u.hash = hash; u.sessionsFrom = Date.now(); }
@@ -307,7 +330,7 @@ async function recover(body) {
   if (!crypto.timingSafeEqual(held, given) || !u?.recovery) return { status: 401, error: NOT_THESE };
   delete u.recovery;                       // spent before the slow part, so it opens one door once
   setPassword(u, await hashPassword(body.password)); persist();
-  clearFails(u.emailLower); clearFails(u.usernameLower);
+  forgetTries(u.id);
   return { status: 200, user: u };
 }
 
@@ -383,7 +406,14 @@ export function hasAgreed(uid) {
 export async function confirmIdentity(uid, { password, username } = {}) {
   const u = accounts.find((a) => a.id === (uid && uid.id ? uid.id : uid));
   if (!u) return false;
-  if (u.hash && u.salt) return verifyPassword(String(password || ''), u.salt, u.hash);
+  if (u.hash && u.salt) {
+    // null, not false: too many wrong ones, whatever this one is. Someone at an unlocked laptop could try for ever.
+    const right = takeTry(againLimits(u.id));
+    if (!right) return null;
+    const ok = await verifyPassword(String(password || ''), u.salt, u.hash);
+    if (ok) right();
+    return ok;
+  }
   const said = String(username || '').trim().toLowerCase();
   return !!said && said === u.usernameLower;
 }
@@ -740,7 +770,7 @@ export async function handleAuthRoute(req, res, reqPath, { json, readJsonBody, s
     try { body = await readJsonBody(req, 8 * 1024); } catch { return json(400, { error: 'bad request' }), true; }
     // The edge-appended client address (rightmost X-Forwarded-For; leftmost is
     // spoofable), an IPv6 address taken as its /64.
-    const r = reqPath.endsWith('signup') ? await signup(body, sourceOf(req)) : await login(body);
+    const r = reqPath.endsWith('signup') ? await signup(body, sourceOf(req)) : await login(body, sourceOf(req));
     if (r.error) return json(r.status, { error: r.error }), true;
     // Give a brand-new account its one AI presence immediately (idempotent).
     if (reqPath.endsWith('signup')) { try { afterSignup?.(publicUser(r.user)); } catch { /* self-heals on first home load */ } }
