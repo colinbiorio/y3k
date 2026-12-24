@@ -141,7 +141,8 @@ export const COMMANDS = {
   'audit.tail': { n: N() },
   'orb.done': { move: S(20), ok: B(true), said: S(400, false), why: S(600, false) },
   'self.claim': { ask: S(20), sid: S(64), page: S(40, false) },
-  'self.done': { ask: S(20), sid: S(64), page: S(40, false), ok: B(true), t: N(), text: S(600, false), why: S(300, false), lines: A(), fallback: B() },
+  'self.done': { ask: S(20), sid: S(64), page: S(40, false), ok: B(true), t: N(), text: S(4000, false),   // (the whole checklist, 0.3.44; a journal line is 600)
+    why: S(300, false), lines: A(), fallback: B() },
   // your presence thinking on your own sign-in (brain.mjs)
   'brain.complete': { provider: S(40), system: S(200000), prompt: S(200000), model: S(120, false), effort: S(20, false), tag: S(64, false), image: S(3 * 1024 * 1024, false) },
   'brain.partial': { tag: S(64) },

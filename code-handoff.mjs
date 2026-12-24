@@ -107,6 +107,7 @@ export const KEEP_BOUNDS = { journal: [8, 500], noticed: [12, 240] };
 export const KEEP_PER_DAY = { journal: 12, noticed: 3 };
 export const RECALL_PER_DAY = 200;
 export const SELF_PER_DAY = 600;
+export const LIST_PER_DAY = 1000;   // changes to the checklist, by both
 export const KEEP_STRIKE_MS = Number(process.env.KODE_STRIKE_MS) > 0 ? Number(process.env.KODE_STRIKE_MS) : 24 * 3600 * 1000;
 
 // What must never be kept as memory: a key, a token, a private key, a password in the clear. The shapes the common

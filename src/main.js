@@ -1213,6 +1213,19 @@ const codeLink = {
       return r.ok ? d : null;
     } catch { return null; }
   },
+  // THE CHECKLIST (server.mjs /api/code/list): the list when there is no `op`, or one change to it, `by` the person or
+  // by its presence ('ai'). → { ok, list, item, why }, or null when the site did not answer
+  async list(op = null, by = 'you') {
+    if (!myPresence || !account) return { ok: false, error: 'The checklist is kept with your account: sign in first.' };
+    try {
+      const r = op
+        ? await fetch('/api/code/list', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, op, by }) })
+        : await fetch('/api/code/list?as=' + encodeURIComponent(account.id), { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (reloaded(d)) return null;   // this page is another account's now
+      return { ...d, ok: r.ok && d.ok !== false };
+    } catch { return null; }
+  },
   async keep(kind, text) {
     if (!myPresence || !account) return { ok: false, why: 'no presence' };
     try {

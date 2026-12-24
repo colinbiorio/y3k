@@ -1307,11 +1307,19 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     const TAG = 'T'.repeat(32);
     const calls = [];
     const ME = { v: 'v1aaaaaa', bind: TAG, host: 'ada', presence: { handle: 'ada', name: 'Nova' }, tiers: { glimpse: '', short: '', long: 'me' }, journal: { count: 0, recent: [] }, noticed: { total: 0, recent: [] }, codeHistory: '' };
+    let planned = [{ n: 1, text: 'the header, in red', by: 'you', t: 1 }], siteDown = false;
     const link = {
       companion: () => ({ name: 'Nova', handle: 'ada' }), talk: () => {},
       self: async (o) => { calls.push(['self', o]); return o.bindOnly ? { bind: TAG } : o.recall ? { recalled: { query: o.recall, entries: [{ when: '2026-12-06', text: 'the scroll line', where: 'kode' }] } } : ME; },
       keep: async (kind, text) => { calls.push(['keep', kind, text]); return { ok: true, t: 77, text }; },
       strike: async (kind, t) => { calls.push(['strike', kind, t]); return { ok: true }; },
+      list: async (op, by) => {
+        calls.push(['list', op, by]);
+        if (siteDown) return null;
+        if (op?.n === 9) return { ok: false, why: 'none', list: { next: 3, v: 2, open: planned, past: [] } };
+        if (op?.do === 'add') planned = [...planned, { n: 2, text: op.text, by: by === 'ai' ? 'ai' : 'you', t: 1 }];
+        return { ok: true, list: { next: 3, v: 2, open: planned, past: [] }, ...(op?.do === 'add' ? { item: planned.at(-1) } : {}) };
+      },
       writeNote: async () => { calls.push(['note']); return { note: 'a note' }; },
     };
     try {
@@ -1366,6 +1374,28 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       await settle(20);
       const rec = sent.find((o) => o.cmd === 'self.done' && o.ask === 'm3');
       assert.deepEqual(rec.lines, [{ when: '2026-12-06', text: 'the scroll line', where: 'kode' }]);
+      // the checklist (0.3.44): its glyph beside keep going opens it; the presence's own change goes to the site as its
+      // own, comes back to it as the list stands, and is in the open drawer there and then
+      const glyphs = [...$('div.cv-meters').querySelectorAll('button')].map((b) => b.className);
+      assert.equal(glyphs.findIndex((c) => /cv-planbtn/.test(c)), glyphs.findIndex((c) => /cv-keep/.test(c)) + 1);
+      $('button.cv-planbtn').click(); await settle(20);
+      const texts = () => [...$('div.cv-drawer').querySelectorAll('.ck-open .ck-text')].map((t) => t.value);
+      assert.deepEqual([texts(), calls.filter((c) => c[0] === 'list')], [['the header, in red'], [['list', undefined, undefined]]]);
+      const asked = async (id, op) => { cv._feed({ type: 'self.ask', sid, id, op: 'checklist', text: typeof op === 'string' ? op : JSON.stringify(op) }); await settle(20); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
+      const added = await asked('m4', { do: 'add', text: 'run the tests' });
+      assert.deepEqual([added.ok, added.text, calls.at(-1)], [true, 'Added: #2 run the tests\n\n#1 the header, in red (theirs)\n#2 run the tests', ['list', { do: 'add', text: 'run the tests' }, 'ai']]);
+      assert.equal((await asked('m4b', { do: 'show', n: 1 })).text, '#1 the header, in red (theirs)\n\n#1 the header, in red (theirs)\n#2 run the tests', 'one asked for by its number is not said whole');
+      assert.equal((await asked('m4c', { do: 'show', n: 40 })).text.split('\n')[0], 'There is no #40.');
+      assert.deepEqual(texts(), ['the header, in red', 'run the tests'], 'the open drawer went on showing the old list');
+      const looked = await asked('m5', { do: 'show' });
+      assert.equal(looked.ok, true); assert.strictEqual(calls.at(-1)[1], null, 'to look at it was sent as a change');
+      const none = await asked('m6', { do: 'done', n: 9 });
+      assert.deepEqual([none.ok, none.why, none.text], [false, 'no such number is open there (an ended one can only be put back, with undo)', '#1 the header, in red (theirs)\n#2 run the tests']);
+      siteDown = true;
+      assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
+      siteDown = false;
+      $('button.cv-planbtn').click();
+      assert.ok($('div.cv-drawer').hidden, 'the glyph does not close it again');
       // what it kept shows under the composer, with a strike
       cv._feed({ sid, type: 'self.kept', kind: 'journal', t: Date.now() - 1000, text: 'The scroll fix mattered.' });
       tick(); await settle(); tick();

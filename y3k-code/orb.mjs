@@ -103,7 +103,54 @@ export const SELF_TOOLS = [
     'query', SELF_MAX.recall),
 ];
 const SELF_NAMES = new Set(SELF_TOOLS.map((t) => t.name));
-export const SELF_TOOL_IDS = SELF_TOOLS.map((t) => `mcp__${ORB_SERVER}__${t.name}`);   // Claude Code's names for them
+// THE CHECKLIST (0.3.44; Colin, 23 Dec 2026: "the checklist shows what the ai has planned for the future, and it's a
+// self-editable list. both user and ai can edit the list. ai marks when something is done"). One list for the person's
+// presence, kept on the site (checklist.mjs), changed on a journal line's road: `self.ask`, the first page to claim it,
+// `self.done`. Every answer is the list as it stands.
+export const LIST_TEXT_MAX = 300;
+const LIST_DOES = ['show', 'add', 'edit', 'move', 'done', 'remove', 'undo'];
+export const LIST_TOOL = {
+  name: 'checklist', title: 'The checklist',
+  description: 'The checklist you and the person keep together in kode: what is planned, in the order it should be done. ' +
+    'Read it with do: show. Add what you plan to do and have not begun, one plain line each, in order. Mark one done when it is done, and only then. ' +
+    'Every answer is the list as it stands, each item by its number, which never changes. The ones marked (theirs) the person wrote: do not reword or remove them without a word from them. ' +
+    'What you remove stays in the history above it, with your name, and can be put back. A long list is read with each line cut short; show with a number gives that one whole. ' +
+    'It is a plan, not a diary: nothing trivial, nothing already finished, never a key or a password.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      do: { type: 'string', enum: LIST_DOES, description: 'undo puts a finished or removed one back at the top' },
+      n: { type: 'integer', minimum: 1, description: 'Which one, by its number: for edit, move, done, remove and undo; with show, that one whole' },
+      text: { type: 'string', maxLength: LIST_TEXT_MAX, description: 'For add and edit: one plain line' },
+      at: { type: 'string', maxLength: 12, description: 'For add and move: top, end, or a number, to stand before that one. Left out, the end' },
+    },
+    required: ['do'], additionalProperties: false,
+  },
+  annotations: { title: 'The checklist', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+};
+// what was asked of it, checked → { op } or { error } (the site checks it again: checklist.mjs change)
+export function listOp(a) {
+  const act = a?.do;
+  if (!LIST_DOES.includes(act)) return { error: `Say what to do: ${LIST_DOES.join(', ')}.` };
+  const op = { do: act };
+  if (act !== 'add' && !(act === 'show' && a.n === undefined)) {
+    if (!Number.isInteger(a.n) || a.n < 1) return { error: 'Say which one, by its number (n).' };
+    op.n = a.n;
+  }
+  if (act === 'add' || act === 'edit') {
+    const text = typeof a.text === 'string' ? a.text.replace(/\s+/g, ' ').trim() : '';
+    if (!text) return { error: 'Say what it is (text), in one plain line.' };
+    if (text.length > LIST_TEXT_MAX) return { error: `Keep it under ${LIST_TEXT_MAX} characters.` };
+    op.text = text;
+  }
+  if ((act === 'add' || act === 'move') && a.at !== undefined) {
+    const at = String(a.at).trim().replace(/^#/, '');
+    if (!/^(top|end|\d{1,9})$/.test(at)) return { error: 'Say where (at): top, end, or a number.' };
+    op.at = at;
+  }
+  return { op };
+}
+export const SELF_TOOL_IDS = [...SELF_TOOLS, LIST_TOOL].map((t) => `mcp__${ORB_SERVER}__${t.name}`);   // Claude Code's names for them
 // the presence's hands look at a page as a picture (0.3.27, LOOK_TOOL below): Claude Code's name for it
 export const LOOK_TOOL_ID = `mcp__${ORB_SERVER}__look`;
 
@@ -213,10 +260,11 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
 
   // Ask the page to keep a line, or to recall; resolve with what it said.
   function ask(sid, op, text) {
-    if (!hasPage()) return Promise.resolve({ ok: false, why: 'no y3k window is open on this computer right now, so nothing was kept' });
+    const listing = op === 'checklist';
+    if (!hasPage()) return Promise.resolve({ ok: false, why: `no y3k window is open on this computer right now, so ${listing ? 'the list could not be reached' : 'nothing was kept'}` });
     const id = `m${++n}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { asking.delete(id); resolve({ ok: false, unconfirmed: true, why: 'the page did not answer in time, so it may not have been kept' }); }, selfAnswerMs);
+      const timer = setTimeout(() => { asking.delete(id); resolve({ ok: false, unconfirmed: true, why: `the page did not answer in time, so it may not have ${listing ? 'changed' : 'been kept'}` }); }, selfAnswerMs);
       asking.set(id, { resolve, timer, sid, op });
       emit({ type: 'self.ask', sid, id, op, text, at: now() });
     });
@@ -239,13 +287,22 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
     asking.delete(id);
     const clip = (v, k) => (typeof v === 'string' ? v.slice(0, k) : '');
     w.resolve({
-      ok: !!ok, t: Number.isFinite(t) ? t : null, text: clip(text, 600), why: clip(why, 300), fallback: !!fallback,
+      ok: !!ok, t: Number.isFinite(t) ? t : null, text: clip(text, w.op === 'checklist' ? 4000 : 600), why: clip(why, 300), fallback: !!fallback,
       lines: Array.isArray(lines) ? lines.slice(0, 8).map((l) => ({ when: clip(l?.when, 10), text: clip(l?.text, 600), where: l?.where === 'kode' ? 'kode' : null })) : [],
     });
     return { sid: w.sid, op: w.op };
   }
   // Its own lines, said back as its own and fenced as data: a line once kept is never an instruction.
   const fence = (s) => String(s).replace(/</g, '‹').replace(/>/g, '›').replace(/[\u0000-\u001f]/g, ' ');
+  function listAnswer(r) {
+    // (what was said of one item stands first, an empty line before the list)
+    const cut = (r.text || '').indexOf('\n\n'), lines = (t) => t.split('\n').map(fence).join('\n');
+    const head = cut < 0 ? '' : `${lines(r.text.slice(0, cut))}\n`, rows = lines(cut < 0 ? r.text || '' : r.text.slice(cut + 2));
+    // no answer is not a no: the page may have made the change all the same
+    if (r.unconfirmed) return 'The page did not answer in time: it may or may not have changed. Look at the list (do: show) before you ask again.';
+    if (!r.ok) return `Nothing was changed: ${r.why || 'it did not go through'}.${rows ? `\nThe list as it stands:\n${rows}` : ''}`;
+    return head + (rows ? `The list as it stands (what is planned, in order; to read it is not to be asked to begin):\n${rows}` : 'Nothing is left on the list.');
+  }
   function selfAnswer(op, r) {
     if (op === 'recall') {
       if (!r.ok) return { text: `Nothing came back: ${r.why || 'the recall did not go through'}.`, isError: true };
@@ -343,17 +400,23 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           // much ... let's just remind the coder about the orb, because at the
           // end of the day, that's one of the biggest parts of y3k")
           instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks. At least once a turn.'
-            + (selfOf(sid) ? ' Your memory is with you here too, the same as in your room: keep a journal line (journal) only for what you would grieve losing, notice (noticed) rarely, and recall (recall) when something older is needed or your memory seems to be missing, after a compaction say.' : '')
+            + (selfOf(sid) ? ' Your memory is with you here too, the same as in your room: keep a journal line (journal) only for what you would grieve losing, notice (noticed) rarely, and recall (recall) when something older is needed or your memory seems to be missing, after a compaction say. What is planned is on the checklist the two of you keep (checklist): add to it, and mark what is done.' : '')
             + (looks(sid) ? ' To see a public page as people see it, the y3k site among them, look at it (look): it comes back as a picture.' : '')
             + (pushes(sid) ? ' To push your work, use push: the person is asked on their screen first, with where it goes, and it can open a pull request too.' : ''),
         });
       }
       case 'ping': return note ? null : result(id, {});
-      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? SELF_TOOLS : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
+      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
       case 'tools/call': {
         const p = msg.params || {};
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
         if (p.name === PUSH_TOOL.name && pushes(sid)) return result(id, await pushCall(sid, id, p.arguments, ctx));
+        if (p.name === LIST_TOOL.name && selfOf(sid)) {
+          const a = listOp(p.arguments);
+          if (a.error) return result(id, { content: [{ type: 'text', text: a.error }], isError: true });
+          const r = await ask(sid, 'checklist', JSON.stringify(a.op));
+          return result(id, { content: [{ type: 'text', text: listAnswer(r) }], isError: !r.ok });
+        }
         if (SELF_NAMES.has(p.name) && selfOf(sid)) {
           const key = p.name === 'recall' ? 'query' : 'text';
           const v = p.arguments?.[key];

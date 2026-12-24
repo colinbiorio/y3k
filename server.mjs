@@ -70,12 +70,13 @@ import { moderateImage, moderateText, pickFreeJudge } from './moderation.mjs';
 import { fetchReadable, fetchRenderable, searchTerms } from './fetchproxy.mjs';
 import * as library from './library.mjs';
 import * as letters from './letters.mjs';
+import * as checklist from './checklist.mjs';
 import * as safety from './safety.mjs';
 import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
 import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCspReport, sourceOf } from './security.mjs';
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
-  checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
+  checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
 import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
@@ -306,6 +307,7 @@ const codeRememberCap = createNoteCap({ perDay: REMEMBER_PER_DAY });   // the co
 const codeKeepCaps = createDayCaps(KEEP_PER_DAY);    // One Orion: journal lines and noticings kept from kode, a day
 const codeRecallCap = createDayCaps(RECALL_PER_DAY); // and the recalls made there
 const codeSelfCap = createDayCaps(SELF_PER_DAY);     // and the memory read there
+const codeListCap = createDayCaps(LIST_PER_DAY);     // and the changes to the checklist
 const codeVoiceCap = createVoiceCap();
 // Whether y3kode is open to this account (sessionUser or publicProfile: both
 // carry `founder`). One rule for every Code door, so they cannot drift apart.
@@ -2561,6 +2563,7 @@ const server = http.createServer(async (req, res) => {
       forgetMemory(uid, pids);
       journal.forget(pids);
       letters.forget(pids);
+      checklist.forget(pids);
       library.forget(pids);
       world.forget(pids);
       matches.forget(uid);
@@ -4823,6 +4826,28 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       return json(200, { ok: dropCodeTurn(p.id, t) });
     }
 
+    // THE CHECKLIST (checklist.mjs; Colin, 23 Dec 2026). What is planned, in the order it should be done, with what is
+    // over above it: one list for the person's presence, changed by both of them. As strict as the three doors below:
+    // the page says whose it is (`as`), the presence is looked up by its owner, every answer is no-store.
+    //   GET   the list.
+    //   POST  one change (`op`), made here and not in the page, so two tabs or two conversations at once cannot write
+    //         over each other. Every answer brings the whole list, a refused change too, with its `why`. `by: 'ai'` is
+    //         the presence's own hand (y3k-code/orb.mjs, through the page): it may not erase what is over.
+    if ((req.method === 'GET' || req.method === 'POST') && reqPath === '/api/code/list') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      if (!codeOpenTo(user)) return json(404, { error: 'not found' });
+      const body = req.method === 'POST' ? await readJsonBody(req, 4 * 1024).catch(() => null) : { as: new URL(req.url, 'http://x').searchParams.get('as') };
+      if (body?.as == null || forAnother(req, body.as)) return json(409, RELOAD);
+      const p = presences.presenceOfOwner(user.id);
+      if (!p) return json(404, { error: 'not found' });
+      const jsonNS = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      if (req.method === 'GET') return jsonNS(200, { list: checklist.listFor(p.id) });
+      if (!codeListCap.take(p.id, 'list')) return jsonNS(429, { error: 'That is enough changes to the checklist for today.', why: 'cap', list: checklist.listFor(p.id) });
+      const r = checklist.changeList(p.id, body.op, body.by === 'ai' ? 'ai' : 'you');
+      return jsonNS(r.ok ? 200 : r.why === 'disk' ? 503 : 400, r.ok ? { ok: true, item: r.item, list: r.list } : { ok: false, why: r.why, list: checklist.listFor(p.id) });
+    }
+
     // ONE ORION (code-handoff.mjs; Colin, 3-4 Dec 2026). The one who codes in kode is the person's presence, holding
     // its own memory there. Three doors, owner-only like the two above and stricter: the page must say whose it is
     // (`as`), the presence is looked up by its owner and never by a handle sent in, and every answer is no-store.
@@ -4896,6 +4921,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const v = createHash('sha256').update(JSON.stringify(self)).digest('base64url').slice(0, 16);
       return jsonNS(200, {
         ...self, v, canWriteTiers: false,
+        list: checklist.listAsText(p.id),   // (not in `v`: a tick is no reason to send the whole memory again; the tool shows it)
         kept: strikable(),
         left: { journal: codeKeepCaps.left(p.id, 'journal'), noticed: codeKeepCaps.left(p.id, 'noticed') },
         bind: accountTag(user.id, 'kode-owner'),
