@@ -62,3 +62,38 @@ export function createMeeting() {
     return out;
   };
 }
+
+// ---- the mirror ------------------------------------------------------------
+// The body as their own face, while they look: every mote has a place on the mesh of 478 points the tracker measures
+// (holo-stage.js mirror), so it blinks and speaks as they do. The points are used and written over, like everything here.
+export const FACE_POINTS = 478;
+const EYES = [33, 263], TOP = 10, CHIN = 152, NOSE = 1, IRISES = [[468, 469, 470, 471, 472], [473, 474, 475, 476, 477]];
+
+/** points: x y z of each, as the tracker has them (0 to 1 across the picture; z in the same measure as x). aspect: the
+ *  picture's width over its height. → out, the same on the stage: a head about eleven tall, turned as theirs is, nearer
+ *  the middle than they are. False when it is no face. */
+export function onStage(points, aspect, out, { x = 0, y = 0, close = 0 } = {}) {
+  const at = (i, k) => points[i * 3 + k] * (k === 1 ? 1 / aspect : 1), far = (a, b) => Math.hypot(at(a, 0) - at(b, 0), at(a, 1) - at(b, 1), at(a, 2) - at(b, 2));
+  const size = Math.max(far(TOP, CHIN), far(EYES[0], EYES[1]) * 1.5);      // one of the two is always seen side on
+  if (!(size > 0.01)) return false;
+  const by = (11 + 2 * close) / size, mid = [0, 1, 2].map((k) => (at(TOP, k) + at(CHIN, k) + at(EYES[0], k) + at(EYES[1], k)) / 4);
+  for (let i = 0; i < FACE_POINTS; i++) {
+    out[i * 4] = -(at(i, 0) - mid[0]) * by + 0.35 * x; out[i * 4 + 1] = -(at(i, 1) - mid[1]) * by + 0.35 * y; out[i * 4 + 2] = -(at(i, 2) - mid[2]) * by - 1;
+  }
+  return Number.isFinite(out[0] + out[NOSE * 4 + 2]);
+}
+/** Which three points each mote stands between, and what it is there: 0 skin, 1 an iris, 2 the air about the head.
+ *  edges: the tracker's own list of the mesh, three to a triangle. Small triangles are where a face says most (the
+ *  lids, the lips), so each gets a share for being there and a share for its size. */
+export function motesOnFace(edges, count, flat) {
+  const tris = [], seat = new Float32Array(count * 4);
+  for (let i = 0; i + 2 < edges.length; i += 3) tris.push([edges[i].start, edges[i + 1].start, edges[i + 2].start]);
+  const area = tris.map(([a, b, c]) => { const p = (i, k) => flat[i * 4 + k]; return Math.abs((p(b, 0) - p(a, 0)) * (p(c, 1) - p(a, 1)) - (p(b, 1) - p(a, 1)) * (p(c, 0) - p(a, 0))) / 2; });
+  const all = area.reduce((n, v) => n + v, 0) || 1, share = area.map((v) => 0.4 / tris.length + 0.6 * v / all);
+  const air = Math.round(count * 0.09), eyes = Math.round(count * 0.025), skin = count - air - eyes;
+  let j = 0, sum = 0;
+  share.forEach((v, t) => { sum += v; const to = t === tris.length - 1 ? skin : Math.min(skin, Math.round(sum * skin)); for (; j < to; j++) seat.set([...tris[t], 0], j * 4); });
+  for (; j < skin + eyes; j++) { const e = IRISES[j % 2], k = 1 + (j >> 1) % 4; seat.set([e[0], e[k], e[1 + k % 4], 1], j * 4); }
+  for (; j < count; j++) seat.set([0, 0, 0, 2], j * 4);
+  return seat;
+}

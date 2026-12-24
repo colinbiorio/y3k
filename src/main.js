@@ -979,14 +979,14 @@ function setHands(on) {
 // hearing's own question, are they facing it, still asks only the head tracking's switch (hearing, below).
 let meetWanted = false;
 const meeting = createMeeting();
-function meetEnded() { if (meetWanted) { meetWanted = false; holos.facing(false); perceive.setFace(faceWanted); perceive.setSmile(false); } }   // the lens closed on its own (camEnded): not opened again
+function meetEnded() { if (meetWanted) { meetWanted = false; holos.facing(false); perceive.setFace(faceWanted); perceive.setSmile(false); setMirror(false); } }   // the lens closed on its own (camEnded): not opened again
 async function setMeet(on) {
   const keep = (v) => { try { localStorage.setItem('y3k.meet', v); } catch { /* private mode */ } };
-  if (!on) { meetWanted = false; keep('0'); holos.facing(false); applyTracking(); return false; }
+  if (!on) { meetWanted = false; setMirror(false); keep('0'); holos.facing(false); applyTracking(); return false; }
   if (meetWanted) return true;
   const who = presenceName();
   const a = await consent({ kind: 'face', terms: 'terms-face', title: 'Face to face?',
-    note: `Your camera turns on, and ${who}'s body answers whoever is in front of it: it looks back at you, warms when you smile, and comes closer when you do.\n\nThis is worked out on this device, and each frame is thrown away as soon as it is read. No picture, and nothing about your face, is sent to us or to ${who}'s mind. The part that reads faces is downloaded from Google the first time (about 4 MB).\n\nType /face again to stop. "Always" also lets the camera open by itself when you come back.`,
+    note: `Your camera turns on, and ${who}'s body answers whoever is in front of it: it looks back at you, warms when you smile, and comes closer when you do. With /mirror it takes the shape of your face.\n\nThis is worked out on this device, and each frame is thrown away as soon as it is read. No picture, and nothing about your face, is sent to us or to ${who}'s mind. The part that reads faces is downloaded from Google the first time (about 4 MB).\n\nType /face again to stop. "Always" also lets the camera open by itself when you come back.`,
     always: 'always', once: 'just this time' });
   if (!a) return false;
   meetWanted = true;
@@ -995,6 +995,22 @@ async function setMeet(on) {
   if (a === 'always') keep('1');
   applyTracking(); holos.facing(true);
   return true;
+}
+// THE MIRROR (meet.mjs onStage): the body takes the shape of their face. Part of being face to face, so the same yes.
+let mirrorOn = false;
+function setMirror(on) {
+  mirrorOn = !!on; perceive.setMesh(mirrorOn); body.stage.mirror(mirrorOn ? () => perceive.mesh() : null);
+}
+async function toggleMirror() {
+  if (mirrorOn) { setMirror(false); return false; }
+  if (!meetWanted && !(await setMeet(true))) return null;
+  setMirror(true); return true;
+}
+// "/face" and "/mirror", typed.
+async function askFace(text) {
+  if (/mirror/i.test(text)) { if (await toggleMirror()) toast('Look at the camera. /mirror again gives the body back, and /face closes the camera.', 6000); return; }
+  const was = meetWanted, on = await setMeet(!was);
+  if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000);
 }
 function setCamView(on) {
   camViewWanted = Boolean(on);
@@ -3015,7 +3031,7 @@ function sendChat() {
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
-  if (/^\/face$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); const was = meetWanted; setMeet(!was).then((on) => { if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000); }); return; }
+  if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
