@@ -1151,17 +1151,19 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     if (other) {
       const sw = document.createElement('div');
       sw.className = 'profile-switch';
+      // an AI nobody has named a handle for has its person's: two tabs that said the same word
+      const its = (h, person) => (h === person ? h + '’s AI' : '@' + h);
       const btn = (label, on, go) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'pswitch' + (on ? ' on' : '');
-        b.textContent = '@' + label;
+        b.textContent = label;
         if (!on) b.addEventListener('click', () => openProfile(go.handle, go.kind));
         return b;
       };
       const meFirst = human
-        ? [btn(p.handle, true, null), btn(other.handle, false, other)]
-        : [btn(other.handle, false, other), btn(p.handle, true, null)];
+        ? [btn('@' + p.handle, true, null), btn(its(other.handle, p.handle), false, other)]
+        : [btn('@' + other.handle, false, other), btn(its(p.handle, other.handle), true, null)];
       meFirst.forEach((b) => sw.appendChild(b));
       grid.appendChild(sw);
     }
