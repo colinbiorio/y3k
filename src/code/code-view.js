@@ -31,6 +31,7 @@ import {
 } from './transport.js';
 import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { signInLine, toolOfLogin, openSignIn, signInEnds } from './sign-in.js';
+import { holdsSecret } from './hide.js';
 import { createVoicer, forVoice, getRank, setRank, rankName, rankLine, mask } from './voice.js';
 import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
 import { createChecklist, WHY_AI } from './checklist.js';
@@ -4214,6 +4215,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     else dockUi?.ta.focus({ preventScroll: true });
   }
 
+  let heldLine = null;   // a line with a password in it, held once (send)
   async function send(s, ta) {
     const text = ta.value.trim();
     if (!text && !attachments.length) {
@@ -4226,6 +4228,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if ((req?.kind === 'permission' && req.door !== 'push') || req?.kind === 'plan') ctx.answerPermission(req, 'allow', 'once');
       return;
     }
+    // A PASSWORD, ABOUT TO BE SAID (hide.js). It would reach the coder and its maker, and stay in the coder's own record
+    // on this computer, so it is held once and named; the same line sent again goes.
+    if (holdsSecret(text) && heldLine !== text) {
+      heldLine = text;
+      toast('That looks like a password or a key. The coder and the company that runs it would read it, and the coder keeps its own record here. Send again if you mean to.', 9000);
+      return;
+    }
+    heldLine = null;
     // ONE CONVERSATION: a line said to a session that has ended continues it
     // first — the coder's own session, resumed — and then goes on from there.
     if (s.state === 'ended' && s.providerSessionId && !viewingSid && text !== '/clear' && text !== '/new') {
