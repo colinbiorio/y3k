@@ -22,6 +22,7 @@ import { createSwarm, epsOf } from './pendulum.js';
 import { standOn } from './make.mjs';
 import { easeForSeconds, flashPeriod } from './score.js';
 import { reducedMotion } from './motion.js';
+import { askedStill } from './motion.js';
 import { createBreath } from './breath.js';
 import { createOneEuro3 } from './euro.js';
 import { due, stats as paceStats } from './pace.js';
@@ -3231,7 +3232,7 @@ export function createBody(container) {
   if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, (e) => { finger = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { passive: true, capture: true });
   function senses() {
     const page = attend() || {}, talks = speakingBoost > 0;
-    const out = { ...page, voice: talks ? Math.max(0.35, audioLevel) : 0, them: Math.max(talks ? 0 : audioLevel, page.typing ? 0.6 : 0), near: 0, away: !!page.away || reducedMotion() };
+    const out = { ...page, voice: talks ? Math.max(0.35, audioLevel) : 0, them: Math.max(talks ? 0 : audioLevel, page.typing ? 0.6 : 0), near: 0, away: !!page.away || askedStill() };
     if (finger && performance.now() - finger.at < 2500) {
       const r = renderer.domElement.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
       // the pointer, on the plane the middle of the body stands in, in the stage's own numbers
@@ -3746,7 +3747,7 @@ export function createBody(container) {
   const breathOff = { radius: 0, amp: 0, val: 0 }, breath = createBreath();
   let breathing = false;
   function beat(name, n) {
-    if (name === 'do') return !reducedMotion() && stage.move(n);   // one of its own (holo.mjs)
+    if (name === 'do') return !askedStill() && stage.move(n);   // one of its own (holo.mjs)
     const key = String(name || '').toLowerCase();
     const b = BEATS[key];
     if (!b) return false;

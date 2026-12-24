@@ -149,7 +149,8 @@ The motion of everything is one substance — liquid mercury
 ([`MOTION.md`](MOTION.md), [`MERCURY-BUTTONS.md`](MERCURY-BUTTONS.md)) — and the
 graphics follow a tier the page measures from its own frame rate (`src/gfx.js`):
 high · mid · low · smooth. When it steps down mid-visit, a toast says so once.
-Two hands are tracked in every tier.
+Two hands are tracked in every tier. A phone left alone draws half as often
+(`src/ease.js`).
 
 ## Run it
 
