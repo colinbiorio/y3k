@@ -1189,8 +1189,18 @@ await ok('whatever an engine names, the page shows the command that works: the r
   // whose step a refusal is about, from the command it carries
   assert.deepEqual(['claude', 'claude auth login', 'codex login', 'gemini', 'opencode auth login', 'rm -rf', '', undefined].map(toolOfLogin), ['claude', 'claude', 'codex', 'gemini', 'opencode', null, null, null]);
 });
-await ok('the step as one sentence carries the command itself, and says what happens after it', () => {
+await ok('the step as one sentence carries the command itself, and says what happens after it', async () => {
   assert.equal(signInLine({ id: 'claude', label: 'Claude Code', loginCommand: 'claude' }), 'Sign in to Claude Code first: run `claude auth login` in a terminal, approve the page that opens in your browser, then come back.');
+  // (24 Dec 2026) one click, and the end said before it comes
+  {
+    const { signInEnds, openSignIn } = await import('../src/code/sign-in.js');
+    const now = new Date(2026, 11, 24, 12).getTime(), at = (d, x = {}) => signInEnds({ id: 'claude', account: { state: 'signed-in', endsAt: now + d * 86400000 }, ...x }, now);
+    assert.equal(at(9), null); assert.match(at(2), /ends on \S+\.$/); assert.match(at(1), /ends tomorrow/); assert.match(at(0.1), /ends today/); assert.match(at(-1), /has ended/);
+    assert.equal(at(1, { keyChosen: true }), null, 'they are on a key'); assert.equal(signInEnds({ id: 'claude', account: { state: 'signed-in' } }, now), null); assert.equal(signInEnds(null), null);
+    assert.equal((await openSignIn(async () => ({ ok: true, opened: true }), { id: 'claude' })).opened, true);
+    const old = await openSignIn(async () => ({ ok: false, code: 'run-in-terminal' }), { id: 'claude' });
+    assert.ok(!old.opened && /claude auth login/.test(old.say), 'an older y3kode leaves them with nothing to do');
+  }
   assert.equal(signInLine({ id: 'codex', label: 'Codex', loginCommand: 'codex login' }), 'Sign in to Codex first: run `codex login` in a terminal, sign in, then come back.');
   assert.equal(signInLine({ id: 'mystery', label: 'Mystery' }), 'Sign in to Mystery first, then come back.');
 });

@@ -23,7 +23,7 @@
 import { h, icon, swap } from './dom.js';
 import { detectPlatform, pickBuild, localAccess, HOW_TO_CHECK, FIRST_OPEN } from './platform.js';
 import { PORTS, randomCode, probe, pair, findPaired, findEngine, savedPairing, openApproval, hasDesktopBridge, cleanCode } from './transport.js';
-import { loginCommand, afterLogin } from './sign-in.js';
+import { loginCommand, afterLogin, openSignIn, signInEnds, ONE_CLICK } from './sign-in.js';
 
 // (What signs each tool in, typed in Terminal: sign-in.js. It was a table
 // here, and it named a command that does nothing for a lapsed sign-in.)
@@ -552,6 +552,18 @@ export function createOnboard(env) {
     return b;
   };
 
+  // Claude's own sign-in page, opened from here (sign-in.js openSignIn)
+  function signInButton(p, label = `Sign in to ${p.label || p.id}`) {
+    const b = h('button.btn.ob-opensignin', { type: 'button' }, label);
+    b.addEventListener('click', async () => {
+      b.disabled = true; b.textContent = 'Opening…';
+      const r = await openSignIn(env.cmd, p);
+      env.toast(r.say);
+      b.disabled = false; b.textContent = r.opened ? 'Open it again' : label;
+    });
+    return b;
+  }
+
   function installButton(p) {
     const b = h('button.btn', { type: 'button' }, `Install ${p.label}`);
     b.addEventListener('click', async () => {
@@ -603,7 +615,8 @@ export function createOnboard(env) {
     if (st === 'signed-out') {
       const login = loginCommand(p) || 'its sign-in command';
       return h('div.ob-setup.ob-signin',
-        h('div.cv-small', 'Sign in to ', h('b', name), ' first: open Terminal, run ', h('code.cm', login), `, ${afterLogin(p.id)}, then come back.`),
+        ONE_CLICK.has(p.id) ? h('div.cv-acts.ob-left', signInButton(p)) : null,
+        h('div.cv-small', ONE_CLICK.has(p.id) ? 'Or do it by hand: open Terminal, run ' : ['Sign in to ', h('b', name), ' first: open Terminal, run '], h('code.cm', login), `, ${afterLogin(p.id)}, then come back.`),
         // WHOSE SIGN-IN (2026-11-27). Claude Code in the terminal keeps a sign-in
         // of its own. A person who works in the Claude app all day IS signed in,
         // there, and reads this step as y3kode having lost it; and the
@@ -612,6 +625,8 @@ export function createOnboard(env) {
         p.id === 'claude' ? h('div.muted.cv-small.ob-whose', 'This is the terminal\'s own sign-in. Being signed in to the Claude app or claude.ai does not count here, and it can lapse while those stay signed in.') : null,
         h('div.cv-acts.ob-left', copyButton(login), refreshBtn()));
     }
+    const ends = st === 'ok' ? signInEnds(p) : null;
+    if (ends) return h('div.ob-setup.ob-renew', h('div.cv-small', ends), h('div.cv-acts.ob-left', signInButton(p, 'Renew it')));
     if (st === 'needs-key') {
       if (p.via) return h('div.ob-setup', h('div.cv-small', `${name} runs open models with your key for one of them — or signs in with `, h('code.cm', loginCommand(p)), '.'), h('div.cv-vias', p.via.map(viaRow)));
       // A tool with its own sign-in lands here only by the person's choice of

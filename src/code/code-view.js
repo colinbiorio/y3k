@@ -30,7 +30,7 @@ import {
   createCompanion, createDesktop, hasDesktopBridge, savedPairing, pendingPairing, clearPending, pair, probe, forgetPairing, movePairing,
 } from './transport.js';
 import { createOnboard, authOf, needsSetup } from './onboard.js';
-import { signInLine, toolOfLogin } from './sign-in.js';
+import { signInLine, toolOfLogin, openSignIn, signInEnds } from './sign-in.js';
 import { createVoicer, forVoice, getRank, setRank, rankName, rankLine, mask } from './voice.js';
 import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
 import { createChecklist, WHY_AI } from './checklist.js';
@@ -3184,8 +3184,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (the hands' conversation, looked at from here, is theirs: no "has ended", no way to take it up as kode's own; the
     // banner over it says whose it is and leads back. A second reader, 10 Dec 2026)
     const handsLook = !!viewingSid && !!s.hands;
-    keyed(d.foot, handsLook ? `hands|${s.sid}` : ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,
-      () => (handsLook ? h('div.cv-hint') : ended ? endedBar(s) : h('div.cv-hint', h('span.cv-modehint.m-' + (s.mode || 'ask'), MODE_INFO[s.mode]?.long || ''), h('span.muted', ' · shift+tab to change · ? for shortcuts'))));
+    // the sign-in this conversation runs on, near its end or gone: one press renews it, here (sign-in.js)
+    const tool = !handsLook && !ended ? S.providers.find((p) => p.id === s.provider) : null;
+    const signIn = !tool ? null : tool.id === 'claude' && tool.auth === 'signed-out' ? 'Claude is signed out on this computer.' : signInEnds(tool);
+    keyed(d.foot, signIn ? `signin|${signIn}` : handsLook ? `hands|${s.sid}` : ended ? `end|${s.sid}|${s.ended?.reason || ''}|${s.providerSessionId || ''}` : `hint|${s.mode || ''}`,
+      () => (signIn ? signInBar(tool, signIn) : handsLook ? h('div.cv-hint') : ended ? endedBar(s) : h('div.cv-hint', h('span.cv-modehint.m-' + (s.mode || 'ask'), MODE_INFO[s.mode]?.long || ''), h('span.muted', ' · shift+tab to change · ? for shortcuts'))));
     arrange(ui.dock, [d.strip.firstChild ? d.strip : null, d.chips.el, chatHost ? null : d.box, d.foot.el]);
   }
 
@@ -3557,6 +3560,16 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return null;
   }
 
+  function signInBar(p, says) {
+    const b = h('button.cv-link', { type: 'button' }, p.auth === 'signed-out' ? 'Sign in' : 'Renew it');
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const r = await openSignIn(cmd, p);
+      b.disabled = false;
+      toast(r.say);
+    });
+    return h('div.cv-hint.cv-signin', h('span', says + ' '), b);
+  }
   function endedBar(s) {
     return h('div.cv-hint', h('span.muted', s.ended?.reason === 'stopped' ? 'Stopped. ' : 'This session has ended. '), resumeButton(s));
   }
