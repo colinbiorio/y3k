@@ -16,7 +16,7 @@ import { respondStream, openingStream, openThread, newThread, getBrainConfig, se
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
-import { consent } from './consent.js';
+import { consent, remembered } from './consent.js';
 import { modelName, modelsFor } from './models.js';
 import { createComputerUse, createComputerChat } from './computer.js';
 import { createScreenCard } from './screen-card.js';
@@ -65,6 +65,7 @@ import { createScore } from './score.js';
 // bake and the orb's build below); inert without ?perf.
 import { startPerfHud } from './perf-hud.js';
 import { createPerceive } from './perceive.js';
+import { createMeeting } from './meet.mjs';
 import { createHandView } from './handview.js';
 import { createRemoteEye, createEyeSwitch, createLender, deviceName, renameDevice } from './remote-eye.js';
 import { createReach } from './reach.js';
@@ -864,6 +865,8 @@ body.setFollowSource('pointer', () => pointerAt);
 //             you: while it is held, each turn carries a still from the camera.
 //   'track' — the switches in the room settings. They open the camera and read
 //             it on this machine, and NOTHING is captured, sent or stored.
+//   'meet'  — face to face (setMeet, meet.mjs): read here too, for the body
+//             to answer, and nothing of it leaves either.
 //
 // The stream is opened when the first owner asks and closed when the last one
 // leaves, so two features never fight over it and the light goes out the moment
@@ -923,6 +926,7 @@ function dropCam(who) {
 function camEnded() {
   const seen = camOwners.has('chat');
   camOwners.clear();
+  if (meetWanted) { meetWanted = false; holos.facing(false); }
   applyCam();
   toast(seen ? 'The camera stopped, so your presence cannot see you now. Press the camera to open it again.' : 'The camera stopped. Its switches in Settings open it again.', 7000);
 }
@@ -987,7 +991,9 @@ function syncHands() {
 // The tracking switches. Each one owns a piece of the same camera lease.
 function applyTracking() {
   if (camViewWanted) wantCam('view');
-  perceive.setFace(faceWanted);
+  if (meetWanted) perceive.setSmile(true);
+  perceive.setFace(faceWanted || meetWanted);
+  if (!meetWanted) perceive.setSmile(false);   // after, so that switching off does not load the model once more
   // Lending needs the HANDS specifically: they are what crosses the wire.
   perceive.setHands(handsWanted || lending);
   body.setEye(faceWanted ? eyeGain() : 0);
@@ -996,6 +1002,7 @@ function applyTracking() {
   // ITS OWN LEASE, not a share of the tracking one. Switching your own hand
   // tracking off while another device is watching through you must not close
   // the lens on it, and giving the camera back must not leave it open.
+  if (!meetWanted) dropCam('meet');
   if (lending) wantCam('lend');
   else dropCam('lend');
 }
@@ -1012,6 +1019,28 @@ function setHands(on) {
   handsWanted = Boolean(on);
   try { localStorage.setItem('y3k.hands', handsWanted ? '1' : '0'); } catch { /* private mode */ }
   applyTracking();
+}
+// FACE TO FACE (meet.mjs; Colin, 24 Dec 2026). The body answers a face at once: where it is, a smile, coming nearer.
+// Off until a person turns it on, and what happens is said before the camera opens (consent.js; legal.html#terms-face).
+// "Always" is what lets it open by itself on the next visit. Neither the site nor the mind is told anything it saw: the
+// hearing's own question, are they facing it, still asks only the head tracking's switch (hearing, below).
+let meetWanted = false;
+const meeting = createMeeting();
+async function setMeet(on) {
+  const keep = (v) => { try { localStorage.setItem('y3k.meet', v); } catch { /* private mode */ } };
+  if (!on) { meetWanted = false; keep('0'); holos.facing(false); applyTracking(); return false; }
+  if (meetWanted) return true;
+  const who = presenceName();
+  const a = await consent({ kind: 'face', terms: 'terms-face', title: 'Face to face?',
+    note: `Your camera turns on, and ${who}'s body answers whoever is in front of it: it looks back at you, warms when you smile, and comes closer when you do.\n\nThis is worked out on this device, and each frame is thrown away as soon as it is read. No picture, and nothing about your face, is sent to us or to ${who}'s mind. The part that reads faces is downloaded from Google the first time (about 4 MB).\n\nType /face again to stop. "Always" also lets the camera open by itself when you come back.`,
+    always: 'always', once: 'just this time' });
+  if (!a) return false;
+  meetWanted = true;
+  if (!(await wantCam('meet'))) { meetWanted = false; toast('The camera did not open. Your browser may have refused it: look beside the address.', 7000); applyTracking(); return false; }
+  if (!meetWanted) { dropCam('meet'); return false; }     // switched off again while the browser was asking
+  if (a === 'always') keep('1');
+  applyTracking(); holos.facing(true);
+  return true;
 }
 function setCamView(on) {
   camViewWanted = Boolean(on);
@@ -1169,7 +1198,7 @@ wakeFlow.prepare();
 // a key put in use in another tab of this browser: this tab's card has nothing left to offer
 window.addEventListener('storage', (e) => { if (e?.key === 'y3k.brain' && e.newValue) hideWake(); });
 
-const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setFace, setHands, setCamView,
+const settings = createSettings(body, { music, cameraIsOn: () => camera.isOn(), setMeet, meets: () => meetWanted, setFace, setHands, setCamView,
   // the AI's name, edited under Brain: read from the presence, and the presence loaded again once it is kept
   presence: () => myPresence, onPresence: () => loadMyPresence(),
   isSignedIn: () => !!account, wake: oneClickHere() ? () => wakeFlow.wake() : null });
@@ -2838,7 +2867,8 @@ holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
 let typedAt = 0;
 chatInput.addEventListener('input', () => { typedAt = performance.now(); });
-body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing() }));
+body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing(), ...(meetWanted ? meeting(perceive.snapshot().head, performance.now()) : null) }));
+try { if (localStorage.getItem('y3k.meet') === '1' && remembered('face')) setMeet(true); } catch { /* private mode */ }
 // A PHONE LEFT ALONE DRAWS HALF AS OFTEN (ease.js): never while either of them is speaking, or anything here is being watched.
 createEase({ gfx, busy: () => {
   const b = document.body.classList, f = body.stage.feels;
@@ -3007,6 +3037,7 @@ function sendChat() {
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
+  if (/^\/face$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); const was = meetWanted; setMeet(!was).then((on) => { if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000); }); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }

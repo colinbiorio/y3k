@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
+- **2026-12-24** (latest) — **Face to face.** Colin asked whether a live form "where the ai can be reading your camera and reacting" was realistic. The reacting half is here: with /face, or the switch in Settings under Kamera, the body answers whoever is in front of the camera, at once and with no mind needed. A light in it looks back and follows them, a smile warms it to gold, and it comes nearer when they do, with a wave, a glimmer and a heartbeat of its own (`src/meet.mjs`). What `perceive.js` reads of the face becomes five more senses of the lines a body lives by (`face`, `facex`, `facey`, `smile`, `close`), so a presence can write its own answer to a smile, and is not told of one. It is off until a person turns it on, and a notice comes before the camera opens (`legal.html#terms-face`); "always" is what opens it again next time. Nothing it reads leaves the page. The camera button is still the only thing that sends pictures.
+- **2026-12-24** — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
   answer and a card about an account elsewhere. Now one card takes them through what the body can do by itself: it becomes
   what they say, it takes a name and writes it in its own points, and it plays a short silent film; then the card for a
   mind, by its name. Nothing in it passes for an AI: it is spoken about and never as, the first line says there is no mind
