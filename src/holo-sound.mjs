@@ -129,7 +129,7 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     ctx = make();
     const hold = ctx.createDynamicsCompressor(); hold.threshold.value = -16; hold.knee.value = 12; hold.ratio.value = 12; hold.attack.value = 0.004; hold.release.value = 0.25;
     out = ctx.createGain(); out.gain.value = 0;
-    const top = ctx.createGain(); top.gain.value = 0.55;       // the limiter's own make-up is taken back: it stays under a voice
+    const top = ctx.createGain(); top.gain.value = 0.75;       // the limiter's own make-up is taken back: it stays under a voice
     out.connect(hold); hold.connect(top); top.connect(ctx.destination);
     // a room for it: two and a half seconds of noise dying away, darker as it goes
     const n = Math.floor(ctx.sampleRate * 2.6), imp = ctx.createBuffer(2, n, ctx.sampleRate);
