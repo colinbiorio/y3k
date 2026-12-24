@@ -6,7 +6,13 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 <<<<<<< HEAD
-- **2026-12-24** (latest) — **When it cannot tell who a line was for, it wonders** (`src/address.mjs`, `src/main.js`
+- **2026-12-24** (latest) — **Its mind can say a line was not for it** (`<<not me>>`; `src/address.mjs` NOT_ME). The page
+  judges by a line's own words, and those rarely say who "did the plumber come by" was for: on lines it was not tuned on,
+  most of what was said to someone else was still answered. The mind it is sent to has read the conversation. When nothing
+  but the talk itself spoke for a line, it is now asked to consider who the line was said to, and may answer with
+  `<<not me>>` alone. Then nothing is said, nothing is asked again, neither the line nor a silence is kept in the
+  conversation or the memory, and the body tilts its head and asks, as it does when the page is unsure.
+- **2026-12-24** — **When it cannot tell who a line was for, it wonders** (`src/address.mjs`, `src/main.js`
   passedBy). A line with no name in it, said to someone else right after the presence spoke, was answered: "did you feed the
   dog". And "hey Ryan", which is how a recogniser often writes "hey Orion", was let go. Now neither is guessed at. The line is
   held on the page for up to sixteen seconds while the body tilts its head and a small line asks "Was that for Orion?". A

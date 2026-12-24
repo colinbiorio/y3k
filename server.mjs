@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
@@ -780,6 +780,9 @@ function waitFrom(w) {
 // `quiet`), and that is a whole reply only when it does something: a wait that
 // is still kept, or a stop with one under way. Anything else is asked for its
 // words, or the person would get silence and nothing else.
+// IT SAYS THE LINE WAS NOT FOR IT (src/address.mjs HEARD_HINT): a whole reply, without words, and only where it was asked.
+// Nothing is asked again for it, and nothing it wrote beside it is kept.
+const saysNotMe = (here, out) => here?.sign === 'talk' && out?.notMe === true;
 const waitStands = (here, wait) => !!here && ((!!wait?.ms && !here.full) || (!!wait?.stop && Number.isFinite(here.left)));
 // Asked again and still without a word, it is taken as it is: the page asks no
 // more for it (src/brain.js silentOk), so what that turn kept is kept.
@@ -1330,6 +1333,7 @@ function replyFrom(text, paint) {
   if (search) out.search = search;
   if (parseDone(text)) out.done = true;
   if (parseRest(text)) out.rest = true;
+  if (parseNotMe(text)) out.notMe = true; // what it heard was for someone else (reachedFor, address.mjs)
   const jl = parseJournal(text); // the permanent record — one line, kept forever
   if (jl) out.journal = jl;
   const rq = parseRecall(text);  // reach back into the journal
@@ -1431,7 +1435,8 @@ function resolveNav(out) {
 // `hands`: this turn was told of its hands (HANDS_HINT, handsFrom); only then
 // does what it put them to go back to the page (src/room-hands.js).
 // `wait`: the same for coming back by itself (WAIT_HINT, waitFrom; src/wait.mjs).
-function reachedFor(out, { held = false, hands = null, wait = null, holo = false, naming = false } = {}) {
+function reachedFor(out, { held = false, hands = null, wait = null, holo = false, naming = false, heard = null } = {}) {
+  if (saysNotMe(heard, out)) return { notMe: true };   // the turn never was: nothing else of it goes
   const o = {};
   if (held) o.held = true;
   const nav = resolveNav(out);
@@ -2092,9 +2097,10 @@ function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|
 // `waitHere`: how waits stand on this turn (waitFrom). Asked for ten minutes of quiet,
 // a presence may set one, or let one go, and say nothing: that is a whole
 // reply, in its first answer or asked again, so nothing buys it words.
-async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null) {
+async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null, heardHere = null) {
   let out = await p.chat(key, model, messages, image, paint, opts);
   if (out.ok && (!out.speech || out.speech === '…')) {
+    if (saysNotMe(heardHere, out)) return { ok: true, usage: out.usage, model: out.model, mood: out.mood, speech: '', notMe: true };
     if (waitStands(waitHere, out.wait)) return { ...out, speech: '' };
     let retry;
     try { retry = await p.chat(key, model, messages, image, paint, { ...opts, noThink: true }); } catch (err) {
@@ -4787,7 +4793,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           speech: tendMode === 'dance' ? '' : speech, paint: out.paint, shape: out.shape, score: out.score, body: out.body, room: out.room,
           ...(presence && out.invite && tendMode !== 'write' && tendMode !== 'read' && tendMode !== 'dance' ? { invite: out.invite } : {}),
           // where a conversation turn on its person's own home screen reached (reachedFor)
-          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}),
+          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}),
           // clips are the presence's OWN saved passages — returned so the client
           // can flare them green in the reader and mirror them to viewers. memory =
           // the current three tiers (post-write), for the host's Memory window.
@@ -4845,7 +4851,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           try {
             out = tendMode
               ? await p.chat(key, useModel, tendMessages, image, paint, o)
-              : await chatWithRescue(p, key, useModel, messages, image, paint, o, waitHere);
+              : await chatWithRescue(p, key, useModel, messages, image, paint, o, waitHere, heardHere);
           } catch (err) { out = thrownOut(err); } // a dead connection is said as one, not as a 500
           // Let go with nobody left to answer. What the provider did before it
           // stopped is not known, so a beat draws the floor a beat on a key
@@ -4890,7 +4896,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
             ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
-            : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, waitHere);
+            : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, waitHere, heardHere);
           if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${hideKeys(out.detail || '')}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
           return await finish(out, own.model, own.pid);
         }
@@ -5401,7 +5407,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // then tell me to get up"). The page asks none of these again (src/brain.js
       // silentOk), so nothing is bought for them here, and what they keep is
       // kept below: there is no retry for it to ride.
-      const quiet = () => waitStands(waitHere, reached.wait);
+      const notMe = () => !speech.trim() && saysNotMe(heardHere, reached);
+      const quiet = () => waitStands(waitHere, reached.wait) || notMe();
       const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
       if (!whole() && !closed) {
         const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
@@ -5446,7 +5453,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // turns tend the tiered presence memory; personal turns keep the note list.
       // …and by one whose page left during its rescue (left, above), or that is
       // still without a word on a wait or a stop (waitTaken).
-      const keeps = whole() || left || waitTaken(waitHere, reached.wait);
+      const keeps = !notMe() && (whole() || left || waitTaken(waitHere, reached.wait));
       if (keeps) {
         if (presence && memoryWrites) writePresenceMemory(presence.id, memoryWrites);
         else if (!presence && user && remember) addMemory(user.id, remember);
@@ -5500,7 +5507,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}) });
       return res.end();
     }
 

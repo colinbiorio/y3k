@@ -1094,30 +1094,33 @@ const PASSED_MS = 9000;
 const WONDER_MS = 16000;     // a yes begun in time is still being heard for a few seconds
 let wonderTimer = 0;
 let passedAlready = false;   // the note has been shown for this run of lines: a talk between two people is not a row of notes
+// it asks, with its body and a small line, whether that was for it
+function wonderAt(text) {
+  passedAlready = true;   // unanswered, it is let go without a second note
+  body.beat('do', 'wonder');
+  if (voice.isListening()) setMoodTag('wondering');   // (else as the microphone opens again)
+  wonderTimer = setTimeout(() => { hearing.letGo(); if (voiceMode && voice.isListening()) setMoodTag('listening'); }, WONDER_MS);
+  const who = (room?.mode === 'view' && room.presence?.name) || presenceName();
+  toastTo(`Was that for ${who}? Say "yes", or tap.`, PASSED_MS, () => {
+    if (!hearing.wondering()) return;
+    clearTimeout(wonderTimer); passedAlready = false;
+    hearing.corrected(text);
+    showCaption(text, 'you');
+    if (busy) queueMessage(text, null, false); else handle(text);
+  });
+}
 // → true when the line is not to be answered: let go, or wondered about; a line of words when that is what to answer
 // instead (they said yes to one it wondered about); false when the line itself is for it
 function passedBy(text) {
   if (!voiceMode) return false;   // the microphone was switched off on the last word: that was for it
-  const { to, wonder, line } = hearing.judge(text);
+  const asked = hearing.wondering?.(), { to, wonder, line } = hearing.judge(text);
   clearTimeout(wonderTimer);
   if (to && (!line || line === text)) { passedAlready = false; return false; }
   if (document.body.classList.contains('in-home')) history.drop('you', text);
   clearCaption(); $('caption').classList.remove('show');
   if (to) { passedAlready = false; $('toast').classList.remove('show', 'act'); showCaption(line, 'you'); return line; }
-  if (wonder) {
-    passedAlready = true;   // unanswered, it is let go without a second note
-    body.beat('do', 'wonder');
-    wonderTimer = setTimeout(() => { hearing.letGo(); if (voiceMode && voice.isListening()) setMoodTag('listening'); }, WONDER_MS);
-    const who = (room?.mode === 'view' && room.presence?.name) || presenceName();
-    toastTo(`Was that for ${who}? Say "yes", or tap.`, PASSED_MS, () => {
-      if (!hearing.wondering()) return;
-      clearTimeout(wonderTimer); passedAlready = false;
-      hearing.corrected(text);
-      showCaption(text, 'you');
-      if (busy) queueMessage(text, null, false); else handle(text);
-    });
-    return true;
-  }
+  if (wonder) { wonderAt(text); return true; }
+  if (asked) $('toast').classList.remove('show', 'act');   // answered: the question goes
   if (!passedAlready) {
     passedAlready = true;
     let held = text;
@@ -2405,7 +2408,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
     held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
@@ -2513,10 +2516,20 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     taken = true;
     waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, below)
   };
+  // how this line was heard (address.mjs), told to its mind with it
+  const told = hosting && browse && theirs ? hearing.tell() : null;
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: hosting && browse && theirs ? hearing.tell() : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+  // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
+  if (r?.notMe && roomGen === gen) {
+    if (hostAside === text) hostAside = null;
+    if (document.body.classList.contains('in-home')) history.drop('you', text);
+    clearCaption(); $('caption').classList.remove('show');
+    if (voiceMode) { hearing.doubted(text, told); wonderAt(text); }
+    return r;
+  }
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -3321,7 +3334,7 @@ function micAgreed() {
   const who = presenceName();
   return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
     note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. ${hearsHere() ? 'Your browser turns the sound into words on this device, as you asked.' : 'Your browser turns the sound into words, and some browsers send it to their maker\'s servers for that.'}`,
-    more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
+    more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
 }
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark
 // between listens and during a reply, and the mode is still on.

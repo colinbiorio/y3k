@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHearing, nameIn, turnOf, heardFrom, HEARD_HINT, JUST_NOW, A_WHILE } from '../src/address.mjs';
+import { parseNotMe, scrubTags } from '../src/tags.mjs';
 
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 let passed = 0;
@@ -138,6 +139,16 @@ await ok('a name a browser may have misheard is asked about once, and learned ei
   const s = rig(); s.say('hey Sarah'); assert.equal(s.h.wondering(), false);
 });
 
+await ok('its mind may say a line was not for it: asked only where nothing but the talk spoke for the line, and then wondered about', () => {
+  for (const sign of ['name', 'asked', 'face', 'told', '']) assert.ok(!HEARD_HINT('wren', { sign, near: 1 }).includes('<<not me>>'), sign);
+  assert.match(HEARD_HINT('wren', { sign: 'talk', near: 0 }), /Write <<not me>> as your whole reply/);
+  assert.equal(parseNotMe('<<not me>>') && parseNotMe('[calm] << Not for me >>'), true); assert.equal(parseNotMe('that is not me'), false); assert.equal(scrubTags('<<not me>>'), '');
+  const r = rig(); r.say('hey Sarah come here'); r.say('Orion are you there'); const told = r.h.tell(); assert.equal(told.near, 1);
+  r.h.doubted('did the plumber come by', told); assert.equal(r.h.wondering(), true);
+  assert.equal(r.say('yes'), true); assert.deepEqual(r.h.tell(), { sign: 'told', near: 1 }, 'what it was to be told of was lost with the turn');
+  r.h.doubted('did the plumber come by', null); r.h.letGo(); assert.equal(r.say('are you hungry'), false);
+});
+
 console.log('\nwhat it is told:');
 await ok('how the line was taken and how many were let go, once, and never a word of them', () => {
   const r = rig();
@@ -203,6 +214,7 @@ await ok('wondering, on the page: the body tilts, the microphone opens again, an
       const PASSED_MS = 9000, WONDER_MS = 16000, setTimeout = (fn, ms) => { if (ms === WONDER_MS) d.late = fn; else if (ms === 300) fn(); return 1; }, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {};
       const clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
       const toastTo = (m, ms, go) => { log.push('asks'); d.tap = go; }, computerLine = () => false, handle = (t) => { busy = true; log.push('turn ' + t); }, queueMessage = () => {}, flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
+      ${fnOf('wonderAt')}
       ${fnOf('passedBy')}
       ${fnOf('onListenEnded')}
       const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript; d.cut = (t) => { lastInterim = t; heardThisListen = false; onListenEnded(); }; return on;`)(d);

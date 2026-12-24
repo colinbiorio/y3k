@@ -553,6 +553,7 @@ function holoOf(h) {
 }
 function reachOf(p) {
   if (!p || typeof p !== 'object') return {};
+  if (p.notMe === true) return { notMe: true };   // the line was for someone else (address.mjs)
   const open = Array.isArray(p.open) ? p.open.filter((u) => typeof u === 'string' && u).slice(0, 3) : [];
   return {
     ...(typeof p.nav === 'string' && p.nav ? { nav: p.nav } : {}),
@@ -585,6 +586,9 @@ function reachOf(p) {
 // another's words some other way, its hands' news, is marked the same.)
 const holdsStranger = (msgs) => msgs.some((m) => m.stranger === true);
 export const strangerInWindow = () => holdsStranger(history.slice(-11));
+// ITS MIND SAYS THE LINE WAS NOT SAID TO IT (address.mjs): the turn never was. Neither the line nor a silence goes into
+// the conversation, and the page wonders aloud (main.js wonderAt).
+const NOT_FOR_IT = { mood: 'calm', form: null, scheme: null, morph: null, speech: '', notMe: true };
 const strangerIf = (page) => (page ? { stranger: true } : {});
 
 // AIRDEN'S SPEECH IN THE CONVERSATION (src/airden.js). What the presence says
@@ -704,7 +708,8 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       // this page is another account's now (claimBrowser): nothing was written
       if (reloaded(r)) return unanswered('reload');
       if (r.others === true) stranger.stranger = true;   // a live room's viewers were in its prompt (server.mjs voices)
-      if (r.available && (r.speech || r.wait?.ms || r.wait?.stop || r.holo)) {   // (a wait set, or let go, in quiet is a whole reply: silentOk, below)
+      if (r.available && (r.speech || r.wait?.ms || r.wait?.stop || r.holo || r.notMe)) {
+        if (r.notMe && !r.speech) { history.pop(); return NOT_FOR_IT; }   // (a wait set, or let go, in quiet is a whole reply: silentOk, below)
         const mood = MOODS.includes(r.mood) ? r.mood : 'calm';
         const form = FORMS.includes(r.form) ? r.form : null;
 
@@ -832,7 +837,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // buy a second call, and this used to throw and buy one anyway. And a wait
     // set, or let go, in quiet: asked for ten minutes without a word, it says none and comes
     // back then (server.mjs, whole; the page shows the wait).
-    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms || reach.wait?.stop || reach.holo) && gotMood;
+    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms || reach.wait?.stop || reach.holo || reach.notMe) && (gotMood || reach.notMe);
     // A wordless done is asked again as it always was: the server's comment on
     // memory says the writes ride that retry.
     if (!silentOk && (!gotMood || !speech.trim())) throw fail(null, { again: true });
@@ -934,6 +939,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         onShape: (...a) => { shown = true; onShape?.(...a); },
         onPaint: (a) => { shown = true; onPaint?.(a); },
       });
+      if (r.notMe && !r.speech) return NOT_FOR_IT;
       history.push({ role: 'user', content: text, t: askedAt, ...stranger });
       // Tag format, NOT JSON — its own past turns must not few-shot teach it JSON.
       // A turn answered with the body alone is said so, and one that set a wait
