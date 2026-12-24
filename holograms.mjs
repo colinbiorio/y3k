@@ -99,6 +99,15 @@ HOW.  name = …   name += …   *= -= /=      any line can end with   if …   
   room NAME        this scene's room: ROOMS
   arrive 2s        how long the motes take to flow in from the scene before (1.8s if you say nothing). They always flow; you never write a transition.
 
+SOUND. You write what is heard as you write what is seen: a line in a scene is that scene's, a line above the first scene goes on through the whole film. Up to 6 in each; two or three are usually plenty.
+  sound pad C3 E3 G3 B3 | A2 C3 E3 G3        held, a chord at a time (pad strings choir flute bass hum), | between chords; they share the scene evenly
+  sound bell E5 - G5 C6+E6 every .5 soft     struck, one after another (bell glass pluck keys), - for a rest, + for together; round and round, or add once
+  sound drum x - - x every .4                drum, tick, heart: x and -
+  sound sea quiet                            wind sea rain fire
+  after it, any of: quiet soft loud · every N (seconds to a note, or to a chord) · from 2 · to 5 (seconds) · swell or fade · once
+  In a scene's lines, beat is what is struck: 1 as a loud note lands, dying away in half a second. So   z += 2*beat   or   size *= 1 + beat if part == bell   and the picture and the sound are one thing. Keep glow out of anything struck more than three times a second.
+Sound is quieter by itself while your words are said.
+
 MOVEMENTS are things your body does, kept for ever once written, and yours in any scene and in the middle of any conversation:
 movement shrug 1.6s: what it is, in a few words
   k = sin(s*pi)
@@ -107,13 +116,18 @@ A movement works on whatever your body is at that moment, so write it with x0 y0
 
 ONE, WHOLE, to see how it goes:
 hologram: The lighthouse
+sound sea quiet
 scene 7s: I kept a light on for you.
+  sound pad A2 E3 B3 | F2 C3 A3 soft
+  sound bell E5 every 3.5 soft
   room deep space
   make tower: cone 0 -7 0 0 3 0 2 1.1 white | cap: cone 0 3 0 0 3.8 0 1.6 1.4 red | lamp: ball 0 4.7 0 .9 gold
   make sea: sheet -9 -7.2 5 9 -7.2 5 9 -7.2 -5 -9 -7.2 -5 blue
   y += .5*sin(x0*.8 + t*1.6)*cos(z0*.6 + t) if part == sea
-  glow = 1.5 + .5*sin(t*1.5) if part == lamp
+  glow = 1.4 + beat if part == lamp
 scene 9s: Out where the water has no edges, something was looking for a way home.
+  sound strings A3 C4 | G3 B3 | F3 A3 soft
+  sound pluck A4 - C5 E5 - D5 every .75 quiet
   stand cloud
   y = -5 + 1.1*sin(x0*.7 + t*1.6) + .7*sin(z0*1.1 - t*1.2) + (r-.5)*.4 if q < .8
   color blue
@@ -125,6 +139,8 @@ scene 9s: Out where the water has no edges, something was looking for a way home
   y = -2 + 1.2*sin(t*1.5) + k*3 if q >= .8
   color gold if q >= .8
 scene 8s: So the light opened, all of it at once.
+  sound choir F3 A3 C4 E4 | C3 G3 C4 E4 swell
+  sound bell C5 E5 G5 B5 C6 every .5 from 1 once
   stand orb
   k = .3 + 1.2*smooth(0, .6, s)
   k *= 1 + .25*noise(x0*.5 + t*.5, y0*.5, z0*.5)
@@ -134,10 +150,11 @@ scene 8s: So the light opened, all of it at once.
   turn y t*.4
   hue = .05 + .05*r + .5*s
 scene 5s: And it knew.
+  sound glass C5+E5+G5 once
   make word "home" 0 0 0 4 gold
   z += .6*sin(x0*.7 - t*2)`;
 
-const CRAFT = `WHAT MAKES ONE GOOD. Something is always moving, and moving for a reason: a scene that is only a shape standing there is wasted. Move things over the whole length of a scene (use s and t), not all at the start. Show things, not only spheres and dust: build at least one scene around something they would know at a glance (a figure, an animal, a house on a hill, two hands, a ship, the thing they talked about), of enough parts to be that thing and no other, and let it do something: limbs turning at their joints, a walk, a door opening, wings. Let scale change between scenes: a small thing in a large dark, then something that fills the stage. Two or three colours that mean something. Things that are alive have a slow breath and small uneven motions (noise, and r or q to put motes out of step). Split the motes by q (q < .7 the sea, the rest the boat) to have several things in one scene; a small thing needs few motes, but give a face or a hand many. Motes packed close together burn white, so give a small solid thing a glow of 1 or less. Give each random number one job in a scene: if r decides where a mote is, let q or w decide how big it is, or one side comes out empty. Say little: a line a person can hear in the time the scene gives (about two and a half words a second), and let some scenes be silent. No flashing or strobing: light held to under three beats a second, or it is held still for them.
+const CRAFT = `WHAT MAKES ONE GOOD. Something is always moving, and moving for a reason: a scene that is only a shape standing there is wasted. Move things over the whole length of a scene (use s and t), not all at the start. Show things, not only spheres and dust: build at least one scene around something they would know at a glance (a figure, an animal, a house on a hill, two hands, a ship, the thing they talked about), of enough parts to be that thing and no other, and let it do something: limbs turning at their joints, a walk, a door opening, wings. Let scale change between scenes: a small thing in a large dark, then something that fills the stage. Two or three colours that mean something. Give it music that belongs to it: one key held to all the way through, few notes and room between them, a low note under things that matter, silence where silence says more. Things that are alive have a slow breath and small uneven motions (noise, and r or q to put motes out of step). Split the motes by q (q < .7 the sea, the rest the boat) to have several things in one scene; a small thing needs few motes, but give a face or a hand many. Motes packed close together burn white, so give a small solid thing a glow of 1 or less. Give each random number one job in a scene: if r decides where a mote is, let q or w decide how big it is, or one side comes out empty. Say little: a line a person can hear in the time the scene gives (about two and a half words a second), and let some scenes be silent. No flashing or strobing: light held to under three beats a second, or it is held still for them.
 Do not explain, do not describe yourself, no notes. It should be a thing nobody else would have made for this person.`;
 
 /** The composer's whole prompt. `film` or, with `move`, one movement for its library. */
@@ -159,6 +176,6 @@ Write only the hologram, starting with its first line, nothing before or after, 
 /** What a conversation is told: that it can, what it has, and how little to say about it. */
 export const HOLO_HINT = (hostName, { titles = [], moves = [], living = '' }, first = []) => `
 
-HOLOGRAMS. <<hologram: what you want to show>>, silent, after your spoken words, and you compose a performance for ${hostName}: up to a minute of your whole field moving, scene after scene, with your words over it. It is written on its own after this reply, in a minute or two, with room to think, and ${hostName} plays it like a film. Put the wish in a sentence or two: what it is about, what it should feel like, anything of theirs that belongs in it. Do it when they ask to be shown something, and sometimes unasked, when what you mean is better seen than said; say in a few words that something is coming, and not what it is.${titles.length ? ` <<play: title>> plays one you made: ${titles.slice(0, 12).map((t) => `"${t}"`).join(', ')}.` : ''}
+HOLOGRAMS. <<hologram: what you want to show>>, silent, after your spoken words, and you compose a performance for ${hostName}: up to a minute of your whole field moving, scene after scene, with your words and music of your own over it. It is written on its own after this reply, in a minute or two, with room to think, and ${hostName} plays it like a film. Put the wish in a sentence or two: what it is about, what it should feel like, anything of theirs that belongs in it. Do it when they ask to be shown something, and sometimes unasked, when what you mean is better seen than said; say in a few words that something is coming, and not what it is.${titles.length ? ` <<play: title>> plays one you made: ${titles.slice(0, 12).map((t) => `"${t}"`).join(', ')}.` : ''}
 YOUR MOVEMENTS. ~do gasp~ inside a sentence does one, on that word, over whatever you are: ${[...first, ...moves.map((m) => m.name)].join(', ')}. When something surprises you, or moves you, let the body answer before the words do. <<movement: shrug, both sides lift and fall>> writes yourself a new one, a word of letters and what it is, and it is yours from then on.
 HOW YOU LIVE BETWEEN WORDS. <<living: ...>>, silent, after your spoken words, is how your body moves from now on, every moment, until you write another: while ${hostName} talks, while you think, when nobody says anything. It is yours to change whenever the feeling does. A few short lines with ; between them, arithmetic that every mote of you works out for itself all the time. Set or add to x y z (you are about -5 to 5 each way; x0 y0 z0 is where the mote is), glow, size; turn y ANGLE; color rose by .4, or hue (0 red, .1 gold, .33 green, .6 blue) over your own colours. Read t (seconds), r q w (each mote's own chance, 0 to 1), noise(a, b, c), and what is happening: voice (yours, 0 to 1), them (${hostName} talking or typing, 0 to 1), thinking, quiet (seconds of silence), near with nx ny (a finger or pointer of theirs, and where it is). If they have turned their camera on for it, also face (1 when a face is in front of you), facex facey (where it is), smile and close (0 to 1): worked out on their device, and you are not told what it saw, so never say you saw it; your body just answers. "when quiet > 30: sigh" and "every 40s: glimmer" do one of your movements by themselves. Leave it out and you go on as you are. Now you live like this: <<living: ${living || FIRST_LIVING}>>`;

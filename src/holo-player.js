@@ -17,6 +17,7 @@
 import { readHolo, readLiving, readMoves } from './holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { withFace } from './meet.mjs';
+import { createHoloSound } from './holo-sound.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -42,6 +43,10 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   let after = null;        // composed while another was on: it comes up when that one is over
   let growing = null;      // the draft's new scenes on their way to the stage
   let visit = null;        // somebody else's, shared (visit, below): it stands first until it is put away
+  const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';      // its sound (holo-sound.mjs), and whether they want it
+  try { sound.quiet = localStorage.getItem(QUIET) === '1'; } catch { /* private mode */ }
+  doc.addEventListener?.('visibilitychange', () => { if (show) sound.away(doc.hidden); });
+  const heard = (h) => !!h && (h.sounds.length > 0 || h.scenes.some((s) => s.sounds.length));
   let show = null;         // { id, kept, film, k, voice, talking, home, held }
 
   // ---- the pill -----------------------------------------------------------
@@ -52,11 +57,12 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     box.setAttribute('aria-label', 'Hologram'); words.setAttribute('aria-live', 'polite');
     const go = btn('holo-go', '▶', 'Play', () => press()), title = el('span', 'holo-title'), time = el('span', 'holo-time');
     const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1));
+    const note_ = btn('holo-forget holo-sound', '', 'Its sound', () => { sound.quiet = !sound.quiet; try { localStorage.setItem(QUIET, sound.quiet ? '1' : '0'); } catch { /* private mode */ } draw(); });
     const share = btn('holo-forget holo-share', 'share', 'Share this one', () => sharing());
     const gone = btn('holo-forget', 'forget', 'Forget this one', () => forget()), x = btn('holo-x', '✕', 'Close', () => close());
     const line = el('input', 'holo-line'); line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
     line.addEventListener('input', () => { if (show) { hush(); stage.seek(+line.value / 1000 * span()); show.k = -1; show.quiet = true; } });
-    pill.append(go, title, time, back, next, share, gone, x); box.append(words, line, pill); doc.body.append(box);
+    pill.append(go, title, time, back, next, note_, share, gone, x); box.append(words, line, pill); doc.body.append(box);
     // the field itself is the button while it plays: a press that did not drag
     let down = null;
     doc.addEventListener('pointerdown', (e) => { down = state === 'playing' && !box.contains(e.target) ? [e.clientX, e.clientY] : null; }, true);
@@ -66,7 +72,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); e.stopPropagation(); press(); }
     }, true);
-    return { box, words, go, title, time, back, next, share, gone, line };
+    return { box, words, go, title, time, back, next, note_, share, gone, line };
   }
   function draw(what = {}) {
     if (state === 'none') { if (ui) ui.box.hidden = true; return; }
@@ -79,6 +85,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     ui.go.hidden = state === 'making'; ui.go.disabled = !!what.loading; ui.go.textContent = state === 'playing' && stage.playing ? '❚❚' : '▶';
     ui.go.setAttribute('aria-label', state === 'playing' && stage.playing ? 'Pause' : 'Play');
     ui.back.hidden = ui.next.hidden = state === 'playing' || films.length < 2 || f === visit; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
+    ui.note_.hidden = state !== 'playing' || !heard(show?.film); ui.note_.textContent = sound.quiet ? 'sound off' : 'sound on'; ui.note_.setAttribute('aria-pressed', String(!sound.quiet));
     ui.share.hidden = state !== 'ready' || f === draft || f === visit || !f?.id; ui.share.textContent = f?.shared ? 'shared' : 'share';
     ui.gone.hidden = state !== 'ready' || f === draft || f === visit || !what.shelf && ui.box.dataset.shelf === undefined;
     if (what.shelf) ui.box.dataset.shelf = ''; else if (state !== 'ready') delete ui.box.dataset.shelf;
@@ -237,7 +244,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     if (!loaded || loaded.id !== films[at]?.id) return;
     const theirs = films[at] === visit;
     if (!(theirs ? guestMay : may)()) { note(theirs ? 'It can be played from home, when nobody is speaking.' : `One moment: ${name()} is still speaking.`); return; }
-    take();
+    take(); if (heard(loaded.holo) || loaded.kept.open) sound.start();
     show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs };
     stage.show(loaded.kept, 0, tick); loaded = null;          // the stage owns it now, and lets it go when it is over
     set('playing');
@@ -247,6 +254,8 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     if (v.gone) { over(); return; }
     if (v.leaving) return;
     if (v.k !== show.k) enter(v.k);
+    const from = show.film.scenes.slice(0, v.k).reduce((n, s) => n + s.seconds, 0);
+    sound.at({ holo: show.film, k: v.k, t: v.T - from + stage.held, T: v.T + stage.slack, playing: stage.playing, talking: show.talking });
     // a scene waits for its last words, still moving
     stage.hold(show.talking && stage.held < HOLD_S);
     // run out of what is written: its last scene goes on moving, and the ring says why
@@ -264,9 +273,9 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const mineNow = show, v = (show.theirs ? plainSpeaker : speaker)(() => { if (show === mineNow && show.voice === v) { show.talking = false; show.voice = null; } });
     show.voice = v; show.talking = true; v.push(s.say); v.end();
   }
-  function leave() { if (!show) return; hush(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
+  function leave() { if (!show) return; hush(); sound.stop(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
   function over() {
-    const s = show; show = null; delete ui.box.dataset.wait;
+    const s = show; show = null; sound.stop(); delete ui.box.dataset.wait;
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
     if (visit?.once) { away(); return; }
