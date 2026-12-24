@@ -4011,6 +4011,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
+    bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
     // carry's programs are still being built, and on a machine that cannot draw into a texture.)

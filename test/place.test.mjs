@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { eyeAt, isChange, placeWhole, placeWith, readPlace } from '../src/place.mjs';
+import { landUp, eyeAt, isChange, placeWhole, placeWith, readPlace } from '../src/place.mjs';
 import { FIRST_PLACES } from '../src/first-places.mjs';
 import { colorOf, parseHoloAsk, scrubTags } from '../src/tags.mjs';
 import { swatch } from '../src/places.js';
@@ -59,7 +59,18 @@ await ok('it is asked for silently, and the lesson and the hint teach what works
 });
 
 await ok('the distance one has flown is not carried into the next', () => {
-  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) u\.uGo\.value\.set\(0, 0\);\n    place = p;/);
+  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ u\.uGo\.value\.set\(0, 0\); lift = null; \} since = 0;\n    place = p;/);
+});
+
+await ok('the height of the land is known here too, so that the eye is kept out of it', () => {
+  const at = (src, x, z) => landUp(read('place a\nsky #102030\nland #333333\n' + src).land, x, z);
+  assert.equal(at('  hill = x*2\n  height = hill + z\n  height -= 1', 3, 4), 9); assert.equal(at('  y = 500', 0, 0), -2); assert.equal(landUp(null, 0, 0), -2);
+  assert.ok(Math.abs(at('  height = smooth(0, 1, x)*noise(x, z)', 3, 4)) <= 1);
+});
+await ok('a wide bright sky is not glowed over until it is white, and a dark one keeps the glow', () => {
+  const stage = readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), glareOf = new Function(`${/export (function glareOf[\s\S]*?\n\})/.exec(stage)[1]}; return glareOf;`)();
+  assert.equal(glareOf(read('place noon\nsky #6fa8dc #b8d4ec #e8eef4 #8a8a80')), 1); assert.equal(glareOf(read('place night\nsky #05060f #0b1024 #1a2038 #04050a')), 0); assert.equal(glareOf(null), 0);
+  assert.match(readFileSync(new URL('../src/body.js', import.meta.url), 'utf8'), /bloom\.threshold = lerp\(bloom\.threshold, 0\.35 \+ 0\.42 \* envs\.glare\(\), k\);/);
 });
 
 console.log('\nthe site:');
