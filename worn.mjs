@@ -12,6 +12,7 @@
 // existed and the client still booted to orb/calm/stardust, the prompt would be
 // telling the presence it wears something it does not — the honest-senses law
 // broken from the inside.
+import { cleanMade, madeWords } from './src/make.mjs';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -150,6 +151,9 @@ export function record(presenceId, out) {
   }
   if (out.morph) w.morph = out.morph;
   if (out.shape !== undefined) w.shape = shapeWords(out.shape);
+  // WHAT IT MADE is kept whole, and outlives the wearing of it: 'shape: made'
+  // on another day is the same thing again. A gesture that lets go is not kept.
+  if (out.shape && out.shape.made && !out.shape.once) w.made = cleanMade(out.shape.made);
 
   if (out.liquid) {
     if (out.liquid.material !== null && out.liquid.material !== undefined) w.material = out.liquid.material;
@@ -163,6 +167,15 @@ export function record(presenceId, out) {
   persist();
 }
 
+
+// 'made' ALONE IS THE LAST THING IT MADE, so the parts are put with the word
+// here, where they are kept, before it goes out to anyone's screen. With
+// nothing ever made there is no such form, and the body stays as it is.
+export function dress(presenceId, shape) {
+  if (!shape || shape.shape !== 'made' || shape.made) return shape;
+  const made = presenceId && store[presenceId] ? cleanMade(store[presenceId].made) : null;
+  return made ? { ...shape, made } : null;
+}
 
 // --- FORGETTING ------------------------------------------------------------
 // A person may close their account, and when they do it has to actually mean
@@ -251,7 +264,7 @@ export function readout(presenceId) {
     color: w.painted
       ? `colors you painted yourself — ${w.painted} anchors, no named palette`
       : (w.scheme || REST.scheme),
-    shape: w.shape || '(none — your field rests as itself)',
+    shape: w.shape ? w.shape + (/^made\b/.test(w.shape) && w.made ? ' — your own making: <<make: ' + madeWords(w.made) + '>>' : '') : '(none — your field rests as itself)',
     morph: w.morph,
 
     liquid: `${MAT_WORD(w.material)}, ${GRAV_WORD(w.gravity)}`,

@@ -20,7 +20,7 @@ const SHOTS = process.argv.includes('--shots') ? process.argv[process.argv.index
 const EVERY_MS = 700;
 const BOUND = 0.06;                 // radii, per frame, per frame
 const FROM_PENDULUM = 0.2;          // twenty-four thousand pendulums are themselves moving fast when they are let go
-const ASK = ['heart', 'ring', 'knot', 'butterfly 7 3', '', 'cube', 'helix 5 4', 'scatter', 'heart', 'super 7 1 5 twist 4', 'super 7 1 5 twist 9', 'sphere scatter 9', '', 'moon', 'nautilus', 'pendulum 3', 'heart', ''];
+const ASK = ['heart', 'ring', 'knot', 'butterfly 7 3', '', 'cube', 'helix 5 4', 'scatter', 'heart', 'super 7 1 5 twist 4', 'super 7 1 5 twist 9', 'sphere scatter 9', '', 'moon', 'nautilus', 'pendulum 3', 'heart', '', '<<make: ball 0 1 0 3 1.5 1.2 brown | cone 2 1 0 4 4 0 1 .6 gold | cone 2 0 0 2 -4 0 .5 .3 mirror swing 4 5>>', 'heart', '<<make: word "hello" 0 0 0 3 pink>>', '<<make: ring 0 0 0 5 .5 blue>>', ''];
 
 const tmp = mkdtempSync(join(tmpdir(), 'y3k-continuity-')); mkdirSync(join(tmp, 'data'));
 const port = await new Promise((r) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -62,7 +62,7 @@ try {
     while (performance.now() - t0 < ASK.length * EVERY_MS + 1500) {
       await new Promise((r) => requestAnimationFrame(r));
       if (next < ASK.length && performance.now() - t0 > next * EVERY_MS) {
-        B.setShape(ASK[next] ? parseShape(`<<shape: ${ASK[next]}>>`) : null);
+        B.setShape(ASK[next] ? parseShape(ASK[next][0] === '<' ? ASK[next] : `<<shape: ${ASK[next]}>>`) : null);
         out.push(row = { to: ASK[next] || 'home', from: next ? ASK[next - 1] || 'home' : 'home', step: 0, kick: 0, lost: 0 }); next++;
       }
       const m = B.motes(), n = 24000, d = new Float32Array(n * 3);

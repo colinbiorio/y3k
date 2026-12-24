@@ -167,7 +167,7 @@ ok('every family has an id, a branch, its units, and a lesson — and the prompt
   const idFrom = body.indexOf('const SHAPE_ID = {'), idTo = body.indexOf('};', idFrom);
   assert.ok(idFrom > 0 && idTo > idFrom, 'SHAPE_ID cannot be located');
   const idTable = body.slice(idFrom, idTo);
-  for (const name of ['ellipsoid', 'super', 'hopf', 'calabi', 'pendulum', 'butterfly', 'moon', 'helix', 'knot', 'lissajous', 'mobius', 'dini', 'nautilus', 'heart', 'plume', 'clover']) {
+  for (const name of ['ellipsoid', 'super', 'hopf', 'calabi', 'pendulum', 'butterfly', 'moon', 'helix', 'knot', 'lissajous', 'mobius', 'dini', 'nautilus', 'heart', 'plume', 'clover', 'made']) {
     assert.ok(SHAPES.includes(name), name + ' is not in the grammar');
     // the id table by its OWN delimiters, and the name on a word boundary: a
     // 300-byte window from its head had 22 bytes to spare with this shelf on it
@@ -1623,7 +1623,7 @@ ok('face: a side of you turned to the glass and held, and the turn goes on insid
   assert.ok(/if \(b\.face\) body\.setFace\(b\.face\.dir, b\.face\.t\);/.test(mainSrc), 'face is parsed and dropped');
   assert.ok(mainSrc.indexOf('if (b.face) body.setFace(') > mainSrc.indexOf('if (b.fly) body.setFly('), 'face is applied before the flight');
   // THE SIX HEADINGS carry the named side round to +Z, the glass — checked by turning the vector, not by trusting the sign
-  assert.ok(/import \{ BEATS, NAMED_DIR \} from '\.\/tags\.mjs';/.test(body), 'the body does not know the six words');
+  assert.ok(/import \{ BEATS, NAMED_DIR, shapeFrom \} from '\.\/tags\.mjs';/.test(body), 'the body does not know the six words');
   const rot = (axis, ang, v) => { // Rodrigues: v cos + (k x v) sin + k (k . v)(1 - cos)
     const c = Math.cos(ang), s = Math.sin(ang), [kx, ky, kz] = axis, [x, y, z] = v, d = kx * x + ky * y + kz * z;
     return [x * c + (ky * z - kz * y) * s + kx * d * (1 - c), y * c + (kz * x - kx * z) * s + ky * d * (1 - c), z * c + (kx * y - ky * x) * s + kz * d * (1 - c)];

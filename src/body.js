@@ -17,8 +17,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { createEnvironments } from './environments.js';
-import { BEATS, NAMED_DIR } from './tags.mjs';
+import { BEATS, NAMED_DIR, shapeFrom } from './tags.mjs';
 import { createSwarm, epsOf } from './pendulum.js';
+import { standOn } from './make.mjs';
 import { easeForSeconds, flashPeriod } from './score.js';
 import { reducedMotion } from './motion.js';
 import { createBreath } from './breath.js';
@@ -232,6 +233,7 @@ float rootHeart(float Q, float K) { float lo = 0.3, hi = 1.7; for (int i = 0; i 
 // during a pendulum its endpoints read zero and the constellation folds into
 // the core — which, for that gesture, is right.
 attribute vec3 aSim;
+attribute float aPart;                 // which part of a made form a mote stands on (make.mjs)
 uniform float uShapeMix,uShapeA,uShapeB,uShapeC,uShapeD,uShapeTime,uNoiseAmp,uNoiseFreq,uFlowAmp,uFlowSpeed;
 uniform int uShapeId;
 uniform vec4 uOp[12];      // (opcode, arg0, arg1, arg2) — 12 slots: colour words and the pose family ride this ladder too
@@ -941,6 +943,14 @@ vec3 shapeForm(vec3 dir, float u, float R, float rnd){
     gRadial = 0.3; gSize = 0.8;
     float L = length(p); if (L > 1.0) p /= L;
     return p * R;
+  }
+  if (uShapeId == 23) {                         // made — a thing the presence described out of parts
+    // Where to stand was worked out on the CPU when it was said (make.mjs) and
+    // arrives in the pendulum's own attribute; the two are never worn at once.
+    // Its size is known exactly there too, so it is handed over, not guessed.
+    vec3 p = aSim + (vec3(rnd, fract(rnd * 7.31), fract(rnd * 13.77)) - 0.5) * 0.014;
+    gPart = aPart; gRadial = 0.10; gSize = uShapeA;
+    return p * (R * uShapeB);
   }
   return dir * R;                               // sphere — home
 }
@@ -1716,6 +1726,7 @@ void main(){
     // places the dots are not — a lattice strung between nothing. Dimmed to
     // nothing rather than parked, so it goes the way it comes: carried.
     if (uScatter.x > 0.5) gDim = 1.0;
+    if (uShapeId == 23) gDim = 1.0;     // and for a made form: only the dots know where to stand on it
     pos = mix(pos, fp, uShapeMix);
   }
 
@@ -2743,6 +2754,8 @@ export function createBody(container) {
   const simAttr = new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3);
   simAttr.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aSim', simAttr);
+  const partAttr = new THREE.BufferAttribute(new Float32Array(COUNT), 1);
+  geo.setAttribute('aPart', partAttr);
 
   const t0 = fullTarget('calm', 'stardust'); // boot in the resting state — no rainbow flash
   const uniforms = {
@@ -3644,7 +3657,8 @@ export function createBody(container) {
   function goShape(to, write) {
     const carried = carry.hold();
     if (write) write();
-    shapeMixTarget = to;
+    shapeMixTarget = softWant = to;
+    if (!to) { wearMade(null); standing = null; }
     if (!to) shown = false;
     if (carried) uniforms.uShapeMix.value = to;
   }
@@ -3704,6 +3718,8 @@ export function createBody(container) {
   // reached — a `let` further down is a temporal dead zone, createBody throws,
   // and Y3K never exists. Fourth time this shape has bitten in one session.
   let swarm = null;
+  let standing = null, lastMade = null;     // the made form being worn (make.mjs), and the last one there was
+  let softWant = 0;
   const shapeT0 = Date.now();
 
   // ---- THE FRAME'S CLOCK ----------------------------------------------------
@@ -3768,6 +3784,17 @@ export function createBody(container) {
     colorAttr.set(buf);
     geo.attributes.aColor.needsUpdate = true;
   }
+  // A MADE FORM'S OWN COLOURS, over whatever it wears: a gold board stays gold
+  // when the palette changes, and the palette or the painting is there again
+  // when the form is let go.
+  let madeRgb = null, paintStale = false;
+  function wearMade(rgb) {
+    if (rgb) { madeRgb = rgb; paintStale = true; wearColors(rgb); return; }
+    if (!madeRgb) return;
+    madeRgb = null;
+    if (paintWant && paintBuf) wearPainting();
+  }
+  function wearPainting() { wearColors(paintBuf); paintStale = false; }
   function stepPaint() {
     const job = paintJob;
     const A = job.anchors, nA = A.length;
@@ -3795,7 +3822,7 @@ export function createBody(container) {
     }
     job.i = i;
     if (i < COUNT) return;
-    wearColors(paintBuf);
+    if (madeRgb) paintStale = true; else wearPainting();
     hasPainted = true;
     if (job.show) {
       paintWant = 1;
@@ -3922,12 +3949,12 @@ export function createBody(container) {
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
     // carry's programs are still being built, and on a machine that cannot draw into a texture.)
     uniforms.uShapeMix.value = lerp(uniforms.uShapeMix.value, shapeMixTarget, k);
-    uniforms.uShapeSoft.value = lerp(uniforms.uShapeSoft.value, shapeMixTarget, k);
+    uniforms.uShapeSoft.value = lerp(uniforms.uShapeSoft.value, softWant, k);
     // COLOUR AND LIGHT, by the same law and at the same pace.
-    uniforms.uPaint.value = settleTo(uniforms.uPaint.value, paintWant, k);
+    uniforms.uPaint.value = settleTo(uniforms.uPaint.value, madeRgb ? 1 : paintWant, k);
     uniforms.uPaintT.value = settleTo(uniforms.uPaintT.value, 1, k);
     uniforms.uGrain.value = settleTo(uniforms.uGrain.value, grainWant, k);
-    coreNow = settleTo(coreNow, coreWant, k); core.visible = coreNow > 0;
+    coreNow = settleTo(coreNow, standing ? 0 : coreWant, k)   /* a made thing has its own middle */; core.visible = coreNow > 0;
     webNow = settleTo(webNow, webWant, k); lines.visible = webNow > 0;
     lineMat.uniforms.uLineOpacity.value = 0.62 * webNow;
     coreMat.color.lerp(coreColor, k);
@@ -3937,6 +3964,8 @@ export function createBody(container) {
     // this frame's positions
     if (swarm) { swarm.step(dt); swarm.write(simAttr.array); simAttr.needsUpdate = true; }
     uniforms.uShapeTime.value = (Date.now() - shapeT0) / 1000;
+    // …and the parts of a made form that swing
+    if (standing && standing.move) { standing.move(uniforms.uShapeTime.value, simAttr.array); simAttr.needsUpdate = true; }
     // THE MEMORY CLAIM (≤4 ms a slice) STANDS ASIDE FOR A LATE FRAME. A frame
     // that arrived more than half a slot late is a machine already behind, and
     // spending four more milliseconds on it makes the next one late too. It
@@ -4405,7 +4434,7 @@ export function createBody(container) {
   // the mapping here rather than in GLSL keeps the shader honest about units
   // and means a 0 (the digit you get when the model omits an argument) becomes
   // a sensible form rather than a degenerate one.
-  const SHAPE_ID = { sphere: 0, shell: 1, ring: 2, disc: 3, helix: 4, lattice: 5, spiral: 6, cube: 7, ellipsoid: 8, super: 9, hopf: 10, calabi: 11, pendulum: 12, butterfly: 13, moon: 14, knot: 15, lissajous: 16, mobius: 17, dini: 18, nautilus: 19, heart: 20, plume: 21, clover: 22 };
+  const SHAPE_ID = { sphere: 0, shell: 1, ring: 2, disc: 3, helix: 4, lattice: 5, spiral: 6, cube: 7, ellipsoid: 8, super: 9, hopf: 10, calabi: 11, pendulum: 12, butterfly: 13, moon: 14, knot: 15, lissajous: 16, mobius: 17, dini: 18, nautilus: 19, heart: 20, plume: 21, clover: 22, made: 23 };
   // The four families read ALL their digits, into the units each equation wants.
   // Same house rule as SHAPE_ARG: a 9 is expressive, never destructive, and a
   // missing digit is a good default rather than a zero — except super's m,
@@ -4456,6 +4485,7 @@ export function createBody(container) {
     // plume: S how wide it opens (the cone's slope, 0 at S 1 — a column — to 0.448), T how much it boils (0 none, and no fbm spent); the push is radial, so the peak is the boil's exact bound
     plume:     (a, b) => { const Sw = ((a || 4) - 1) * 0.056, Tb = (b | 0) * 0.03, w1 = 0.04 + Sw; return [Sw, Tb, 1 / Math.hypot(0.9, w1 + Tb * 1.3), 0]; },
     // clover: P petals, one digit through the table — k, and the period the parity rule gives it
+    made:      () => [standing ? standing.grain : 1, 1.22, 0, 0],   // how large a mote is drawn, from how much skin there is to stand on; and how large the whole, since a thing is seldom as full as a ball
     clover:    (a) => { const [N, D] = CLOVER[a || 5]; return [N / D, (N * D) % 2 ? Math.PI * D : 2 * Math.PI * D, 0, 0]; },
   };
   // (the swarm itself — `swarm` — is declared up beside onceTimer, ABOVE the
@@ -4540,6 +4570,20 @@ export function createBody(container) {
     spiral: (a) => Math.max(2, a || 3),           // arms of the galaxy
   };
 
+  // THE INK OF A WORD: where its letters are, as points in a box one high, for
+  // a part that is written rather than drawn.
+  function inkOf(text) {
+    const rows = 72, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    const font = '700 ' + Math.round(rows * 0.8) + 'px system-ui, sans-serif';
+    g.font = font;
+    c.width = Math.max(1, Math.ceil(g.measureText(text).width) + 6); c.height = rows;
+    g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, 3, rows / 2);
+    const d = g.getImageData(0, 0, c.width, rows).data, ink = [];
+    for (let y = 0; y < rows; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 120) ink.push(x / rows, y / rows);
+    ink.rows = rows; ink.wide = c.width / rows;
+    return ink;
+  }
+
   const api = {
     // THE FRAME, MEASURED AGAIN NOW: for a page that moved #orb-frame without a class or a size changing (kode's
     // toolbar growing a row moves the room's centre). The next frame re-reads it, and refits if it moved.
@@ -4578,7 +4622,7 @@ export function createBody(container) {
     enterPaint() {
       if (paintJob) { paintJob.show = true; return; }    // on its way, and it turns itself on
       if (!hasPainted) applyPaint(DEFAULT_PAINT);
-      else paintWant = 1;
+      else { if (paintStale && !madeRgb) wearPainting(); paintWant = 1; }
     },
     // Painting its own colors also switches the field INTO paint mode (uPaint=1),
     // so Y3K can move freely between a named palette and painting per reply.
@@ -4598,7 +4642,20 @@ export function createBody(container) {
       if (bare) { goShape(0); currentShape = null; swarm = null; if (onceTimer) { clearTimeout(onceTimer); onceTimer = null; } return; }
       const id = SHAPE_ID[spec.shape];
       if (id === undefined) { goShape(0); currentShape = null; swarm = null; return; }
+      // A MADE FORM: 'made' with no parts is the last one there was, and with
+      // none at all the body stays as it is. Stood on before the change, so the
+      // change itself is one step.
+      let stood = null;
+      if (spec.shape === 'made') {
+        const parts = spec.made || lastMade;
+        stood = parts && standOn(parts, COUNT, { letters: inkOf });
+        if (!stood) return;
+        lastMade = parts; spec = { ...spec, made: parts };
+      }
       goShape(1);
+      standing = stood;
+      if (stood) { simAttr.array.set(stood.pos); simAttr.needsUpdate = true; partAttr.array.set(stood.part); partAttr.needsUpdate = true; softWant = 0; }
+      wearMade(stood && stood.rgb);
       if (!shown) shownT = 0;
       shown = HAS_FRONT.has(spec.shape);
       currentShape = spec;
@@ -4919,7 +4976,7 @@ export function createBody(container) {
     // count — the honest limit of what the machinery can say.
     worn() {
       return { mood: currentMoodName, form: currentFormName, scheme: paintCount ? null : currentSchemeKey,
-               painted: paintCount, shape: currentShape, morph: morphName };
+               painted: paintCount, shape: currentShape, made: lastMade, morph: morphName };
     },
     // Put a whole body on at once, with no visible crossing: entering a room
     // should show what is there, not the journey to it. The body words go on
@@ -4940,7 +4997,9 @@ export function createBody(container) {
       // before they were kept), fall back rather than inherit a stranger's.
       if (w.painted && w.paint && w.paint.length) this.paintColors(w.paint);
       else this.setScheme(w.scheme || fallbackScheme || 'stardust');
-      this.setShape(w.shape || null);
+      // (kept in the words it was said in, so read again: handed over as words, the
+      // form was lost on every reload)
+      this.setShape(shapeFrom(w.shape, w.made));
       // the tide it set going is part of what it wears (worn.mjs keeps it)
       this.setLiquid({ material: w.material ?? 0.6, gravity: w.gravity ?? 0.6, tide: w.tide || null }, { ms: 0 });
     },

@@ -65,7 +65,7 @@ product, can be given away. See *the giving away*, below.
 Written down honestly, because the next four sections are all measured against
 it and it is easy to over-credit a system you already built.
 
-- **23 forms** (`SHAPE_ID` in `body.js`): sphere, shell, ring, disc, helix,
+- **24 forms, and the last is any** (`SHAPE_ID` in `body.js`): sphere, shell, ring, disc, helix,
   lattice, spiral, cube, ellipsoid, super, hopf, calabi, pendulum,
   `butterfly` — the first DRAWN one (`tags.mjs` marks it; see *regions*) — and
   the second shelf, every one of them a single equation: moon, knot, lissajous,
@@ -74,6 +74,10 @@ it and it is easy to over-credit a system you already built.
   integers. `helix T R` reads a second digit it had carried dead since it was
   written, and is a LADDER when given one: two strands and R rungs a turn, each
   strand its own `@part`. The hopf's fibres actually link now; they never had.
+  And `made`: whatever a `<<make: …>>` block describes out of parts (`make.mjs`),
+  stood on by the CPU once when it is said and carried to like any other. It is
+  the promise under *regions* kept from the other end: a form is now a sentence,
+  not a branch we have to write.
 - **30 moves** (`MOVES` in `tags.mjs`): ripple, wave, twist, swirl, pulse,
   noise, shatter, gather, spin, flow, flap, scatter; the colour family that
   rides the same ladder so the masks reach it — hue, sat, bright, dim; the POSE

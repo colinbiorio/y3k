@@ -2,9 +2,11 @@
 // forms) and the parsing that keeps a control tag OUT of the spoken words.
 // Zero dependencies on purpose — imported by the server (Node), the client
 // (browser), and the tests, so the vocabulary can never drift between them.
-// (One import, and it has none of its own: the rooms' names, so a kommand
-// can say background/snowy taiga without this file loading a renderer.)
+// (Two imports, and neither has any of its own: the rooms' names, so a kommand
+// can say background/snowy taiga without this file loading a renderer, and the
+// parts a made form is described in.)
 import { ENVIRONMENTS } from './rooms.mjs';
+import { readMade, cleanMade, MAKE_MAX_BLOCK, MAKE_KINDS } from './make.mjs';
 
 // Moods MUST match src/body.js MOODS and the local brain. Forms MUST match
 // src/body.js FORMS.
@@ -244,7 +246,9 @@ export const SHAPES = ['sphere', 'shell', 'ring', 'disc', 'helix', 'lattice', 's
   // a torus knot — one equation; P and Q sharing a factor make it a link of that many
   'knot',
   // THE SECOND SHELF — equations again, one line each, and nobody's
-  'lissajous', 'mobius', 'dini', 'nautilus', 'heart', 'plume', 'clover'];
+  'lissajous', 'mobius', 'dini', 'nautilus', 'heart', 'plume', 'clover',
+  // and the one nobody drew: whatever the presence describes (make.mjs)
+  'made'];
 
 // WHICH FORMS ARE EQUATIONS, AND WHICH ARE PICTURES WE DREW. Everything in
 // SHAPES above this list is one line of mathematics that belongs to nobody —
@@ -289,6 +293,14 @@ const MAX_BLOCK = 200;  // a shape is a gesture, not an essay
 // and score blocks below do the same. '<<over:' and 64,000 spaces took 443 ms.
 const SHAPE_BLOCK = new RegExp(String.raw`<<\s*shape\s*[:=]\s*(?!\s)([\s\S]{0,${MAX_BLOCK}}?)>>`, 'i');
 
+// MAKE — a form out of parts, in the presence's own words. Its grammar and its
+// geometry are make.mjs; here is only the block, and the colours it may name.
+const MAKE_BLOCK = new RegExp(String.raw`<<\s*make\s*[:=]\s*(?!\s)([\s\S]{0,${MAKE_MAX_BLOCK}}?)>>`, 'i');
+export function parseMake(s, odd = null) {
+  const m = MAKE_BLOCK.exec(String(s || ''));
+  return m ? readMade(m[1], colorOf, odd) : null;
+}
+
 const digit = (w) => Math.max(0, Math.min(9, parseInt(w, 10) || 0));
 
 // Parse one shape block into a clamped, shader-ready stack, or null when there
@@ -296,8 +308,22 @@ const digit = (w) => Math.max(0, Math.min(9, parseInt(w, 10) || 0));
 // collects the words it stepped over, for a kommand to refuse.
 export function parseShape(s, odd) {
   const m = SHAPE_BLOCK.exec(String(s || ''));
-  if (!m) return null;
-  const words = (m[1].toLowerCase().match(/@?[a-z]+|\d+/g) || []);
+  // what it made is what it wears, and a shape block beside it says how that moves
+  const made = parseMake(s);
+  if (!m) return made ? { shape: 'made', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [], made } : null;
+  return readShape(m[1], made, odd);
+}
+// A POSTURE PUT BACK ON from the words it was kept in (worn.mjs): the same
+// reading, without a block's limit, because a sentence of twelve moves is
+// longer said back than it was written.
+export function shapeFrom(kept, parts = null) {
+  if (!kept) return null;
+  const spec = readShape(String(kept).slice(0, 400), null, null);
+  if (spec.shape === 'made') { spec.made = cleanMade(parts); if (!spec.made) return null; }
+  return spec;
+}
+function readShape(text, made, odd) {
+  const words = (text.toLowerCase().match(/@?[a-z]+|\d+/g) || []);
   const out = { shape: 'sphere', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [] };
   let seenShape = false;
   let i = 0;
@@ -367,6 +393,7 @@ export function parseShape(s, odd) {
     }
     if (odd) odd.push(w);
   }
+  if (made) { out.shape = 'made'; out.a = out.b = out.c = out.d = 0; out.made = made; }
   return out;
 }
 
@@ -375,7 +402,7 @@ export function parseShape(s, odd) {
 // to parsePaint, so without the strip a shape block's digits would be offered
 // up as colour anchors and any sentence written after it would be swallowed.
 
-export function stripShape(s) { return String(s || '').replace(SHAPE_BLOCK, ''); }
+export function stripShape(s) { return String(s || '').replace(SHAPE_BLOCK, '').replace(MAKE_BLOCK, ''); }
 
 // --- The room's liquid ---------------------------------------------------------
 // <<liquid: glass heavy>> — the chrome's material axis and how heavily it
@@ -725,7 +752,7 @@ function keyOf(w) {
 function looksLikeKommand(raw) {
   if (raw.startsWith('/')) return true;
   const m = /^([a-z]+)\s*\//i.exec(raw);
-  return !!(m && keyOf(m[1].toLowerCase()));
+  return !!(m && (keyOf(m[1].toLowerCase()) || m[1].toLowerCase() === 'make'));
 }
 
 // Split into { key, values } pairs. A kind standing alone before another
@@ -858,9 +885,11 @@ function readsAsProse(after) {
   return /[?!…]/.test(after) || after.split(',').some((run) => run.trim().split(/\s+/).length >= 3);
 }
 function readKommand(raw, now) {
-  if (raw.length > KOMMAND_MAX) return { ok: false, why: 'that is longer than a gesture — keep it under ' + KOMMAND_MAX + ' characters' };
+  if (raw.length > (/^\/?\s*make\s*\//i.test(raw) ? MAKE_LINE : KOMMAND_MAX)) return { ok: false, why: 'that is longer than a gesture — keep it under ' + KOMMAND_MAX + ' characters' };
   if (!raw.replace(/[\s/]/g, '')) return { ok: false, why: 'a kommand needs a word — like color/red or form/heart' };
 
+  // MAKE keeps its own too: a part between slashes, its numbers after commas.
+  if (/^\/?\s*make\s*\//i.test(raw)) return makeKommand(raw);
   // THE SCORE keeps its own grammar: steps in order, one after another.
   if (/^\/?\s*(over|score)\s*(\/|$)/i.test(raw)) return scoreKommand(raw);
 
@@ -898,6 +927,7 @@ function readKommand(raw, now) {
     if (key === 'form') {
       for (let i = 0; i < w.length; i++) {
         const t = w[i];
+        if (t === 'made' && !(now.made || now.shape?.made)) return { ok: false, why: 'nothing has been made yet — like make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue' };
         if (SHAPES.includes(t)) {
           if (form) return { ok: false, why: 'one form at a time — ' + form[0] + ' or ' + t };
           form = [t];
@@ -1014,6 +1044,17 @@ function readKommand(raw, now) {
   return out;
 }
 
+// /make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue — a form out of parts, by hand.
+const MAKE_LINE = 1200;      // longer than a gesture: it is a list
+function makeKommand(raw) {
+  const parts = raw.replace(/^\s*\//, '').split('/').slice(1).map((p) => p.replace(/,/g, ' ').trim()).filter(Boolean);
+  if (!parts.length) return { ok: false, why: 'make what? parts, like make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue' };
+  const odd = [];
+  const made = readMade(parts.join(' | '), colorOf, odd);
+  if (!made || odd.length) return { ok: false, why: 'there is no part called “' + (odd[0] || parts[0]).slice(0, 40) + '” — the parts are ' + MAKE_KINDS.join(', ') };
+  return { ok: true, shape: { shape: 'made', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [], made }, said: 'make/' + parts.map((p) => p.replace(/\s+/g, ',')).join('/') };
+}
+
 // The words a score step may hold outside a shape or a liquid: the ones
 // parseScore and bodyWords read, and the words those take after them.
 const SCORE_WORDS = new Set([...SCHEMES, ...MOODS, ...FORMS, 'flash', 'hold', ...BODY_KEYS, ...TURNS, ...FOLLOWS, ...Object.keys(FOLLOW_WORDS), ...Object.keys(NAMED_DIR)]);
@@ -1063,6 +1104,7 @@ export function kommandWords() {
     masks: Object.entries(MASKS).map(([name, digits]) => ({ name, digits })),
     headings: HEADINGS.slice(),
     maxOps: MAX_OPS,
+    parts: MAKE_KINDS.slice(),
     maxColors: MAX_COLORS,
   };
 }
