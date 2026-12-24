@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The house waits its turn** (`src/doorstep.js`, `delivery.mjs`). "The card before the house"
+- **2026-12-24** (latest) — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **The house waits its turn** (`src/doorstep.js`, `delivery.mjs`). "The card before the house"
   did nothing on the live site: over HTTP/2 the other 125 files shared the line with the card's four, whatever they were
   told about urgency, and the curtain still lifted near 6.5 s. Now nothing asks for them until the card has its files.
   Over HTTP/2 on an emulated slow phone it lifts at 2.8 s; the whole site is ready about 0.4 s later than it was.

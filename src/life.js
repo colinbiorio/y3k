@@ -35,6 +35,7 @@
 
 import { engineCmd, updateY3kode, waitForVersion, siteSetup } from './own-brain.js';
 import { consent } from './consent.js';
+import { versionAtLeast } from './version.mjs';
 
 // THE LIFE NEEDS y3kode 0.3.4 (y3k-code/life.mjs). Colin, 2026-10-24: "when i
 // click life it says open kode but then i go to kode and there's no option to
@@ -69,11 +70,6 @@ export function oneSentence(text) {
   return (m ? m[0] : t).trim();
 }
 export const QUIET_KEY = 'y3k.life.quiet';
-export const versionAtLeast = (have, want) => {
-  const a = String(have || '').split('.').map((n) => parseInt(n, 10) || 0), b = String(want).split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
-  return true;
-};
 
 // A LIFE, PUBLISHED (server.mjs /api/life/*, life-publish.mjs). Colin,
 // 2026-10-24: "if it's possible to make life viewable from web enable that as
