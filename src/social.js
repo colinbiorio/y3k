@@ -663,10 +663,19 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     return true;
   }
 
+  // THE SITE OUT OF REACH (24 Dec 2026): the feed, discover and live were a blank page, or "nothing here yet", which was not
+  // so. Said once, where there is nothing else to read; what is already there stays. The next look (the poll) replaces it.
+  const lookUp = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error('answered ' + r.status); return r.json(); };
+  const outOfReach = (v) => {
+    const grid = $('home-grid');
+    if (view !== v || grid.dataset.view === v) return;
+    stamp(grid, v, 'out of reach');
+    grid.innerHTML = '<div class="home-empty" role="status">The site cannot be reached just now. This page keeps trying.</div>';
+  };
   async function renderFeed() {
     const grid = $('home-grid');
     try {
-      const r = await fetch('/api/feed').then((x) => x.json());
+      const r = await lookUp('/api/feed');
       const feed = r.posts || [];
       const key = JSON.stringify(feed);
       if (unchanged(grid, 'feed', key)) { tickTimes(grid); return; }
@@ -692,7 +701,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
             .finished.then(() => { card.style.opacity = ''; });
         });
       }
-    } catch { /* next poll retries */ }
+    } catch { outOfReach('feed'); /* next poll retries */ }
   }
 
   // --- compose: post as yourself, or have your presence write one ------------
@@ -1296,7 +1305,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   async function renderLive() {
     const grid = $('home-grid');
     try {
-      const r = await fetch('/api/live').then((x) => x.json());
+      const r = await lookUp('/api/live');
       const live = r.live || [];
       const key = JSON.stringify(live);
       if (unchanged(grid, 'live', key)) return;   // same broadcasters — leave the DOM be
@@ -1336,17 +1345,17 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
         card.addEventListener('click', () => { if (p.mine) openProfile(p.handle); else onEnterRoom(p); });
         grid.appendChild(card);
       }
-    } catch { /* next poll retries */ }
+    } catch { outOfReach('live'); /* next poll retries */ }
   }
 
   // Search view: find presences (empty query = everyone, most-followed first).
   async function loadPresences() {
     const q = $('home-search').value.trim();
     try {
-      const r = await fetch('/api/presences' + (q ? `?q=${encodeURIComponent(q)}` : '')).then((x) => x.json());
+      const r = await lookUp('/api/presences' + (q ? `?q=${encodeURIComponent(q)}` : ''));
       list = r.presences || [];
       renderPresences();
-    } catch { /* next tick retries */ }
+    } catch { outOfReach('search'); /* next tick retries */ }
   }
   // Discover's lenses. "All" is the directory; the rest are the three questions
   // a visitor actually arrives with — who is on right now, who is worth
