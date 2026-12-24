@@ -52,6 +52,7 @@ import { createHomeRun, outcomeWords } from './home-run.js';
 import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
+import { createHoloPlayer } from './holo-player.js';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createScore } from './score.js';
@@ -2285,7 +2286,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
     held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
@@ -2396,7 +2397,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage.able(), foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -2441,6 +2442,8 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     else roomHands.reach(r.hands.text, { said: lastWords, who: account?.username || '', stranger: stranger || r.held === true, alone, own: theirs }).catch(() => { /* the card says what it can */ });
   }
   takeWait(r);
+  // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo);
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2706,6 +2709,18 @@ waits = createWaits({
     else if (words) toast(words, 9000);
   },
 });
+// ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
+// body itself. It takes the floor while it plays, as a stretch of its own speaking does.
+const holos = createHoloPlayer({
+  stage: body.stage, fields: keyFields, said: () => recentTurns(6), name: presenceName, refused: reloaded,
+  who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
+  may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
+  take: () => { busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
+  give: () => { busy = false; if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
+  speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
+  room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  note: (text) => toast(text, 7000),
+});
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,
@@ -2864,6 +2879,7 @@ function sendChat() {
   // to be fixed, with the image beside it: wiping it lost what was typed.
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
+  if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
   // A LINE FOR KODE (askKode, above): after the kommands — a kommand is the

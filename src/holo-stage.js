@@ -144,6 +144,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // ---- a film ------------------------------------------------------------
   let film = null, T = 0, playing = false, leaving = false, over = 0, life = 0;
   let onTick = null;
+  let hold = false, lag = { k: -1, s: 0 };       // a scene kept waiting for its words goes on moving, past its own end
   async function load(holo, moves, onStep) {
     if (!able()) return null;
     const list = holo.scenes, seen = [], P = [], C = [], stand = [], grain = [], fit = [], still = [];
@@ -185,6 +186,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   function place(k) {
     const w = whereAt(k.holo, T), u = k.p.u;
     u.uK.value = w.k; u.uT.value = w.t; u.uWas.value = w.was; u.uWasT.value = w.wasT; u.uGo.value = w.go;
+    if (w.k === lag.k) u.uT.value += lag.s; else if (w.was === lag.k) u.uWasT.value += lag.s;
     return w;
   }
 
@@ -201,14 +203,16 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   }
 
   return {
-    load, learn,
+    able, load, learn,
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
       if (film && film !== kept) film.free();
-      film = kept; T = from; playing = true; leaving = false; onTick = tick;
+      film = kept; T = from; hold = false; lag = { k: -1, s: 0 }; playing = true; leaving = false; onTick = tick;
       front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
     },
-    play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); if (leaving) leaving = false; } },
+    play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); lag = { k: -1, s: 0 }; if (leaving) leaving = false; } },
+    /** Keep the scene that is on from ending. held: how long it has been kept. */
+    hold(on) { hold = !!on; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
     leave() { if (film) leaving = true; },
     get on() { return !!film; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
     /** Do one of the movements it keeps, over whatever the body is. */
@@ -224,7 +228,11 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     step(dt) {
       life += dt;
       if (film && !run.length) {                    // a movement already begun is finished first
-        if (playing && !leaving) T = Math.min(film.holo.seconds, T + dt);
+        if (playing && !leaving) {
+          const w = whereAt(film.holo, T), end = w.from + film.holo.scenes[w.k].seconds;
+          if (hold && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; }
+          else T = Math.min(film.holo.seconds, T + dt);
+        }
         over = Math.max(0, Math.min(1, over + (leaving ? -dt : dt) / LEAVE_S));
         const w = place(film);
         film.p.u.uLife.value = life;
