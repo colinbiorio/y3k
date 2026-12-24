@@ -414,13 +414,13 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   // no door lets a picture go any more: on the sign-in, as on a key, the turn carries it
   assert.equal(codeOf(SERVER).split('image = true;').length - 1, 0, 'a door turns the picture into a bare note again: the sign-in is told one came and never sees it');
   // the stream's every call on the sign-in carries those options
-  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chatStream\(useKey, useModel, messages, \(c\) => ear\.push\(c\), image, paint, ac\.signal, opts\);/);
+  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chatStream\(useKey, useModel, messages, \(c\) => ear\.push\(c\), image, paint, ac\.signal, soundHere \? \{ \.\.\.opts, sound: soundHere \} : opts\);/);
   // (the rescue's call is caught where it is made since 7 Dec 2026: one that throws, let go or cut, did not speak)
   assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chat\(useKey, useModel, messages, image, paint, \{ \.\.\.opts, noThink: true, signal: ac\.signal \}\)\.catch\(thrownOut\);/);
   // and nowhere else does a turn reach the sign-in: every call on own.p, a
   // life's brain.p, or the stream's ownP is one of the doors above
   const code = codeOf(SERVER);
-  assert.equal(code.split(/own\.p\.chat\(|chatWithRescue\(own\.p,/).length - 1, 8, 'another call on the sign-in');
+  assert.equal(code.split(/own\.p\.chat\(|chatWithRescue\(own\.p,/).length - 1, 9, 'another call on the sign-in');
   assert.equal(code.split('brain.p.chat(').length - 1, 2, 'another life\'s call');
   assert.equal(code.split('(ownP || BRAIN_PROVIDERS[pid])').length - 1, 2, 'another stream call');
   // a closed account's pages go when it closes, after its record is gone
