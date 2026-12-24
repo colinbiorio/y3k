@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Live, a line said to someone in the room stays in the room.** A spoken line went out to
+- **2026-12-24** (latest) — **kode's first screen, seen as a newcomer.** Installed by the site's own command and opened on
+  a laptop's window, it showed the planning card first, with "Choose a folder" under the edge and grey lines lost in the
+  body's light. Now the folder comes first, the plan is below it, and the room is darker under the words. One model's own
+  weekly limit is said as that model's, not as the whole plan's, and once.
+- **2026-12-24** — **Live, a line said to someone in the room stays in the room.** A spoken line went out to
   whoever was watching the moment it was heard, before anyone had judged it, and while live the mind was not asked whether a
   line was for it at all. Now it is, and a line taken for the presence only because they had been talking is shown to
   viewers when its answer begins; one that was not for it is never shown.
