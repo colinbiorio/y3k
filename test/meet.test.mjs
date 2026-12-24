@@ -1,7 +1,7 @@
 // meet.test.mjs — face to face (24 Dec 2026; src/meet.mjs, perceive.js, main.js setMeet).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createMeeting, withFace, FIRST_MEETING, GONE_MS } from '../src/meet.mjs';
+import { createMeeting, withFace, FIRST_MEETING, GONE_MS, FACE_POINTS, onStage, motesOnFace } from '../src/meet.mjs';
 import { readLiving, readMoves, rehearse, moteAt, talk, SENSES } from '../src/holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from '../src/holo-moves.mjs';
 import { colorOf } from '../src/tags.mjs';
@@ -54,6 +54,31 @@ ok('it never flashes', () => {
   for (const x of [0, 4]) assert.equal(rehearse({ lines: both.lines, seconds: 24, sense: talk }, {}, () => ({ x, y: 0, z: 3, part: 0, c: [1, 1, 1] }), 24000, 60).still, false);
 });
 
+// a stand-in head: points on a round front, with the few that onStage measures by where a face has them
+const head = (turn = 0, by = 0.2) => { const p = new Float32Array(FACE_POINTS * 3), set = (i, x, y, z) => { p[i * 3] = 0.5 + by * (x * Math.cos(turn) + z * Math.sin(turn)); p[i * 3 + 1] = 0.5 + by * y * 4 / 3; p[i * 3 + 2] = by * (z * Math.cos(turn) - x * Math.sin(turn)); };
+  for (let i = 0; i < FACE_POINTS; i++) { const a = i * 2.4, r = Math.sqrt(i / FACE_POINTS); set(i, r * 0.7 * Math.cos(a), r * Math.sin(a), -0.6 * Math.sqrt(1 - r * r)); }
+  set(10, 0, -1, 0); set(152, 0, 1, 0); set(33, -0.5, -0.3, -0.3); set(263, 0.5, -0.3, -0.3); set(1, 0, 0.1, -0.9); return p; };
+const tall = (o) => Math.hypot(...[0, 1, 2].map((k) => o[10 * 4 + k] - o[152 * 4 + k]));
+ok('the mirror: upright, facing them, the same height near or far or side on, and in the frame', () => {
+  for (const by of [0.05, 0.3]) for (const turn of [0, 1.2, -1.2]) {
+    const o = new Float32Array(FACE_POINTS * 4); assert.equal(onStage(head(turn, by), 4 / 3, o), true);
+    assert.ok(Math.abs(tall(o) - 11) < 0.05, `${tall(o)}`); assert.ok(o[10 * 4 + 1] > o[152 * 4 + 1]);
+    for (let i = 0; i < FACE_POINTS; i++) for (let k = 0; k < 3; k++) assert.ok(Math.abs(o[i * 4 + k]) < 9);
+  }
+  const o = new Float32Array(FACE_POINTS * 4); onStage(head(), 4 / 3, o); assert.ok(o[1 * 4 + 2] > o[33 * 4 + 2], 'the nose is toward them'); assert.ok(o[33 * 4] > o[263 * 4], 'left in the picture is right in a mirror');
+  assert.equal(onStage(new Float32Array(FACE_POINTS * 3), 4 / 3, o), false, 'nothing there is no face');
+  assert.equal(onStage(head().fill(NaN), 4 / 3, o), false);
+});
+ok('every mote has a place on it: skin on a triangle, some for the eyes, some for the air', () => {
+  const flat = new Float32Array(FACE_POINTS * 4); onStage(head(), 4 / 3, flat);
+  const edges = []; for (let i = 0; i + 2 < 468; i += 1) for (const [a, b] of [[i, i + 1], [i + 1, i + 2], [i + 2, i]]) edges.push({ start: a, end: b });
+  for (const count of [16384, 5000]) {
+    const s = motesOnFace(edges, count, flat), kinds = [0, 0, 0]; assert.equal(s.length, count * 4);
+    for (let i = 0; i < count; i++) { kinds[s[i * 4 + 3]] += 1; for (let k = 0; k < 3; k++) assert.ok(s[i * 4 + k] >= 0 && s[i * 4 + k] < FACE_POINTS); if (s[i * 4 + 3] === 0) assert.equal(new Set(s.slice(i * 4, i * 4 + 3)).size, 3); }
+    assert.ok(kinds[0] > count * 0.85 && kinds[1] > 100 && kinds[2] > count * 0.05, `${kinds}`);
+  }
+});
+
 const main = read('src/main.js'), set = main.slice(main.indexOf('async function setMeet('), main.indexOf('function setCamView('));
 ok('it asks before the camera opens, and only "always" opens it again by itself', () => {
   assert.ok(set.indexOf('await consent(') > 0 && set.indexOf('await consent(') < set.indexOf("wantCam('meet')"));
@@ -64,6 +89,11 @@ ok('it asks before the camera opens, and only "always" opens it again by itself'
 ok('a camera that closes by itself ends it, and is not opened again', () => {
   const ended = main.slice(main.indexOf('function meetEnded()')).split('\n')[0];
   assert.match(ended, /meetWanted = false; holos\.facing\(false\); perceive\.setFace\(faceWanted\); perceive\.setSmile\(false\);/); assert.ok(!/wantCam|applyTracking/.test(ended));
+});
+ok('the mirror asks the same question first, and no face is left behind when it is put away', () => {
+  assert.match(main, /if \(!meetWanted && !\(await setMeet\(true\)\)\) return null;\n  setMirror\(true\)/); assert.equal(main.split('setMirror(true)').length, 2, 'only by hand');
+  assert.match(set, /if \(!on\) \{ meetWanted = false; setMirror\(false\);/); assert.match(read('src/perceive.js'), /if \(!wantMesh\) \{ mesh\.points\.fill\(0\); mesh\.n = 0; \}/);
+  assert.match(read('src/holo-stage.js'), /if \(!shown && !look\) \{ want4\.fill\(0\); now4\.fill\(0\);/); assert.equal(main.split('perceive.mesh()').length, 2, 'read by the body only');
 });
 ok('nothing it saw is sent: no picture for this lease, and no reading in a request', () => {
   assert.match(main, /camOwners\.has\('chat'\) && \(text \|\| !page\) \? camera\.captureFrame\(\)/);

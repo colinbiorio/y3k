@@ -320,6 +320,8 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
   let wantFace = true;            // the window wants this; hands are opt-in
   let wantSmile = false;          // how the mouth is held (setSmile): only for being face to face
   let faceSmiles = false;         // …and whether the loaded model was asked for it
+  let wantMesh = false;           // every point of a face, for the mirror (setMesh, meet.mjs)
+  const mesh = { points: new Float32Array(478 * 3), n: 0, aspect: 4 / 3, edges: null };
   let wantHands = false;          // opt-in: 7.46 MB and the more expensive model
   let loading = false;
   let asked = null;               // the delegate we REQUESTED; not knowable after
@@ -629,6 +631,10 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
     head.span = eyeSpan(lm);
     head.nose = [lm[NOSE].x, lm[NOSE].y];
     head.points = lm.length;
+    if (wantMesh && lm.length >= 478) {
+      for (let i = 0; i < 478; i++) { mesh.points[i * 3] = lm[i].x; mesh.points[i * 3 + 1] = lm[i].y; mesh.points[i * 3 + 2] = lm[i].z; }
+      mesh.n += 1; mesh.aspect = video.videoWidth / video.videoHeight; mesh.edges ||= fileset?.__mod?.FaceLandmarker?.FACE_LANDMARKS_TESSELATION || null;
+    }
     const held = res.faceBlendshapes?.[0]?.categories;
     head.smile = held ? held.reduce((n, c) => n + (c.categoryName === 'mouthSmileLeft' || c.categoryName === 'mouthSmileRight' ? c.score / 2 : 0), 0) : 0;
     head.ok = true;
@@ -840,6 +846,9 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
       if (!wantFace && faceTask) halt(); else sync();
     },
     // How the mouth is held, too: another output of the same model, which is loaded again with it.
+    // Where every point of the face is, for the mirror: the newest only, written over by the next, and wiped at the end.
+    setMesh(on) { wantMesh = Boolean(on); if (!wantMesh) { mesh.points.fill(0); mesh.n = 0; } },
+    mesh: () => (wantMesh && mesh.n && head.ok ? mesh : null),
     setSmile(on) { if (wantSmile === Boolean(on)) return; wantSmile = Boolean(on); fails = 0; retryAt = 0; sync(); },
     setHands(on) {
       const was = wantHands;
