@@ -179,7 +179,7 @@ const cleanFine = (raw) => {
 // next page load, where the remembered tier is the starting guess, and a lesson
 // more than a week old starts one tier higher so a machine that has since got
 // faster gets judged again from there.
-export function createGfx({ body, mercury = null, root = null, storage = null, search = null } = {}) {
+export function createGfx({ body, mercury = null, root = null, storage = null, search = null, held = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches } = {}) {
   const el = root || (typeof document !== 'undefined' ? document.documentElement : null);
   const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
   const query = search != null ? search : (typeof location !== 'undefined' ? location.search : '');
@@ -200,6 +200,9 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
   let raf = 0, running = false;
   let wasAutoHeld = false;
   let current = null;         // the profile last handed out
+  let resting = false;        // nobody is doing anything (ease.js): thirty is enough
+  let unsaved = false;        // a step down that is not remembered yet
+  let capped = Boolean(held); // every bad window so far was an even thirty, on a device held in a hand (see evenThirty)
   let lastSig = '';
   let last = null;            // the last judged window, for the HUD and Settings
   // The governor's own last step, and only that: { kind: 'tier' | 'fps' |
@@ -237,6 +240,10 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
   // contract, and a step is not something a sink draws.
   function apply(force = false, step = null) {
     const p = compute();
+    // Said even when the profile comes out the same: a Motion: less or a rate picked in Smooth says what Smooth
+    // already had, and is still the person's own word now (motion.js askedStill; pace).
+    if (el) { if (fine.motion === 'less') el.dataset.still = 'yes'; else delete el.dataset.still; }
+    pace(p);
     const sig = JSON.stringify(p);
     if (!force && sig === lastSig) return current;
     lastSig = sig;
@@ -246,7 +253,6 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
       el.dataset.glass = p.blur;
       el.dataset.motion = p.motion;
     }
-    setFps(p.fps);
     // The bloom is not CSS, so it is switched here rather than in the
     // stylesheet. setBloom stays beside setQuality for anything that only
     // knows the older call.
@@ -260,12 +266,21 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
     return p;
   }
 
+  // THIRTY WHILE NOTHING HAPPENS. Only the pace changes, so it is no step and no sink hears of it. A rate somebody
+  // picked, or Everything picked by hand, is kept as picked.
+  const pace = (p) => setFps(resting && fine.fps === undefined && manual !== 'high' && forced !== 'high' ? Math.min(p.fps || 30, 30) : p.fps);
+
+  // AN EVEN THIRTY IN EVERY TIER IS NOT LOAD, it is a phone saving power: iOS Low Power Mode hands a page thirty
+  // frames a second whatever it draws. The room still lightens, which is what someone saving power would want, but
+  // nothing has been learned about the phone, so it is not remembered for a week as a slow one.
+  const evenThirty = (list) => { const s = list.slice().sort((a, b) => a - b), at = (q) => s[Math.min(s.length - 1, Math.floor(s.length * q))]; return at(0.5) > 31 && at(0.5) < 36 && at(0.95) - at(0.05) < 4; };
+  const remember = () => { unsaved = false; write(KEY, TIERS[at]); write(KEY_AT, String(Date.now())); };
+
   function stepDown(steps, why) {
     if (forced || manual || at >= TIERS.length - 1) return false;
     const from = TIERS[at];
     at = Math.min(TIERS.length - 1, at + steps);
-    write(KEY, TIERS[at]);
-    write(KEY_AT, String(Date.now()));
+    if (capped) unsaved = true; else remember();
     lastStep = { kind: 'tier', from, to: TIERS[at], why, at: Date.now() };
     const p = apply(false, lastStep);
     console.log(`[gfx] ${why} — stepping down to "${p.tier}"`);
@@ -338,8 +353,10 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
     if (w.intervals.length < 20) return;   // too few frames to say anything
     const v = verdict(w);
     last = v;
-    if (!v.bad) { bad = 0; return; }
+    // better than thirty here: the lighter room did help, so it was load after all
+    if (!v.bad) { bad = 0; if (unsaved && v.p50 < 31) { capped = false; remember(); } return; }
     bad += 1;
+    if (!evenThirty(w.intervals)) { capped = false; if (unsaved) remember(); }
     if (bad < PATIENCE) return;
     const why = `${v.why} over ${PATIENCE} windows`;
     const moved = stepDown(v.severe ? 2 : 1, why) || (tierNow() === 'smooth' && adaptDown(why));
@@ -459,6 +476,13 @@ export function createGfx({ body, mercury = null, root = null, storage = null, s
     tier() { return tierNow(); },
     auto() { return !(forced || manual); },
     mode() { return forced || manual || 'auto'; },
+    // Nobody is doing anything, or somebody is again (ease.js).
+    rest(on) {
+      if (resting === Boolean(on)) return;
+      resting = Boolean(on); pace(current || compute());
+      bad = 0; fresh = true;           // the window under way is half of one pace and half of the other
+    },
+    resting() { return resting; },
     // PAUSE THE JUDGE (never the pacer) while something that is not the
     // machine's fault is happening — a screen building, a world loading.
     // Returns the release; releasing twice is harmless.

@@ -3,6 +3,7 @@
 
 import { createBody } from './body.js';
 import { createGfx, createStepNotice } from './gfx.js';
+import { createEase } from './ease.js';
 // A NAMESPACE, not a named import: gfx hands the liquid its profile through
 // setMercuryQuality, and a named import of an export that is not there is a
 // SyntaxError that takes the whole module graph down with it. Read off the
@@ -2810,6 +2811,12 @@ holos.refresh();
 let typedAt = 0;
 chatInput.addEventListener('input', () => { typedAt = performance.now(); });
 body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing() }));
+// A PHONE LEFT ALONE DRAWS HALF AS OFTEN (ease.js): never while either of them is speaking, or anything here is being watched.
+createEase({ gfx, busy: () => {
+  const b = document.body.classList, f = body.stage.feels;
+  return Boolean(busy || currentSpeak || holos.playing || body.stage.on || body.stage.moving() || f.voice > 0.05 || f.them > 0.05
+    || b.contains('in-world') || b.contains('dancing') || $('chat')?.classList.contains('cam-live') || viewing() || social.isHosting());
+} });
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,
