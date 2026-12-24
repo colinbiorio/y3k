@@ -13,6 +13,12 @@ top, and move "(latest)" to it.*
   it costs nothing. It only reads the life's folder; the words and pictures go to the page on that computer and no further, are
   not said aloud, and are not put in the presence's record a second time. "wake up" ends it. An older y3kode is offered the
   update.
+- **2026-12-24** — **The card before the house** (`src/doorstep.js`). Someone new waited at black until all 129
+  modules had arrived, three.js included, though the sign-in card needs four of them. Now those come first, the card
+  stands and pours, and the rest arrives behind it: on an emulated slow phone the curtain lifts at 2.7 s where it lifted
+  at 7.7. A press made too early is kept, said so on the card, and made once when the buttons answer. Someone signed in,
+  a site that does not answer and a shared hologram's link come in as they did, and where the rest is only a moment
+  behind, the entrance is as it was.
 - **2026-12-24** — **A hologram has music, written by whoever made it.** A film was silent but for its words. Now its presence writes what is heard as it writes what is seen: `sound bell E5 - G5 every .5 soft`, for a scene or for the whole film (`src/holo-sound.mjs`; the lesson in `holograms.mjs`). Seventeen sounds, struck, held and weather, all made in the browser out of a few waves, so nothing is downloaded and it costs nothing. The motes can feel it: `beat` in a scene's lines is 1 as a note lands, so a dancer can turn on the music box's own notes. It stops, scrubs and ends with the picture, goes quieter while words are said, and "sound off" on the player is remembered. A shared film is heard as it was made. The film a newcomer is shown has some too. The rehearsal for flashes hears the beat, so light struck too fast is still held still.
 - **2026-12-24** — **Live, a line said to someone in the room stays in the room.** A spoken line went out to
   whoever was watching the moment it was heard, before anyone had judged it, and while live the mind was not asked whether a

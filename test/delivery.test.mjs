@@ -284,14 +284,15 @@ try {
 
   const page = await raw('/', { 'accept-encoding': 'br' });
   const html = decode(page).toString('utf8');
-  const links = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)" \/>/g)].map((m) => m[1]);
+  const links = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"(?: fetchpriority="low")? \/>/g)].map((m) => m[1]);
 
   await ok('index.html lists its whole static module graph, once each, in the head', () => {
     assert.equal(page.status, 200);
     assert.equal(page.headers['content-encoding'], 'br');
     assert.ok(links.length >= 40, `${links.length} links`);
     assert.equal(new Set(links).size, links.length, 'no duplicates');
-    assert.equal(links[0], '/src/main.js');
+    assert.equal(links[0], '/src/doorstep.js');   // the card's own few files first (src/doorstep.js), then the house
+    assert.ok(links.indexOf('/src/main.js') > 0 && links.indexOf('/src/main.js') < 6);
     assert.ok(links.includes(THREE), 'three through the importmap');
     assert.ok(links.includes('/src/vendor/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js'), 'three/addons/ through the importmap');
     assert.ok(!links.includes('/src/code/code-view.js'), 'a dynamic import stays lazy');

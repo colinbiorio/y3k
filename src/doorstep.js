@@ -1,0 +1,115 @@
+// THE DOORSTEP: the entrance's own few files, before the house (24 Dec 2026).
+//
+// Someone new on a phone looked at black until every module of the site had arrived, three.js included, because the card
+// was lifted by main.js, which waits for all of them. The card needs the liquid (mercury-mount.js, mercury-buttons.js,
+// pace.js) and one answer from the site. So those come first, and while they stand the card up the rest comes in behind.
+//
+// WHAT IT DOES, AND FOR WHOM. The site says nobody is signed in here, and the house is still on its way: the curtain
+// goes, the wordmark pours, and the fields can be filled in. For someone signed in, for no answer, and for a shared
+// hologram's link, it does nothing and main.js opens the door as it always did (its entrance, and src/door.js). Where
+// the house is only a moment behind (NEAR_MS), it waits for it, so a quick page has one entrance and no hitch in the pour.
+//
+// A PRESS BEFORE THERE IS ANYONE TO ANSWER IT IS KEPT, NOT LOST: the door's line says so, and the press is made again
+// when main.js has wired its buttons (open, below). Only the last one. What was typed stays in the fields; nothing is
+// sent from here.
+import { mountAppMercury } from './mercury-mount.js';
+
+export const NEAR_MS = 500;
+export const COMING_LINE = 'One moment, the rest is still on its way.';
+
+const $ = (id) => document.getElementById(id);
+
+// The buttons are liquid mercury. Preferred: the SDF particle system — each
+// glyph is its own body of liquid (the cursor slices into it and it heals; a
+// click clumps, pops into droplets, reforms). Without WebGL2, the older
+// SVG-filter look + whole-glyph transforms take over instead (main.js).
+export let sdfMercury = false;
+try { sdfMercury = mountAppMercury(); } catch (err) { console.warn('[mercury]', err); }
+if (sdfMercury) document.body.classList.add('merc-sdf');
+
+const loginForm = $('login-form'), loginErr = $('login-error');
+export function showLoginError(msg) { if (loginErr) { loginErr.textContent = msg || ''; loginErr.hidden = !msg; } }
+
+// Toggle between creating an account and signing in.
+export function setAuthMode(mode) {
+  if (!loginForm) return;
+  loginForm.dataset.mode = mode;
+  const signin = mode === 'signin';
+  $('login-tag').textContent = 'who are you?'; // fits both — identify yourself, or become someone
+  const email = $('login-email');
+  email.type = signin ? 'text' : 'email';
+  email.placeholder = signin ? 'email or username' : 'email';
+  email.setAttribute('aria-label', email.placeholder);   // its name is what it asks for (test/field-names.test.mjs)
+  email.autocomplete = signin ? 'username' : 'email';
+  $('login-pass').autocomplete = signin ? 'current-password' : 'new-password';
+  $('login-toggle').textContent = signin ? 'new here? create an account' : 'have an account? sign in';
+  // the age and terms are asked only of someone making a new account
+  const agree = $('login-agree');
+  if (agree) agree.hidden = signin;
+  showLoginError('');
+}
+// WHICH WAY THE CARD OPENS (2026-10-08; it was sign-in for everyone, so a
+// first-timer had to find "new here? create an account" in 12px muted type).
+// Someone who has never signed in on this browser meets "create an account"
+// first, with the age and terms questions in view; anyone who has meets
+// sign-in. The switch between them is one tap either way, so a returning
+// person on a new device (or with cleared storage) is not stuck. The mark is
+// written by enterApp, the one door every account comes through: a password,
+// a remembered session, Google or Apple, and the terms card.
+const BEEN = 'y3k.been';
+export function hasBeen() { try { return localStorage.getItem(BEEN) === '1'; } catch { return false; } }
+export function markBeen() { try { localStorage.setItem(BEEN, '1'); } catch { /* private mode: the card opens on create, one tap from sign in */ } }
+setAuthMode(hasBeen() ? 'signin' : 'signup');
+$('login-toggle')?.addEventListener('click', () =>
+  setAuthMode(loginForm.dataset.mode === 'signin' ? 'signup' : 'signin'));
+
+// THE CURTAIN GOES, ONCE. The wordmark pours itself into being out of a droplet, and
+// the rest of the card surfaces behind it a beat later — late enough that the
+// mark is legible first, early enough that it reads as one movement.
+let up = false;
+export function lift() {
+  if (up) return; up = true;
+  const curtain = $('curtain');
+  document.body.classList.remove('entering');   // curtain lifts on black + the poured wordmark, nothing else yet
+  const wrap = document.querySelector('.login-logo-wrap');
+  if (wrap && wrap.__merc && wrap.__merc.pour
+      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    wrap.__merc.pour({ delay: 260 });                 // after the curtain is off
+    setTimeout(() => document.body.classList.add('surfacing'), 900);
+  } else {
+    document.body.classList.add('surfacing');
+  }
+  setTimeout(() => { document.body.classList.add('entered'); if (curtain) curtain.remove(); }, 2400);
+}
+
+// --- while the house is on its way ---------------------------------------------
+let house = false, early = false, held = null;
+const card = $('login');
+const wired = (t) => t?.closest?.('button')?.id === 'login-toggle';   // (it works from here)
+const hold = (e) => {
+  const b = e.type === 'submit' ? loginForm : e.target?.closest?.('button');
+  if (!b || wired(e.target) || (e.type === 'click' && b.type === 'submit')) return;   // (a submit button's press comes as the form's own)
+  e.preventDefault(); e.stopImmediatePropagation();
+  held = b; if ($('login-wait')) $('login-wait').textContent = COMING_LINE;
+};
+card?.addEventListener('click', hold, true); card?.addEventListener('submit', hold, true);
+
+/** main.js has begun: from now on the door is its own to open. → was the card already up? */
+export function arrived() { house = true; return early; }
+/** …and its buttons answer: a press kept is made now */
+export function open() {
+  card?.removeEventListener('click', hold, true); card?.removeEventListener('submit', hold, true);
+  if (!held) return;
+  const b = held; held = null; if ($('login-wait')) $('login-wait').textContent = '';
+  if (b === loginForm) loginForm.requestSubmit(); else b.click();
+}
+
+(async () => {
+  if (/^\?h=/.test(location.search)) return;   // a shared hologram opens the guest's door itself (main.js)
+  let nobody = false;
+  try { const r = await fetch('/api/auth/me', { cache: 'no-store' }); nobody = r.status === 200 && (await r.json())?.user === null; } catch { /* no answer: door.js knows what to do with that */ }
+  if (!nobody || house) return;
+  await new Promise((res) => setTimeout(res, NEAR_MS));
+  if (house) return;
+  early = true; document.body.classList.add('early'); lift();
+})();
