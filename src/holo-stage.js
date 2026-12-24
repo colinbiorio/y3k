@@ -99,7 +99,7 @@ const PLAIN = [0.86, 0.9, 1];
 // Where 24,000 motes stand before a scene moves them, in the stage's own numbers.
 function standFor(scene, count, letters) {
   if (scene.stand === 'make') {
-    const s = standOn(scene.make, count, { letters, plain: PLAIN });
+    const s = standOn(scene.make, count, { letters, plain: PLAIN, number: scene.parts });
     if (s) {
       const skin = s.area * STAGE * STAGE / (4 * Math.PI);
       return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = s.pos[i * 3 + k] * s.by + s.mid[k]; o[3] = s.part[i]; }, rgb: s.rgb, grain: Math.min(1.25, Math.max(0.42, 1.75 * Math.sqrt(skin))) };
@@ -152,7 +152,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       let at;
       if (s.stand === 'body') { stand.push(-1); grain.push(1); at = standFor({ stand: 'orb' }, count); }
       else {
-        const key = s.stand === 'make' ? JSON.stringify(s.make) : s.stand, i = seen.findIndex((x) => x.key === key);
+        const key = s.stand === 'make' ? JSON.stringify([s.make, s.parts]) : s.stand, i = seen.findIndex((x) => x.key === key);
         if (i >= 0) { stand.push(i); at = seen[i].at; }
         else {
           at = standFor(s, count, letters);

@@ -279,14 +279,14 @@ function bearingsOf(count, band) {
 // all written against it. So the places are sorted the same way, by height and
 // then by bearing in each band, and what was said about the top of the body is
 // said about the top of the thing.
-export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1] } = {}) {
+export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], number = null } = {}) {
   const parts = cleanMade(list);
   if (!parts || !(count > 0)) return null;
   const S = [];
   parts.forEach((p, i) => {
     const s = solid(p, letters);
     if (!s || !(s.area > 0) || !Number.isFinite(s.area)) return;
-    const id = p.as !== undefined ? p.as : Math.min(9, i);
+    const id = number ? number[i] ?? i : p.as !== undefined ? p.as : Math.min(9, i);   // `number`: a hologram's own, past nine
     const rgb = p.c ? lit([1, 3, 5].map((k) => parseInt(p.c.slice(k, k + 2), 16) / 255)) : null;
     const lead = p.swing || p.stride ? p : null;
     S.push({ s, id, rgb, i, flip: 1, fx: 1, fz: 1, lead });

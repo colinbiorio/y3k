@@ -24,7 +24,7 @@
 // THE STAGE: x to the person's right, y up, z toward them, each about -9 to 9,
 // the same space `make` draws in. Nothing is recentred: where a thing is said to
 // be is where it is, so a scene can have a small boat low on the left.
-import { readMade } from './make.mjs';
+import { MAKE_MAX_PARTS, readMade } from './make.mjs';
 
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
@@ -122,6 +122,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
       }
       if (vars.has(t.w)) return node({ k: 'var', v: t.w });
       if (READS.includes(t.w)) return node({ k: 'var', v: t.w });
+      if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
       throw new Odd(`nothing is called ${t.w}`);
     }
@@ -142,8 +143,10 @@ function statement(line, ctx) {
   if (cut) { cond = readExpr(cut[2], vars, cost); src = cut[1]; }
   const withIf = (st) => (cond ? { ...st, cond } : st);
   let m;
-  if ((m = /^turn\s+([xyz])\s*[:=]?\s+(.+?)(?:\s+about\s+(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+))?$/i.exec(src))) {
-    return withIf({ op: 'turn', axis: m[1].toLowerCase(), e: readExpr(m[2], vars, cost), at: [3, 4, 5].map((k) => clampN(S(+m[k] || 0), -30, 30)) });
+  if ((m = /^turn\s+([xyz])\s*[:=]?\s+(.+?)(?:\s+about\s+(?:(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+)|([a-z]\w*)))?$/i.exec(src))) {
+    const named = m[6] && cost.names?.[m[6].toLowerCase()];   // about a part: about where it begins, as a limb turns at its joint
+    if (m[6] && !named) throw new Odd(`no part is called ${m[6].slice(0, 24)}`);
+    return withIf({ op: 'turn', axis: m[1].toLowerCase(), e: readExpr(m[2], vars, cost), at: named ? named.at : [3, 4, 5].map((k) => clampN(S(+m[k] || 0), -30, 30)) });
   }
   if ((m = /^colou?r\s*[:=]?\s+(.+?)(?:\s+by\s+(.+))?$/i.exec(src))) {
     const c = colorOf(m[1].trim().toLowerCase());
@@ -160,7 +163,7 @@ function statement(line, ctx) {
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
     const v = m[1].toLowerCase();
-    if (own(FN, v) || own(CONST, v) || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
+    if (own(FN, v) || own(CONST, v) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
     const fresh = !WRITES.includes(v) && !vars.has(v);
     if (fresh && (m[2] || cond)) throw new Odd(`${v} is not set yet`);
@@ -184,22 +187,22 @@ export const wordsTake = (say) => { const n = (say.match(/\S+/g) || []).length; 
  *  → { title, scenes, moves, odd, seconds } or null when no scene stands. */
 export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept };
-  let title = '', at = null, total = 0;
+  let title = '', at = null, total = 0, last = Object.create(null);
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0 }, scene: kind === 'scene', moves: all, dos: 0 } });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null) }, scene: kind === 'scene', moves: all, dos: 0 } });
   const shut = () => {
     if (!at) return;
-    const { kind, ctx, ...o } = at; at = null;
+    const { kind, ctx, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
     if (kind === 'movement') { if (o.lines.length) { const mv = { name: o.name, seconds: o.seconds, what: o.say, lines: o.lines, src: o.src }; moves[o.name] = mv; all[o.name] = mv; } return; }
     const seconds = Math.min(HOLO_MAX_SECONDS - total, clampN(Math.max(o.seconds || 0, wordsTake(o.say)) || 5, 1.5, 30));
     if (seconds < 1 || scenes.length >= HOLO_MAX_SCENES) { note('there is no time left for it', 'scene ' + (o.say || '')); return; }
     total += seconds;
-    scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
+    scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines });
   };
   for (const raw of lines) {
-    const line = raw.replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
+    const line = raw.slice(0, 2400).replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
     if (!line || /^(```|#|\/\/)/.test(line)) continue;
     let m;
     if ((m = /^(?:hologram|title)\s*[:=]\s*(.+)$/i.exec(line))) { title = words(m[1], 60); continue; }
@@ -214,10 +217,20 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
     if (inScene) {
       if ((m = /^say\s*[:=]?\s+(.+)$/i.exec(line))) { at.say = words([at.say, m[1].replace(/^["“]|["”]$/g, '')].filter(Boolean).join(' '), 240); continue; }
       if ((m = /^make\s*[:=]?\s+(.+)$/i.exec(line))) {
-        const o = [], got = readMade((at.made ? at.made + ' | ' : '') + m[1], colorOf, o);
-        if (o.length) note('a part I could not read', o.join(' '));
-        if (got) { at.make = got; at.made = (at.made ? at.made + ' | ' : '') + m[1]; } continue;
+        // `arm: cone …`: a part may be given a name, and parts of one name are one
+        const names = at.ctx.cost.names;
+        for (const piece of m[1].split('|')) {
+          const nm = /^\s*([a-z][a-z0-9_]{0,23})\s*:\s*(.+)$/i.exec(piece), o = [], got = readMade(nm ? nm[2] : piece, colorOf, o)?.[0];
+          if (o.length) note('part of this I could not read', o.join(' '));
+          if (!got || (at.make?.length || 0) >= MAKE_MAX_PARTS) { if (got) note('too many parts', piece); continue; }
+          const n = (at.make ||= []).length, name = nm?.[1].toLowerCase(), said = name && !own(FN, name) && !own(CONST, name) && !READS.includes(name) ? name : null;
+          if (name && !said) note(`${name} is a word of mine already, so it cannot be a part`, piece);
+          if (said && !names[said]) names[said] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };
+          at.make.push(got); (at.parts ||= []).push(said ? names[said].n : n);
+        }
+        continue;
       }
+      if (/^stand\s*[:=]?\s+same$/i.test(line)) at.ctx.cost.names = last;
       if ((m = /^stand\s*[:=]?\s+(orb|cloud|body|same)$/i.exec(line))) { at.stand = m[1].toLowerCase(); continue; }
       if ((m = /^room\s*[:=]?\s+(.+)$/i.exec(line))) { const r = roomOf(m[1].trim()); if (r) at.room = r; else note('there is no such room', line); continue; }
       if ((m = /^arrive\s*[:=]?\s+(\d+(?:\.\d+)?)\s*s?$/i.exec(line))) { at.arrive = +m[1]; continue; }
@@ -230,7 +243,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
   }
   shut();
   // 'same' is the scene before it, which has to be there; and the presence's own body is its own only once
-  scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1]; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; } });
+  scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1]; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; s.parts = p ? p.parts : null; } });
   if (!scenes.length && !Object.keys(moves).length) return null;
   return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, moves, odd, seconds: r2(total) };
 }
