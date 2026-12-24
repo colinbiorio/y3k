@@ -1099,13 +1099,35 @@ const hearing = createHearing({
   sounds: { get: () => JSON.parse(localStorage.getItem(HEARING_SOUNDS) || '[]'), set: (l) => localStorage.setItem(HEARING_SOUNDS, JSON.stringify(l)) },
 });
 const PASSED_MS = 9000;
+// WHEN IT CANNOT TELL (address.mjs WHEN IT CANNOT TELL, IT WONDERS): the body tilts its head, the tag says it is
+// wondering, and a small line asks. A yes, its name or a tap answers the line; a no, or this long, lets it go.
+const WONDER_MS = 16000;     // a yes begun in time is still being heard for a few seconds
+let wonderTimer = 0;
 let passedAlready = false;   // the note has been shown for this run of lines: a talk between two people is not a row of notes
-// → true when the line was not for it, and has been let go
+// → true when the line is not to be answered: let go, or wondered about; a line of words when that is what to answer
+// instead (they said yes to one it wondered about); false when the line itself is for it
 function passedBy(text) {
   if (!voiceMode) return false;   // the microphone was switched off on the last word: that was for it
-  if (hearing.judge(text).to) { passedAlready = false; return false; }
+  const { to, wonder, line } = hearing.judge(text);
+  clearTimeout(wonderTimer);
+  if (to && (!line || line === text)) { passedAlready = false; return false; }
   if (document.body.classList.contains('in-home')) history.drop('you', text);
   clearCaption(); $('caption').classList.remove('show');
+  if (to) { passedAlready = false; $('toast').classList.remove('show', 'act'); showCaption(line, 'you'); return line; }
+  if (wonder) {
+    passedAlready = true;   // unanswered, it is let go without a second note
+    body.beat('do', 'wonder');
+    wonderTimer = setTimeout(() => { hearing.letGo(); if (voiceMode && voice.isListening()) setMoodTag('listening'); }, WONDER_MS);
+    const who = (room?.mode === 'view' && room.presence?.name) || presenceName();
+    toastTo(`Was that for ${who}? Say "yes", or tap.`, PASSED_MS, () => {
+      if (!hearing.wondering()) return;
+      clearTimeout(wonderTimer); passedAlready = false;
+      hearing.corrected(text);
+      showCaption(text, 'you');
+      if (busy) queueMessage(text, null, false); else handle(text);
+    });
+    return true;
+  }
   if (!passedAlready) {
     passedAlready = true;
     let held = text;
@@ -1128,7 +1150,7 @@ const voice = createVoice({
     $('chat-voice')?.classList.toggle('active', on && !d);   // Code's listening is not the chat's red dot
     if (on) body.setMood('listening');
     else if (!busy) setMoodTag(currentMood);
-    if (on) setMoodTag('listening');
+    if (on) setMoodTag(!d && hearing.wondering?.() ? 'wondering' : 'listening');
     if (d) { try { d.onState?.(on); } catch { /* Code's listener must never break the mic */ } return; }
     if (!on) onListenEnded();
   },
@@ -1144,8 +1166,9 @@ const voice = createVoice({
       // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
       if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
       // not for it: as after a listen that heard nothing, what was waiting has its turn, or the microphone opens again
-      if (passedBy(text)) { heardThisListen = false; onListenEnded(); return; }
-      if (busy) queueMessage(text, null, false); else handle(text); }
+      const was = passedBy(text), line = was || text;   // (a yes to its wondering is answered as the line it wondered about)
+      if (was === true) { heardThisListen = false; onListenEnded(); return; }
+      if (busy) queueMessage(line, null, false); else handle(line); }
   },
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and
@@ -3316,7 +3339,7 @@ function micAgreed() {
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
 function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
-function stopVoiceMode() { voiceMode = false; if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
+function stopVoiceMode() { voiceMode = false; clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
   heardThisListen = false;
@@ -3338,10 +3361,9 @@ function onListenEnded() {
   if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
-  if (caught.split(/\s+/).length >= 2 && !passedBy(caught)) {
-    heardThisListen = true;
-    handle(caught);
-    return;
+  if (caught.split(/\s+/).length >= 2 || (caught && hearing.wondering?.())) {   // one word is enough for a yes
+    const was = passedBy(caught);
+    if (was !== true) { heardThisListen = true; handle(was || caught); return; }
   }
   if (flushQueued()) return;
   if (tryHandsBack()) return;   // what its hands came back with, between two listens

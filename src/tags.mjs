@@ -1175,7 +1175,7 @@ export const MAX_BEATS = 12;
 // (holo.mjs), done on the word. Which names are kept is not known here, so any
 // ~do name~ is a mark and is never said, kept or not.
 // The movements every presence begins with (holo-moves.mjs) are marks without the `do` too: models write ~sigh~.
-export const FIRST_MOVE_NAMES = ['gasp', 'nod', 'shake', 'laugh', 'sigh', 'bow', 'jump', 'wave', 'lean', 'scatter', 'glimmer', 'heartbeat'];
+export const FIRST_MOVE_NAMES = ['gasp', 'nod', 'shake', 'laugh', 'sigh', 'bow', 'jump', 'wave', 'lean', 'scatter', 'glimmer', 'heartbeat', 'wonder'];
 const BEAT_RE = /^~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+(\d))?)\s*~/i;
 // What a tilde could still GROW into if more text arrives. Checked only where a
 // complete mark was NOT found, which is the whole trick: tested against the end
