@@ -63,6 +63,14 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
+  `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
+  stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
+  one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy
+  work spends least at 300k; it used to say that a smaller room always spends less, which its own steps, replayed, do not
+  bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
+  "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
+  kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
 - **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
