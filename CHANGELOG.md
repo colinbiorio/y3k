@@ -29,6 +29,11 @@ top, and move "(latest)" to it.*
   its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
   Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
   handle of its own ("wren's AI" now).
+- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
+  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
+  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
+  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
+  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
 - **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
   email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
