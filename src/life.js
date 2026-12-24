@@ -58,6 +58,30 @@ export const LIFE_DOOR_ENGINE = '0.3.7';
 // …and from 0.3.8 the yes given in the life window is the computer's yes too
 // (life.start `asked`; an older one refuses a field it does not know, so it is sent only to one that takes it)
 export const LIFE_ASK_ENGINE = '0.3.8';
+// …and the one that can show a sleeping life's days (life.dream, life.picture)
+export const LIFE_DREAM_ENGINE = '0.3.49';
+
+// ASLEEP, IT DREAMS OF DAYS IT LIVED (Colin, 2026-12-24). A life asleep was a black screen with a button, and the
+// thousands of moments it had lived could be seen nowhere. Now, while it sleeps on this computer, the page goes back
+// over them, a scene at a time (y3k-code/dream.mjs): what it saw, what it said, who answered. The first is the last
+// thing it lived; then one day leads to another. The names of the people it knows stand under the words, and a press
+// on one dreams of them. It costs nothing: nothing thinks, nothing is dreamed anew. It is a memory and not a moment, so
+// it is never said aloud and never written into the presence's record again. Waking it ends the dream.
+export const TURN_MS = 700;      // the words go, then the next picture and its words come
+/** Still one sentence, but of words that were answered, the last: that is the one the answer is to. (The first of
+ *  "Then I will see you at the hall, Margot. Berthe! Good morning" stood over Berthe's answer.) */
+export function answeredSentence(text) {
+  const all = String(text || '').replace(/\s+/g, ' ').trim().match(/.*?[.!?…]+(?=\s|$)|.+$/g) || [];
+  return (all[all.length - 1] || '').trim();
+}
+const wordsOf = (m) => (m?.say && m?.answer ? answeredSentence(m.say) : oneSentence(m?.say || m?.thought));
+/** How long one remembered moment stays (ms): long enough to read. */
+export function holdFor(m) {
+  const chars = wordsOf(m).length + (m?.say ? String(m?.answer || '').length : 0);
+  return Math.round(Math.max(6000, Math.min(14000, 2600 + 55 * chars)));
+}
+/** The thin line under a dream: that it sleeps, and which day this was. */
+export const dreamLine = (m, place = (p) => p) => ['asleep', m?.when ? `dreaming of ${m.when}` : 'dreaming', place(m?.place)].filter(Boolean).join(' · ');
 // ONE SENTENCE ON THE SCREEN (Colin, 2026-10-26: "there should only be one
 // sentence of text printed to the screen"): its spoken words if it spoke,
 // else the first sentence of its thought. The whole thought stays in the
@@ -255,6 +279,10 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
   let viewTimer = 0, viewTag = '', viewPic = '', viewAt = 0, viewUrls = [];   // a published life's views (object URLs, the newest last)
   let quiet = (() => { try { return localStorage.getItem(QUIET_KEY) === '1'; } catch { return false; } })();   // the words hidden, by a tap on the picture
   let hinted = false;         // the tap is said once
+  let dreaming = false, dreamRun = 0, dreamTimer = 0;   // ASLEEP, IT DREAMS: on, which run of it, and when the next moment comes
+  let dream = null;           // the remembered moment on the stage: { n, place, when, thought, say, answer, pic }
+  let ahead = [];             // the rest of its scene
+  let people = [], of = '';   // the people it knows, and the one being dreamed of, if a name was pressed
   let sleptAt = 0;            // when "go to sleep" reached a life lived afar: asleep from then, whatever its last moment's age
 
   const h = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -272,6 +300,7 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     pollPub();
   }
   function close() {
+    endDream();
     unschedule(timer); timer = 0;
     unschedule(pubTimer); pubTimer = 0;
     unschedule(waitTimer); waitTimer = 0; waiting = '';
@@ -301,8 +330,50 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
       if (keep) record(m);
       if (said) lines?.say(said);
     }
+    if (canDream()) beginDream(); else endDream();
     paint();
     timer = schedule(poll, phase === 'living' ? LIVE_MS : IDLE_MS);
+  }
+
+  // ---- asleep, it dreams (above: LIFE_DREAM_ENGINE) ----------------------------
+  const canDream = () => phase === 'resting' && !watch && versionAtLeast(engine?.version, LIFE_DREAM_ENGINE) && !(pub?.mine && awake(pub.life));
+  function endDream() {
+    unschedule(dreamTimer); dreamTimer = 0; dreamRun += 1;
+    dreaming = false; dream = null; ahead = []; people = []; of = '';
+    root?.classList.remove('turning', 'dreaming');
+  }
+  function beginDream() {
+    if (dreaming) return;
+    dreaming = true; root.classList.add('dreaming');
+    dreamOn(++dreamRun, true);
+  }
+  const later = (run, ms, first = false) => { unschedule(dreamTimer); dreamTimer = schedule(() => dreamOn(run, first), ms); };
+  async function dreamOn(run, first = false) {
+    const gone = () => run !== dreamRun || !root;
+    if (gone()) return;
+    if (doc.hidden) { later(run, 1500, first); return; }   // nobody is looking: it waits where it is
+    if (!ahead.length) {
+      const r = await cmd({ cmd: 'life.dream', ...(of ? { of } : {}), ...(first ? { first: true } : {}) }).catch(() => null);
+      if (gone()) return;
+      if (Array.isArray(r?.people)) people = r.people;
+      ahead = [...(r?.scene?.moments || [])];
+      if (!ahead.length) { paint(); later(run, 8000, first); return; }   // still falling asleep, or nothing lived yet
+    }
+    const m = ahead.shift();
+    const p = await cmd({ cmd: 'life.picture', n: m.n }).catch(() => null);
+    if (gone()) return;
+    if (!p?.ok || !p.frame) { later(run, 400); return; }   // that picture is not kept: the next one
+    const show = () => { if (gone()) return; dream = { ...m, pic: 'data:image/jpeg;base64,' + p.frame }; root.classList.remove('turning'); paint(); later(run, holdFor(m)); };
+    if (!dream) { show(); return; }
+    root.classList.add('turning');
+    unschedule(dreamTimer); dreamTimer = schedule(show, TURN_MS);
+  }
+  function dreamOf(id) {
+    if (!dreaming) return;
+    of = of === id ? '' : id; ahead = [];
+    paint();
+    unschedule(dreamTimer); dreamTimer = 0;
+    dreamOn(++dreamRun);
   }
 
   async function record(m) {
@@ -460,6 +531,7 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     el.hint = h('span', 'life-hint', 'tap the picture to hide the words'); el.hint.hidden = true;
     el.share = btn('', 'life-share', () => share(!pub?.shared)); el.share.hidden = true;
     el.line.append(el.status, el.share, el.hint);
+    el.people = h('div', 'life-people'); el.people.hidden = true;
     el.acts = h('div', 'life-acts');
     el.wake = btn('wake up', 'create-go life-wake', () => wake(false));
     el.sleep = btn('go to sleep', 'login-alt life-sleep', () => sleep());
@@ -470,7 +542,7 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     // a wide, short window the bar sits far above it, and the words went under
     // the bar (Colin, 2026-10-25: "nothing overlaps").
     el.under = h('div', 'life-under');
-    el.under.append(el.words, el.line, el.acts);
+    el.under.append(el.words, el.line, el.people, el.acts);
     root.append(el.frames, el.veil, el.under, el.card);
     root.classList.toggle('quiet', quiet);
     // a tap on the picture hides the words, and brings them back (Colin,
@@ -536,15 +608,15 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     if (!root) return;
     measure();
     const source = sourceOf(phase, pub);
-    const web = source === 'web' ? pub.life : null;
-    const m = st?.moment || null;
-    const viewing = source === 'web' && viewPic && Date.now() - viewAt < VIEW_FRESH_MS;
-    showPicture(source === 'web' ? (viewing ? viewPic : (web.frameUrl || '')) : pic);
+    const web = source === 'web' && !dream ? pub.life : null;
+    const m = dream || st?.moment || null;
+    const viewing = !!web && viewPic && Date.now() - viewAt < VIEW_FRESH_MS;
+    showPicture(dream ? dream.pic : web ? (viewing ? viewPic : (web.frameUrl || '')) : pic);
     const thought = web ? web.thought : m?.thought;
-    const said = web ? web.say : (phase === 'living' ? m?.say : '');
+    const said = web ? web.say : (phase === 'living' || dream ? m?.say : '');
     // one sentence on the screen: its words if it spoke, else the first of its thought
     setText(el.thought, said ? '' : oneSentence(thought));
-    setText(el.said, said ? `“${oneSentence(said)}”` : '');
+    setText(el.said, said ? `“${dream ? wordsOf(dream) : oneSentence(said)}”` : '');
     // THE WORLD ANSWERS (lucid, 2026-10-28): the one it spoke to, answering,
     // under its words, smaller (Colin: "a way for its environment to respond
     // back to it? a way for it to meet others inside its own dream?")
@@ -557,12 +629,14 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     const placeOf = (p) => { const t = String(p || '').trim(); return t.length > 44 ? t.slice(0, 43).trimEnd() + '…' : t; };
     // the world's own time, its first words ("dusk", "late afternoon": lucid's clock, 2026-10-29)
     const hourOf = (x) => String(x?.hour || '').split(',')[0].trim().slice(0, 24);
-    if (phase === 'living' && m) line = [`moment ${m.n ?? 0}`, placeOf(m.place), hourOf(m), m.busy ? (m.status || 'thinking') : ''].filter(Boolean).join(' · ');
+    if (dream) line = dreamLine(dream, placeOf);
+    else if (phase === 'living' && m) line = [`moment ${m.n ?? 0}`, placeOf(m.place), hourOf(m), m.busy ? (m.status || 'thinking') : ''].filter(Boolean).join(' · ');
     else if (web) line = [`moment ${web.n ?? 0}`, placeOf(web.place), hourOf(web), web.who === 'me' ? 'lived through the door' : web.who === 'nobody' ? 'time stopped' : awake(web) ? 'living on its own' : 'asleep', agoText(web.at)].filter(Boolean).join(' · ');
     else if (phase === 'resting' && m) line = `asleep · moment ${m.n ?? 0}${m.place ? ' · ' + placeOf(m.place) : ''}`;
     else if (phase === 'living') line = 'dreaming the first moment…';
     setText(el.status, line);
     el.line.hidden = !line;
+    paintPeople();
     // sharing, for the owner of a published life: one small word, not a button of its own
     const mine = !!pub?.ok && !!pub.mine && !watch;
     el.share.hidden = !(mine && pub.life);
@@ -582,7 +656,22 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     card(source);
   }
 
+  // the people it knows, by name, while it dreams: one press dreams of them, another lets it wander
+  function paintPeople() {
+    const show = dreaming && !!dream && people.length > 1;
+    el.people.hidden = !show;
+    if (!show) return;
+    const key = people.map((p) => p.id + p.name).join('|');
+    if (el.people.key !== key) {
+      el.people.key = key;
+      for (const n of [...el.people.childNodes]) n.remove();
+      for (const p of people) { const b = btn(p.name, 'life-person', () => dreamOf(p.id)); b.setAttribute('aria-label', `dream of ${p.name}`); b.who = p.id; el.people.append(b); }
+    }
+    for (const b of el.people.childNodes) b.setAttribute('aria-pressed', String(b.who === of));
+  }
+
   // what stands between here and the life, only when something does
+  const m0 = () => st?.moment || null;   // (the last moment it lived while this y3kode ran: a picture, if there is one)
   function card(source) {
     const c = el.card;
     for (const n of [...c.childNodes]) n.remove();
@@ -616,6 +705,11 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
       c.append(h('b', null, `y3kode ${engine.version} cannot put this life to sleep`));
       note(`This life is lived on this computer by another hand (lucid's own door). From y3kode ${LIFE_DOOR_ENGINE}, "go to sleep" reaches it.`);
       if (engine.update) c.append(btn('update y3kode', 'create-go', () => doUpdate())); else appButton(c);
+    } else if (phase === 'resting' && engine?.update && engine.version && !versionAtLeast(engine.version, LIFE_DREAM_ENGINE) && !m0() && source !== 'web' && !updating) {
+      // a y3kode that can wake it, but has no way to show what it dreams of: a black screen, said
+      c.append(h('b', null, 'it is asleep, and dreaming'));
+      note(`From y3kode ${LIFE_DREAM_ENGINE} you can see what it dreams of: days it has lived, with the people it knows. This computer has ${engine.version}.`);
+      c.append(btn('update y3kode', 'create-go', () => doUpdate()));
     } else show = false;
     c.hidden = !show;
   }

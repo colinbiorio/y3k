@@ -142,6 +142,9 @@ of its own, hosted by their account. The rails around the room are its places.
   answer, in your presence's own voice; each moment it lives there becomes a
   line of your presence's journal, so the one in the room remembers it. It
   asks on the computer before it starts, and rests when nobody is watching.
+  Asleep, it dreams of days it lived (`y3k-code/dream.mjs`): the page goes back over
+  its own moments, a scene at a time, with the people it knows; nothing thinks, and
+  nothing leaves the computer.
   Between its moments it keeps moving: a view about every 0.7s, here and,
   while someone watches a published life, from afar (`/api/life/view`).
 - **The app, by the name** (`src/download-glyph.js`) — the browser tab's own
