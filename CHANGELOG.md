@@ -72,6 +72,13 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
