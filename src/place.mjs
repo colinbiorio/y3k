@@ -87,7 +87,7 @@ export function readPlace(text, { colorOf } = {}) {
         else if (kind === 'sea') p.sea = /^(none|off|gone)$/i.test(rest) ? null : { c: b.c[0] || '#12384a', y: clampN(fin(b.n[0], -2), -30, 20), swell: clampN(fin(b.n[1], 0.3), 0, 3) };
         else if (kind === 'land') {
           if (/^(none|off|gone)$/i.test(rest)) { p.land = null; continue; }
-          on = p.land = { kind, c: b.c[0] || '#4a4640', c2: b.c[1] || null, made: new Map(), vars: [], h: null, paints: [], cost: { nodes: 0, noise: 0 }, src: [line] };
+          on = p.land = { kind, c: b.c[0] || '#4a4640', c2: b.c[1] || null, made: new Map(), vars: [], steps: [], h: null, paints: [], cost: { nodes: 0, noise: 0 }, src: [line] };
         } else if (kind === 'go') p.go = [clampN(fin(b.n[0], 0), -12, 12), clampN(fin(b.n[1], b.n.length === 1 ? 0 : -1), -12, 12)];
         else if (kind === 'eye') on = p.eye = { kind, turn: null, tilt: null, rise: null, x: null, z: null, src: [] };
         else if (kind === 'lamp') { if (b.n.length < 3) throw new Odd('a lamp needs a place'); if (p.lamps.length >= PLACE_MAX_LAMPS) throw new Odd(`more than ${PLACE_MAX_LAMPS} lamps`); p.lamps.push({ at: b.n.slice(0, 3).map((v) => clampN(v, -90, 90)), reach: clampN(fin(b.n[3], 8), 1, 60), c: b.c[0] || '#ffd9a0' }); }
@@ -119,7 +119,7 @@ export function readPlace(text, { colorOf } = {}) {
         if (m[2] && !had) throw new Odd(`${name} is not set yet`);
         const code = glsl(e, LAND_AT, on.made), to = 'lv' + on.vars.length;
         if (on.vars.length >= 20) throw new Odd('too many names');
-        on.vars.push(`float ${to}=${m[2] ? `(${had}${m[2]}${code})` : code};`); on.made.set(name, to); if (name === 'height') on.h = to; on.src.push(line);
+        on.vars.push(`float ${to}=${m[2] ? `(${had}${m[2]}${code})` : code};`); on.steps.push([name, m[2] || '', e]); on.made.set(name, to); if (name === 'height') on.h = to; on.src.push(line);
       } else if (on.kind === 'eye') {
         m = /^(turn|tilt|rise|x|z)\s*=\s*(.+)$/i.exec(line); if (!m) throw new Odd('that line says nothing I know');
         on[m[1].toLowerCase()] = expr(m[2], EYE); on.src.push(line);
@@ -163,6 +163,13 @@ function tooQuick(e) {
 export function eyeAt(eye, t, voice = 0, tap = 0) {
   const v = (e, lim) => (e ? clampN(fin(exprValue(e, { t, voice, tap }), 0), -lim, lim) : 0);
   return { turn: v(eye?.turn, 720), tilt: v(eye?.tilt, 40), rise: v(eye?.rise, 30), x: v(eye?.x, 40), z: v(eye?.z, 40) };
+}
+
+/** How high the land is there, worked out here as the card does it (place-stage.js landH): so that the eye is never in it. */
+export function landUp(land, x, z, t = 0) {
+  if (!land?.h) return -2; const at = { x, z, t, voice: 0, tap: 0 }; let h = -2;
+  for (const [name, op, e] of land.steps) { const v = exprValue(e, at), was = at[name]; at[name] = op === '+' ? was + v : op === '-' ? was - v : op === '*' ? was * v : v; if (name === 'height') h = at[name]; }
+  return Math.abs(h) < 200 ? clampN(h, -40, 60) : -2;
 }
 
 /** The lines of a place as blocks, each with what it is: `sky`, `snow`, `land`, `thing lighthouse`, `paint`… */
