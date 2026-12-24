@@ -423,12 +423,14 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   assert.match(del, /const gone = deleteAccount\(uid\);\n\s*if \(gone\.error\) return json\(400, gone\);\n(\s*\/\/.*\n)*\s*ownRelay\.forget\(uid\);/);
 });
 
-await ok('the stream: a key, the person\'s own sign-in, or nothing — no third branch', () => {
+await ok('the stream: a key, the person\'s own sign-in, a new account\'s first replies where the site offers them (test/first-replies.test.mjs), or nothing', () => {
   assert.match(streamRoute, /let pid; let useKey; let useModel; let ownP = null;\n/);
   const ladder = streamRoute.slice(streamRoute.indexOf(DECIDE), streamRoute.indexOf("res.writeHead(200, { 'content-type': 'text/event-stream'"));
   assert.match(ladder, /if \(key && typeof key === 'string'\) \{[\s\S]*\} else if \(own\) \{[\s\S]*\} else \{[\s\S]*return json\(200, \{ available: false \}\);\n\s*\}\n/);
-  assert.equal(ladder.split('} else if (').length - 1, 1, 'a third rung');
-  assert.ok(!/onHouse|houseHold|API_KEY|MODEL;/.test(codeOf(streamRoute)), 'the stream reaches for the site again');
+  assert.equal(ladder.split('} else if (').length - 1, 2, 'a fourth rung');
+  assert.ok(ladder.includes('} else if (firstAsked === true && presence && !opening && !page && !foreign && firstReplies.left(asNew(user))) {'), 'the first replies are for a line the person typed, and only while there are some');
+  assert.equal(codeOf(SERVER).split('firstReplies.key').length - 1, 1, 'the site\'s key is used in one place');
+  assert.ok(!/onHouse|houseHold|API_KEY|(?<!FIRST_)MODEL;/.test(codeOf(streamRoute)), 'the stream reaches for the site again');
 });
 
 await ok('the local variant stays gone: no file, no flag, no loopback bind, nothing that imports it', () => {

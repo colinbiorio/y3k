@@ -30,7 +30,7 @@ await ok('nobody is signed in and the house is far behind: the card is lifted, o
   assert.ok(!p.classes.has('entering') && p.classes.has('early') && p.classes.has('surfacing')); assert.equal(p.m.arrived(), true); p.m.lift(); assert.equal(p.els['login-form'].dataset.mode, 'signup');
 });
 await ok('someone, no answer, an error page, a shared link, or a house close behind: the door is main.js\'s, as it was', async () => {
-  for (const o of [{ user: { id: 'a' } }, { user: undefined }, { fails: true }, { status: 502 }, { search: '?h=00000000-0000-4000-8000-000000000000' }]) { const p = await page(o); await p.near(); assert.ok(p.classes.has('entering') && !p.classes.has('early'), JSON.stringify(o)); assert.equal(p.m.arrived(), false); }
+  for (const o of [{ user: { id: 'a' } }, { user: false }, { fails: true }, { status: 502 }, { search: '?h=00000000-0000-4000-8000-000000000000' }]) { const p = await page(o); await p.near(); assert.ok(p.classes.has('entering') && !p.classes.has('early'), JSON.stringify(o)); assert.equal(p.m.arrived(), false); }
   const q = await page(); assert.equal(q.m.arrived(), false); await q.near(); assert.ok(q.classes.has('entering'), 'lifted under main.js');
 });
 await ok('a press made too early is kept, said, and made once when the buttons answer; the last one counts; the switch works at once', async () => {

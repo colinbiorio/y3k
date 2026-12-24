@@ -297,7 +297,7 @@ await ok('the door: an account comes in through the intro, a guest still flares;
   assert.match(main, /async function revealCode\(asked = fetch\('\/api\/health'\)\.then\(\(r\) => r\.json\(\)\)\) \{/);
   const ent = main.slice(main.indexOf('// THE ENTRANCE.'), main.indexOf('// A way through to the other world.'));
   assert.match(ent, /if \(!needsTerms\(\)\) intro\.play\(\{ fromBlack: true \}\);\s*else intro\.dismiss\(\);/, 'the remembered door does not go straight into the intro');
-  assert.match(ent, /intro\.dismiss\(\);[^\n]*\n\s*done\(\);/, 'a guest keeps the first paint\'s ring');
+  assert.match(ent, /intro\.dismiss\(\);[^\n]*\n\s*doorstep\.lift\(\);/, 'a guest keeps the first paint\'s ring');
   assert.match(main, /poured: \(\) => \(sdfMercury && merc\.whenPoured \? merc\.whenPoured\(\) : Promise\.resolve\(true\)\)/);
 });
 

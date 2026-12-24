@@ -370,6 +370,9 @@ export function accountTag(uid, purpose) {
 // an account by its id, as a session would show it (hours.mjs: y3kode's own key)
 export function userById(uid) { const u = accounts.find((a) => a.id === uid); return u ? publicUser(u) : null; }
 
+// when an account was opened, for the server's own counting (first-replies.mjs); no page is told it here
+export const openedAt = (uid) => accounts.find((a) => a.id === uid)?.createdAt || 0;
+
 export function sessionUser(req) {
   const s = verifySession(parseCookies(req)[COOKIE]);
   if (!s) return null;

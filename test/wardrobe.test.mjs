@@ -24,7 +24,7 @@ ok('a sentence or a question is left for a mind', () => {
 });
 ok('only while nothing here can think, and never in someone else\'s room', () => {
   const f = main.slice(main.indexOf('function sayWord('), main.indexOf('function sendChat('));
-  assert.match(f, /if \(viewing\(\) \|\| canLive\(\) \|\| !nothingChosen\(\)\) return false;/);
+  assert.match(f, /if \(viewing\(\) \|\| canLive\(\) \|\| !nothingChosen\(\) \|\| firstOn\(\)\) return false;/);
   assert.ok(!/fetch|respond|handle\(/.test(f), 'a word costs a request');
   const s = main.slice(main.indexOf('function sendChat('), main.indexOf('function sendChat(') + 4500);
   assert.ok(s.indexOf('runKommand(text)') < s.indexOf('sayWord(text)') && s.indexOf('sayWord(text)') < s.indexOf('handle(text, img)'));

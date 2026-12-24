@@ -303,6 +303,7 @@ const PRICES = [
   [/fable-5|mythos-5/i,        { in: 10, out: 50 }],
   [/opus-(4[-.][5678]|5)\b/i,  { in: 5, out: 25 }],
   [/sonnet-5\b/i,              { in: 2, out: 10 }],
+  [/haiku-5[-.]5/i,            { in: 0.1, out: 0.5 }],
   [/haiku-4[-.]5/i,            { in: 1, out: 5 }],
   // older generations, and the fallback for anything unrecognised in the family
   [/fable|mythos/i,            { in: 25, out: 125 }],
