@@ -985,7 +985,7 @@ console.log('\na microphone that cannot listen, and one that went away:');
       assert.ok(from > 0 && to > from);
       const heard = async (text, { busy = false, voiceMode = true } = {}) => {
         const log = [];
-        const d = { dictation: null, busy, voiceMode, lastInterim: '', heardThisListen: false, showCaption() {}, computerLine: (t) => /^do: /.test(t),
+        const d = { dictation: null, busy, voiceMode, lastInterim: '', heardThisListen: false, showCaption() {}, computerLine: (t) => /^do: /.test(t), hearing: { part() {} }, passedBy: () => false, onListenEnded() {},   // (who is spoken to: address.test.mjs)
           voice: { stopListening: () => log.push('let go') }, queueMessage: (t) => log.push('queued'), handle: (t) => log.push('turn'), armListen: () => log.push('listens'), setTimeout: (fn, ms) => { assert.equal(ms, 300); fn(); } };
         new Function('d', `with (d) { return ({ ${main.slice(from, to)}\n} }).onTranscript; }`)(d)({ text, final: true });
         return log;

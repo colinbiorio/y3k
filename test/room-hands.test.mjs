@@ -854,6 +854,7 @@ function reachRig() {
     let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '';
     const account = { username: 'wren' };
     const homeRun = { get working() { return d.env.homeRun; } };
+    const hearing = { tell: () => null };   // (who is spoken to: address.test.mjs)
     const browsesHere = () => d.env.browse, handsHere = () => d.env.offered;
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
@@ -1117,7 +1118,7 @@ function replyRig() {
   const room = new Function('d', `
     const { log, body, score, speedReadout, REFUSED } = d;
     let busy = false, roomGen = 1, replySpeaker = null, currentMood = 'calm', voiceMode = false;
-    const nothing = () => {}, no = () => false, setTimeout = () => 0, clearTimeout = nothing;
+    const nothing = () => {}, no = () => false, setTimeout = () => 0, clearTimeout = nothing, hearing = { spoke() {} };
     const setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = nothing;
     const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, flushQueued = () => { log.order.push('queue'); return false; }, tryHandsBack = no, wakeCanShow = no, scrubTags = (t) => t;
     const settings = { getActive: () => null, speakWith: () => ({}) };

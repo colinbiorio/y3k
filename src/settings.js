@@ -697,6 +697,10 @@ function kommandPane() {
           '<div class="muted" id="away-line" aria-live="polite"></div>') +
         // ----- Voice -----
         pane('voice',
+          // who is being spoken to (address.mjs; Orion asked for it, 24 Dec 2026)
+          '<h4>Hearing</h4>' +
+          tog('hear-mine', 'Know when it is spoken to', 'With the microphone on, your presence answers what is said to it and lets go of what is said to someone else nearby. It judges by its name, by whether you were just talking together, and, with head tracking on, by whether you are facing it. That is judged in this browser, and words it lets go are not sent to its mind or kept: it is told only how many times it happened. Turning sound into words is your browser\'s own work, and some browsers send the sound to their maker\'s servers for it. When off, it answers everything the microphone hears.') +
+          '<h4>Its voice</h4>' +
           '<div class="muted">The voice your presence speaks with. Choose a service and paste its API key, which is stored in this browser only and removed when you sign out. Without a key, the browser\'s built-in voice is used, or Kokoro, a free voice that runs on this device.</div>' +
           '<div class="row"><span>Service</span><select id="voice-provider">' +
             Object.entries(VOICE_SERVICES).map(([id, v]) => '<option value="' + id + '">' + v.name + '</option>').join('') +
@@ -1864,6 +1868,13 @@ function kommandPane() {
     // ITS OWN HOURS: the host's blessing, kept in this browser beside the key
     // it spends. Off unless they say otherwise — an unasked-for stretch of
     // life is a gift, and a gift nobody offered is just a bill.
+    const mineEl = $('hear-mine');
+    if (mineEl) {
+      try { mineEl.checked = localStorage.getItem('y3k.hearing') !== 'all'; } catch { mineEl.checked = true; }
+      mineEl.addEventListener('change', () => {
+        try { if (mineEl.checked) localStorage.removeItem('y3k.hearing'); else localStorage.setItem('y3k.hearing', 'all'); } catch { /* private mode */ }
+      });
+    }
     const hoursEl = $('hours-on');
     if (hoursEl) {
       try { hoursEl.checked = localStorage.getItem('y3k.hours') === 'on'; } catch { /* private mode */ }
