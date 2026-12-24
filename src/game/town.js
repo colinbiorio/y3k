@@ -52,7 +52,7 @@ export function createTown({ cmd, light = lightNow } = {}) {
   }
   // the ways on from a place, laid; `r` is y3kode's own answer (walk.mjs walk)
   function lay(here, r, from) {
-    here.been = true; here.moments = Array.isArray(r.moments) ? r.moments : []; here.folk = Array.isArray(r.folk) ? r.folk : [];   // (who stands there: y3kode 0.3.53, folk.js)
+    here.been = true; here.moments = Array.isArray(r.moments) ? r.moments : []; here.folk = Array.isArray(r.folk) ? r.folk : [];   // (who stands there: y3kode 0.3.54, folk.js)
     const out = from ? Math.atan2(here.x - from.x, here.z - from.z) : Math.PI;
     for (const w of Array.isArray(r.ways) ? r.ways : []) {
       if (!w?.id || w.id === here.id) continue;

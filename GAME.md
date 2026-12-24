@@ -139,7 +139,7 @@ on the person's own computer, there is a third place, **the town it lives in**
   woken. Where there is no life, or y3kode is older than 0.3.52, the map has the two places it had.
 - **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median and 95th, with sixteen places standing. A phone was
   looked at only at a phone's size on the same Mac. Pictures are held for the nearest twenty.
-- **The people it met stand there** ([`folk.js`](src/game/folk.js), [`folk-art.js`](src/game/folk-art.js), y3kode 0.3.53),
+- **The people it met stand there** ([`folk.js`](src/game/folk.js), [`folk-art.js`](src/game/folk-art.js), y3kode 0.3.54),
   each by the place they were last spoken with, in a body cut from the life's own few words about them: "silver hair pinned
   loosely" is a bun, "sleeves rolled" bares the arms, "stooped" bends the back. What is not said is left plain. They turn to
   whoever comes, their eyes first, and whoever said what is being read lifts a hand; one who said it and stands elsewhere

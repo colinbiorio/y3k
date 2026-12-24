@@ -5,21 +5,50 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The people it met, in bodies of their own** (y3kode 0.3.53; `y3k-code/walk.mjs`, `src/game/folk.js`,
+- **2026-12-24** (latest) — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
   met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
   walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
-  No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.52) on the person's own computer.
-- **2026-12-24** — **Walk through the town it lives in** (y3kode 0.3.52; `y3k-code/walk.mjs`, `src/life.js`).
+  No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.54) on the person's own computer.
+- **2026-12-24** — **Walk through the town it lives in** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/life.js`).
   Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
   the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
   life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
   Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
   it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
   neither woken nor changed. "let it dream" goes back.
+- **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
+  Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
+  the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
+  minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
+  computer is kept awake while there is work:** while a turn runs, on battery too; while a command or a helper works
+  in the background, or while keep going, a line waiting for a limit's reset, or burn is due to go on by itself, only
+  while it is plugged in (macOS's own rule for that kind of hold). The screen still sleeps, and a closed lid still
+  puts the computer to sleep. One switch, in kode's context panel, on unless switched off; under it, what holds at
+  this moment. **A sleep is said:** if the computer slept while there was something to stay awake for, each
+  conversation that is up says from when to when, once, and keeps the line. **Keep going tries again after a dropped
+  connection:** a turn cut off because the provider could not be reached ("Can't reach the API server", "Your computer
+  went to sleep mid-response") was left where it fell when the turn was the person's, and counted towards the three
+  failures that pause the switch when it was its own. Now either is tried again after a minute, then two, five, ten,
+  fifteen, and every half hour, and the banner says when; the person speaking takes it back. **Message times are
+  true:** the engine's file kept no time for a message, so a conversation read back from it showed every tool card
+  with the minute the page was opened ("hundreds of messages in a row read 12:07 am"). Each row keeps its time now,
+  and the page shows none where none was kept (rows written before this have none). **Keep going takes the checklist
+  first:** with nothing asked, the coder is told to take the first thing open on the list it keeps with the person,
+  and to say in one line what the person can do now that they could not; it chooses by itself only when the list is
+  empty. The sheet that asks for the switch says all of this, and the terms have a line (`terms-awake`). Tests:
+  `test/awake.test.mjs`, with a stand-in for caffeinate (no test holds this computer awake). Not tried: a night on a
+  real Mac left alone.
 - **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
   `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
   stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle

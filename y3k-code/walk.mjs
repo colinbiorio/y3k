@@ -1,4 +1,4 @@
-// A WALK THROUGH WHERE A LIFE HAS LIVED (2026-12-24, 0.3.52). Asleep, its days came back to the page a scene at a time
+// A WALK THROUGH WHERE A LIFE HAS LIVED (2026-12-24, 0.3.54). Asleep, its days came back to the page a scene at a time
 // (dream.mjs), and the town they happened in could only be watched going by. lucid keeps every place it has stood in
 // (life/places.json, life/places/<id>.jpg) and the journal says how it went from one to another. Those are the streets:
 // a place leads where the life went from it, or came to it from, and nowhere it has not been.
@@ -11,7 +11,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const WAYS_MAX = 5;           // the ways on from a place
-export const FOLK_MAX = 3;           // the people who stand in one place (0.3.53)
+export const FOLK_MAX = 3;           // the people who stand in one place (0.3.54)
 export const HERE_MAX = 6;           // what is remembered in one place, the newest first
 const LOOKS_MAX = 160, NAME_MAX = 40, PICTURE_MAX = 2 * 1024 * 1024;
 const PLACE = /^p\d{1,8}$/;
@@ -58,7 +58,7 @@ export function waysFrom(town, id, from = '') {
   return out.map((p) => ({ id: p.id, name: called.get(p.id), ...(p.id === from ? { back: true } : {}) }));
 }
 
-// WHO STANDS WHERE (0.3.53; the game gives them bodies, src/game/folk.js): each person it has spoken with, in the place it
+// WHO STANDS WHERE (0.3.54; the game gives them bodies, src/game/folk.js): each person it has spoken with, in the place it
 // last did, and how they look in lucid's own words. Known by the name it knows them by; without one, by their looks alone.
 export function folkOf(town, others) {
   const met = new Map();   // person → { place, n }

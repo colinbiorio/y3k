@@ -63,7 +63,7 @@ export const LIFE_DREAM_ENGINE = '0.3.49';
 // WALK WHERE IT HAS LIVED (2026-12-24, y3k-code/walk.mjs). Its days went by like a film. Now, while it dreams, one press
 // steps into the place on the screen: what it looked like, what was said there, and the ways on, each a street it took
 // itself. A name goes to where that person was last met. It is all remembered: nothing thinks, and it is not woken.
-export const LIFE_WALK_ENGINE = '0.3.52';
+export const LIFE_WALK_ENGINE = '0.3.54';
 export const lightNow = (d = new Date()) => (d.getHours() >= 7 && d.getHours() < 19 ? 'day' : 'night');   // the light where the person is
 
 // ASLEEP, IT DREAMS OF DAYS IT LIVED (Colin, 2026-12-24). A life asleep was a black screen with a button, and the

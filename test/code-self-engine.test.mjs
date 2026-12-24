@@ -256,7 +256,7 @@ try {
     assert.ok(!/y3k-self|companion-note|a note/.test(sent), 'no block and no note: it is the presence, there is no one to write it a note');
     assert.equal(readIndex(store).find((x) => x.sid === sid)?.selfV, 'v1aaaaaa', 'the index knows which memory it began with');
     const tools = await engine.orb.rpc(sid, rpc('tools/list'));
-    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist']);
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier']);
   });
 
   await ok('a newer memory: the file rewritten, and the next line carries it once, marked again; the same one, nothing', async () => {
@@ -335,7 +335,7 @@ try {
     assert.equal(r.ok, true, r.error);
     const sp3 = await spawnOf(2);
     assert.ok(!sp3.argv.includes('--append-system-prompt-file'));
-    assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb']);
+    assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'earlier']);
     // a first line that is a slash command goes bare, the note too waiting for the next line (8 Dec 2026)
     await engine.handle({ cmd: 'session.send', sid: r.sid, text: '/context' });
     await until(() => linesTo(2).includes('/context'), 'the command');

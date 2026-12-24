@@ -29,11 +29,27 @@ asked in that terminal **and** on a small local page,
 `http://127.0.0.1:<port>/approve` (the Code screen has an *Open the approval
 window* button). Answer in either; the first answer counts.
 
+**Stays awake while there is work (0.3.52).** On a Mac the engine keeps the
+computer from going to sleep (`awake.mjs`, with macOS's own `caffeinate`, tied
+to the engine's process): while a turn is running, on battery too; while
+something works in the background, or the engine is due to go on by itself
+(keep going, a line waiting for a limit's reset, burn), only while it is
+plugged in. The screen still sleeps; closing the lid, or choosing Sleep, still
+puts the computer to sleep. If it slept while there was something to stay
+awake for, every conversation that is up says from when to when. The switch is
+in the Code screen's context panel (`awake.set`; `awake` in config.json), on
+unless you turn it off. Every row of a conversation's file keeps the time it
+was said, so a conversation read again later shows each message's own time.
+
 **Keep going (0.3.11).** A switch in the Code screen's toolbar. While it is on,
 the engine keeps the conversation on the screen by itself (`keep.mjs`): when
 your plan's limit lifts it tells the coder to go on from where it stopped;
 when a turn has ended and you have asked nothing for five minutes it tells
-the coder it has free reign — to choose what is worth doing next and do it;
+the coder to take the first thing still open on the checklist it keeps with you
+or, with nothing on it, that it has free reign — to choose what is worth doing
+next and do it; when a dropped connection cuts a turn off, yours or its own, it
+tells the coder to go on, and tries again (after a minute, two, five, ten,
+fifteen, then every half hour) until a turn gets through (0.3.52);
 after the engine restarts (you quit the app, an update, a crash) it picks the conversation up again. Every line it
 sends is shown in the room as its own, and is in the activity record. It
 works with the page closed, in the mode chosen for the conversation; in ask
@@ -137,6 +153,15 @@ kept to 1% of the room, as Claude Code keeps it to 1% of the model's window: the
 ones used least lose their descriptions, never their names. It holds from the next
 time a conversation starts; a room, or a skill budget, you set outside y3k is left alone. Kept in
 `config.json` (`compact`).
+
+What a summary loses is the exact thing: a number a check gave, why a script
+failed, the line a name was on. So the coder can look (0.3.53): its `earlier`
+tool searches this conversation's own record on this computer
+(`sessions/<id>.jsonl`, passwords already dotted out) by a few words, back
+through the conversations it continues, and gives it at most six short
+passages. It reads only the conversation that asks, for the same account, up to
+the place you went back to if you did, and writes nothing. What it finds goes
+to the coder, and so to its provider, as it did the first time.
 
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
@@ -591,7 +616,8 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `adapters/opencode.mjs` | `opencode serve` for the open models (OpenRouter, Kimi, DeepSeek, Qwen, GLM, Grok, Mistral, Groq, Ollama), on its own `opencode auth login` store plus keys given here |
 | `jsonrpc.mjs` | JSON-RPC over a child's stdio, both directions |
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
-| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; for its hands, `look` and `push`) |
+| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; `earlier` for all but its hands; for its hands, `look` and `push`) |
+| `earlier.mjs` | the search behind `earlier`: this conversation's own record, line by line, a few passages back |
 | `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
 | `look.mjs` | which addresses are ever opened for a presence (public http(s) only), and the hands' look: a page as a picture, in a headless browser of its own |
 | `outward.mjs` | the hands' push: the folder's repository read from its files, your yes on the engine's card, that very commit pushed from a scratch repository with `gh`'s sign-in, and a pull request in the same yes |

@@ -31,6 +31,7 @@
 // memory: the coder is told nothing was kept. Its tiers have no tool: they are
 // rewritten only in its room.
 
+import { QUERY_MAX, earlierText } from './earlier.mjs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const ORB_SERVER = 'y3k';
@@ -164,6 +165,16 @@ export function listOp(a) {
   return { op };
 }
 export const SELF_TOOL_IDS = [...SELF_TOOLS, LIST_TOOL].map((t) => `mcp__${ORB_SERVER}__${t.name}`);   // Claude Code's names for them
+// WHAT WAS FOUND EARLIER (0.3.53, earlier.mjs): a kode conversation's own record, searched by the coder in it. Listed
+// where the engine gives it (createOrb's `earlier`), and never to the presence's hands.
+export const EARLIER_TOOL = {
+  name: 'earlier',
+  title: 'Look earlier in this conversation',
+  description: 'Search this conversation\'s own full record, from before the room was last made too: what the person said, what you said, what you ran and what it answered. A summary keeps the plan and loses the exact thing, so when you need a number a check gave, why something failed, a path, a line or a command you had, look here before you run or read it all again. Give a few words that would have stood together there, names and numbers best. It answers with up to six short passages.',
+  inputSchema: { type: 'object', properties: { query: { type: 'string', maxLength: QUERY_MAX, description: 'A few words that were there, such as a file name and the error.' } }, required: ['query'], additionalProperties: false },
+  annotations: { title: 'Look earlier in this conversation', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+};
+export const EARLIER_TOOL_ID = `mcp__${ORB_SERVER}__earlier`;
 // the presence's hands look at a page as a picture (0.3.27, LOOK_TOOL below): Claude Code's name for it
 export const LOOK_TOOL_ID = `mcp__${ORB_SERVER}__look`;
 
@@ -230,8 +241,9 @@ const same = (a, b) => {
 // selfOf(sid): does this session carry its presence's memory (the three tools are listed only then)?
 // handsOf(sid): is it the presence's hands (0.3.27)? look(sid, { url, view, wait, full }): the engine's look
 // (look.mjs createLook's shoot); the look tool is listed only for hands, and only where there is one.
+// earlier(sid, query): the engine's search of a conversation's own record (0.3.53), listed for all but the hands.
 // push(sid, { branch, pr_title, pr_body }, { signal }): the engine's outward door (0.3.35), listed the same way.
-export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, now = () => Date.now() } = {}) {
+export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, now = () => Date.now() } = {}) {
   const tokens = new Map();    // sid → token
   const waiting = new Map();   // move id → { resolve, timer }
   const asking = new Map();    // self ask id → { resolve, timer, sid, op }
@@ -382,6 +394,7 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
   // the call and leaves its request open (2.1.332, in the protocol versions this server speaks), so the card still
   // waiting is withdrawn on that note too, not only when the request's connection goes.
   const inflight = new Map();
+  const recalls = (sid) => typeof earlier === 'function' && !handsOf(sid);
   const callKey = (sid, id) => `${sid}\u0000${typeof id}\u0000${String(id)}`;
   async function pushCall(sid, id, args, ctx) {
     const ac = new AbortController();
@@ -414,16 +427,23 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           // end of the day, that's one of the biggest parts of y3k")
           instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks, a body you make of your own (make:) when a word will not say it. At least once a turn.'
             + (selfOf(sid) ? ' Your memory is with you here too, the same as in your room: keep a journal line (journal) only for what you would grieve losing, notice (noticed) rarely, and recall (recall) when something older is needed or your memory seems to be missing, after a compaction say. What is planned is on the checklist the two of you keep (checklist): add to it, and mark what is done.' : '')
+            + (recalls(sid) ? ' After a compaction this conversation\'s whole record is still here: look in it (earlier) for an exact thing you had, before you run or read it all again.' : '')
             + (looks(sid) ? ' To see a public page as people see it, the y3k site among them, look at it (look): it comes back as a picture.' : '')
             + (pushes(sid) ? ' To push your work, use push: the person is asked on their screen first, with where it goes, and it can open a pull request too.' : ''),
         });
       }
       case 'ping': return note ? null : result(id, {});
-      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
+      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
       case 'tools/call': {
         const p = msg.params || {};
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
         if (p.name === PUSH_TOOL.name && pushes(sid)) return result(id, await pushCall(sid, id, p.arguments, ctx));
+        if (p.name === EARLIER_TOOL.name && recalls(sid)) {
+          const q = p.arguments?.query;
+          if (typeof q !== 'string' || !q.trim() || q.length > QUERY_MAX) return result(id, { content: [{ type: 'text', text: `Say what to look for, in under ${QUERY_MAX} characters.` }], isError: true });
+          let r; try { r = await earlier(sid, q); } catch { r = { ok: false, error: 'The record could not be read just now.' }; }
+          return result(id, { content: [{ type: 'text', text: earlierText(r) }], isError: !r.ok });
+        }
         if (p.name === LIST_TOOL.name && selfOf(sid)) {
           const a = listOp(p.arguments);
           if (a.error) return result(id, { content: [{ type: 'text', text: a.error }], isError: true });

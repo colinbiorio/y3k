@@ -66,7 +66,7 @@ export function startHost(port, { env = process.env, store = createStore(configD
   // engine.update, when the app says where the site is and where versions go
   const site = siteOrigin(env.Y3K_SITE || '');
   const update = site && env.Y3K_ENGINE_DIR ? { site, root: env.Y3K_ENGINE_DIR, restart: ({ version }) => post({ type: 'restart', version }) } : null;
-  const engine = createEngine({ store, consent, withdraw, env, bins, door: () => (orbPort ? `http://127.0.0.1:${orbPort}` : null), update });
+  const engine = createEngine({ store, consent, withdraw, env, bins, door: () => (orbPort ? `http://127.0.0.1:${orbPort}` : null), update, awake: {} });
   const orbServer = createOrbServer({ engine });
   orbServer.listen().then((p) => { orbPort = p; }).catch(() => { /* no orb tool, everything else as before */ });
   // WHOSE WINDOW (0.3.26, as http.mjs's events): the account its page last spoke for (each command carries its tag),

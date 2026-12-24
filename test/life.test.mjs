@@ -611,7 +611,7 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   assert.ok(!q.some((x) => x.ms >= 6000 && x.ms <= 14000), 'and nothing of it still waits');
   a.view.close(); q.length = 0;
   // walking there (LIFE_WALK_ENGINE)
-  const w = make('0.3.52'), walkBtn = () => document.body.querySelector('.life-walk'), ways = () => document.body.querySelectorAll('.life-way'), pics = () => [...document.body.querySelectorAll('img.life-frame')].map((x) => x.src || '').join(' ');
+  const w = make('0.3.54'), walkBtn = () => document.body.querySelector('.life-walk'), ways = () => document.body.querySelectorAll('.life-way'), pics = () => [...document.body.querySelectorAll('img.life-frame')].map((x) => x.src || '').join(' ');
   w.view.open(); await settle();
   assert.equal(walkBtn().hidden, false); assert.equal(ways().length, 0);
   walkBtn().click(); await settle(); assert.equal(w.asked.find((c) => c.cmd === 'life.walk').n, 7, 'into the place on the screen');
@@ -677,7 +677,7 @@ await ok('a name goes to where they were last met, a moment to where it was; som
   for (const q of [{ of: 'nobody' }, { id: '../p1' }, { n: 999 }, { id: 'p3' }, {}]) assert.equal(w.walk(q).place.id, 'p1', JSON.stringify(q));
   rmSync(dir, { recursive: true, force: true });
   assert.deepEqual(createWalk({ dir: () => dir, life: createDream({ dir: () => dir }).life }).walk({}), { ok: true, place: null }, 'a life not begun');
-  // who stands where (0.3.53): each in the place they last spoke, the newest first; no more of them than their name and looks
+  // who stands where (0.3.54): each in the place they last spoke, the newest first; no more of them than their name and looks
   const m = (n, w) => ({ n, with: w, say: 'x', answer: 'y' }), F = folkOf(new Map([['p1', { id: 'p1', moments: [m(1, 'o1'), m(4, 'o2')] }], ['p2', { id: 'p2', moments: [m(3, 'o1')] }]]), [{ id: 'o1', name: 'Ann', who: 'a tall woman', notes: ['private'] }, { id: 'o2', looks: 'a man' }, { id: 'o9', name: 'Cy', looks: 'never met' }, null]);
   assert.deepEqual([...F.at].map(([p, l]) => [p, l.map((o) => o.id)]), [['p2', ['o1']], ['p1', ['o2']]]); assert.deepEqual(F.all.get('o1'), { id: 'o1', name: 'Ann', looks: 'a tall woman', n: 3 }); assert.equal(folkOf(new Map(), null).all.size, 0);
 });

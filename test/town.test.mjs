@@ -14,7 +14,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // a town of rows and columns, asked for as y3kode answers (y3k-code/walk.mjs): five ways at the most, the way back first
 const W = 7, H = 6, id = (x, y) => `p${y * W + x + 1}`;
-function made({ version = '0.3.52', gone = new Set() } = {}) {
+function made({ version = '0.3.54', gone = new Set() } = {}) {
   const asked = [];
   const cmd = async (c) => {
     asked.push(c);
@@ -32,10 +32,10 @@ function made({ version = '0.3.52', gone = new Set() } = {}) {
 console.log('the town it lives in, in the game (src/game/town.js):');
 await ok('it is offered only where a life has lived and y3kode knows the way', async () => {
   assert.equal(await townThere(made().cmd), true);
-  const old = made({ version: '0.3.51' }); assert.equal(await townThere(old.cmd), false); assert.ok(!old.asked.some((c) => c.cmd === 'life.walk'), 'an older y3kode is not asked what it does not know');
+  const old = made({ version: '0.3.53' }); assert.equal(await townThere(old.cmd), false); assert.ok(!old.asked.some((c) => c.cmd === 'life.walk'), 'an older y3kode is not asked what it does not know');
   assert.equal(await townThere(async () => ({ ok: false, code: 'unpaired' })), false);
   assert.equal(await townThere(async () => { throw new Error('off'); }), false);
-  assert.equal(await townThere(async (c) => (c.cmd === 'engine.hello' ? { ok: true, version: '0.3.52' } : { ok: true, place: null })), false);
+  assert.equal(await townThere(async (c) => (c.cmd === 'engine.hello' ? { ok: true, version: '0.3.54' } : { ok: true, place: null })), false);
   assert.equal(await createTown({ cmd: async () => ({ ok: true, place: null }) }).begin(), false);
 });
 await ok('the first place stands ahead of the body; coming to one lays its ways, and only then', async () => {
