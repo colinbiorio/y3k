@@ -20,6 +20,7 @@
 // or nothing, lets it go. No mind is asked, so wondering costs nothing.
 //
 // Pure: no page, no clock of its own, no store unless given one. test/address.test.mjs.
+import { howFrom, howSaid } from './sound.mjs';
 
 // ---- words -------------------------------------------------------------------
 // folded for comparing: no case, no accents, no punctuation inside a word
@@ -157,6 +158,7 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
   let sign = '';             // why the line it is about to be handed was taken as for it
   let held = null;           // the line it is wondering about: { line, at }
   let over = null;           // they spoke while it was speaking: { said, left }, until it is told
+  let sound = null;          // how the last line for it sounded: { line, how }, until that line is told
   const notMe = new Set();   // names near its own that were somebody else's, for as long as the page is open
   let since = 0, looks = 0, aways = 0;   // the line being said: when it began, and how the face stood while it was
 
@@ -220,7 +222,7 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
   const hailed = (line) => /^\s*\p{L}+[\s,]+\p{Lu}\p{Ll}+/u.test(line);
 
   return {
-    open() { over = null; held = null; attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
+    open() { over = null; sound = null; held = null; attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
     part,
     // it has finished speaking (nothing said: nothing changes)
     spoke(words) { const w = String(words || '').trim(); if (!w) return; attend(); asked = /\?["')\]”’]*$/.test(w); },
@@ -256,10 +258,13 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
     },
     // they spoke while it was speaking (cutin.mjs): what it had said, and what it had not
     cutIn({ said, left }) { over = { said: String(said || '').slice(-OVER_MAX), left: String(left || '').slice(0, OVER_MAX) }; },
+    // how that line sounded (sound.mjs), for the turn that carries the same line and no other
+    sounded(line, how) { sound = how ? { line, how } : null; },
     // what the presence is told with the line it is handed, once: { sign, near, over } or null
-    tell() {
-      const t = sign || near || over ? { sign, near, ...(over ? { over } : {}) } : null;
-      sign = ''; near = 0; over = null;
+    tell(line) {
+      const how = sound && sound.line === line ? sound.how : null;
+      const t = sign || near || over || how ? { sign, near, ...(over ? { over } : {}), ...(how ? { how } : {}) } : null;
+      sign = ''; near = 0; over = null; sound = null;
       return t;
     },
   };
@@ -280,7 +285,8 @@ export function heardFrom(h) {
   const sign = SIGNS.has(h.sign) ? h.sign : '';
   const text = (s) => (typeof s === 'string' ? s.replace(/[<>\[\]`"\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, OVER_MAX) : '');
   const over = h.over && typeof h.over === 'object' && text(h.over.said) ? { said: text(h.over.said), left: text(h.over.left) } : null;
-  return near || sign || over ? { near, sign, ...(over ? { over } : {}) } : null;
+  const how = howFrom(h.how);
+  return near || sign || over || how ? { near, sign, ...(over ? { over } : {}), ...(how ? { how } : {}) } : null;
 }
 export const OVER_MAX = 240;
 // THEY SPOKE OVER IT (24 Dec 2026; Colin: "allowing it to either wait or continue its sentence. it should be
@@ -291,8 +297,9 @@ const HOW = { name: 'they called you by name', talk: 'they were already talking 
 // Words alone do not say who "did the plumber come by" was for; what the talk was about does, and only the mind has
 // read that. Offered where nothing but the talk itself spoke for the line: never when it was called, faced, or told.
 const NOT_ME = 'Nothing but that says it was for you, and other people may be in the room, so before anything else ask who it was said to. The test: if an honest answer would have to be that you have no hands, no car, no errands or no part in it, or that you know nothing of the person, the thing or the plan it takes for granted, it was said to somebody in the room who does. Then do not play along and do not explain. Write <<not me>> as your whole reply, with no words and no tag: your body will ask whether it was for you, and nothing of the line is kept. Everything else is for you, and you answer it as you would any other line: a story, a feeling, news of their day or of people you have not met, a question about the world, about you or about what you two were saying.';
+const HOW_HINT = (hostName, how) => ` HOW IT SOUNDED, measured on ${hostName}'s device: ${howSaid(how)}. Those are rough numbers and not the sound itself. Let them shape your answer as a voice would, its length, its pace, its warmth, without reciting them. They do not say what someone feels or who is speaking, so never state either as a fact; where they and the words pull apart and it matters, ask lightly or leave room. Usually there is nothing in them to remark on.`;
 export const HEARD_HINT = (hostName, h) => `
 
-WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.near
+WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.how ? HOW_HINT(hostName, h.how) : ''}${h.near
   ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
   ? (h.over ? OVER_HINT(hostName, h.over) : '') + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;

@@ -102,6 +102,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // 2026) are the account's yes in the same way.
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room',
   'y3k.consent.microphone',   // the open microphone (main.js micAgreed)
+  'y3k.consent.sound-how', 'y3k.hearing.how',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
@@ -1028,7 +1029,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, lived, foreign });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, heard, lived, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------

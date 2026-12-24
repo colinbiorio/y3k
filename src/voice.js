@@ -167,7 +167,7 @@ export async function setHearsHere(on, { R = SpeechRecognition, waitMs = 300000 
   } catch { return false; }
 }
 
-export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS, silenceOf = null }) {
+export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS, silenceOf = null, keepsSound = null }) {
   const sttSupported = Boolean(SpeechRecognition);
   let recog = null;
   let listening = false;
@@ -202,7 +202,9 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     if (micStream) releaseMic();
     const since = letGo;
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    // (a browser's noise filter takes out music, breath and a sigh, which are part of how something was said)
+    const how = !!keepsSound?.();
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: how ? { noiseSuppression: false } : true }); }
     catch { return false; }
     // let go of since, or another listen opened one first: this one is closed at once
     if (since !== letGo || micStream) { stream.getTracks().forEach((t) => t.stop()); return !!micStream; }
@@ -212,7 +214,27 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     meterAnalyser = ctx.createAnalyser();
     meterAnalyser.fftSize = 512;
     meterSrc.connect(meterAnalyser); // read-only: never connected to destination
+    if (how) keepSound(ctx, meterSrc);
     return true;
+  }
+  // THE SOUND OF THE LINE BEING SAID (sound.mjs), held in this page's memory only while the person has agreed to it: the
+  // last half minute at most, let go as each line is taken, and when the microphone closes.
+  let ear = null, heardSound = [];
+  async function keepSound(ctx, src) {
+    try {
+      await ctx.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
+      if (meterSrc !== src) return;                      // closed while that was loading
+      ear = new AudioWorkletNode(ctx, 'y3k-ear', { numberOfInputs: 1, numberOfOutputs: 0 });
+      ear.port.onmessage = (e) => { if (!keepsSound?.()) { heardSound = []; return; } heardSound.push(e.data); if (heardSound.length > 300) heardSound.shift(); };
+      src.connect(ear);
+    } catch { ear = null; }                              // no worklets here: the words alone, as before
+  }
+  /** the samples since the last time (16,000 a second), or null; they are gone from here once taken */
+  function takeSound() {
+    const parts = heardSound; heardSound = [];
+    if (!parts.length) return null;
+    const all = new Float32Array(parts.length * 1600); parts.forEach((p, i) => all.set(p, i * 1600));
+    return all;
   }
   // EVERY METER HANDS TWO NUMBERS ON (2026-10-22): the level it always did,
   // and the voice's dominant frequency from the same analyser's spectrum
@@ -238,7 +260,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     letGo += 1;
     stopMeter();
     try { meterSrc?.disconnect(); meterAnalyser?.disconnect(); } catch { /* ignore */ }
-    meterSrc = null; meterAnalyser = null;
+    meterSrc = null; meterAnalyser = null; if (ear) ear.port.onmessage = null; ear = null; heardSound = [];
     micStream?.getTracks().forEach((t) => t.stop());
     micStream = null;
   }
@@ -270,7 +292,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let interim = '';
     let done = false;
     let quiet = 0;
-    let spoke = false;
+    let spoke = false, worded = false;
     const mine = recog;
     const finish = () => {
       if (done) return;
@@ -291,6 +313,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
 
     recog.onspeechstart = () => { spoke = true; };
     recog.onresult = (e) => {
+      if (!worded) { worded = true; heardSound = heardSound.slice(-25); }   // the sound of the line begins about here, not with the door that shut a minute ago
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
@@ -662,6 +685,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     startListening,
     stopListening,
     overhear,
+    takeSound,
     releaseMic, // free the persistent mic when a voice session fully ends
     toggle() { listening ? stopListening() : startListening(); },
     speak,

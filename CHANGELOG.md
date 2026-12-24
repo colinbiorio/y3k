@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
+- **2026-12-24** (latest) — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
+  "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
+  how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
+  under it. Those few numbers go with the words, and its mind is told they are not a feeling and not a name. A line for someone
+  else is not measured, and for this no sound leaves the device.
+- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
   so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
   "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
   listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn

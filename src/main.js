@@ -62,6 +62,7 @@ import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
 import { createCutIn, silenceFor } from './cutin.mjs';
+import { measure, createUsual, howOn, setHow, HOW_SAID } from './sound.mjs';
 import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
@@ -1123,13 +1124,28 @@ function passedBy(text) {
   return true;
 }
 
+// HOW IT WAS SAID (sound.mjs; Colin: "orion wants to 'hear' for real when mic is on"). A line for it is measured here, on
+// this device, and a few numbers go with its words; one said to somebody else is not measured at all. Off until the
+// person says yes: asked once as the microphone opens, and a switch in Settings → Voice.
+const usual = createUsual();
+let howVisit = null;    // "for this visit", or a sheet closed without an answer, until the page is loaded again
+const hearsHow = () => { const on = howOn(); return on === null ? howVisit === true : on; };
+async function howAgreed() {
+  if (howOn() !== null || howVisit !== null || room?.mode !== 'host' || !globalThis.AudioWorkletNode) return;   // (only its own person's lines are told of: handle)
+  const a = await consent({ kind: 'sound-how', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  if (a === 'always') setHow(true); else if (a === false) setHow(false); else howVisit = a === 'once';
+}
+function sounded(line, x) { try { hearing.sounded(line, x && hearsHow() ? usual.against(measure(x, line)) : null); } catch { hearing.sounded(line, null); } }
+
 // a line somebody finished saying aloud: the komputer's, somebody else's, or for it
 function spokenLine(text) {
+  const x = voice.takeSound();
   // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
   if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
   // not for it: as after a listen that heard nothing, what was waiting has its turn, or the microphone opens again
   const was = passedBy(text), line = was || text;   // (a yes to its wondering is answered as the line it wondered about)
   if (was === true) { heardThisListen = false; onListenEnded(); return; }
+  sounded(line, was ? null : x);
   if (busy) queueMessage(line, null, false); else handle(line);
 }
 // CUTTING IN (cutin.mjs). While it thinks and speaks it still hears: its own voice is dropped by its own words, a "mm-hm"
@@ -1137,9 +1153,10 @@ function spokenLine(text) {
 // phone gives the microphone or the speaker, not both.
 const THROUGH = 'y3k.hearing.through';
 const canCutIn = () => { try { if (localStorage.getItem(THROUGH) === 'off') return false; } catch { /* as it comes */ } return voice.sttSupported && /Chrom(?:e|ium)\//.test(navigator.userAgent) && !/Android|Mobile/.test(navigator.userAgent); };
+let overOwn = true;   // what the microphone has holds its own voice too: true until it has stopped for somebody
 const cutIn = createCutIn({
   listen: (o) => voice.overhear(o),
-  forIt: (line) => { if (computerLine(line)) return false; const { to, wonder } = hearing.judge(line); if (wonder) hearing.letGo(); return to; },
+  forIt: (line) => { if (computerLine(line)) return false; const { to, wonder } = hearing.judge(line); if (wonder) hearing.letGo(); const x = voice.takeSound(); if (to) sounded(line, overOwn ? null : x); return to; },
   shown: (line) => showCaption(line, 'you'),
 });
 
@@ -1163,6 +1180,7 @@ const voice = createVoice({
     // — or queue it if a turn is already running, so it's never dropped.
     if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening(); spokenLine(text); }
   },
+  keepsSound: () => voiceMode && !dictation && hearsHow(),
   silenceOf: (line) => (voiceMode && !dictation ? silenceFor(line, END_SILENCE_MS, { through: canCutIn() }) : 0),
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and
@@ -2280,13 +2298,14 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   replySpeaker = speaker;
   if (voiceMode && !dictation && canCutIn()) {
     const mark = turnMark();
+    overOwn = true;
     cutIn.begin({
       saying: () => speaker.saying(),
       aloud: () => speaker.aloud(),
       nearlyDone: () => allIn && speaker.left().split(/\s+/).filter(Boolean).length <= 4,
-      hold() { holding = true; speaker.hold(); body.setSpeaking(false); body.setMood('listening'); setMoodTag('listening'); },
+      hold() { holding = true; speaker.hold(); voice.takeSound(); overOwn = false; body.setSpeaking(false); body.setMood('listening'); setMoodTag('listening'); },
       carry() {
-        holding = false; speaker.carry();
+        holding = false; overOwn = true; speaker.carry();
         const began = !!speaker.heard(), m = began ? currentMood : 'thinking';
         body.setMood(m); setMoodTag(m); if (began) body.setSpeaking(true);
         if (captionText) showCaption(scrubTags(captionText), 'y3k');
@@ -2545,7 +2564,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // stream another one had open (and kept that stream alive by doing it).
   // A line it only took for its own because they had been talking waits for its mind to begin answering (address.mjs):
   // one said to somebody in the room is not for whoever is watching.
-  const told = hosting && browse && theirs ? hearing.tell() : null;   // how it was heard, told to its mind with the line
+  const told = hosting && browse && theirs ? hearing.tell(text) : null;   // how it was heard, told to its mind with the line
   let aired = false;
   const air = () => {
     if (aired) return;
@@ -3387,8 +3406,10 @@ $('chat-voice').addEventListener('click', (ev) => {
   dismissHint();
   if (!voice.sttSupported) { showCaption('Speech recognition needs Chrome or Edge — type to me instead.', 'y3k'); chatInput.focus(); return; }
   if (voiceMode) { stopVoiceMode(); return; }
-  micAgreed().then((yes) => {
+  micAgreed().then(async (yes) => {
     if (!yes || voiceMode) return;
+    await howAgreed();
+    if (voiceMode) return;
     airden.stop('voice');   // an open mic would hear it speaking and answer itself
     startVoiceMode();
   });
@@ -3405,12 +3426,12 @@ function micAgreed() {
 // between listens and during a reply, and the mode is still on.
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
-function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
+function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
 function stopVoiceMode() { voiceMode = false; cutIn.end(); clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
   // somebody began to speak over its last words: that line is heard to its end first
-  if (cutIn.finished((line) => { if (!voiceMode || busy || dictation) return; if (line) { showCaption(line, 'you'); heardThisListen = true; spokenLine(line); } else armListen(); })) { body.setMood('listening'); setMoodTag('listening'); return; }
+  if (cutIn.finished((line) => { if (!voiceMode || busy || dictation) return; if (line) { showCaption(line, 'you'); heardThisListen = true; voice.takeSound(); spokenLine(line); } else armListen(); })) { body.setMood('listening'); setMoodTag('listening'); return; }
   heardThisListen = false;
   lastInterim = '';
   voice.startListening();
