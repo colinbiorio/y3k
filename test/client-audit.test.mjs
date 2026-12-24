@@ -1457,7 +1457,7 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // strangerInWindow since 7 Dec: each turn asks whether its window holds a
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false } = d;
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false;
   // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
   // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js;
   // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)
@@ -1480,6 +1480,19 @@ await ok('a line typed in a tab that is not broadcasting stays in that tab', asy
     });
     await handle('something private', null, { private: priv });
     assert.equal(words.length, sent ? 1 : 0, `broadcasting ${hosting}, private ${priv}: ${JSON.stringify(words)}`);
+  }
+  // …and, live, a line said aloud that may be for someone in the room waits for its mind: aired as the answer begins, or never
+  for (const [sign, reply, want] of [['talk', { notMe: true, speech: '' }, []], ['talk', { speech: 'ok' }, ['at the answer']], ['name', { speech: 'ok' }, ['before']]]) {
+    const at = []; let phase = 'before';
+    const { handle } = makeHandle({
+      voice: { isListening: () => false, stopListening() {} }, camera: { captureFrame: () => null }, social: { isHosting: () => true, publishWords: () => at.push(phase), publishMonologue() {} },
+      tend: { isAlive: () => false, noteChat() {}, heard() {} }, goLiveAndPublish() {}, window: { dispatchEvent() {} }, showInvite() {}, windows: { monoAppend() {} },
+      respondStream: async (t, cb) => { phase = 'at the answer'; if (reply.speech) { cb.onText('o'); cb.onText('k'); } return reply; }, runReply: async (call) => call({ onText() {} }),
+      talk: { heard() {}, reach() {}, sent() {} }, browsesHere: () => true, strangerInWindow: () => false, room: { presence: { handle: 'orion' }, mode: 'host' },
+      hearing: { tell: () => ({ sign, near: 0 }) }, body: {}, document: { body: { classList: { contains: () => true } } }, history: { drop() {} }, clearCaption() {}, $: () => ({ classList: { remove() {} } }), openSites: {}, holos: {}, naming: { tell() {}, take() {} },
+    });
+    await handle('did the plumber come by', null, {});
+    assert.deepEqual(at, want, sign + JSON.stringify(reply));
   }
 });
 
