@@ -350,6 +350,10 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     holograms: route("reqPath === '/api/holograms'", "reqPath === '/api/hologram')"),
     holoShare: route("reqPath === '/api/holograms/share'", '// One that was shared, for anyone.'),
     hologram: route("reqPath === '/api/hologram')", "reqPath === '/api/voice/self'"),
+    // a performance with no end: its next few scenes (2026-12-24)
+    flow: route("reqPath === '/api/flow'", "reqPath === '/api/voice/self'"),
+    // the places it makes (2026-12-24): one written, changed or forgotten
+    place: route("reqPath === '/api/place'", "reqPath === '/api/flow'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
     // the dreamed life (2026-10-21): a moment lived in lucid becomes a line of
@@ -378,7 +382,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 21, 'a door refuses for another account that is not one of the twenty-one, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 23, 'a door refuses for another account that is not one of the twenty-three, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
