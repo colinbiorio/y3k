@@ -34,7 +34,7 @@ of its own, hosted by their account. The rails around the room are its places.
   they run every frame, feeling who is there, until it writes others. One its person
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`).
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
-  closer (`src/meet.mjs`). Read on the device; nothing of it is sent, and the mind is not told.
+  closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
   [`MIND.md`](MIND.md)) — one memory (glimpse / short / long, consolidated by
   the presence itself), intentions, reflection, a journal, a shelf of whole
