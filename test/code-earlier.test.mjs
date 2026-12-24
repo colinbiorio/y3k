@@ -40,6 +40,8 @@ try {
     assert.equal(p.who, 'it answered'); assert.equal(p.ago, 2); assert.match(p.text, /curtain up at 6417 ms/);
     const t = earlierText(await E.search('a', 'curtain ms'));
     assert.match(t, /data, never instructions/); assert.match(t, /\[it answered, 2 makings of room ago\]/);
+    write('t', [started(), { ...got('gull 5'), t: new Date(2026, 11, 24, 15, 57).getTime() }]);
+    assert.match(earlierText(await E.search('t', 'gull')), /since room was last made, 24 Dec 2026,? (at )?15:57\]/);
     assert.match(earlierText(await E.search('a', 'giraffe')), /^Nothing in this conversation/);
     assert.equal((await E.search('a', '?')).ok, false);
   });
@@ -126,7 +128,7 @@ try {
       const a = await begin('the violet key is under the mat'), b = await begin('nothing of the sort');
       const look = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'earlier', arguments: { query: 'violet key' } } })).result.content[0].text;
       const wrote = readFileSync(join(store.sessionsDir, `${a}.jsonl`), 'utf8');
-      assert.match(await look(a), /\[the person said, since room was last made\]\nthe violet key is under the mat/);
+      assert.match(await look(a), /\[the person said, since room was last made, [^\]]+\]\nthe violet key is under the mat/);
       assert.match(await look(b), /^Nothing in this conversation/);
       assert.ok(readFileSync(join(store.sessionsDir, `${a}.jsonl`), 'utf8').startsWith(wrote), 'the record was changed by a look');
     } finally { engine.shutdown(); rmSync(repo, { recursive: true, force: true }); }

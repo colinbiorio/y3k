@@ -12,6 +12,28 @@ top, and move "(latest)" to it.*
   all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
   most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
   second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
+  Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
+  the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
+  minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
+  computer is kept awake while there is work:** while a turn runs, on battery too; while a command or a helper works
+  in the background, or while keep going, a line waiting for a limit's reset, or burn is due to go on by itself, only
+  while it is plugged in (macOS's own rule for that kind of hold). The screen still sleeps, and a closed lid still
+  puts the computer to sleep. One switch, in kode's context panel, on unless switched off; under it, what holds at
+  this moment. **A sleep is said:** if the computer slept while there was something to stay awake for, each
+  conversation that is up says from when to when, once, and keeps the line. **Keep going tries again after a dropped
+  connection:** a turn cut off because the provider could not be reached ("Can't reach the API server", "Your computer
+  went to sleep mid-response") was left where it fell when the turn was the person's, and counted towards the three
+  failures that pause the switch when it was its own. Now either is tried again after a minute, then two, five, ten,
+  fifteen, and every half hour, and the banner says when; the person speaking takes it back. **Message times are
+  true:** the engine's file kept no time for a message, so a conversation read back from it showed every tool card
+  with the minute the page was opened ("hundreds of messages in a row read 12:07 am"). Each row keeps its time now,
+  and the page shows none where none was kept (rows written before this have none). **Keep going takes the checklist
+  first:** with nothing asked, the coder is told to take the first thing open on the list it keeps with the person,
+  and to say in one line what the person can do now that they could not; it chooses by itself only when the list is
+  empty. The sheet that asks for the switch says all of this, and the terms have a line (`terms-awake`). Tests:
+  `test/awake.test.mjs`, with a stand-in for caffeinate (no test holds this computer awake). Not tried: a night on a
+  real Mac left alone.
 - **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
   `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
   stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
