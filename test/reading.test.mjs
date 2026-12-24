@@ -547,7 +547,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false, waits = 
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, mode: 'host' };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
-    const window = { dispatchEvent() {} };
+    const window = { dispatchEvent() {} }, naming = { take() {}, tell() {} };
     async function runReply(call) { busy = true; try { return await call({}); } finally { busy = false; } }
     const armDictation = () => { if (dictation && !voice.isListening()) voice.startListening(); };   // (main.js's, a line long)
     ${['queueMessage', 'flushQueued', 'pageTurn', 'micHeld', 'handle', 'armListen', 'onListenEnded', 'dictate'].map(fnOf).join('\n')}
