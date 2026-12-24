@@ -39,17 +39,6 @@ top, and move "(latest)" to it.*
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
   Passwords, keys and other accounts are never in it.
 - **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
-- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
-  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
-  pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
-  password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
-  **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
-  has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
-  **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
-  then another; the connection's own answer is what is judged now (`fetchproxy.mjs` `publicLookup`). **The disk:** one
-  account may keep 100 MB, not all of it. **The terms** name every service a browser or this server goes to, say what a live
-  room sees and what can slip, and lose a voice meter that has not existed since October. y3kode's own doors were read too:
-  nothing to change.
 - **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
   presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
   one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
@@ -83,24 +72,8 @@ top, and move "(latest)" to it.*
   starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
-- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
-- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
-  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
-  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
-  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
-  no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
-  it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
-  pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
-  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
-  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
-  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
-  to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
-  `test/airden-thinks.test.mjs`.
 - **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
-  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
-  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
-  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
