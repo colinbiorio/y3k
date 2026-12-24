@@ -11,7 +11,7 @@
 import { createInterface } from 'node:readline';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
-export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room', 'hours.on'];
+export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room', 'hours.on', 'far.on'];
 
 // A character a terminal or a dialog acts on instead of printing: an escape
 // sequence or a carriage return can erase the line just written and print
@@ -51,6 +51,10 @@ export function describe(kind, d = {}) {
       `Its replies would run through ${shown(d.label)} on this computer, on your plan's limits, with no tools and no access to your files. Asked once.`].join('\n');
     case 'hours.on': return ['Let your presence have moments of its own while no page is open?',
       `While y3kode runs, up to ${shown(d.perDay)} times a day it asks ${shown(d.site)} for a moment and your presence thinks it with your own Claude sign-in, on your plan's limits, with no tools and no access to your files. It posts nothing. You can turn it off in Settings.`].join('\n');
+    case 'far.on': return ['Let your other devices reach kode on this computer?',
+      `While y3kode runs it holds a line open to ${shown(d.site)}, which carries what your coder says and does to a device you pair with this computer, and what you say back. `
+      + 'It is sealed between the two: the site cannot read it or write to it. A paired device can read your conversations here, say a line in one, answer its questions and stop it. '
+      + 'Keys, sign-ins, installs, new folders and the orb\'s hands stay at this computer. Plugged in, the computer is kept awake so that it can be reached. You can turn it off in kode.'].join('\n');
     case 'engine.update': return [`Update y3kode from ${shown(d.from)} to ${shown(d.to)}?`,
       `The new version is downloaded from ${shown(d.site)} and y3kode restarts with it. Coding sessions running now will stop.`].join('\n');
     case 'computer.control': return ['Let your orb use this computer?',
@@ -91,6 +95,7 @@ export function title(kind) {
     'shell.run': 'Run a line in the folder\'s shell?',
     'hands.room': 'Your presence\'s hands, from its room?',
     'hours.on': 'Hours of its own, with y3k closed?',
+    'far.on': 'kode, from your other devices?',
   }[kind] || 'Allow this?';
 }
 

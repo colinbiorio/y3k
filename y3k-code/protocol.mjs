@@ -60,6 +60,8 @@ export const EVENTS = [
   'compact.changed',
   // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
   'awake.changed',
+  // kode, from another device (0.3.53, far.mjs): on or off, the devices it keeps a key for, a pairing under way
+  'far.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -154,6 +156,13 @@ export const COMMANDS = {
   'hours.set': { token: S(64), site: S(200) },
   'hours.off': {},
   'hours.status': {},
+  // kode, from another device (0.3.53, far.mjs): asked at the computer
+  'far.status': {},
+  'far.set': { token: S(64), site: S(200), eid: S(16), name: S(60, false) },
+  'far.off': {},
+  'far.pairing': { open: B(true) },
+  'far.pair': { digits: S(16) },
+  'far.forget': { device: S(32) },
   // the orb's hands on this computer (computer.mjs): asked on the computer first
   // (run, 0.3.41: the run's ticket, given by computer.status, so a stop on the computer ends that run)
   'computer.status': { run: S(40, false) },

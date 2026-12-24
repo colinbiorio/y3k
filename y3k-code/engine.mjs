@@ -36,6 +36,7 @@ import { SITE_ORIGINS } from './http.mjs';
 import { createKeeper } from './keep.mjs';
 import { createWaker } from './wake.mjs';
 import { createAwake, sleptLine } from './awake.mjs';
+import { createFar, FAR_CMDS } from './far.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
@@ -272,7 +273,7 @@ export function handsNote({ host = '' } = {}) {
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, withdraw = null, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform(), outward: outwardWith = {}, awake: awakeWith = null } = {}) {
+export function createEngine({ store, consent, withdraw = null, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform(), outward: outwardWith = {}, awake: awakeWith = null, far: farWith = {} } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -662,6 +663,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (k.on && !k.paused && k.waiting) return { level: 'wait', why: 'keep' };
     if (waker.waiting()) return { level: 'wait', why: 'wake' };
     if (burn.on()) return { level: 'wait', why: 'burn' };
+    if (far.status().on) return { level: 'wait', why: 'far' };   // (0.3.53) to be reached from afar it has to be awake
     return null;
   };
   const awake = createAwake({ able: !!awakeWith && system === 'darwin', on: () => store.config().awake?.on !== false, need: awakeNeed, now,
@@ -726,6 +728,14 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   // HOURS WITH THE TAB CLOSED (hours.mjs, 0.3.47): off until the person turns it on and says yes here
   const hours = createHours({ store, think, ask, audit, now, sites: [...SITE_ORIGINS, siteOrigin(update?.site)].filter(Boolean) });
+  // KODE, FROM ANOTHER DEVICE (far.mjs, 0.3.53): off until the person turns it on and says yes here. What a far device
+  // asks goes through handle like any page's, as the account that turned it on, and only what is on its list.
+  const far = createFar({ store, ask, audit, emit, notice, now, sites: [...SITE_ORIGINS, siteOrigin(update?.site)].filter(Boolean),
+    handle: (c, ctx) => handle(c, ctx), since: (n) => bus.since(n), subscribe: (fn) => bus.subscribe(fn), epoch: () => bus.epoch, seq: () => bus.seq,
+    ownerHash, ownerOf, version: VERSION,
+    // a folder is trusted at the computer: from afar, only one that already is can be opened
+    allow: (c) => { if (c.cmd !== 'workspace.open') return true; try { return typeof c.path === 'string' && !trusted(c.path).error; } catch { return false; } },
+    ...(farWith || {}) });
 
   // For Claude Code, Codex and Gemini CLI a key is the person's choice over
   // their own sign-in: setting one IS that choice, and clearing it goes back.
@@ -1564,6 +1574,13 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     'hours.set': async (c) => hours.set(c),
     'hours.off': async () => hours.off(),
     'hours.status': async () => ({ ok: true, ...hours.status() }),
+    // kode, from another device (far.mjs, 0.3.53): this door is opened, closed and given its devices at the computer
+    'far.status': async () => ({ ok: true, ...far.status() }),
+    'far.set': async (c, ctx) => far.set({ ...c, owner: ctx.owner }),
+    'far.off': async () => far.off(),
+    'far.pairing': async ({ open }) => far.pairing({ open }),
+    'far.pair': async ({ digits }) => far.pair({ digits }),
+    'far.forget': async ({ device }) => far.forget({ device }),
     'brain.partial': async ({ tag }) => (partials.has(tag) ? { ok: true, text: partials.get(tag), done: false } : { ok: true, text: '', done: true }),
     'engine.update': async (c) => updater.run(c),
     'mcp.add': async (c) => {
@@ -1645,6 +1662,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       senses: ['image'],
       // a few moments a day with no page open (0.3.47, hours.mjs)
       hours: hours.status(),
+      // whether kode here can be reached from the person's other devices (0.3.53, far.mjs)
+      far: far.status(),
       // it can fetch a newer version of itself and restart on it (engine.update)
       update: updater.able,
       // the switch (keep.mjs): on, which conversation, what it waits for
@@ -1680,7 +1699,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       const h = ownerOf(args[k]);
       if (h && h !== ownerH) return { ...(id ? { id } : {}), ok: false, code: 'other-account', error: 'That conversation belongs to another account on this site.' };
     }
-    ctx = { ...ctx, ownerH };
+    ctx = { ...ctx, ownerH, owner: typeof owner === 'string' ? owner : null };
+    // (0.3.53) from another device: what is on its list, and nothing else, whoever let it through (far.mjs checks first)
+    if (ctx.via === 'far' && !FAR_CMDS.has(cmd)) return { ...(id ? { id } : {}), ok: false, code: 'far', error: 'That is asked for at the computer, not from another device.' };
     // (0.3.41: computer.status about a run is asked every second or two while komputer's presence thinks, so it keeps no
     // line; the one that starts a run, and its looks, acts and stops, keep theirs)
     if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|wake\.status)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)) {
@@ -1718,6 +1739,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     waker.dispose();
     awake.dispose();   // (0.3.52) the computer is let go of: nothing holds it awake for an engine that is gone
     hours.dispose();
+    far.dispose();   // (0.3.53) its line to the site is let go
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed
     for (const s of sessions.values()) { try { s.adapter.stop(); } catch { /* ignore */ } }
     try { life.dispose(); } catch { /* ignore */ }   // the life is asked to rest first, like a coder
@@ -1727,6 +1749,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   emit({ type: 'engine.hello', version: VERSION, protocol: PROTOCOL });
   keeper.init();   // a switch left on goes on soon (its conversation revived if need be)
+  far.init();      // a door left open for the person's other devices is opened again (0.3.53)
   awake.look();    // and the computer is held awake for it from now, where it is plugged in (0.3.52)
   waker.init();    // and what was waiting for a reset when the engine went down
   detectAll().then((providers) => emit({ type: 'provider.status', providers })).catch(() => {});

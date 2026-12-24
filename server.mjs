@@ -57,6 +57,7 @@ import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import { far, forgetFar, allowed as farDoor, TOKEN as FAR_TOKEN, ID as FAR_ID, FRAME_MAX as FAR_FRAME_MAX, BUFFER_MAX as FAR_BUFFER_MAX } from './far.mjs';
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
@@ -2215,6 +2216,97 @@ const server = http.createServer(async (req, res) => {
         req.hoursUid = uid;
       }
     }
+    // KODE, FROM ANOTHER DEVICE (far.mjs). y3kode's key for it, before anything reads a session: it opens the
+    // computer's own line and nothing else, and it is not a sign-in.
+    {
+      const k = /^Bearer (y3kf_\S+)$/.exec(String(req.headers.authorization || ''))?.[1];
+      if (k) {
+        const who = FAR_TOKEN.test(k) ? far.owner(k) : null;
+        if (!who || !userById(who.uid)) return json(401, { error: 'no such key' });
+        if (!farDoor(req.method, reqPath)) return json(403, { error: 'not a door this key opens' });
+        req.farWho = { uid: who.uid, eid: who.eid, key: k };
+      }
+    }
+    if (reqPath === '/api/far/computer' || reqPath === '/api/far' || reqPath === '/api/far/page') {
+      const noStore = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      // one end of a line: what waits unread on it is bounded, and one that has fallen behind is cut
+      const lineEnd = () => ({
+        write: (ev, data) => {
+          if (res.writableEnded || res.destroyed) return false;
+          if (res.writableLength > FAR_BUFFER_MAX) { try { res.end(); } catch { /* gone */ } return false; }
+          try { res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`); return true; } catch { return false; }
+        },
+        end: () => { try { res.end(); } catch { /* gone */ } },
+      });
+      const open = () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        res.flushHeaders?.();
+      };
+      const said = (r) => noStore(r === 'ok' ? 200 : r === 'slow' ? 429 : r === 'large' ? 413 : r === 'offline' ? 503 : 404, { ok: r === 'ok', why: r });
+      // THE COMPUTER'S END: y3kode, with its own key
+      if (reqPath === '/api/far/computer') {
+        const who = req.farWho;
+        if (!who) return json(401, { error: 'no such key' });
+        if (req.method === 'GET') {
+          open();
+          const end = lineEnd();
+          const off = far.computerOn(who.uid, who.eid, end);
+          if (!off) { end.write('end', { why: 'off' }); return res.end(); }
+          // each ping asks again whether the key still stands: switched off, its line ends within one
+          const hb = setInterval(() => {
+            const still = far.owner(who.key);
+            if (!still || still.eid !== who.eid) { end.write('end', { why: 'off' }); return end.end(); }
+            try { res.write(': ping\n\n'); } catch { /* closing */ }
+          }, 15000);
+          const close = () => { clearInterval(hb); off(); };
+          req.on('close', close); res.on('close', close);
+          return;
+        }
+        const b = await readJsonBody(req, FAR_FRAME_MAX + 4096);
+        return said(far.down(who.uid, who.eid, b?.to, b?.frame));
+      }
+      // THE PERSON'S END: their own signed-in page, for their own computers
+      if (req.farWho) return json(403, { error: 'not a door this key opens' });
+      const me = sessionUser(req);
+      if (!me) return json(401, { error: 'sign in' });
+      if (!codeOpenTo(me)) return json(404, { error: 'not found' });
+      if (reqPath === '/api/far') {
+        if (req.method === 'GET') return noStore(200, { computers: far.list(me.id) });
+        if (req.method !== 'POST') return json(405, { error: 'method' });
+        const b = await readJsonBody(req, 2048);
+        if (forAnother(req, b?.as)) return json(409, RELOAD);
+        if (b?.as == null) return json(409, RELOAD);   // the page always says whose it is
+        if (typeof b.remove === 'string') return noStore(200, { ok: far.remove(me.id, b.remove), computers: far.list(me.id) });
+        if (b.add !== true) return json(400, { error: 'what' });
+        if (b.agreed !== true) return json(403, { error: 'Please agree to what this does first.', needsAgreement: true });
+        const made = far.add(me.id, b.name);
+        if (!made) return json(409, { error: 'Three computers are named already. Take one off first.', full: true });
+        return noStore(200, { ...made, computers: far.list(me.id) });
+      }
+      if (req.method === 'GET') {
+        const q = new URL(req.url, 'http://x').searchParams;
+        if (forAnother(req, q.get('as')) || q.get('as') == null) return json(409, RELOAD);
+        const eid = String(q.get('eid') || '');
+        if (!FAR_ID.test(eid)) return json(404, { error: 'no such computer' });
+        open();
+        const end = lineEnd();
+        const on = far.pageOn(me.id, eid, end);
+        if (on.error) { end.write('end', { why: on.error }); return res.end(); }
+        // each ping asks again whether this session still stands, for this account
+        const hb = setInterval(() => {
+          if (sessionUser(req)?.id !== me.id) { end.write('end', { why: 'signed-out' }); return end.end(); }
+          try { res.write(': ping\n\n'); } catch { /* closing */ }
+        }, 15000);
+        const close = () => { clearInterval(hb); on.off(); };
+        req.on('close', close); res.on('close', close);
+        return;
+      }
+      if (req.method !== 'POST') return json(405, { error: 'method' });
+      const b = await readJsonBody(req, FAR_FRAME_MAX + 4096);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      if (b?.as == null) return json(409, RELOAD);
+      return said(far.up(me.id, b.eid, b.cid, b.frame));
+    }
     if (reqPath === '/api/hours/next' && req.method === 'POST') {
       if (!req.hoursUid) return json(401, { error: 'no such key' });
       const me = sessionUser(req), p = presences.byOwner(me.id)[0];
@@ -2687,6 +2779,7 @@ const server = http.createServer(async (req, res) => {
       // fails, rather than wait for each one's next ping (own-relay.mjs forget)
       ownRelay.forget(uid);
       forgetHours(uid);
+      forgetFar(uid);
       const secureNow = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
       res.setHeader('Set-Cookie', clearSessionCookie(secureNow));
       return json(200, { ok: true });
