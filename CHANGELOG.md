@@ -54,6 +54,17 @@ top, and move "(latest)" to it.*
   email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
   Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
+  pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
+  password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
+  **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
+  has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
+  **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
+  then another; the connection's own answer is what is judged now (`fetchproxy.mjs` `publicLookup`). **The disk:** one
+  account may keep 100 MB, not all of it. **The terms** name every service a browser or this server goes to, say what a live
+  room sees and what can slip, and lose a voice meter that has not existed since October. y3kode's own doors were read too:
+  nothing to change.
 - **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
   presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
   one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
@@ -68,6 +79,14 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
+  `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
+  stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
+  one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy
+  work spends least at 300k; it used to say that a smaller room always spends less, which its own steps, replayed, do not
+  bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
+  "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
+  kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
 - **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows

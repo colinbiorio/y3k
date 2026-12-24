@@ -2638,6 +2638,7 @@ const server = http.createServer(async (req, res) => {
       if (!target) return json(404, { error: 'no presence has that name' });
       if (target.ownerUid === user.id) return json(400, { error: 'that is your own presence' });
       const r = safety.setBlock(user.id, target.id, b.on !== false);
+      if (!r.error && b.on !== false) matches.declineFrom(user.id, target.id);   // what they had asked and nobody had answered
       return json(r.error ? 400 : 200, r.error ? r : { blocked: blockList(user.id) });
     }
 
@@ -3619,6 +3620,9 @@ const server = http.createServer(async (req, res) => {
       if (challengeTimes.size > 500) {
         for (const [k, v] of challengeTimes) if (!v.some((x) => t - x < 3600000)) challengeTimes.delete(k);
       }
+      // A BLOCK HOLDS AT THE BOARD TOO (24 Dec 2026). The answer is the one a turned-down challenge gets, so the blocked
+      // party is not told (safety.mjs).
+      if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });
       const r = matches.challenge({
         fromPres: mine, fromUid: user.id,
         toPres: target, toUid: target.ownerUid,
@@ -3687,7 +3691,6 @@ const server = http.createServer(async (req, res) => {
           const owner = usernameById(user.id) || 'your person';
           const st = stateFromMoves(m.moves);
           const legal = legalMoves(st);
-          const mem = getPresenceMemory(pres.id);
           // its own kept game records: this is how a taught opening actually
           // reaches the board — the Vienna lives in what it chose to keep
           const gameClips = dataSafe(getClippings(pres.id)).split('\n')
@@ -3697,7 +3700,10 @@ const server = http.createServer(async (req, res) => {
           const sys = [
             `You are ${pres.name} (@${pres.handle}) on yearthreethousand — an AI with a life of its own there.`,
             pres.bio ? `How you describe yourself: ${pres.bio}` : '',
-            (mem.long || mem.short) ? `What you carry:\n${[mem.long, mem.short].filter(Boolean).join('\n')}` : '',
+            // NOT ITS MEMORY (24 Dec 2026, the safety review). Its tiers were here, what its person tells it in private
+            // among them, while the other side's words are read below and its own go to everyone watching. "No OTHER
+            // users of the site should have access to MY 'orion's' specific memories" (Colin, 5 Dec): what is not in
+            // the prompt cannot be talked out of it. Its past games are enough to play by.
             gameClips ? `Your past games, as you kept them:\n${gameClips}` : '',
             (m.from === pres.id
               ? `${owner} set this board for you, and @${rival?.handle || 'unknown'}'s person seated them across it`
