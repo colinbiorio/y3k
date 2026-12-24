@@ -123,14 +123,14 @@ const RELEASE = { pad: 1.6, strings: 0.7, choir: 1.1, flute: 0.25, bass: 0.3, hu
 
 /** make(): the audio context, asked for at the press. */
 export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)() } = {}) {
-  let ctx = null, out = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null;
+  let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null;
   function open() {
     if (ctx) return ctx;
     ctx = make();
     const hold = ctx.createDynamicsCompressor(); hold.threshold.value = -16; hold.knee.value = 12; hold.ratio.value = 12; hold.attack.value = 0.004; hold.release.value = 0.25;
     out = ctx.createGain(); out.gain.value = 0;
     const top = ctx.createGain(); top.gain.value = 0.75;       // the limiter's own make-up is taken back: it stays under a voice
-    out.connect(hold); hold.connect(top); top.connect(ctx.destination);
+    out.connect(hold); hold.connect(top); ear = ctx.createGain(); ear.gain.value = quiet ? 0 : 1; top.connect(ear); ear.connect(ctx.destination); out.top = top;
     // a room for it: two and a half seconds of noise dying away, darker as it goes
     const n = Math.floor(ctx.sampleRate * 2.6), imp = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const p = i / n; low += ((Math.random() * 2 - 1) - low) * (0.75 - 0.62 * p); d[i] = low * (1 - p) ** 3.2; } }
@@ -211,7 +211,7 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
   function at({ holo, k, t, T, playing, talking }) {
     if (!ctx) return;
     const now = ctx.currentTime;
-    if (!playing || quiet) { if (layers.size) hush(0.2); return; }
+    if (!playing || (quiet && !taking)) { if (layers.size) hush(0.2); return; }
     // dragged, or left behind by a stalled page: begun again from here
     if (last && (T < last.T - 0.05 || T > last.T + 0.6)) hush(0.12);
     last = { T };
@@ -235,7 +235,13 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     stop() { if (!ctx) return; hush(1.2); clearTimeout(sleep); sleep = setTimeout(() => { ctx?.suspend?.(); }, 5000); },
     /** The page is not being looked at: no film goes on, so no chord does either. */
     away(on) { if (!ctx) return; if (on) { hush(0.1); setTimeout(() => { if (document.hidden) ctx.suspend(); }, 300); } else { clearTimeout(sleep); ctx.resume(); } },
-    set quiet(on) { quiet = !!on; if (quiet && ctx) hush(0.15); }, get quiet() { return quiet; },
+    set quiet(on) { quiet = !!on; if (!ctx) return; ear.gain.setTargetAtTime(quiet ? 0 : 1, ctx.currentTime, 0.04); if (quiet && !taking) hush(0.15); },
+    /** What is played, for a video of it (holo-video.mjs): heard there even with the sound off here. null: no more. */
+    take(on) {
+      if (taking) { try { out.top.disconnect(taking); } catch { /* gone */ } taking = null; }
+      if (on && ctx?.createMediaStreamDestination) { taking = ctx.createMediaStreamDestination(); out.top.connect(taking); }
+      return taking?.stream || null;
+    }, get quiet() { return quiet; },
     get playing() { return layers.size; }, get context() { return ctx; }, get out() { return out; },
   };
 }

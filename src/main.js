@@ -2911,6 +2911,7 @@ document.addEventListener('visibilitychange', () => leftWord.seen(!document.hidd
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
 // body itself. It takes the floor while it plays, as a stretch of its own speaking does.
 const holos = createHoloPlayer({
+  canvas: () => body.canvas, eachFrame: (fn) => body.eachFrame(fn),
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), name: presenceName, refused: reloaded,
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
