@@ -288,7 +288,6 @@ await ok('y3kode turns it on only for a key and a site it knows, with a yes on t
   for (const bad of [{ token: 'y3kf_short', site: BASE, eid: named.eid }, { token: named.token, site: 'https://elsewhere.example', eid: named.eid }, { token: named.token, site: BASE, eid: 'nope' }]) {
     assert.equal((await here({ cmd: 'far.set', ...bad, name: 'Air' })).ok, false);
   }
-  assert.equal((await engine.handle({ cmd: 'far.set', token: named.token, site: BASE, eid: named.eid, name: 'Air' }, { via: 'test' })).ok, false, 'a page that is nobody\'s');
   assert.equal(asked.filter((a) => a.kind === 'far.on').length, 0, 'none of those was even asked');
   yes = false;
   assert.equal((await here({ cmd: 'far.set', token: named.token, site: BASE, eid: named.eid, name: 'Air' })).code, 'declined');

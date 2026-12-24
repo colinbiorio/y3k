@@ -29,6 +29,8 @@ import { contextRing, limitBars, costChip } from './render/meters.js';
 import {
   createCompanion, createDesktop, hasDesktopBridge, savedPairing, pendingPairing, clearPending, pair, probe, forgetPairing, movePairing,
 } from './transport.js';
+import { createFar, pairFar, farComputers, nameComputer, unnameComputer, keptFar, keepFar, dropFar } from './far.js';
+import { farDrawer, farCard, farDown, FAR_NOTE, FAR_WHY } from './far-view.js';
 import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { signInLine, toolOfLogin, openSignIn, signInEnds } from './sign-in.js';
 import { holdsSecret } from './hide.js';
@@ -164,6 +166,91 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // held, then played as history (late): known, never the one on screen,
   // never acted on. (The desktop bridge hands its backlog over before it says
   // 'connected', so the hold begins before the transport does.)
+  // KODE, FROM ANOTHER DEVICE (y3kode 0.3.53; far.js, far-view.js). Colin, 23 Dec 2026: "from mobile, opening the kode
+  // screen serves as a remote ... the work is still just running on my laptop and my phone is just showing the work."
+  // At the computer: a drawer that turns it on, pairs a device and takes one off. On a device with no y3kode of its
+  // own: its person's computers, and the kode screen itself over a third transport, sealed end to end.
+  const FAR_ENGINE = '0.3.53';
+  const FAR_LAST = 'y3k-far:last';   // the computer this device was last on, from afar: opening kode goes there again
+  let farAt = null;                  // { eid, name }: the computer this page is on, from afar
+  const farHome = { computers: null, asking: false, pairing: null, note: '' };   // a device with no y3kode: its person's computers
+  const farDraft = { name: '', digits: '', busy: false, note: '' };              // the drawer, at the computer
+  const farHere = () => transport?.kind !== 'far' && !!transport && versionAtLeast(hello?.version, FAR_ENGINE) && !!hello?.far;
+  const takeFar = (r) => { S.far = { on: !!r.on, site: r.site || null, name: r.name || null, eid: r.eid || null, online: !!r.online, devices: Array.isArray(r.devices) ? r.devices : [], pairing: r.pairing || null }; };
+  function leaveFar() {
+    transport?.close(); transport = null; hello = null; farAt = null; downAt = 0;
+    pref(FAR_LAST, ''); S.conn = 'off'; farHome.computers = null;
+    redrawHome(); renderChrome();
+  }
+  const deviceName = () => { const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || ''; return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'A device'; };
+  function farPair(eid) {
+    const uid = getAccount()?.id, c = (farHome.computers || []).find((x) => x.eid === eid);
+    if (!uid || !c || farHome.pairing) return;
+    const p = pairFar({ eid, as: uid, name: deviceName(), onDigits: (digits) => { if (farHome.pairing?.eid === eid) { farHome.pairing.digits = digits; redrawHome(); } } });
+    farHome.pairing = { eid, digits: null, stop: p.stop }; farHome.note = '';
+    redrawHome();
+    p.result.then((r) => {
+      farHome.pairing = null;
+      if (r.ok) { keepFar(uid, eid, { dev: r.dev, key: r.key, name: c.name }); pref(FAR_LAST, eid); connect(); renderChrome(); }
+      else farHome.note = FAR_WHY[r.why] ?? FAR_WHY.bad;
+      redrawHome();
+    });
+  }
+  // the first screen of a device with no y3kode of its own: its person's computers above the way to get one
+  function farFirst(screen) {
+    const uid = getAccount()?.id;
+    if (hasDesktopBridge() || !uid) return screen;
+    if (farHome.computers === null && !farHome.asking) {
+      farHome.asking = true;
+      farComputers().then((list) => { farHome.asking = false; farHome.computers = list || []; redrawHome(); });
+    }
+    const card = farCard({ computers: farHome.computers, kept: keptFar(uid), pairing: farHome.pairing, note: farHome.note, on: {
+      open: (eid) => { pref(FAR_LAST, eid); farHome.note = ''; connect(); redrawHome(); renderChrome(); },
+      pair: (eid) => farPair(eid), stopPair: () => farHome.pairing?.stop?.(),
+      again: () => { farHome.computers = null; farHome.note = ''; redrawHome(); } } });
+    return card ? h('div', h('div.cv-center.cv-wide', card), screen) : screen;
+  }
+  async function refreshFar() { const r = await cmd({ cmd: 'far.status' }); if (r?.ok) takeFar(r); if (drawerKind === 'far') renderFar(); }
+  function renderFar() {
+    if (!ui) return;
+    const on = {
+      turnOn: async (name) => {
+        const uid = getAccount()?.id;
+        if (!uid) { farDraft.note = 'Sign in first: a far device reaches the computers of your account.'; renderFar(); return; }
+        const answer = await consent({ kind: 'kode-far', title: 'Reach kode here from your other devices?', note: FAR_NOTE, always: false, once: 'turn it on', cancel: 'cancel', terms: 'terms-far' });
+        if (!answer) return;
+        farDraft.busy = true; farDraft.note = ''; renderFar();
+        await learnBind();
+        const made = await nameComputer({ as: uid, name });
+        let r = null;
+        if (made.eid) {
+          r = await cmd({ cmd: 'far.set', token: made.token, site: location.origin, eid: made.eid, name });
+          if (!r?.ok) await unnameComputer({ as: uid, eid: made.eid });   // not turned on here: the site forgets the name it gave
+        }
+        farDraft.busy = false;
+        farDraft.note = made.error || (r?.ok ? '' : r?.code === 'declined' ? 'Not turned on: it was declined on this computer.' : r?.error || 'Could not turn it on.');
+        if (r?.ok) takeFar(r);
+        renderFar(); renderChrome();
+      },
+      turnOff: async () => {
+        const uid = getAccount()?.id, eid = S.far?.eid;
+        const r = await cmd({ cmd: 'far.off' });
+        if (r?.ok) { takeFar(r); if (uid && eid) await unnameComputer({ as: uid, eid }); }
+        farDraft.note = r?.ok ? '' : r?.error || 'Could not turn it off.';
+        renderFar(); renderChrome();
+      },
+      pairing: async (open) => { const r = await cmd({ cmd: 'far.pairing', open }); farDraft.digits = ''; farDraft.note = r?.ok ? '' : r?.error || 'Could not do that.'; if (r?.ok) takeFar(r); renderFar(); },
+      pair: async (digits) => {
+        const r = await cmd({ cmd: 'far.pair', digits });
+        farDraft.digits = ''; farDraft.note = r?.ok ? '' : r?.error || 'That did not pair.';
+        if (r?.ok) toast(`Paired: ${r.device?.name || 'the device'}`);
+        refreshFar();
+      },
+      forget: async (id) => { const r = await cmd({ cmd: 'far.forget', device: id }); if (r?.ok) takeFar(r); farDraft.note = r?.ok ? '' : r?.error || ''; renderFar(); },
+    };
+    swap(ui.drawer, drawerHead('From another device'), farDrawer({ st: S.far, draft: farDraft, busy: farDraft.busy, note: farDraft.note, on }));
+  }
+
   function connect() {
     if (transport) return;
     if (bindAsk === 'no' && link?.self && companion()) {
@@ -180,7 +267,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       onStatus: (st) => {
         S.conn = st;
         if (st === 'connected') { downAt = 0; refreshHello(first); first = false; }
-        if (st === 'unpaired') { transport?.close(); transport = null; forgetPairing(); }
+        if (st === 'unpaired') {
+          const was = transport;
+          transport?.close(); transport = null;
+          // (0.3.53) from afar: that computer keeps no key for this device any more; its key here goes too
+          if (was?.kind === 'far') { dropFar(getAccount()?.id, was.eid); pref(FAR_LAST, ''); farHome.note = `This device is no longer paired with ${farAt?.name || 'that computer'}.`; farAt = null; farHome.computers = null; hello = null; }
+          else forgetPairing();
+        }
         // A blip (an engine restart) is back within a second; home says
         // "isn't running" only once it has been gone for 3.
         if ((st === 'reconnecting' || st === 'offline') && !downAt) { downAt = Date.now(); setTimeout(() => schedule('engine'), 3100); }
@@ -191,6 +284,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (hasDesktopBridge()) { hold(); transport = createDesktop(handlers); S.conn = 'connecting'; return; }
     const saved = savedPairing();
     if (saved?.token) { hold(); transport = createCompanion({ ...saved, ...handlers, owner: () => selfBind }); S.conn = 'connecting'; return; }
+    // (0.3.53) no y3kode on this device: the computer of theirs it was last on from afar, while it has that key
+    const uid = getAccount()?.id || null, last = uid ? pref(FAR_LAST) : null, rec = last ? keptFar(uid)[last] : null;
+    if (rec) { hold(); farAt = { eid: last, name: rec.name || 'your computer' }; transport = createFar({ eid: last, dev: rec.dev, key: rec.key, as: uid, ...handlers }); S.conn = 'connecting'; return; }
     S.conn = 'off';
   }
 
@@ -268,6 +364,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
+    S.far = r.far && typeof r.far === 'object' ? r.far : null;   // kode from another device (y3kode 0.3.53; an older engine has none)
     S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
@@ -1224,7 +1321,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!bar) {
       const right = toolButtons();
       bar = {
-        right, tools: [...right.children], keep: right.querySelector('.cv-keep'), burn: right.querySelector('.cv-burn'),
+        right, tools: [...right.children], keep: right.querySelector('.cv-keep'), burn: right.querySelector('.cv-burn'), far: right.querySelector('.cv-farbtn'),
         rapid: right.querySelector('.cv-rapid'), ultra: right.querySelector('.cv-ultra'),
         ring: null, bars: null, cost: null, tell: slot(), back: slot(), usage: slot(),
         row2: h('div.cv-controls'), name: slot(), folder: slot(), provider: slot(), model: slot(), effort: slot(), modes: slot(), persona: slot(),
@@ -1324,6 +1421,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     paintUltra(s);
     if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; tintSwitch(bar.burn, on && EMBER); }
     if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; tintSwitch(bar.keep, on && GREEN); }
+    // (0.3.53) from another device: its glyph only where it can be turned on, lit while it is on; its drawer follows the engine's word
+    if (bar.far) { bar.far.hidden = !farHere(); bar.far.classList.toggle('on', !!S.far?.on); if (drawerKind === 'far') { if (farHere()) renderFar(); else toggleDrawer('far'); } }
     expanded();
     if (panel.open) renderPanel();
   }
@@ -1462,7 +1561,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     agentsBtn.addEventListener('click', () => toggleDrawer('agents'));
     const act = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'What y3kode did on this computer' }, glyph('activity'));
     act.addEventListener('click', () => toggleDrawer('activity'));
-    right.append(rapid, ultra, burnBtn, keep, plan, agentsBtn, plug, act, keys);
+    // FROM ANOTHER DEVICE (0.3.53): shown at the computer, once its y3kode can; never on the far device itself
+    const farBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-farbtn', { type: 'button', title: 'From another device: reach kode on this computer from your phone', hidden: true }, glyph('far'));
+    farBtn.addEventListener('click', () => toggleDrawer('far'));
+    right.append(rapid, ultra, burnBtn, keep, plan, agentsBtn, plug, act, farBtn, keys);
     return right;
   }
 
@@ -1472,7 +1574,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // banners: asking on the computer, connection
     const banners = [];
     for (const [, c] of S.consent) banners.push(ob.consentNote(c, transport));
-    if (S.conn === 'reconnecting') banners.push(h('div.cv-note', 'Reconnecting to y3kode on this computer…'));
+    if (S.conn === 'reconnecting') banners.push(h('div.cv-note', transport?.kind === 'far' ? `Reconnecting to ${farAt?.name || 'your computer'}…` : 'Reconnecting to y3kode on this computer…'));
+    // (0.3.53) on a computer of theirs, from afar: said, with the way back one press away
+    if (transport?.kind === 'far' && farAt) {
+      const leave = h('button.cv-link', { type: 'button' }, 'leave');
+      leave.addEventListener('click', () => leaveFar());
+      banners.push(h('div.cv-note.cv-farnote', S.conn === 'offline' ? `${farAt.name} is not on the line right now` : `On ${farAt.name}, from this device`, ' · ', leave));
+    }
     // A NEWER y3kode (offerUpdate): said here, where the person is, with the
     // update one press away — asked on the computer first, as every update is
     if (updating) banners.push(h('div.cv-note.cv-update', updating === 'asking' ? 'Updating y3kode — if this computer asks, say yes there…' : `y3kode is restarting with ${offer?.version || 'the new version'}; the conversation comes back with it…`));
@@ -4812,7 +4920,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ui.homeEl.hidden = false;
     ui.dock.hidden = true;
     const down = isDown();
-    const sig = [homeRev, home.screen, home.pending ? 1 : 0, home.continuing ? 1 : 0, home.wantsFolders ? 1 : 0, home.pairing?.status || '', S.conn, hello ? 1 : 0, transport?.kind || '', transport?.port || '', down,
+    const sig = [homeRev, home.screen, home.pending ? 1 : 0, home.continuing ? 1 : 0, home.wantsFolders ? 1 : 0, home.pairing?.status || '', S.conn, hello ? 1 : 0, farHome.computers ? JSON.stringify(farHome.computers) : '-', farHome.pairing ? `${farHome.pairing.eid}:${farHome.pairing.digits || ''}` : '', farHome.note, transport?.kind || '', transport?.port || '', down,
       plan.rev, plan.waiting ? 1 : 0, draft.trim() ? 1 : 0, attachments.length ? attachVer : 0, companion()?.name || '',
       home.full ? runningSessions().map((x) => `${x.sid}:${x.state}:${x.waiting}:${x.title}`).join() : '',
       JSON.stringify(S.providers), JSON.stringify(S.recent)].join('|');
@@ -4831,9 +4939,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // Planning needs no engine — that is the point of it — so the card rides
     // under the setup screens too: think it through while y3kode is not here.
     const withPlan = (screen) => { const card = planCard(); return card ? h('div', screen, h('div.cv-center.cv-wide.cv-planwrap', card)) : screen; };
-    if (!transport || S.conn === 'off' || S.conn === 'unpaired') return withPlan(ob.firstRun({ unpaired: S.conn === 'unpaired' }));
-    if (down) return withPlan(ob.notRunning({ transport }));
-    if (S.conn === 'connecting' && !hello) return h('div.cv-center', h('div.th-shimmer', 'Connecting to y3kode on this computer…'));
+    if (!transport || S.conn === 'off' || S.conn === 'unpaired') return withPlan(farFirst(ob.firstRun({ unpaired: S.conn === 'unpaired' })));
+    if (down) return withPlan(transport.kind === 'far' ? farDown({ name: farAt?.name, on: { leave: leaveFar } }) : ob.notRunning({ transport }));
+    if (S.conn === 'connecting' && !hello) return h('div.cv-center', h('div.th-shimmer', transport.kind === 'far' ? `Reaching ${farAt?.name || 'your computer'}…` : 'Connecting to y3kode on this computer…'));
     if (home.continuing) return h('div.cv-center', h('div.th-shimmer', 'Picking up where we were…'));
     if (home.screen === 'browse') return browseScreen();
     if (home.screen === 'github') return githubScreen();
@@ -4845,6 +4953,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // if it never answered, after 3 s if it did), or the app's engine that did not start.
   function isDown() {
     if (transport?.kind === 'desktop') return S.conn === 'offline';
+    // (0.3.53) from afar: the computer is not on the line (asleep, off), or the line to the site is down
+    if (transport?.kind === 'far') return (S.conn === 'offline' || S.conn === 'reconnecting') && (!hello || (downAt > 0 && Date.now() - downAt >= 3000));
     if (transport?.kind !== 'companion' || (S.conn !== 'reconnecting' && S.conn !== 'offline')) return false;
     return !hello || (downAt > 0 && Date.now() - downAt >= 3000);
   }
@@ -5139,6 +5249,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (drawerKind === 'activity') renderActivity();
     if (drawerKind === 'agents') renderAgents();
     if (drawerKind === 'checklist') renderChecklist();
+    if (drawerKind === 'far') { farDraft.note = ''; renderFar(); refreshFar(); }
   }
 
   // One list for the person's presence, kept on the site and changed by both; the drawer stays the same element, so a

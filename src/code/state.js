@@ -15,6 +15,7 @@ export function createState() {
     active: null,
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
+    far: null,            // kode from another device (y3kode 0.3.53): { on, name, eid, online, devices, pairing } from the engine's hello and far.changed
     awake: null,          // staying awake while there is work (y3kode 0.3.52): { able, on, held, why, plugged } from the engine's hello and awake.changed
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
@@ -331,6 +332,10 @@ export function apply(S, e, { replay = false } = {}) {
     // staying awake while there is work (y3kode 0.3.52): the switch, and what the computer is held awake for now
     case 'awake.changed':
       S.awake = e.able ? { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null } : null;
+      out.engine = true; return out;
+    // kode, from another device (y3kode 0.3.53): on or off, its devices, a pairing under way
+    case 'far.changed':
+      S.far = { on: !!e.on, site: e.site || null, name: e.name || null, eid: e.eid || null, online: !!e.online, devices: Array.isArray(e.devices) ? e.devices : [], pairing: e.pairing || null };
       out.engine = true; return out;
     case 'keep.changed':
       S.keep = { on: !!e.on, sid: e.sid || null, since: e.since || null, waiting: e.waiting || null, paused: e.paused || null, fails: e.fails | 0,

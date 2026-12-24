@@ -8,6 +8,8 @@
 // Either way the screen gets the same two things: `cmd(obj)` → a promise of the
 // engine's answer, and a stream of numbered events that resumes where it left
 // off after a drop. Nothing here ever talks to yearthreethousand.com.
+// (One other file does, with the person's yes on their computer: far.js, kode
+// from another device, whose frames the site carries and cannot read.)
 
 export const PORTS = [47821, 47822, 47823, 47824, 47825, 47826, 47827, 47828, 47829, 47830];
 const PAIR_KEY = 'y3k-code:pair';        // { port, token, by } — this browser's pairing, and the account that made it

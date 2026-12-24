@@ -44,12 +44,21 @@ await ok('nothing under src/code parses a string as HTML', () => {
   }
 });
 
-await ok('it talks to the engine on this computer and nothing else — never the site, never publishing', () => {
+await ok('it talks to the engine on this computer and nothing else — never the site, never publishing; but for the one file that carries kode to another device, and that one only to its own door', () => {
   for (const f of CODE_FILES) {
     const src = read(f).replace(/^\s*\/\/.*$/gm, '');
     if (!f.endsWith('transport.js')) assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(src), `${f} reaches the network`);
-    assert.ok(!/\/api\/|\bpublish\w*\(|startHosting|\bsocial\.|\/posts/.test(src), `${f} touches the site`);
+    if (!f.endsWith('/far.js')) assert.ok(!/\/api\/|\bpublish\w*\(|startHosting|\bsocial\.|\/posts/.test(src), `${f} touches the site`);
   }
+  // KODE, FROM ANOTHER DEVICE (y3kode 0.3.53; CODE.md line 2, with the person's yes on their computer): far.js
+  // speaks to the site, to the door that carries its sealed frames and to no other, as the person signed in
+  const farJs = read('src/code/far.js').replace(/^\s*\/\/.*$/gm, '');
+  const reached = [...farJs.matchAll(/fetchFn\(\s*(`[^`]*`|'[^']*')/g)].map((m) => m[1].slice(1, -1));
+  assert.equal(reached.length, 5);
+  for (const url of reached) assert.ok(url === '/api/far' || url === '/api/far/page' || url === '/api/far/page?eid=${encodeURIComponent(eid)}&as=${encodeURIComponent(as)}', url);
+  assert.deepEqual([...new Set([...farJs.matchAll(/\/api\/[a-z/-]*/g)].map((m) => m[0]))].sort(), ['/api/far', '/api/far/page']);
+  assert.ok(!/\bpublish\w*\(|startHosting|\bsocial\.|\/posts|credentials: 'include'|\bfetch\(/.test(farJs));
+  assert.equal(farJs.match(/fetchFn\(/g).length, 5, 'every one of its requests is one of those five');
   const t = read('src/code/transport.js');
   for (const m of t.matchAll(/fetch\(`([^`]*)`/g)) assert.ok(m[1].startsWith('${base(port)}'), m[1]);
   assert.match(t, /const base = \(port\) => `http:\/\/127\.0\.0\.1:\$\{port\}`/);
@@ -6460,7 +6469,7 @@ console.log('\ny3kode\'s front door:');
     assert.match(cv, /function planCard\(\) \{/, 'no planning card');
     // every screen without a session carries it: planning needs no engine
     assert.match(cv, /const withPlan = \(screen\) => \{ const card = planCard\(\);/, 'the card is not on the setup screens');
-    assert.match(cv, /return withPlan\(ob\.firstRun\(/, 'the first-run screen has no planning card');
+    assert.match(cv, /return withPlan\(farFirst\(ob\.firstRun\(/, 'the first-run screen has no planning card');   // (farFirst, 0.3.53: the person's computers above it, on a device with no y3kode)
     assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2400}h\('div\.cv-acts', gh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
     // what is said goes to the presence as a private turn, through the link — never to the engine
     const send = cv.slice(cv.indexOf('function planSend()'), cv.indexOf('function planUse('));

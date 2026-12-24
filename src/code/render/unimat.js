@@ -31,6 +31,8 @@ const DRAW = {
   agents: { d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.5a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.6' },
   plug: { d: 'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21' },
   activity: { d: 'M3 12h4l3-7 4 14 3-7h4' },
+  // kode from another device (y3kode 0.3.53): a phone, and the line it reaches by
+  far: { d: 'M9 6.5h7a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 20V8A1.5 1.5 0 0 1 9 6.5zM11.2 18.6h2.6M3.5 6.5a7 7 0 0 1 4.2-4M3.5 10.2a3.6 3.6 0 0 1 1-2.4' },
   key: { d: 'M7.5 10a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.7 11.3 20 2M16.5 5.5l2.5 2.5M14 8l2 2' },
   // RAPID and ULTRACODE (slice 4, 1 Dec 2026): Claude Code's own mark for fast mode is ↯, drawn here as a bolt; ultracode
   // is one task fanned out to many agents at once, drawn as one point branching to three (a cross of four read as close)
@@ -72,6 +74,7 @@ export const POUR = {
   agents: { size: 24, trans: 0.6, seed: 86.1 },
   plug: { size: 24, trans: 0.6, seed: 87.5 },
   activity: { size: 24, trans: 0.6, seed: 88.9 },
+  far: { size: 24, trans: 0.6, seed: 89.6 },
   key: { size: 24, trans: 0.6, seed: 90.3 },
   bolt: { size: 24, trans: 0.6, seed: 92.9 },
   ultra: { size: 24, trans: 0.6, seed: 94.3 },

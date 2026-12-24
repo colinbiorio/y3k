@@ -289,12 +289,14 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
     status,
     // On: the key the person's page was given by the site, for this computer. Asked here, on the computer.
     async set({ token: t, site, eid, name, owner }) {
-      if (!TOKEN.test(String(t || '')) || !sites.includes(site) || !ID.test(String(eid || '')) || !ownerHash(owner)) return { ok: false, error: 'That is not something this y3kode can turn on.' };
+      if (!TOKEN.test(String(t || '')) || !sites.includes(site) || !ID.test(String(eid || ''))) return { ok: false, error: 'That is not something this y3kode can turn on.' };
       if (!(await ask('far.on', { site, name: clean(name) || 'this computer' }))) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
       // (a computer named again starts with no devices: the old keys were for the old name)
       store.setSecret('far', t);
       store.setSecret('far.keys', null);
-      store.setConfig({ far: { on: true, site, eid, name: clean(name) || 'this computer', owner, devices: [] } });
+      // (whose conversations a far device reaches: the account of the page that turned this on. A page that is
+      // nobody's turns it on for the conversations that are nobody's, and no others.)
+      store.setConfig({ far: { on: true, site, eid, name: clean(name) || 'this computer', owner: ownerHash(owner) ? owner : null, devices: [] } });
       audit.write('far.on', { site });
       attempt = 0; ac?.abort(); stir();
       run();
