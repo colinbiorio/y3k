@@ -10,11 +10,13 @@
 // the room is the HUMAN's side of the space, so that part is customizable.
 // All selections persist in localStorage; usage comes from the server ledger.
 
+import { breaksIn, setBreaksIn } from './mayi.mjs';
+import { howOn, setHow, HOW_SAID, soundOn, setSound, SOUND_SAID } from './sound.mjs';
 import { consent } from './consent.js';
 import { wayBack } from './way-back.js';
 import { myCopy } from './my-copy.js';
 import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
-import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
+import { onOwnPlan, getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
 import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, heardModels, engineCmd } from './own-brain.js';
@@ -712,6 +714,10 @@ function kommandPane() {
           '<h4>Hearing</h4>' +
           tog('hear-mine', 'Know when it is spoken to', 'With the microphone on, your presence answers what is said to it and lets go of what is said to someone else nearby. It judges by its name, by whether you were just talking together, and, with head tracking on, by whether you are facing it. That is judged in this browser, and words it lets go there are not sent to its mind or kept: it is told only how many times it happened. A line it cannot place may reach its mind, which can say it was not for it; then it asks you. Turning sound into words is your browser\'s own work, and some browsers send the sound to their maker\'s servers for it. When off, it answers everything the microphone hears.') +
           tog('hear-through', 'Let me cut in', 'While your presence thinks and speaks, the microphone stays on, so you can talk over it. It stops to hear you out, then answers, goes on, or comes back to what it was saying. It leaves its own voice out by knowing its own words. On a computer, in Chrome or Edge.') +
+          tog('hear-breakin', 'Let it cut in on me', 'When you have been talking to it for a while, your presence\'s own mind is asked, at a breath, whether to let you finish or say something at once: you asked it to stop you, or you are about to act on a mistake. Nearly always it lets you finish. That is up to three small questions in a long line, each sending what you have said so far to the mind you chose. On your own Claude plan this is on until you turn it off; on a key it costs a little, so it is off until you turn it on.') +
+          tog('hear-how', 'Hear how I say it', HOW_SAID) +
+          tog('hear-sound', 'Send the sound itself', SOUND_SAID) +
+          '<div class="muted" id="hear-sound-line" role="status"></div>' +
           // the sound kept on this device (voice.js), offered only where the browser can
           (canHearHere() || hearsHere() ? tog('hear-here', 'Keep the sound on this device', 'Your browser turns what the microphone hears into words here, instead of on its maker\'s servers. Turning this on may download a speech pack from your browser\'s maker, about 60 MB, once. If it cannot be done here, the microphone stays off and says so.') +
             '<div class="muted" id="hear-here-line" role="status"></div>' : '') +
@@ -1911,6 +1917,21 @@ function kommandPane() {
     if (throughEl) {
       try { throughEl.checked = localStorage.getItem('y3k.hearing.through') !== 'off'; } catch { throughEl.checked = true; }
       throughEl.addEventListener('change', () => { try { if (throughEl.checked) localStorage.removeItem('y3k.hearing.through'); else localStorage.setItem('y3k.hearing.through', 'off'); } catch { /* private mode */ } });
+    }
+    const inEl = $('hear-breakin');
+    if (inEl) { inEl.checked = breaksIn(ownLive() && onOwnPlan()); inEl.addEventListener('change', () => { inEl.checked = setBreaksIn(inEl.checked); }); }
+    const howEl = $('hear-how');
+    if (howEl) { howEl.checked = howOn() === true; howEl.addEventListener('change', () => { howEl.checked = setHow(howEl.checked); }); }
+    const soundEl = $('hear-sound'), soundLine = $('hear-sound-line');
+    if (soundEl) {
+      const say = async () => {
+        if (!soundEl.checked) { soundLine.textContent = ''; return; }
+        const c = getBrainConfig();
+        let hears = false; if (c?.provider === 'openrouter' && c.model) { try { hears = (await (await fetch('/api/brain/hears?model=' + encodeURIComponent(c.model))).json()).hears === true; } catch { /* said as no */ } }
+        if (soundEl.checked) soundLine.textContent = hears ? `${c.model} takes sound. It is sent from the next time you open the microphone.` : 'The mind in use now takes no sound, so none is sent. On OpenRouter, some models do.';
+      };
+      soundEl.checked = soundOn(); say();
+      soundEl.addEventListener('change', () => { soundEl.checked = setSound(soundEl.checked); say(); });
     }
     const hereEl = $('hear-here'), hereLine = $('hear-here-line');
     if (hereEl) {

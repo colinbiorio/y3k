@@ -115,7 +115,8 @@ of its own, hosted by their account. The rails around the room are its places.
   computes the same ground; only edits and settlements cross the wire. The
   long-term direction is a shared universe you have to physically travel.
 - **The void** (`src/game/`, [`GAME.md`](GAME.md)) — the open world, at its
-  second stage. The world tab opens on an endless void under one inch of still
+  second stage. Where a life has lived on this computer, the town it lives in is a place
+  of its map (`src/game/town.js`). The world tab opens on an endless void under one inch of still
   water, and a body that walks, runs, jumps (a tap 1.5 m; held, 3.0 m), dashes
   any way and, in creative, flies. Keys and mouse, a controller or a thumb,
   and a controls sheet to change them. The body is one of five kinds (human,
@@ -156,6 +157,8 @@ of its own, hosted by their account. The rails around the room are its places.
   Asleep, it dreams of days it lived (`y3k-code/dream.mjs`): the page goes back over
   its own moments, a scene at a time, with the people it knows; nothing thinks, and
   nothing leaves the computer.
+  "walk here" steps into the place on the screen, and from there along the streets the life
+  took itself, or to wherever someone it knows was last met (`y3k-code/walk.mjs`).
   And the one you talk to remembers them (`src/lived.mjs`): a line said to it at home,
   on your own Claude sign-in, brings back whom it knows there and the few moments the
   line has to do with, for that turn alone. It is off until you agree: asked the first

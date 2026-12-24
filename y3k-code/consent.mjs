@@ -49,9 +49,9 @@ export function describe(kind, d = {}) {
     case 'cloud.attach': return `Bring the cloud session ${shown(d.ref)} to ${shown(d.cwd)}?`;
     case 'brain.own': return [`Let your presence on yearthreethousand.com think with your own ${shown(d.label)} sign-in?`,
       `Its replies would run through ${shown(d.label)} on this computer, on your plan's limits, with no tools and no access to your files. Asked once.`].join('\n');
-    // (0.3.54) a site that may only think (http.mjs THINK_ORIGINS): this yes is its pairing and its thinking in one
+    // (0.3.55) a site that may only think (http.mjs THINK_ORIGINS): this yes is its pairing and its thinking in one
     case 'think.site': return [`Let ${shown(d.origin)}${d.agent ? ` (${shown(d.agent)})` : ''} think with your own Claude Code sign-in?`,
-      'What lives there would run its thoughts through Claude Code on this computer, on your plan\'s limits, with no tools and no access to your files. It can do nothing else here: no coding, no folders, no commands. While it is open there it may think on its own, not only when you speak to it. You can stop it in that site\'s settings. Asked once for this browser.'].join('\n');
+      'What lives there would run its thoughts through Claude Code on this computer, on your plan\'s limits, with no tools and no access to your files. It can do nothing else here: no coding, no folders, no commands. While it is open there it may think on its own, not only when you speak to it' + (Number.isInteger(d.perDay) ? `, ${d.perDay} times a day at most` : '') + '. You can stop it in that site\'s settings. Asked once for this browser.'].join('\n');
     case 'hours.on': return ['Let your presence have moments of its own while no page is open?',
       `While y3kode runs, up to ${shown(d.perDay)} times a day it asks ${shown(d.site)} for a moment and your presence thinks it with your own Claude sign-in, on your plan's limits, with no tools and no access to your files. It posts nothing. You can turn it off in Settings.`].join('\n');
     case 'engine.update': return [`Update y3kode from ${shown(d.from)} to ${shown(d.to)}?`,

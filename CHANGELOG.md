@@ -75,6 +75,18 @@ top, and move "(latest)" to it.*
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
+- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
+  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
+  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
+  "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
+  how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
+  under it. Those few numbers go with the words, and its mind is told they are not a feeling and not a name. A line for someone
+  else is not measured, and for this no sound leaves the device.
+  And where the mind is one of OpenRouter's that takes sound, "Send the sound itself" (off until switched on) sends the clip
+  of each such line with its words: the last 12 seconds at most, on that one call, kept and logged nowhere here. Claude's API
+  takes words and pictures, so it gets the measurements.
 - **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
   so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
   "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
@@ -89,15 +101,33 @@ top, and move "(latest)" to it.*
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
   `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
   it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
   reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
   no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
   it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
   pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
-  for it; it is not counted as a paired browser. The sign-in stays on the computer, and each person's thoughts go only
+  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
+  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
+  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
   to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
   `test/airden-thinks.test.mjs`.
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
+  map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
+  pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
+  No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.54) on the person's own computer.
+- **2026-12-24** — **Walk through the town it lives in** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/life.js`).
+  Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
+  the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
+  life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
+  Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
+  it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
+  neither woken nor changed. "let it dream" goes back.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
   `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
   what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the

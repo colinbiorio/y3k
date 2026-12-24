@@ -16,6 +16,8 @@
 //   y3kode key set <tool>    use an API key for a tool instead of its sign-in
 //                            (or an open model's key, for OpenCode)
 //   y3kode key clear <tool>  back to the tool's own sign-in
+//   y3kode thoughts <n>      how many thoughts a day a site that may only think
+//                            (4irden.com) can have on your plan
 //   y3kode forget <folder>   stop trusting a folder
 //
 // Each coding tool runs on its own sign-in on this computer — the `claude`,
@@ -44,6 +46,7 @@ import { createPairing, normalizeCode, PRE_TTL } from '../pair.mjs';
 import { createHttp } from '../http.mjs';
 import { createConsentDesk } from '../consent.mjs';
 import { PROVIDERS, isProvider, isKeyTarget, checkKey, keyChosen, keyChoice } from '../providers.mjs';
+import { thoughtsPerDay, THOUGHTS_MAX } from '../think-sites.mjs';
 import { inspectFolder } from '../workspace.mjs';
 import { newestInstalled, restartArgs, siteOrigin, RELAY_CODE, writeRelay, takeRelay } from '../update.mjs';
 
@@ -89,6 +92,7 @@ async function main() {
     case 'revoke': pairing.revokeAll(); say('Every paired browser is disconnected. Pair again from y3kode.'); return;
     case 'key': return key();
     case 'signin': return signin();
+    case 'thoughts': return thoughts();
     case 'forget': {
       const info = inspectFolder(positional[1] || '', { configDir: store.dir });
       store.forgetFolder(info.real || positional[1]);
@@ -98,7 +102,7 @@ async function main() {
     case 'version': case '--version': say(VERSION); return;
     case 'help': case '--help': default:
       say('y3kode — run your own coding tools on your own computer, from yearthreethousand.com.');
-      say('Usage: y3kode [start|status|doctor|revoke|key set <tool>|key clear <tool>|forget <folder>]');
+      say('Usage: y3kode [start|status|doctor|revoke|key set <tool>|key clear <tool>|thoughts <n>|forget <folder>]');
       say('       y3kode --pair <code>   (the command y3kode copies for you)');
       say('       (`y3k-code` is the same command.)');
   }
@@ -256,6 +260,7 @@ function status() {
   say(`Settings: ${store.dir}`);
   say(`Paired browsers: ${paired.length}${paired.map((p) => `\n  ${p.origin} (${p.agent}) — last used ${new Date(p.lastUsed).toLocaleString()}`).join('')}`);
   const thinkers = pairing.list({ think: true });
+  if (thinkers.length) say(`Thoughts such a site may have in a day: ${thoughtsPerDay(cfg)} (y3kode thoughts <n> changes it)`);
   if (thinkers.length) say(`Sites that may think with your sign-in: ${thinkers.length}${thinkers.map((p) => `\n  ${p.origin} (${p.agent}) — last used ${new Date(p.lastUsed).toLocaleString()}`).join('')}`);
   say(`Trusted folders: ${folders.length}${folders.map(([p, r]) => `\n  ${p}${r.mode ? ` — ${r.mode}` : ''}${r.provider ? ` · ${r.provider}` : ''}`).join('')}`);
   say(`Keys set: ${Object.keys(store.secrets()).join(', ') || 'none'}`);
@@ -299,6 +304,16 @@ async function key() {
 
 // Kept so an old habit (or an old note) still gets an answer: there is nothing
 // to switch — every tool runs on its own sign-in unless a key was chosen for it.
+// How many thoughts a day a site that may only think can have (think-sites.mjs). Only here: no page can set it.
+function thoughts() {
+  if (positional[1] !== undefined) {
+    const n = /^\d{1,5}$/.test(positional[1]) ? Number(positional[1]) : -1;
+    if (n < 0 || n > THOUGHTS_MAX) fail(`usage: y3kode thoughts <0 to ${THOUGHTS_MAX}>`);
+    store.setConfig({ thinkPerDay: n });
+  }
+  say(`A site that may only think (4irden.com) can have ${thoughtsPerDay(store.config())} thoughts a day here.`);
+}
+
 function signin() {
   say('y3kode always uses each coding tool\'s own sign-in on this computer — there is nothing to switch on or off.');
   for (const id of ['claude', 'codex', 'gemini', 'opencode']) say(`  ${PROVIDERS[id].label.padEnd(12)} sign in with \`${PROVIDERS[id].login}\``);

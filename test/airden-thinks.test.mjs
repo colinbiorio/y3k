@@ -1,4 +1,4 @@
-// AIRDEN MAY THINK HERE, AND NOTHING ELSE (y3kode 0.3.54). Run: node test/airden-thinks.test.mjs
+// AIRDEN MAY THINK HERE, AND NOTHING ELSE (y3kode 0.3.55). Run: node test/airden-thinks.test.mjs
 //
 // Colin, 24 Dec 2026, of 4irden.com: "if you could make it possible to use subscription just like y3k, that'd be
 // great". The engine lets one more site in, and only as far as a thought: these checks pin how far that is, through the
@@ -13,6 +13,8 @@ import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, VERSION } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
 import { createHttp, SITE_ORIGINS, THINK_ORIGINS } from '../y3k-code/http.mjs';
+import { countThought, onPlan, planEnv, thoughtsPerDay, SITE_MODELS } from '../y3k-code/think-sites.mjs';
+import { spawnSync } from 'node:child_process';
 import { describe, title } from '../y3k-code/consent.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +26,8 @@ const env = { PATH: process.env.PATH, HOME: base, FAKE_CLAUDE_LOG: join(base, 'f
 const store = createStore(join(base, 'config'));
 const asked = [];
 let answer = async () => true;
-const engine = createEngine({ store, consent: (kind, d) => { asked.push({ kind, d }); return answer(kind); }, env, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') } });
+let clock = 0;   // added to the time, to try another day
+const engine = createEngine({ store, now: () => Date.now() + clock, consent: (kind, d) => { asked.push({ kind, d }); return answer(kind); }, env, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') } });
 const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing, log: () => {} });
 const port = await http.listen(0);
@@ -34,7 +37,7 @@ function call(method, path, { origin = AIRDEN, token, body, headers = {} } = {})
   return new Promise((resolve, reject) => {
     const data = body === undefined ? null : JSON.stringify(body);
     const h = { host: `127.0.0.1:${port}`, origin, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}), ...headers };
-    const req = request({ host: '127.0.0.1', port, method, path, headers: h }, (res) => {
+    const req = request({ agent: false, host: '127.0.0.1', port, method, path, headers: h }, (res) => {
       let text = ''; res.setEncoding('utf8'); res.on('data', (c) => { text += c; });
       res.on('end', () => { let json = null; try { json = JSON.parse(text); } catch { /* not json */ } resolve({ status: res.statusCode, headers: res.headers, json, text }); });
     });
@@ -75,7 +78,7 @@ try {
     say(true); token = (await first).json.token; answer = async () => true;
     assert.equal(asked.length, 1); assert.equal(asked[0].kind, 'think.site');
     const text = describe('think.site', asked[0].d);
-    assert.match(text, /https:\/\/4irden\.com/); assert.match(text, /on your plan's limits, with no tools/); assert.match(text, /no coding, no folders, no commands/);
+    assert.match(text, /https:\/\/4irden\.com/); assert.match(text, /on your plan's limits, with no tools/); assert.match(text, /no coding, no folders, no commands/); assert.match(text, /, 200 times a day at most\. /);
     assert.notEqual(title('think.site'), 'Allow this?');
   });
   await ok('then a thought comes back, from Claude Code on this computer, with no second question', async () => {
@@ -100,6 +103,74 @@ try {
     const y3k = pairing.mint({ origin: Y3K, agent: 'Chrome' });
     assert.equal((await cmd({ cmd: 'engine.hello' }, { token: y3k, origin: Y3K })).json.ok, true);
     assert.equal((await cmd(thought(), { token: y3k })).status, 401);
+  });
+  const ran = () => readFileSync(env.FAKE_CLAUDE_LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const spawns = () => ran().filter((x) => x.kind === 'spawn' && x.argv.includes('-p'));
+  const after = (r, flag) => r.argv[r.argv.indexOf(flag) + 1];
+  await ok('it has the five models it offers and one effort, whatever it asks for', async () => {
+    for (const model of ['opus[1m]', 'claude-opus-5-6', 'best', 'Opus', ' opus', '--effort']) {
+      const n = spawns().length, r = (await cmd(thought({ model, effort: 'max' }), { token })).json;
+      assert.equal(r.ok, false, model); assert.equal(spawns().length, n, `${model} was run`);
+    }
+    for (const model of SITE_MODELS) {
+      assert.equal((await cmd(thought({ model, effort: 'max' }), { token })).json.ok, true, model);
+      const s = spawns().at(-1); assert.equal(after(s, '--effort'), 'medium');
+      if (model) assert.equal(after(s, '--model'), model); else assert.ok(!s.argv.includes('--model'));
+    }
+  });
+  await ok('a key given to y3kode is never spent for it: the plan, or nothing', async () => {
+    store.setConfig({ auth: { claude: 'apiKey' } }); store.setSecret('claude', 'sk-ant-not-a-real-key');
+    env.ANTHROPIC_API_KEY = 'sk-ant-nor-this-one'; env.CLAUDE_CODE_USE_BEDROCK = '1';
+    try {
+      assert.equal((await cmd(thought(), { token })).json.ok, true);
+      const names = spawns().at(-1).envNames;
+      for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK']) assert.ok(!names.includes(k), `${k} was given to a site's thought`);
+      store.setConfig({ ownBrain: { claude: true } });
+      assert.equal((await engine.handle(thought(), {})).ok, true);
+      assert.ok(spawns().at(-1).envNames.includes('ANTHROPIC_API_KEY'), 'and the choice still holds for their own presence');
+    } finally { delete env.ANTHROPIC_API_KEY; delete env.CLAUDE_CODE_USE_BEDROCK; store.setConfig({ auth: {}, ownBrain: {} }); store.setSecret('claude', null); }
+    assert.equal(onPlan({ method: 'claude.ai', raw: { apiProvider: 'firstParty' } }), true);
+    assert.equal(onPlan(null), true, 'a client that will not say is not judged');
+    for (const a of [{ method: 'api_key' }, { method: 'console' }, { method: 'apiKeyHelper' }, { method: 'claude.ai', raw: { apiProvider: 'bedrock' } }]) assert.equal(onPlan(a), false, JSON.stringify(a));
+    assert.deepEqual(planEnv({ A: '1', CLAUDE_CODE_USE_VERTEX: '1' }), { A: '1' });
+  });
+  await ok('one at a time for it, and the presence is never made to wait', async () => {
+    env.FAKE_CLAUDE_THINK_MS = '700'; store.setConfig({ ownBrain: { claude: true } });
+    try {
+      const n = spawns().length, site = cmd(thought(), { token });
+      while (spawns().length === n) await new Promise((r) => setTimeout(r, 5));
+      assert.equal((await cmd(thought(), { token })).json.code, 'busy');
+      const own = [engine.handle(thought(), {}), engine.handle(thought(), {})];
+      assert.ok((await Promise.all(own)).every((r) => r.ok), 'a site took the presence\'s place');
+      assert.equal((await site).json.ok, true);
+      const m = spawns().length, two = [engine.handle(thought(), {}), engine.handle(thought(), {})];
+      while (spawns().length < m + 2) await new Promise((r) => setTimeout(r, 5));
+      assert.equal((await cmd(thought(), { token })).json.code, 'busy', 'it went ahead of the presence');
+      await Promise.all(two);
+    } finally { delete env.FAKE_CLAUDE_THINK_MS; store.setConfig({ ownBrain: {} }); }
+  });
+  await ok('so many thoughts in a day, counted before they run; it cannot raise that, nor start over', async () => {
+    const day = store.config().thinkSites.day, set = (n) => store.setConfig({ thinkSites: { day, n: { '4irden.com': n } } });
+    set(199);
+    assert.equal((await cmd(thought(), { token })).json.ok, true); assert.equal(store.config().thinkSites.n['4irden.com'], 200);
+    const n = spawns().length, no = (await cmd(thought(), { token })).json;
+    assert.equal(no.code, 'daily'); assert.match(no.error, /200/); assert.equal(spawns().length, n, 'it ran all the same');
+    for (const more of [{ thinkPerDay: 999 }, { perDay: 999 }, { config: { thinkPerDay: 999 } }]) assert.notEqual((await cmd(thought(more), { token })).json.ok, true);
+    for (const c of ['compact.set', 'awake.set', 'provider.auth', 'config.set']) assert.equal((await cmd({ cmd: c, thinkPerDay: 999 }, { token })).json.code, 'not-allowed');
+    assert.equal(countThought(createStore(join(base, 'config')), AIRDEN_WWW, Date.now()), false, 'its other address, and a restart, are the same count');
+    const again = (await call('POST', '/v1/pair', { body: { ask: true } })).json.token;
+    assert.equal((await cmd(thought(), { token: again })).json.code, 'daily', 'connecting again started it over');
+    await call('POST', '/v1/revoke', { token: again });
+    set(199); env.FAKE_CLAUDE_THINK_MS = '200';
+    const both = await Promise.all([cmd(thought(), { token }), cmd(thought(), { token })]); delete env.FAKE_CLAUDE_THINK_MS;
+    assert.equal(both.filter((r) => r.json.ok).length, 1, 'two at once passed the last one');
+    clock = 26 * 3600e3; assert.equal((await cmd(thought(), { token })).json.ok, true, 'the next day it may again'); clock = 0;
+  });
+  await ok('the person sets the number, in a terminal', () => {
+    const run = (...a) => spawnSync(process.execPath, [join(ROOT, 'y3k-code/bin/y3k-code.mjs'), 'thoughts', ...a], { env: { ...env, Y3K_CODE_HOME: join(base, 'cli') }, encoding: 'utf8' });
+    assert.match(run().stdout, /can have 200 thoughts a day/); assert.match(run('40').stdout, /can have 40 thoughts a day/); assert.match(run().stdout, /40/);
+    for (const bad of ['-1', '99999', 'lots']) assert.notEqual(run(bad).status, 0, bad);
+    assert.equal(thoughtsPerDay({ thinkPerDay: '900' }), 200); assert.equal(thoughtsPerDay({ thinkPerDay: 0 }), 0);
   });
   await ok('neither site reads the other\'s words, whatever tag it names', async () => {
     let part = null;
