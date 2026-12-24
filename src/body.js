@@ -4668,6 +4668,7 @@ export function createBody(container) {
     // The same photographs, one world a frame, cached for the page:
     // -> Promise<Array<{ id, url }>>. What the Room tab should use.
     envThumbnailsAsync: (n) => envs.thumbnailsAsync(n),
+    placePicture: (w, h) => envs.picture(w, h),   // where it is, without it (src/places.js)
     setMood(name) {
       currentMoodName = MOODS[name] ? name : 'calm';
       target = fullTarget(currentMoodName, currentSchemeKey);
