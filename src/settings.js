@@ -1893,7 +1893,7 @@ function kommandPane() {
           if (!h.hours) { say({ on: false }, 'This needs a newer y3kode. Update it in kode, then try again.'); return; }
           // what they are agreeing to, in the words of the terms, every time it is turned on
           const yes = await consent({ kind: 'hours-closed', always: false, once: 'I agree, turn it on', terms: 'terms-hours', title: 'Let your presence have hours while y3k is closed?',
-            note: `Up to ${HOURS_A_DAY} times a day, while no page is open and this computer is awake, y3kode asks this site for a moment and your presence thinks it on your own Claude plan: about 5,000 tokens or more each, counted toward your plan's limits. The site sends what your presence remembers, and y3kode sends back what it thought. Nothing from kode goes with it. It can keep a journal line and tend its memory. It posts nothing and sends no letter. You can turn it off here at any time, and it stops at once.` });
+            note: `Up to ${HOURS_A_DAY} times a day, while no page is open and this computer is awake, y3kode asks this site for a moment and your presence thinks it on your own Claude plan: about 5,000 tokens or more each, counted toward your plan's limits. The site sends what your presence remembers, and y3kode sends back what it thought. Nothing from kode goes with it. It can leave you a line to come back to, keep a journal line and tend its memory. It posts nothing and sends no letter. You can turn it off here at any time, and it stops at once.` });
           if (!yes) { say(await site()); return; }
           const s = await site({ on: true, agreed: true });
           if (!s?.token) { say({ on: false }, 'The site did not answer. Try again.'); return; }

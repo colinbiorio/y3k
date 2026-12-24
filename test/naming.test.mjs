@@ -74,7 +74,7 @@ await ok('the wiring: told only on its person\'s own turn, carried back on both 
   assert.equal(sv.split('naming: namingHere })').length, 3);
   assert.equal(br.split('if (browse) body.naming = true;').length, 3);
   assert.match(mn, /if \(r\.name\) naming\.take\(r\.name, said\); else if \(r\.speech\) naming\.tell\(\);/);
-  assert.match(mn, /if \(!viewing\(\) && naming\.typed\(text\)\)/);
+  assert.match(mn, /&& !viewing\(\) && naming\.typed\(text\)\)/);
   assert.match(mn, /if \(body\.worn\?\.\(\)\.shape\?\.made === shape\.made\) body\.setShape\(had\);/, 'the body keeps a copy of a made form, so it is known by its parts');
   assert.match(read('presences.mjs'), /viewerUid != null && p\.ownerUid === viewerUid \? \{ nameSet: p\.nameSet !== false \} : \{\}/);
   assert.match(read('package.json'), / && node test\/naming\.test\.mjs(?: && |")/);

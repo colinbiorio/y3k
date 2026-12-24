@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **You name your AI by telling it.** Colin: "users get to name their own AI". They could
+- **2026-12-24** (latest) — **It leaves you a word for when you are back.** A presence has hours nobody watches, with its
+  room left open or with no page at all, and coming home after them was silent. In such a moment it may leave one line,
+  `<<tell: ...>>` (`tags.mjs parseTell`; asked for only there: `server.mjs TELL_LINE`), and it is on the screen as its
+  person comes in, with how long ago (`left.mjs`, `src/left.mjs`). One line waits, the newest; it is shown once, to them
+  alone, costs no turn of thinking, goes into the conversation so it knows what it said, and is let go after a month. The
+  terms and the switch say so. The stores of the hours and the holograms join the boot sweep (`hull.mjs`) and
+  `.gitignore`, which they had missed. `test/left.test.mjs`, `test/hours.test.mjs`.
+- **2026-12-24** — **You name your AI by telling it.** Colin: "users get to name their own AI". They could
   since 5 December, in one field deep in Settings, and nothing said so. Now "I'll call you Nova" is enough: the presence
   takes it with a silent `<<name: Nova>>` (`tags.mjs parseName`, `server.mjs NAME_HINT`), and the page keeps it
   (`src/naming.mjs`). A name in the person's own words is kept at once, with one tap to undo; one the presence came to by

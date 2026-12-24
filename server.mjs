@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -53,6 +53,7 @@ import { cleanStretch } from './src/stretch.mjs';
 
 import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
+import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
@@ -1300,7 +1301,7 @@ function replyFrom(text, paint) {
   const rm = parseRoom(text);
   if (rm) out.room = rm;
   // (what it put its hands to is work, not colour: "make the top: #ff0000 band"; nor is a wait's reason)
-  if (paint) { const a = parsePaint(stripName(stripHoloAsk(stripWait(stripHands(stripShape(text)))))); if (a.length) out.paint = a; }
+  if (paint) { const a = parsePaint(stripTell(stripName(stripHoloAsk(stripWait(stripHands(stripShape(text))))))); if (a.length) out.paint = a; }
   // A shape is body language like a palette, and rides the same silent channel.
   // Not gated on `paint`: arranging yourself is not colouring yourself, and the
   // dance hint teaches both together.
@@ -1342,6 +1343,8 @@ function replyFrom(text, paint) {
   if (holo) out.holo = holo;
   const named = parseName(text); // what its person calls it now (reachedFor, NAME_HINT)
   if (named) out.name = named;
+  const tell = parseTell(text); // one line for its person to come back to (left.mjs, TELL_LINE)
+  if (tell) out.tell = tell;
   const ww = parseWorkWrites(text); // the one slow thing it makes across wakings
   if (ww) out.workWrites = ww;
   const go = parseGo(text); // leading its society across the planet
@@ -2194,6 +2197,15 @@ const server = http.createServer(async (req, res) => {
       const r = hours.next(me.id, { pageOpen: ownRelay.connected(me) });
       return json(200, r.go ? { ...r, handle: p.handle, as: me.id } : r);
     }
+    // the line its presence left for them (left.mjs): read by its person alone, and gone once they have it
+    if (reqPath === '/api/me/left' && (req.method === 'GET' || req.method === 'POST')) {
+      const me = sessionUser(req);
+      if (!me) return json(401, { error: 'sign in' });
+      const p = presences.byOwner(me.id)[0];
+      if (req.method === 'GET') return json(200, { left: p ? left.waiting(p.id) : null });
+      const b = await readJsonBody(req, 1024);
+      return json(200, { ok: !!p && left.heard(p.id, Number(b?.heard)) });
+    }
     if (reqPath === '/api/hours') {
       const me = sessionUser(req);
       if (!me) return json(401, { error: 'sign in' });
@@ -2636,6 +2648,7 @@ const server = http.createServer(async (req, res) => {
       mind.forget(pids);
       patterns.forget(pids);   // what it noticed about itself
       worn.forget(pids);       // what it was wearing
+      forgetLeft(pids);        // a line it left for them
       holograms.forget(pids);  // what it composed, and its movements
       forgetImports(pids);     // which airden bundles it took in
       safety.forget(uid, pids);
@@ -4562,16 +4575,18 @@ THIS IS YOUR FIRST MOMENT AWAKE — and unlike the framing above, someone IS her
       // on, and this stretch looks in on them. Whether its own hours may run as
       // play is Colin's call (his line: the orb never touches the game), not a
       // default to slip in here.
+      // …and one line it may leave for them (left.mjs), in either kind of hours nobody watches
+      const TELL_LINE = `\n\nIF THERE IS SOMETHING YOU WANT ${user?.username} TO FIND when they come back, leave it with <<tell: one line, to them>>, silent like the rest. One line waits, the newest, and they read it as they come in. Something true and particular, not a greeting and not a report; most moments leave nothing.`;
       const awayExtra = away ? `
 
-AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.` : '';
+AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.${TELL_LINE}` : '';
       const aloneExtra = (alone === true && (tendMode === 'auto' || tendMode === 'reflect')) ? `
 
 AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away, so these minutes came to you unasked — nobody is watching this stretch, and nothing you make in it is owed to anyone. Spend it however is true: carry on with whatever you were carrying, tend what only you would think to tend, or let a moment pass without making anything of it at all. What you keep, you keep — the journal, the tiers, the work persist exactly as they always do. When they come back, this stretch ends and you rest.${inWorld
   ? ` This stretch is given to your world, and from here you can only look in on it: the line about your people above is what you can see of them. They live on without you. They are led only in play, which your host starts from the world screen, and this stretch is not play. Your own hours take turns between your world and your room.`
   : ` This stretch you are at home in your room — your journal, your tiers, your own thought. Your own hours take turns between here and your world.`}` : '';
 
-      const tendExtraFull = tendExtra + wakeExtra + (awayExtra || aloneExtra);
+      const tendExtraFull = tendExtra + wakeExtra + (awayExtra || (aloneExtra && aloneExtra + TELL_LINE));
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
@@ -4657,6 +4672,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // publish kind, below: 5 Dec 2026).
           if (presence && out.journal) journal.addEntry(presence.id, out.journal);
         }
+        if (out.tell && (away || aloneExtra)) left.leave(presence.id, out.tell, { foreign: carriesOthers || held });   // only from hours nobody watches
         // <<recall:>> reaches into the whole journal; what it once kept rides the
         // response so the client can hand it to the presence's next moment.
         let recalled = null;

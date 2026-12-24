@@ -54,6 +54,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { createNaming } from './naming.mjs';
+import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createScore } from './score.js';
@@ -1427,6 +1428,7 @@ const social = createSocial({
 // conversation read through it, into the one reading window.
 const reading = createReading({ reader, social, ownPlan: onOwnPlan });
 const tend = createTend({
+  onBack: () => setTimeout(() => leftWord.look(), 5000),   // after its receipt has been read
   reading,
   getOwnHandle: () => myPresence?.handle || null,   // the game is played by the account's own presence
   body,
@@ -1707,6 +1709,7 @@ function homeContext() {
     tend.refreshBudget();
   }
   setMoodTag('calm');
+  if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
 }
 
 // The home orb wears your presence's record: everything it chose, including
@@ -2738,6 +2741,19 @@ const naming = createNaming({
   },
 });
 
+// THE WORD IT LEFT FOR THEM (src/left.mjs): shown as its own line, and kept in the conversation, so that answering it
+// is answering something it knows it said
+const leftWord = createLeftWord({
+  handle: () => (room?.mode === 'host' && myPresence ? myPresence.handle : null),
+  ready: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('gated') && !b.contains('panel-open') && !document.hidden && !busy && !currentSpeak && !social.isHosting() && !$('toast').classList.contains('show'); },
+  show: (text, { when, foreign }) => {
+    showCaption(text, 'y3k');
+    noteSpoken(text, { foreign });
+    toast(when ? `${presenceName()} left you this, ${when}.` : `${presenceName()} left you this.`, 5200);
+  },
+});
+document.addEventListener('visibilitychange', () => leftWord.seen(!document.hidden));
+
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
 // body itself. It takes the floor while it plays, as a stretch of its own speaking does.
 const holos = createHoloPlayer({
@@ -2909,7 +2925,7 @@ function sendChat() {
   // to be fixed, with the image beside it: wiping it lost what was typed.
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
-  if (!viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
+  if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
