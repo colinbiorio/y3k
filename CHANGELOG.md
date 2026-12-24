@@ -5,7 +5,22 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** (latest) — **The flow: a performance with no end.** Type `/flow`
+  and your AI performs with its whole body for as long as you stay, writing the next
+  few scenes while you watch the last (`flow.mjs`, `src/holo-flow.js`, `/api/flow`).
+  Colin, 24 Dec: the whole field should be its own "constantly", not once a message.
+  What you say is answered by the field: the scene that is on is left for the answer
+  as soon as that is written. You can touch it, and go on talking in the ordinary way;
+  the page steps back while you are still. It spends its owner's key or plan the whole
+  time, so it asks first (the server refuses without it; `terms-flow` in the terms),
+  and it stops at the ✕, when they leave home, when something else takes the stage,
+  after five minutes with nobody stirring, or after three failures; a hidden page
+  writes nothing. Nothing of it is kept. Measured with `claude -p`: Opus writes 5
+  times faster than it plays, Sonnet 8, Haiku 12. New scenes are joined on one at a
+  time as small programs of their own, since a program of four held a frame for
+  130 ms. Scenes can also read `voice` and `them` now. Not tried on a real phone, or
+  with a slow or free model.
+- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.

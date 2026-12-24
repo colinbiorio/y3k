@@ -37,6 +37,10 @@ of its own, hosted by their account. The rails around the room are its places.
   video of it on the device (`src/holo-video.mjs`). A scene
   can answer a finger on it (`near`, `nx`, `ny`). How it was watched is
   told to the AI that made it, once, with the person's next line.
+- **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
+  end. While one scene plays the next few are written, and what the person says is
+  answered by the field. It begins only when they agree to what it spends, and stops
+  when they leave or have not stirred for five minutes.
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
   closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
@@ -252,6 +256,7 @@ phraszle.mjs           the mine
 delivery.mjs           how files travel (ETags, compression, the app shell)
 security.mjs safety.mjs moderation.mjs hull.mjs
                        the content policy, the hull's sense of its own damage
+flow.mjs               what it is told while it performs with no end (/flow; src/holo-flow.js plays it)
 holograms.mjs          the films and movements a presence keeps, and the lesson it composes from
 own-relay.mjs          your presence on your own Claude sign-in: a turn goes to your page, then your y3kode
 openrouter.html        where OpenRouter sends the person back with a code (src/openrouter.js: the one-click key)

@@ -1,0 +1,180 @@
+// THE FLOW: a performance with no end, written while it plays.
+//
+// Colin, 24 Dec 2026: the whole field should be its AI's own, "constantly", and
+// not once a message. A model cannot steer 24,000 motes by hand, but it writes a
+// scene of arithmetic in two or three seconds and the scene plays for ten. So it
+// keeps ahead: while one plays the next few are written (flow.mjs, /api/flow),
+// and each is joined to the end of what is on the stage (holo-stage.js follow).
+// What the person says is answered by the field at once: the scene that is on is
+// left where it is and becomes the answer, as soon as that is written.
+//
+// The talk goes on meanwhile, in the ordinary way. It spends its owner's plan or
+// key the whole time, so it begins only when they begin it, after they have been
+// told so, and it ends when they leave, close it, or have not stirred for five
+// minutes. Nothing of it is kept.
+import { lasts, readHolo } from './holo.mjs';
+import { colorOf, roomOf } from './tags.mjs';
+import { createHoloSound } from './holo-sound.mjs';
+
+export const REST_S = 300;                 // nobody has stirred for this long: it comes to rest
+const TRIES = 3, CHAIN = 10, WAIT_S = 45;  // failures in a row · scenes that may stand on one · an answer that has stopped coming
+
+/** The scenes in a stretch of its writing, each as its own text. */
+export const scenesOf = (text) => String(text || '').split(/\n(?=[ \t]*scene\b)/i).map((s) => s.trim()).filter((s) => /^scene\b/i.test(s));
+/** How many seconds before the end the next are asked for. first: how long the last first scene took to come */
+export const leadFor = (first) => Math.max(8, Math.min(24, 5 + 2.5 * (first || 3)));
+/** Is it being written slower than it is watched? Then it is asked for less at a time. */
+export const isBrief = ({ took, seconds }) => took > 0 && seconds > 0 && seconds / took < 1.7;
+
+export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, room = () => null, moves = () => ({}), talking = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
+  const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';
+  let run = null, ui = null;
+
+  // ---- the pill -----------------------------------------------------------
+  function draw() {
+    if (!run) { if (ui) ui.box.hidden = true; doc.body.classList.remove('flowing', 'flowing-still'); return; }
+    if (!ui) {
+      const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
+      const btn = (cls, text, label, on) => { const b = el('button', cls, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.addEventListener('click', on); return b; };
+      const box = el('section', 'holo'), pill = el('div', 'holo-pill'), title = el('span', 'holo-title');
+      box.setAttribute('aria-label', 'Flow'); box.dataset.state = 'flow';
+      const heard = btn('holo-forget holo-sound', '', 'Sound', () => { sound.quiet = !sound.quiet; try { localStorage.setItem(QUIET, sound.quiet ? '1' : '0'); } catch { /* private mode */ } draw(); });
+      pill.append(title, heard, btn('holo-x', '✕', 'Stop', () => stop())); box.append(pill); doc.body.append(box); ui = { box, title, heard };
+    }
+    ui.box.hidden = false; doc.body.classList.add('flowing');
+    ui.title.textContent = run.kept ? 'in flow' : 'beginning…'; ui.heard.textContent = sound.quiet ? 'sound off' : 'sound on';
+  }
+
+  // ---- beginning and ending -------------------------------------------------
+  async function start() {
+    if (run) { stop(); return false; }
+    if (!stage.able() || !here()) { note('It can flow from home, once it has a mind of its own.'); return false; }
+    const yes = await consent();
+    if (yes !== 'once' && yes !== 'always') return false;
+    if (run || !here()) return false;
+    before();
+    try { sound.quiet = localStorage.getItem(QUIET) === '1'; } catch { /* private mode */ }
+    sound.start();
+    run = { texts: [], waiting: [], kept: null, n: 0, asking: null, cut: false, busy: false, fails: 0, again: 0, stirred: now(), touched: false, been: [], first: 0, pace: null, home: room(), moved: false, last: null };
+    draw(); ask(); run.clock = setInterval(watch, 1000);
+    return true;
+  }
+  function stop(why = '') {
+    const r = run; if (!r) return;
+    run = null; clearInterval(r.clock); r.asking?.job.abort(); sound.stop();
+    if (r.kept && stage.film === r.kept) stage.leave(); else r.kept?.free?.();
+    if (r.moved && r.home) enterRoom(r.home);
+    draw(); if (why) note(why);
+  }
+  // Once a second, by the clock and not by the frame: a page that is hidden draws none.
+  function watch() {
+    const r = run; if (!r) return;
+    sound.away(doc.hidden);
+    if (!here()) { stop(); return; }
+    if ((now() - r.stirred) / 1000 > REST_S) { stop('It came to rest: nobody had stirred for five minutes. /flow begins it again.'); return; }
+    doc.body.classList.toggle('flowing-still', !!r.kept && now() - r.stirred > 3500);      // the page steps back until they stir
+    if (r.kept && stage.film !== r.kept && !r.busy) { stop(); return; }       // something else was put on the stage
+    if (doc.hidden) { r.asking?.job.abort(); return; }                          // nobody is watching: nothing is written
+    if (!r.asking && now() > r.again && left() < leadFor(r.first)) ask();
+  }
+  const stirred = () => { if (run) { run.stirred = now(); doc.body.classList.remove('flowing-still'); } };
+  for (const type of ['pointermove', 'pointerdown', 'keydown']) doc.addEventListener?.(type, stirred, { passive: true, capture: true });
+  // How much is still to be seen, in seconds.
+  function left() {
+    const r = run, more = r.waiting.reduce((n, s) => n + s.seconds, 0);
+    return r.kept && stage.film === r.kept ? Math.max(0, r.kept.holo.seconds - stage.time) + more : more;
+  }
+
+  // ---- the writing ------------------------------------------------------------
+  /** fresh: what they have just said. The answer takes the place of whatever was to come. */
+  async function ask(fresh = '') {
+    const r = run; if (!r) return;
+    r.asking?.job.abort();
+    const mine = r.asking = { job: new AbortController(), fresh }, began = now(), touched = r.touched; r.touched = false;
+    const on = r.kept && stage.film === r.kept ? r.kept.holo.scenes.slice(stage.at) : [];
+    const past = (fresh ? on.slice(0, 1) : [...on, ...r.waiting]).map((s) => s.text).slice(-3).join('\n');
+    let got = 0, seconds = 0, why = null, idle = 0, stalled = false;
+    const alive = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; mine.job.abort(); }, WAIT_S * 1000); };
+    const take = (text) => {
+      for (const one of scenesOf(text)) {
+        const s = read(one); if (!s) continue;
+        if (!got) { r.first = (now() - began) / 1000; if (fresh) { r.waiting = []; r.cut = true; } }
+        got += 1; seconds += s.seconds; r.waiting.push(s); pump();
+      }
+    };
+    try {
+      alive();
+      const res = await fetch('/api/flow', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: mine.job.signal,
+        body: JSON.stringify({ agreed: true, past, fresh, touched, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: said(), ...fields() }) });
+      if (!(res.headers.get('content-type') || '').includes('event-stream')) { const j = await res.json().catch(() => ({})); if (refused(j)) { stop(); return; } why = j.why || 'none'; }
+      else {
+        const from = res.body.getReader(), dec = new TextDecoder(); let buf = '';
+        for (;;) {
+          const { value, done } = await from.read(); if (done) break;
+          alive(); buf += dec.decode(value, { stream: true });
+          for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) {
+            const ev = /^event: (.*)$/m.exec(buf.slice(0, i))?.[1], data = /^data: (.*)$/m.exec(buf.slice(0, i))?.[1];
+            if (!ev || !data || run !== r || r.asking !== mine) continue;
+            const p = JSON.parse(data);
+            if (ev === 'scene') take(p.add); else if (ev === 'error') why = p.why || 'none';
+          }
+        }
+      }
+    } catch { why ||= mine.job.signal.aborted && !stalled ? 'left' : 'offline'; }
+    finally { clearTimeout(idle); }
+    if (run !== r || r.asking !== mine) return;
+    r.asking = null;
+    if (got) { r.fails = 0; r.pace = { took: (now() - began) / 1000, seconds }; return; }
+    if (why === 'left') return;
+    r.fails += 1; r.again = now() + 2500 * r.fails;
+    if (r.fails >= TRIES || why === 'key' || why === 'limit') stop(why === 'limit' ? 'It came to rest: its plan or key is at its limit for now.' : 'It came to rest: its mind did not answer.');
+  }
+  // One scene of it, understood. It may stand on what the one before stood on, so it is read after that one.
+  function read(text) {
+    const r = run, same = /^\s*stand\s*[:=]?\s+same\s*$/im.test(text);
+    const chain = same ? [...r.texts, text] : [text];
+    const h = readHolo(chain.join('\n'), { colorOf, roomOf, kept: moves() }), s = h?.scenes.at(-1);
+    if (!s || h.scenes.length !== chain.length) return null;
+    r.texts = chain.length >= CHAIN ? [text.replace(/^\s*stand\s*[:=]?\s+same\s*$/im, '  stand orb')] : chain;
+    for (const m of text.matchAll(/(?:^|[|\s])([a-z][a-z0-9_]{2,15})\s*:\s*(?:ball|box|cone|tube|ring|sheet|word|math)\b/gi)) { const w = m[1].toLowerCase(); if (!r.been.includes(w)) r.been.push(w); }
+    s.say = ''; s.text = text; s.n = r.n++; return s;
+  }
+
+  // ---- the joining ----------------------------------------------------------
+  const film = (scenes) => ({ title: 'flow', scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
+  async function pump() {
+    const r = run; if (!r || r.busy) return;
+    r.busy = true;
+    try {
+      while (run === r && r.waiting.length) {
+        const cut = r.cut, add = r.waiting.splice(0, 1); r.cut = false;
+        const was = r.kept, on = was ? [cut ? was.holo.scenes[stage.k] : was.holo.scenes.at(-1)] : [];
+        let kept = null;
+        try { kept = await stage.load(film([...on, ...add]), moves(), null, was ? stage.carryOne(was, on[0]) : null); } catch (e) { console.warn('[flow]', e); }
+        if (run !== r) { kept?.free(); return; }
+        if (!kept) { r.fails += 1; if (r.fails >= TRIES) { stop('This device cannot draw it.'); return; } continue; }      // those scenes are let go
+        kept.open = true;
+        if (!was) { r.kept = kept; stage.show(kept, 0, tick); draw(); continue; }
+        if (stage.film !== was) { kept.free(); stop(); return; }
+        const now_ = stage.follow(was, kept, cut); if (now_) { r.kept = now_; continue; }
+        // it had gone on to a scene this was to replace: joined to that one instead
+        kept.free(); r.cut ||= cut; r.waiting.unshift(...add);
+      }
+    } finally { r.busy = false; }
+  }
+  function tick(v) {
+    const r = run; if (!r || v.gone || v.leaving) return;
+    const s = r.kept.holo.scenes[v.k]; if (!s) return;
+    if (r.last !== s) { r.last = s; if (s.room && s.room !== room()) { r.moved = true; enterRoom(s.room); } }
+    if (stage.touched) r.touched = true;
+    // the sound knows a scene by its number since the beginning: the film it is in changes under it
+    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t: stage.time - stage.from + stage.held, T: stage.time + stage.slack, playing: stage.playing, talking: talking() });
+  }
+
+  return {
+    start, stop: () => stop(), draw,
+    /** They said something: the field answers. */
+    said(text) { if (!run || !text) return; stirred(); ask(String(text)); },
+    get on() { return !!run; }, get left() { return run ? left() : 0; }, get count() { return run?.n || 0; },
+  };
+}

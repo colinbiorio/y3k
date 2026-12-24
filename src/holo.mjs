@@ -373,7 +373,8 @@ export function readLiving(text, { colorOf } = {}) {
 }
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
-const HERE = ['beat', 'near', 'nx', 'ny'];
+// And a voice, its own or theirs, while they talk over it.
+const HERE = ['beat', 'near', 'nx', 'ny', 'voice', 'them'];
 /** Somebody touching a film, for its rehearsal. */
 export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1) }; };
 /** Is a rule's condition so, now? m: t and the senses. */
@@ -585,9 +586,11 @@ export function movesGlsl(moves, names) {
 // ---- where the film is -----------------------------------------------------
 /** At second T: which scene, how far into it, and the one it is still leaving. Pure, so it can be
  *  scrubbed either way and is the same for everyone who watches. */
+/** How long a scene is on: `until`, when it was left early for something newer (holo-flow.js). Its own `s` goes on as it was. */
+export const lasts = (s) => s.until ?? s.seconds;
 export function whereAt(holo, T) {
   let from = 0, k = 0;
-  while (k < holo.scenes.length - 1 && T >= from + holo.scenes[k].seconds) { from += holo.scenes[k].seconds; k += 1; }
+  while (k < holo.scenes.length - 1 && T >= from + lasts(holo.scenes[k])) { from += lasts(holo.scenes[k]); k += 1; }
   const s = holo.scenes[k], t = Math.max(0, T - from), arriving = k > 0 && t < s.arrive;
-  return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + holo.scenes[k - 1].seconds : 0, go: arriving ? t / s.arrive : 1 };
+  return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + lasts(holo.scenes[k - 1]) : 0, go: arriving ? t / s.arrive : 1 };
 }

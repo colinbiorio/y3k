@@ -668,6 +668,8 @@ const ASK_MS = 400000;
 let watched = null, telling = null;
 export const setWatched = (player) => { watched = player; };
 const watchedNow = () => (telling = watched?.seen() || null);
+// …and a line of theirs, as it goes out: a body in flow answers it too (holo-flow.js). A line in brackets is the page's own.
+const goesOut = (text) => { if (text && !String(text).startsWith('(')) watched?.said?.(String(text)); };
 const toldIt = () => { if (telling) watched.heardOf(telling); telling = null; };      // it was answered: said once
 export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
@@ -927,7 +929,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
       if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
-      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       if (byFirst) body.first = true;

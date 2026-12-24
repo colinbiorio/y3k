@@ -418,6 +418,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     /** Everything put down: the room left, the account changed. */
     stop() { job?.abort(); if (show) leave(); else { wanting += 1; free(); set('none'); } },
     /** How the one it made was last watched, until it has been told (`heardOf`, with what it was told). */
+    get moves() { return moves; },
     seen: () => (show ? null : seen), heardOf(w) { if (seen === w) seen = null; },
     get playing() { return state === 'playing'; }, get state() { return state; },
   };
