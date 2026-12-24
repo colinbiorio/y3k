@@ -68,6 +68,10 @@ await ok('the height of the land is known here too, so that the eye is kept out 
   assert.equal(at('  hill = x*2\n  height = hill + z\n  height -= 1', 3, 4), 9); assert.equal(at('  y = 500', 0, 0), -2); assert.equal(landUp(null, 0, 0), -2);
   assert.ok(Math.abs(at('  height = smooth(0, 1, x)*noise(x, z)', 3, 4)) <= 1);
 });
+await ok('in a bright place its dust takes colour, and nowhere else', () => {
+  const body = readFileSync(new URL('../src/body.js', import.meta.url), 'utf8');
+  assert.match(body, /uDay: \{ value: 0 \}/); assert.match(body, /uniforms\.uDay\.value = lerp\(uniforms\.uDay\.value, envs\.glare\(\), k\);/); assert.match(body, /if \(vDay > 0\.001\)/);
+});
 await ok('it is told how high its land is where the eye stands', () => {
   const said = (h) => mendAsk({ text: `place a\nsky #102030\nland #333333\n  height = ${h}` });
   assert.match(said('-2'), /at -2\.0 under the eye[^\n]*Keep it under -1/); assert.match(said('3'), /too high/); assert.doesNotMatch(mendAsk({ text: 'place a\nsky #102030' }), /Your land/);
