@@ -767,7 +767,7 @@ function kommandPane() {
         // ----- Room (the metal room, made yours) -----
         pane('room',
           '<div class="muted">The environment your presence lives in and how it looks. Changes apply immediately and are saved in this browser.</div>' +
-          '<form id="place-form" class="place-form"><input id="place-wish" type="text" maxlength="400" autocomplete="off" placeholder="A harbour at dusk, lamps on the water" aria-label="A place for your presence to make"><button type="submit">Make a place</button></form>' +
+          '<form id="place-form" class="place-form"><label class="field"><input id="place-wish" type="text" maxlength="400" autocomplete="off" placeholder="A harbour at dusk, lamps on the water" aria-label="A place for your presence to make"></label><button type="submit">Make a place</button></form>' +
           '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk.</div>' +
           '<div id="env-picker" class="env-picker"></div>' +
           '<h4>Appearance</h4>' +

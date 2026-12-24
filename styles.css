@@ -1879,7 +1879,7 @@ body.merc-sdf .sec, body.merc-sdf .sheet-head {
 .env-own { position: relative; display: grid; }
 .env-gone { position: absolute; top: 12px; right: 12px; min-width: 28px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: rgba(10, 11, 14, 0.6); color: #e8ebef; font: inherit; font-size: 12px; cursor: pointer; }
 .place-form { display: flex; gap: 8px; margin: 0 0 8px; }
-.place-form input { flex: 1; min-width: 0; }
+.place-form .field { flex: 1; min-width: 0; }
 .env-name { font-size: 0.86rem; letter-spacing: 0.01em; padding-bottom: 2px; }
 
 /* THE READER'S VIEWPORT — the presence's eyes, not the watcher's. The frame is
