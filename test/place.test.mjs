@@ -62,6 +62,12 @@ await ok('the distance one has flown is not carried into the next', () => {
   assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) u\.uGo\.value\.set\(0, 0\);\n    place = p;/);
 });
 
+await ok('a wide bright sky is not glowed over until it is white, and a dark one keeps the glow', () => {
+  const stage = readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), glareOf = new Function(`${/export (function glareOf[\s\S]*?\n\})/.exec(stage)[1]}; return glareOf;`)();
+  assert.equal(glareOf(read('place noon\nsky #6fa8dc #b8d4ec #e8eef4 #8a8a80')), 1); assert.equal(glareOf(read('place night\nsky #05060f #0b1024 #1a2038 #04050a')), 0); assert.equal(glareOf(null), 0);
+  assert.match(readFileSync(new URL('../src/body.js', import.meta.url), 'utf8'), /bloom\.threshold = lerp\(bloom\.threshold, 0\.35 \+ 0\.42 \* envs\.glare\(\), k\);/);
+});
+
 console.log('\nthe site:');
 const DATA = mkdtempSync(join(tmpdir(), 'y3k-place-')), port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }), BASE = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ['--import', './test/fakes/brain-holo.mjs', 'server.mjs'], { cwd: ROOT, stdio: 'ignore',
