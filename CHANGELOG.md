@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+- **2026-12-24** (latest) — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
+  `bodies/light.js`, `src/body.js` `heart`; GAME.md). It could already be talked to there and answered from nowhere. Now it
+  has a body in that world, one of light in the orb's own colours: it walks at the person's side in the void, on the island
+  and through the town, runs when they run, flies when they fly, stands back from a fight, turns to them when either
+  speaks, and holds itself as the orb feels. Under controls, company: together, or alone. It thinks nothing extra and
+  costs nothing. Tests: `test/beside.test.mjs`.
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
   met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
   walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.

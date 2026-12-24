@@ -87,7 +87,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     },
     close() { wanted = null; if (societies) societies.close(); else play?.stop?.(); },
   };
-  const world = createWorldGate({ societies: worldView, toast: toastOnce });
+  const world = createWorldGate({ societies: worldView, toast: toastOnce, heart: () => body.heart() });
   // life (src/life.js): lucid on your own computer, watched from here; its words
   // in the presence's own voice, and the way to kode (main.js `life`)
   // `?life=<username>` watches someone's shared, published life (life.js):
