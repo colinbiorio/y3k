@@ -179,7 +179,7 @@ await ok('the site only says who may see it; the default is everyone, guests see
   assert.match(server, /code: CODE_ROLLOUT,\n/);
   const main = read('src/main.js');
   assert.match(main, /const allowed = rollout === 'all' \|\| \(rollout === 'founder' && !!account\?\.founder\);/, 'on all, the glyph is everyone\'s, signed in or not');
-  assert.match(main, /function openCodeRoom\(\) \{\n  if \(!account\) \{ toast\('sign in to code\.'\); return; \}/, 'a guest\'s click asks them to sign in');
+  assert.match(main, /function openCodeRoom\(\) \{\n  if \(!account\) \{ askIn\('to code'\); return; \}/, 'a guest\'s click asks them to sign in');
 });
 
 console.log('\nthe screen\'s state, from a real session:');

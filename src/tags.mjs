@@ -805,7 +805,7 @@ function colorOf(v) {
 // Colours laid on the body in bands, top to bottom: one fills it, two split it,
 // three are stripes. Anchors spread evenly (a golden spiral), so any count sits
 // balanced on the sphere.
-function colorAnchors(hexes) {
+export function colorAnchors(hexes) {
   const n = hexes.length;
   const pts = n === 1 ? Object.values(NAMED_DIR).map((d) => d.slice()) : hexes.map((_, i) => {
     const y = 1 - ((i + 0.5) * 2) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963;

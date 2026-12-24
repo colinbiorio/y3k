@@ -2252,6 +2252,11 @@ body.panel-open .budget-pop { opacity: 0; pointer-events: none; visibility: hidd
 }
 .invite-card[hidden] { display: none; }
 body.gated .invite-card { display: none; }
+/* once they are playing, the words have done their work: the button is enough,
+   and on a phone the card no longer stands in front of what it made */
+.arrive-card.playing .invite-line { display: none; }
+/* on a phone the taller card stands where the last lines said are: they wait under it, unread through its glass */
+@media (max-width: 560px) { body:has(#wake:not([hidden])) #caption { opacity: 0; } }
 @keyframes invite-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 .invite-line { color: #dfe3ea; font-size: 0.92rem; }
 .invite-actions { display: flex; gap: 8px; align-items: center; flex: none; }
