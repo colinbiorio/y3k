@@ -92,6 +92,7 @@ import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cac
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
+import { copyOf } from './my-copy.mjs';
 
 // A BLOCK IS KEPT BY THE READER, so it is applied where things are read: the
 // feed, the live row, search, the walls of a profile, and replies. The blocked
@@ -2641,6 +2642,23 @@ const server = http.createServer(async (req, res) => {
       if (!user?.founder) return json(404, { error: 'not found' });
       const b = await readJsonBody(req, 4000).catch(() => ({}));
       return json(200, safety.resolveReport(String(b.id || ''), b.note));
+    }
+
+    // A COPY OF EVERYTHING HELD ABOUT THEM (my-copy.mjs), asked for as the door
+    // below asks: it is all of someone's private things in one file.
+    if (req.method === 'POST' && reqPath === '/api/me/copy') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'Sign in first.' });
+      if (rateLimited(req, 'download')) return json(429, { error: 'Wait a minute, then ask again.' });
+      const b = await readJsonBody(req, 4000).catch(() => ({}));
+      const sure = await confirmIdentity(user.id, b);
+      if (sure === null) return json(429, { error: 'Too many attempts. Wait a few minutes.' });
+      if (!sure) return json(403, { error: 'That did not match. Nothing was sent.' });
+      let copy = null;
+      try { copy = await copyOf(user.id, { dir: process.env.DATA_DIR || ROOT }); } catch (e) { console.error('[copy]', e.message); }
+      if (!copy) return json(500, { error: 'Your copy could not be made just now. Try again in a minute.' });
+      res.writeHead(200, { ...BASE_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="yearthreethousand-${user.username}.json"` });
+      return res.end(JSON.stringify(copy, null, 2));
     }
 
     // CLOSING AN ACCOUNT — App Review 5.1.1(v), and the law where most people

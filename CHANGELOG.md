@@ -29,6 +29,10 @@ top, and move "(latest)" to it.*
   its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
   Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
   handle of its own ("wren's AI" now).
+- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
+  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
+  Passwords, keys and other accounts are never in it.
 - **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
   presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
   one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
