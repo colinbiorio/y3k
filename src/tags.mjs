@@ -1254,9 +1254,10 @@ export function beatSplitter() {
 //   <<play: the lighthouse>>              one it made before, again
 //   <<movement: shrug, both sides lift and fall>>   a new one for its own library
 //   <<living: x += .4*sin(t + y0); when quiet > 30: sigh>>   how it moves from now on (holo.mjs readLiving)
+//   <<place: a harbour at dusk>>          the whole world around it (place.mjs, places.mjs)
 // Only asks: the composing is a turn of its own (/api/hologram). Never spoken,
 // and its words are kept from being read as colours, as a wait's are.
-const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living|place)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
 export const HOLO_WISH_MAX = 600;
 export function parseHoloAsk(s) {
   const out = {};
@@ -1264,6 +1265,7 @@ export function parseHoloAsk(s) {
     const kind = m[1].toLowerCase(), said = m[2].replace(/\s+/g, ' ').trim().slice(0, HOLO_WISH_MAX);
     if (!said) continue;
     if (kind === 'living') { out.living = m[2].trim().slice(0, LIVING_MAX); continue; }   // its lines are lines
+    if (kind === 'place') { out.place ||= m[2].trim().slice(0, HOLO_WISH_MAX); continue; }     // a place to make, to go back to, or a few lines of the one it is in (place.mjs)
     if (kind === 'movement') {
       const n = /^([a-z]{2,14})(?![a-z])[\s,:.-]*(.*)$/i.exec(said);
       if (n && !out.move) out.move = { name: n[1].toLowerCase(), what: n[2] || n[1] };
@@ -1485,6 +1487,36 @@ export function parseName(s) {
 // <<not me>> — the line it was handed was said to somebody else (address.mjs, WHAT YOU HEAR). It is a whole reply by
 // itself: the server and the page heed it only where there are no words beside it.
 export const parseNotMe = (s) => /<<\s*not\s+(?:for\s+)?me\s*>>/i.test(s || '');
+// A small model means it and writes it another way: [not me], <not me>, **<<Not me>>**, NOT_ME, or the marker and then a
+// line about it. Read only at the very start of a reply, and only on a turn that was asked (server.mjs saysNotMe).
+// → 'yes', 'no', or 'wait' while what has come so far could still become it.
+const NOT_ME_DRESS = /^[\s`*_"'“”‘’<«‹[(]+/;
+export function beginsNotMe(s, whole = true) {
+  let t = String(s || '').trimStart();
+  const lead = /^\[([^\]]{1,46})\]\s*/.exec(t);
+  if (lead && !/^\s*not[\s_-]+(?:for[\s_-]+)?me\s*$/i.test(lead[1])) t = t.slice(lead[0].length);
+  else if (!whole && !lead && t[0] === '[' && t.length <= 48 && !t.includes(']')) return 'wait';
+  const dressed = NOT_ME_DRESS.exec(t)?.[0] || '', word = t.slice(dressed.length);
+  const said = /^not[\s_-]+(?:for[\s_-]+)?me(?![a-z])[\s`*_"'“”‘’.!]*/i.exec(word);
+  if (said) {
+    const after = word.slice(said[0].length);
+    if (/[<«‹[(]/.test(dressed) && /^[>»›\])]/.test(after)) return 'yes';
+    if (!after) return whole ? 'yes' : 'wait';
+    return 'no';                                 // "not me, but ..." is something it says
+  }
+  if (whole) return 'no';
+  const sofar = word.toLowerCase().replace(/[\s_-]+/g, ' ');
+  return 'not me'.startsWith(sofar) || 'not for me'.startsWith(sofar) ? 'wait' : 'no';
+}
+// …as it streams: held only while it could still be that, then one clean marker, or every word of it as it came
+export function hearsNotMe(push) {
+  let held = '', done = null;
+  const settle = (r) => { done = r; push(r === 'yes' ? '<<not me>>' : held); held = ''; };
+  return {
+    push(chunk) { if (done === 'yes') return; if (done) { push(chunk); return; } held += chunk; const r = beginsNotMe(held, false); if (r !== 'wait') settle(r); },
+    end() { if (!done && held) settle(beginsNotMe(held)); },
+  };
+}
 // <<tell: ...>> — one line left for its person, in a moment nobody was watching (24 Dec 2026; left.mjs). The last one
 // in a reply is the one that waits. Never spoken; stripTell keeps its words from being read as colours.
 const TELL_BLOCKS = /<<\s*tell\s*:([^<>]{0,900})>>/gi;

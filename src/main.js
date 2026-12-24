@@ -10,10 +10,10 @@ import { createEase } from './ease.js';
 // SyntaxError that takes the whole module graph down with it. Read off the
 // namespace it is simply undefined, and the optional call below skips it.
 import * as merc from './mercury-buttons.js';
-import { createVoice, browserVoice, hearsHere } from './voice.js';
+import { createVoice, browserVoice, hearsHere, END_SILENCE_MS } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
+import { setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -55,13 +55,19 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { createHoloFlow } from './holo-flow.js';
+import { createPlaces } from './places.js';
 import { createFirst } from './first.mjs';
+import { tellOnce } from './way-back.js';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
+import { createCutIn, silenceFor } from './cutin.mjs';
+import { createMayI, breaksIn } from './mayi.mjs';
 import { thereOf } from './there.mjs';
+import { measure, createUsual, howOn, setHow, HOW_SAID, clipOf, soundOn } from './sound.mjs';
 import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
@@ -488,16 +494,16 @@ async function submitAuth() {
   const mode = loginForm.dataset.mode;
   const id = $('login-email').value.trim();
   const username = $('login-user').value.trim();
-  const password = $('login-pass').value;
+  const password = $('login-pass').value, code = mode === 'back' ? $('login-code').value.trim() : '';
   showLoginError('');
-  if (!id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
+  if ((mode === 'back' && !code) || !id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
   if (mode === 'signup' && !$('login-age')?.checked) { showLoginError('You must be 17 or older to join.'); return; }
   if (mode === 'signup' && !$('login-terms')?.checked) { showLoginError('Please accept the terms and privacy policy.'); return; }
   authBusy = true;
   door.sent();
   try {
-    const url = mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
-    const payload = mode === 'signin'
+    const url = mode === 'back' ? '/api/auth/recover' : mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
+    const payload = mode === 'back' ? { identifier: id, code, password } : mode === 'signin'
       ? { identifier: id, password }
       : { email: id, username, password, age17: !!$('login-age')?.checked, terms: !!$('login-terms')?.checked };
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1123,6 +1129,67 @@ function passedBy(text) {
   return true;
 }
 
+// HOW IT WAS SAID (sound.mjs; Colin: "orion wants to 'hear' for real when mic is on"). A line for it is measured here, on
+// this device, and a few numbers go with its words; one said to somebody else is not measured at all. Off until the
+// person says yes: asked once as the microphone opens, and a switch in Settings → Voice.
+const usual = createUsual();
+let howVisit = null;    // "for this visit", or a sheet closed without an answer, until the page is loaded again
+const hearsHow = () => { const on = howOn(); return on === null ? howVisit === true : on; };
+async function howAgreed() {
+  if (howOn() !== null || howVisit !== null || room?.mode !== 'host' || !globalThis.AudioWorkletNode) return;   // (only its own person's lines are told of: handle)
+  const a = await consent({ kind: 'sound-how', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  if (a === 'always') setHow(true); else if (a === false) setHow(false); else howVisit = a === 'once';
+}
+// THE SOUND ITSELF, only where they switched that on and the mind in use takes sound: the server knows which of OpenRouter's do
+let takesSound = '';     // the model that was asked about, when it does
+const soundTo = () => { const c = getBrainConfig(); return soundOn() && c?.provider === 'openrouter' && c.model && !(ownWanted() && ownLive()) ? c.model : ''; };
+async function askSound() { const m = soundTo(); if (!m || m === takesSound) return; try { const r = await fetch('/api/brain/hears?model=' + encodeURIComponent(m)); if ((await r.json()).hears === true) takesSound = m; } catch { /* the words alone */ } }
+const sendsSound = () => { const m = soundTo(); return !!m && m === takesSound; };
+function sounded(line, x) {
+  if (!x) { hearing.sounded(line, null); return; }
+  let how = null, clip = null;
+  try { how = hearsHow() ? usual.against(measure(x, line)) : null; } catch { /* the words alone */ }
+  try { clip = sendsSound() ? clipOf(x) : null; } catch { /* the words alone */ }
+  hearing.sounded(line, how, clip);
+}
+
+// a line somebody finished saying aloud: the komputer's, somebody else's, or for it
+function spokenLine(text) {
+  const x = voice.takeSound();
+  // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
+  if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
+  // not for it: as after a listen that heard nothing, what was waiting has its turn, or the microphone opens again
+  const was = passedBy(text), line = was || text;   // (a yes to its wondering is answered as the line it wondered about)
+  if (was === true) { heardThisListen = false; onListenEnded(); return; }
+  sounded(line, was ? null : x);
+  if (busy) queueMessage(line, null, false); else handle(line);
+}
+// CUTTING IN (cutin.mjs). While it thinks and speaks it still hears: its own voice is dropped by its own words, a "mm-hm"
+// is a listener, and anything else holds it where it is until they have finished. On a computer, in Chrome or Edge: a
+// phone gives the microphone or the speaker, not both.
+const THROUGH = 'y3k.hearing.through';
+const canCutIn = () => { try { if (localStorage.getItem(THROUGH) === 'off') return false; } catch { /* as it comes */ } return voice.sttSupported && /Chrom(?:e|ium)\//.test(navigator.userAgent) && !/Android|Mobile/.test(navigator.userAgent); };
+let overOwn = true;   // what the microphone has holds its own voice too: true until it has stopped for somebody
+const cutIn = createCutIn({
+  listen: (o) => voice.overhear(o),
+  forIt: (line) => { if (computerLine(line)) return false; const { to, wonder } = hearing.judge(line); if (wonder) hearing.letGo(); const x = voice.takeSound(); if (to) sounded(line, overOwn ? null : x); return to; },
+  shown: (line) => showCaption(line, 'you'),
+});
+
+// AND IT CAN CUT IN (mayi.mjs), when its own mind says that waiting would cost them. Only at home with its own person, off
+// the air, and where it can hear them go on talking while it speaks.
+const mayCut = createMayI({
+  may: (line) => voiceMode && !busy && !dictation && canCutIn() && room?.mode === 'host' && !social.isHosting() && document.body.classList.contains('in-home') && breaksIn(ownLive() && onOwnPlan()) && !/^\W*(?:hey |ok(?:ay)? )?[ck]omputer\b/i.test(line) && hearing.peek(line),
+  ask: (line) => mayI(line, room.presence.handle),
+  cut(line, words) {
+    if (!voiceMode || busy || dictation || room?.mode !== 'host' || !hearing.judge(line).to) return;
+    hearing.tell('');                       // (said of a line, and this one is not handed to a turn)
+    heardThisListen = true; lastInterim = ''; voice.stopListening({ taken: true }); voice.takeSound();
+    showCaption(line, 'you');
+    runReply(async (cb) => { brokeIn(line, words); cb.onText?.(words); return { mood: 'calm', speech: words }; }, null, { firm: true });
+  },
+});
+
 const voice = createVoice({
   onListeningChange: (on) => {
     const d = dictation;
@@ -1138,17 +1205,13 @@ const voice = createVoice({
     // Code has the microphone: the words are its, and they go nowhere else.
     if (dictation) { try { dictation.onText({ text, final }); } catch { /* ditto */ } if (final) voice.stopListening(); return; }
     showCaption(text, 'you');
-    if (!final) { lastInterim = text || lastInterim; if (text) hearing.part(); }
+    if (!final) { lastInterim = text || lastInterim; if (text) { hearing.part(); if (voiceMode) mayCut.part(text); } }
     // A finished utterance: stop the mic (never hear our own reply), then answer
     // — or queue it if a turn is already running, so it's never dropped.
-    if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening();
-      // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
-      if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
-      // not for it: as after a listen that heard nothing, what was waiting has its turn, or the microphone opens again
-      const was = passedBy(text), line = was || text;   // (a yes to its wondering is answered as the line it wondered about)
-      if (was === true) { heardThisListen = false; onListenEnded(); return; }
-      if (busy) queueMessage(line, null, false); else handle(line); }
+    if (final && text) { mayCut.end(); heardThisListen = true; lastInterim = ''; voice.stopListening(); spokenLine(text); }
   },
+  keepsSound: () => voiceMode && !dictation && (hearsHow() || soundOn()),
+  silenceOf: (line) => (voiceMode && !dictation ? silenceFor(line, END_SILENCE_MS, { through: canCutIn() }) : 0),
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and
   // not a caption: the caption is the presence's own line, the next words of
@@ -1237,6 +1300,7 @@ let aloudUntil = 0;
 const aloud = () => Date.now() < aloudUntil;
 // at work, or back and not yet told: the room does not go live meanwhile, and they are not used on the air
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
+let unsaid = '';           // what was left of a reply they cut in on, until the next turn is over (cutin.mjs)
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
 // Continuous voice conversation state (see the chat controls below).
 let voiceMode = false;      // the voice toggle is on
@@ -1744,6 +1808,7 @@ async function loadMyPresence() {
   try { const r = await fetch('/api/me/presence').then((x) => x.json()); myPresence = r.presence || null; }
   catch { myPresence = null; }
   document.body.classList.toggle('has-presence', !!myPresence);
+  places.refresh();            // the places it has made (src/places.js)
   holos.refresh();             // what it has composed, and the movements it keeps
   // Rebind the home room to the fresh presence object so chat + tend + the mood
   // tag use the new handle/scheme after an edit (a rename would otherwise leave
@@ -1811,6 +1876,7 @@ function homeContext() {
   }
   setMoodTag('calm');
   if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
+  if (account?.noWayBack) setTimeout(() => { if (stillHome() && !first.on && $('wake').hidden && !document.body.classList.contains('panel-open')) tellOnce(account, (line) => toastTo(line, 12000, () => settings.open('account'))); }, 14000);
 }
 
 // The home orb wears your presence's record: everything it chose, including
@@ -1896,7 +1962,7 @@ function leaveHomeHosting() {
   // queue is empty: stopping it ends its turn at once, and a turn that ended
   // with a message waiting would answer it in the room being entered.
   replySpeaker?.stop();
-  holos.stop();
+  holos.stop(); flow.stop();
   hideInvite();
 }
 
@@ -2126,6 +2192,8 @@ function showCaption(text, who) {
   const el = $('caption');
   el.innerHTML = who === 'you' ? `<span class="you">you</span>${escapeHtml(text)}` : escapeHtml(text);
   el.classList.add('show');
+  // a reply is said aloud (runReply's speaker), so a screen reader is left to listen; a line of the site's own is only drawn, so it is told
+  if (who !== 'you' && !(replySpeaker && voice.ttsSupported)) $('told').textContent = String(text || '');
   clearTimeout(captionTimer);
   // Y3K's own lines linger; live transcripts get replaced as you speak.
   if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), 6000);
@@ -2201,7 +2269,7 @@ function browsesHere() {
 // one of orion's turns — whether the visitor prompted it (handle) or orion is
 // speaking first, unprompted (openingMoment). onSettled fires exactly once when
 // the turn has fully landed (speech done, UI back to calm).
-async function runReply(call, onSettled, { wake = false, unasked = false } = {}) {
+async function runReply(call, onSettled, { wake = false, unasked = false, asked = '', firm = false } = {}) {
   busy = true;
   body.setMood('thinking');
   setMoodTag('thinking');
@@ -2213,13 +2281,16 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   // callback the stream is handed passes through streamCall, so a new one is
   // held to the room without anyone remembering to.
   const gen = roomGen;
-  const stale = () => roomGen !== gen;
-  const streamCall = (cb) => call(Object.fromEntries(Object.entries(cb).map(([k, fn]) => [k, (...a) => { if (!stale()) fn(...a); }])));
+  let cut = false, holding = false, allIn = false, landed = () => {};   // they cut in (cutin.mjs): the turn is over where its voice stopped
+  const moved = () => roomGen !== gen, stale = () => cut || moved();
+  const halt = new AbortController(), whole = new Promise((r) => { landed = r; });
+  const streamCall = (cb) => call({ ...Object.fromEntries(Object.entries(cb).map(([k, fn]) => [k, (...a) => { if (!stale()) fn(...a); }])), stop: halt.signal });
   const askedOn = roomPick('claude');   // the room's model as this turn goes out (noteAnswered, below)
 
   let finished = false;
   let watchdog = 0;
   const finish = () => {
+    if (holding && !moved()) { clearTimeout(watchdog); watchdog = setTimeout(finish, 2000); return; }   // waiting for them to finish, not stuck
     if (finished) return; // idempotent — late/double end callbacks are harmless
     finished = true;
     clearTimeout(watchdog);
@@ -2227,14 +2298,14 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
     // the voice has stopped either way, so its pulse goes with it
     body.setSpeaking(false);
     body.setAudioLevel(0);
-    if (!stale()) {
+    if (!moved()) {
       body.setMood('calm');
       setMoodTag('calm');
       currentMood = 'calm';
     }
     busy = false;
     onSettled?.(result);
-    if (stale()) return;
+    if (moved()) { if (voiceMode) cutIn.end(); return; }
     waits?.said();   // (a wait set in these words is counted from here)
     hearing.spoke(result?.speech);   // what is said next is most likely an answer (address.mjs)
     // Answer anything the visitor sent while this turn was running…
@@ -2258,6 +2329,39 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
     onEnd: finish,
   });
   replySpeaker = speaker;
+  if (voiceMode && !dictation && canCutIn()) {
+    const mark = turnMark();
+    overOwn = true;
+    cutIn.begin({
+      firm, later: (line) => { showCaption(line, 'you'); queueMessage(line, null, false); },   // (it broke in on them: mayCut)
+      saying: () => speaker.saying(),
+      aloud: () => speaker.aloud(),
+      nearlyDone: () => allIn && speaker.left().split(/\s+/).filter(Boolean).length <= 4,
+      hold() { holding = true; speaker.hold(); voice.takeSound(); overOwn = false; body.setSpeaking(false); body.setMood('listening'); setMoodTag('listening'); },
+      carry() {
+        holding = false; overOwn = true; speaker.carry();
+        const began = !!speaker.heard(), m = began ? currentMood : 'thinking';
+        body.setMood(m); setMoodTag(m); if (began) body.setSpeaking(true);
+        if (captionText) showCaption(scrubTags(captionText), 'y3k');
+      },
+      async cut(line) {
+        const said = speaker.heard(), left = speaker.left();
+        speaker.hold(); score.cancel();
+        cut = true; halt.abort();
+        await Promise.race([whole, new Promise((r) => setTimeout(r, 1500))]);
+        holding = false;
+        if (!moved()) {
+          cutShort(mark, said);
+          // cut in on before it said a word: they had not finished, and it is one line
+          const all = line && !said && asked ? `${asked} ${line}` : line;
+          if (all !== line) history.drop('you', asked);
+          if (line && said) { hearing.cutIn({ said, left }); unsaid = left; }
+          if (all) { showCaption(all, 'you'); queueMessage(all, null, false); }
+        }
+        speaker.stop(); finish();
+      },
+    });
+  }
 
   // Hand complete sentences to the speaker as they stream; buffer the rest.
   // Every spoken chunk is scrubbed of control tags as a final guard — the server
@@ -2275,7 +2379,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   const beats = beatSplitter();
   const feed = (t) => {
     if (!t) return;
-    captionText += t; showCaption(scrubTags(captionText), 'y3k');
+    captionText += t; if (!holding) showCaption(scrubTags(captionText), 'y3k');
     pending += t; flush(false);
   };
   const pushSpeak = (s) => { const t = scrubTags(s); if (t) speaker.push(t); };
@@ -2334,6 +2438,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
       },
     });
   } catch { result = null; } // a failed turn still settles the UI below
+  landed();
   answered();
   // A turn nobody asked for (its wait's, its hands' news) that did not reach its
   // mind is asked again, without a word: only a mind that refuses is said, once,
@@ -2348,6 +2453,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
 
   // Landed in a room that is no longer on screen: settle, apply nothing, and
   // hand back nothing to publish, caption or invite with.
+  if (cut) return { speech: '', cutIn: true, begun: !!speaker.heard() };   // (its own end is on its way: cut, above)
   if (stale()) {
     speaker.end();
     watchdog = setTimeout(finish, 350);
@@ -2384,6 +2490,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); feed(r.text); }
   if (gotStream) flush(true);              // speak the trailing partial sentence
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
+  allIn = true;
   speaker.end();
 
   // Safety net: never strand the UI on busy if speech callbacks never fire.
@@ -2491,7 +2598,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // stream another one had open (and kept that stream alive by doing it).
   // A line it only took for its own because they had been talking waits for its mind to begin answering (address.mjs):
   // one said to somebody in the room is not for whoever is watching.
-  const told = hosting && browse && theirs ? hearing.tell() : null;   // how it was heard, told to its mind with the line
+  const told = hosting && browse && theirs ? hearing.tell(text) : null;   // how it was heard, told to its mind with the line
   let aired = false;
   const air = () => {
     if (aired) return;
@@ -2513,13 +2620,23 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
-    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there: hosting && browse ? thereOf(social.there()) : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there: hosting && browse ? thereOf(social.there()) : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
+  if (r?.cutIn) { if (r.begun) air(); return r; }   // they cut in: what they said has a turn of its own, or this one again with the rest
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
   if (r?.notMe && roomGen === gen) {
     if (hostAside === text) hostAside = null;
     if (document.body.classList.contains('in-home')) history.drop('you', text);
     clearCaption(); $('caption').classList.remove('show');
+    const rest = told?.over ? unsaid : ''; unsaid = '';
+    // …and it was cut short for nothing: it goes on with what it was saying, without asking anyone anything
+    if (rest) {
+      wentOn(rest);
+      while (busy) await new Promise((ok) => setTimeout(ok, 40));   // the turn that let the line go settles first, or it opens the microphone over this
+      if (roomGen !== gen) return r;
+      if (voice.isListening()) { heardThisListen = true; voice.stopListening(); }
+      return runReply(async (cb) => { cb.onText(rest); return { mood: 'calm', speech: rest, seeded: true }; });
+    }
     if (voiceMode) { hearing.doubted(text, told); wonderAt(text); }
     return r;
   }
@@ -2573,7 +2690,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
   if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
-  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo);
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo);
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
@@ -2641,6 +2758,7 @@ $('chat-form').addEventListener('pointerdown', (e) => {
 });
 chatInput.addEventListener('input', () => autoGrow(chatInput));
 function expandTyping() {
+  chatInput.classList.remove('two');
   dismissHint(); document.body.classList.add('chat-typing'); chatEl.classList.add('open');
   // autoGrow pins an inline height while collapsed; inline beats the expanded
   // CSS (flex:1), leaving a 34px strip of text floating in a full panel
@@ -2649,7 +2767,10 @@ function expandTyping() {
 function collapseTyping() { document.body.classList.remove('chat-typing'); chatEl.classList.remove('open'); autoGrow(chatInput); }
 function autoGrow(el) {
   if (document.body.classList.contains('chat-typing')) return; // fixed tall while expanded
-  el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 34) + 'px';
+  // one line, or two whole ones (.two): a second line used to show as the lower half of the first
+  el.classList.remove('two'); el.style.height = 'auto';
+  if (el.value && el.scrollHeight > 44) el.classList.add('two');   // (its placeholder can be two lines, and is not a line of theirs)
+  el.style.height = Math.min(el.scrollHeight, 34) + 'px'; el.scrollTop = el.classList.contains('two') ? el.scrollHeight : 0;
 }
 // Tap outside the chat (while typing) collapses it; Escape does too. The
 // RAILS and their chevrons are not "outside": moving the frame around the
@@ -2885,7 +3006,7 @@ const holos = createHoloPlayer({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), name: presenceName, refused: reloaded,
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
-  take: () => { busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
+  take: () => { flow.stop(); busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
   give: () => { busy = false; setTimeout(() => first.filmOver(), 900); if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
@@ -2895,6 +3016,23 @@ const holos = createHoloPlayer({
   guestMay: () => { const b = document.body.classList; return !busy && !currentSpeak && !aloud() && b.contains('in-home') && !b.contains('in-code') && !viewing(); },
   plainSpeaker: (onEnd) => voice.speaker({ voiceId: 'browser', onStart: () => {}, onLevel: () => {}, onEnd }),
 });
+// ITS PLACES (src/places.js): the whole world around its body, written by it, kept, and changed as they talk.
+const places = createPlaces({
+  body, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 6000), refused: reloaded, enter: (env) => applyRoom({ env }),
+  room: () => body.room?.(), here: () => !viewing(), signedIn: () => !!(account && myPresence),
+});
+// /place a harbour at dusk · /place alone: the ones there are, in Settings
+const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); if (w) places.ask(w); else settings.open('room'); };
+function wished(h) { if (h?.place) places.ask(h.place); }      // <<place: …>> in a reply
+// THE FLOW (src/holo-flow.js): its whole field, performing with no end, written while it plays. They go on talking meanwhile.
+const flow = createHoloFlow({
+  stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
+  here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
+  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
+    note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
+});
+setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => flow.said(t) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
 let typedAt = 0;
@@ -3070,6 +3208,7 @@ function sendChat() {
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
+  if (/^\/(?:flow$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
@@ -3323,8 +3462,11 @@ $('chat-voice').addEventListener('click', (ev) => {
   dismissHint();
   if (!voice.sttSupported) { showCaption('Speech recognition needs Chrome or Edge — type to me instead.', 'y3k'); chatInput.focus(); return; }
   if (voiceMode) { stopVoiceMode(); return; }
-  micAgreed().then((yes) => {
+  micAgreed().then(async (yes) => {
     if (!yes || voiceMode) return;
+    await howAgreed();
+    askSound();
+    if (voiceMode) return;
     airden.stop('voice');   // an open mic would hear it speaking and answer itself
     startVoiceMode();
   });
@@ -3335,16 +3477,18 @@ function micAgreed() {
   const who = presenceName();
   return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
     note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. ${hearsHere() ? 'Your browser turns the sound into words on this device, as you asked.' : 'Your browser turns the sound into words, and some browsers send it to their maker\'s servers for that.'}`,
-    more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
+    more: `${canCutIn() ? `It hears while ${who} is thinking and speaking too, so you can cut in. ` : ''}${soundOn() ? 'This site keeps none of the sound; you switched on sending it to a mind that takes sound. ' : 'This site never gets the sound. '}What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
 }
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark
 // between listens and during a reply, and the mode is still on.
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
-function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
-function stopVoiceMode() { voiceMode = false; clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
+function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
+function stopVoiceMode() { voiceMode = false; cutIn.end(); mayCut.end(); clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
+  // somebody began to speak over its last words: that line is heard to its end first
+  if (cutIn.finished((line) => { if (!voiceMode || busy || dictation) return; if (line) { showCaption(line, 'you'); heardThisListen = true; voice.takeSound(); spokenLine(line); } else armListen(); })) { body.setMood('listening'); setMoodTag('listening'); return; }
   heardThisListen = false;
   lastInterim = '';
   voice.startListening();

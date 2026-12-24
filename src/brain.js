@@ -91,7 +91,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
-  'y3k.hearing', 'y3k.hearing.sounds',   // whether it judges who is spoken to, and how its name sounds here (address.mjs)
+  'y3k.hearing', 'y3k.hearing.sounds', 'y3k.hearing.through',   // whether it judges who is spoken to, and how its name sounds here (address.mjs)
   // …and the "always allow" given to it: the next person at a shared computer
   // is asked for themselves (review, 2026-10-26); the same for ultracode
   // switched on from the orb screen (room-choice.js, its own sheet), and in
@@ -103,6 +103,8 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // 2026) are the account's yes in the same way.
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room',
   'y3k.consent.microphone',   // the open microphone (main.js micAgreed)
+  'y3k.hearing.breakin',
+  'y3k.consent.sound-how', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
@@ -540,6 +542,34 @@ export function openThread(whose) {
     .filter((m) => m.text && !/^\((?:stayed quiet|answered with its body)\)$/.test(m.text));
 }
 // …and a new one, when they ask for it (main.js, /new)
+// CUT IN ON (cutin.mjs): what it had not yet said aloud was never said, so its own memory of the turn ends where its
+// voice did. Cut in on before a word of it, the turn is let go whole: what they said goes again, with the rest.
+export const turnMark = () => history.length;
+export function cutShort(mark, said) {
+  if (history.length <= mark) return;
+  const last = history[history.length - 1];
+  if (!said) history.length = mark;
+  else if (last.role === 'assistant') last.content = `${/^\[[^\]]*\]\s*/.exec(last.content)?.[0] || ''}${said.replace(/[\s,;:]+$/, '')} \u2014`;
+  keep();
+}
+// …and it went on after all (what they said was for someone else): the rest was said too
+export function wentOn(left) {
+  const last = history[history.length - 1];
+  if (last?.role !== 'assistant' || !/ \u2014$/.test(last.content) || !left) return;
+  last.content = `${last.content.slice(0, -2)} ${left}`; keep();
+}
+// ITS MIND, WHILE THEY ARE STILL SPEAKING (mayi.mjs): → what it says over them, or '' when it waits, as nearly always.
+export async function mayI(said, presence) {
+  if (offline()) return '';
+  const r = await fetch('/api/brain/may-i', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ said, presence, recent: recentTurns(6), ...keyFields() }), signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return '';
+  const say = (await r.json())?.say;
+  return typeof say === 'string' ? say : '';
+}
+// …and it did: what they had said of their line, and what it said over them, as the turn it was
+export function brokeIn(said, words) {
+  history.push({ role: 'user', content: said, t: Date.now() }, { role: 'assistant', content: asAssistant('calm', null, null, words), t: Date.now() }); keep();
+}
 export function newThread() { history.length = 0; try { dropThread(localStorage); } catch { /* no storage here */ } }
 
 // WHERE A REPLY REACHED (server.mjs reachedFor, 6 Dec 2026): a page to read
@@ -560,6 +590,7 @@ function holoOf(h) {
   if (line(h.make)) o.make = line(h.make); else if (line(h.play)) o.play = line(h.play);
   if (/^[a-z]{2,14}$/.test(h.move?.name || '')) o.move = { name: h.move.name, what: line(h.move.what) || h.move.name };
   if (typeof h.living === 'string' && h.living.trim()) o.living = h.living.slice(0, 1200);     // how it moves until it says otherwise
+  if (typeof h.place === 'string' && h.place.trim()) o.place = h.place.slice(0, 600);      // where it wants to be (src/places.js)
   return Object.keys(o).length ? { holo: o } : {};
 }
 function reachOf(p) {
@@ -667,6 +698,13 @@ function localZone() {
 const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
+// HOW THEY WATCHED THE HOLOGRAM IT MADE (holo-player.js seen), told with their next line. The page's player says it; null: nothing new.
+let watched = null, telling = null;
+export const setWatched = (player) => { watched = player; };
+const watchedNow = () => (telling = watched?.seen() || null);
+// …and a line of theirs, as it goes out: a body in flow answers it too (holo-flow.js). A line in brackets is the page's own.
+const goesOut = (text) => { if (text && !String(text).startsWith('(')) watched?.said?.(String(text)); };
+const toldIt = () => { if (telling) watched.heardOf(telling); telling = null; };      // it was answered: said once
 export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
@@ -689,9 +727,9 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (foreign || holdsStranger(msgs)) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago), whatever screen asks: what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
-      if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
+      if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) body.holo = true;    // this page can show a hologram (HOLO_HINT)
+      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
@@ -732,6 +770,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
         const morph = MORPHS.includes(r.morph) ? r.morph : null;
         const speech = scrubTags(r.speech || '');
         const anchors = Array.isArray(r.paint) ? r.paint : null;
+        toldIt();
         history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech || '(stayed quiet)'), t: Date.now(), ...stranger });
         return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null, ...reachOf(r) };
       }
@@ -762,8 +801,9 @@ export async function respond(text, image, paint, presence, { browse = false, pa
 // a turn.
 const IDLE_MS = 45000;
 
-async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, timeoutMs, allowSilent } = {}) {
+async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, timeoutMs, allowSilent, stop } = {}) {
   const ac = new AbortController();
+  if (stop?.aborted) ac.abort(); else stop?.addEventListener('abort', () => ac.abort(), { once: true });   // they cut in (cutin.mjs)
   let idle = false;
   let watch = 0;
   const quiet = () => { clearTimeout(watch); watch = setTimeout(() => { idle = true; ac.abort(); }, IDLE_MS); };
@@ -896,7 +936,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // heard: for a line said aloud, why it was taken as for the presence, and how
 // many lines near it were not (address.mjs tell).
 // lived: what the line brings back of the life it lived in lucid, or a promise of it (lived.mjs).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -927,9 +967,9 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (foreign || holdsStranger(msgs)) body.foreign = true;
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
-      if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
+      if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
@@ -959,15 +999,24 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         onText: (t) => { spoke += t; onText?.(t); },
         onShape: (...a) => { shown = true; onShape?.(...a); },
         onPaint: (a) => { shown = true; onPaint?.(a); },
+        stop,
       });
       if (r.notMe && !r.speech) return NOT_FOR_IT;
       history.push({ role: 'user', content: text, t: askedAt, ...stranger });
       // Tag format, NOT JSON — its own past turns must not few-shot teach it JSON.
       // A turn answered with the body alone is said so, and one that set a wait
       // in quiet, or a bare tag would teach it to answer without words.
+      toldIt();
       history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || (r.shape || r.paint ? '(answered with its body)' : '(stayed quiet)')), t: Date.now(), ...stranger });
       return r;
     } catch (e) {
+      if (stop?.aborted) {   // they cut in: nothing is asked again, and what went out is kept (cutShort ends it where its voice did)
+        if (spoke.trim()) {
+          history.push({ role: 'user', content: text, t: askedAt, ...stranger });
+          history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
+        }
+        return { mood, speech: '', cutIn: true };
+      }
       // A refusal with its reason (streamRequest's again === false) says why,
       // also after words went out: what the person saw was the reply stopping.
       // What was heard is kept in history first.
@@ -1000,7 +1049,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, there, lived, foreign });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, heard, there, lived, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------
