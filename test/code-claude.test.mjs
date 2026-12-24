@@ -243,6 +243,17 @@ await ok('starts with the person\'s own sign-in', async () => {
   assert.ok(spawn.argv.includes('--settings'), 'deny rules are passed');
 });
 
+await ok('the model nobody chose is said before the first line, from Claude Code\'s own settings; one chosen is not asked about (0.3.55)', async () => {
+  const is = await waitFor((e) => e.type === 'model.is' && e.sid === sid);
+  assert.equal(is.model, 'claude-haiku-4-5-20251001');
+  assert.ok(!events.some((e) => e.type === 'model.changed' && e.sid === sid), 'nobody chose it: keep going and the wait must not hear a choice');
+  const own = await cmd({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', model: 'opus' });
+  await waitFor((e) => e.type === 'provider.status' && events.indexOf(e) > events.findIndex((x) => x.type === 'session.started' && x.sid === own.sid));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.ok(!events.some((e) => e.type === 'model.is' && e.sid === own.sid));
+  await cmd({ cmd: 'session.stop', sid: own.sid });
+});
+
 await cmd({ cmd: 'session.send', sid, text: "Use the Edit tool to change the word 'world' to 'y3k' in hello.txt. Then reply with just: done." });
 const perm = await waitFor((e) => e.type === 'permission.request' && e.sid === sid);
 

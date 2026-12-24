@@ -6,7 +6,7 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-24** (latest) — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
-  a browser was a scroll through all of them (wren: "i've got like 100 folders in y3k-code"). A box above the list hides
+  a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
   the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
   `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,

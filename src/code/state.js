@@ -536,6 +536,7 @@ export function apply(S, e, { replay = false } = {}) {
       if (it && launched) {
         if (it.status !== 'ok' && it.status !== 'error') { Object.assign(it, { status: 'running', background: true, output: it.tkind === 'task' ? null : e.output || null }); touch(it); }
         const a = it.agent; if (a) a.background = true;
+        out.meta = true;   // (the strip beside the composer lists it from now on: code-view.js besideTasks)
         break;
       }
       if (it) {

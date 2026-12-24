@@ -2765,6 +2765,53 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  await ok('the view: a reply with nothing in it is not drawn; the model nobody chose is said before the first line (0.3.55)', async () => {
+    bridge();
+    const cv = await viewWith('quiet', {});
+    const sid = 'qt1';
+    cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/qt1', mode: 'ask' });
+    cv.open();
+    await settle();
+    cv._feed({ sid, type: 'model.is', model: 'claude-fable-5-2' });
+    tick();
+    assert.match($('.cv-who .cv-whoname').textContent, /Fable 5\.2/);
+    cv._feed({ sid, type: 'model.changed', model: 'claude-opus-5-5' });
+    cv._feed({ sid, type: 'model.is', model: 'claude-fable-5-2' });
+    tick();
+    assert.match($('.cv-who .cv-whoname').textContent, /Opus 5\.5/, 'one chosen stands');
+    const t = Date.now();
+    cv._feed({ sid, type: 'message.start', id: 'm1', role: 'assistant', model: 'claude-fable-5-2', t });
+    cv._feed({ sid, type: 'message.block', id: 'm1', i: 0, kind: 'thinking', text: '', t });
+    tick();
+    const el = $('div.cv-list div.it.as');
+    assert.ok(el, 'the reply is there'); assert.equal(el.hidden, true, 'an empty bubble with a time in it');
+    cv._feed({ sid, type: 'message.block', id: 'm1', i: 1, kind: 'text', text: 'Here it is.', t });
+    tick();
+    assert.equal($('div.cv-list div.it.as').hidden, false); assert.match($('div.cv-list div.it.as').textContent, /Here it is\./);
+    assert.match(read('styles.css'), /\.it\.as\[hidden\] \{ display: none; \}/);
+    cv.close();
+  });
+
+  await ok('the view: a command the turn itself waits on is said on its card and in the working line, and not a third time beside them (0.3.55)', async () => {
+    bridge();
+    const cv = await viewWith('beside', {});
+    const sid = 'bs1', T = Date.now();
+    cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/bs1', mode: 'ask' });
+    cv.open();
+    await settle();
+    cv._feed({ sid, type: 'turn.started', turnId: 1 });
+    cv._feed({ sid, type: 'session.state', state: 'running' });
+    cv._feed({ sid, type: 'tool.call', callId: 'tf', name: 'Bash', kind: 'bash', title: 'npm test', input: { command: 'npm test' }, t: T });
+    cv._feed({ sid, type: 'subagent.started', taskId: 'tf', callId: 'tf', description: 'npm test', kind: 'shell', background: false, t: T });
+    await settle(); tick();
+    assert.equal($('div.cv-agents'), null, 'a command in the turn was listed beside it');
+    // sent to the background, it is: the turn goes on without it
+    cv._feed({ sid, type: 'tool.result', callId: 'tf', status: 'running', background: true, output: null, t: T });
+    tick();
+    assert.equal($('div.cv-agents .ag-count').textContent, '1 shell running');
+    cv.close();
+  });
+
   // Colin, 2026-10-21: "make sure that there is a way to display to the user
   // how many subagents are running, progress, etc -- everything that would be
   // shown in claude code"
@@ -5151,7 +5198,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     delete window.y3kCode;
   });
 
-  // wren, 24 Dec 2026: "i've got like 100 folders in y3k-code. let me type to find it, and enter opens the one that's left"
+  // (24 Dec 2026, an hour of using kode: a hundred folders side by side)
   await ok('the view: the folder list is typed into: the rest hide, a redraw keeps it, and Enter opens the one left (24 Dec)', async () => {
     delete window.y3kCode;   // a browser, paired: only there is the list the page's own
     const had = 'localStorage' in globalThis, realStore = globalThis.localStorage, realFetch = globalThis.fetch;

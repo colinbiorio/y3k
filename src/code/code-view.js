@@ -3264,7 +3264,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function runningTasks(s) { return [...s.agents.values()].filter((a) => a.status === 'running'); }
   // The strip names what runs BESIDE the turn. A command the turn itself waits on is on its own card, counting, and in
   // the working line: Claude Code lists it as a task too after a few seconds, and it was said three times at once.
-  function besideTasks(s) { return runningTasks(s).filter((a) => taskName(a) !== 'shell' || s.byKey.get('t:' + a.callId)?.status !== 'running'); }
+  function besideTasks(s) { return runningTasks(s).filter((a) => { const t = s.byKey.get('t:' + a.callId); return taskName(a) !== 'shell' || a.background !== false || t?.status !== 'running' || t.background; }); }
   // The strip's words, rewritten where they changed: the count, and each
   // task's doing and numbers (its rows are in the order runningTasks gives).
   function agentRows(el, agents, now = Date.now()) {
@@ -5029,7 +5029,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       list.appendChild(row);
       rows.push([String(e.name).toLowerCase(), row, e.path]);
     }
-    // Type to find (wren, 24 Dec 2026: "i've got like 100 folders in y3k-code", a long scroll the first time). Rows
+    // Type to find (24 Dec 2026: a hundred folders side by side was a long scroll the first time). Rows
     // that do not hold what is typed are hidden where they stand, and Enter opens the one that is left (or the one
     // named exactly, while longer names still hold it). What is typed lives on this listing, so a redraw keeps it
     // and the folder stepped into begins empty.
