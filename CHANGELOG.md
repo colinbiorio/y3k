@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
+- **2026-12-24** (latest) — **The microphone says what it hears before it opens.** It stays open between lines, and people who agreed to nothing may be in the room. The first press now says, on a sheet, that others nearby are heard too, that some browsers send the sound to their maker's servers to turn it into words, and what happens to what is said to your presence and to someone else; the terms say the same (`legal.html#terms-hearing`), and the list of who sees your data names the browser's maker. "Always allow" is asked once, and leaves with the account.
+- **2026-12-24** — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
   answer and a card about an account elsewhere. Now one card takes them through what the body can do by itself: it becomes
   what they say, it takes a name and writes it in its own points, and it plays a short silent film; then the card for a
   mind, by its name. Nothing in it passes for an AI: it is spoken about and never as, the first line says there is no mind

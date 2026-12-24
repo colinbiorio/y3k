@@ -165,4 +165,20 @@ await ok('a line let go reaches nothing: no turn, no queue, no line in the colum
   assert.ok(!run().some((l) => l.startsWith('turn')), 'half-heard words to someone else were answered');
 });
 
+await ok('the microphone opens only on a yes, said in the words of the terms; switching it off asks nothing', async () => {
+  const legal = readFileSync(new URL('../legal.html', import.meta.url), 'utf8');
+  assert.match(legal, /<li id="terms-hearing">/);
+  assert.match(fnOf('micAgreed'), /kind: 'microphone', terms: 'terms-hearing'/);
+  const at = MAIN.indexOf("$('chat-voice').addEventListener('click', (ev) => {"), end = MAIN.indexOf('\n});\n', at) + 5;
+  const log = []; let press = null, answer = null;
+  new Function('d', `const { log, voice, airden, micAgreed, $ } = d; let voiceMode = false, busy = false, dictation = null;
+    const dismissHint = () => {}, showCaption = () => {}, chatInput = {}, toast = () => {}, startVoiceMode = () => { voiceMode = true; log.push('on'); }, stopVoiceMode = () => { voiceMode = false; log.push('off'); };
+    ${MAIN.slice(at, end)}`)({ log, voice: { sttSupported: true }, airden: { stop: () => log.push('quiet') }, micAgreed: async () => { log.push('asked'); return answer; }, $: () => ({ addEventListener: (_, fn) => { press = fn; } }) });
+  const run = async (a) => { answer = a; press({ isTrusted: true }); await null; await null; return log.splice(0); };
+  assert.deepEqual(await run(null), ['asked']);
+  assert.deepEqual(await run(false), ['asked']);
+  assert.deepEqual(await run('once'), ['asked', 'quiet', 'on']);
+  assert.deepEqual(await run('once'), ['off']);
+});
+
 console.log(`\n${passed} checks passed.`);
