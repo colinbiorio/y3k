@@ -88,6 +88,7 @@ export function publicPresence(p, { viewerUid = null, isLive = false, worn = nul
     live: isLive,
     createdAt: p.createdAt || 0,   // discover sorts by it; not sensitive
     mine: viewerUid != null && p.ownerUid === viewerUid,
+    ...(viewerUid != null && p.ownerUid === viewerUid ? { nameSet: p.nameSet !== false } : {}),   // its person's page says once that it can be named (src/naming.mjs)
     following: viewerUid != null && (follows[viewerUid] || []).includes(p.id),
   };
 }

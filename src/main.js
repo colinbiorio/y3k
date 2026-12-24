@@ -30,7 +30,7 @@ import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
 import { arrival, INVITATION } from './arrive.mjs';
-import { becomes, OFFERS } from './wardrobe.mjs';
+import { becomes, OFFERS, spelled } from './wardrobe.mjs';
 import { createTend, REFUSED } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
@@ -53,6 +53,7 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { createNaming } from './naming.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createScore } from './score.js';
@@ -2288,7 +2289,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
     held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
@@ -2446,6 +2447,9 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
   if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo);
+  // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
+  // once, after it has answered, that it can be named at all
+  if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
   // While awake, the turn-toward reply is part of its stream of thought too —
   // log it to the Monologue window (and mirror it, like an autonomous thought),
   // and into the waking's thread so the next beat knows the conversation happened.
@@ -2711,6 +2715,29 @@ waits = createWaits({
     else if (words) toast(words, 9000);
   },
 });
+// ITS NAME, GIVEN BY TALKING (src/naming.mjs; Colin, 24 Dec 2026: "users get to name their own AI")
+const naming = createNaming({
+  presence: () => myPresence,
+  save: async (name) => {
+    const r = await fetch('/api/presences/' + encodeURIComponent(myPresence.handle), { method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { error: j.error || 'That name could not be kept. Try again.' };
+    await loadMyPresence();
+    return { name: j.presence?.name };
+  },
+  say: (line, ms, go) => (go ? toastTo(line, ms, go) : toast(line, ms)),
+  chip: (label, go) => chipLine().add(label, 12000, go),
+  settings: () => settings.open('brain'),
+  // the body writes its name in its own points, then goes back to the shape it had, unless it has taken another since
+  wear: (name) => {
+    const shape = spelled(name), had = body.worn?.().shape || null;
+    if (!shape || viewing()) return;
+    body.setShape(shape);
+    setTimeout(() => { if (body.worn?.().shape?.made === shape.made) body.setShape(had); }, 6500);
+  },
+});
+
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
 // body itself. It takes the floor while it plays, as a stretch of its own speaking does.
 const holos = createHoloPlayer({
@@ -2882,6 +2909,7 @@ function sendChat() {
   // to be fixed, with the image beside it: wiping it lost what was typed.
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
+  if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
