@@ -102,7 +102,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // 2026) are the account's yes in the same way.
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room',
   'y3k.consent.microphone',   // the open microphone (main.js micAgreed)
-  'y3k.consent.sound-how', 'y3k.hearing.how',   // that how a line was said may go with it (sound.mjs), or that it may not
+  'y3k.consent.sound-how', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
@@ -709,7 +709,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (foreign || holdsStranger(msgs)) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago), whatever screen asks: what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
-      if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
+      if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
@@ -948,7 +948,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (foreign || holdsStranger(msgs)) body.foreign = true;
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
-      if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
+      if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)

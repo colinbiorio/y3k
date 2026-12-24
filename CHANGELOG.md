@@ -10,6 +10,9 @@ top, and move "(latest)" to it.*
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
   under it. Those few numbers go with the words, and its mind is told they are not a feeling and not a name. A line for someone
   else is not measured, and for this no sound leaves the device.
+  And where the mind is one of OpenRouter's that takes sound, "Send the sound itself" (off until switched on) sends the clip
+  of each such line with its words: the last 12 seconds at most, on that one call, kept and logged nowhere here. Claude's API
+  takes words and pictures, so it gets the measurements.
 - **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
   so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
   "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a

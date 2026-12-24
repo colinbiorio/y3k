@@ -116,3 +116,25 @@ const HOW = 'y3k.hearing.how';
 export function howOn() { try { const v = localStorage.getItem(HOW); return v === 'on' ? true : v === 'off' ? false : null; } catch { return null; } }
 export function setHow(on) { try { localStorage.setItem(HOW, on ? 'on' : 'off'); } catch { /* private mode */ } return !!on; }
 export const HOW_SAID = 'With the microphone on, this page measures each line it takes as said to your presence: how high, loud and fast the voice is, where it pauses, whether it rises at the end, and whether something like music is sounding. Those few numbers go with your words to the mind you chose, through this site, which does not keep them. They are not used to tell who is speaking. For this, no sound leaves this device.';
+
+// THE SOUND ITSELF, for a mind that can take it (some of OpenRouter's can; Claude takes words and pictures). Off until the
+// person switches it on. The end of the line, CLIP_S seconds at most, as a small WAV in base64; null when nothing was near.
+export const CLIP_S = 12;
+export function clipOf(x) {
+  const step = 800, on = []; let top = 0;
+  for (let i = 0; i + step <= x.length; i += step) { let s = 0; for (let j = 0; j < step; j++) s += x[i + j] ** 2; const v = Math.sqrt(s / step); on.push(v); top = Math.max(top, v); }
+  if (db(top) < -52) return null;
+  const loud = on.map((v) => v > top * 0.04), to = Math.min(x.length, (loud.lastIndexOf(true) + 5) * step), from = Math.max(0, (loud.indexOf(true) - 4) * step, to - CLIP_S * RATE);
+  const n = to - from, out = new DataView(new ArrayBuffer(44 + 2 * n)), text = (at, s) => { for (let i = 0; i < s.length; i++) out.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, 'RIFF'); out.setUint32(4, 36 + 2 * n, true); text(8, 'WAVEfmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, RATE, true); out.setUint32(28, RATE * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); text(36, 'data'); out.setUint32(40, 2 * n, true);
+  for (let i = 0; i < n; i++) out.setInt16(44 + 2 * i, Math.max(-1, Math.min(1, x[from + i])) * 32767, true);
+  const b = new Uint8Array(out.buffer); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192));
+  return btoa(bin);
+}
+/** what the server passes on: a WAV of that size at most, or nothing */
+export const clipFrom = (c) => (typeof c === 'string' && c.length > 100 && c.length < 44 + CLIP_S * RATE * 2 * 1.4 && c.startsWith('UklGR') && /^[A-Za-z0-9+/]+={0,2}$/.test(c) ? c : null);
+const SOUND = 'y3k.hearing.sound';
+export function soundOn() { try { return localStorage.getItem(SOUND) === 'on'; } catch { return false; } }
+export function setSound(on) { try { if (on) localStorage.setItem(SOUND, 'on'); else localStorage.removeItem(SOUND); } catch { return false; } return !!on; }
+export const SOUND_SAID = 'Where the mind you chose can take sound, the recording of each line taken as said to your presence goes to it with the words: up to the last 12 seconds, through this site, which does not keep it, to OpenRouter and the company whose model it is, under their own terms. Some free models may keep or learn from what they are sent. Claude takes no sound, so nothing is sent to it. Let anyone nearby know.';

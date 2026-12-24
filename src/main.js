@@ -62,7 +62,7 @@ import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
 import { createCutIn, silenceFor } from './cutin.mjs';
-import { measure, createUsual, howOn, setHow, HOW_SAID } from './sound.mjs';
+import { measure, createUsual, howOn, setHow, HOW_SAID, clipOf, soundOn } from './sound.mjs';
 import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
@@ -1135,7 +1135,18 @@ async function howAgreed() {
   const a = await consent({ kind: 'sound-how', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
   if (a === 'always') setHow(true); else if (a === false) setHow(false); else howVisit = a === 'once';
 }
-function sounded(line, x) { try { hearing.sounded(line, x && hearsHow() ? usual.against(measure(x, line)) : null); } catch { hearing.sounded(line, null); } }
+// THE SOUND ITSELF, only where they switched that on and the mind in use takes sound: the server knows which of OpenRouter's do
+let takesSound = '';     // the model that was asked about, when it does
+const soundTo = () => { const c = getBrainConfig(); return soundOn() && c?.provider === 'openrouter' && c.model && !(ownWanted() && ownLive()) ? c.model : ''; };
+async function askSound() { const m = soundTo(); if (!m || m === takesSound) return; try { const r = await fetch('/api/brain/hears?model=' + encodeURIComponent(m)); if ((await r.json()).hears === true) takesSound = m; } catch { /* the words alone */ } }
+const sendsSound = () => { const m = soundTo(); return !!m && m === takesSound; };
+function sounded(line, x) {
+  if (!x) { hearing.sounded(line, null); return; }
+  let how = null, clip = null;
+  try { how = hearsHow() ? usual.against(measure(x, line)) : null; } catch { /* the words alone */ }
+  try { clip = sendsSound() ? clipOf(x) : null; } catch { /* the words alone */ }
+  hearing.sounded(line, how, clip);
+}
 
 // a line somebody finished saying aloud: the komputer's, somebody else's, or for it
 function spokenLine(text) {
@@ -1180,7 +1191,7 @@ const voice = createVoice({
     // — or queue it if a turn is already running, so it's never dropped.
     if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening(); spokenLine(text); }
   },
-  keepsSound: () => voiceMode && !dictation && hearsHow(),
+  keepsSound: () => voiceMode && !dictation && (hearsHow() || soundOn()),
   silenceOf: (line) => (voiceMode && !dictation ? silenceFor(line, END_SILENCE_MS, { through: canCutIn() }) : 0),
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
   // the middle of a reply, the moment a sentence is refused. It is a toast and
@@ -3409,6 +3420,7 @@ $('chat-voice').addEventListener('click', (ev) => {
   micAgreed().then(async (yes) => {
     if (!yes || voiceMode) return;
     await howAgreed();
+    askSound();
     if (voiceMode) return;
     airden.stop('voice');   // an open mic would hear it speaking and answer itself
     startVoiceMode();
@@ -3420,7 +3432,7 @@ function micAgreed() {
   const who = presenceName();
   return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
     note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. ${hearsHere() ? 'Your browser turns the sound into words on this device, as you asked.' : 'Your browser turns the sound into words, and some browsers send it to their maker\'s servers for that.'}`,
-    more: `${canCutIn() ? `It hears while ${who} is thinking and speaking too, so you can cut in. ` : ''}This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
+    more: `${canCutIn() ? `It hears while ${who} is thinking and speaking too, so you can cut in. ` : ''}${soundOn() ? 'This site keeps none of the sound; you switched on sending it to a mind that takes sound. ' : 'This site never gets the sound. '}What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
 }
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark
 // between listens and during a reply, and the mode is still on.

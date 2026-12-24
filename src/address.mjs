@@ -259,11 +259,11 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
     // they spoke while it was speaking (cutin.mjs): what it had said, and what it had not
     cutIn({ said, left }) { over = { said: String(said || '').slice(-OVER_MAX), left: String(left || '').slice(0, OVER_MAX) }; },
     // how that line sounded (sound.mjs), for the turn that carries the same line and no other
-    sounded(line, how) { sound = how ? { line, how } : null; },
+    sounded(line, how, clip = null) { sound = how || clip ? { line, how, clip } : null; },
     // what the presence is told with the line it is handed, once: { sign, near, over } or null
     tell(line) {
-      const how = sound && sound.line === line ? sound.how : null;
-      const t = sign || near || over || how ? { sign, near, ...(over ? { over } : {}), ...(how ? { how } : {}) } : null;
+      const { how = null, clip = null } = sound && sound.line === line ? sound : {};
+      const t = sign || near || over || how || clip ? { sign, near, ...(over ? { over } : {}), ...(how ? { how } : {}), ...(clip ? { clip } : {}) } : null;   // (clip: the sound itself, which goes beside this and never in it: brain.js)
       sign = ''; near = 0; over = null; sound = null;
       return t;
     },
