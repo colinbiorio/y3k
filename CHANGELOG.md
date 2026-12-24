@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The card before the house** (`src/doorstep.js`). Someone new waited at black until all 129
+- **2026-12-24** (latest) — **A hologram can be saved as a video.** A link plays only here; a file goes anywhere. "save", beside "share", plays the film once and writes down what is drawn, with its words painted on and its music beside it (`src/holo-video.mjs`): an mp4 where the browser can make one, 1080 across, in the shape of the screen, up to sixty frames a second, with the site's name small at the foot. The buttons are not in it. On a computer it goes to the downloads; on a phone the film comes back with "keep it", which opens the phone's own sheet. It is made on the device and sent nowhere. Its words are written and not spoken: a browser's voice cannot be recorded, and a voice service would be paid for twice.
+- **2026-12-24** — **The card before the house** (`src/doorstep.js`). Someone new waited at black until all 129
   modules had arrived, three.js included, though the sign-in card needs four of them. Now those come first, the card
   stands and pours, and the rest arrives behind it: on an emulated slow phone the curtain lifts at 2.7 s where it lifted
   at 7.7. A press made too early is kept, said so on the card, and made once when the buttons answer. Someone signed in,

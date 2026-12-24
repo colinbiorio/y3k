@@ -18,6 +18,7 @@ import { readHolo, readLiving, readMoves } from './holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { withFace } from './meet.mjs';
 import { createHoloSound } from './holo-sound.mjs';
+import { createFilming, fileName, kindOf } from './holo-video.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -35,7 +36,7 @@ export function canBegin({ seconds, scenes, took }) {
 
 /** stage: body.stage · fields(): the brain's own (keyFields) · said(): the turns just had · may(): can a film begin now
  *  take/give: the floor · speaker(onEnd): a fresh voice · room(): the room's id · enterRoom(id) · note(text): a small line */
-export function createHoloPlayer({ stage, fields, said, may, take, give, speaker, room, enterRoom, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
+export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, stage, fields, said, may, take, give, speaker, room, enterRoom, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
   let told = false;        // how to see one again, said once
@@ -45,7 +46,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   let visit = null;        // somebody else's, shared (visit, below): it stands first until it is put away
   const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';      // its sound (holo-sound.mjs), and whether they want it
   try { sound.quiet = localStorage.getItem(QUIET) === '1'; } catch { /* private mode */ }
-  doc.addEventListener?.('visibilitychange', () => { if (show) sound.away(doc.hidden); });
+  doc.addEventListener?.('visibilitychange', () => { if (show) { sound.away(doc.hidden); show.saving?.pause(doc.hidden); } });
   const heard = (h) => !!h && (h.sounds.length > 0 || h.scenes.some((s) => s.sounds.length));
   let show = null;         // { id, kept, film, k, voice, talking, home, held }
 
@@ -59,10 +60,11 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1));
     const note_ = btn('holo-forget holo-sound', '', 'Its sound', () => { sound.quiet = !sound.quiet; try { localStorage.setItem(QUIET, sound.quiet ? '1' : '0'); } catch { /* private mode */ } draw(); });
     const share = btn('holo-forget holo-share', 'share', 'Share this one', () => sharing());
+    const save = btn('holo-forget holo-save', 'save', 'Save it as a video', () => { if (made?.id === films[at]?.id) made.hand(); else play(true); });
     const gone = btn('holo-forget', 'forget', 'Forget this one', () => forget()), x = btn('holo-x', '✕', 'Close', () => close());
     const line = el('input', 'holo-line'); line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
-    line.addEventListener('input', () => { if (show) { hush(); stage.seek(+line.value / 1000 * span()); show.k = -1; show.quiet = true; } });
-    pill.append(go, title, time, back, next, note_, share, gone, x); box.append(words, line, pill); doc.body.append(box);
+    line.addEventListener('input', () => { if (show && !show.saving) { hush(); stage.seek(+line.value / 1000 * span()); show.k = -1; show.quiet = true; } });
+    pill.append(go, title, time, back, next, note_, share, save, gone, x); box.append(words, line, pill); doc.body.append(box);
     // the field itself is the button while it plays: a press that did not drag
     let down = null;
     doc.addEventListener('pointerdown', (e) => { down = state === 'playing' && !box.contains(e.target) ? [e.clientX, e.clientY] : null; }, true);
@@ -72,7 +74,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); e.stopPropagation(); press(); }
     }, true);
-    return { box, words, go, title, time, back, next, note_, share, gone, line };
+    return { box, words, go, title, time, back, next, note_, share, save, gone, line };
   }
   function draw(what = {}) {
     if (state === 'none') { if (ui) ui.box.hidden = true; return; }
@@ -87,6 +89,8 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     ui.back.hidden = ui.next.hidden = state === 'playing' || films.length < 2 || f === visit; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
     ui.note_.hidden = state !== 'playing' || !heard(show?.film); ui.note_.textContent = sound.quiet ? 'sound off' : 'sound on'; ui.note_.setAttribute('aria-pressed', String(!sound.quiet));
     ui.share.hidden = state !== 'ready' || f === draft || f === visit || !f?.id; ui.share.textContent = f?.shared ? 'shared' : 'share';
+    ui.save.hidden = ui.share.hidden || !kindOf() || !canvas(); ui.save.disabled = !!what.loading; ui.save.textContent = made && made.id === f?.id ? 'keep it' : 'save';
+    if (show?.saving) { ui.box.dataset.saving = ''; ui.title.textContent = `saving “${f?.title || ''}”`; ui.go.hidden = ui.note_.hidden = true; } else delete ui.box.dataset.saving;
     ui.gone.hidden = state !== 'ready' || f === draft || f === visit || !what.shelf && ui.box.dataset.shelf === undefined;
     if (what.shelf) ui.box.dataset.shelf = ''; else if (state !== 'ready') delete ui.box.dataset.shelf;
   }
@@ -236,16 +240,18 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   }
   function turn(by) { const to = Math.max(0, Math.min(films.length - 1, at + by)); if (to !== at && (state === 'ready' || state === 'making')) { at = to; ready(); } }
   function press() {
+    if (show?.saving) return;                  // it is being written down: a pause would be in the video
     if (state === 'playing') { const on = !stage.playing; if (!show.kept.open && stage.time >= show.film.seconds) { stage.seek(0); show.k = -1; show.quiet = false; } stage.play(on); if (!on) hush(); draw(); return; }
     if (state === 'ready') play();
   }
   function hush() { const v = show?.voice; if (v) { show.voice = null; show.talking = false; v.stop?.(); } stage.hold(false); }
-  function play() {
+  function play(saving = false) {
     if (!loaded || loaded.id !== films[at]?.id) return;
     const theirs = films[at] === visit;
     if (!(theirs ? guestMay : may)()) { note(theirs ? 'It can be played from home, when nobody is speaking.' : `One moment: ${name()} is still speaking.`); return; }
     take(); if (heard(loaded.holo) || loaded.kept.open) sound.start();
-    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs };
+    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs, saving: null };
+    if (saving) film();
     stage.show(loaded.kept, 0, tick); loaded = null;          // the stage owns it now, and lets it go when it is over
     set('playing');
   }
@@ -261,21 +267,45 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     // run out of what is written: its last scene goes on moving, and the ring says why
     if (show.kept.open && !show.talking && stage.held > 1) ui.box.dataset.wait = ''; else delete ui.box.dataset.wait;
     ui.line.value = String(Math.round(v.T / span() * 1000)); ui.line.style.setProperty('--at', String(v.T / span()));
-    if (v.done && !show.talking) { show.held += 1; if (show.held > 40) leave(); } else show.held = 0;
+    if (v.done && !show.talking) { show.held += 1; if (show.held > 40) { show.whole = true; leave(); } } else show.held = 0;
   }
   const span = () => (show.kept.open ? Math.max(ABOUT_S, show.film.seconds + 4) : show.film.seconds);
   function enter(k) {
     hush(); show.k = k;
     const s = show.film.scenes[k];
-    ui.words.textContent = s.say; ui.words.classList.remove('in'); void ui.words.offsetWidth; ui.words.classList.add('in');
+    show.since = performance.now(); ui.words.textContent = s.say; ui.words.classList.remove('in'); void ui.words.offsetWidth; ui.words.classList.add('in');
     if (s.room && s.room !== room()) { show.moved = true; enterRoom(s.room); }
-    if (!s.say || show.quiet) { show.quiet = false; return; }
+    if (!s.say || show.quiet || show.saving) { show.quiet = false; return; }
     const mineNow = show, v = (show.theirs ? plainSpeaker : speaker)(() => { if (show === mineNow && show.voice === v) { show.talking = false; show.voice = null; } });
     show.voice = v; show.talking = true; v.push(s.say); v.end();
   }
-  function leave() { if (!show) return; hush(); sound.stop(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
+  // ---- a video of it (holo-video.mjs) --------------------------------------
+  let made = null;                           // on a phone: the video just made, waiting to be handed over
+  function film() {
+    const s = show, music = heard(s.film) ? sound.take(true) : null;
+    s.saving = createFilming({ canvas: canvas(), sound: music, font: getComputedStyle(ui.words).fontFamily, doc });
+    if (!s.saving) { sound.take(false); note('This browser cannot save it as a video.'); return; }
+    note('Saving it as a video. It plays once, with its words written and not spoken. Leave this page open.');
+    eachFrame(() => { if (show === s && !doc.hidden) s.saving.drawn(s.leaving ? '' : s.film.scenes[s.k]?.say, performance.now() - s.since); });
+  }
+  async function filmed(s) {
+    eachFrame(null); const whole = s.whole, v = s.saving; s.saving = null;
+    if (!whole) { v.cancel(); sound.take(false); note('Stopped, so no video was saved.'); return; }
+    const got = await v.done(); sound.take(false);
+    if (!got) { note('The video could not be made this time.'); return; }
+    const name_ = fileName(s.film.title, got.kind), file = typeof File === 'function' ? new File([got.blob], name_, { type: got.blob.type }) : null;
+    const down = () => { const a = doc.createElement('a'), url = URL.createObjectURL(got.blob); a.href = url; a.download = name_; doc.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+    // a phone saves to its photos through its own share sheet, which opens only from a press: the film comes back with one
+    if (matchMedia('(pointer: coarse)').matches) {
+      made = { id: s.id, async hand() { if (file && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: s.film.title }); return; } catch (e) { if (e?.name === 'AbortError') return; } } down(); } };
+      const i = films.findIndex((f) => f.id === s.id); if (i >= 0 && (state === 'none' || state === 'ready')) { at = i; ready({ shelf: true }); }
+      note('Your video is ready. Press “keep it” to save it or send it.'); return;
+    }
+    down(); note(`Saved to your downloads: ${name_}`);
+  }
+  function leave() { if (!show) return; show.leaving = true; hush(); sound.stop(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
   function over() {
-    const s = show; show = null; sound.stop(); delete ui.box.dataset.wait;
+    const s = show; show = null; sound.stop(); delete ui.box.dataset.wait; if (s?.saving) filmed(s);
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
     if (visit?.once) { away(); return; }

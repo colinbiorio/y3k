@@ -3100,6 +3100,7 @@ export function createBody(container) {
   // pipeline benches at 0.105ms of GPU — but sixteen chances to stall against
   // whatever the compositor is doing with the backdrop filters above it. Off,
   // the scene goes straight to the screen with no mip chain at all.
+  let onDrawn = null;
   const draw = () => { if (bloomOn) composer.render(); else renderer.render(scene, camera); };
 
   // Glowing core — a bright presence at the center that flares as Y3K speaks.
@@ -4126,6 +4127,7 @@ export function createBody(container) {
     draw();
 
     brandLayer.after();
+    onDrawn?.();               // the picture is whole, and still there to be copied (holo-video.mjs)
     // The first frame drawn at a new size tells whoever is waiting (Code hides
     // the stage while the canvas reallocates, and shows it again on this).
     if (resizedPending || win.moved) { resizedPending = false; win.moved = false; window.dispatchEvent(new Event('y3k:orb-resized')); }
@@ -4817,7 +4819,7 @@ export function createBody(container) {
     // where every mote is, for the continuity check; null until the carry is ready
     motes: () => carry.read(),
     travelling: () => carry.moving(),
-    stage,
+    stage, canvas: renderer.domElement, eachFrame: (fn) => { onDrawn = fn || null; },
     beatLevel() { const o = {}; for (const k of Object.keys(beatOff)) if (beatOff[k]) o[k] = +beatOff[k].toFixed(4); return o; },
     setCore(on) { coreWant = on ? 1 : 0; },
     setConstellation(on) { webWant = on ? 1 : 0; },
