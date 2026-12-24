@@ -27,7 +27,7 @@
 //     again when it loses it: a site that pops this window open under a
 //     person's double-click gets the second click on a button that is off
 //
-// AIRDEN MAY THINK HERE, AND NOTHING ELSE (0.3.54; Colin, 24 Dec 2026: "make it
+// AIRDEN MAY THINK HERE, AND NOTHING ELSE (0.3.55; Colin, 24 Dec 2026: "make it
 // possible to use subscription just like y3k"). 4irden.com, his other home for
 // an AI, may ask this engine for a thought on the person's own sign-in. It is
 // let through 3, and then everything is narrower (thinkOnly, below): it pairs by
@@ -282,7 +282,7 @@ export function createHttp({ engine, pairing, origins = [], thinkOrigins = THINK
       const agent = browserName(String(req.headers['user-agent'] || '').replace(/[^\x20-\x7e]/g, '').slice(0, 120));
       askingFor.add(origin);
       let yes = false;
-      try { yes = await engine.ask('think.site', { origin, agent }); } finally { askingFor.delete(origin); }
+      try { yes = await engine.ask('think.site', { origin, agent, perDay: engine.thoughtsPerDay() }); } finally { askingFor.delete(origin); }
       if (!yes) return send(res, 403, { error: 'Not allowed on the computer.' }, origin);
       const t = pairing.mint({ origin, agent, think: origin });
       engine.audit.write('pair', { origin, agent, think: true });

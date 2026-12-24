@@ -14,7 +14,8 @@ export const ZOOM = { min: 2, max: 12, start: 5.5 };
 // found (until it has, its button beckons: view.js)
 export const cleanLevel = (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1);
 // where the body is: the void, or the first place of the map, Lord Howe Island (the map tab, menu.js)
-export const PLACES = ['void', 'island'];
+// (and the town a life has lived in, town.js, where there is one)
+export const PLACES = ['void', 'island', 'town'];
 export const cleanPlace = (p) => (PLACES.includes(p) ? p : 'void');
 export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false });
 
