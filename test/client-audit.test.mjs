@@ -1440,7 +1440,7 @@ await ok('entering someone\'s room takes your memories off the orb, and they can
 await ok('wear() puts on a whole body: everything the last one set goes back to rest first', () => {
   const b = read('src/body.js');
   const rest = between(b, '    restBody() {', '\n    },');
-  for (const re of [/this\.setField\(\{ keep: COUNT \}\)/, /this\.setSwell\(1\)/, /idleTurn = 1; faceHeld = null; faceTheta = 0;/, /uniforms\.uGrain\.value = 1;/,
+  for (const re of [/this\.setField\(\{ keep: COUNT \}\)/, /this\.setSwell\(1\)/, /idleTurn = 1; faceHeld = null; faceTheta = 0;/, /grainWant = 1;/,
     /meshTarget = 0; glowTarget = 0\.8;/, /uniforms\.uFlashPeriod\.value = 0;/, /this\.home\(\);/, /if \(trailByWord\) \{ this\.setTrail\(0\); trailByWord = false; \}/,
     /if \(tideSet\) \{ setMercuryTide\(\[\], null\); tideSet = false; \}/]) assert.match(rest, re, 'restBody leaves this standing: ' + re);
   const wear = between(b, '    wear(w, fallbackScheme) {', '    // 0..1 — live energy');
