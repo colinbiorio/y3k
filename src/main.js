@@ -2745,7 +2745,7 @@ const naming = createNaming({
 // is answering something it knows it said
 const leftWord = createLeftWord({
   handle: () => (room?.mode === 'host' && myPresence ? myPresence.handle : null),
-  ready: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('gated') && !b.contains('panel-open') && !document.hidden && !busy && !currentSpeak && !social.isHosting() && !$('toast').classList.contains('show'); },
+  ready: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('gated') && !b.contains('panel-open') && !b.contains('intro') && !document.hidden && !busy && !currentSpeak && !social.isHosting() && !$('toast').classList.contains('show'); },
   show: (text, { when, foreign }) => {
     showCaption(text, 'y3k');
     noteSpoken(text, { foreign });

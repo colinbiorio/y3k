@@ -54,7 +54,7 @@ await ok('the wiring: asked for only in hours nobody watches, forgotten with the
   assert.match(sv, /forgetLeft\(pids\);/); assert.match(sv, /if \(away\) return json\(200, \{ available: true \}\);/);
   for (const f of ['.hours.json', '.holograms.json', '.left.json']) { assert.ok(read('hull.mjs').includes(`'${f}'`), f); assert.ok(read('.gitignore').includes(f + '\n'), f); }
   assert.match(read('legal.html').split('id="terms-hours"')[1].split('</li>')[0], /leave one line for you to find when you are back \(kept until you have seen it, or for a month\)/);
-  const mn = read('src/main.js'); assert.match(mn, /noteSpoken\(text, \{ foreign \}\);/); assert.match(read('src/tend.js'), /if \(aliveAlone \|\| hoursReceiptDue\) onBack\?\.\(\);/);
+  const mn = read('src/main.js'); assert.match(mn, /!b\.contains\('panel-open'\) && !b\.contains\('intro'\) && /, 'said behind the way in, it was heard by nobody'); assert.match(mn, /noteSpoken\(text, \{ foreign \}\);/); assert.match(read('src/tend.js'), /if \(aliveAlone \|\| hoursReceiptDue\) onBack\?\.\(\);/);
   assert.match(read('package.json'), / && node test\/left\.test\.mjs(?: && |")/);
 });
 console.log(`\n${passed} checks passed.`);
