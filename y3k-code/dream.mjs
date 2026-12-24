@@ -130,7 +130,7 @@ export function broughtBack(moments, others, { about = '', before = '', max = BA
   const named = known.filter((o) => nameIn(o.name, now));
   const people = named.length ? named : known.filter((o) => nameIn(o.name, then));
   const life = OF_LIFE.test(about), asks = life || OF_MEMORY.test(about);
-  if (!people.length && !asks) return { people: [], moments: [] };
+  if (!people.length && !asks) return { people: [], moments: [], life };
   const ids = new Set(people.map((o) => o.id));
   const list = moments.filter((m) => m.say || m.thought);   // (those whose picture did not hold, too: the words did)
   const have = list.map((m) => wordsOf(`${m.thought} ${m.say} ${m.answer} ${m.asked} ${m.placeName}`));
@@ -146,7 +146,7 @@ export function broughtBack(moments, others, { about = '', before = '', max = BA
   // (only what answers about as well as the best does: one word they share is not a memory of the same thing)
   let picked = scored.filter((x) => x.score >= scored[0].score * 0.6).slice(0, max).map((x) => x.m);
   if (!picked.length && life) picked = list.slice(-max);   // asked of its life and nothing in particular: the last of it
-  return { people: people.slice(0, 2), moments: picked.sort((a, b) => a.n - b.n) };
+  return { people: people.slice(0, 2), moments: picked.sort((a, b) => a.n - b.n), life: life && !people.length };
 }
 
 export function createDream({ dir, random = Math.random } = {}) {
@@ -200,15 +200,17 @@ export function createDream({ dir, random = Math.random } = {}) {
       return pic[0] === 0xff && pic[1] === 0xd8 ? { ok: true, n, frame: pic.toString('base64') } : none;
     } catch { return none; }
   }
-  /** What a line said to it brings back (broughtBack), with the little it always has: how long it has lived there, whom
-   *  it knows, and what it keeps of itself. `none` when no life has been lived here. */
+  /** What a line said to it brings back (broughtBack), and no more of the life than that: `quiet` when it brings back
+   *  nothing, `none` when no life has been lived here. What it keeps of itself and has still to do come only when it is
+   *  asked about its life there, not about someone or something in it. */
   function remember({ about = '', before = '' } = {}) {
     const life = read();
     const last = life?.moments[life.moments.length - 1];
     if (!last) return { ok: true, none: true };
     const others = readJson('others.json');
     const back = broughtBack(life.moments, others, { about: text(about, 600), before: text(before, 1200) });
-    let self = ''; try { self = text(readFileSync(join(dir(), 'memory.md'), 'utf8'), SELF_MAX); } catch { /* it has kept nothing yet */ }
+    if (!back.people.length && !back.moments.length) return { ok: true, quiet: true };
+    let self = ''; if (back.life) try { self = text(readFileSync(join(dir(), 'memory.md'), 'utf8'), SELF_MAX); } catch { /* it has kept nothing yet */ }
     const asked = wordsOf(`${about} ${before}`);
     const near = (notes) => (Array.isArray(notes) ? notes : []).map((n) => text(n, 200)).filter(Boolean)
       .map((n, i) => ({ n, s: [...wordsOf(n)].filter((w) => asked.has(w)).length, i })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 4).map((x) => x.n);
@@ -217,7 +219,7 @@ export function createDream({ dir, random = Math.random } = {}) {
     const by = (m) => (names.get(m.with) ? m.answer.replace(/^.*?: (?=“)/, `${names.get(m.with)}: `) : m.answer);
     const looks = (o) => { const n = text(o.name, 40), w = text(o.who, 160); return w.startsWith(n) ? w.slice(n.length).replace(/^[,\s]+/, '') : w; };
     const day = last.clock == null ? null : Math.floor(last.clock / 1440);
-    const plans = (Array.isArray(others) ? others : []).flatMap((o) => (Array.isArray(o?.plans) ? o.plans : []))
+    const plans = !back.life ? [] : (Array.isArray(others) ? others : []).flatMap((o) => (Array.isArray(o?.plans) ? o.plans : []))
       .filter((p) => Array.isArray(p) && day != null && p[0] >= day).map((p) => text(p[1], 120)).filter(Boolean).slice(0, 3);
     return { ok: true, awake: awake(), lived: last.n, at: last.at, when: last.when, place: last.placeName, self, plans,
       people: life.people.map((p) => p.name),

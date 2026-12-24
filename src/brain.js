@@ -101,7 +101,8 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // never could. The presence's hands from its room (room-hands.js, 10 Dec
   // 2026) are the account's yes in the same way.
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room',
-  'y3k.consent.microphone'];   // the open microphone (main.js micAgreed)
+  'y3k.consent.microphone',   // the open microphone (main.js micAgreed)
+  'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
 // WHAT A GUEST'S ENTRY WOULD FORGET HERE (22 Dec 2026). Asked by the door

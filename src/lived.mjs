@@ -7,19 +7,34 @@
 //    that sign-in. On an API key or another provider's model none of it is read or sent.
 //  - Only on a line of the person's own, at home and unheard: never live, never for a guest, never in a turn that carries
 //    a page or anyone else's words, which could ask for it to be passed on.
-//  - A few moments, not the life: who it knows, what it keeps of itself, and at most five moments when the talk turns there.
-//    The site puts them in that one turn and keeps none of them.
+//  - OFF UNTIL THE PERSON AGREES. The first time a line would bring something back, a sheet says what would go and where
+//    (main.js livedAgreed), and nothing goes before the yes. A no is kept and not asked again; the switch in Settings →
+//    Brain says the same and changes it either way (livedOn, setLived).
+//  - A few moments, not the life: only when the talk turns there, at most five moments, and what it knows of whoever was
+//    named. The site puts them in that one turn, and neither stores nor logs them.
 //  - Nothing thinks for it and no turn is added. A computer with no life costs one question to y3kode every few minutes.
 
 export const LIVED_WAIT_MS = 600;          // a line never waits longer than this for a memory
 export const LIVED_AGAIN_MS = 5 * 60000;   // with no life here, or a y3kode before 0.3.50, how long until it is asked for again
 
-/** The page's side. for(text) → what comes back with this line, or null. before(): what was said just before it. */
-export function createLived({ cmd, able = () => true, before = () => '', now = () => Date.now(), waitMs = LIVED_WAIT_MS }) {
+// THE YES, kept in this browser with the account's other choices (brain.js ACCOUNT_KEYS): 'always' from the sheet or the
+// switch, or 'off' from a no. Neither is there: not asked yet, and nothing is sent.
+export const LIVED_YES = 'y3k.consent.lived', LIVED_NO = 'y3k.lived';
+export const LIVED_SAID = 'When what you say has to do with the life it lives in lucid, up to five moments of that life, what it knows of anyone you name there, and its own short notes if you ask about the life itself, go from this computer with your message, through yearthreethousand.com, to Claude on your own sign-in.';
+const kept = (k, v, store) => { try { return (store ?? globalThis.localStorage).getItem(k) === v; } catch { return false; } };
+export const livedOn = (store) => kept(LIVED_YES, 'always', store) && !kept(LIVED_NO, 'off', store);
+export const livedOff = (store) => kept(LIVED_NO, 'off', store);
+export function setLived(on, store = globalThis.localStorage) {
+  try { if (on) { store.setItem(LIVED_YES, 'always'); store.removeItem(LIVED_NO); } else { store.setItem(LIVED_NO, 'off'); store.removeItem(LIVED_YES); } } catch { /* nowhere to keep a yes: it is not one */ }
+  return livedOn(store);
+}
+
+/** The page's side. agreed() → whether the person has said yes, asking them if they have not been asked. for(text) → what comes back with this line, or null. before(): what was said just before it. */
+export function createLived({ cmd, able = () => true, agreed = async () => false, off = () => false, before = () => '', now = () => Date.now(), waitMs = LIVED_WAIT_MS }) {
   let quietUntil = 0;
   return {
     async for(text) {
-      if (!text || text.startsWith('(') || !able() || now() < quietUntil) return null;
+      if (!text || text.startsWith('(') || !able() || off() || now() < quietUntil) return null;
       const said = String(before() || '').slice(-1200);   // now, before this line is part of it
       let timer;
       const late = new Promise((r) => { timer = setTimeout(() => r(null), waitMs); });
@@ -27,7 +42,8 @@ export function createLived({ cmd, able = () => true, before = () => '', now = (
       clearTimeout(timer);
       if (!r) return null;                                                      // too slow this once
       if (!r.ok || r.none) { quietUntil = now() + LIVED_AGAIN_MS; return null; }
-      return livedFrom(r);
+      if (r.quiet) return null;                                                 // nothing of that life in this line
+      return (await Promise.resolve(agreed()).catch(() => false)) === true ? livedFrom(r) : null;
     },
   };
 }

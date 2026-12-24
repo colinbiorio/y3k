@@ -150,7 +150,8 @@ of its own, hosted by their account. The rails around the room are its places.
   nothing leaves the computer.
   And the one you talk to remembers them (`src/lived.mjs`): a line said to it at home,
   on your own Claude sign-in, brings back whom it knows there and the few moments the
-  line has to do with, for that turn alone.
+  line has to do with, for that turn alone. It is off until you agree: asked the first
+  time it would matter, and a switch in Settings → Brain.
   Between its moments it keeps moving: a view about every 0.7s, here and,
   while someone watches a published life, from afar (`/api/life/view`).
 - **The app, by the name** (`src/download-glyph.js`) — the browser tab's own

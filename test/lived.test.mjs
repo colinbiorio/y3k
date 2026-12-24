@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { momentsOf, broughtBack, createDream, BACK_MAX } from '../y3k-code/dream.mjs';
 import { validateCommand } from '../y3k-code/protocol.mjs';
-import { createLived, livedFrom, LIVED_HINT, LIVED_AGAIN_MS } from '../src/lived.mjs';
+import { createLived, livedFrom, livedOn, livedOff, setLived, LIVED_HINT, LIVED_AGAIN_MS, LIVED_SAID } from '../src/lived.mjs';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
@@ -60,13 +60,15 @@ await ok('it comes with whom it knows, what it keeps of itself and what is still
   const before = state(), d = createDream({ dir: () => dir });
   const r = d.remember({ about: 'was Ann ever at the lighthouse' });
   assert.equal(r.lived, 10); assert.equal(r.awake, false); assert.deepEqual(r.people, ['Ben', 'Ann']);
-  assert.equal(r.self, 'I live by the water. Ann calls me sailor.');
-  assert.deepEqual(r.plans, ['mend the sail with Ann'], 'a day gone by is not still to do');
+  assert.deepEqual([r.self, r.plans], ['', []], 'more went than the line is about');
+  const whole = d.remember({ about: 'how is your life there' });
+  assert.equal(whole.self, 'I live by the water. Ann calls me sailor.');
+  assert.deepEqual(whole.plans, ['mend the sail with Ann'], 'a day gone by is not still to do');
   assert.deepEqual(r.of, [{ name: 'Ann', who: 'a tall woman', notes: ['afraid of the lighthouse', 'keeps boats'] }]);
   assert.equal(r.moments[0].answer, 'Ann: “Mind the ropes.”', 'whoever answered goes by the name it knows them by');
   assert.equal(d.remember({ about: 'remember the lighthouse' }).moments[0].asked, 'try the lighthouse');
-  assert.deepEqual(d.remember({ about: 'fix the header' }).moments, []);
-  writeFileSync(join(dir, 'lock'), String(process.pid)); assert.equal(d.remember({}).awake, true); rmSync(join(dir, 'lock'));
+  assert.deepEqual(d.remember({ about: 'fix the header' }), { ok: true, quiet: true }, 'a line about something else took some of its life with it');
+  writeFileSync(join(dir, 'lock'), String(process.pid)); assert.equal(d.remember({ about: 'Ann' }).awake, true); rmSync(join(dir, 'lock'));
   assert.equal(state(), before, 'the life was written to');
   assert.deepEqual(createDream({ dir: () => join(dir, 'nowhere') }).remember({ about: 'Ann' }), { ok: true, none: true });
   rmSync(dir, { recursive: true, force: true });
@@ -79,7 +81,7 @@ const LIFE = { ok: true, lived: 10, awake: false, at: Date.now() - 3 * 86400000,
 
 await ok('asked only of a line of the person\'s own, while this page may; no life, or an old y3kode, is not asked again for a while', async () => {
   const asked = []; let answer = LIFE, may = true, clock = 1000;
-  const l = createLived({ cmd: async (c) => { asked.push(c); return answer; }, able: () => may, now: () => clock, before: () => 'y'.repeat(2000) });
+  const l = createLived({ cmd: async (c) => { asked.push(c); return answer; }, able: () => may, agreed: async () => true, now: () => clock, before: () => 'y'.repeat(2000) });
   const r = await l.for('x'.repeat(900));
   assert.equal(r.people[0], 'Ann'); assert.equal(asked[0].cmd, 'life.remember');
   assert.equal(validateCommand(asked[0]).ok, true, 'a long line is refused by y3kode');
@@ -93,10 +95,23 @@ await ok('asked only of a line of the person\'s own, while this page may; no lif
   }
   answer = LIFE; assert.ok(await l.for('hi'), 'after an update it is found again');
 });
+await ok('nothing goes until the person agrees, asked only when a line would bring something back; a no is kept', async () => {
+  let asks = 0, yes = false, no = false, answer = LIFE, cmds = 0;
+  const l = createLived({ cmd: async () => { cmds += 1; return answer; }, agreed: async () => { asks += 1; return yes; }, off: () => no });
+  answer = { ok: true, quiet: true }; assert.equal(await l.for('hi'), null); assert.equal(asks, 0, 'asked over a line with nothing of that life in it');
+  answer = LIFE; assert.equal(await l.for('hi'), null); assert.equal(asks, 1);
+  yes = true; assert.ok(await l.for('hi'));
+  no = true; const n = cmds; assert.equal(await l.for('hi'), null); assert.equal(cmds, n, 'switched off, the life is still read');
+  assert.equal(await createLived({ cmd: async () => LIFE }).for('hi'), null, 'on with nobody asked');
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  assert.deepEqual([livedOn(store), livedOff(store)], [false, false], 'off, and not asked yet');
+  assert.equal(setLived(true, store), true); assert.equal(m.get('y3k.consent.lived'), 'always');
+  assert.equal(setLived(false, store), false); assert.deepEqual([livedOn(store), livedOff(store)], [false, true]);
+});
 await ok('a line never waits for a memory', async () => {
   const l = createLived({ cmd: () => new Promise(() => {}), waitMs: 20 });
   const t = Date.now(); assert.equal(await l.for('hi'), null); assert.ok(Date.now() - t < 1000);
-  assert.equal(await createLived({ cmd: () => { throw new Error('no'); } }).for('hi'), null);
+  assert.equal(await createLived({ cmd: () => { throw new Error('no'); }, agreed: async () => true }).for('hi'), null);
 });
 await ok('what the site takes is words, cut to size, and never one of its silent blocks', () => {
   for (const bad of [null, 'x', [], {}, { lived: -1 }, { lived: '9' }]) assert.equal(livedFrom(bad), null);
@@ -113,10 +128,14 @@ await ok('it is told as its own memory, with how long ago, and not to make up th
 });
 await ok('the page sends it from home, on the person\'s own sign-in, never beside someone else\'s words; the terms say so', () => {
   const main = read('src/main.js'), brain = read('src/brain.js');
-  assert.match(main, /createLived\(\{ cmd: engineCmd, able: \(\) => ownLive\(\) && onOwnPlan\(\),/);
+  assert.match(main, /createLived\(\{ cmd: engineCmd, able: \(\) => ownLive\(\) && onOwnPlan\(\), agreed: \(\) => livedAgreed\(\), off: livedOff,/);
   assert.match(main, /lived: hosting && browse && theirs && !stranger \? lived\.for\(text\) : null/);
   assert.equal(brain.split('const back = browse && lived ? await lived : null;').length, 3, 'both ways a turn goes');
-  assert.match(read('legal.html'), /the few moments your words bring back go with that message/);
+  const legal = read('legal.html');
+  assert.match(legal, /id="terms-lived"/); assert.match(legal, /This is off until you say yes/); assert.match(legal, /neither stores nor logs them/);
+  assert.match(main, /consent\(\{ kind: 'lived', terms: 'terms-lived'/);
+  assert.match(read('src/settings.js'), /tog\('lived-on', 'Remember its life in lucid', LIVED_SAID\)/);
+  assert.match(LIVED_SAID, /up to five moments.*from this computer.*through yearthreethousand\.com, to Claude on your own sign-in\.$/);
   assert.match(read('package.json'), / && node test\/lived\.test\.mjs && /);
 });
 console.log(`\n${passed} checks passed.`);
