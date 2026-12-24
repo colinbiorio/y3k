@@ -706,7 +706,9 @@ export function createOnboard(env) {
         : c.kind === 'provider.install' ? 'y3kode is asking to install a coding tool.'
           : c.kind === 'mcp.add' ? 'y3kode is asking to add a connector.'
             : c.kind === 'engine.update' ? 'y3kode is asking to update itself.'
-              : 'y3kode is asking you something.';
+              : c.kind === 'brain.own' ? 'y3kode is asking whether your presence may think with your own sign-in.'
+                : c.kind === 'computer.control' ? 'y3kode is asking about the use of this computer.'
+                  : 'y3kode is asking you something.';
     if (transport?.kind === 'companion' && transport.port) {
       return h('div.cv-note.warn.ob-ask', h('span.pm-pulse'), h('div.cv-grow', h('b', 'Say yes on your computer. '), what), approvalButton(transport.port));
     }

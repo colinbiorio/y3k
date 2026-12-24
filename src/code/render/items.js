@@ -435,6 +435,9 @@ function patchAssistant(it, el, ctx) {
     prev = v.el;
   }
   for (const [i, v] of V.blocks) if (!seen.has(i)) { v.el.remove(); V.blocks.delete(i); }
+  // a reply that says nothing (thinking kept to itself, before a tool) is not drawn: it stood as an empty bubble with a
+  // time in it, one between every two tools
+  el.hidden = !V.blocks.size;
   if (it.done && it.parentUid == null && !V.pass) {
     const said = it.blocks.filter((b) => b.kind === 'text').map((b) => b.text).join('\n\n').trim();
     const p = passButton(ctx, 'orion', ctx.companionName, said);

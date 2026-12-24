@@ -1288,6 +1288,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         // "/" menu. Names and lines only; sending one is sending its text, as
         // typing it in the terminal is. Internal ones (__…) are left out.
         commands: commandsOf(r.response.commands) });
+      if (r.ok && !chosen) sayModel(r.response?.models);
     });
     launch();
     emit({ type: 'session.started', provider: 'claude', cwd, model, effort, mode, providerSessionId: sessionId, resumeOf: opts.resumeId || null, forkOf: opts.fork ? opts.resumeId : null, title: opts.title || null });
@@ -1362,6 +1363,18 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
+  // THE MODEL NOBODY CHOSE (0.3.55). Its list calls the plan's own default "default", whatever the person's settings.json
+  // says, and the first turn's start is the first to name the real one: so the bar said Opus 5.5 until the first line
+  // had gone, to Fable 5.2 with a million-token window, the dearer of the two. Its settings say it before a line is sent,
+  // at no cost. The settings' own name is kept when it is that model's ("fable[1m]" says the window too).
+  async function sayModel(list) {
+    const g = await control({ subtype: 'get_settings' });
+    const on = g.ok ? g.response?.applied?.model : null;
+    if (typeof on !== 'string' || !isModel(on) || chosen || turnNo) return;
+    const own = g.response?.effective?.model;
+    const same = typeof own === 'string' && isModel(own) && (list || []).some((m) => m.value === own && m.resolvedModel === on);
+    emit({ type: 'model.is', model: same ? own : on });
+  }
   async function setModel(mdl) {
     if (mdl && !isModel(mdl)) return { ok: false, error: 'unknown model' };
     const r = await control({ subtype: 'set_model', model: mdl || 'default' });

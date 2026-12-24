@@ -5198,6 +5198,7 @@ body.in-code .home-panel-head { display: none; }
 .us-note, .us-img { font-size: 0.72rem; color: #8b93a1; margin-bottom: 4px; }
 .it.as { line-height: 1.62; }
 .it.as:empty { display: none; }
+.it.as[hidden] { display: none; }
 .it.sys { align-self: center; font-size: 0.8rem; color: #8b93a1; display: inline-flex; gap: 6px; align-items: center; }
 .it.sys.lv-error, .it.sys.st-error { color: #ff8a80; }
 .it.sys.lv-warn { color: #ffcf6e; }

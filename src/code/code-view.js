@@ -1593,7 +1593,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function resetAt(ms) {
     const t = at(ms).replace(/[\s\u202f]*([AaPp])\.?\s?[Mm]\.?$/, (m, x) => ` ${x.toLowerCase()}m`);
     if (!t || ms - Date.now() < 20 * 3600e3) return t;
-    try { return `${new Date(ms).toLocaleDateString([], { weekday: 'long' })} at ${t}`; } catch { return t; }
+    try { return `${new Date(ms).toLocaleDateString('en', { weekday: 'long' })} at ${t}`; } catch { return t; }
   }
   async function readWake() {
     const r = await cmd({ cmd: 'wake.status' }).catch(() => null);
@@ -3129,7 +3129,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     // the coder's tasks at work, as Claude Code lists them: how many, and for
     // each what it is doing and how far it has come (a press finds its card)
-    const agents = runningTasks(s);
+    const agents = besideTasks(s);
     const ag = keyed(d.agents, agents.length ? s.sid + agents.map((a) => `|${a.taskId}:${a.description}:${taskName(a)}`).join('') : null,
       () => h('div.cv-agents', h('div.ag-count', { role: 'status' }),
         agents.map((a) => h('button.ag-row', { type: 'button', onclick: () => revealTask(s, a) },
@@ -3253,7 +3253,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function clockTick() {
     workLine();
     const s = currentSession();
-    if (s && dockUi?.agents.el) agentRows(dockUi.agents.el, runningTasks(s));
+    if (s && dockUi?.agents.el) agentRows(dockUi.agents.el, besideTasks(s));
     // and each running tool's own clock, on its card (items.js statusDot): it counts on while the tool runs
     if (s) for (const it of s.byKey.values()) {
       if (it.kind !== 'tool' || it.status !== 'running') continue;
@@ -3262,6 +3262,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
   }
   function runningTasks(s) { return [...s.agents.values()].filter((a) => a.status === 'running'); }
+  // The strip names what runs BESIDE the turn. A command the turn itself waits on is on its own card, counting, and in
+  // the working line: Claude Code lists it as a task too after a few seconds, and it was said three times at once.
+  function besideTasks(s) { return runningTasks(s).filter((a) => taskName(a) !== 'shell' || s.byKey.get('t:' + a.callId)?.status !== 'running'); }
   // The strip's words, rewritten where they changed: the count, and each
   // task's doing and numbers (its rows are in the order runningTasks gives).
   function agentRows(el, agents, now = Date.now()) {

@@ -35,7 +35,8 @@ export const EVENTS = [
   // meters
   'usage.turn', 'usage.context', 'usage.limits', 'usage.cost',
   // settings
-  'mode.changed', 'model.changed', 'effort.changed', 'mcp.status',
+  // (model.is, 0.3.55: the model a conversation will run on when nobody chose one, as Claude Code's settings have it)
+  'mode.changed', 'model.changed', 'model.is', 'effort.changed', 'mcp.status',
   // rapid (Claude Code's fast mode) and ultracode, as the coder reports them (0.3.25)
   'fast.changed', 'ultracode.changed',
   // the folder
