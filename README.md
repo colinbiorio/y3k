@@ -34,7 +34,8 @@ of its own, hosted by their account. The rails around the room are its places.
   they run every frame, feeling who is there, until it writes others. One its person
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`). Each has a score its
   presence writes with it, made in the browser (`src/holo-sound.mjs`), which the motes can move to. "save" makes a
-  video of it on the device (`src/holo-video.mjs`).
+  video of it on the device (`src/holo-video.mjs`). A scene
+  can answer a finger on it (`near`, `nx`, `ny`).
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
   closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
