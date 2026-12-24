@@ -68,6 +68,7 @@ import { loadIsland, createGround } from './island/ground.js';
 import { trunksNear } from './island/life.js';
 import { blockCells } from './island/rocks.js';
 import { engineCmd } from '../own-brain.js';
+import { SIGHTS } from '../there.mjs';
 import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
@@ -1242,5 +1243,21 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     document.body.classList.remove('in-void');
   }
 
-  return { open, close, isOpen: () => !!root };
+  // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
+  function there() {
+    if (!root || !K || !heart) return null;
+    const b = K.body, p = b.p, hv = Math.hypot(b.v[0], b.v[2]), near = (x, z, m) => Math.hypot(x - p[0], z - p[2]) < m;
+    return {
+      place: K.place, light: st.light, body: st.kind, p: [...p], yaw: b.yaw, beside: !!K.beside?.p, at: K.beside?.at(),
+      doing: b.light ? 'light' : K.aboard ? 'sail' : b.flying ? 'fly' : b.swim ? 'swim' : !b.grounded ? 'air' : hv > 3 ? 'run' : hv > 0.5 ? 'walk' : 'stand',
+      high: p[1] - (K.world.ground ? Math.max(0, K.world.ground.height(p[0], p[2])) : 0), bots: K.combat.bots.filter((x) => x.mode === 'fight').length,
+      near: [...K.world.buildings.filter((x) => !x.down && near(x.x, x.z, 30)).map((x) => x.kind), ...K.world.ships.filter((x) => near(x.p[0], x.p[2], 60)).map((x) => x.kind)],
+      folk: K.place === 'town' ? (K.town?.folk.here || []).filter((a) => a.p && near(a.p[0], a.p[2], 14)).length : 0,
+    };
+  }
+  function walk(w) {
+    const s = w?.to === 'look' ? SIGHTS[w.at] : null;
+    if (w && (w.to !== 'look' || (s && K?.place === 'island'))) K?.beside?.go(w.to, s ? [s[1], s[2]] : null);
+  }
+  return { open, close, isOpen: () => !!root, there, walk };
 }
