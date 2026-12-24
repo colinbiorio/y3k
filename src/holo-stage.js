@@ -1,0 +1,255 @@
+// THE STAGE: what holo.mjs writes, worked out for every mote on the graphics card.
+//
+// The body's own shader is five thousand lines and must never be rebuilt while a
+// person watches. So a composition does not go into it. It becomes a small
+// program of its own, built while the message loads, that draws no picture: each
+// frame it writes where every mote should be, and what colour, into a texture one
+// texel a mote, and the body reads that (body.js, GUIDED). It is still the same
+// body, with its glow and its trail: it goes over to the message, and comes back.
+//
+//   a hologram   places in the room, a whole film on one clock that can be
+//                stopped and scrubbed, since nothing in it depends on the frame before
+//   a movement   a push on whatever the body is wearing: no form to go back to,
+//                because it never left it
+import * as THREE from 'three';
+import { HOLO_MAX_SCENES, holoGlsl, movesGlsl, rehearse, whereAt } from './holo.mjs';
+import { standOn } from './make.mjs';
+
+const WIDE = 160;                  // texels a row, as carry.js
+export const STAGE = 1.5 / 9;      // the stage's nine is a little inside the frame a phone shows
+const SLOTS = 3;                   // movements at once: a laugh can start inside a gasp
+export const LEAVE_S = 1.8;        // how long the body takes to go over, and to come back
+
+export const guideUniforms = () => ({ uGuide: { value: 0 }, uGuideMode: { value: 0 }, uGuideP: { value: null }, uGuideC: { value: null }, uGuideE: { value: null } });
+
+const HEAD = /* glsl */`
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uBody;             // where the body itself is, rig-local
+uniform mat3 uIn, uOut;              // from the rig's turning into the stage, and back
+uniform float uCount; uniform vec2 uTo;
+out vec4 vP, vC, vE;
+ivec2 texel(){ return ivec2(gl_VertexID % ${WIDE}, gl_VertexID / ${WIDE}); }
+`;
+const PLACE = /* glsl */`gl_PointSize = 1.0; gl_Position = vec4((vec2(texel()) + 0.5) / uTo * 2.0 - 1.0, 0.0, 1.0);`;
+const FRAG = /* glsl */`
+precision highp float;
+layout(location = 0) out highp vec4 oP; layout(location = 1) out highp vec4 oC; layout(location = 2) out highp vec4 oE;
+in vec4 vP, vC, vE;
+void main(){ oP = vP; oC = vC; oE = vE; }`;
+const RANDOMS = 'vec3 uR = vec3(hHash(uint(gl_VertexID + 11)), hHash(uint(gl_VertexID + 70001)), hHash(uint(gl_VertexID + 140009))); float uI = float(gl_VertexID) / (uCount - 1.0);';
+
+const filmVert = (holo, moves) => HEAD + /* glsl */`
+uniform sampler2D uStandP, uStandC;
+uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}];
+uniform int uStand[${HOLO_MAX_SCENES}];
+uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife;
+${holoGlsl(holo, moves)}
+void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
+  ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
+  if (n < 0) { B = vec4(uIn * texelFetch(uBody, at, 0).xyz / ${STAGE.toFixed(6)}, 0.0); tint = vec4(0.86, 0.9, 1.0, 0.0); }
+  else { at.y += n * int(uRows); B = texelFetch(uStandP, at, 0); tint = texelFetch(uStandC, at, 0); }
+  vec3 P = B.xyz, C = tint.rgb, E = vec3(1.0); vec2 H = vec2(-9.0, 0.85); float K = tint.a, dur = uDur[k], s = clamp(t / dur, 0.0, 1.0);
+  hScene(k, t, s, dur, uI, uR, B, P, C, H, E, K);
+  if (H.x > -5.0) C = hWheel(H);
+  if (!(dot(P, P) < 1e6)) P = B.xyz;
+  if (!(E.x + E.y + E.z < 1e6)) E = vec3(1.0);
+  if (uStill[k] > 0.5) { E = vec3(1.0); C = tint.rgb; }
+  // nothing alive is ever quite still
+  P += 0.05 * sin(vec3(1.3, 1.1, 0.9) * uLife + uR * 6.2831853);
+  P *= uFit[k]; float far = length(P); if (far > 16.0) P *= 16.0 / far;
+  p = vec4(P, clamp(E.y, 0.0, 4.0) * uGrain[k]);
+  c = vec4(clamp(C, 0.0, 1.0), K); e = vec4(clamp(E.x, 0.0, 2.5), clamp(E.z, 0.0, 1.0), 0.0, 0.0);
+}
+void main(){
+  ${RANDOMS}
+  vec4 p, c, e; mote(uK, uT, uR, uI, p, c, e);
+  if (uWas >= 0) {
+    // one scene becomes the next: both go on moving, and each mote crosses in its own time, a wave over the body
+    vec4 q, d, f; mote(uWas, uWasT, uR, uI, q, d, f);
+    float a = float(uK) * 2.399963, y = sin(float(uK) * 1.7) * 0.7; vec3 from = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
+    float late = 0.5 - 0.5 * dot(q.xyz, from) / max(length(q.xyz), 1e-3), g = clamp((uGo * 1.55 - (late * 0.8 + uR.x * 0.2) * 0.55), 0.0, 1.0);
+    g = g * g * g * (g * (g * 6.0 - 15.0) + 10.0);
+    vec3 go = p.xyz - q.xyz, side = cross(go, from);
+    p = mix(q, p, g); p.xyz += side * (0.8 * g * (1.0 - g)); c = mix(d, c, g); e = mix(f, e, g);
+  }
+  vP = vec4(uOut * p.xyz * ${STAGE.toFixed(6)}, p.w); vC = c; vE = e;
+  ${PLACE}
+}`;
+
+const moveVert = (moves, names) => HEAD + /* glsl */`
+uniform int uMk[${SLOTS}]; uniform float uMt[${SLOTS}];
+${movesGlsl(moves, names)}
+void main(){
+  ${RANDOMS}
+  vec3 at = uIn * texelFetch(uBody, texel(), 0).xyz / ${STAGE.toFixed(6)};
+  vec3 P = at, C = vec3(0.86, 0.9, 1.0), E = vec3(1.0); vec2 H = vec2(-9.0, 0.85); float K = 0.0;
+  for (int j = 0; j < ${SLOTS}; j++) if (uMk[j] >= 0) hMove(uMk[j], uMt[j], uI, uR, 0.0, P, C, H, E, K);
+  if (H.x > -5.0) C = hWheel(H);
+  if (!(dot(P, P) < 1e6)) P = at;
+  float far = length(P); if (far > 16.0) P *= 16.0 / far;
+  vP = vec4(uOut * (P - at) * ${STAGE.toFixed(6)}, clamp(E.y, 0.0, 4.0));
+  vC = vec4(clamp(C, 0.0, 1.0), clamp(K, 0.0, 1.0)); vE = vec4(clamp(E.x, 0.0, 2.5), clamp(E.z, 0.0, 1.0), 0.0, 0.0);
+  ${PLACE}
+}`;
+
+const golden = Math.PI * (3 - Math.sqrt(5));
+const hash01 = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+const PLAIN = [0.86, 0.9, 1];
+
+// Where 24,000 motes stand before a scene moves them, in the stage's own numbers.
+function standFor(scene, count, letters) {
+  if (scene.stand === 'make') {
+    const s = standOn(scene.make, count, { letters, plain: PLAIN });
+    if (s) {
+      const skin = s.area * STAGE * STAGE / (4 * Math.PI);
+      return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = s.pos[i * 3 + k] * s.by + s.mid[k]; o[3] = s.part[i]; }, rgb: s.rgb, grain: Math.min(1.25, Math.max(0.42, 1.75 * Math.sqrt(skin))) };
+    }
+  }
+  if (scene.stand === 'cloud') return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = (hash01(i + 1, k) * 2 - 1) * (k === 2 ? 5 : 9); o[3] = 0; }, rgb: null, grain: 1 };
+  return { put: (i, o) => { const y = 1 - 2 * i / (count - 1), r = Math.sqrt(Math.max(0, 1 - y * y)); o[0] = 5 * r * Math.cos(golden * i); o[1] = 5 * y; o[2] = 5 * r * Math.sin(golden * i); o[3] = 0; }, rgb: null, grain: 1 };
+}
+// A movement whose light would flash keeps its motion and loses its light.
+const LIGHT = new Set(['glow', 'show', 'size', 'red', 'green', 'blue', 'hue', 'sat']);
+function steady(m, moves, count) {
+  const at = standFor({ stand: 'orb' }, count), o = [0, 0, 0, 0];
+  const r = rehearse({ lines: [{ op: 'do', name: 'it', at: 0 }], seconds: m.seconds }, { it: m }, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: 0, c: PLAIN }; }, count, 60);
+  return r.still ? { ...m, lines: m.lines.filter((l) => l.op !== 'color' && !(l.op === 'set' && LIGHT.has(l.v))) } : m;
+}
+const breathe = () => new Promise((r) => { setTimeout(r, 0); });
+
+/** uniforms: the body's, whose guide this fills. where(): the body's own places as a texture (carry.js).
+ *  build(scene, target): the programs, compiled without holding a frame. */
+export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able }) {
+  const rows = Math.ceil(count / WIDE), cam = new THREE.Camera(), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));   // the count alone: gl_VertexID names the mote
+  let target = null;
+  const into = () => (target ||= new THREE.WebGLMultipleRenderTargets(WIDE, rows, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }));
+  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) } };
+  function program(vertexShader, own) {
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader, fragmentShader: FRAG, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+    const pts = new THREE.Points(geo, mat), scene = new THREE.Scene(); pts.frustumCulled = false; scene.add(pts);
+    return { scene, mat, u: own, free() { mat.dispose(); } };
+  }
+  // did the card take it? three only says so in the console
+  const stands = (p) => { try { const g = renderer.getContext(), q = renderer.properties.get(p.mat).currentProgram?.program; return !q || g.getProgramParameter(q, g.LINK_STATUS); } catch { return true; } };
+  function draw(p) {
+    const was = renderer.getRenderTarget(), clear = renderer.autoClear;
+    renderer.autoClear = false; renderer.setRenderTarget(into());
+    try { renderer.render(p.scene, cam); } finally { renderer.setRenderTarget(was); renderer.autoClear = clear; }
+    uniforms.uGuideP.value = target.texture[0]; uniforms.uGuideC.value = target.texture[1]; uniforms.uGuideE.value = target.texture[2];
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), front = new THREE.Quaternion();
+
+  // ---- a film ------------------------------------------------------------
+  let film = null, T = 0, playing = false, leaving = false, over = 0, life = 0;
+  let onTick = null;
+  async function load(holo, moves, onStep) {
+    if (!able()) return null;
+    const list = holo.scenes, seen = [], P = [], C = [], stand = [], grain = [], fit = [], still = [];
+    for (let k = 0; k < list.length; k++) {
+      const s = list[k];
+      let at;
+      if (s.stand === 'body') { stand.push(-1); grain.push(1); at = standFor({ stand: 'orb' }, count); }
+      else {
+        const key = s.stand === 'make' ? JSON.stringify(s.make) : s.stand, i = seen.findIndex((x) => x.key === key);
+        if (i >= 0) { stand.push(i); at = seen[i].at; }
+        else {
+          at = standFor(s, count, letters);
+          stand.push(seen.length); seen.push({ key, at });
+          const p = new Float32Array(WIDE * rows * 4), c = new Uint8Array(WIDE * rows * 4), o = [0, 0, 0, 0];
+          for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = 255; }
+          P.push(p); C.push(c);
+        }
+        grain.push(at.grain);
+      }
+      onStep?.((k + 0.5) / (list.length + 1)); await breathe();
+      const o = [0, 0, 0, 0], r = rehearse(s, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count);
+      fit.push(r.fit); still.push(r.still ? 1 : 0);
+      onStep?.((k + 1) / (list.length + 1)); await breathe();
+    }
+    const tex = (parts, Kind, type) => {
+      const all = new Kind(Math.max(1, parts.length) * WIDE * rows * 4); parts.forEach((p, i) => all.set(p, i * WIDE * rows * 4));
+      const t = new THREE.DataTexture(all, WIDE, rows * Math.max(1, parts.length), THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
+    };
+    const pad = (a, v) => { while (a.length < HOLO_MAX_SCENES) a.push(v); return a; };
+    const sp = tex(P, Float32Array, THREE.FloatType), sc = tex(C, Uint8Array, THREE.UnsignedByteType);
+    const p = program(filmVert(holo, moves), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
+      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 } });
+    const kept = { holo, p, fit, still, free() { p.free(); sp.dispose(); sc.dispose(); } };
+    await build(p.scene, into());
+    if (!stands(p)) { kept.free(); return null; }
+    onStep?.(1);
+    return kept;
+  }
+  function place(k) {
+    const w = whereAt(k.holo, T), u = k.p.u;
+    u.uK.value = w.k; u.uT.value = w.t; u.uWas.value = w.was; u.uWasT.value = w.wasT; u.uGo.value = w.go;
+    return w;
+  }
+
+  // ---- movements ---------------------------------------------------------
+  let lib = null, run = [], wanted = 0;
+  async function learn(moves) {
+    moves = Object.fromEntries(Object.entries(moves).map(([n, m]) => [n, steady(m, moves, count)]));
+    const mine = ++wanted, names = Object.keys(moves).filter((n) => moves[n].lines.length);
+    if (!able() || !names.length) return;
+    const p = program(moveVert(moves, names), { uMk: { value: new Array(SLOTS).fill(-1) }, uMt: { value: new Array(SLOTS).fill(0) } });
+    await build(p.scene, into());
+    if (mine !== wanted || !stands(p)) { p.free(); return; }
+    lib?.p.free(); lib = { p, names, long: names.map((n) => moves[n].seconds) }; run = [];
+  }
+
+  return {
+    load, learn,
+    /** Take the stage with a loaded film, from its beginning or from a moment in it. */
+    show(kept, from = 0, tick = null) {
+      if (film && film !== kept) film.free();
+      film = kept; T = from; playing = true; leaving = false; onTick = tick;
+      front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
+    },
+    play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); if (leaving) leaving = false; } },
+    leave() { if (film) leaving = true; },
+    get on() { return !!film; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
+    /** Do one of the movements it keeps, over whatever the body is. */
+    move(name) {
+      const k = lib ? lib.names.indexOf(name) : -1;
+      if (k < 0 || film) return false;
+      if (run.length >= SLOTS) run.shift();
+      run.push({ k, t: 0, long: lib.long[k] }); return true;
+    },
+    moving: () => run.length > 0,
+    knows: () => (lib ? lib.names.slice() : []),
+    /** Once a frame, after the body is where it is this frame. */
+    step(dt) {
+      life += dt;
+      if (film && !run.length) {                    // a movement already begun is finished first
+        if (playing && !leaving) T = Math.min(film.holo.seconds, T + dt);
+        over = Math.max(0, Math.min(1, over + (leaving ? -dt : dt) / LEAVE_S));
+        const w = place(film);
+        film.p.u.uLife.value = life;
+        // the hand that turns the body turns the film; the turning it had when the film began is taken out
+        shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
+        shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(front).invert()));
+        const n = film.p.u.uStand.value;
+        if (n[w.k] < 0 || (w.was >= 0 && n[w.was] < 0)) shared.uBody.value = where();
+        draw(film.p);
+        uniforms.uGuideMode.value = 1; uniforms.uGuide.value = over;
+        onTick?.({ T, k: w.k, over, leaving, done: T >= film.holo.seconds });
+        if (leaving && over <= 0) { const f = film; film = null; uniforms.uGuide.value = 0; f.free(); onTick?.({ gone: true }); onTick = null; }
+        return;
+      }
+      for (const r of run) r.t += dt;
+      run = run.filter((r) => r.t < r.long);
+      if (!run.length) { if (uniforms.uGuide.value) uniforms.uGuide.value = 0; return; }
+      const b = where();
+      if (!b) return;
+      shared.uBody.value = b;
+      shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(rig.quaternion)));
+      shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.invert()));
+      for (let j = 0; j < SLOTS; j++) { lib.p.u.uMk.value[j] = run[j] ? run[j].k : -1; lib.p.u.uMt.value[j] = run[j] ? run[j].t : 0; }
+      draw(lib.p);
+      uniforms.uGuideMode.value = 2; uniforms.uGuide.value = 1;
+    },
+  };
+}

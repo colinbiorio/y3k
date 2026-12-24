@@ -269,6 +269,9 @@ function bearingsOf(count, band) {
 //   rgb   its colour, or null when no part named one (then the palette is worn)
 //   wide  half its width, of a body one across; an upright screen has to hold it
 //   grain how large a mote should be drawn, by how tightly they are packed
+//   mid, by, area  where the middle was, how far a body one across reaches, and
+//         how much skin, all in the space it was said in (holo-stage.js puts a
+//         thing back exactly where it was said to be)
 //   move  (t, out) => writes the swinging parts at that second; null when still
 //
 // EACH MOTE GOES TO THE PLACE NEAREST ITS OWN BEARING. The motes keep a fixed
@@ -381,5 +384,5 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1] } 
   });
   // how much skin there is for the motes, against the sphere they rest on
   const skin = area * sc * sc / (4 * Math.PI);
-  return { pos, part: partOf, rgb, move, grain: clampN(1.75 * Math.sqrt(skin), 0.62, 1.2), wide, count };
+  return { pos, part: partOf, rgb, move, grain: clampN(1.75 * Math.sqrt(skin), 0.62, 1.2), wide, count, mid, by: far, area };
 }

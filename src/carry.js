@@ -119,12 +119,13 @@ export function createCarry({ renderer, layers }) {
   });
 
   const bind = (u, rt) => { u.uCarryP.value = rt.texture[0]; u.uCarryV.value = rt.texture[1]; u.uCarryC.value = rt.texture[2]; };
-  function pass(mode) {
+  function pass(mode, only = -1) {
     const was = renderer.getRenderTarget(), clear = renderer.autoClear;
     uMode.value = mode;
     renderer.autoClear = false;
     try {
       for (let i = 0; i < made.length; i++) {
+        if (only >= 0 && i !== only) continue;
         const m = made[i];
         for (let j = 0; j < scene.children.length; j++) scene.children[j].visible = j === i;
         bind(m.mat.uniforms, mode === 0 ? m.now : m.hold);
@@ -174,6 +175,12 @@ export function createCarry({ renderer, layers }) {
     /** A layer whose points were laid again has nothing to carry them from. */
     drop(i) { made[i].off = true; made[i].u.uCarryT.value = -1; },
     moving: () => held || t >= 0,
+    /** The same, as a texture on the card: what a movement or a hologram that begins from the body reads (holo-stage.js). */
+    where() {
+      if (!ready) return null;
+      if (!held) pass(0, 0);
+      return made[0].hold.texture[0];
+    },
     /** Where every mote of the first layer is right now, xyz_ each: for the continuity check (scripts/continuity-check.mjs). */
     read() {
       if (!ready) return null;

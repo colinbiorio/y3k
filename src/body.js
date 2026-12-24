@@ -26,6 +26,7 @@ import { createBreath } from './breath.js';
 import { createOneEuro3 } from './euro.js';
 import { due, stats as paceStats } from './pace.js';
 import { CARRY_GLSL, carryUniforms, createCarry, paceOf } from './carry.js';
+import { createHoloStage, guideUniforms } from './holo-stage.js';
 
 // A phone is not a small desktop. It renders at dpr 3, has a fraction of the
 // fill rate, and this scene is expensive in every direction at once: 24k
@@ -1179,6 +1180,15 @@ varying float vDim;                    // 1 present .. 0 dimmed away — the dim
 varying float vMem;                    // 0 for ordinary dust; >0 for a memory
 varying float vFlash;                  // 1, or the dim half of a flash
 varying vec3 vPaintCol;
+// GUIDED (holo-stage.js): while a hologram plays or a kept movement runs, a
+// small pass has already worked out where every mote goes, and this reads it.
+// 1 is a hologram, places in the room; 2 is a movement, a push on whatever the
+// body is. uGuide is how much of the body has gone over to it.
+uniform float uGuide;
+uniform int uGuideMode;
+uniform highp sampler2D uGuideP, uGuideC, uGuideE;
+varying vec4 vGuide;                   // the colour it was given, and how much of it
+varying vec2 vGuideE;                  // how bright, how present
 ${SNOISE}
 float fbm(vec3 p){
   float f=0.0, a=0.5;
@@ -1196,7 +1206,7 @@ void main(){
   // so a driver that clamps point size to a minimum of 1 cannot draw a stray
   // speck anyway; the varyings a culled node never writes are never read.
 #ifndef CARRY_OUT
-  if (aRank > uKeep) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (aRank > uKeep && !(uGuide > 0.0 && uGuideMode == 1)) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
 #endif
   vec3 dir=normalize(position);
   // MESH. Every node sits on a fibonacci sphere, which is why nothing the body
@@ -1298,6 +1308,21 @@ void main(){
     cTint += texelFetch(uCarryC, cat, 0) * cf;
   }
 
+  vec4 gP = vec4(0.0, 0.0, 0.0, 1.0); float gW = 0.0;
+  vGuide = vec4(0.0); vGuideE = vec2(1.0);
+#ifndef CARRY_OUT
+  if (uGuide > 0.0) {
+    ivec2 gat = carryTexel();
+    gP = texelFetch(uGuideP, gat, 0);
+    vGuide = texelFetch(uGuideC, gat, 0); vec4 ge = texelFetch(uGuideE, gat, 0);
+    if (uGuideMode == 2) { pos += gP.xyz; vGuideE = ge.xy; }
+    else {
+      gW = clamp(uGuide * 1.5 - aRand * 0.5, 0.0, 1.0); gW = gW * gW * gW * (gW * (gW * 6.0 - 15.0) + 10.0);
+      vGuide.a *= gW; vGuideE = mix(vec2(1.0, aRank > uKeep ? 0.0 : 1.0), ge.xy, gW);
+    }
+  }
+#endif
+
   // ---- CONDENSE, and WHERE IT IS -------------------------------------------
   // The collapse happens after the posture, so a shape can condense as a shape.
   // The offset is last, because it moves whatever the body has become.
@@ -1307,6 +1332,7 @@ void main(){
   // screen rather than a sphere that happens to be underneath it.
   pos += pinchPull(dir);
   pos += uOffset;
+  if (gW > 0.0) { vec3 gd = gP.xyz - pos; pos += gd * gW + cross(gd, dir) * (0.9 * gW * (1.0 - gW)); }
   vec4 mv=modelViewMatrix*vec4(pos,1.0);
 
   // Plasma ribbons: narrow bright bands of energy that flow across the body when
@@ -1350,6 +1376,10 @@ void main(){
   // real answer (uKeep), and this is what keeps the in-between honest.
   gl_PointSize*=mix(1.0, 0.16, uCondense);
   // (the rank cull that used to sit here is the first line of main() now)
+  if (uGuide > 0.0) {
+    gl_PointSize = mix(gl_PointSize * (uGuideMode == 2 ? gP.w : 1.0), 1.8 * (uPointK / -mv.z) * (0.80 + aRand * 0.40) * gP.w, gW);
+    vGuide.rgb *= mix(1.0, 0.62 + 0.46 * smoothstep(-1.3, 1.3, mv.z - modelViewMatrix[3].z), gW);   // nearer is brighter: what gives it depth
+  }
   gl_Position=projectionMatrix*mv;
 
   // Independent per-node hue: a flowing field over the surface, widened by the
@@ -1448,6 +1478,8 @@ varying float vDim;                    // 1 present .. 0 dimmed away — the dim
 varying float vMem;
 varying float vFlash;
 varying vec3 vPaintCol;
+varying vec4 vGuide;
+varying vec2 vGuideE;
 vec3 hsv2rgb(vec3 c){
   vec4 K=vec4(1.0,2.0/3.0,1.0/3.0,3.0);
   vec3 p=abs(fract(c.xxx+K.xyz)*6.0-K.www);
@@ -1485,7 +1517,9 @@ void main(){
   // a bright sky the cloud reads as backlit translucent dust, not a black disc
   col += uEnvGlow * (0.35 + 0.75 * (1.0 - vShade));
   float alpha=edge*(0.40+0.60*vShade)*uDotFade*vFlash*vDim;
-  alpha=max(alpha, edge*vRibbon*0.85*vDim);   // ribbons glow even through faded dots — but not through a dimmed part
+  col = mix(col, vGuide.rgb, vGuide.a) * vGuideE.x;
+  alpha = mix(alpha, edge * 0.86, vGuide.a) * vGuideE.y;
+  alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
   // THE MEMORY, LIT. Placed HERE, after alpha exists — inserting it earlier
   // references an undeclared identifier and the material fails to compile,
   // which is a BLACK ORB rather than a degraded one. It is also deliberately
@@ -2591,6 +2625,7 @@ export function createBody(container) {
   function updateTrackball(dtN, k) {
     if (halted) { velX = 0; velY = 0; return; }
     if (dragging) return;
+    const film = stage.on;                     // a film stays as the hand left it: nothing turns it by itself
     if (Math.abs(velX) > 1e-5 || Math.abs(velY) > 1e-5) {
       const keep = Math.pow(DAMP, dtN);
       const travel = (1 - keep) / (1 - DAMP);
@@ -2604,6 +2639,7 @@ export function createBody(container) {
     // body's OWN axis, inside the target (postmultiplied: local), so the crown
     // stays toward the glass while the body goes round under it. (Its turn is
     // in seconds like the idle spin's: IDLE_SPEED per 60th of a second.)
+    if (film) return;
     if (faceHeld && !dragging && !handPush.held && resumeTimer === 0 && !pinches[0] && !pinches[1] && Math.abs(velX) < 1e-5 && Math.abs(velY) < 1e-5) {
       if (faceHeld.spins && idleEnabled && idleTurn !== 0) faceTheta += IDLE_SPEED * idleTurn * dtN;
       _q.setFromAxisAngle(_yAxis, faceTheta);
@@ -2787,7 +2823,7 @@ export function createBody(container) {
     // broadcast would sit at different phases of every sine in the stack.
     uShapeMix: { value: 0 }, uShapeId: { value: 0 }, uShapeA: { value: 0 }, uShapeC: { value: 0 }, uShapeD: { value: 0 }, uFlowAmp: { value: 0 }, uFlowSpeed: { value: 1 },
     uShapeB: { value: 0 }, uShapeTime: { value: 0 }, uShapeSoft: { value: 0 }, uPaintT: { value: 1 },
-    ...carryUniforms(),
+    ...carryUniforms(), ...guideUniforms(),
     uNoiseAmp: { value: 0 }, uNoiseFreq: { value: 1 },
     uPatch: { value: new THREE.Vector4(0, 0, 0, 0) },       // @patch: cycles per R (0 = none said), seed — see SHAPE_GLSL
     // The memory layer. uMemTex is a 64x64 byte texture, one texel per memory,
@@ -3185,6 +3221,9 @@ export function createBody(container) {
     { geometry: lineGeo, count: conVerts.length / 3, uniforms: lineMat.uniforms, vertexShader: LINE_VERT },
     { geometry: memEdgeGeo, count: MEM_EDGE_VERTS, uniforms: memLineMat.uniforms, vertexShader: LINE_VERT },
   ] });
+  // What it wrote ahead, and the movements it keeps (holo-stage.js).
+  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, able: () => carry.able, where: () => carry.where(),
+    letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc) });
 
   // Pull the camera back so the whole sphere fits whichever FOV axis is tighter
   // (portrait phones are limited by horizontal FOV). setLength keeps the current
@@ -3689,6 +3728,7 @@ export function createBody(container) {
   const breathOff = { radius: 0, amp: 0, val: 0 }, breath = createBreath();
   let breathing = false;
   function beat(name, n) {
+    if (name === 'do') return !reducedMotion() && stage.move(n);   // one of its own (holo.mjs)
     const key = String(name || '').toLowerCase();
     const b = BEATS[key];
     if (!b) return false;
@@ -3954,8 +3994,8 @@ export function createBody(container) {
     uniforms.uPaint.value = settleTo(uniforms.uPaint.value, madeRgb ? 1 : paintWant, k);
     uniforms.uPaintT.value = settleTo(uniforms.uPaintT.value, 1, k);
     uniforms.uGrain.value = settleTo(uniforms.uGrain.value, grainWant, k);
-    coreNow = settleTo(coreNow, standing ? 0 : coreWant, k)   /* a made thing has its own middle */; core.visible = coreNow > 0;
-    webNow = settleTo(webNow, webWant, k); lines.visible = webNow > 0;
+    coreNow = settleTo(coreNow, standing || (stage.on && !stage.leaving) ? 0 : coreWant, k)   /* a made thing has its own middle */; core.visible = coreNow > 0;
+    webNow = settleTo(webNow, stage.on ? 0 : webWant, k); lines.visible = webNow > 0;
     lineMat.uniforms.uLineOpacity.value = 0.62 * webNow;
     coreMat.color.lerp(coreColor, k);
     lineMat.uniforms.uLineColor.value.lerp(lineColor, k); memLineMat.uniforms.uLineColor.value.lerp(lineColor, k);
@@ -3989,7 +4029,7 @@ export function createBody(container) {
     // memEdgeEase is the toggle's own ease and nothing else — folding uMemOn
     // into the STATE makes it a feedback term that settles well short of 1.
     memEdgeEase = lerp(memEdgeEase, memEdgesOn && memEdgeCount > 0 ? 1 : 0, kMem);   // the edges ride the nodes' pace
-    const edgeShow = memEdgeEase * uniforms.uMemOn.value;
+    const edgeShow = memEdgeEase * uniforms.uMemOn.value * (1 - (uniforms.uGuideMode.value === 1 ? uniforms.uGuide.value : 0));
     memLineMat.uniforms.uLineOpacity.value = MEM_EDGE_ALPHA(memEdgeCount) * edgeShow;
     memLines.visible = edgeShow > 0.01;
     uniforms.uDotFade.value = Math.min(1 - 0.6 * webNow, 1 - (1 - MEM_DOT_FADE) * edgeShow);
@@ -4057,6 +4097,7 @@ export function createBody(container) {
     offWorld.lerp(fieldTarget.off, k);
     uniforms.uOffset.value.copy(offWorld).applyQuaternion(_invRig());   // rig-local, see offWorld
     carry.step(step, paceOf(morphK[0]));   // the change asked for since the last picture, begun or carried on
+    stage.step(step);
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
     brandLayer.before();
@@ -4754,6 +4795,7 @@ export function createBody(container) {
     // where every mote is, for the continuity check; null until the carry is ready
     motes: () => carry.read(),
     travelling: () => carry.moving(),
+    stage,
     beatLevel() { const o = {}; for (const k of Object.keys(beatOff)) if (beatOff[k]) o[k] = +beatOff[k].toFixed(4); return o; },
     setCore(on) { coreWant = on ? 1 : 0; },
     setConstellation(on) { webWant = on ? 1 : 0; },
