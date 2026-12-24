@@ -29,6 +29,8 @@ export function liveIds() { return [...sessions.keys()]; }
 // The URL of the page this presence is reading ON AIR right now (or null) —
 // gates the viewer path of the rendered-page proxy to exactly that page.
 export function currentPageUrl(presenceId) { return session(presenceId)?.curPage?.url || null; }
+/** the page it has open is its own letters or shelf (server.mjs OWN_PAPERS): the room is told so and shown none of it */
+export function readsItsOwn(presenceId) { return !!session(presenceId)?.curPage?.own; }
 
 // Live streams ranked for the "live" discovery feed. Trending = most watched
 // right now, ties broken by who has been live longest (settled rooms first).
