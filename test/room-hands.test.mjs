@@ -859,7 +859,7 @@ function reachRig() {
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
-    const window = { dispatchEvent() {} };
+    const window = { dispatchEvent() {} }, naming = { take() {}, tell() {} };
     async function runReply(call, onSettled) { busy = true; try { const r = { ...handsOn(await call({})), ...d.env.mark }; if (d.env.settles) onSettled(r); d.env.meanwhile?.(); return r; } finally { busy = false; if (d.env.leaves) roomGen += 1; } }
     ${fnOf('handle')}
     return { handle, get lastSaid() { return lastSaid; } };

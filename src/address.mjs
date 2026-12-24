@@ -98,7 +98,7 @@ const YES_YOU = /\b(?:im|i am|i was) (?:talking|speaking) to you\b/;
 // said about it, in front of it
 const ABOUT_IT = /\b(?:its (?:listening|an ai|my ai|the ai|thinking about what)|it can (?:hear|see) (?:you|us|me)|(?:talking|speaking) to (?:my|the|an|this) (?:ai|computer|orb|presence)|say (?:something|hi|hello) to (?:it|her|him|them)|(?:ask|tell) it\b|(?:look at )?what it does\b|when i (?:talk|speak) to it\b|this thing (?:is|can|does)\b)/;
 // what is asked of a body of light and of nobody else in the room
-const ONLY_IT = /\bhologram|\byour (?:form|shape|particles)\b|^(?:(?:can|could|will|would) you |please |now |and |then |okay |ok )*(?:turn into|become|shape ?shift|make yourself|change your colou?rs?)\b/;
+const ONLY_IT = /\bhologram|\byour (?:new )?name is\b|\b(?:ill|will|gonna|going to|want to|can i) (?:name|call) you (?!back|later|tomorrow|tonight|when|if|a|in|on|at|the|after|soon|again|right)\w|\byour (?:form|shape|particles)\b|^(?:(?:can|could|will|would) you |please |now |and |then |okay |ok )*(?:turn into|become|shape ?shift|make yourself|change your colou?rs?)\b/;
 const ASKS = /^(?:(?:and|so|ok|okay|well|but|then|now) )*(?:what|whats|who|whos|why|how|hows|when|where|wheres|which|can|could|would|will|do|does|did|is|are|tell|show|play|sing|write|make|explain|describe|give|help|be|become|turn|remind|imagine|think)\b/;
 
 // ---- the hearing ---------------------------------------------------------------

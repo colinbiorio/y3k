@@ -11,8 +11,9 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOLO_MAX_SECONDS, flashes, holoGlsl, moteAt, moveText, movesGlsl, readExpr, readHolo, readMoves, rehearse, whereAt } from '../src/holo.mjs';
+import { HOLO_MAX_SECONDS, flashes, holoGlsl, holoWhole, moteAt, moveText, movesGlsl, readExpr, readHolo, readMoves, rehearse, whereAt } from '../src/holo.mjs';
 import { FIRST_MOVES } from '../src/holo-moves.mjs';
+import { canBegin } from '../src/holo-player.js';
 import { beatSplitter, colorOf, makeLeadStreamParser, parseHoloAsk, roomOf, scrubTags, stripBeats } from '../src/tags.mjs';
 import { composerSystem, HOLO_HINT } from '../holograms.mjs';
 import { FILM } from './fakes/brain-holo.mjs';
@@ -64,6 +65,20 @@ await ok('one clock: a scene hands over while both go on moving', () => {
   const h = read(FILM); assert.deepEqual([whereAt(h, 3.9).k, whereAt(h, 3.9).was], [0, -1]);
   const w = whereAt(h, 4.9); assert.deepEqual([w.k, w.was], [1, 0]); near(w.t, 0.9); near(w.wasT, 4.9); near(w.go, 0.5);
   assert.equal(whereAt(h, 8).was, -1);
+});
+await ok('while it is being written, what is whole of it reads as it will in the end', () => {
+  const sys = composerSystem({ name: 'Wren', handle: 'wren', rooms: ['Deep Space'] }), text = sys.slice(sys.lastIndexOf('hologram: The lighthouse'), sys.indexOf('WHAT MAKES ONE GOOD')) + '\nmovement tip 1s: a tip\n  y += s\n- scene 4s: last\n  do tip at 1\n';
+  const end = read(text), seen = new Set();
+  for (let i = 0; i <= text.length; i++) {
+    const { n, cut } = holoWhole(text.slice(0, i)); if (seen.has(cut)) continue; seen.add(cut);
+    const h = read(text.slice(0, cut)); assert.equal(h?.scenes.length || 0, Math.max(0, n - 1)); if (h) assert.deepEqual(h.scenes, end.scenes.slice(0, n - 1));
+  }
+  assert.equal(seen.size, end.scenes.length + 1); assert.deepEqual(holoWhole('hologram: x\nscene 4s: he'), { n: 0, cut: 0 });
+});
+await ok('it can begin when the rest will be here in time, and not before', () => {
+  assert.equal(canBegin({ seconds: 0, scenes: 0, took: 5 }), false);
+  assert.equal(canBegin({ seconds: 7, scenes: 1, took: 5 }), true, 'written faster than it plays');
+  assert.equal(canBegin({ seconds: 7, scenes: 1, took: 14 }), false); assert.equal(canBegin({ seconds: 14, scenes: 2, took: 28 }), false); assert.equal(canBegin({ seconds: 21, scenes: 3, took: 42 }), true);
 });
 await ok('it is rehearsed: brought back onto the stage, and never let flash', () => {
   const at = () => ({ x: 4, y: 0, z: 0, part: 0, c: [1, 1, 1] }), one = (b) => { const h = read('scene 5s\n' + b); return rehearse(h.scenes[0], h.moves, at, 24000); };
@@ -131,7 +146,7 @@ try {
   });
   await ok('one is composed, streamed scene by scene, and kept with its movement', async () => {
     const e = await events(await post('/api/hologram', { wish: 'the way home', ...KEY }, wren)), done = e.at(-1);
-    assert.deepEqual(e.map(([n]) => n), ['begun', 'scene', 'scene', 'done']); assert.equal(done[1].film.title, 'The long way home'); assert.equal(done[1].film.seconds, 8); assert.deepEqual(done[1].added, ['shiver']);
+    assert.deepEqual(e.map(([n]) => n), ['begun', 'scene', 'scene', 'done']); assert.equal(e[1][1].add + e[2][1].add, FILM.slice(0, FILM.lastIndexOf('scene 4s')), 'the scenes that are whole are not sent'); assert.equal(done[1].film.title, 'The long way home'); assert.equal(done[1].film.seconds, 8); assert.deepEqual(done[1].added, ['shiver']);
     const k = await list(wren); assert.equal(k.films.length, 1); assert.equal(k.films[0].text, FILM); assert.match(k.moves[0], /^movement shiver 1.2s/);
   });
   await ok('a movement alone joins the library, and one by the same name takes its place', async () => {

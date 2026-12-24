@@ -1449,6 +1449,17 @@ export function stripWait(s) {
   return String(s || '').replace(WAIT_BLOCKS, '');
 }
 
+// <<name: Nova>> — what its person calls it from now on (24 Dec 2026; src/naming.mjs, server.mjs NAME_HINT). The first
+// block only, one line, at most 64 characters here; what a name may be is src/presence-name.mjs's to say. Never spoken,
+// and stripName keeps a name that is a colour or a mood ("Ember") from being read as one.
+const NAME_BLOCKS = /<<\s*name\s*:([^<>\n]{0,200})>>/gi;
+export function parseName(s) {
+  const m = [...String(s || '').matchAll(NAME_BLOCKS)][0];
+  const n = m ? m[1].replace(/\s+/g, ' ').trim().replace(/^["“'‘](.+)["”'’]$/, '$1') : '';
+  return n && n.length <= 64 ? n : null;
+}
+export const stripName = (s) => String(s || '').replace(NAME_BLOCKS, '');
+
 // --- The world: leading a society, leaving a mark ------------------------------
 // <<go: north / the water / 700, 2960 / stay>> sets the society's course;
 // <<mark: path>> leaves a mark on home ground. Payload validation is light
@@ -1982,7 +1993,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         // this strip is what keeps that true of the next word anyone adds.
         // (A hands block goes too: "make the top: #ff0000 band" is work for
         // its hands, not a colour for its body. So does a wait's reason.)
-        const region = stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt)))))))));
+        const region = stripName(stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt))))))))));
         const a = parsePaint(region);
         if (a.length && onPaint) onPaint(a);
         // Whatever survives once every control block is scrubbed is speech that
@@ -1994,7 +2005,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
       }
 
       // …and where it reached (readsIn), and what it put its hands to: the server decides whether this turn may go there
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post), wait: parseWait(post), holo: parseHoloAsk(post) };
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post), wait: parseWait(post), holo: parseHoloAsk(post), name: parseName(post) };
     },
   };
 }

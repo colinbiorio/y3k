@@ -55,6 +55,9 @@ await ok('once a talk with someone else has begun it stays out of it, until it i
   assert.equal(r.say('I was thinking pizza'), true, 'its name each time');
   r.say('not you');
   assert.equal(r.say('turn into a pizza'), true, 'nobody else in the room can do that');
+  r.say('hey Sarah come here');
+  assert.equal(r.say('I will call you back'), false); assert.equal(r.say('I will call you later'), false);
+  assert.equal(r.say("I'll call you Nova"), true, 'the name it is being given (naming.mjs) was let go');
 });
 await ok('after a long quiet the room is anybody\'s: a question is for it, a thought aloud is not', () => {
   const r = rig();
