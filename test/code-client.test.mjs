@@ -1394,6 +1394,16 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       siteDown = true;
       assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
       siteDown = false;
+      // a key pressed in the list is the list's: Enter there is no yes to a card that waits, Shift+Tab no other mode
+      cv._feed({ sid, type: 'permission.request', requestId: 'pr1', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
+      tick(); await settle(); tick();
+      const answers = () => sent.filter((o) => /^(permission\.answer|session\.setMode)$/.test(o.cmd)).map((o) => o.requestId || o.mode);
+      press($('div.ck'), 'Enter'); press($('div.ck'), 'Tab', { shiftKey: true });
+      await settle();
+      assert.deepEqual(answers(), []);
+      press(room(), 'Enter'); await settle();
+      assert.deepEqual(answers(), ['pr1'], 'the same Enter outside it is the yes');
+      cv._feed({ sid, type: 'permission.resolved', requestId: 'pr1', decision: 'allow' });
       $('button.cv-planbtn').click();
       assert.ok($('div.cv-drawer').hidden, 'the glyph does not close it again');
       // what it kept shows under the composer, with a strike
