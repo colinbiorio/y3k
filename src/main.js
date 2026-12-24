@@ -2267,6 +2267,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     const mark = turnMark();
     cutIn.begin({
       saying: () => speaker.saying(),
+      aloud: () => speaker.aloud(),
       nearlyDone: () => allIn && speaker.left().split(/\s+/).filter(Boolean).length <= 4,
       hold() { holding = true; speaker.hold(); body.setSpeaking(false); body.setMood('listening'); setMoodTag('listening'); },
       carry() {

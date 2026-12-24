@@ -8,7 +8,7 @@ top, and move "(latest)" to it.*
 - **2026-12-24** (latest) — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
   so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
   "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
-  listener; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
+  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
   ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
   for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
   How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where

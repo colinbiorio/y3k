@@ -324,7 +324,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
   // reply is thought of and spoken; it opens itself again until it is stopped, or until a real listen begins.
   // onPart(text) → false when none of it was theirs: what is settled of it is let go, so a long reply does not pile up.
   // onLine(text): a silence came after it.
-  function overhear({ onPart, onLine, silence = 1400 }) {
+  function overhear({ onPart, onLine, onLevel: onDb = null, silence = 1400 }) {
     const here = hearsHere();
     let off = !sttSupported || (here && !canHearHere()), rec = null, settled = '', interim = '', quiet = 0, again = 0;
     const over = () => { clearTimeout(quiet); const line = `${settled} ${interim}`.trim(); settled = interim = ''; if (line && !off) onLine(line); };
@@ -346,8 +346,16 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       mine.onend = () => { if (rec !== mine) return; rec = null; if (off) return; clearTimeout(again); again = setTimeout(open, 250); };
       try { mine.start(); } catch { rec = null; }
     }
+    // its level, for a voice over its own (cutin.mjs createStartle): the meter the listen before it opened, read and not shown
+    const buf = new Float32Array(512);
+    const feel = onDb && !off ? setInterval(() => {
+      if (!meterAnalyser || off) return;
+      meterAnalyser.getFloatTimeDomainData(buf);
+      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      onDb(20 * Math.log10(Math.max(1e-6, Math.sqrt(s / buf.length))));
+    }, 40) : 0;
     again = setTimeout(open, 120);   // (once the listen before it has let go of the microphone)
-    return { stop() { off = true; clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
+    return { stop() { off = true; clearInterval(feel); clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
   }
 
   // A failed /api/voice/tts. When the service said no, the reason is kept for
@@ -582,6 +590,8 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
         for (const t of kept.splice(0)) this.push(t);
         maybeFinish();
       },
+      /** its voice is sounding now */
+      aloud: () => !paused && !cancelled && said.some((p) => p.at !== null && (p.long ? ctx.currentTime >= p.at && ctx.currentTime < p.at + p.long : p.upTo < p.text.length)),
       /** everything given to it to say, spoken yet or not: what may come back from the speakers */
       saying: () => said.map((p) => p.text).join(' '),
       /** what it has not said aloud yet, of all it was given */

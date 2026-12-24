@@ -79,6 +79,28 @@ export function silenceFor(line, usual, { through = false } = {}) {
   return Math.min(usual, t.split(' ').length >= 3 ? SAID_MS : usual);
 }
 
+// A VOICE OVER ITS OWN, before any word of it is understood. A quick "stop" said over it is the word a recogniser loses
+// most, and the one that is meant most. So the page learns how loud its own voice comes back while it speaks, and a sound
+// clearly above that, held as long as a syllable, stops it for a moment. If no words follow, it goes on.
+export const ABOVE = 5, SYLLABLE = 3, LEARNS = 24;   // dB; and ticks of 40 ms: 120 ms, and a second
+export function createStartle() {
+  let own = [], up = 0, more = 0;
+  return {
+    /** the microphone's level now, in dB, while its voice is sounding → true once, when somebody else's begins */
+    feel(db) {
+      if (!Number.isFinite(db)) return false;
+      const s = [...own].sort((a, b) => a - b), line = Math.max(-44, (s[Math.floor(s.length * 0.95)] ?? 0) + ABOVE + more);
+      if (own.length >= LEARNS && db > line) { up += 1; if (up >= SYLLABLE) { up = 0; return true; } return false; }
+      up = Math.max(0, up - 1);
+      own.push(db); if (own.length > 75) own.shift();
+      return false;
+    },
+    /** that was nothing: it takes more next time */
+    wrong() { more += 4; },
+  };
+}
+export const LISTENS_MS = 1500;   // how long it waits, stopped, for words
+
 // ---- while one reply is on its way ------------------------------------------------
 // listen({ onPart, onLine }) → { stop() }: the microphone, with no light and no mood of its own
 // reply: { saying(): what it has begun to say, hold(), carry(), cut(line | '') }
@@ -88,10 +110,16 @@ export function createCutIn({ listen, forIt, shown = () => {} }) {
   let on = null;
   function begin(reply) {
     end();
-    const me = on = { reply, held: false, wrong: 0, theirs: '', ear: null, over: null };
-    const go = () => { if (me.held) { me.held = false; reply.carry(); } me.theirs = ''; };
+    const me = on = { reply, held: false, wrong: 0, theirs: '', ear: null, over: null, wait: 0, startle: createStartle() };
+    const go = () => { clearTimeout(me.wait); me.wait = 0; if (me.held) { me.held = false; reply.carry(); } me.theirs = ''; };
     const cut = (line) => { end(); reply.cut(line); };
     me.ear = listen({
+      onLevel(db) {
+        if (on !== me || me.held || me.over || !reply.aloud?.() || me.wrong >= FALSE_HOLDS + 1) return;
+        if (!me.startle.feel(db)) return;
+        me.held = true; reply.hold();
+        me.wait = setTimeout(() => { if (on === me && me.held && !me.theirs) { me.wrong += 1; me.startle.wrong(); go(); } }, LISTENS_MS);
+      },
       onPart(text) {
         if (on !== me) return undefined;
         const said = notItsOwn(text, reply.saying());
@@ -113,7 +141,7 @@ export function createCutIn({ listen, forIt, shown = () => {} }) {
       },
     });
   }
-  function end() { const me = on; if (!me) return; on = null; me.ear?.stop(); }
+  function end() { const me = on; if (!me) return; on = null; clearTimeout(me.wait); me.ear?.stop(); }
   return {
     begin, end,
     get on() { return !!on; },

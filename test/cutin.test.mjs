@@ -1,7 +1,7 @@
 // Cutting in (src/cutin.mjs): its own voice, a listener's "mm-hm" and somebody speaking are told apart, and the page does the right thing with each.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { notItsOwn, hushes, nods, silenceFor, createCutIn, FALSE_HOLDS, WHOLE_MS, SAID_MS, HELD_MS } from '../src/cutin.mjs';
+import { notItsOwn, hushes, nods, silenceFor, createCutIn, createStartle, LISTENS_MS, FALSE_HOLDS, WHOLE_MS, SAID_MS, HELD_MS } from '../src/cutin.mjs';
 import { HEARD_HINT, heardFrom, createHearing, OVER_MAX } from '../src/address.mjs';
 import { scrubTags, beatSplitter } from '../src/tags.mjs';
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
@@ -49,6 +49,17 @@ await ok('on its last words it finishes them, and a line begun over them is hear
   const r = rig({ nearly: true }); r.part('and mars'); assert.deepEqual(r.run(), []); let got = null; assert.equal(r.c.finished((l) => { got = l; }), true);
   r.part('and mars too'); r.line('and mars too'); assert.equal(got, 'and mars too'); assert.deepEqual(r.run(), ['shown and mars too', 'ear off']);
   const q = rig(); assert.equal(q.c.finished(() => {}), false); assert.deepEqual(q.run(), ['ear off']);
+});
+
+await ok('a voice over its own stops it before a word is understood; words decide, and with none it goes on', async () => {
+  const s = createStartle(); let t = 0; const own = () => -34 + 8 * Math.sin(t++ * 0.9);
+  for (let i = 0; i < 300; i++) assert.equal(s.feel(own()), false, 'its own echo'); let k = 0; while (!s.feel(-14)) k += 1; assert.equal(k, 2);
+  const quick = createStartle(); for (let i = 0; i < 5; i++) assert.equal(quick.feel(-10), false, 'before it knows its own level');
+  const log = []; let ear = null; const c = createCutIn({ listen: (e) => { ear = e; return { stop() {} }; }, forIt: () => true });
+  const begin = () => c.begin({ saying: () => SAYS, aloud: () => true, hold: () => log.push('hold'), carry: () => log.push('carry'), cut: (l) => log.push('cut ' + l) });
+  const over = () => { for (let i = 0; i < 40; i++) ear.onLevel(own()); for (let i = 0; i < 4; i++) ear.onLevel(-12); };
+  begin(); over(); assert.deepEqual(log.splice(0), ['hold']); ear.onPart('stop'); ear.onLine('stop'); assert.deepEqual(log.splice(0), ['cut ']);
+  begin(); over(); assert.deepEqual(log.splice(0), ['hold']); await new Promise((r) => setTimeout(r, LISTENS_MS + 60)); assert.deepEqual(log.splice(0), ['carry']); c.end();
 });
 
 console.log('\nwhat its mind is told:');
