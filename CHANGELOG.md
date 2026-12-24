@@ -8,6 +8,21 @@ top, and move "(latest)" to it.*
 - **2026-12-24** (latest) — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
   frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
   link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
+  mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
+- **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.
+- **2026-12-24** — **A sleeping life dreams of days it lived** (y3kode 0.3.49; `y3k-code/dream.mjs`,
+  `src/life.js`). Asleep, the life page was black with a button, and the thousands of moments lived in lucid could be seen
+  nowhere. Now it goes back over them, a scene at a time: the picture it saw, what it said, who answered, and which day it was
+  in its world. It begins with the last thing it lived; then one day leads to another, by the place or by who was there. The
+  people it knows stand under the words by name, and a press on one dreams of them. Nothing thinks and no picture is made, so
+  it costs nothing. It only reads the life's folder; the words and pictures go to the page on that computer and no further, are
+  not said aloud, and are not put in the presence's record a second time. "wake up" ends it. An older y3kode is offered the
+  update.
+- **2026-12-24** — **kode's first screen, seen as a newcomer.** Installed by the site's own command and opened on
+  a laptop's window, it showed the planning card first, with "Choose a folder" under the edge and grey lines lost in the
+  body's light. Now the folder comes first, the plan is below it, and the room is darker under the words. One model's own
+  weekly limit is said as that model's, not as the whole plan's, and once.
 - **2026-12-24** — **The house waits its turn** (`src/doorstep.js`, `delivery.mjs`). "The card before the house"
   did nothing on the live site: over HTTP/2 the other 125 files shared the line with the card's four, whatever they were
   told about urgency, and the curtain still lifted near 6.5 s. Now nothing asks for them until the card has its files.

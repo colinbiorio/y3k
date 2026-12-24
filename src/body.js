@@ -2563,7 +2563,7 @@ export function createBody(container) {
   el.style.touchAction = 'none';
   let downX = 0, downY = 0, downAt = 0; // for tap detection (tap = tiny move, quick release)
   el.addEventListener('pointerdown', (e) => {
-    dragging = true; velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;
+    dragging = !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // a film that answers a finger is touched by it, not turned
     downX = e.clientX; downY = e.clientY; downAt = performance.now();
     if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
   });
@@ -3230,11 +3230,13 @@ export function createBody(container) {
   // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
   let attend = () => null, finger = null;
   const _feel = new THREE.Vector3(), _feelAt = new THREE.Vector3();
-  if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, (e) => { finger = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { passive: true, capture: true });
+  if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, (e) => { finger = { x: e.clientX, y: e.clientY, at: performance.now(), held: e.pointerType === 'touch' }; }, { passive: true, capture: true });
+  // a finger that stays where it is is still there, and one that is lifted is soon gone
+  if (typeof window !== 'undefined') for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (finger?.held) { finger.held = false; finger.at = performance.now() - 1900; } }, { passive: true, capture: true });
   function senses() {
     const page = attend() || {}, talks = speakingBoost > 0;
     const out = { ...page, voice: talks ? Math.max(0.35, audioLevel) : 0, them: Math.max(talks ? 0 : audioLevel, page.typing ? 0.6 : 0), near: 0, away: !!page.away || askedStill() };
-    if (finger && performance.now() - finger.at < 2500) {
+    if (finger && (finger.held || performance.now() - finger.at < 2500)) {
       const r = renderer.domElement.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
       // the pointer, on the plane the middle of the body stands in, in the stage's own numbers
       rig.getWorldPosition(_feelAt); _feel.copy(_feelAt).project(camera);

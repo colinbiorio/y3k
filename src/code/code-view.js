@@ -4906,7 +4906,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const gh = h('button.btn', { type: 'button' }, icon('github'), ' From GitHub…');
     gh.addEventListener('click', () => { home.screen = 'github'; home.gh = null; home.ghTyped = undefined; loadRepos(''); });
-    const browse = h('button.btn.cv-pick', { type: 'button' }, icon('folder'), ' Choose a folder…');
+    const browse = h('button.btn.cv-pick' + (S.recent.length ? '' : '.btn-allow'), { type: 'button' }, icon('folder'), ' Choose a folder…');
     // In the desktop app the OS's own picker chooses (the page never names the
     // path); in a browser, a list of the folders in your home folder.
     browse.addEventListener('click', async () => {
@@ -4936,20 +4936,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         mode: last.mode ? MODE_INFO[last.mode]?.label : null, fresh: home.wantsFolders, onGo: () => chooseFolder(last.path, lastTool?.id || chosen) })
       : null;
     const noneReady = !gate && known.length > 0 && known.every((p) => p.ready === false || p.installed === false);
-    return h('div.cv-center.cv-wide', hero('Where are we working?', 'Pick a folder on your computer. The first time, y3kode asks you — on your computer — to trust it.'),
+    return h('div.cv-center.cv-wide', hero('Where are we working?', 'Pick a folder on your computer. The first time, you are asked there to trust it.'),
       home.error ? h('div.cv-note.err', home.error) : null,
       home.full ? fullList() : null,
       gate,
-      planCard(),
       draft.trim() ? h('div.cv-note', icon('send'), ' A prompt is waiting in the message box for the coder.') : null,
       // pictures with no conversation on screen (dropped here, or left in the box): they go with the next one's first message
       attachments.length ? h('div.cv-note.cv-waitpics', attachChips(), h('span', attachments.length === 1
         ? (files().length ? 'A file is waiting to go with your first message to the coder.' : 'A picture is waiting to go with your first message to the coder.')
         : `${attachments.length} ${files().length ? 'attachments' : 'pictures'} are waiting to go with your first message to the coder.`)) : null,
-      cont ? h('div.ob-controw', cont) : null,
       noneReady ? h('div.cv-note.warn', 'No coding tool is on this computer yet. ', linkBtn('Set one up', () => toggleDrawer('providers'))) : null,
-      h('div.cv-card', h('div.cv-cardhead', h('b', 'Recent'), h('span.cv-grow'), h('span.cv-sel', 'with ', glassSelect(provider))),
-        S.recent.length ? recent : h('div.muted.cv-small', 'No folders yet.'), h('div.cv-acts', gh, browse)));
+      cont ? h('div.ob-controw', cont) : null,
+      // what this screen is for comes first; thinking it through first is below it (24 Dec 2026: on a laptop's window a
+      // newcomer saw the plan, and "Choose a folder" was under the edge)
+      h('div.cv-card', h('div.cv-cardhead', h('b', S.recent.length ? 'Recent' : 'Your first folder'), h('span.cv-grow'), h('span.cv-sel', 'with ', glassSelect(provider))),
+        S.recent.length ? recent : null, h('div.cv-acts', gh, browse)),
+      planCard());
   }
 
   const linkBtn = (label, fn) => { const b = h('button.cv-link', { type: 'button' }, label); b.addEventListener('click', fn); return b; };

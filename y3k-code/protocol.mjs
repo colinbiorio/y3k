@@ -167,6 +167,8 @@ export const COMMANDS = {
   // (to: the life's mode, human or autonomous; not `mode`, which every command
   // shares as kode's permission mode and is checked against MODES below)
   'life.do': { do: S(12), to: S(12, false), move: S(10, false), text: S(500, false), delta: N() },
+  'life.dream': { of: S(12, false), first: B() },   // asleep: a scene of a day it lived (dream.mjs); of: someone it knows; first: from the last day
+  'life.picture': { n: N() },
   'life.stop': {},
   // the newest version from the site, on the person's yes (update.mjs)
   'engine.update': { token: S(300), version: S(20) },
