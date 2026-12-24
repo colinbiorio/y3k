@@ -37,6 +37,8 @@ export const ORB_SERVER = 'y3k';
 export const ORB_TOOL = 'orb';
 export const ORB_TOOL_ID = `mcp__${ORB_SERVER}__${ORB_TOOL}`;   // Claude Code's and Codex's name for it
 export const KOMMAND_MAX = 400;                                   // src/tags.mjs: no kommand is longer
+export const MAKE_MAX = 1800;                                     // …but a body it makes of its own (0.3.48; src/make.mjs MAKE_MAX_BLOCK)
+const MAKES = /^\s*\/?\s*(?:<<\s*)?make\s*:/i;
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const ANSWER_MS = 2500;
 const SELF_ANSWER_MS = 10000;   // the page goes to the site and back for these
@@ -53,6 +55,9 @@ export const WORDS = {
     'cherry blossoms', 'stormy sea', 'earthrise', 'neon city', 'sand plate'],
 };
 
+// (a test holds every one of these to the page's own reading)
+export const MAKE_EXAMPLES = ['make: ball 0 3 0 1.4 gold | cone 0 1.6 0 0 -3 0 1 .7 blue | cone .8 1 0 3 2.4 0 .35 .25 gold mirror',
+  'make: math "r=2+.6*cos(5*theta)*cos(phi), hue=.55+.1*phi"'];
 export const TOOL = {
   name: ORB_TOOL,
   title: 'Move the orb',
@@ -69,11 +74,19 @@ export const TOOL = {
     '  size/<0-9>            how big the form is\n' +
     `  pace/<pace>           ${WORDS.paces.join(', ')}\n` +
     `  background/<room>     ${WORDS.rooms.join(', ')}\n` +
+    'OR MAKE A BODY NOBODY DREW. Begin with make: and list its parts, with | between them, alone in its call; it stands until you move it again:\n' +
+    '  ball X Y Z R · box X Y Z W H D · cone X Y Z X Y Z R R (from here to there, how thick at each end) · tube R X Y Z X Y Z… (a line through points) · ' +
+    'ring X Y Z R T · sheet X Y Z X Y Z X Y Z… (a panel by its corners) · word "hello" X Y Z H · math "…" X Y Z S (a surface you write the equations of)\n' +
+    '  x to the person\'s right, y up, z toward them, about -9 to 9; it is centred and scaled for you. A colour word after a part paints it; mirror makes its other side.\n' +
+    '  In math, give x, y and z from u and v (each 0 to tau), or r alone from theta (round) and phi (up); hue, 0 to 1, colours it. ' +
+    'You have + - * / ^, sin cos tan exp log sqrt abs floor mod min max clamp mix step smoothstep noise(x,y,z), and names of your own (a=2+cos(v)).\n' +
+    'The shape of what you are building, the bug you caught, the function you just wrote: show it.\n' +
+    `Making: ${MAKE_EXAMPLES.join(' · ')}\n` +
     'Examples: mood/thinking · color/gold/form/heart/mood/excited · color/ember/pace/fast · mood/glitch · form/home/color/aurora\n' +
     'It answers with what the orb understood, or why it did not — and the words to try instead.',
   inputSchema: {
     type: 'object',
-    properties: { kommand: { type: 'string', maxLength: KOMMAND_MAX, description: 'What the orb should do, e.g. color/blue/form/ring/mood/calm' } },
+    properties: { kommand: { type: 'string', maxLength: MAKE_MAX, description: 'What the orb should do, e.g. color/blue/form/ring/mood/calm, or make: and its parts' } },
     required: ['kommand'],
     additionalProperties: false,
   },
@@ -399,7 +412,7 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           // (0.3.25, Colin: "i don't see it touching colors, shape, size very
           // much ... let's just remind the coder about the orb, because at the
           // end of the day, that's one of the biggest parts of y3k")
-          instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks. At least once a turn.'
+          instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks, a body you make of your own (make:) when a word will not say it. At least once a turn.'
             + (selfOf(sid) ? ' Your memory is with you here too, the same as in your room: keep a journal line (journal) only for what you would grieve losing, notice (noticed) rarely, and recall (recall) when something older is needed or your memory seems to be missing, after a compaction say. What is planned is on the checklist the two of you keep (checklist): add to it, and mark what is done.' : '')
             + (looks(sid) ? ' To see a public page as people see it, the y3k site among them, look at it (look): it comes back as a picture.' : '')
             + (pushes(sid) ? ' To push your work, use push: the person is asked on their screen first, with where it goes, and it can open a pull request too.' : ''),
@@ -428,8 +441,10 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
         if (p.name !== ORB_TOOL) return error(id, -32602, `Unknown tool: ${String(p.name).slice(0, 60)}`);
         const k = p.arguments?.kommand;
         if (typeof k !== 'string' || !k.trim()) return result(id, { content: [{ type: 'text', text: 'Say what the orb should do, e.g. color/blue/mood/calm.' }], isError: true });
-        if (k.length > KOMMAND_MAX) return result(id, { content: [{ type: 'text', text: `Keep it under ${KOMMAND_MAX} characters.` }], isError: true });
-        const r = await move(sid, k.replace(/[\u0000-\u001f]/g, ' ').trim());
+        const making = MAKES.test(k), most = making ? MAKE_MAX : KOMMAND_MAX;
+        if (k.length > most) return result(id, { content: [{ type: 'text', text: `Keep it under ${most} characters.` }], isError: true });
+        // (a body's parts may be written a line each: its lines are kept)
+        const r = await move(sid, k.replace(making ? /[\u0000-\u0009\u000b-\u001f]/g : /[\u0000-\u001f]/g, ' ').trim());
         const text = !r.ok ? `The orb did not move: ${r.why || 'it did not understand that.'}`
           : r.unconfirmed ? `Sent to the orb: ${r.said}`
           : `The orb moved: ${r.said || k}`;

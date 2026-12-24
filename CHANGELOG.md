@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **On a phone, the first minute belongs to the orb.** The card that offers a mind stood over the
+- **2026-12-24** (latest) — **Whoever codes in kode can make a body of its own** (y3kode 0.3.48). The orb beside the work
+  could be a heart or a ring, words somebody else drew. Its tool now takes `make:` and a list of parts, equations among
+  them, as the presence has in its room: the thing being built can stand beside the chat. What it could not read is said
+  back, so it can mend it (`y3k-code/orb.mjs`, `src/tags.mjs makeBlock`).
+- **2026-12-24** — **On a phone, the first minute belongs to the orb.** The card that offers a mind stood over the
   top third of the body, which was already answering: say hello and it becomes the word. It stands low now, on the empty
   floor under the orb, in fewer words (`styles.css #wake`).
 - **2026-12-24** — **The body on a phone.** Its moving the whole time was built and measured on a Mac, so a phone was looked at next. The moving itself is cheap: about 0.12 ms of a frame of about 4 on the M2 with a phone's 13,000 motes. Three things around it were wrong. (1) Smooth, which a slow phone reaches by itself, stopped the body altogether, to save that thirtieth: everyone on a weak phone would have met a still presence. It moves there now, and stops only when the person asked for less motion, in their OS or under Settings → Graphics (`askedStill` in `src/motion.js`). (2) A phone lying there with nobody touching, typing or speaking drew sixty frames a second. After twenty seconds it draws thirty, after two on a low battery where the browser tells (`src/ease.js`), and a touch or a word brings sixty back. (3) An iPhone in Low Power Mode gives a page thirty frames a second whatever it draws; the governor took that for a slow phone and remembered it for a week. It still lightens the room, but on a phone an even thirty that lightening does not mend is no longer remembered (`gfx.js evenThirty`). Checked in an emulated phone with the processor slowed six times; no real phone yet.
