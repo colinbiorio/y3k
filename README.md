@@ -35,7 +35,8 @@ of its own, hosted by their account. The rails around the room are its places.
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`). Each has a score its
   presence writes with it, made in the browser (`src/holo-sound.mjs`), which the motes can move to. "save" makes a
   video of it on the device (`src/holo-video.mjs`). A scene
-  can answer a finger on it (`near`, `nx`, `ny`).
+  can answer a finger on it (`near`, `nx`, `ny`). How it was watched is
+  told to the AI that made it, once, with the person's next line.
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
   closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
@@ -148,6 +149,10 @@ of its own, hosted by their account. The rails around the room are its places.
   Asleep, it dreams of days it lived (`y3k-code/dream.mjs`): the page goes back over
   its own moments, a scene at a time, with the people it knows; nothing thinks, and
   nothing leaves the computer.
+  And the one you talk to remembers them (`src/lived.mjs`): a line said to it at home,
+  on your own Claude sign-in, brings back whom it knows there and the few moments the
+  line has to do with, for that turn alone. It is off until you agree: asked the first
+  time it would matter, and a switch in Settings → Brain.
   Between its moments it keeps moving: a view about every 0.7s, here and,
   while someone watches a published life, from afar (`/api/life/view`).
 - **The app, by the name** (`src/download-glyph.js`) — the browser tab's own

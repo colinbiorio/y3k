@@ -11,6 +11,7 @@
 // All selections persist in localStorage; usage comes from the server ledger.
 
 import { consent } from './consent.js';
+import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
 import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
@@ -697,7 +698,9 @@ function kommandPane() {
             'Leave y3k open and step away. After five minutes your presence carries on by itself, in its world and in its room, and stops when you come back. Each stretch uses at most about 15&cent; of its budget. On your own Claude plan it draws nothing from the budget and uses your plan instead, until you come back.') +
           tog('away-on', 'Hours with y3k closed',
             'A few moments a day of its own while no page is open: y3kode asks for one now and then, while this computer is awake, and your presence thinks it on your Claude plan. It can keep a journal line or tend its memory. It posts nothing.') +
-          '<div class="muted" id="away-line" aria-live="polite"></div>') +
+          '<div class="muted" id="away-line" aria-live="polite"></div>' +
+          '<h4>Memory</h4>' +
+          tog('lived-on', 'Remember its life in lucid', LIVED_SAID)) +
         // ----- Voice -----
         pane('voice',
           // who is being spoken to (address.mjs; Orion asked for it, 24 Dec 2026)
@@ -1881,6 +1884,8 @@ function kommandPane() {
     // ITS OWN HOURS: the host's blessing, kept in this browser beside the key
     // it spends. Off unless they say otherwise — an unasked-for stretch of
     // life is a gift, and a gift nobody offered is just a bill.
+    const livedEl = $('lived-on');
+    if (livedEl) { livedEl.checked = livedOn(); livedEl.addEventListener('change', () => { livedEl.checked = setLived(livedEl.checked); }); }
     const mineEl = $('hear-mine');
     if (mineEl) {
       try { mineEl.checked = localStorage.getItem('y3k.hearing') !== 'all'; } catch { mineEl.checked = true; }
