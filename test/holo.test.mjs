@@ -5,6 +5,7 @@
 // .scratch; a GPU is not something this suite has.
 // Run: node test/holo.test.mjs
 import assert from 'node:assert';
+import { formula } from '../src/formula.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -113,12 +114,21 @@ await ok('how it lives: arithmetic that feels who is there, and movements by its
   assert.equal(look('glow = sin(t*30) > 0 ? 1 : .2'), true); assert.equal(look(FIRST_LIVING), false); assert.equal(look('glow = .4 + .6*voice'), false);
 });
 
-await ok('shared, it is only what is seen and heard of it: nothing that was not read goes along', () => {
-  const first = readMoves(FIRST_MOVES, colorOf), kept = readMoves(['movement hush 2s: for when Dana cried\n  y -= .3*s'], colorOf), src = ['hologram: The door', 'Sam told me about the divorce', 'movement hop 1s: a secret of ours', '  y += s', '  she lives at 12 Elm Street',
-    'scene 4s: "Come in." ', '  make door: box 0 0 0 2 4 .3 gold secretword | word "HI" 0 3 0 1', '  x += .2*sin(t)   # because Dana cried', '  // private: do not tell', '  dana cried', '  do hop at 1', '  do hush', '  do nod', 'scene 3s:', '  stand same', '  arrive 1s'].join('\n');
+await ok('shared, it is only what is seen and heard of it: no line that was not read, and no name its presence gave', () => {
+  const first = readMoves(FIRST_MOVES, colorOf), kept = readMoves(['movement hush 2s: for when Dana cried\n  elmst = .3*s\n  y -= elmst'], colorOf), src = ['hologram: The door', 'Sam told me about the divorce', 'movement hop 1s: a secret of ours', '  y += s', '  she lives at 12 Elm Street',
+    'scene 4s: "Come in." ', '  make danahouse: box 0 0 0 2 4 .3 gold secretword | word "HI" 0 3 0 1 | danahouse: sphere 0 1 0 1', '  secretage = 41 - 2*(r - .5)', '  secretage -= 1', '  R = 2', '  x += .2*sin(t)   # because Dana cried', '  // private: do not tell', '  dana cried', '  do hop at 1', '  do hush if part == danahouse',
+    '  y += part == danahouse ? -(x+1)^2/(3-(2-z)) : R - secretage', '  turn z .1*sin(t) about danahouse', '  color gold by -r^2 + !(x > 1 && y < 2)', '  hue = 200', '  do nod', 'scene 3s:', '  stand same', '  arrive 1s', '  glow = min(1, 2, r) % .7'].join('\n');
   const p = publicHolo(src, { colorOf, roomOf: () => null, kept, first }), a = readHolo(src, { colorOf, kept: { ...first, ...kept } }), b = readHolo(p.text, { colorOf, kept: first });
-  assert.ok(!/divorce|dana|secret|elm|private/i.test(p.text), p.text); assert.deepEqual(b.scenes, a.scenes); assert.deepEqual(b.odd, []);
-  assert.deepEqual(p.words, ['Come in.', 'HI']); assert.deepEqual(Object.keys(b.moves).sort(), ['hop', 'hush']); assert.equal(publicHolo('hello', { colorOf }), null);
+  assert.ok(!/divorce|dana|secret|elm|private|hop|hush/i.test(p.text), p.text); assert.deepEqual(b.odd, []);
+  // and it is the same film: only what things are called is another
+  const called = { hop: 'ownaa', hush: 'ownab', secretage: 'v1', r_big: 'v2' }, same = (v) => JSON.parse(JSON.stringify(v), (k, x) => ((k === 'v' || k === 'name') && called[x]) || x);
+  assert.deepEqual(b.scenes, same(a.scenes)); assert.deepEqual(b.moves.ownaa.lines, a.moves.hop.lines);
+  // an equation's own names too, and it stands where it stood
+  const eq = 'dana = 2pi u/(2pi); elm = .3dana cos(3v) + 1; x = elm cos(dana) ; y = elm sin(dana) ; z = v/3', maths = (t) => `hologram: m\nscene 4s: "a"\n  make math "${t}" 0 0 0 1 gold`, m = publicHolo(maths(eq), { colorOf, roomOf: () => null, first });
+  assert.ok(!/dana|elm/.test(m.text), m.text); assert.equal(m.words.length, 1);
+  const out = (t) => { const o = []; for (const u of [.2, 1, 4]) for (const v of [.3, 2, 5]) { const at = [0, 0, 0, 0]; formula(t).at(u, v, at); o.push(...at); } return o; };
+  assert.deepEqual(out(/"([^"]*z=[^"]*)"/.exec(m.text)[1]), out(eq));
+  assert.deepEqual(p.words, ['Come in.', 'HI']); assert.equal(publicHolo('hello', { colorOf }), null);
 });
 
 console.log('\nits marks:');
