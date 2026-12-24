@@ -10,6 +10,7 @@ import { THREAD_KEY, keepThread, keptThread, dropThread } from './thread.mjs';
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
+import { walkFrom } from './there.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
@@ -608,6 +609,7 @@ function reachOf(p) {
     // when it means to come back by itself (src/wait.mjs), sent only when this page keeps waits
     ...waitOf(p.wait),
     ...holoOf(p.holo),
+    ...(walkFrom(p.walk) ? { walk: walkFrom(p.walk) } : {}),   // what it does with its body in the game (there.mjs)
     ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.slice(0, 64) } : {}),   // a name its person gave it (src/naming.mjs)
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without
@@ -703,7 +705,7 @@ const watchedNow = () => (telling = watched?.seen() || null);
 // …and a line of theirs, as it goes out: a body in flow answers it too (holo-flow.js). A line in brackets is the page's own.
 const goesOut = (text) => { if (text && !String(text).startsWith('(')) watched?.said?.(String(text)); };
 const toldIt = () => { if (telling) watched.heardOf(telling); telling = null; };      // it was answered: said once
-export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, lived = null, foreign = false } = {}) {
+export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
@@ -726,6 +728,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
+      if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
       if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
@@ -933,7 +936,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // heard: for a line said aloud, why it was taken as for the presence, and how
 // many lines near it were not (address.mjs tell).
 // lived: what the line brings back of the life it lived in lucid, or a promise of it (lived.mjs).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, lived = null, foreign = false } = {}) {
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -965,6 +968,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
+      if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
       if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
@@ -1045,7 +1049,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, heard, lived, foreign });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, heard, there, lived, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------

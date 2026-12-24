@@ -66,6 +66,7 @@ import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
 import { createCutIn, silenceFor } from './cutin.mjs';
 import { createMayI, breaksIn } from './mayi.mjs';
+import { thereOf } from './there.mjs';
 import { measure, createUsual, howOn, setHow, HOW_SAID, clipOf, soundOn } from './sound.mjs';
 import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
@@ -2499,7 +2500,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, walk: result?.walk || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
     held: result?.held === true, shaped: !!result?.shape, lastFirst: result?.lastFirst === true, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
@@ -2619,7 +2620,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
-    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there: hosting && browse ? thereOf(social.there()) : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
   if (r?.cutIn) { if (r.begun) air(); return r; }   // they cut in: what they said has a turn of its own, or this one again with the rest
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
@@ -2688,6 +2689,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   }
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
+  if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
   if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo, attachedImage);
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all

@@ -28,6 +28,21 @@ top, and move "(latest)" to it.*
   much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
   so far). Past that the rest of a scene's movement is left out, and the page
   says so in a line.
+- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
+  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
+  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
+  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
+  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
+- **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
+  `bodies/light.js`, `src/body.js` `heart`; GAME.md). It could already be talked to there and answered from nowhere. Now it
+  has a body in that world, one of light in the orb's own colours: it walks at the person's side in the void, on the island
+  and through the town, runs when they run, flies when they fly, stands back from a fight, turns to them when either
+  speaks, and holds itself as the orb feels. Under controls, company: together, or alone. It thinks nothing extra and
+  costs nothing. Tests: `test/beside.test.mjs`.
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
