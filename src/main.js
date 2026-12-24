@@ -3382,7 +3382,7 @@ function micAgreed() {
   const who = presenceName();
   return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
     note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. ${hearsHere() ? 'Your browser turns the sound into words on this device, as you asked.' : 'Your browser turns the sound into words, and some browsers send it to their maker\'s servers for that.'}`,
-    more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
+    more: `${canCutIn() ? `It hears while ${who} is thinking and speaking too, so you can cut in. ` : ''}This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart; a line it is unsure of may go to that mind too. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
 }
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark
 // between listens and during a reply, and the mode is still on.
