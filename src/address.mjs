@@ -156,6 +156,7 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
   let near = 0;              // lines let pass since it was last told
   let sign = '';             // why the line it is about to be handed was taken as for it
   let held = null;           // the line it is wondering about: { line, at }
+  let over = null;           // they spoke while it was speaking: { said, left }, until it is told
   const notMe = new Set();   // names near its own that were somebody else's, for as long as the page is open
   let since = 0, looks = 0, aways = 0;   // the line being said: when it began, and how the face stood while it was
 
@@ -219,7 +220,7 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
   const hailed = (line) => /^\s*\p{L}+[\s,]+\p{Lu}\p{Ll}+/u.test(line);
 
   return {
-    open() { held = null; attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
+    open() { over = null; held = null; attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
     part,
     // it has finished speaking (nothing said: nothing changes)
     spoke(words) { const w = String(words || '').trim(); if (!w) return; attend(); asked = /\?["')\]”’]*$/.test(w); },
@@ -253,10 +254,12 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
       if (held) held = null; else near = Math.max(0, near - 1);
       sign = 'told'; attend(); learn(line);
     },
-    // what the presence is told with the line it is handed, once: { sign, near } or null
+    // they spoke while it was speaking (cutin.mjs): what it had said, and what it had not
+    cutIn({ said, left }) { over = { said: String(said || '').slice(-OVER_MAX), left: String(left || '').slice(0, OVER_MAX) }; },
+    // what the presence is told with the line it is handed, once: { sign, near, over } or null
     tell() {
-      const t = sign || near ? { sign, near } : null;
-      sign = ''; near = 0;
+      const t = sign || near || over ? { sign, near, ...(over ? { over } : {}) } : null;
+      sign = ''; near = 0; over = null;
       return t;
     },
   };
@@ -275,8 +278,14 @@ export function heardFrom(h) {
   if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
   const near = Number.isInteger(h.near) && h.near > 0 ? Math.min(h.near, 99) : 0;
   const sign = SIGNS.has(h.sign) ? h.sign : '';
-  return near || sign ? { near, sign } : null;
+  const text = (s) => (typeof s === 'string' ? s.replace(/[<>\[\]`"\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, OVER_MAX) : '');
+  const over = h.over && typeof h.over === 'object' && text(h.over.said) ? { said: text(h.over.said), left: text(h.over.left) } : null;
+  return near || sign || over ? { near, sign, ...(over ? { over } : {}) } : null;
 }
+export const OVER_MAX = 240;
+// THEY SPOKE OVER IT (24 Dec 2026; Colin: "allowing it to either wait or continue its sentence. it should be
+// context-relevant"). The page only stops its voice to hear them out. Whether what was left still matters is its to say.
+const OVER_HINT = (who, o) => ` THEY SPOKE WHILE YOU WERE SPEAKING. Your voice stopped to hear ${who} out. Said aloud, up to there: "\u2026${o.said}"${o.left ? ` Not said: "${o.left}"` : ' You had only just finished.'} It is yours to choose, as anyone does in a conversation: answer them and let the rest go, which is usual when they have changed the subject, already have the point, or are correcting you; or answer them and then come back to what was left, when they would miss it; or, if they only asked you to go on, go on from the word where you stopped, without starting over. Do not remark on being interrupted and do not apologise for it.`;
 const HOW = { name: 'they called you by name', talk: 'they were already talking with you', asked: 'it asked for something only you do',
   face: 'they were facing you', told: 'they said it was for you' };
 // Words alone do not say who "did the plumber come by" was for; what the talk was about does, and only the mind has
@@ -286,4 +295,4 @@ export const HEARD_HINT = (hostName, h) => `
 
 WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.near
   ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
-  ? ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;
+  ? (h.over ? OVER_HINT(hostName, h.over) : '') + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;
