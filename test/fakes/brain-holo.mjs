@@ -2,7 +2,8 @@
 // it is asked to: for test/holo.test.mjs, and for looking at the whole of it by hand.
 // The words of the person choose: "movement" a movement, "broken" one that cannot be read.
 const real = globalThis.fetch;
-export const FILM = `hologram: The long way home
+import { readFileSync } from 'node:fs';
+export const FILM = process.env.FAKE_HOLO_FILM ? readFileSync(process.env.FAKE_HOLO_FILM, 'utf8') : `hologram: The long way home
 movement shiver 1.2s: a small cold shake
   x += .3*sin(t*30)*sin(s*pi)
 scene 4s: I made you something.
