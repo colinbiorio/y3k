@@ -131,8 +131,8 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
       }
       if (vars.has(t.w)) return node({ k: 'var', v: t.w });
       if (READS.includes(t.w) || (cost.live && SENSES.includes(t.w))) return node({ k: 'var', v: t.w });
-      if (t.w === 'beat' && cost.heard) return node({ k: 'var', v: 'beat' });       // the film's own sound, as it is struck (holo-sound.mjs)
       if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
+      if (cost.heard && HERE.includes(t.w)) return node({ k: 'var', v: t.w });
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
       throw new Odd(`nothing is called ${t.w}`);
     }
@@ -177,9 +177,12 @@ function statement(line, ctx) {
     let e = readExpr(m[3], vars, cost);
     if (v === 'hue' && !m[2] && e.k === 'num' && e.v > 1.5) e = { k: 'num', v: (e.v % 360) / 360 };      // written as an angle
     const fresh = !WRITES.includes(v) && !vars.has(v);
-    if (fresh && (m[2] || cond)) throw new Odd(`${v} is not set yet`);
-    if (m[2]) e = { k: m[2], a: [{ k: 'var', v }, e] };
+    if (fresh && /[*/]/.test(m[2])) throw new Odd(`${v} is not set yet`);
+    if (fresh && m[2] === '-') e = { k: 'neg', a: [e] };
+    if (m[2] && !fresh) e = { k: m[2], a: [{ k: 'var', v }, e] };
     if (fresh) { if (vars.size >= MAX_VARS) throw new Odd('too many names'); vars.add(v); }
+    // a value first set for some of the motes is nothing for the rest: `a = t if part == fish` was a line lost, and every line that read it
+    if (fresh && cond) return { op: 'set', v, e: { k: 'if', a: [cond, e, { k: 'num', v: 0 }] } };
     return withIf({ op: 'set', v, e });
   }
   throw new Odd('that line says nothing I know');
@@ -368,6 +371,11 @@ export function readLiving(text, { colorOf } = {}) {
   }
   return lines.length || rules.length ? { lines, rules, src: src.join('; '), odd } : null;
 }
+// What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
+// finger or a pointer on it, and where.
+const HERE = ['beat', 'near', 'nx', 'ny'];
+/** Somebody touching a film, for its rehearsal. */
+export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1) }; };
 /** Is a rule's condition so, now? m: t and the senses. */
 export const isSo = (e, m) => value(e, m) > 0.5;
 /** Talk for a rehearsal: a voice in syllables, then the other's, a silence, a finger that comes and goes, a face that smiles. */
@@ -517,7 +525,8 @@ function body(lines) {
     const c = l.cond ? `if(${gl(l.cond, names)}>0.5)` : '';
     if (l.op === 'set') {
       const e = gl(l.e, names);
-      if (!names.has(l.v) && !own(GL, l.v)) { names.set(l.v, 'v' + names.size); out.push(`float ${names.get(l.v)}=${e};`); }
+      // its own value, even one called what a sense is called (a scene's `face = 2` was written into the face's own uniform)
+      if (!names.has(l.v) && !WRITES.includes(l.v)) { names.set(l.v, 'v' + names.size); out.push(`float ${names.get(l.v)}=${e};`); }
       else out.push(`${c}{${names.get(l.v) || GL[l.v]}=${e};${/^(red|green|blue|hue|sat)$/.test(l.v) ? 'K=1.0;' : ''}}`);
     } else if (l.op === 'turn') out.push(`${c}{P=hTurn${l.axis}(P,${gl(l.e, names)},vec3(${l.at.map(num).join(',')}));}`);
     else if (l.op === 'color') out.push(`${c}{float b=${l.by ? `clamp(${gl(l.by, names)},0.0,1.0)` : '1.0'};C=mix(C,vec3(${RGB(l.c).map(num).join(',')}),b);H.x=-9.0;K=max(K,b);}`);

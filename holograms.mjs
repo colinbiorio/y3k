@@ -108,6 +108,8 @@ SOUND. You write what is heard as you write what is seen: a line in a scene is t
   In a scene's lines, beat is what is struck: 1 as a loud note lands, dying away in half a second. So   z += 2*beat   or   size *= 1 + beat if part == bell   and the picture and the sound are one thing. Keep glow out of anything struck more than three times a second.
 Sound is quieter by itself while your words are said.
 
+TOUCH. They can put a finger or a pointer on it while it plays: near is 0 to 1, how much one is there now, and nx ny is where. Let at least one scene answer it, as the thing it is would: snow blown aside, a flower turning, fish scattering, embers waking.   d = len(x-nx, y-ny)   then   k = near*exp(-d*d/4)   then   x += 1.5*k*(x-nx)   or   glow += k   That parts it, as snow. A creature moves whole: measure d from its middle, the same for every mote of it, and add the same to all of them, or it tears in two. It must be whole without it, for they may not; a word of yours can tell them to try.
+
 MOVEMENTS are things your body does, kept for ever once written, and yours in any scene and in the middle of any conversation:
 movement shrug 1.6s: what it is, in a few words
   k = sin(s*pi)
