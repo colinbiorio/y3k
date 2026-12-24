@@ -375,6 +375,15 @@ try {
     assert.ok(!HEARD.test(await ask({ browse: 'yes', heard: { sign: 'name' } })));
     const plain = await page.turn(() => post('/api/brain', { messages: said, presence: 'wren', browse: true, heard: { sign: 'talk', near: 1 } }, wren).then((r) => r.json()), '[calm] Hm.');
     assert.match(plain.job.system, /already talking with you\. .* Before it, one thing was said near you/);
+    // …and it may answer that the line was not for it: a whole reply, asked once, nothing kept; only where it was asked, and only without words
+    const talk = { messages: said, presence: 'wren', browse: true, heard: { sign: 'talk', near: 0 } };
+    const no = await page.turn(() => stream(talk), '<<not me>> <<memory glimpse: a plumber is coming>>');
+    const d = doneOf(no.res); assert.equal(d.notMe, true); assert.equal(d.speech, '');
+    const flat = await page.turn(() => post('/api/brain', talk, wren).then((r) => r.json()), '<<not me>> <<memory glimpse: a plumber is coming>>');
+    assert.equal(flat.res.notMe, true); assert.ok(!flat.res.speech);
+    assert.ok(!/a plumber is coming/.test((await page.turn(() => stream(talk), '[calm] Hm.')).job.system), 'a line that was not for it was remembered');
+    assert.equal(doneOf((await page.turn(() => stream(talk), '[calm] I am here. <<not me>>')).res).notMe, undefined, 'it spoke, and was taken as silent');
+    assert.equal(doneOf((await page.turn(() => stream({ ...talk, heard: { sign: 'name', near: 0 } }), '[calm] Hm. <<not me>>')).res).notMe, undefined);
   });
 
   console.log('\ncoming back by itself (server.mjs WAIT_HINT, waitFrom, reachedFor):');

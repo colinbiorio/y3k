@@ -11,6 +11,12 @@ top, and move "(latest)" to it.*
   at 7.7. A press made too early is kept, said so on the card, and made once when the buttons answer. Someone signed in,
   a site that does not answer and a shared hologram's link come in as they did, and where the rest is only a moment
   behind, the entrance is as it was.
+- **2026-12-24** — **Its mind can say a line was not for it** (`<<not me>>`; `src/address.mjs` NOT_ME). The page
+  judges by a line's own words, and those rarely say who "did the plumber come by" was for: on lines it was not tuned on,
+  most of what was said to someone else was still answered. The mind it is sent to has read the conversation. When nothing
+  but the talk itself spoke for a line, it is now asked to consider who the line was said to, and may answer with
+  `<<not me>>` alone. Then nothing is said, nothing is asked again, neither the line nor a silence is kept in the
+  conversation or the memory, and the body tilts its head and asks, as it does when the page is unsure.
 - **2026-12-24** — **The mirror.** With /mirror, while face to face, the body becomes the face in front of it: every mote takes a place on the mesh of 478 points the tracker measures, so it blinks, speaks, tilts and turns as they do, sixty times a second (`src/meet.mjs` onStage and motesOnFace, `src/holo-stage.js` mirror). It is lit as a relief in the body's own colours, so it is a likeness and not a picture. The same yes covers it, the points are read on the device and wiped when it is put away, and nothing of it is sent. A film or an empty chair gives the body back.
 - **2026-12-24** — **A new account's first ten replies, built and switched off** (`first-replies.mjs`). With
   `FIRST_REPLIES_KEY` set to a prepaid Anthropic key, the wake card offers someone new ten answers from their presence
