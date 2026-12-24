@@ -59,7 +59,7 @@ ok('what arrives is rebuilt, whoever sent it', () => {
 
 ok('every kind stands: inside the body, every mote placed, none lost', () => {
   const ink = () => Object.assign([0.1, 0.5, 0.2, 0.5, 0.3, 0.6], { rows: 10, wide: 0.5 });
-  const one = { ball: 'ball 0 0 0 1 2 3', box: 'box 1 1 1 2 3 4 turn 0 45 0', cone: 'cone 0 0 0 1 4 0 1 0', tube: 'tube .2 0 0 0 1 1 0 2 0 0', ring: 'ring 0 0 0 3 .2 side', sheet: 'sheet 0 0 0 4 0 0 4 3 0 0 3 0', word: 'word "ok" 0 0 0 2' };
+  const one = { ball: 'ball 0 0 0 1 2 3', box: 'box 1 1 1 2 3 4 turn 0 45 0', cone: 'cone 0 0 0 1 4 0 1 0', tube: 'tube .2 0 0 0 1 1 0 2 0 0', ring: 'ring 0 0 0 3 .2 side', sheet: 'sheet 0 0 0 4 0 0 4 3 0 0 3 0', word: 'word "ok" 0 0 0 2', math: 'math "x=(3+cos(v))*cos(u), y=sin(v), z=(3+cos(v))*sin(u)"' };
   assert.deepEqual(Object.keys(one).sort(), [...MAKE_KINDS].sort());
   for (const [k, w] of Object.entries(one)) {
     const s = standOn(parseMake('<<make: ' + w + '>>'), N, { letters: ink });

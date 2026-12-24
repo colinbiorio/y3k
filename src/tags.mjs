@@ -1052,7 +1052,7 @@ function makeKommand(raw) {
   if (!parts.length) return { ok: false, why: 'make what? parts, like make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue' };
   const odd = [];
   const made = readMade(parts.join(' | '), colorOf, odd);
-  if (!made || odd.length) return { ok: false, why: 'there is no part called “' + (odd[0] || parts[0]).slice(0, 40) + '” — the parts are ' + MAKE_KINDS.join(', ') };
+  if (!made || odd.length) return { ok: false, why: 'there is no part called “' + (odd[0] || parts[0]).slice(0, 40) + '” — the parts are ' + MAKE_KINDS.filter((k) => k !== 'math').join(', ') };
   return { ok: true, shape: { shape: 'made', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [], made }, said: 'make/' + parts.map((p) => p.replace(/\s+/g, ',')).join('/') };
 }
 
