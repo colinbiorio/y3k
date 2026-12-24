@@ -5569,6 +5569,7 @@ body.in-code .home-panel-head { display: none; }
 .lv-error { color: #ff8a80; } .lv-ok { color: #9be8a0; }
 .cv-folders { display: flex; flex-direction: column; gap: 2px; }
 .cv-browse { max-height: 46vh; overflow-y: auto; }
+.cv-folderrow[hidden] { display: none; }   /* typed out of the list (browseScreen's find box); a grid row ignores `hidden` by itself */
 .cv-folderrow { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px;
   border-radius: 12px; border: none; background: none; text-align: left; cursor: pointer; }
 .cv-folderrow:hover { background: rgba(255, 255, 255, 0.055); }
