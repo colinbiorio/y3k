@@ -184,6 +184,17 @@ const MOVE = /^movement\s+([a-z]{2,14})\s*(?:(\d+(?:\.\d+)?)\s*s\b)?\s*:?\s*(.*)
 /** How long its words need to be heard, at an unhurried pace. */
 export const wordsTake = (say) => { const n = (say.match(/\S+/g) || []).length; return n ? 0.9 + n / 2.4 : 0; };
 
+const clean = (raw) => raw.slice(0, 2400).replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
+/** Of a text still being written: how many scenes are begun, and where the last of them
+ *  begins. What stands before that is whole, and reads the same as it will in the end. */
+export function holoWhole(text) {
+  let n = 0, cut = 0, at = 0;
+  for (let end; (end = text.indexOf('\n', at)) >= 0; at = end + 1) {
+    const line = clean(text.slice(at, end));
+    if (/^scene\b/i.test(line) && SCENE.test(line)) { n += 1; cut = at; }
+  }
+  return { n, cut };
+}
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
  *  → { title, scenes, moves, odd, seconds } or null when no scene stands. */
@@ -204,7 +215,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines });
   };
   for (const raw of lines) {
-    const line = raw.slice(0, 2400).replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
+    const line = clean(raw);
     if (!line || /^(```|#|\/\/)/.test(line)) continue;
     let m;
     if ((m = /^(?:hologram|title)\s*[:=]\s*(.+)$/i.exec(line))) { title = words(m[1], 60); continue; }
@@ -335,7 +346,9 @@ export function moteAt(lines, moves, { id, count, t, seconds, at }) {
 // flashes to) is mended by holding that scene's light still.
 export const BANDS = 6;
 /** `at(id)`: the mote's place in the scene's stand. → { fit, still } */
-export function rehearse(scene, moves, at, count, motes = 180) {
+export function rehearse(...a) { const r = rehearsing(...a); for (;;) { const v = r.next(); if (v.done) return v.value; } }
+/** The same, a moment of the scene at a time, for a page that is drawing something meanwhile. */
+export function* rehearsing(scene, moves, at, count, motes = 180) {
   const n = Math.min(motes, count), dt = 0.05, steps = Math.min(640, Math.ceil((scene.seconds + 1) / dt));
   const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []);
   for (let j = 0; j < steps; j++) {
@@ -347,6 +360,7 @@ export function rehearse(scene, moves, at, count, motes = 180) {
       if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) far.push(Math.hypot(m.x, m.y, m.z));
     });
     light.forEach((b, k) => b.push(sum[k]));
+    yield;
   }
   far.sort((a, b) => a - b);
   // Walking in from the side and a hill whose foot is out of sight are how scenes are made. It is
@@ -436,10 +450,10 @@ vec3 hTurnz(vec3 p,float a,vec3 o){p-=o;float c=cos(a),s=sin(a);return o+vec3(c*
 vec3 hWheel(vec2 h){vec3 k=abs(fract(h.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return mix(vec3(1.0),clamp(k-1.0,0.0,1.0),clamp(h.y,0.0,1.0));}`;
 const usedBy = (scenes, moves) => [...new Set(scenes.flatMap((s) => s.lines.filter((l) => l.op === 'do').map((l) => l.name)))].filter((n) => moves[n]);
 /** The scenes as shader functions, and `hScene(k, …)` to call the k-th. */
-export function holoGlsl(holo, moves) {
-  const S_ = holo.scenes;
-  return [LIB, ...usedBy(S_, moves).map((n) => moveGlsl(moves[n])), ...S_.map((s, k) => `void sc_${k}(${ARGS}){\n  ${body(s.lines)}\n}`),
-    `void hScene(int k, ${ARGS}){\n  ${S_.map((_, k) => `if(k==${k}){sc_${k}(${PASS});return;}`).join('\n  ')}\n}`].join('\n');
+export function holoGlsl(holo, moves, from = 0) {     // from: only the scenes from this one on
+  const S_ = holo.scenes.slice(from), at = (k) => k + from;
+  return [LIB, ...usedBy(S_, moves).map((n) => moveGlsl(moves[n])), ...S_.map((s, k) => `void sc_${at(k)}(${ARGS}){\n  ${body(s.lines)}\n}`),
+    `void hScene(int k, ${ARGS}){\n  ${S_.map((_, k) => `if(k==${at(k)}){sc_${at(k)}(${PASS});return;}`).join('\n  ')}\n}`].join('\n');
 }
 /** Every kept movement as one program, and `hMove(k, …)` for the k-th of `names`. */
 export function movesGlsl(moves, names) {

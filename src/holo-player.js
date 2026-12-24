@@ -9,12 +9,27 @@
 //   making   a ring, and how many scenes are written
 //   ready    ▶ and its title; with more than one kept, ‹ › between them
 //   playing  a tap stops and starts it, the line can be dragged, Escape or ✕ ends it
+//
+// WRITING NEVER HOLDS UP WATCHING (Colin, 2026-12-24). The one being written stands
+// first among the films (the draft). Its scenes come whole, one at a time; it can be
+// played as soon as it is unlikely to run out, and the rest joins it on the stage.
+// Meanwhile any kept one can be turned to and played.
 import { readHolo, readMoves } from './holo.mjs';
 import { FIRST_MOVES } from './holo-moves.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const HOLD_S = 6;          // a scene waits this long at most for its last words
+const ABOUT_S = 30;        // how long a film is taken to be until all of it is here
+
+/** Can a film be begun with the rest still being written? seconds: of it that are here · scenes: how many
+ *  those are · took: how long they were in the writing. It is let begin when, at that pace, what is left
+ *  will be here before it is needed; a scene can be used only when it is whole. */
+export function canBegin({ seconds, scenes, took }) {
+  if (!scenes) return false;
+  const pace = seconds / Math.max(0.001, took);
+  return seconds >= Math.max(ABOUT_S * (1 - pace), seconds / scenes / pace);
+}
 
 /** stage: body.stage · fields(): the brain's own (keyFields) · said(): the turns just had · may(): can a film begin now
  *  take/give: the floor · speaker(onEnd): a fresh voice · room(): the room's id · enterRoom(id) · note(text): a small line */
@@ -22,7 +37,10 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
   let told = false;        // how to see one again, said once
-  let show = null;         // { film, k, voice, talking, home, held }
+  let draft = null;        // the one being written: { id, title, text, holo, since, can, left }
+  let after = null;        // composed while another was on: it comes up when that one is over
+  let growing = null;      // the draft's new scenes on their way to the stage
+  let show = null;         // { id, kept, film, k, voice, talking, home, held }
 
   // ---- the pill -----------------------------------------------------------
   function make() {
@@ -34,7 +52,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1));
     const gone = btn('holo-forget', 'forget', 'Forget this one', () => forget()), x = btn('holo-x', '✕', 'Close', () => close());
     const line = el('input', 'holo-line'); line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
-    line.addEventListener('input', () => { if (show) { hush(); stage.seek(+line.value / 1000 * show.film.seconds); show.k = -1; show.quiet = true; } });
+    line.addEventListener('input', () => { if (show) { hush(); stage.seek(+line.value / 1000 * span()); show.k = -1; show.quiet = true; } });
     pill.append(go, title, time, back, next, gone, x); box.append(words, line, pill); doc.body.append(box);
     // the field itself is the button while it plays: a press that did not drag
     let down = null;
@@ -53,12 +71,12 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const f = films[at];
     ui.box.hidden = false; ui.box.dataset.state = state;
     if (state !== 'playing') ui.words.textContent = '';
-    ui.title.textContent = state === 'making' ? what.line || `${name()} is composing` : f?.title || '';
-    ui.time.textContent = state === 'ready' && f?.seconds ? clock(f.seconds) : '';
+    ui.title.textContent = state === 'making' ? `${name()} is composing${draft?.n ? ` · scene ${draft.n}` : ''}` : f?.title || '';
+    ui.time.textContent = state === 'ready' && f === draft ? 'still being written' : state === 'ready' && f?.seconds ? clock(f.seconds) : '';
     ui.go.hidden = state === 'making'; ui.go.disabled = !!what.loading; ui.go.textContent = state === 'playing' && stage.playing ? '❚❚' : '▶';
     ui.go.setAttribute('aria-label', state === 'playing' && stage.playing ? 'Pause' : 'Play');
-    ui.back.hidden = ui.next.hidden = state !== 'ready' || films.length < 2; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
-    ui.gone.hidden = state !== 'ready' || !what.shelf && !ui.box.dataset.shelf;
+    ui.back.hidden = ui.next.hidden = state === 'playing' || films.length < 2; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
+    ui.gone.hidden = state !== 'ready' || f === draft || !what.shelf && !ui.box.dataset.shelf;
     if (what.shelf) ui.box.dataset.shelf = ''; else if (state !== 'ready') delete ui.box.dataset.shelf;
   }
   const set = (s, what) => { state = s; doc.body.classList.toggle('showing', s === 'playing'); draw(what); };
@@ -75,7 +93,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     let r = null;
     try { r = await fetch('/api/holograms').then((x) => (x.ok ? x.json() : null)); } catch { /* offline: what is here stands */ }
     if (me !== mine || w !== who() || !r) return;
-    films = Array.isArray(r.films) ? r.films : []; at = 0; learn(r.moves);
+    films = [...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves);
   }
 
   // ---- composing ----------------------------------------------------------
@@ -83,14 +101,18 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   async function compose(ask) {
     if (busy) { note(`${name()} is still composing the last one.`); return; }
     busy = true; job = new AbortController();
-    const quiet = !!ask.move, w = who(), pace = state === 'none' || state === 'ready';
-    if (!quiet && pace) set('making');
+    const quiet = !!ask.move, w = who();
+    if (!quiet) {
+      draft = { id: 'draft', title: '', text: '', holo: null, since: 0, n: 0, can: false, left: false };
+      films = [draft, ...films];
+      if (state === 'playing') at += 1; else { at = 0; wanting += 1; free(); set('making'); }
+    }
     let done = null, why = null, idle = 0;
     const alive = () => { clearTimeout(idle); idle = setTimeout(() => job?.abort(), 60000); };
     try {
       alive();
       const r = await fetch('/api/hologram', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...ask, said: said(), ...fields() }), signal: job.signal });
-      if (!(r.headers.get('content-type') || '').includes('event-stream')) { const j = await r.json().catch(() => ({})); if (refused(j)) return; why = j.why || 'none'; }
+      if (!(r.headers.get('content-type') || '').includes('event-stream')) { const j = await r.json().catch(() => ({})); if (refused(j)) { const d = draft; draft = null; drop(d); return; } why = j.why || 'none'; }
       else {
         const read = r.body.getReader(), dec = new TextDecoder(); let buf = '';
         for (;;) {
@@ -100,24 +122,78 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
             const ev = /^event: (.*)$/m.exec(buf.slice(0, i))?.[1], data = /^data: (.*)$/m.exec(buf.slice(0, i))?.[1];
             if (!ev || !data) continue;
             const p = JSON.parse(data);
-            if (ev === 'scene' && state === 'making') draw({ line: `${name()} is composing · scene ${p.n}` });
+            if (ev === 'scene' && draft && w === who()) more(p);
             else if (ev === 'done') done = p; else if (ev === 'error') why = p.why || 'none';
           }
         }
       }
     } catch { why = job?.signal.aborted ? 'left' : 'offline'; }
     finally { clearTimeout(idle); busy = false; job = null; }
-    if (w !== who()) { if (state === 'making') set('none'); return; }      // another person's page by now
+    const mineWas = draft; draft = null;
+    if (w !== who()) { drop(mineWas); return; }      // another person's page by now
     if (!done) {
-      if (state === 'making') set('none');
+      if (mineWas) { mineWas.whole = true; if (show?.id === mineWas.id) grow(mineWas); drop(mineWas); }   // what is on goes to its end
       if (why !== 'left') note(quiet ? `${name()} could not write that movement just now.` : why === 'unread' ? 'That one came out unreadable. Ask for it again.' : 'The hologram did not get made this time. Ask for it again.');
       return;
     }
     learn(done.moves);
     if (quiet) { if (done.added?.length) note(`${name()} learned a movement: ${done.added[0]}`); return; }
-    films = [done.film, ...films];
-    if (state === 'playing') { at += 1; note(`“${done.film.title}” is ready.`); return; }
-    at = 0; ready();
+    // the draft becomes the film it was: the same place in the row, and what is loaded of it stays loaded
+    const f = done.film, i = films.indexOf(mineWas), told_ = mineWas.can;
+    Object.assign(mineWas, f, { whole: true, holo: readHolo(f.text, { colorOf, roomOf, kept: moves }) });
+    if (i < 0) films = [mineWas, ...films];
+    if (loaded?.id === 'draft') loaded.id = f.id;
+    if (show?.id === 'draft') show.id = f.id;
+    if (show?.id === f.id || loaded?.id === f.id) grow(mineWas);
+    if (state === 'playing') { if (show.id !== f.id && !mineWas.left) after = mineWas; if (show.id !== f.id && !told_) note(`“${f.title}” is ready.`); return; }
+    if (mineWas.left) { note(`“${f.title}” is made. Say /holograms to see it.`); return; }
+    if (films[at] === mineWas) { if (loaded?.id === f.id) draw(); else ready(); } else if (state === 'ready') { if (!told_) note(`“${f.title}” is ready.`); draw(); } else { at = 0; ready(); }
+  }
+  // Scenes that are whole have come, and one more is begun.
+  function more({ n, add }) {
+    const d = draft; d.n = n; d.text += add || ''; d.since ||= performance.now();
+    if (d.text) d.holo = readHolo(d.text, { colorOf, roomOf, kept: moves });
+    const s = d.holo?.scenes.length ? d.holo : null; if (s) d.title = s.title;
+    if (!d.can && s && canBegin({ seconds: s.seconds, scenes: s.scenes.length, took: (performance.now() - d.since) / 1000 })) {
+      d.can = true;
+      if (films[at] === d && state === 'making') { ready(); return; }
+      if (!d.left) note(`“${d.title}” can be played.`);
+    }
+    if (state === 'making') draw();
+    if (d.can) grow(d);
+  }
+  // What is on the stage, or waiting to go on, is given the scenes written since.
+  function grow(d) {
+    if (growing) { growing.again = d; return; }
+    const job_ = growing = { again: null };
+    (async () => {
+      for (let next = d; next; next = job_.again) {
+        job_.again = null;
+        const on = show?.id === next.id ? show : loaded?.id === next.id ? loaded : null, holo = next.holo;
+        if (!on) continue;
+        const was = on.kept;
+        if (holo && holo.scenes.length > was.holo.scenes.length) {
+          let kept = null;
+          try { kept = await stage.load(holo, { ...moves, ...holo.moves }, null, was); } catch (e) { console.warn('[hologram]', e); }
+          if (kept) {
+            kept.open = !next.whole;
+            // it may have been pressed while this was made, or put away
+            const now = show?.kept === was ? show : loaded?.kept === was ? loaded : null;
+            if (!now || (now === show && !stage.longer(was, kept))) { kept.free(); continue; }
+            now.kept = kept; if (now === show) show.film = holo; else loaded.holo = holo;
+            continue;
+          }
+        }
+        if (next.whole) was.open = false;
+      }
+      growing = null;
+    })();
+  }
+  /** A draft that came to nothing leaves the row. */
+  function drop(d) {
+    const i = d ? films.indexOf(d) : -1; if (i < 0) return;
+    const here = i === at; films = films.filter((f) => f !== d); if (at > i) at -= 1; at = Math.max(0, Math.min(at, films.length - 1));
+    if (here && (state === 'making' || state === 'ready')) { wanting += 1; free(); set('none'); } else if (state === 'ready') draw();
   }
 
   // ---- loading and playing ------------------------------------------------
@@ -125,23 +201,27 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   async function load(f) {
     if (loaded?.id === f.id) return loaded;
     free();
-    const holo = readHolo(f.text, { colorOf, roomOf, kept: moves });
+    const holo = f === draft ? f.holo : readHolo(f.text, { colorOf, roomOf, kept: moves });
     if (!holo?.scenes.length) return null;
     const kept = await stage.load(holo, { ...moves, ...holo.moves }, (p) => ui?.box.style.setProperty('--loaded', String(p)));
-    return kept && (loaded = { id: f.id, kept, holo });
+    if (!kept) return null;
+    kept.open = f === draft || f.holo?.scenes.length > holo.scenes.length;      // finished meanwhile: grow brings the rest
+    loaded = { id: f.id, kept, holo }; grow(f); return loaded;
   }
   // Loaded before it is pressed, so the press is the beginning.
   async function ready(what) {
-    const me = ++wanting; set('ready', { ...what, loading: true });
     const f = films[at]; let ok = null;
+    const me = ++wanting;
+    if (f === draft && !f.can) { free(); set('making'); return null; }      // nothing of it to see yet
+    set('ready', { ...what, loading: true });
     try { ok = await load(f); } catch (e) { console.warn('[hologram]', e); }
     if (me !== wanting || state !== 'ready') return ok;
     if (!ok) { set('none'); note('This device cannot draw that hologram.'); return null; }
     draw(what); return ok;
   }
-  function turn(by) { const to = Math.max(0, Math.min(films.length - 1, at + by)); if (to !== at && state === 'ready') { at = to; ready(); } }
+  function turn(by) { const to = Math.max(0, Math.min(films.length - 1, at + by)); if (to !== at && (state === 'ready' || state === 'making')) { at = to; ready(); } }
   function press() {
-    if (state === 'playing') { const on = !stage.playing; if (stage.time >= show.film.seconds) { stage.seek(0); show.k = -1; show.quiet = false; } stage.play(on); if (!on) hush(); draw(); return; }
+    if (state === 'playing') { const on = !stage.playing; if (!show.kept.open && stage.time >= show.film.seconds) { stage.seek(0); show.k = -1; show.quiet = false; } stage.play(on); if (!on) hush(); draw(); return; }
     if (state === 'ready') play();
   }
   function hush() { const v = show?.voice; if (v) { show.voice = null; show.talking = false; v.stop?.(); } stage.hold(false); }
@@ -149,7 +229,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     if (!loaded || loaded.id !== films[at]?.id) return;
     if (!may()) { note(`One moment: ${name()} is still speaking.`); return; }
     take();
-    show = { film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0 };
+    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0 };
     stage.show(loaded.kept, 0, tick); loaded = null;          // the stage owns it now, and lets it go when it is over
     set('playing');
   }
@@ -160,9 +240,12 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     if (v.k !== show.k) enter(v.k);
     // a scene waits for its last words, still moving
     stage.hold(show.talking && stage.held < HOLD_S);
-    ui.line.value = String(Math.round(v.T / show.film.seconds * 1000)); ui.line.style.setProperty('--at', String(v.T / show.film.seconds));
+    // run out of what is written: its last scene goes on moving, and the ring says why
+    if (show.kept.open && !show.talking && stage.held > 1) ui.box.dataset.wait = ''; else delete ui.box.dataset.wait;
+    ui.line.value = String(Math.round(v.T / span() * 1000)); ui.line.style.setProperty('--at', String(v.T / span()));
     if (v.done && !show.talking) { show.held += 1; if (show.held > 40) leave(); } else show.held = 0;
   }
+  const span = () => (show.kept.open ? Math.max(ABOUT_S, show.film.seconds + 4) : show.film.seconds);
   function enter(k) {
     hush(); show.k = k;
     const s = show.film.scenes[k];
@@ -174,14 +257,20 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   }
   function leave() { if (!show) return; hush(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
   function over() {
-    const s = show; show = null;
+    const s = show; show = null; delete ui.box.dataset.wait;
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
+    // closed before the end while it is still being written: it is kept, and does not come back by itself
+    if (draft && s?.id === draft.id) draft.left = true;
+    else {
+      const next = draft && !draft.left ? draft : after, i = films.indexOf(next); after = null;
+      if (i >= 0) { at = i; ready(); return; }
+    }
     if (!told && s && stage.time >= s.film.seconds) { told = true; note('Say /holograms to see it again.'); }
   }
   function close() {
     if (state === 'playing') { leave(); return; }
-    if (state === 'making') job?.abort();
+    if (state === 'making') job?.abort(); else if (draft) draft.left = true;
     wanting += 1; free(); set('none');
   }
   async function forget() {
@@ -199,13 +288,17 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     ask(h) {
       if (h.move) compose({ move: h.move });
       if (h.make) compose({ wish: h.make });
-      else if (h.play && state !== 'playing' && state !== 'making') {
-        const t = h.play.toLowerCase().replace(/["“”]/g, '').trim(), i = films.findIndex((f) => f.title.toLowerCase() === t), j = i >= 0 ? i : films.findIndex((f) => f.title.toLowerCase().includes(t));
+      else if (h.play && state !== 'playing') {
+        const t = h.play.toLowerCase().replace(/["“”]/g, '').trim(), kept = films.map((f) => (f === draft ? '' : f.title.toLowerCase())), i = kept.indexOf(t), j = i >= 0 ? i : kept.findIndex((f) => f && f.includes(t));
         if (j >= 0) { at = j; ready(); }
       }
     },
     /** Its own kept ones, from the newest (/holograms). */
-    open() { if (state === 'playing' || state === 'making') return; if (!who() || !films.length) { note(`${name()} has not made a hologram yet. Ask to be shown something.`); return; } at = 0; ready({ shelf: true }); },
+    open() {
+      if (state === 'playing') return;
+      if (draft) draft.left = false;             // looking for them brings the one being written back too
+      if (!who() || !films.length) { note(`${name()} has not made a hologram yet. Ask to be shown something.`); return; } at = films[0] === draft && films.length > 1 && !draft.can ? 1 : 0; ready({ shelf: true });
+    },
     /** Everything put down: the room left, the account changed. */
     stop() { job?.abort(); if (show) leave(); else { wanting += 1; free(); set('none'); } },
     get playing() { return state === 'playing'; }, get state() { return state; },
