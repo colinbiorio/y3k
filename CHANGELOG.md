@@ -5,7 +5,22 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A way back in.** Someone who forgot their password had lost the account and everything their
+- **2026-12-24** (latest) — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. **Passwords:** a wrong
+  one was counted after it was checked, so any number sent at once were all looked at, and five wrong ones from anyone kept
+  the owner out. Now a try is counted first, for the account however it is named and by who is asking (`auth.mjs`
+  `takeTry`): the one guessing is stopped and the owner, elsewhere, is not. The password asked for again (closing an account,
+  a recovery code, a new password) is counted too. **A live room** was sent the text of whatever its presence read, its
+  letters and its shelf among it, and anyone could ask for the whole of a shelf text while it was open: now it is told that
+  it is reading something of its own, and none of it. The presence is told to keep to itself what it was told in private.
+  **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
+  has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
+  **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
+  then another; the connection's own answer is what is judged now (`fetchproxy.mjs` `publicLookup`). **The disk:** one
+  account may keep 100 MB, not all of it. **The terms** name every service a browser or this server goes to, say what a live
+  room sees and what can slip, and lose a voice meter that has not existed since October. y3kode's own doors were read too:
+  nothing to change.
+- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
   presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
   one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
   only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
