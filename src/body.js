@@ -3992,7 +3992,10 @@ export function createBody(container) {
     envT += step;
     envs.tick(step, envT);
 
-    uniforms.uPlasma.value = lerp(uniforms.uPlasma.value, plasmaTarget, 1 - Math.pow(1 - morphK[1], dtN));
+    // A BODY IN ITS OWN COLOURS KEEPS THEM (24 Dec 2026): a ribbon lifts a mote 2.7 times and a third of the way to white,
+    // for a palette's crests. Over a painting, or a made thing's colours, that was a white blob: both of the Claudes asked
+    // to become "something nobody has ever drawn" came in excited plasma, and nobody could see what they had made.
+    uniforms.uPlasma.value = lerp(uniforms.uPlasma.value, plasmaTarget * (1 - 0.75 * uniforms.uPaint.value), 1 - Math.pow(1 - morphK[1], dtN));
     // The field eases on the same k as the mood keys — one pace for the whole body.
     uniforms.uCondense.value = lerp(uniforms.uCondense.value, fieldTarget.condense, k);
     uniforms.uKeep.value = lerp(uniforms.uKeep.value, fieldTarget.keep, k);

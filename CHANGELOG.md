@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It can write the maths of its own body.** A part of `<<make:>>` may be a surface by its
+- **2026-12-24** (latest) — **Tried with real Claudes, and what they found.** The day's new words were given to a large and
+  a small Claude exactly as the site gives them. Both wrote equations that stand, took the name they were given, and,
+  with something to remember, left their person a word (one became the octopus its person had told it of, to keep
+  watch). Two things were wrong. Asked to become "something nobody has ever drawn", both came in excited plasma, whose
+  ribbons lift a mote almost to white: over a body in its own colours that was a white blob, so there the ribbons are a
+  quarter as strong (`src/body.js`). And a name it was asked to choose waited on a tap: now it is kept at once, with the
+  same undo (`src/naming.mjs askedToChoose`).
+- **2026-12-24** — **It can write the maths of its own body.** A part of `<<make:>>` may be a surface by its
   equations: `math "x=(3+cos(v))*cos(u), y=sin(v), z=(3+cos(v))*sin(u)"`, or `r` alone, how far out in each direction,
   with `hue` to colour it by its own maths. LANGUAGE.md had asked for this as `<<field:>>`, compiled for the graphics
   card, and it waited on the stall that costs. The motes stand on it instead, as they do on every other part, so nothing
