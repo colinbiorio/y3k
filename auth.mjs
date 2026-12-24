@@ -367,6 +367,9 @@ export function accountTag(uid, purpose) {
   return crypto.createHmac('sha256', SECRET).update(`${purpose}:${uid}`).digest('base64url').slice(0, 32);
 }
 
+// an account by its id, as a session would show it (hours.mjs: y3kode's own key)
+export function userById(uid) { const u = accounts.find((a) => a.id === uid); return u ? publicUser(u) : null; }
+
 export function sessionUser(req) {
   const s = verifySession(parseCookies(req)[COOKIE]);
   if (!s) return null;

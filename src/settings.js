@@ -689,7 +689,10 @@ function kommandPane() {
           '<div class="muted">The model sets most of it: each is served at its own speed. Thinking before the first word lengthens the wait, not the rate, and two answers written at once are twice the tokens a second.</div>' +
           '<h4>Autonomy</h4>' +
           tog('hours-on', 'Asynchronous autonomy',
-            'Leave y3k open and step away. After five minutes your presence carries on by itself, in its world and in its room, and stops when you come back. Each stretch uses at most about 15&cent; of its budget. On your own Claude plan it draws nothing from the budget and uses your plan instead, until you come back.')) +
+            'Leave y3k open and step away. After five minutes your presence carries on by itself, in its world and in its room, and stops when you come back. Each stretch uses at most about 15&cent; of its budget. On your own Claude plan it draws nothing from the budget and uses your plan instead, until you come back.') +
+          tog('away-on', 'Hours with y3k closed',
+            'A few moments a day of its own while no page is open: y3kode asks for one now and then, while this computer is awake, and your presence thinks it on your Claude plan. It can keep a journal line or tend its memory. It posts nothing.') +
+          '<div class="muted" id="away-line" aria-live="polite"></div>') +
         // ----- Voice -----
         pane('voice',
           '<div class="muted">The voice your presence speaks with. Choose a service and paste its API key, which is stored in this browser only and removed when you sign out. Without a key, the browser\'s built-in voice is used, or Kokoro, a free voice that runs on this device.</div>' +
@@ -1864,6 +1867,32 @@ function kommandPane() {
       try { hoursEl.checked = localStorage.getItem('y3k.hours') === 'on'; } catch { /* private mode */ }
       hoursEl.addEventListener('change', () => {
         try { localStorage.setItem('y3k.hours', hoursEl.checked ? 'on' : 'off'); } catch { /* storage full */ }
+      });
+    }
+
+    // HOURS WITH THE TAB CLOSED (hours.mjs): what it used today is said under the switch, on or off
+    const awayEl = $('away-on'), awayLine = $('away-line');
+    if (awayEl) {
+      const say = (s, extra = '') => {
+        awayEl.checked = s?.on === true;
+        awayLine.textContent = extra || (!s ? '' : (s.on || s.today) ? `Today: ${s.today} of ${s.perDay} moments, about ${Number(s.tokens || 0).toLocaleString()} tokens of your plan.${s.last ? ' The last was ' + new Date(s.last).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '.' : ''}` : `At most ${s.perDay} moments a day, each about 5,000 tokens or more of your plan.`);
+      };
+      const site = (body) => fetch('/api/hours', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      site().then((s) => { if (s) say(s); else awayEl.disabled = true; });
+      awayEl.addEventListener('change', async () => {
+        const on = awayEl.checked;
+        awayEl.disabled = true;
+        try {
+          if (!on) { await engineCmd({ cmd: 'hours.off' }).catch(() => null); const s = await site({ on: false }); say(s || { on: true, perDay: 6, today: 0 }, s ? '' : 'The site did not answer, so it is still on.'); return; }
+          const h = await engineCmd({ cmd: 'engine.hello' });
+          if (!h?.ok) { say({ on: false }, 'This needs y3kode running on this computer.'); return; }
+          if (!h.hours) { say({ on: false }, 'This needs a newer y3kode. Update it in kode, then try again.'); return; }
+          const s = await site({ on: true });
+          if (!s?.token) { say({ on: false }, 'The site did not answer. Try again.'); return; }
+          awayLine.textContent = 'Say yes on this computer…';
+          const r = await engineCmd({ cmd: 'hours.set', token: s.token, site: location.origin });
+          if (r?.ok) say(s); else say(await site({ on: false }) || { on: false }, r?.error || 'y3kode did not answer.');
+        } finally { awayEl.disabled = false; }
       });
     }
 

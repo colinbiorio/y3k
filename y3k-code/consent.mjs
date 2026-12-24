@@ -11,7 +11,7 @@
 import { createInterface } from 'node:readline';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
-export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room'];
+export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room', 'hours.on'];
 
 // A character a terminal or a dialog acts on instead of printing: an escape
 // sequence or a carriage return can erase the line just written and print
@@ -49,6 +49,8 @@ export function describe(kind, d = {}) {
     case 'cloud.attach': return `Bring the cloud session ${shown(d.ref)} to ${shown(d.cwd)}?`;
     case 'brain.own': return [`Let your presence on yearthreethousand.com think with your own ${shown(d.label)} sign-in?`,
       `Its replies would run through ${shown(d.label)} on this computer, on your plan's limits, with no tools and no access to your files. Asked once.`].join('\n');
+    case 'hours.on': return ['Let your presence have moments of its own while no page is open?',
+      `While y3kode runs, up to ${shown(d.perDay)} times a day it asks ${shown(d.site)} for a moment and your presence thinks it with your own Claude sign-in, on your plan's limits, with no tools and no access to your files. It posts nothing. You can turn it off in Settings.`].join('\n');
     case 'engine.update': return [`Update y3kode from ${shown(d.from)} to ${shown(d.to)}?`,
       `The new version is downloaded from ${shown(d.site)} and y3kode restarts with it. Coding sessions running now will stop.`].join('\n');
     case 'computer.control': return ['Let your orb use this computer?',
@@ -88,6 +90,7 @@ export function title(kind) {
     'life.run': 'A life, on this computer?',
     'shell.run': 'Run a line in the folder\'s shell?',
     'hands.room': 'Your presence\'s hands, from its room?',
+    'hours.on': 'Hours of its own, with y3k closed?',
   }[kind] || 'Allow this?';
 }
 

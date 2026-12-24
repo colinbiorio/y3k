@@ -146,6 +146,10 @@ export const COMMANDS = {
   // your presence thinking on your own sign-in (brain.mjs)
   'brain.complete': { provider: S(40), system: S(200000), prompt: S(200000), model: S(120, false), effort: S(20, false), tag: S(64, false), image: S(3 * 1024 * 1024, false) },
   'brain.partial': { tag: S(64) },
+  // hours with the tab closed (hours.mjs): asked on the computer first
+  'hours.set': { token: S(64), site: S(200) },
+  'hours.off': {},
+  'hours.status': {},
   // the orb's hands on this computer (computer.mjs): asked on the computer first
   // (run, 0.3.41: the run's ticket, given by computer.status, so a stop on the computer ends that run)
   'computer.status': { run: S(40, false) },
