@@ -79,8 +79,8 @@ const LIFE = { ok: true, lived: 10, awake: false, at: Date.now() - 3 * 86400000,
 
 await ok('asked only of a line of the person\'s own, while this page may; no life, or an old y3kode, is not asked again for a while', async () => {
   const asked = []; let answer = LIFE, may = true, clock = 1000;
-  const l = createLived({ cmd: async (c) => { asked.push(c); return answer; }, able: () => may, now: () => clock });
-  const r = await l.for('x'.repeat(900), 'y'.repeat(2000));
+  const l = createLived({ cmd: async (c) => { asked.push(c); return answer; }, able: () => may, now: () => clock, before: () => 'y'.repeat(2000) });
+  const r = await l.for('x'.repeat(900));
   assert.equal(r.people[0], 'Ann'); assert.equal(asked[0].cmd, 'life.remember');
   assert.equal(validateCommand(asked[0]).ok, true, 'a long line is refused by y3kode');
   assert.equal(await l.for('(its hands are done.)'), null); assert.equal(await l.for(''), null);
@@ -113,8 +113,8 @@ await ok('it is told as its own memory, with how long ago, and not to make up th
 });
 await ok('the page sends it from home, on the person\'s own sign-in, never beside someone else\'s words; the terms say so', () => {
   const main = read('src/main.js'), brain = read('src/brain.js');
-  assert.match(main, /createLived\(\{ cmd: engineCmd, able: \(\) => ownLive\(\) && onOwnPlan\(\) \}\)/);
-  assert.match(main, /lived: hosting && browse && theirs && !stranger \? lived\.for\(text, before\) : null/);
+  assert.match(main, /createLived\(\{ cmd: engineCmd, able: \(\) => ownLive\(\) && onOwnPlan\(\),/);
+  assert.match(main, /lived: hosting && browse && theirs && !stranger \? lived\.for\(text\) : null/);
   assert.equal(brain.split('const back = browse && lived ? await lived : null;').length, 3, 'both ways a turn goes');
   assert.match(read('legal.html'), /the few moments your words bring back go with that message/);
   assert.match(read('package.json'), / && node test\/lived\.test\.mjs && /);

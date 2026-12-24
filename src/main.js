@@ -1054,7 +1054,8 @@ function armDictation() { if (dictation && !voice.isListening()) voice.startList
 // shows, for the one tap that says it was wrong, and then they are gone.
 const HEARING_SOUNDS = 'y3k.hearing.sounds';
 // The life it lived in lucid, on this computer (lived.mjs): only while this page thinks here, on the person's own sign-in
-const lived = createLived({ cmd: engineCmd, able: () => ownLive() && onOwnPlan() });
+const lived = createLived({ cmd: engineCmd, able: () => ownLive() && onOwnPlan(),
+  before: () => recentTurns(2).map((m) => m.content).join('\n') });   // (what was said just before: a memory stays with whoever the talk is about)
 const hearing = createHearing({
   name: () => (room?.mode === 'view' && room.presence?.name) || presenceName(),
   face: () => (faceWanted ? perceive.snapshot().head : null),
@@ -2479,7 +2480,6 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // stream another one had open (and kept that stream alive by doing it).
   // A line it only took for its own because they had been talking waits for its mind to begin answering (address.mjs):
   // one said to somebody in the room is not for whoever is watching.
-  const before = recentTurns(2).map((m) => m.content).join('\n');   // what was said just before, so a memory stays with whoever the talk is about
   const told = hosting && browse && theirs ? hearing.tell() : null;   // how it was heard, told to its mind with the line
   let aired = false;
   const air = () => {
@@ -2501,8 +2501,8 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   };
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '', lived: hosting && browse && theirs && !stranger ? lived.for(text, before) : null }), takeWait, { wake: !priv, unasked });
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
   if (r?.notMe && roomGen === gen) {

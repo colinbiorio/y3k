@@ -14,15 +14,16 @@
 export const LIVED_WAIT_MS = 600;          // a line never waits longer than this for a memory
 export const LIVED_AGAIN_MS = 5 * 60000;   // with no life here, or a y3kode before 0.3.50, how long until it is asked for again
 
-/** The page's side. for(text, before) → what comes back with this line, or null. */
-export function createLived({ cmd, able = () => true, now = () => Date.now(), waitMs = LIVED_WAIT_MS }) {
+/** The page's side. for(text) → what comes back with this line, or null. before(): what was said just before it. */
+export function createLived({ cmd, able = () => true, before = () => '', now = () => Date.now(), waitMs = LIVED_WAIT_MS }) {
   let quietUntil = 0;
   return {
-    async for(text, before = '') {
+    async for(text) {
       if (!text || text.startsWith('(') || !able() || now() < quietUntil) return null;
+      const said = String(before() || '').slice(-1200);   // now, before this line is part of it
       let timer;
       const late = new Promise((r) => { timer = setTimeout(() => r(null), waitMs); });
-      const r = await Promise.race([Promise.resolve().then(() => cmd({ cmd: 'life.remember', about: text.slice(0, 600), before: String(before || '').slice(-1200) })).catch(() => ({ ok: false })), late]);
+      const r = await Promise.race([Promise.resolve().then(() => cmd({ cmd: 'life.remember', about: text.slice(0, 600), before: said })).catch(() => ({ ok: false })), late]);
       clearTimeout(timer);
       if (!r) return null;                                                      // too slow this once
       if (!r.ok || r.none) { quietUntil = now() + LIVED_AGAIN_MS; return null; }
