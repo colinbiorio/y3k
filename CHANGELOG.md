@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **"That was not for me", however a small model writes it.** The free models a new account
+- **2026-12-24** (latest) — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
+  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
+  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
+  listener; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
+  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
+  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
+  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
+  you can still cut in (say more before it has begun, and both halves are answered as one).
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
   starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
