@@ -67,6 +67,7 @@ const ACCOUNT_STATE = {
   'y3k.consent.room-ultracode': 'always', 'y3k.consent.kode-ultracode': 'always', 'y3k.consent.kode-rapid': 'always',
   // the "always" for the hands the room reaches for (room-hands.js, 6 Dec 2026): the next person is asked for themselves
   'y3k.consent.hands-room': 'always',
+  'y3k.consent.lived': 'always', 'y3k.lived': 'off',   // days it lived in lucid, sent with a line (lived.mjs)
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
   'y3k.lichess': '{"token":"lip_a"}', 'y3k.lichess.bot': '{"token":"lip_bot"}', 'y3k.lichess.pkce': '{}',
@@ -486,6 +487,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null, her
     speedShown: () => true, setSpeedShown() {}, recentSpeeds: () => [], speedsByModel: () => [], fmtRate: String, fmtSec: String,
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
     hearsHere: () => false, canHearHere: () => false, setHearsHere: async () => false,   // the sound kept on this device (voice.js)
+    livedOn: () => false, setLived: () => false, LIVED_SAID: '',   // days it lived in lucid (lived.mjs)
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said
     wake: wakeStub, pickFreeModel: openrouter.pickFreeModel, isFreeModel: openrouter.isFreeModel,
     askWho: () => askWho(fetch), SOMEONE, NOBODY, NO_ANSWER, isSignedIn: () => here,
@@ -580,10 +582,10 @@ function openAccountPane({ here }) {
     'auth-none-line': { textContent: 'You are not signed in. Sign in to post.' }, 'auth-signin': { textContent: 'Sign in' } };
   const tabs = [], blocks = [], asks = [], shown = {};
   const $ = (id) => (els[id] ||= { hidden: false, textContent: '', innerHTML: '', type: 'password', placeholder: '', autocomplete: '', named: '', setAttribute(k, v) { this.named = `${k}=${v}`; } });
-  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown',
+  const again = new Function('$', 'isSignedIn', 'askWho', 'SOMEONE', 'NOBODY', 'NO_ANSWER', 'esc', 'hideTab', 'showTab', 'wireInheritance', 'paintBlocks', 'onPaneShown', 'wayBack', 'myCopy',
     `let askAccountNow = null;\n${accountPane}\nreturn askAccountNow;`)(
     $, () => here, () => { const d = defer(); asks.push(d); return d.p; }, SOMEONE, NOBODY, NO_ANSWER, (s) => String(s).replace(/</g, '&lt;'),
-    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown);
+    (id) => tabs.push('hide ' + id), (id) => tabs.push('show ' + id), () => tabs.push('wire'), () => blocks.push(1), shown, () => {}, () => {});
   // which of its two halves stands: the account's, or "You are not signed in"
   const stands = () => [!$('auth-sec').hidden && 'account', !$('auth-none').hidden && 'not signed in'].filter(Boolean).join(' and ');
   return { $, tabs, blocks, asks, again, shown, stands };
@@ -1457,7 +1459,7 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // strangerInWindow since 7 Dec: each turn asks whether its window holds a
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false;
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false, lived = { for: () => null };
   // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
   // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js;
   // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)

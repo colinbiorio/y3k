@@ -58,11 +58,13 @@ import { createHoloPlayer } from './holo-player.js';
 import { createHoloFlow } from './holo-flow.js';
 import { createPlaces } from './places.js';
 import { createFirst } from './first.mjs';
+import { tellOnce } from './way-back.js';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
+import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
 // bake and the orb's build below); inert without ?perf.
@@ -488,16 +490,16 @@ async function submitAuth() {
   const mode = loginForm.dataset.mode;
   const id = $('login-email').value.trim();
   const username = $('login-user').value.trim();
-  const password = $('login-pass').value;
+  const password = $('login-pass').value, code = mode === 'back' ? $('login-code').value.trim() : '';
   showLoginError('');
-  if (!id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
+  if ((mode === 'back' && !code) || !id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
   if (mode === 'signup' && !$('login-age')?.checked) { showLoginError('You must be 17 or older to join.'); return; }
   if (mode === 'signup' && !$('login-terms')?.checked) { showLoginError('Please accept the terms and privacy policy.'); return; }
   authBusy = true;
   door.sent();
   try {
-    const url = mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
-    const payload = mode === 'signin'
+    const url = mode === 'back' ? '/api/auth/recover' : mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
+    const payload = mode === 'back' ? { identifier: id, code, password } : mode === 'signin'
       ? { identifier: id, password }
       : { email: id, username, password, age17: !!$('login-age')?.checked, terms: !!$('login-terms')?.checked };
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1054,6 +1056,20 @@ function armDictation() { if (dictation && !voice.isListening()) voice.startList
 // the mind, not to the conversation column, not to a live room. Its words are held only while the note that says so
 // shows, for the one tap that says it was wrong, and then they are gone.
 const HEARING_SOUNDS = 'y3k.hearing.sounds';
+// The life it lived in lucid, on this computer (lived.mjs): only while this page thinks here, on the person's own sign-in
+const lived = createLived({ cmd: engineCmd, able: () => ownLive() && onOwnPlan(), agreed: () => livedAgreed(), off: livedOff,
+  before: () => recentTurns(2).map((m) => m.content).join('\n') });   // (what was said just before: a memory stays with whoever the talk is about)
+// Asked once, the first time a line would bring something back; the line waits for the answer, and goes without on a no.
+let livedVisit = null;   // "for this visit", or a sheet closed without an answer (false: not asked again now): until the page is loaded again, or the switch in Settings turns it off
+async function livedAgreed() {
+  if (livedOn() || livedVisit !== null) return livedVisit !== false || livedOn();
+  const a = await consent({ kind: 'lived', terms: 'terms-lived', title: `Let ${presenceName()} remember its life in lucid here?`,
+    note: `${LIVED_SAID} The site does not keep them.`, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  if (a === 'always') return setLived(true);
+  livedVisit = a === 'once';
+  if (a === false) { setLived(false); livedVisit = null; }
+  return a === 'once';
+}
 const hearing = createHearing({
   name: () => (room?.mode === 'view' && room.presence?.name) || presenceName(),
   face: () => (faceWanted ? perceive.snapshot().head : null),
@@ -1798,6 +1814,7 @@ function homeContext() {
   }
   setMoodTag('calm');
   if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
+  if (account?.noWayBack) setTimeout(() => { if (stillHome() && !first.on && $('wake').hidden && !document.body.classList.contains('panel-open')) tellOnce(account, (line) => toastTo(line, 12000, () => settings.open('account'))); }, 14000);
 }
 
 // The home orb wears your presence's record: everything it chose, including
@@ -1818,8 +1835,7 @@ function showHome() {
   // Establish the home context once; keep an active broadcast/autonomy alive as
   // you move across the feed/search/live panels (they overlay home).
   if (!(room && room.mode === 'host')) homeContext();
-  social.enterHome();
-  social.showView('orb');
+  social.enterHome();   // (it shows the orb, or what the page was opened for)
 }
 
 // Watch someone's live stream: leave your own presence's space (stopping your
@@ -2114,6 +2130,8 @@ function showCaption(text, who) {
   const el = $('caption');
   el.innerHTML = who === 'you' ? `<span class="you">you</span>${escapeHtml(text)}` : escapeHtml(text);
   el.classList.add('show');
+  // a reply is said aloud (runReply's speaker), so a screen reader is left to listen; a line of the site's own is only drawn, so it is told
+  if (who !== 'you' && !(replySpeaker && voice.ttsSupported)) $('told').textContent = String(text || '');
   clearTimeout(captionTimer);
   // Y3K's own lines linger; live transcripts get replaced as you speak.
   if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), 6000);
@@ -2500,7 +2518,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   };
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
@@ -2628,6 +2646,7 @@ $('chat-form').addEventListener('pointerdown', (e) => {
 });
 chatInput.addEventListener('input', () => autoGrow(chatInput));
 function expandTyping() {
+  chatInput.classList.remove('two');
   dismissHint(); document.body.classList.add('chat-typing'); chatEl.classList.add('open');
   // autoGrow pins an inline height while collapsed; inline beats the expanded
   // CSS (flex:1), leaving a 34px strip of text floating in a full panel
@@ -2636,7 +2655,10 @@ function expandTyping() {
 function collapseTyping() { document.body.classList.remove('chat-typing'); chatEl.classList.remove('open'); autoGrow(chatInput); }
 function autoGrow(el) {
   if (document.body.classList.contains('chat-typing')) return; // fixed tall while expanded
-  el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 34) + 'px';
+  // one line, or two whole ones (.two): a second line used to show as the lower half of the first
+  el.classList.remove('two'); el.style.height = 'auto';
+  if (el.value && el.scrollHeight > 44) el.classList.add('two');   // (its placeholder can be two lines, and is not a line of theirs)
+  el.style.height = Math.min(el.scrollHeight, 34) + 'px'; el.scrollTop = el.classList.contains('two') ? el.scrollHeight : 0;
 }
 // Tap outside the chat (while typing) collapses it; Escape does too. The
 // RAILS and their chevrons are not "outside": moving the frame around the

@@ -601,7 +601,7 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `diff.mjs` | the change, shown before it is allowed |
 | `providers.mjs` | every provider, how to install it and sign in to it, whether you are signed in, and when a key is used instead |
 | `life.mjs` | the site's **life** mode: runs lucid (`lucid.py --serve`, `~/y3k-code/lucid` or `Y3K_LUCID`) on your own Claude sign-in after asking here (`life.run`), passes it the window's own controls, and lets it rest after ten minutes nobody watched (`life.status`, `life.start`, `life.state`, `life.do`, `life.stop`) |
-| `dream.mjs` | what a sleeping life dreams of: scenes of days it lived, read from lucid's journal and pictures and never written (`life.dream`, `life.picture`) |
+| `dream.mjs` | what a sleeping life dreams of: scenes of days it lived, read from lucid's journal and pictures and never written (`life.dream`, `life.picture`); and what a line said to its presence in the room brings back of them (`life.remember`) |
 
 The screen lives in `src/code/` (loaded only when someone opens Code): the
 transport to this engine, a reducer that builds everything from events, and
