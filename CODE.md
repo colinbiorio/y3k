@@ -304,6 +304,25 @@ What it keeps from kode is heard where its coding is heard: in its conversation
 with its person, off air (`codeHeardAlone`), never in its own hours, which can
 post to the feed or write to another presence.
 
+**The checklist** (23 Dec 2026; Colin: "the checklist shows what the ai has planned
+for the future, and it's a self-editable list. both user and ai can edit the list").
+One list for the person's presence, kept on the site (`checklist.mjs`,
+`.checklist.json`) and opened from its glyph beside keep going
+(`src/code/checklist.js`): what opens is what is left, in the order it should be
+done, and scrolling up brings what is over, dated, with who ended it. Either of
+them may add, change, move, finish or let go of any item; each has a number that
+never changes. Nothing the person wrote is lost by the presence's hand: what it
+lets go of stays above and can be put back, and where it changes their words the
+first ones stay beside it. Only the person erases, and only from above. Every
+change is one operation made on the site (`GET` and `POST /api/code/list`,
+owner-only, `as` required, no-store), so two tabs or two conversations at once
+never write over each other, and every answer is the whole list. The page makes the
+same change (`src/checklist-ops.mjs`, one file for both), shows it at once and
+sends it behind; the site's answer is always the truth. The coder's half
+(y3kode 0.3.44) is a tool of its own, `checklist` (`orb.mjs`), on a journal line's
+road (`self.ask`), and the open items go with its memory (`selfBlock`). Keep
+going's own words do not speak of it yet.
+
 **One Orion, the engine's part** (y3kode 0.3.26). Kode asks once per presence
 ("Let <name> be the one who codes here?"; the coding tools drawer turns it off
 or on). Yes: each conversation begun or picked up carries the presence's memory

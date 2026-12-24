@@ -1079,7 +1079,7 @@ await ok('the card is drawn only beside the orb, the terms say what the code doe
   for (const words of ['on your own home screen', 'from five seconds to six hours', 'one press lets it go', 'After twelve in a row with no word from you', 'signing out ends it, and so does closing the tab', 'holds it until you are back, for a day at most.']) {
     assert.ok(terms.includes(words), `the terms do not say: ${words}`);
   }
-  assert.match(read('package.json'), / && node test\/wait\.test\.mjs"/, 'this file is not in npm test');
+  assert.match(read('package.json'), / && node test\/wait\.test\.mjs(?: && |")/, 'this file is not in npm test');
 });
 
 await ok('where it sits: at the orb’s foot in a narrow window, over its windows while it is awake, and the whole of a long reason on a press', () => {

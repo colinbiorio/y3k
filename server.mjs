@@ -4838,7 +4838,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!user) return json(401, { error: 'sign in' });
       if (!codeOpenTo(user)) return json(404, { error: 'not found' });
       const body = req.method === 'POST' ? await readJsonBody(req, 4 * 1024).catch(() => null) : { as: new URL(req.url, 'http://x').searchParams.get('as') };
-      if (body?.as == null || forAnother(req, body.as)) return json(409, RELOAD);
+      if (forAnother(req, body?.as)) return json(409, RELOAD);
+      if (body?.as == null) return json(409, RELOAD);   // the page always says whose it is
       const p = presences.presenceOfOwner(user.id);
       if (!p) return json(404, { error: 'not found' });
       const jsonNS = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
