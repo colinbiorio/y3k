@@ -56,7 +56,10 @@ command-line tool and turns what it does into one stream the page can draw.
    a line open to the site, which carries frames between it and the person's
    own signed-in page on a device they paired. Those frames are kode's own
    words, sealed with a key made between the computer and the device
-   (far-box.mjs): the site carries them, keeps none, and is given no key. A
+   (far-box.mjs): the site carries them, keeps none, and is given no key
+   (the pages are the site's, so this rests on the site serving the code it
+   publishes: two readings of it said so, and the sheet does not promise
+   more). A
    device is paired by the person in y3kode's own question on the computer,
    which names six digits: they allow it only if the device in their hand
    shows the same (never in the page, which the site serves; one device for

@@ -19,7 +19,7 @@
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdtempSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, appendFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -507,7 +507,7 @@ await ok('what is not on the list is refused, whatever it is, and written down; 
   assert.ok((await here({ cmd: 'audit.tail', n: 80 })).entries.some((x) => x.kind === 'far.refused' && x.cmd === 'shell.run'));
   for (const never of ['provider.install', 'provider.login', 'provider.setKey', 'provider.clearKey', 'workspace.pick', 'workspace.browse', 'workspace.forget', 'github.clone', 'files.put', 'shell.run',
     'mcp.add', 'mcp.remove', 'cloud.bring', 'awake.set', 'burn.set', 'session.setFast', 'session.setUltracode', 'brain.complete', 'hours.set', 'hours.off', 'computer.look', 'computer.act',
-    'browser.open', 'life.start', 'life.do', 'engine.update', 'audit.tail', 'agents.list', 'session.fork', 'session.rewind', 'far.status', 'far.set', 'far.off', 'far.pairing', 'far.forget']) assert.ok(!FAR_CMDS.has(never), never);
+    'browser.open', 'life.start', 'life.do', 'engine.update', 'audit.tail', 'agents.list', 'session.fork', 'session.rewind', 'compact.set', 'orb.done', 'far.status', 'far.set', 'far.off', 'far.pairing', 'far.forget']) assert.ok(!FAR_CMDS.has(never), never);
   for (const c of FAR_CMDS) assert.ok(Object.hasOwn(COMMANDS, c), `${c} is not a command`);
   // a folder nobody trusted at the computer is not opened from afar (it would ask there, with nobody to answer)
   const stranger = realpathSync(mkdtempSync(join(base, 'stranger-')));
@@ -617,8 +617,69 @@ await ok('the presence\'s hands stay at the computer, and a yes from afar is for
   // and the code that decides it says the rest: a conversation that is the hands' takes nothing from afar but a stop
   const eng = read('y3k-code/engine.mjs');
   assert.match(eng, /if \(\(theirs\(c\.sid\) \|\| theirs\(c\.resumeOf\)\) && c\.cmd !== 'session\.interrupt' && c\.cmd !== 'session\.stop'\) return false;/);
-  assert.match(eng, /hide: \(e\) => !!e\.sid && sessions\.get\(e\.sid\)\?\.hands === true,/);
+  assert.match(eng, /hide: \(e\) => !!e\.sid && \(sessions\.get\(e\.sid\)\?\.hands === true \|\| handsSids\.has\(e\.sid\)\),/);
+  assert.match(eng, /if \(s\.hands\) handsSids\.add\(sid\);/);
   assert.match(eng, /if \(ctx\.via === 'far' && !farAllows\(\{ cmd, \.\.\.args \}\)\) return/);
+});
+
+await ok('what would outlast the device stays at the computer: the folder\'s own mode, "always" for the account, the whole computer\'s settings', async () => {
+  const folderMode = () => store.folders()[repo]?.mode;
+  assert.equal(folderMode(), 'auto', 'as it was chosen at the computer');
+  // a mode chosen from afar is that conversation's, and is not kept as the folder's own
+  const was = far.events.length;
+  assert.equal((await t.cmd({ cmd: 'session.setMode', sid: st.sid, mode: 'plan' })).ok, true);
+  await until(() => far.events.slice(was).some((e) => e.type === 'mode.changed' && e.mode === 'plan'), 'the mode to change, as seen from afar');
+  assert.equal(folderMode(), 'auto');
+  // ...nor is the mode of a conversation begun from afar
+  const begun = await t.cmd({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+  assert.equal(begun.ok, true, begun.error);
+  assert.equal(folderMode(), 'auto');
+  await here({ cmd: 'session.stop', sid: begun.sid });
+  // chosen at the computer, it is kept, as ever
+  assert.equal((await here({ cmd: 'session.setMode', sid: st.sid, mode: 'acceptEdits' })).ok, true);
+  await until(() => folderMode() === 'acceptEdits', 'the folder to keep the mode chosen at the computer');
+  await here({ cmd: 'session.setMode', sid: st.sid, mode: 'auto' });
+  await until(() => folderMode() === 'auto', 'the mode put back');
+  // "always, for every conversation of mine" is said at the computer; taking it back is not
+  assert.equal((await t.cmd({ cmd: 'wake.set', always: true })).code, 'far');
+  assert.equal((await engine.handle({ cmd: 'wake.set', always: true, owner: OWNER }, { via: 'far' })).code, 'far');
+  assert.equal((await t.cmd({ cmd: 'wake.set', always: false })).ok, true);
+  for (const cmd of [{ cmd: 'compact.set', window: 300000 }, { cmd: 'orb.done', id: 'o1', ok: true, text: 'x' }]) assert.equal((await t.cmd(cmd)).code, 'far', cmd.cmd);
+});
+
+await ok('the hands by any other name: their coder\'s own id is not picked up from afar, and a far device is not shown them', async () => {
+  // a conversation that was the presence's hands, as the engine keeps it (a row of its list)
+  const handsId = '11111111-2222-4333-8444-555555555555', handsSid = st.sid.slice(0, -4) + (st.sid.endsWith('aaaa') ? 'bbbb' : 'aaaa');
+  appendFileSync(join(base, 'cfg', 'sessions', 'index.jsonl'), JSON.stringify({ sid: handsSid, provider: 'claude', cwd: repo, providerSessionId: handsId, hands: true, started: Date.now(), title: 'hands' }) + '\n');
+  assert.ok((await here({ cmd: 'session.list' })).sessions.some((r) => r.sid === handsSid && r.hands), 'at the computer it is listed, as theirs');
+  const listed = await t.cmd({ cmd: 'session.list' });
+  assert.equal(listed.ok, true);
+  assert.ok(!listed.sessions.some((r) => r.hands || r.sid === handsSid || r.providerSessionId === handsId), 'not from afar, nor its coder\'s id');
+  assert.ok(!(await t.cmd({ cmd: 'engine.hello' })).sessions.some((x) => x.hands));
+  for (const cmd of [{ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: handsId }, { cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: handsId, fork: true },
+    { cmd: 'session.resume', provider: 'claude', cwd: repo, sid: handsSid }, { cmd: 'session.send', sid: handsSid, text: 'x' }, { cmd: 'session.load', sid: handsSid }]) {
+    assert.equal((await t.cmd(cmd)).code, 'far', JSON.stringify(cmd));
+    assert.equal((await engine.handle({ ...cmd, owner: OWNER }, { via: 'far' })).code, 'far');
+  }
+  // a stop is the one thing it takes from afar
+  assert.notEqual((await t.cmd({ cmd: 'session.stop', sid: handsSid })).code, 'far');
+});
+
+await ok('the questions y3kode asks at the computer are not sent afar, and the digits of a pairing are named in its own question only', async () => {
+  const wasFar = far.events.length, wasHere = live.length;
+  await here({ cmd: 'far.pairing', open: true });
+  let shown = null;
+  desk.sees = null;
+  const p = pairFar({ eid: named.eid, as: wren.id, name: 'iPad', fetchFn: wren.fetchFn, onDigits: (d) => { shown = d; } });
+  await until(() => shown, 'the digits');
+  await until(() => live.slice(wasHere).some((e) => e.type === 'consent.pending' && e.kind === 'far.pair'), 'y3kode to ask');
+  const asked = live.slice(wasHere).find((e) => e.type === 'consent.pending' && e.kind === 'far.pair');
+  assert.ok(!/\d{3}/.test(asked.text) && !asked.text.includes(shown), 'what a page is told of the question has no digits in it');
+  desk.sees = '000000' === shown ? '111111' : '000000';
+  assert.deepEqual(await p.result, { ok: false, why: 'declined' });
+  await tick(200);
+  assert.ok(!far.events.slice(wasFar).some((e) => /^consent\./.test(e.type)), 'and a far device is told nothing of it');
+  assert.ok(live.slice(wasHere).some((e) => e.type === 'consent.resolved'), '(a page at the computer is)');
 });
 
 await ok('taken off at the computer, a device reaches nothing; turned off, the key to the site is thrown away and the line ends', async () => {

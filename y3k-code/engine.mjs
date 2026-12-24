@@ -325,7 +325,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (!KINDS.includes(kind) || signal?.aborted) return false;
     const id = `c${++consentNo}`;
     const text = describe(kind, detail);
-    emit({ type: 'consent.pending', id, kind, text });
+    // (the six digits of a pairing are said in y3kode's own question and nowhere else: not to a page, which the
+    // site serves, nor to a far device)
+    emit({ type: 'consent.pending', id, kind, text: kind === 'far.pair' ? 'Pair a device with this computer? y3kode names six digits in its own question.' : text });
     let allowed = false;
     // The id rides along so a consent that can be answered in more than one
     // place (the companion's terminal AND its local approval page) files the
@@ -522,7 +524,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       }
       if (ev.type === 'session.ready' && ev.providerSessionId) s.providerSessionId = ev.providerSessionId;
       // (a hands conversation's mode is its own: the folder keeps the one the person chose for kode)
-      if (ev.type === 'mode.changed' && MODES.includes(ev.mode)) { s.mode = ev.mode; if (!s.hands) rememberMode(s.cwd, ev.mode); }
+      // (0.3.56: a mode chosen from another device is not kept as the folder's own)
+      if (ev.type === 'mode.changed' && MODES.includes(ev.mode)) { s.mode = ev.mode; if (!s.hands && s.farMode !== ev.mode) rememberMode(s.cwd, ev.mode); s.farMode = null; }
       out(ev);
     };
   }
@@ -752,8 +755,10 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     handle: (c, ctx) => handle(c, ctx), since: (n) => bus.since(n), subscribe: (fn) => bus.subscribe(fn), epoch: () => bus.epoch, seq: () => bus.seq,
     ownerHash, ownerOf, version: VERSION, allow: (c) => farAllows(c),
     // the presence's hands are its room's: nothing of them is sent to a far device
-    hide: (e) => !!e.sid && sessions.get(e.sid)?.hands === true,
+    hide: (e) => !!e.sid && (sessions.get(e.sid)?.hands === true || handsSids.has(e.sid)),
     ...(farWith || {}) });
+  // every conversation that is, or was, the hands (one that has ended is still theirs: nothing of it goes afar)
+  const handsSids = new Set(indexRead().filter(isHands).map((r) => r.sid));
   // WHAT A FAR DEVICE MAY NOT ASK EVEN OF A COMMAND ON ITS LIST (a second reader, 24 Dec 2026). Held here, for the
   // door (far.mjs) and for handle itself, so no other way in can let one through.
   //  - The presence's hands stay at the computer: none is begun from afar, and the conversation that is theirs takes
@@ -765,6 +770,10 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (c.hands === true) return false;
     const theirs = (sid) => typeof sid === 'string' && (sessions.get(sid)?.hands === true || isHands(indexRead().find((r) => r.sid === sid)));
     if ((theirs(c.sid) || theirs(c.resumeOf)) && c.cmd !== 'session.interrupt' && c.cmd !== 'session.stop') return false;
+    // (their coder's own id is another name for the same conversation: picked up by it, it would be the hands again)
+    if (c.cmd === 'session.resume' && typeof c.providerSessionId === 'string' && indexRead().some((r) => r.providerSessionId === c.providerSessionId && isHands(r))) return false;
+    // what would outlast the device stays at the computer: "always" for every conversation of the account
+    if (c.cmd === 'wake.set' && c.always === true) return false;
     if (c.cmd === 'permission.answer' && c.scope != null && c.scope !== 'once') return false;
     if (c.cmd === 'workspace.open') { try { return typeof c.path === 'string' && !trusted(c.path).error; } catch { return false; } }
     return true;
@@ -818,7 +827,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     return run;
   }
 
-  async function startSessionNow({ provider, cwd, model, effort, mode, title, named, handoff, resumeId, fork, resumeOf, resumeAt, priorCut, aside, self, hands, back = false, ownerH = null }) {
+  async function startSessionNow({ provider, cwd, model, effort, mode, title, named, handoff, resumeId, fork, resumeOf, resumeAt, priorCut, aside, self, hands, back = false, ownerH = null, far: fromFar = false }) {
     // another account's conversation is not continued, forked or gone back in, by its id or by the session before it
     const theirs = (h) => h && h !== ownerH;
     if ((isSid(resumeOf) && theirs(ownerOf(resumeOf))) || (resumeId && indexRead().some((r) => r.providerSessionId === resumeId && theirs(r.ownerH)))) {
@@ -951,13 +960,16 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
         ownAuth: p.adapter === 'opencode' ? ({ 'signed-in': true, 'signed-out': false }[d.account?.state] ?? null) : undefined },
     });
     sessions.set(sid, s);
+    if (s.hands) handsSids.add(sid);   // (0.3.56: nothing of the hands is sent to a far device, then or after)
     // The folder remembers the tool as well as the mode, so the page can offer
     // one "Continue in <folder> · <tool> · <mode>" instead of three choices.
     // A session started ASIDE (kode's /compare: a second opinion in plan mode,
     // beside the one the person is working in) is not what they chose for the
     // folder, and leaves what it remembers alone. Nor does the presence's hands
     // (0.3.27): kode's choice for the folder stays the person's.
-    if (!aside && !s.hands) store.setFolder(t.real, { mode: chosen, provider, lastUsed: now() });
+    // (0.3.56: begun from another device, the mode is this conversation's and is not kept as the folder's own:
+    // what a device chose does not outlast it)
+    if (!aside && !s.hands) store.setFolder(t.real, fromFar ? { provider, lastUsed: now() } : { mode: chosen, provider, lastUsed: now() });
     audit.write('session.start', { sid, provider, cwd: t.real, mode: chosen, model, effort, auth: auth.method, resumeId, fork: !!fork, ...(resumeAt ? { resumeAt } : {}), handoff: !!s.handoff, ...(aside ? { aside: true } : {}), ...(s.hands ? { hands: true } : {}) });
     try {
       const r = await s.adapter.start();
@@ -1172,7 +1184,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   // --- commands -----------------------------------------------------------------
   const H = {
-    'engine.hello': async (c, ctx) => ({ ok: true, ...hello(ctx.ownerH ?? null) }),
+    'engine.hello': async (c, ctx) => { const h = hello(ctx.ownerH ?? null); return { ok: true, ...h, ...(ctx.via === 'far' ? { sessions: h.sessions.filter((s) => !s.hands) } : {}) }; },
     'provider.list': async () => ({ ok: true, providers: catalog() }),
     'provider.refresh': async () => {
       const providers = await detectAll();
@@ -1332,7 +1344,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       const patch = d.patch.slice(0, 2_000_000);
       return { ok: true, files: parseUnified(patch), truncated: d.patch.length > patch.length };
     },
-    'session.start': async (c, ctx) => startSession({ ...c, ownerH: ctx.ownerH }),
+    'session.start': async (c, ctx) => startSession({ ...c, ownerH: ctx.ownerH, far: ctx.via === 'far' }),
     'session.send': async ({ sid, text, attachments, handoff, self, from }) => {
       const { s, error } = live(sid);
       if (error) return { ok: false, error };
@@ -1454,7 +1466,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     'burn.set': async ({ on }) => { audit.write('burn.set', { on: !!on }); return burn.set(!!on); },
     // The command gate holds a mode to MODES already; it is checked again here,
     // as startSession does, since each adapter turns it into its vendor's permissions.
-    'session.setMode': async ({ sid, mode }) => { if (!MODES.includes(mode)) return { ok: false, error: 'Unknown mode.' }; const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.setMode(mode); },
+    'session.setMode': async ({ sid, mode }, ctx) => { if (!MODES.includes(mode)) return { ok: false, error: 'Unknown mode.' }; const { s, error } = live(sid); if (error) return { ok: false, error }; s.farMode = ctx.via === 'far' ? mode : null; return s.adapter.setMode(mode); },
     // (0.3.37) the person's choice is told to keep going and the waker as it is asked, not only at its word back, which
     // can come after a move of theirs has finished and its line has gone (a second reader, 15 Dec 2026)
     'session.setModel': async ({ sid, model }) => {
@@ -1495,6 +1507,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       // engine's rows among them: the page passes them over)
       const lost = lostIds(rows);
       if (cwd) { const info = inspectFolder(cwd, { configDir: store.dir }); rows = rows.filter((r) => r.cwd === info.real); }
+      if (ctx.via === 'far') rows = rows.filter((r) => !isHands(r));   // (0.3.56: the hands' conversation is not listed afar, nor its coder's id)
       rows = rows.map((r) => ({ ...r, live: sessions.has(r.sid), ...(r.lost || lost.has(r.providerSessionId) ? { lost: true } : {}) })).sort((a, b) => (b.started || 0) - (a.started || 0)).slice(0, 200);
       return { ok: true, sessions: rows };
     },
@@ -1504,7 +1517,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (!id && sid) id = indexRead().find((r) => r.sid === sid)?.providerSessionId;
       const A = isProvider(provider) ? ADAPTERS[PROVIDERS[provider].adapter] : null;
       if (!id || !A || !A.isSessionId(id)) return { ok: false, error: 'Nothing to resume.' };
-      return startSession({ provider, cwd, resumeId: id, fork: !!fork, resumeOf: sid || null, self, hands: hands === true, ownerH: ctx.ownerH });
+      return startSession({ provider, cwd, resumeId: id, fork: !!fork, resumeOf: sid || null, self, hands: hands === true, ownerH: ctx.ownerH, far: ctx.via === 'far' });
     },
     'session.fork': async ({ sid }, ctx) => {
       const r = indexRead().find((x) => x.sid === sid);

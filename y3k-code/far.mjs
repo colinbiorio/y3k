@@ -64,10 +64,13 @@ export const FAR_CMDS = new Set([
   'engine.hello', 'provider.list', 'provider.refresh', 'models.list', 'workspace.recent', 'workspace.open', 'workspace.files', 'git.status', 'git.diff',
   'session.list', 'session.load', 'session.contextUsage', 'session.limits', 'wake.status', 'burn.status', 'mcp.list', 'hours.status',
   'session.start', 'session.send', 'session.interrupt', 'session.stop', 'session.setMode', 'session.setModel', 'session.setEffort', 'session.resume', 'session.rename',
-  'permission.answer', 'question.answer', 'keep.set', 'wake.set', 'wake.arm', 'wake.cancel', 'compact.set', 'orb.done', 'self.claim', 'self.done',
+  'permission.answer', 'question.answer', 'keep.set', 'wake.set', 'wake.arm', 'wake.cancel', 'self.claim', 'self.done',
 ]);
-// what happens here that a far device is not told: this door's own state, and the vendor's raw stream
-const NOT_SENT = new Set(['far.changed', 'raw']);
+// (Not on it, though a page asks them: compact.set, a setting of the whole computer's; orb.done, which names no
+// conversation, so it could answer the hands' or another account's.)
+// what happens here that a far device is not told: this door's own state, the vendor's raw stream, and the
+// questions y3kode asks at the computer (they name no account, and one may be another's: a line of its shell, a folder)
+const NOT_SENT = new Set(['far.changed', 'raw', 'consent.pending', 'consent.resolved']);
 export const FAR_REFUSED = { ok: false, code: 'far', error: 'That is asked for at the computer, not from another device.' };
 
 // handle(cmd, ctx), since(after), subscribe(fn), epoch(), seq(): the engine's own. allow(cmd): the engine's last look
@@ -272,8 +275,9 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
       const name = typeof f.name === 'string' ? f.name : null;
       if (!DEV.test(String(f.dev)) || name === null || name.length > 60 || typeof f.commit !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(f.commit)) return no('bad');
       pairing.used = true;
+      const pressed = pairing;
       const mine = await half();
-      if (!pairing || pairing.asking) return;
+      if (pairing !== pressed || pressed.asking) return;   // (pressed again, or stopped, meanwhile: that pressing is not this one)
       // (who it says it is goes into the digits as it was sent; what the person is shown of it is plain letters)
       pairing.asking = { cid, dev: f.dev, name: clean(name, 30) || 'A device', who: whoOf(f.dev, name), commit: f.commit, mine };
       return post(cid, { k: 'pair', step: 2, pub: b64(mine.pub), nonce: b64(mine.nonce) });

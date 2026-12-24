@@ -33,7 +33,9 @@ window* button). Answer in either; the first answer counts.
 (the phone glyph), and y3kode asks you once more on this computer. While it is
 on, y3kode holds a line open to the site (`far.mjs`), and the site carries
 frames between it and your own signed-in page on a device you paired. Every
-frame is sealed with a key the site is never given (`far-box.mjs`). A device is
+frame is sealed with a key the site is never given (`far-box.mjs`; the pages
+are the site's own, so this rests on the site serving the code it publishes).
+A device is
 paired by you, here: the device shows six digits, y3kode asks you on this
 computer in its own question, naming its own six, and you allow it only if
 they are the same; one device for each pressing of "Pair a device". A paired

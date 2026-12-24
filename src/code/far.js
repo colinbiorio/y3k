@@ -180,6 +180,8 @@ export function pairFar({ eid, as, name = 'A device', fetchFn = fetch, onDigits 
   return { result, stop: () => end({ ok: false, why: 'stopped' }) };
 }
 
+// (cmdMs: how long an answer is waited for. Longer than the computer waits before it lets a quiet line go, so a
+// thing asked is not said to have gone unanswered while the computer could still take it.)
 // THE TRANSPORT. Statuses, as the kode screen knows them: 'connecting', 'connected', 'reconnecting' (the line to the
 // site dropped, or was let go: it comes back by itself), 'offline' (the computer is not on the line), and two that end
 // it: 'unpaired' (the computer said, under this device's key, that it threw the key away) and 'stale' (the computer
@@ -188,7 +190,7 @@ export function pairFar({ eid, as, name = 'A device', fetchFn = fetch, onDigits 
 export const FAR_HELLO_MS = 12_000;   // a hello the computer does not answer in this long is said again, once
 export const FAR_TICK_MS = 20_000;    // a line with nothing to say says so this often
 export const FAR_QUIET_MS = 70_000;   // a line nothing has come on for this long is begun again
-export function createFar({ eid, dev, key, as, onEvent, onStatus, onReset, fetchFn = fetch, cmdMs = 60_000, helloMs = FAR_HELLO_MS, tickMs = FAR_TICK_MS, quietMs = FAR_QUIET_MS,
+export function createFar({ eid, dev, key, as, onEvent, onStatus, onReset, fetchFn = fetch, cmdMs = 90_000, helloMs = FAR_HELLO_MS, tickMs = FAR_TICK_MS, quietMs = FAR_QUIET_MS,
   retry = (n) => Math.min(15_000, 500 * 2 ** n) }) {
   let closed = false, status = 'connecting', l = null, ln = null, join = null, tail = Promise.resolve();
   let epoch = null, seq = 0, attempt = 0, n = 0, helloTimer = null, again = null, unanswered = 0, heard = 0, said = 0;
