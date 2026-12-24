@@ -2171,6 +2171,7 @@ body.panel-open .budget-pop { opacity: 0; pointer-events: none; visibility: hidd
 @media (max-width: 360px) {
   .profile-top { flex-wrap: wrap; }
   .profile-stats { flex-basis: 100%; justify-content: space-between; }
+  .profile-stats:not(:has(.stat:nth-child(3))) { justify-content: flex-start; gap: 32px; }   /* a person has two: apart, they read as a missing third */
 }
 .p-name { margin-top: 22px; font-size: 1.05rem; color: #efeefb; font-weight: 600; }
 .p-bio { margin-top: 6px; color: #b8b5c6; font-size: 0.9rem; line-height: 1.5;
@@ -3699,6 +3700,7 @@ body.panel-open.in-life #caption { opacity: 0; pointer-events: none; }
    full-width pill it left a long dead run to the right that read as broken. */
 .home-panel.mode-search #home-search { max-width: none; }
 .home-panel.mode-search .home-panel-head { gap: 14px; }
+@media (max-width: 560px) { .home-panel.mode-search #home-search { min-width: 0; } }   /* its 160px floor put it through the bar's edge */
 
 /* ===========================================================================
    NEW POST — one sheet, two stages
