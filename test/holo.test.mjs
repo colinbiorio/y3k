@@ -74,7 +74,9 @@ await ok('while it is being written, what is whole of it reads as it will in the
     const { n, cut } = holoWhole(text.slice(0, i)); if (seen.has(cut)) continue; seen.add(cut);
     const h = read(text.slice(0, cut)); assert.equal(h?.scenes.length || 0, Math.max(0, n - 1)); if (h) assert.deepEqual(h.scenes, end.scenes.slice(0, n - 1));
   }
-  assert.equal(seen.size, end.scenes.length + 1); assert.deepEqual(holoWhole('hologram: x\nscene 4s: he'), { n: 0, cut: 0 });
+  assert.equal(seen.size, end.scenes.length + 1); { const { n, cut } = holoWhole('hologram: x\nscene 4s: he'); assert.deepEqual({ n, cut }, { n: 0, cut: 0 }); }
+  // told what it said last time, it says the same, and reads each line once
+  let so = null; for (let i = 0; i <= text.length; i += 3) { so = holoWhole(text.slice(0, i), so); assert.deepEqual(so, holoWhole(text.slice(0, i))); }
 });
 await ok('it can begin when the rest will be here in time, and not before', () => {
   assert.equal(canBegin({ seconds: 0, scenes: 0, took: 5 }), false);

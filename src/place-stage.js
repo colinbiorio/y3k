@@ -11,7 +11,7 @@
 // that frame.
 import * as THREE from 'three';
 import { EXPR_LIB } from './holo.mjs';
-import { eyeAt, WEATHERS } from './place.mjs';
+import { eyeAt, landUp, WEATHERS } from './place.mjs';
 
 const SKY_R = 92, FAR = 88, D = Math.PI / 180;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -290,11 +290,11 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
     uSun: bearing(p.sun?.a ?? 0, p.sun?.h ?? -20), uMoon: bearing(p.moon?.a ?? 30, p.moon?.h ?? 40), uSunS: new THREE.Vector2(p.sun?.size || 1, p.sun ? 1 : 0), uMoonS: new THREE.Vector2(p.moon?.size || 1, p.moon ? 1 : 0),
     uFogN: p.fog?.n || 0, uCloudN: p.clouds?.n || 0, uSeaY: p.sea?.y ?? -2, uSwell: p.sea ? p.sea.swell : -1, uStars: p.stars, uAur: new THREE.Vector2(p.aurora?.n || 0, 0), uAurC: rgb(p.aurora?.c || '#6dffb8'), uAurD: rgb(p.aurora?.c2 || '#8a6dff') });
-  let aim = null;
+  let aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
   /** This place is to be here now. at once: as it is, for a page that has just opened or a room that has just been entered. */
   function show(p, now = false) {
     // somewhere else begins where it was written from: what the last one had flown (`go`) is not carried into its hills
-    if (!place || place.title !== p.title) u.uGo.value.set(0, 0);
+    if (!place || place.title !== p.title) { u.uGo.value.set(0, 0); lift = null; } since = 0;
     place = p; want = p; aim = goal(p);
     // a light that was not there comes up where it is, and does not travel from wherever the last one was
     if (u.uSunS.value.y < 0.02) u.uSun.value.copy(aim.uSun); if (u.uMoonS.value.y < 0.02) u.uMoon.value.copy(aim.uMoon);
@@ -332,7 +332,17 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
       if (it.gone && it.fade <= 0) { leaving.delete(it); free(it); }
     }
     const e = still() ? { turn: 0, tilt: 0, rise: 0, x: 0, z: 0 } : eyeAt(place.eye, t, u.uVoice.value, u.uTap.value);
-    group.rotation.set(e.tilt * D, e.turn * D, 0, 'XYZ'); group.position.set(-e.x, -e.rise, -e.z).applyEuler(group.rotation); group.updateMatrixWorld();
+    const stand = (up) => { group.rotation.set(e.tilt * D, e.turn * D, 0, 'XYZ'); group.position.set(-e.x, -e.rise - up, -e.z).applyEuler(group.rotation); group.updateMatrixWorld(); };
+    stand(0);
+    // THE EYE IS NEVER IN THE GROUND (24 Dec 2026: a road from a photo stood over us, and its sky under). Where the land is
+    // higher than it, here or a little ahead of a way flown, the eye goes up over it, as a hand holds a bird over a hill.
+    if (camera && place.land && (lift === null || t - since > 0.1 || t < since)) {
+      since = t; inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); let top = -40;
+      for (const [ax, az] of ROUND) for (const s of goV.lengthSq() > 0 ? [0, 0.8] : [0]) top = Math.max(top, landUp(place.land, local.x + u.uGo.value.x + ax + goV.x * s, local.z + u.uGo.value.y + az + goV.y * s, t));
+      over = Math.max(0, Math.min(60, top + 0.9 - local.y)); if (lift === null) lift = over;
+    } else if (!place.land) over = 0;
+    lift += (over - (lift || 0)) * (1 - Math.exp(-dt * (over > lift ? 3 : 0.8)));
+    if (lift > 0.001) stand(lift);
     if (camera) { inv.copy(group.matrixWorld).invert(); local.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv); u.uEye.value.copy(local); for (const it of [...parts.values(), ...leaving]) if (it.key.startsWith('sky')) it.obj.position.copy(local); }
   }
   return {

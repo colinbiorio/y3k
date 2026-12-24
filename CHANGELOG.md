@@ -12,6 +12,13 @@ top, and move "(latest)" to it.*
   for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
   own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
   with a stand-in mind. Test: `test/ask-it.test.mjs`.
+- **2026-12-24** — **The newest parts, tried as a stranger would.**
+  Recovery codes, the copy of your data, shared holograms, places, the endless
+  performance and cutting in, on a private server with made-up people
+  (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was
+  made with is changed, and Settings says so. A hologram being written is read
+  once as it grows, not from its beginning at every word (`src/holo.mjs`
+  holoWhole).
 - **2026-12-24** — **Any place it wants.** Your AI makes the whole world
   around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
   have more control over its background, less 'choose a background' and more 'create any
