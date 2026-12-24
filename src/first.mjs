@@ -21,6 +21,9 @@ export const LOOK_MS = 4500, NAMED_MS = 7500;  // long enough to see the thing, 
 export const FIRST_FILM = Object.freeze({ id: 'first', by: 'written ahead', title: 'What it can be', once: true, text: `hologram: What it can be
 
 scene 8s:
+  sound sea quiet
+  sound pad D3 A3 E4 | B2 F#3 D4 soft
+  sound pluck A4 - - D5 - E5 - - every .5 quiet from 2
   make sea: math "x=20*u/tau-10, z=12*v/tau-7, y=-3.4, hue=.55+.04*sin(u*3)" | hull: ball 0 -2.7 0 2.7 .75 1 #a8703c | mast: cone 0 -2.6 0 0 3.6 0 .1 .1 #d9b98a | sail: cone 1.2 -1.5 0 .1 3.4 0 1.4 .05 white | moon: ball 5 6 -4 1.1 gold
   room deep space
   arrive 2.2s
@@ -36,6 +39,9 @@ scene 8s:
   glow = 1.2 if part == sail
 
 scene 8s:
+  sound wind quiet
+  sound strings G3 B3 D4 | A3 C#4 E4 soft
+  sound flute B4 | D5 | E5 | C#5 quiet
   make body: ball 0 0 0 .75 .7 2 #8fb4ff | head: ball 0 .3 2.3 .6 white | tail: cone 0 0 -1.4 0 .1 -4 .3 1 #6f8fe0 | right: cone .3 .2 0 6.4 .5 -1.2 1.3 .12 #b9ccff | left: cone -.3 .2 0 -6.4 .5 -1.2 1.3 .12 #b9ccff
   arrive 1.8s
   a = .1 + .65*sin(t*3.4)
@@ -49,6 +55,8 @@ scene 8s:
   glow = 1.1
 
 scene 8s:
+  sound choir D3 A3 D4 F#4 soft swell
+  sound bell D5 F#5 A5 - E6 - D6 - every .6 soft from 1
   stand cloud
   e = smooth(0, .5, s)
   rad = (.6 + 8*pow(i, .6))*e
@@ -61,7 +69,7 @@ scene 8s:
   hue = .1 + .55*i
   sat = .75*smooth(0, .25, i)
   glow = 1.7 - i
-  size = .7 + .6*r` });
+  size = (.7 + .6*r)*(1 + beat*step(.7, w))` });
 
 // a line typed when a name is asked for: "your name is Nova", or the name alone. Not a thing for it to become.
 export function nameFrom(text) {
