@@ -59,6 +59,7 @@ import { createHoloFlow } from './holo-flow.js';
 import { createPlaces } from './places.js';
 import { createFirst } from './first.mjs';
 import { tellOnce } from './way-back.js';
+import { createAsks } from './ask-it.mjs';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
@@ -3202,7 +3203,8 @@ function sayWord(text) {
 }
 function sendChat() {
   let text = chatInput.value.trim();
-  if (!text && !chatImageB64) return;
+  if (!text && !chatImageB64) { const a = asks.offer(); if (a) { chatInput.value = a; autoGrow(chatInput); } return; }   // written in the box, not sent
+  if (text) asks.said(text);
   // "/hologram a fox in snow" is asked of it, in words: the one word alone opens the ones it has made
   text = text.replace(/^\/holograms?[\s:]+(?=\S)/i, 'Make me a hologram: ');
   if (text && computerLine(text)) { chatInput.value = ''; collapseTyping(); return; }
@@ -3383,7 +3385,7 @@ function putArriveAway() {
   document.removeEventListener('click', onGlyph, true);
   arriveGo = null;
   const c = $('arrive'); if (c) { c.hidden = true; c.classList.remove('first', 'playing'); }
-  if (chatInput && saidBefore !== null) { chatInput.placeholder = saidBefore; saidBefore = null; }
+  if (chatInput && saidBefore !== null) { chatInput.placeholder = saidBefore; saidBefore = null; asks.show(); }
 }
 // THE FIRST MINUTE (src/first.mjs): what the body can do before it has a mind, on the guest's card, then the wake card.
 // An account's once in this browser; a guest's once a session, as the guest's card always was.
@@ -3412,6 +3414,16 @@ const first = createFirst({
     hide() { putArriveAway(); const g = $('arrive-go'); if (g) g.hidden = false; $('arrive-later').textContent = 'not now'; },
   },
 });
+// THE FIRST HOUR (src/ask-it.mjs): with a mind in, the box offers one thing at a time that can be asked of it. It follows
+// the page's own classes, so a room, a game, the life and kode all have the plain box.
+const asks = createAsks({
+  box: (line) => { if (chatInput && saidBefore === null && chatInput.placeholder !== line) { chatInput.placeholder = line; autoGrow(chatInput); } },
+  may: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
+  who: () => account?.id ?? null,
+  store: () => localStorage,
+});
+new MutationObserver(() => asks.show()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+window.addEventListener('y3k:model', () => asks.show());
 function firstMinute() {   // → true when it has begun
   const b = document.body.classList;
   if (!account || first.on || !b.contains('in-home') || b.contains('panel-open') || b.contains('in-code') || viewing() || document.querySelector('.holo:not([hidden])')) return false;
