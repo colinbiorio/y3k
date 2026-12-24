@@ -130,7 +130,7 @@ const hash01 = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.
 const PLAIN = [0.86, 0.9, 1];
 
 // Where 24,000 motes stand before a scene moves them, in the stage's own numbers.
-function standFor(scene, count, letters) {
+export function standFor(scene, count, letters) {
   if (scene.stand === 'make') {
     const s = standOn(scene.make, count, { letters, plain: PLAIN, number: scene.parts });
     if (s) {

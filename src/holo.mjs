@@ -24,7 +24,7 @@
 // THE STAGE: x to the person's right, y up, z toward them, each about -9 to 9,
 // the same space `make` draws in. Nothing is recentred: where a thing is said to
 // be is where it is, so a scene can have a small boat low on the left.
-import { MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
+import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
 
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
@@ -203,19 +203,20 @@ export function holoWhole(text) {
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
  *  → { title, scenes, moves, odd, seconds } or null when no scene stands. */
-export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {}) {
+export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept };
   let title = '', at = null, total = 0, last = Object.create(null);
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null) }, scene: kind === 'scene', moves: all, dos: 0 } });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null) }, scene: kind === 'scene', moves: all, dos: 0 } });
   const shut = () => {
     if (!at) return;
-    const { kind, ctx, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
+    const { kind, ctx, pieces: said, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
     if (kind === 'movement') { if (o.lines.length) { const mv = { name: o.name, seconds: o.seconds, what: o.say, lines: o.lines, src: o.src }; moves[o.name] = mv; all[o.name] = mv; } return; }
     const seconds = Math.min(HOLO_MAX_SECONDS - total, clampN(Math.max(o.seconds || 0, wordsTake(o.say)) || 5, 1.5, 30));
     if (seconds < 1 || scenes.length >= HOLO_MAX_SCENES) { note('there is no time left for it', 'scene ' + (o.say || '')); return; }
     total += seconds;
+    pieces?.push(said);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines });
   };
@@ -246,6 +247,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
           if (name && !said) note(`${name} is a word of mine already, so it cannot be a part`, piece);
           if (said && !names[said]) names[said] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };
           if (!said && !names[got.k] && !own(FN, got.k)) names[got.k] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };   // unnamed, it can be called what it is
+          at.pieces.push(tidyPart(nm ? nm[2] : piece, colorOf));
           at.make.push(got); (at.parts ||= []).push(said ? names[said].n : n);
         }
         continue;
@@ -266,6 +268,56 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
   scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1]; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; s.parts = p ? p.parts : null; } });
   if (!scenes.length && !Object.keys(moves).length) return null;
   return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, moves, odd, seconds: r2(total) };
+}
+// A line written again from what was understood of it, and never from how it was written: whatever its presence called
+// a value is v1, v2 … here. `called`: the names so far, one map to a scene or a movement.
+const plainNum = (v) => String(+(+v).toFixed(6)), LEVEL = Object.fromEntries(BIN.flatMap((ops, l) => ops.map((o) => [o, l + 1])));
+function exprText(e, called) {
+  const level = (n) => (n.k === 'if' ? 0 : LEVEL[n.k] || (n.k === 'neg' || n.k === 'not' ? 7 : n.k === 'sq' ? 8 : 9));
+  const w = (n, least) => (level(n) < least ? `(${exprText(n, called)})` : exprText(n, called)), a = e.a;
+  switch (e.k) {
+    case 'num': return String(e.v);
+    case 'var': return called.get(e.v) || e.v;
+    case 'fn': return `${e.f}(${a.map((n) => exprText(n, called)).join(', ')})`;
+    case 'if': return `${w(a[0], 1)} ? ${exprText(a[1], called)} : ${exprText(a[2], called)}`;
+    case 'neg': return '-' + w(a[0], 7);
+    case 'not': return '!' + w(a[0], 7);
+    case 'sq': return w(a[0], 9) + '^2';
+    default: return `${w(a[0], LEVEL[e.k])} ${e.k} ${w(a[1], LEVEL[e.k] + 1)}`;
+  }
+}
+function lineText(l, called, moveOf) {
+  const cond = l.cond ? ` if ${exprText(l.cond, called)}` : '';
+  if (l.op === 'do') return `do ${moveOf(l.name)} at ${plainNum(l.at)}${cond}`;
+  if (l.op === 'color') return `color ${l.c}${l.by ? ' by ' + exprText(l.by, called) : ''}${cond}`;
+  if (l.op === 'turn') return `turn ${l.axis} ${exprText(l.e, called)}${l.at.some(Boolean) ? ' about ' + l.at.map(plainNum).join(' ') : ''}${cond}`;
+  const more = '+-*/'.includes(l.e.k) && l.e.a[0].k === 'var' && l.e.a[0].v === l.v, e = exprText(more ? l.e.a[1] : l.e, called);
+  if (!WRITES.includes(l.v) && !called.has(l.v)) called.set(l.v, `v${called.size + 1}`);
+  return `${called.get(l.v) || l.v} ${more ? l.e.k : ''}= ${e}${cond}`;
+}
+/** A film as somebody else may have it (Colin's holograms, shared): its title, its words, and what is seen. It is
+ *  written again from what was read, so nothing else can go along: not a note between the lines, a line that failed or
+ *  what a movement is for, and not the names its presence gave to parts, movements and values either, which nobody is
+ *  shown before they say yes. The movements it does come with it, but for the ones everybody begins with.
+ *  → { title, seconds, text, words }, or null. */
+export function publicHolo(text, { colorOf, roomOf, kept = {}, first = {} }) {
+  const pieces = [], film = readHolo(text, { colorOf, roomOf, kept: { ...first, ...kept }, pieces });
+  if (!film?.scenes.length) return null;
+  const all = { ...first, ...kept, ...film.moves }, out = [`hologram: ${film.title}`], moved = new Map();
+  for (const n of usedBy(film.scenes, all)) {
+    if (first[n] && moveText(all[n]) === moveText(first[n])) continue;
+    moved.set(n, 'own' + String.fromCharCode(97 + Math.floor(moved.size / 26), 97 + moved.size % 26));
+    const called = new Map(); out.push(`movement ${moved.get(n)} ${all[n].seconds}s`, ...all[n].lines.map((l) => '  ' + lineText(l, called)));
+  }
+  film.scenes.forEach((s, i) => {
+    const called = new Map();
+    out.push(`scene ${s.seconds}s: "${s.say}"`, ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
+      ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
+  });
+  const shared = out.join('\n'), back = readHolo(shared, { colorOf, roomOf, kept: first });
+  if (shared.length > HOLO_MAX_TEXT || back?.scenes.length !== film.scenes.length || back.odd.length) return null;
+  const words = film.scenes.flatMap((s) => [s.say, ...(s.make || []).filter((p) => p.k === 'word').map((p) => p.t)]).filter(Boolean);
+  return { title: film.title, seconds: film.seconds, text: shared, words: [...new Set(words)] };
 }
 /** A movement as the text it is kept in. */
 export const moveText = (m) => `movement ${m.name} ${m.seconds}s${m.what ? ': ' + m.what : ''}\n  ${m.src.join('\n  ')}`;

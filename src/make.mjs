@@ -13,7 +13,7 @@
 // to 9; decimals welcome. Nothing has to fit: the whole is centred and scaled
 // to the body afterwards, so only the proportions between parts are said.
 
-import { formula, skinOf, FORMULA_MAX } from './formula.mjs';
+import { formula, skinOf, FORMULA_MAX, unnamed } from './formula.mjs';
 
 export const MAKE_MAX_BLOCK = 1800;   // characters: a surfer on a wave is about 500
 export const MAKE_MAX_PARTS = 32;
@@ -153,6 +153,15 @@ export function readMade(text, colorOf, odd = null) {
     if (p) out.push(p); else if (odd) odd.push(piece.trim().slice(0, 40));
   }
   return out.length ? out : null;
+}
+/** One part as only what was read of it: a word nothing understood is left out, so text meant for nobody cannot travel in it. */
+export function tidyPart(piece, colorOf) {
+  const odd = []; if (!readMade(piece, colorOf, odd)) return null;
+  const q = /["“”]([^"“”]{1,600})["“”]/.exec(piece), src = q ? piece.slice(0, q.index) + ' ' + piece.slice(q.index + q[0].length) : piece, un = new Set(odd);
+  let letters = q ? ` "${q[1]}"` : '';
+  const out = (src.toLowerCase().match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|[-+]?(?:\d+\.?\d*|\.\d+)|[a-z]+/g) || []).filter((t) => !un.has(t))
+    .map((t) => { if (letters && ['word', 'math'].includes(KIND_OF[t])) { t += KIND_OF[t] === 'math' ? ` "${unnamed(q[1])}"` : letters; letters = ''; } return t; });
+  return out.join(' ');
 }
 
 // Said back in the words it was written in: what the presence reads of itself,

@@ -38,11 +38,25 @@ const GIVEN = ['u', 'v', 'theta', 'phi'], CONST = { pi: Math.PI, tau: TAU, e: Ma
 const OUT = ['x', 'y', 'z', 'r', 'hue'];
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+const TOKS = /\d+\.?\d*|\.\d+|[a-z]\w*|[-+*/^(),=;]|\S/g;
+const plain = (text) => String(text || '').toLowerCase().replace(/θ/g, 'theta').replace(/[φϕ]/g, 'phi').replace(/π/g, 'pi').replace(/[·×]/g, '*').replace(/[−–]/g, '-').replace(/\*\*/g, '^').replace(/\s+/g, ' ');
+/** The same formula with the names somebody made up for its values swapped for single letters: for a shared copy, whose
+ *  viewers are never shown them (holo.mjs publicHolo). */
+export function unnamed(text) {
+  const said = new Map();
+  const toks = (plain(text).match(TOKS) || []).map((t) => {
+    if (!/^[a-z]/.test(t) || has(FN, t) || has(CONST, t) || GIVEN.includes(t) || OUT.includes(t)) return t;
+    if (!said.has(t)) said.set(t, 'abcdfghijklm'[said.size] || 'n');
+    return said.get(t);
+  });
+  return toks.reduce((s, t) => s + (/\w$/.test(s) && /^[\w.]/.test(t) ? ' ' : '') + t, '');
+}
+
 // → { ball, hue, at(u, v, out) } writing x, y, z (and hue in out[3]), or null when it cannot be read
 function read(text) {
-  const src = String(text || '').toLowerCase().replace(/θ/g, 'theta').replace(/[φϕ]/g, 'phi').replace(/π/g, 'pi').replace(/[·×]/g, '*').replace(/[−–]/g, '-').replace(/\*\*/g, '^').replace(/\s+/g, ' ');
+  const src = plain(text);
   if (!src.trim() || src.length > FORMULA_MAX) return null;
-  const toks = src.match(/\d+\.?\d*|\.\d+|[a-z]\w*|[-+*/^(),=;]|\S/g) || [];
+  const toks = src.match(TOKS) || [];
   const slot = new Map(GIVEN.map((n, i) => [n, i])), env = new Float64Array(GIVEN.length + MAX_NAMES), lines = [];
   let i = 0, nodes = 0, deep = 0;
   const no = () => { throw new SyntaxError('formula'); };
