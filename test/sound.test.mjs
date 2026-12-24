@@ -57,7 +57,7 @@ ok('numbers in their ranges and nothing else; no feeling and nobody is named', (
 });
 ok('it is off until they say yes, and what is not for it is not measured', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), line = main.slice(main.indexOf('\nfunction spokenLine('), main.indexOf('\n}\n', main.indexOf('\nfunction spokenLine(')));
-  assert.ok(line.indexOf('if (was === true)') < line.indexOf('sounded(')); assert.match(main, /keepsSound: \(\) => voiceMode && !dictation && hearsHow\(\)/);
+  assert.ok(line.indexOf('if (was === true)') < line.indexOf('sounded(')); assert.match(main, /keepsSound: \(\) => voiceMode && !dictation && \(hearsHow\(\) \|\| soundOn\(\)\)/);
   assert.match(main, /return on === null \? howVisit === true : on/);
   const legal = readFileSync(new URL('../legal.html', import.meta.url), 'utf8'); assert.ok(legal.includes('id="terms-sound"'));
 });

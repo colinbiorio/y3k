@@ -243,7 +243,7 @@ await ok('the microphone opens only on a yes, said in the words of the terms; sw
   assert.match(fnOf('micAgreed'), /kind: 'microphone', terms: 'terms-hearing'/);
   const at = MAIN.indexOf("$('chat-voice').addEventListener('click', (ev) => {"), end = MAIN.indexOf('\n});\n', at) + 5;
   const log = []; let press = null, answer = null;
-  new Function('d', `const { log, voice, airden, micAgreed, $ } = d, howAgreed = async () => {}; let voiceMode = false, busy = false, dictation = null;
+  new Function('d', `const { log, voice, airden, micAgreed, $ } = d, howAgreed = async () => {}, askSound = () => {}; let voiceMode = false, busy = false, dictation = null;
     const dismissHint = () => {}, showCaption = () => {}, chatInput = {}, toast = () => {}, startVoiceMode = () => { voiceMode = true; log.push('on'); }, stopVoiceMode = () => { voiceMode = false; log.push('off'); };
     ${MAIN.slice(at, end)}`)({ log, voice: { sttSupported: true }, airden: { stop: () => log.push('quiet') }, micAgreed: async () => { log.push('asked'); return answer; }, $: () => ({ addEventListener: (_, fn) => { press = fn; } }) });
   const run = async (a) => { answer = a; press({ isTrusted: true }); await new Promise((r) => setTimeout(r, 5)); return log.splice(0); };
