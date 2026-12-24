@@ -28,6 +28,11 @@ top, and move "(latest)" to it.*
   much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
   so far). Past that the rest of a scene's movement is left out, and the page
   says so in a line.
+- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
+  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
+  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
+  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
+  `test/there.test.mjs`.
 - **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
   THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
   near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a

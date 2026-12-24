@@ -11,6 +11,8 @@ import { KIND_IDS } from '../src/game/kinds.js';
 import { LIGHT_NAMES } from '../src/game/lights.js';
 import { PLACES as KEPT } from '../src/game/state.js';
 import * as T from '../src/there.mjs';
+import { asksToSee, looksTo, EYES, UNEYES } from '../src/there.mjs';
+import { toPrompt } from '../own-relay.mjs';
 import { scrubTags, extractMoodSpeech, readsIn } from '../src/tags.mjs';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log(`  ✓ ${name}`); };
@@ -77,7 +79,21 @@ ok('round, up and look last a while and end; close holds; beside ends anything',
 });
 ok('it goes only with a line said there, from its own person\'s home, and nothing asks a mind by itself', () => {
   const m = read('src/main.js'), s = read('server.mjs');
-  assert.ok(m.includes('there: hosting && browse ? thereOf(social.there()) : null')); assert.equal(s.split('const thereHere = browses ? thereFrom(thereAsked) : null').length, 3);
+  assert.ok(m.includes('const there = hosting && browse ? thereOf(social.there()) : null;')); assert.equal(s.split('const thereHere = browses ? thereFrom(thereAsked) : null').length, 3);
   assert.ok(s.includes('if (there?.beside && out?.walk) o.walk = out.walk;'));
+});
+ok('its own eyes: only when asked what it sees, only beside them, never in the town', () => {
+  for (const t of ['what do you see?', 'look at that', 'what is this place', 'isn’t it beautiful', 'What’s over there?', 'describe the view']) assert.ok(asksToSee(t), t);
+  for (const t of ['', null, 'go on ahead', 'how was your day', 'tell me a joke', 'I am tired']) assert.ok(!asksToSee(t), String(t));
+  for (const [t, to] of [['look at Mount Gower', 0], ['is that lidgbird?', 1], ['can you see me?', 'them'], ['how do I look', 'them'], ['what do you see', null], ['', null]]) assert.equal(looksTo(t), to, t);
+  assert.equal(thereFrom({ ...thereOf(G()), eyes: true }).eyes, true); assert.equal(thereOf(G()).eyes, undefined);
+  for (const o of [{ place: 'town' }, { beside: false }]) assert.equal(thereFrom({ ...thereOf(G(o)), eyes: true })?.eyes, undefined, JSON.stringify(o));
+  assert.match(THERE_HINT('Ann', { ...thereOf(G()), eyes: true }), /your own eyes see/); assert.ok(!THERE_HINT('Ann', thereOf(G())).includes('your own eyes'));
+  const said = (o) => toPrompt([{ role: 'user', content: 'what do you see?' }], 'aGk=', 9000, o);
+  assert.ok(said({ carried: true, eyes: true }).includes(EYES)); assert.ok(said({ eyes: true }).includes(UNEYES)); assert.ok(!said({ carried: true }).includes(EYES));
+  const m = read('src/main.js'), s = read('server.mjs'), b = read('src/brain.js');
+  assert.ok(m.includes("there.place !== 'town' && theirs && !image && asksToSee(said)"), 'their own picture or camera comes first, and a turn nobody spoke takes none');
+  assert.equal(s.split('!!image && thereHere?.eyes === true').length, 3); assert.ok(b.includes('there && { ...there, eyes: false }'), 'the second road carries no such picture, and says none');
+  assert.ok(read('src/own-brain.js').includes('.replace(EYES, UNEYES)'));
 });
 console.log(`there: ${passed} checks passed`);
