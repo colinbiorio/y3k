@@ -207,6 +207,7 @@ body.cam-on #cam-popup { opacity: 1; transform: none; pointer-events: auto; }
 #cam-popup.min #cam { height: 0; }
 #cam-popup.min { width: 132px; }
 
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .caption {
   position: fixed;
   left: 50%;

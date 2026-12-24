@@ -133,4 +133,14 @@ await ok('a sheet: focus goes in, what lies behind it is inert (not a question a
   assert.match(read('src/inert-hidden.js'), /consent-scrim/, 'a question asked over a sheet is not named among what stays over it');
 });
 
+{ // Escape in a room for reading goes home; not where the key is the room's own, and never over words being written
+  const { leaveRoom, READING } = await import('../src/inert-hidden.js'); const { readFileSync } = await import('node:fs');
+  const press = (lit, target = {}) => { const log = [], els = Object.fromEntries([...READING, 'nav-world', 'nav-games', 'nav-orb'].map((id) => [id, { classList: { contains: (c) => c === 'on' && id === lit }, click: () => log.push('home'), focus: () => log.push('focus') }])); const went = leaveRoom({ target, preventDefault: () => log.push('kept') }, { getElementById: (id) => els[id] || null }); return [went, log.join(' ')].join(':'); };
+  for (const id of READING) assert.equal(press(id), 'true:kept home focus');
+  for (const id of ['nav-world', 'nav-games', 'nobody']) assert.equal(press(id), 'false:');
+  assert.equal(press('nav-search', { tagName: 'INPUT', value: 'mo' }), 'false:'); assert.equal(press('nav-search', { tagName: 'INPUT', value: '' }), 'true:kept home focus');
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /if \(who !== 'you' && !\(replySpeaker && voice\.ttsSupported\)\) \$\('told'\)\.textContent/);
+  console.log('  ok  Escape in a room for reading is the way home, and a line nobody says aloud is told');
+}
+
 console.log(`\n${passed} checks passed.`);

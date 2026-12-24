@@ -2113,6 +2113,8 @@ function showCaption(text, who) {
   const el = $('caption');
   el.innerHTML = who === 'you' ? `<span class="you">you</span>${escapeHtml(text)}` : escapeHtml(text);
   el.classList.add('show');
+  // a reply is said aloud (runReply's speaker), so a screen reader is left to listen; a line of the site's own is only drawn, so it is told
+  if (who !== 'you' && !(replySpeaker && voice.ttsSupported)) $('told').textContent = String(text || '');
   clearTimeout(captionTimer);
   // Y3K's own lines linger; live transcripts get replaced as you speak.
   if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), 6000);

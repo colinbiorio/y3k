@@ -245,6 +245,8 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     }
     $('nav-code')?.classList.toggle('on', v === 'code');
     $('nav-life')?.classList.toggle('on', v === 'life');
+    // the lit glyph is which room this is; said too, not only shown
+    for (const g of document.querySelectorAll('.nav-btn')) { if (g.classList.contains('on')) g.setAttribute('aria-current', 'page'); else g.removeAttribute('aria-current'); }
     $('home-search').hidden = v !== 'search';
     // The discover furniture belongs to discover alone — left up, it framed the
     // feed with filters that had nothing to filter.
