@@ -5,13 +5,21 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Walk through the town it lives in** (y3kode 0.3.51; `y3k-code/walk.mjs`, `src/life.js`).
+- **2026-12-24** (latest) — **Walk through the town it lives in** (y3kode 0.3.52; `y3k-code/walk.mjs`, `src/life.js`).
   Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
   the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
   life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
   Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
   it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
   neither woken nor changed. "let it dream" goes back.
+- **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
+  `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
+  stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
+  one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy
+  work spends least at 300k; it used to say that a smaller room always spends less, which its own steps, replayed, do not
+  bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
+  "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
+  kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
 - **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows

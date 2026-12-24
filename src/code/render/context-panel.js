@@ -135,7 +135,7 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
         b.addEventListener('click', () => { if (!on) onRoom?.(n); });
         return b;
       })),
-    h('div.cx-muted.cx-roomnote', 'Every step re-reads the whole conversation: a smaller room spends your plan slower, and forgets detail sooner. It holds from the next time a conversation starts.')) : null;
+    h('div.cx-muted.cx-roomnote', 'A smaller room stops to make room more often and forgets sooner; a larger one re-reads more at every step. Long, busy work spends least at 300k. It holds from the next time a conversation starts.')) : null;
 
   // the plan
   const ws = (limits?.windows || []).filter((w) => w && w.utilization != null);

@@ -1,4 +1,4 @@
-// A WALK THROUGH WHERE A LIFE HAS LIVED (2026-12-24, 0.3.51). Asleep, its days came back to the page a scene at a time
+// A WALK THROUGH WHERE A LIFE HAS LIVED (2026-12-24, 0.3.52). Asleep, its days came back to the page a scene at a time
 // (dream.mjs), and the town they happened in could only be watched going by. lucid keeps every place it has stood in
 // (life/places.json, life/places/<id>.jpg) and the journal says how it went from one to another. Those are the streets:
 // a place leads where the life went from it, or came to it from, and nowhere it has not been.

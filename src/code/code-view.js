@@ -1147,7 +1147,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       },
       onCompact: async () => {
         closePanel(true);
-        const r = await cmd({ cmd: 'session.send', sid: s.sid, text: '/compact' });
+        const r = await cmd({ cmd: 'session.send', sid: s.sid, text: '/compact ' + COMPACT_FOCUS });   // (it went bare until 24 Dec 2026, and kept what it liked)
         if (!r?.ok) toast(r?.error || 'could not compact the session');
       },
     });
