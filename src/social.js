@@ -9,12 +9,9 @@
 import { faceStyle } from './face.mjs';
 import { getBrainConfig, canLive, keyFields, noBrain, reloaded, STALE_PAGE } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
-import { createChess, wantsChessReturn } from './chess.js';
-import { createTwenty } from './twenty.js';
-import { createLifeView } from './life.js';
+import { later } from './later.mjs';
 import { createWorldGate } from './game/gate.js';
 import { createMine } from './mine.js';
-import { createFrequencies } from './frequencies.js';
 import { MEDIA_CAPS, MAX_MEDIA, POST_BODY_MAX, POST_TOO_LARGE, ANIMATED, tooLarge } from './media-rules.mjs';
 import { shrinkPicture, movingPicture } from './picture.js';
 
@@ -48,6 +45,9 @@ const jpost = (url, body) => fetch(url, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
 }).then((r) => r.json());
 
+// (chess.js sets it before it sends someone to lichess, wantsChessReturn: read here without bringing chess)
+const chessReturn = () => { try { return sessionStorage.getItem('y3k.chess.return') === '1'; } catch { return false; } };
+
 export function createSocial({ watchHolo = () => {}, body, showCaption, getAccount, onEnterRoom, reader, windows, reloadPresence, play, code, games, life, onView = null }) {
   // Home is the orb by default; feed / live / search / profile open over it.
   let view = 'orb';       // 'orb' | 'feed' | 'search' | 'live' | 'profile'
@@ -57,13 +57,15 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   let pollTimer = 0;
   // The chessboard. Lives outside the view switch so its stream survives a
   // wander to the feed — the presence keeps playing while you are elsewhere.
-  const chess = createChess({ getAccount, toast: toastOnce });
+  // Chess, twenty questions, life and the frequencies come when they are first opened (src/later.mjs, 24 Dec 2026).
+  const sorry = () => toastOnce('That did not load. Reload the page and try again.');
+  const chess = later(async () => (await import('./chess.js')).createChess({ getAccount, toast: toastOnce }), { sorry });
   // Twenty questions (src/twenty.js, 2026-10-19), the games glyph's second
   // game. Its game, too, outlives a wander. Its lines go to the caption and
   // the body beats as a reply's do; the mood, the voice and the microphone
   // are main.js's (`games`), the same hands the conversation uses; and what
   // you type to it comes from the chat bar (twentyHear, below, 2026-10-25).
-  const twenty = createTwenty({ getAccount, toast: toastOnce, caption: (t, w) => showCaption(t, w), beat: (name, n) => body.beat(name, n), ...(games || {}) });
+  const twenty = later(async () => (await import('./twenty.js')).createTwenty({ getAccount, toast: toastOnce, caption: (t, w) => showCaption(t, w), beat: (name, n) => body.beat(name, n), ...(games || {}) }), { sorry });
   // Which game the games glyph opens: the one chosen last on this visit,
   // chess until another is. A chess invitation still opens chess.
   let lastGame = 'chess';
@@ -91,7 +93,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // `?life=<username>` watches someone's shared, published life (life.js):
   // the page opens on it, and asks nothing of this computer
   const lifeWatch = (() => { try { return new URL(location.href).searchParams.get('life') || ''; } catch { return ''; } })();
-  const lifeView = createLifeView({ toast: toastOnce, ...(life || {}), ...(lifeWatch ? { watch: lifeWatch } : {}) });
+  const lifeView = later(async () => (await import('./life.js')).createLifeView({ toast: toastOnce, ...(life || {}), ...(lifeWatch ? { watch: lifeWatch } : {}) }), { sorry });
   // y3kode is loaded only when someone opens it: most visitors never will,
   // and none of it should weigh on the first paint.
   let codeView = null;
@@ -152,7 +154,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // wherever you are in the house.
   const onNeedsYou = (on) => $('nav-code')?.classList.toggle('needs-you', !!on);
   const mine = createMine({ toast: toastOnce });
-  const frequencies = createFrequencies({ toast: toastOnce });   // real physics is the invariant (9 Nov 2026)
+  const frequencies = later(async () => (await import('./frequencies.js')).createFrequencies({ toast: toastOnce }), { sorry });   // real physics is the invariant (9 Nov 2026)
 
   // --- avatars ---------------------------------------------------------------
   // A presence's face is its own body, small (face.mjs): the form it made, in the
@@ -1199,7 +1201,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
       ch.addEventListener('click', async () => {
         if (!getAccount()) { toastOnce('sign in — your presence plays.'); return; }
         ch.disabled = true;
-        const ok = await chess.sendChallenge(p.handle);
+        const ok = await chess.get().then((c) => c.sendChallenge(p.handle), () => { sorry(); return false; });
         ch.disabled = false;
         if (ok) ch.textContent = 'challenged';
       });
@@ -1467,12 +1469,13 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     if (!list.length && $('home-search').value.trim()) grid.innerHTML = '<div class="home-empty">no presences match.</div>';
   }
 
+  let landed = false;   // what the page was opened for is shown once; home again, later, is the orb
   function enterHome() {
     // Back from a full-page lichess OAuth redirect (the popup path never
     // leaves): land on the chess screen, not the orb. Checked HERE because
     // this is the first moment home is actually real — a timeout at module
     // load raced the boot and could fire against a page still gated.
-    showView(wantsChessReturn() ? 'chess' : lifeWatch ? 'life' : 'orb');
+    showView(landed ? 'orb' : chessReturn() ? 'chess' : lifeWatch ? 'life' : 'orb'); landed = true;
     clearInterval(pollTimer);
     // keep the open panel's rings + counts fresh — while anyone can see them:
     // a hidden tab has nobody to show a count to, and its fetches and diffs

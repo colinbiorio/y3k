@@ -1830,8 +1830,7 @@ function showHome() {
   // Establish the home context once; keep an active broadcast/autonomy alive as
   // you move across the feed/search/live panels (they overlay home).
   if (!(room && room.mode === 'host')) homeContext();
-  social.enterHome();
-  social.showView('orb');
+  social.enterHome();   // (it shows the orb, or what the page was opened for)
 }
 
 // Watch someone's live stream: leave your own presence's space (stopping your

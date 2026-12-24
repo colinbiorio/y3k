@@ -8,7 +8,8 @@
 //  - It only reads: life.walk and life.place, from y3kode on this computer. Nothing is kept here, sent on, or thought of.
 //  - The numbers are here, with no page and no three (the suite runs them); town-art.js draws them.
 import { createFolk } from './folk.js';
-import { versionAtLeast, LIFE_WALK_ENGINE, lightNow, holdFor } from '../life.js';
+import { LIFE_WALK_ENGINE, lightNow, holdFor } from '../life.js';
+import { versionAtLeast } from '../version.mjs';
 
 export const NEAR = 6;               // m: this close to a place, one has come to it
 export const HEARD = 11;             // m: what was said there is heard
