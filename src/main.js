@@ -1428,8 +1428,8 @@ const social = createSocial({
 // conversation read through it, into the one reading window.
 const reading = createReading({ reader, social, ownPlan: onOwnPlan });
 const tend = createTend({
-  onBack: () => setTimeout(() => leftWord.look(), 5000),   // after its receipt has been read
   reading,
+  onBack: () => setTimeout(() => leftWord.look(), 5000),   // after its receipt has been read
   getOwnHandle: () => myPresence?.handle || null,   // the game is played by the account's own presence
   body,
   social,
