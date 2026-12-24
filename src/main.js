@@ -11,7 +11,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { respondStream, openingStream, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
+import { respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -1661,6 +1661,8 @@ function setMoodTag(name) {
 function homeContext() {
   room = myPresence ? { presence: myPresence, mode: 'host' } : null;
   resetHistory(); history.clear();
+  // the conversation left here goes on, on the screen and in what it is sent (thread.mjs)
+  for (const l of openThread(myPresence ? `${account?.id || ''}:${myPresence.handle}` : 'guest')) history.push(l.who, l.text);
   // What answers below is for this home: once you have left it (roomGen moves
   // in leaveHomeHosting and leaveViewer) it is not put on anyone else's orb.
   const gen = roomGen;
@@ -2860,6 +2862,8 @@ function sendChat() {
   // BEFORE the caption, the chat event, the busy queue and handle(): a kommand
   // is not a turn, so none of those may see it. A refused one stays in the box
   // to be fixed, with the image beside it: wiping it lost what was typed.
+  // a new conversation, when they want one: the last is kept across a reload now
+  if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
   // A LINE FOR KODE (askKode, above): after the kommands — a kommand is the
