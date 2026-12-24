@@ -50,6 +50,8 @@ export const COPIED = {
   '.usage.json': ['spending', (d, me) => own(d, me.uid)],
   '.first-replies.json': ['firstReplies', (d, me) => own(d?.used, me.uid)],
   '.hours.json': ['itsOwnHours', (d, me) => { const r = own(d, me.uid); return r && { on: !!r.h, ...few(r, ['agreed', 'last', 'total']) }; }],
+  // kode from another device (far.mjs): which computers they named, never the hash of a computer's key
+  '.far.json': ['kodeFromAfar', (d, me) => Object.values(own(d, me.uid) || {}).map((r) => few(r, ['name', 'added', 'seen']))],
   '.life-keys.json': ['lifePage', (d, me) => { const r = own(d, me.uid); return r && { shared: !!r.shared, ...few(r, ['made']) }; }],
   '.safety.json': ['safety', (d, me) => ({ blocked: own(d?.blocks, me.uid), reported: arr(d?.reports).filter((r) => r.byUid === me.uid).map((r) => few(r, ['t', 'kind', 'ref', 'reason', 'done'])) })],
   '.world.json': ['world', (d, me) => {

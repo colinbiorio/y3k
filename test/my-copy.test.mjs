@@ -38,6 +38,7 @@ put('.matches.json', [{ w: { pid: P, uid: U }, b: { pid: Q, uid: V }, from: P, s
 put('.phraszle.json', { progress: both(U, ['l1'], ['NOT-YOURS']), blocks: [{ lid: 'l1', by: V, answer: 'NOT-YOURS' }, { lid: 'l2', by: U, answer: 'my block' }] });
 put('.phraszle-log.json', [{ uid: U, lid: 'l1', attempt: 2 }, { uid: V, lid: 'NOT-YOURS' }]);
 put('.first-replies.json', { usd: 4.44, used: both(U, 3, 9) });
+put('.far.json', both(U, { e1: { h: 'FAR-SECRET', name: 'my own laptop', added: 5, seen: 6 } }, { e2: { h: 'NOT-YOURS', name: 'NOT-YOURS' } }));
 put('.hours.json', both(U, { h: 'HOURS-SECRET', agreed: 5 }, { h: 'NOT-YOURS' })); put('.life-keys.json', both(U, { hash: 'LIFE-SECRET', shared: true }, { hash: 'NOT-YOURS' }));
 put('.safety.json', { blocks: both(U, [Q], [P]), sent: {}, reports: [{ byUid: U, kind: 'post', reason: 'my report', note: 'FOR-THE-HOUSE' }, { byUid: V, by: 'NOT-YOURS', ref: 'wren', reason: 'NOT-YOURS' }] });
 put('.world.json', { settlements: both(P, { name: 'my society', hails: [{ from: Q, text: 'hello wren' }] }, { name: 'NOT-YOURS' }), artifacts: [{ maker: Q, forPid: P, text: 'a gift' }, { maker: Q, text: 'NOT-YOURS' }], ways: [{ origin: P, text: 'my way', holders: [P, Q] }], voices: [{ from: Q, to: 'p-other', text: 'NOT-YOURS' }], met: { [`${P}|${Q}`]: 1, 'p-other|p-x': 1 } });
@@ -48,6 +49,7 @@ await ok('all of theirs is in it, and nobody else\'s is, nor any secret', async 
   for (const [f, [name]] of Object.entries(COPIED)) assert.ok(c[name] !== undefined, `${f} is missing from the copy (${name})`);
   for (const s of ['mine in .journal.json', 'mine in .usage.json', 'mine in the shelf', 'a letter to wren', 'my post', 'my comment', 'my block', 'my society', 'hello wren', 'a gift', 'my way', 'my report', 'a thought of its own', 'wren@example.com', 'https://yearthreethousand.com/media/file-1']) assert.ok(text.includes(s), 'missing: ' + s);
   for (const s of ['NOT-YOURS', 'SECRET', 'FOR-THE-HOUSE', 'declined', V, Q, P, '4.44']) assert.ok(!text.includes(s), 'it holds ' + s);
+  assert.deepEqual(c.kodeFromAfar, [{ name: 'my own laptop', added: 5, seen: 6 }]);   // the computers they named for kode from another device, without a key's hash
   assert.deepEqual([c.posts[0].up, c.posts[0].down], [1, 1]); assert.equal(c.chess[0].status, 'expired'); assert.deepEqual(c.following, ['@moss']); assert.deepEqual(c.world.met, ['@moss']); assert.equal(c.safety.reported.length, 1); assert.deepEqual(Object.keys(c.journal), ['@wren']); assert.deepEqual(c.account.signsInWith, ['google']);
 });
 await ok('someone new has a small one; nobody has none; a file that cannot be read is said, not left out', async () => {
