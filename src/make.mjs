@@ -249,6 +249,19 @@ function solid(p, letters) {
   return s;
 }
 
+// Which mote is where round the body, band by band: the same for every form, so
+// worked out once.
+const known = new Map();
+function bearingsOf(count, band) {
+  if (known.has(count)) return known.get(count);
+  const golden = Math.PI * (3 - Math.sqrt(5)), out = new Uint32Array(count);
+  for (let b = 0; b < count; b += band) {
+    const m = Math.min(band, count - b), at = Array.from({ length: m }, (_, j) => { const a = golden * (b + j); return [Math.atan2(Math.sin(a), Math.cos(a)), b + j]; }).sort((x, y) => x[0] - y[0]);
+    at.forEach((x, j) => { out[b + j] = x[1]; });
+  }
+  known.set(count, out); return out;
+}
+
 // Stand `count` motes on it. Deterministic: the same sentence is the same body.
 //
 //   pos   xyz a mote, centred and scaled so the farthest is at 1
@@ -327,17 +340,21 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1] } 
   let far = 0;
   for (let i = 0; i < count; i++) far = Math.max(far, Math.hypot(P[i * 3] - mid[0], P[i * 3 + 1] - mid[1], P[i * 3 + 2] - mid[2]));
   const sc = 1 / Math.max(1e-6, far);
-  // by height, then by bearing inside each band, as the motes themselves lie
-  const order = Array.from({ length: count }, (_, i) => i).sort((a, b) => P[b * 3 + 1] - P[a * 3 + 1] || a - b);
-  const golden = Math.PI * (3 - Math.sqrt(5)), band = Math.max(8, Math.round(Math.sqrt(count) * 1.6));
+  // by height, then by bearing inside each band, as the motes themselves lie.
+  // (Numbers sorted as numbers, the place carried in the low digits: this runs
+  // between two frames, and a comparator over 24,000 took most of one.)
+  const band = Math.max(8, Math.round(Math.sqrt(count) * 1.6)), bearings = bearingsOf(count, band), K = 65536;
+  const key = new Float64Array(count);
+  for (let i = 0; i < count; i++) key[i] = Math.round((hi[1] - P[i * 3 + 1]) * sc * 4e6) * K + i;
+  key.sort();
   const pos = new Float32Array(count * 3), partOf = new Float32Array(count), joint = new Int16Array(count);
   const painted = S.some((x) => x.rgb), rgb = painted ? new Float32Array(count * 3) : null;
   for (let b = 0; b < count; b += band) {
-    const m = Math.min(band, count - b);
-    const here = order.slice(b, b + m).map((i) => [Math.atan2(P[i * 3 + 2] - mid[2], P[i * 3] - mid[0]), i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-    const motes = Array.from({ length: m }, (_, j) => { const i = b + j, a = golden * i; return [Math.atan2(Math.sin(a), Math.cos(a)), i]; }).sort((x, y) => x[0] - y[0]);
+    const m = Math.min(band, count - b), here = new Float64Array(m);
+    for (let j = 0; j < m; j++) { const i = key[b + j] % K; here[j] = Math.round((Math.atan2(P[i * 3 + 2] - mid[2], P[i * 3] - mid[0]) + 4) * 1e6) * K + i; }
+    here.sort();
     for (let j = 0; j < m; j++) {
-      const from = here[j][1], to = motes[j][1], x = S[own_[from]];
+      const from = here[j] % K, to = bearings[b + j], x = S[own_[from]];
       for (let k = 0; k < 3; k++) pos[to * 3 + k] = (P[from * 3 + k] - mid[k]) * sc;
       partOf[to] = x.id; joint[to] = x.joint;
       if (rgb) { const c = x.rgb || plain; for (let k = 0; k < 3; k++) rgb[to * 3 + k] = Math.min(1, c[k] * light[from]); }
