@@ -2543,7 +2543,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   };
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, onText: (t) => { air(); cb.onText?.(t); }, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
