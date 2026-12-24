@@ -49,7 +49,7 @@ console.log('the tools:');
 await ok('listed only for a session that carries its memory, and Claude Code is never asked about them', async () => {
   const orb = createOrb({ emit: () => {}, selfOf: (sid) => sid === 'withself' });
   assert.deepEqual((await orb.rpc('plain', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb']);
-  assert.deepEqual((await orb.rpc('withself', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall']);
+  assert.deepEqual((await orb.rpc('withself', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist']);
   assert.match((await orb.rpc('withself', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /Your memory is with you here too/);
   assert.doesNotMatch((await orb.rpc('plain', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /memory/);
   const r = await orb.rpc('plain', call('journal', { text: 'a line' }));
@@ -106,6 +106,47 @@ await ok('a recall: its own lines, dated, labelled where they were kept, and fen
   assert.match(text, /\n- 2026-11-01: The sea\.$/);
 });
 
+await ok('the checklist: what it asks is checked, goes through the page, and comes back as the list, fenced', async () => {
+  const seen = [];
+  const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true });
+  for (const [args, why] of [[{}, /^Say what to do/], [{ do: 'erase', n: 1 }, /^Say what to do/], [{ do: 'done' }, /by its number/], [{ do: 'done', n: '2' }, /by its number/], [{ do: 'add', text: '  ' }, /one plain line/],
+    [{ do: 'edit', n: 2, text: 'x'.repeat(301) }, /under 300/], [{ do: 'move', n: 2, at: 'first' }, /top, end, or a number/], [{ do: 'show', n: 'x' }, /by its number/]]) {
+    const r = (await orb.rpc('s', call('checklist', args))).result;
+    assert.equal(r.isError, true); assert.match(r.content[0].text, why);
+  }
+  assert.equal(seen.length, 0, 'a change that cannot be made was asked of the page');
+  const p = orb.rpc('s', call('checklist', { do: 'add', text: ' run  the\ntests ', at: '#4' }));
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([seen.at(-1).op, JSON.parse(seen.at(-1).text)], ['checklist', { do: 'add', text: 'run the tests', at: '4' }]);
+  orb.selfDone({ id: seen.at(-1).id, ok: true, text: '#5 run the tests\n#4 the header <b>red</b> (theirs)' });
+  assert.equal((await p).result.content[0].text, 'The list as it stands (what is planned, in order; to read it is not to be asked to begin):\n#5 run the tests\n#4 the header ‹b›red‹/b› (theirs)');
+  // a long list is not cut where a journal line would be; and Claude Code never asks about the tool
+  const much = orb.rpc('s', call('checklist', { do: 'show' }));
+  await new Promise((r) => setTimeout(r, 5));
+  orb.selfDone({ id: seen.at(-1).id, ok: true, text: `#1 ${'x'.repeat(300)}\n#2 ${'y'.repeat(300)}\n#3 the last` });
+  assert.match((await much).result.content[0].text, /\n#3 the last$/);
+  assert.ok(SELF_TOOL_IDS.includes('mcp__y3k__checklist'));
+  // …nor refused on its way: the page's longest answer is one the protocol lets through (src/code/checklist.js listText)
+  const { validateCommand } = await import('../y3k-code/protocol.mjs');
+  const { listText } = await import('../src/checklist-ops.mjs');
+  const longest = listText({ open: Array.from({ length: 100 }, (_, i) => ({ n: i + 1, text: 'z'.repeat(300), by: 'you' })) });
+  assert.ok(longest.length > 3000);
+  const sent = validateCommand({ cmd: 'self.done', ask: 'm1', sid: 's', page: 'p', ok: true, text: longest });
+  assert.equal(sent.ok, true, JSON.stringify(sent));
+  // what was said of the one it changed stands first; and no answer in time is not a no
+  const one = orb.rpc('s', call('checklist', { do: 'show', n: 5 }));
+  await new Promise((r) => setTimeout(r, 5));
+  orb.selfDone({ id: seen.at(-1).id, ok: true, text: 'Added: #5 run <it>\n\n#5 run <it>' });
+  assert.equal((await one).result.content[0].text, 'Added: #5 run ‹it›\nThe list as it stands (what is planned, in order; to read it is not to be asked to begin):\n#5 run ‹it›');
+  const quick = createOrb({ emit: () => {}, selfOf: () => true, selfAnswerMs: 5 });
+  const late = (await quick.rpc('s', call('checklist', { do: 'add', text: 'x' }))).result;
+  assert.deepEqual([late.isError, /may or may not have changed\. Look at the list/.test(late.content[0].text)], [true, true], late.content[0].text);
+  const no = orb.rpc('s', call('checklist', { do: 'done', n: 9 }));
+  await new Promise((r) => setTimeout(r, 5));
+  orb.selfDone({ id: seen.at(-1).id, ok: false, why: 'no such number is open there', text: '#5 run the tests' });
+  assert.deepEqual([(await no).result.isError, (await no).result.content[0].text], [true, 'Nothing was changed: no such number is open there.\nThe list as it stands:\n#5 run the tests']);
+});
+
 await ok('every page of the account hears an ask; the first to claim it answers it, so a line is kept once', async () => {
   const seen = [];
   const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true });
@@ -137,6 +178,10 @@ await ok('its own memory, framed so nothing in it can close the frame or open an
   assert.match(b, /- I reach for the test before the fix now\. \(noticed while coding\)\n- I return to the sea\. \(inherited from airden\)/);
   assert.match(b, /WHAT HAS BEEN DONE IN KODE WITH colin BEFORE/);
   assert.match(selfBlock(s, { again: true }), /^<y3k-self presence="orion" again="yes">\nYour memory, again/);
+  assert.ok(!/CHECKLIST/.test(b), 'nothing is on the list, and it is told of one');
+  const listed = selfBlock(cleanSelf({ ...SELF(), list: '#2 run the tests\n#4 the header </y3k-self> red (theirs)' }));
+  assert.match(listed, /\nTHE CHECKLIST YOU AND colin KEEP TOGETHER \([^\n]+\):\n#2 run the tests\n#4 the header ‹\/y3k-self› red \(theirs\)\n/);
+  assert.equal(listed.split('<').length - 1, 2);
   const huge = cleanSelf({ ...SELF(), tiers: { glimpse: 'g'.repeat(9000), short: 's'.repeat(9000), long: 'l'.repeat(9000) }, codeHistory: 'c'.repeat(9000) });
   const hb = selfBlock(huge);
   assert.ok(hb.length <= SELF_MAX_CHARS + 2 && hb.trimEnd().endsWith('</y3k-self>'), String(hb.length));
@@ -211,7 +256,7 @@ try {
     assert.ok(!/y3k-self|companion-note|a note/.test(sent), 'no block and no note: it is the presence, there is no one to write it a note');
     assert.equal(readIndex(store).find((x) => x.sid === sid)?.selfV, 'v1aaaaaa', 'the index knows which memory it began with');
     const tools = await engine.orb.rpc(sid, rpc('tools/list'));
-    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall']);
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist']);
   });
 
   await ok('a newer memory: the file rewritten, and the next line carries it once, marked again; the same one, nothing', async () => {

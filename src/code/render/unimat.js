@@ -27,6 +27,7 @@ const DRAW = {
   // traditional round beads"), drawn as the room's own icons are (code/dom.js), in the glyphs' weight
   flame: { d: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3.5C11.5 9 11 6 12 3z' },
   loop: { d: 'M4 12a8 8 0 0 1 13.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.7L4 15.5M4 20v-4.5h4.5' },
+  plan: { d: 'M3.6 5.8l1.9 1.9 3.3-3.8M12.6 6h7.8M3.6 12.4l1.9 1.9 3.3-3.8M12.6 12.6h7.8M5.8 19.2h.02M12.6 19.2h7.8' },
   agents: { d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.5a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.6' },
   plug: { d: 'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21' },
   activity: { d: 'M3 12h4l3-7 4 14 3-7h4' },
@@ -67,6 +68,7 @@ export const POUR = {
   // the toolbar's glyphs, a size down from the chat bar's; the tell-it dot is a bead of the presence's pink
   flame: { size: 24, trans: 0.6, seed: 83.3 },
   loop: { size: 24, trans: 0.6, seed: 84.7 },
+  plan: { size: 24, trans: 0.6, seed: 86.3 },
   agents: { size: 24, trans: 0.6, seed: 86.1 },
   plug: { size: 24, trans: 0.6, seed: 87.5 },
   activity: { size: 24, trans: 0.6, seed: 88.9 },

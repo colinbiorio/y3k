@@ -6990,3 +6990,61 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .code-root .cv-list > .it:is(.pm, .qs) { --cv-tint: linear-gradient(180deg, rgba(255, 189, 46, 0.11), rgba(255, 189, 46, 0.025)); }
 .code-root .cv-list > .it.pl { --cv-tint: linear-gradient(180deg, rgba(143, 184, 255, 0.12), rgba(143, 184, 255, 0.025)); }
 .code-root .cv-list > .it:is(.pm, .qs, .pl).done { --cv-tint: linear-gradient(transparent, transparent); }
+
+/* THE CHECKLIST in kode's drawer (src/code/checklist.js). One scroll: what is over above, what is left below and at
+   least as tall as the drawer, so what opens is only what is left. The drawer itself does not scroll while it is in. */
+.cv-drawer:not([hidden]):has(> .ck) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.ck { position: relative; flex: 1; min-height: 0; margin: 10px -16px 0; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.ck ol { list-style: none; margin: 0; padding: 0; }
+.ck-left { min-height: 100%; box-sizing: border-box; padding: 4px 0 28px; }
+.ck-up { display: block; margin: 0 0 8px 30px; padding: 4px 0; border: 0; background: none; color: #8b93a3; font: inherit; font-size: 12px; cursor: pointer; }
+.ck-up:hover, .ck-up:focus-visible { color: #e7eaf0; }
+.ck-none { margin: 18px 8px; color: #8b93a3; font-size: 13px; line-height: 1.5; }
+.ck-item { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 7px 4px 7px 0; border-radius: 12px; }
+.ck-item:hover, .ck-item:focus-within { background: rgba(255, 255, 255, 0.045); }
+.ck-grip { flex: none; width: 14px; height: 24px; cursor: grab; touch-action: none; opacity: 0.16;
+  background: radial-gradient(circle, currentColor 1.1px, transparent 1.4px) center / 5px 6px; }
+.ck-item:hover .ck-grip, .ck-item:focus-within .ck-grip { opacity: 0.8; }
+.ck-tick, .ck-box { flex: none; width: 18px; height: 18px; margin-top: 3px; padding: 0; border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.32); background: none; cursor: pointer; transition: background 0.18s, border-color 0.18s; }
+.ck-ai .ck-tick { border-color: rgba(120, 220, 232, 0.7); }      /* the presence's own, by its colour */
+.ck-tick:hover { border-color: #9be8a0; }
+.ck-going .ck-tick, .ck-over .ck-box { background: #9be8a0; border-color: #9be8a0; }
+.ck-going .ck-text { color: #6b7280; text-decoration: line-through; }
+.ck-over .ck-box { cursor: default; opacity: 0.55; margin-left: 22px; }
+.ck-gone .ck-box { background: none; border-color: rgba(255, 255, 255, 0.2); }
+.ck-going .ck-tick::after, .ck-over:not(.ck-gone) .ck-box::after { content: ''; display: block; width: 4px; height: 8px; margin: 1px auto 0; border: solid #14261b; border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.ck-body { flex: 1; min-width: 0; }
+.ck-text { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 2px 0; border: 0; background: none; color: #e7eaf0; font: inherit; font-size: 14px; line-height: 1.45; resize: none; overflow: hidden; outline: none; }
+.ck-said { color: #8b93a3; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.ck-over:not(.ck-gone) .ck-said { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.2); }
+.ck-by { display: block; color: #6b7280; font-size: 11.5px; line-height: 1.4; }
+.ck-by:empty { display: none; }
+.ck-day { margin: 14px 0 4px 22px; color: #6b7280; font-size: 11.5px; letter-spacing: 0.04em; }
+.ck-x, .ck-back { flex: none; display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border: 0; border-radius: 9px; background: none; color: #8b93a3; font: inherit; font-size: 12px; cursor: pointer; opacity: 0; }
+.ck-item:hover :is(.ck-x, .ck-back), .ck-item:focus-within :is(.ck-x, .ck-back), .ck-x.ck-sure { opacity: 1; }
+/* a finger has no hover, and needs more room than a pointer */
+@media (hover: none) { .ck-x, .ck-back { opacity: 0.6; } .ck-grip { opacity: 0.35; } }
+@media (pointer: coarse) {
+  .ck-tick { position: relative; width: 22px; height: 22px; margin-top: 1px; }
+  .ck-tick::before { content: ''; position: absolute; inset: -11px -9px; }
+  .ck-grip { width: 18px; margin-right: 2px; } .ck-x, .ck-back { min-width: 34px; height: 38px; margin: -7px 0; }
+}
+.ck :is(.ck-x, .ck-back):hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.ck-x.ck-sure { color: #ffb4a8; }
+.ck :is(button, .ck-tick):focus-visible { outline: 2px solid #7ab8ff; outline-offset: 2px; }
+.ck-lifted { z-index: 1; background: rgba(60, 66, 80, 0.95); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
+.ck-before::before, .ck-atend::after { content: ''; position: absolute; left: 22px; right: 4px; height: 2px; border-radius: 2px; background: #7ab8ff; }
+.ck-before::before { top: -1px; }
+.ck-open { position: relative; }
+.ck-atend::after { bottom: -1px; }
+/* a line the list has not taken: on its way, or yours still, to try again */
+.ck-wait { padding-left: 22px; }
+.ck-wait .ck-said { color: #c9cfda; }
+.ck-unsent .ck-text { color: #ffd9a8; }
+.ck-unsent .ck-by { color: #c9a878; }
+.ck-again { flex: none; height: 26px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 9px; background: none; color: #e7eaf0; font: inherit; font-size: 12px; cursor: pointer; }
+.ck-again:hover { background: rgba(255, 255, 255, 0.1); }
+.ck-note { margin: 18px 8px 0 22px; color: #6b7280; font-size: 12px; line-height: 1.5; }
+.ck-add { display: flex; align-items: flex-start; gap: 8px; padding: 7px 4px 7px 22px; }
+.ck-plus { width: 18px; text-align: center; color: #8b93a3; font-size: 17px; line-height: 24px; }
+.ck-new::placeholder { color: #8b93a3; }

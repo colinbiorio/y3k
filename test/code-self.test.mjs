@@ -285,6 +285,50 @@ try {
     assert.ok(!d.kept.some((k) => k.t === kept1.t));
   });
 
+  console.log('\nthe checklist (checklist.mjs, /api/code/list):');
+
+  const list = (who, extra = {}) => fetch(`${BASE}/api/code/list?as=${encodeURIComponent(extra.as ?? who.id)}`, { headers: { cookie: who.cookie } });
+  const edit = (who, op, extra = {}) => post('/api/code/list', { as: who.id, op, ...extra }, { cookie: who.cookie });
+
+  await ok('one list for each person\'s presence, read and changed by them alone, and never cached', async () => {
+    assert.equal((await fetch(`${BASE}/api/code/list?as=${ada.id}`)).status, 401);
+    assert.equal((await post('/api/code/list', { as: ada.id, op: { do: 'add', text: 'x' } })).status, 401);
+    assert.equal((await fetch(`${BASE}/api/code/list`, { headers: { cookie: ada.cookie } })).status, 409, 'whose it is, always said');
+    assert.equal((await list(ada, { as: bo.id })).status, 409);
+    assert.equal((await post('/api/code/list', { op: { do: 'add', text: 'x' } }, { cookie: ada.cookie })).status, 409);
+    assert.equal((await edit(ada, { do: 'add', text: 'x' }, { as: bo.id })).status, 409);
+    assert.equal((await post('/api/code/list', { as: ada.id, op: { do: 'add', text: 'x' } }, { cookie: ada.cookie, headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' } })).status, 403);
+    const r = await list(ada);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('cache-control') || '', /no-store/);
+    assert.deepEqual(await r.json(), { list: { next: 1, v: 0, open: [], past: [] } });
+  });
+
+  await ok('both may change it; what the presence lets go of stays above, and only the person erases', async () => {
+    const first = await (await edit(ada, { do: 'add', text: 'make the header red' })).json();
+    assert.deepEqual([first.ok, first.item.n, first.item.by, first.list.open.length], [true, 1, 'you', 1]);
+    const second = await (await edit(ada, { do: 'add', text: 'run the tests', at: 'top' }, { by: 'ai' })).json();
+    assert.deepEqual(second.list.open.map((x) => [x.n, x.by]), [[2, 'ai'], [1, 'you']]);
+    const gone = await (await edit(ada, { do: 'remove', n: 1 }, { by: 'ai' })).json();
+    assert.deepEqual([gone.list.open.map((x) => x.n), gone.list.past.map((x) => [x.n, x.who, !!x.gone])], [[2], [[1, 'ai', true]]]);
+    const no = await edit(ada, { do: 'forget', n: 1 }, { by: 'ai' });
+    assert.equal(no.status, 400);
+    assert.deepEqual([(await no.json()).why, (await (await list(ada)).json()).list.past.length], ['yours', 1]);
+    assert.equal((await edit(ada, { do: 'forget', n: 1 })).status, 200);
+    // a change that cannot be made says why, and brings the list as it is
+    const odd = await (await edit(ada, { do: 'done', n: 99 })).json();
+    assert.deepEqual([odd.ok, odd.why, odd.list.open.map((x) => x.n)], [false, 'none', [2]]);
+    assert.deepEqual((await (await list(bo)).json()).list.open, [], 'another account saw it');
+    // it is read with the presence's memory, and a tick does not make that a new one (the whole of it would be sent again)
+    const before = await (await self(ada)).json();
+    assert.equal(before.list, '#2 run the tests');
+    await edit(ada, { do: 'add', text: 'and the linter' });
+    const after = await (await self(ada)).json();
+    assert.deepEqual([after.list, after.v], ['#2 run the tests\n#3 and the linter (theirs)', before.v]);
+    // (a day's changes have an end; a thousand asks from one place meet the site's own limit first, so this one is read)
+    assert.match(readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'), /if \(!codeListCap\.take\(p\.id, 'list'\)\) return jsonNS\(429, \{ [^\n]*why: 'cap', list:/);
+  });
+
   await ok('closing the account takes what it kept from kode with the rest', async () => {
     const pw = 'a-long-password-ada';
     const r = await post('/api/me/delete', { password: pw, username: 'ada', confirm: 'ada' }, { cookie: ada.cookie });
@@ -292,6 +336,7 @@ try {
     const j = JSON.parse(readFileSync(join(DATA, '.journal.json'), 'utf8'));
     const p = existsSync(join(DATA, '.patterns.json')) ? JSON.parse(readFileSync(join(DATA, '.patterns.json'), 'utf8')) : {};
     assert.ok(!JSON.stringify(j).includes('scroll') && !JSON.stringify(p).includes('failing test'), 'gone from both stores');
+    assert.ok(!readFileSync(join(DATA, '.checklist.json'), 'utf8').includes('run the tests'), 'its checklist stayed behind');
   });
 } finally {
   clearTimeout(watchdog);

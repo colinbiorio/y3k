@@ -33,6 +33,9 @@ import { createOnboard, authOf, needsSetup } from './onboard.js';
 import { signInLine, toolOfLogin } from './sign-in.js';
 import { createVoicer, forVoice, getRank, setRank, rankName, rankLine, mask } from './voice.js';
 import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
+import { createChecklist, WHY_AI } from './checklist.js';
+import { listText, itemText } from '../checklist-ops.mjs';
+const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
 
@@ -1428,6 +1431,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // nothing has been asked for a while, after a restart — see toggleKeep.
     const keep = h('button.cv-iconbtn.cv-glyphbtn.cv-keep', { type: 'button', title: KEEP_TITLE.off, 'aria-pressed': 'false' }, glyph('loop'));
     keep.addEventListener('click', () => toggleKeep());
+    // THE CHECKLIST (checklist.js; 23 Dec 2026): what is planned, beside the switch that carries it on
+    const plan = h('button.cv-iconbtn.cv-glyphbtn.cv-planbtn', { type: 'button', title: 'Checklist: what is planned, in order' }, glyph('plan'));
+    plan.addEventListener('click', () => toggleDrawer('checklist'));
     // BURN (0.3.16): the switch for ~/orion/bin/burn, at the top of kode; only this button sets it
     const burnBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-burn', { type: 'button', title: 'Burn: off', 'aria-pressed': 'false', hidden: true }, glyph('flame'));
     burnBtn.addEventListener('click', () => toggleBurn());
@@ -1446,7 +1452,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     agentsBtn.addEventListener('click', () => toggleDrawer('agents'));
     const act = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'What y3kode did on this computer' }, glyph('activity'));
     act.addEventListener('click', () => toggleDrawer('activity'));
-    right.append(rapid, ultra, burnBtn, keep, agentsBtn, plug, act, keys);
+    right.append(rapid, ultra, burnBtn, keep, plan, agentsBtn, plug, act, keys);
     return right;
   }
 
@@ -3449,7 +3455,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // The coder keeps a line or recalls (its own tools, y3k-code/orb.mjs): every page of the account hears the ask, the
   // first to claim it answers, so a line is kept once.
   async function answerSelf(e) {
-    if (!selfOn() || !['journal', 'noticed', 'recall'].includes(e.op) || !e.id || !e.sid) return;
+    if (!selfOn() || !['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
     const c = await cmd({ cmd: 'self.claim', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID });
     if (!c?.ok) return;
     const done = (r) => cmd({ cmd: 'self.done', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID, ...r }).catch(() => {});
@@ -3457,6 +3463,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       const r = await link.self({ recall: e.text });
       if (!r?.recalled) return done({ ok: false, why: 'the recall did not reach your memory just now' });
       return done({ ok: true, lines: (r.recalled.entries || []).slice(0, 8).map((x) => ({ when: String(x.when || '').slice(0, 10), text: String(x.text || '').slice(0, 600), ...(x.where === 'kode' ? { where: 'kode' } : {}) })), fallback: !!r.recalled.fallback });
+    }
+    // the checklist (0.3.44): one change by the presence, or a look at it; the drawer shows it there and then
+    if (e.op === 'checklist') {
+      let op = null;
+      try { op = JSON.parse(e.text); } catch { /* not one */ }
+      const r = op && link.list ? await link.list(op.do === 'show' ? null : op, 'ai') : null;
+      if (r?.list) { planned?.take(r.list); selfData = null; }
+      // one looked at by its number is said whole; a change is said with the number it is about
+      const one = op?.do === 'show' && op.n ? itemText(r?.list, op.n) || `There is no #${op.n}.` : r?.ok && r.item ? `${LIST_SAID[op.do] || 'Changed'}: #${r.item.n} ${r.item.text}` : '';
+      return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
+        : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
     const r = await link.keep(e.op, e.text);
     selfData = null;   // the memory moved: the next carry reads it again
@@ -4667,7 +4684,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const isComposer = !!e.target.classList?.contains('cv-input');
     // (the ring and the plan bars are buttons too, and a summary answers Enter
     // itself: Enter there opened the panel and allowed the waiting card at once)
-    const inField = !!e.target.closest?.('input, select, textarea, button, a, summary, .mt-ctx, .mt-limits') && !isComposer;
+    const inField = !!e.target.closest?.('input, select, textarea, button, a, summary, .mt-ctx, .mt-limits, .cv-drawer') && !isComposer;
     // A key pressed outside the room (the Settings modal over it, a dropdown's
     // list, which lives on body) is not the room's to answer.
     const away = e.target !== document.body && e.target !== document.documentElement && !root.contains(e.target) && !e.target.closest?.('.cv-composer');
@@ -5074,6 +5091,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (drawerKind === 'connectors') renderConnectors();
     if (drawerKind === 'activity') renderActivity();
     if (drawerKind === 'agents') renderAgents();
+    if (drawerKind === 'checklist') renderChecklist();
+  }
+
+  // One list for the person's presence, kept on the site and changed by both; the drawer stays the same element, so a
+  // line being written is still there when it is opened again.
+  let planned = null;
+  const LIST_ENGINE = '0.3.44';   // the y3kode whose coder has the list as a tool (orb.mjs LIST_TOOL)
+  function renderChecklist() {
+    planned ||= createChecklist({ ask: async (op) => (link?.list ? link.list(op) : null), name: () => companion()?.name || DEFAULT_PRESENCE_NAME, say: (m) => toast(m),
+      // what the presence has of it now, or what is missing for it to have it
+      note: () => { const who = companion()?.name; return !who ? '' : !versionAtLeast(hello?.version, LIST_ENGINE) ? `${who} can use this list too with y3kode ${LIST_ENGINE}: update y3kode.`
+        : !selfOn() ? `${who} can use this list too when it codes here as itself: the coding tools drawer turns that on.` : `${who} has this list too: it reads it, adds what it plans and marks what is done.`; },
+      changed: () => { selfData = null; },   // the next conversation is told of the list as it is
+      close: () => { if (drawerKind === 'checklist') toggleDrawer('checklist'); } });
+    swap(ui.drawer, drawerHead('Checklist'), planned.el);
+    planned.show();
   }
 
   function drawerHead(title) {

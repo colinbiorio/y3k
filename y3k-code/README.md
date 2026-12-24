@@ -353,6 +353,14 @@ run (with `run`) is not written to the audit log, since the page asks it while
 the presence thinks; the status that starts a run, and looks, acts and stops,
 still are.
 
+**The checklist (0.3.44).** The presence that codes here keeps a list with its
+person: what is planned, in order (the site's `checklist.mjs`). Its tool is
+`checklist` (`orb.mjs` LIST_TOOL: show, add, edit, move, done, remove, undo),
+asked of the page on a journal line's road (`self.ask`, `self.claim`,
+`self.done`); every answer is the list as it stands, fenced as data. The open
+items go with its memory into each conversation (`engine.mjs` selfBlock). Nothing
+of it is kept on this computer.
+
 **Komputer's window says macOS may be asking (0.3.43).** The room page hears
 none of y3kode's events, so its window could not say what the app's bar says
 while a step waits on macOS's question (0.3.39-0.3.40): there the step seemed
