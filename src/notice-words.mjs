@@ -27,6 +27,13 @@ export const KINDS = {
   'kode.slept': ['from', 'to'],               // the computer slept though there was work
   word: ['text', 'name', 'foreign'],          // a line its presence left (the site's own to add)
 };
+// OFF UNTIL THEY TURN IT ON, ON THAT COMPUTER. kode's page tells the site nothing until its person says so with the
+// switch on the notifications page (src/notices.js), in the browser kode runs in: it is that page that would
+// tell, so it is that browser that keeps the yes. (The words they agree to: legal.html#terms-notices.)
+export const KODE_TELLS = 'y3k.notices.kode';
+export const kodeTells = (store = globalThis.localStorage) => { try { return store?.getItem(KODE_TELLS) === 'on'; } catch { return false; } };
+export const setKodeTells = (on, store = globalThis.localStorage) => { try { if (on) store?.setItem(KODE_TELLS, 'on'); else store?.removeItem(KODE_TELLS); return true; } catch { return false; } };
+
 // what a person's own page may add: everything kode's page sees, and nothing that carries words
 export const FROM_PAGE = Object.keys(KINDS).filter((k) => k.startsWith('kode.'));
 

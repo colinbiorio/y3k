@@ -6,7 +6,7 @@
 // said in this device's own clock (src/notice-words.mjs). What is new is marked while they look at it, and counted on
 // the bell until they have. The bell looks once a minute while the page is shown, and when it is shown again.
 // Nothing here is spoken, and no mind is asked: the words were made from facts.
-import { sayOf, fromOf, inKode, clock } from './notice-words.mjs';
+import { sayOf, fromOf, inKode, clock, kodeTells, setKodeTells } from './notice-words.mjs';
 import { ago } from './when.mjs';
 import { reloaded } from './brain.js';
 
@@ -57,6 +57,23 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     return li;
   }
 
+  // KODE'S SWITCH, where kode is on this device: off until they turn it on, with what it sends said beside it.
+  function kodeSwitch() {
+    const row = el('label', 'tog nt-kode');
+    const text = el('span', 'tog-text');
+    const desc = el('span', 'tog-desc', 'While nobody is at kode on this computer, it tells this site that the coder stopped, asked you something or finished, with the folder\'s name and the time. Never a word of the conversation. ');
+    const terms = el('a', 'nt-terms', 'The terms say the same.'); terms.href = '/legal.html#terms-notices'; terms.target = '_blank'; terms.rel = 'noopener';
+    desc.append(terms);
+    text.append(el('span', 'tog-name', 'Let kode on this computer tell you here'), desc);
+    const input = el('input', 'tog-input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.id = 'nt-kode-on';
+    input.checked = kodeTells();
+    input.addEventListener('change', () => { if (!setKodeTells(input.checked)) input.checked = kodeTells(); });
+    const sw = el('span', 'tog-sw'); sw.setAttribute('aria-hidden', 'true');
+    row.htmlFor = 'nt-kode-on';
+    row.append(text, input, sw);
+    return row;
+  }
+
   function draw() {
     if (!grid) return;
     const box = el('section', 'nt-page');
@@ -65,7 +82,7 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     else if (!loaded) box.append(el('p', 'nt-empty', failed ? 'The site did not answer. Try again in a moment.' : 'Looking…'));
     else if (!list.length) {
       box.append(el('p', 'nt-empty', 'Nothing yet.'),
-        el('p', 'nt-hint', 'When the coder in kode stops, asks you something or finishes while you are away, it is said here, on any device you are signed in on. So is a word your AI leaves for you.'));
+        el('p', 'nt-hint', 'When the coder in kode stops, asks you something or finishes while you are away, it can be said here, on any device you are signed in on. So is a word your AI leaves for you.'));
     } else {
       const fresh = list.filter((n) => !n.seen).length;
       const bar = el('div', 'nt-bar');
@@ -76,6 +93,7 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
       for (const n of list) ul.append(row(n));
       box.append(bar, ul);
     }
+    if (getAccount?.()?.id && loaded && kodeWay()) box.append(kodeSwitch());
     grid.replaceChildren(box);
   }
 

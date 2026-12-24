@@ -1948,6 +1948,12 @@ function ownRung(user, { key, own } = {}) {
 // goes, as it did. → whether this body's page was loaded for someone else
 // (signed out since, or in since, included)
 const forAnother = (req, as) => as != null && as !== (sessionUser(req)?.id ?? '');
+// The line a presence has just left for its person (left.mjs) is among their notifications too (notices.mjs): the
+// words as they were kept there, added by the site itself. A page cannot add one.
+function noteWord(presence) {
+  const kept = left.waiting(presence.id);
+  if (kept && Date.now() - kept.t < 10_000) notices.add(presence.ownerUid, 'word', { text: kept.text, name: presence.name, foreign: kept.foreign === true });
+}
 const RELOAD = { error: 'reload', reason: 'reload' };
 
 // THE DREAMED LIFE, INTO THE RECORD (2026-10-21). Colin, 2026-10-20: "what i
@@ -4820,11 +4826,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // publish kind, below: 5 Dec 2026).
           if (presence && out.journal) journal.addEntry(presence.id, out.journal);
         }
-        if (out.tell && (away || aloneExtra)) {   // only from hours nobody watches
-          const kept = left.leave(presence.id, out.tell, { foreign: carriesOthers || held });
-          // ...and it is among their notifications, wherever they open the site next (notices.mjs)
-          if (kept) notices.add(presence.ownerUid, 'word', { text: kept.text, name: presence.name, foreign: kept.foreign === true });
-        }
+        if (out.tell && (away || aloneExtra)) left.leave(presence.id, out.tell, { foreign: carriesOthers || held });   // only from hours nobody watches
+        if (out.tell && (away || aloneExtra)) noteWord(presence);   // ...and that line is among their notifications too
         // <<recall:>> reaches into the whole journal; what it once kept rides the
         // response so the client can hand it to the presence's next moment.
         let recalled = null;

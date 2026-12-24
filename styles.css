@@ -7239,6 +7239,8 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .nt-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .nt-empty { margin: 56px 0 0; text-align: center; font-size: 1rem; color: var(--ink); }
 .nt-hint { margin: 8px auto 0; max-width: 430px; text-align: center; font-size: 0.84rem; line-height: 1.55; color: var(--muted); }
+.nt-kode { margin-top: 18px; padding: 14px 18px; border-radius: 18px; background: var(--frost-grain, none), rgba(255, 255, 255, 0.035); }
+.nt-terms { color: inherit; text-decoration: underline; }
 #nav-notices { position: relative; }
 .nav-badge {
   position: absolute; top: 12px; right: 8px; z-index: 2; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px;

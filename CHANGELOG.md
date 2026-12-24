@@ -5,7 +5,30 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The newest parts, tried as a stranger would.**
+- **2026-12-24** (latest) — **Notifications: a bell on the left rail, and kode saying why the work stopped.**
+  Colin, 23 Dec: "a notifications page -- this should be added to the left side
+  of the nav bar as a new glyph ... y3k should have a way to contact the user
+  too"; and the night after, he comes back and the work has stopped "for
+  whatever reason". A bell, last on the left rail once someone is signed in,
+  with a count; its page lists what happened while they were elsewhere, newest
+  first, in the reading device's own clock (`src/notices.js`,
+  `src/notice-words.mjs`). Kept per account on the site (`notices.mjs`,
+  `.notices.json`, `GET`/`POST /api/notices`: owner-only, `as` required,
+  no-store; the newest hundred, a month, so many a day; in the copy of their
+  data, gone with the account). **A notice from kode is a kind and a few facts**
+  (the folder's name, a time): there is no field a conversation's words could
+  travel in. kode's page sends one only while nobody is at it (hidden, or
+  untouched for two minutes), once per thing: the coder waits on an answer (after
+  a minute), the plan's limit, a dropped connection, keep going paused, a turn
+  that ended with nothing to carry on, the computer slept
+  (`src/code/away.mjs`); never the presence's hands, never what is played back.
+  **Off until its person turns it on**, with the switch on the notifications page
+  in the browser kode runs in (`legal.html#terms-notices`). The line a presence
+  leaves for its person (`left.mjs`) is among them too, added by the site itself.
+  Not yet: the coder's own words to its person, a notification outside the page
+  (the browser's, a phone's), texts. Tested: `test/notices.test.mjs`; seen in a
+  real browser, wide and at phone size (`.scratch/notices/notices-look.mjs`).
+- **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
   (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was

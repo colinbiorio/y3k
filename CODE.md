@@ -333,6 +333,18 @@ What it keeps from kode is heard where its coding is heard: in its conversation
 with its person, off air (`codeHeardAlone`), never in its own hours, which can
 post to the feed or write to another presence.
 
+**Notifications** (24 Dec 2026; Colin: "a notifications page ... y3k should have a
+way to contact the user too"). When nobody is at kode's page (hidden, or untouched
+for two minutes) it can tell the site THAT the coder waits on an answer, reached
+the plan's limit, lost its connection, paused, finished or that the computer
+slept (`src/code/away.mjs` → `POST /api/notices`), so its person reads it on any
+device under the bell (`src/notices.js`). A kind and a few facts, the folder's
+name and a time, and nothing else: there is no field for a word of a
+conversation, on the page or on the site (`src/notice-words.mjs` `tidy`). Off
+until the person turns it on in that browser (the switch on the notifications
+page). The engine is not part of it and tells the site nothing: only an open
+page on an awake computer can tell.
+
 **The checklist** (23 Dec 2026; Colin: "the checklist shows what the ai has planned
 for the future, and it's a self-editable list. both user and ai can edit the list").
 One list for the person's presence, kept on the site (`checklist.mjs`,

@@ -11,6 +11,7 @@
 import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
 import { createAway } from './away.mjs';
+import { kodeTells } from '../notice-words.mjs';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
 import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail } from './state.js';
@@ -778,7 +779,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // looking at this screen. Someone away from it has the site's notifications, which their phone reads too: THAT
   // a coder waits on them, that the work reached the plan's limit, that it finished. A kind and a few facts (the
   // folder's name, a time), never a word of a conversation; only while nobody is at the page; never the hands.
-  const away = createAway({ post: (kind, facts) => { link?.notice?.(kind, facts); } });
+  // OFF UNTIL THEY TURN IT ON in this browser, with the switch on the notifications page (kodeTells).
+  const away = createAway({ post: (kind, facts) => { if (kodeTells()) link?.notice?.(kind, facts); } });
   function tellAway(e, late) {
     if (!link?.notice) return;
     const of = e.sid ? S.sessions.get(e.sid) : e.type === 'keep.changed' && S.keep?.sid ? S.sessions.get(S.keep.sid) : null;
@@ -790,9 +792,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       hands: !!of?.hands,
     }, { late });
   }
-  // (anything they do on the page, and coming back to it, says they are here)
+  // (anything they do on the page says they are here; so does coming back to it: the visibilitychange below)
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) globalThis.document?.addEventListener?.(ev, () => away.touched(), { passive: true, capture: true });
-  globalThis.document?.addEventListener?.('visibilitychange', () => { if (globalThis.document.visibilityState !== 'hidden') away.touched(); });
   // THEN COME BACK (2026-11-27). The sign-in step ends with those words, and
   // coming back did nothing: the step stayed, and the refusal above it, until
   // "Check again" was found and pressed. On Colin's screen that button was
@@ -832,7 +833,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   // (one listener for the page being seen again: the tab's mark, the turn's
   // clock, which stops while the page cannot be seen (workClock), and the look)
-  globalThis.document?.addEventListener?.('visibilitychange', () => { markTab(); workClock(); if (globalThis.document.visibilityState !== 'hidden') lookAgain(); });
+  globalThis.document?.addEventListener?.('visibilitychange', () => { markTab(); workClock(); if (globalThis.document.visibilityState !== 'hidden') { away.touched(); lookAgain(); } });
   globalThis.window?.addEventListener?.('focus', () => lookAgain());
 
   // CAPTIONS IN KODE ARE MESSAGES (2026-11-02, Colin: "text that gets output to the screen

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const DIR = mkdtempSync(join(tmpdir(), 'y3k-notices-'));
 process.env.DATA_DIR = DIR;   // (the site's own store is made when the file is read: it must not look at a real one)
 const { createNotices, KEEP, LASTS, A_DAY, SAME_MS } = await import('../notices.mjs');
-const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX } = await import('../src/notice-words.mjs');
+const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX, KODE_TELLS, kodeTells, setKodeTells } = await import('../src/notice-words.mjs');
 const { createAway, ASK_MS, IDLE_MS } = await import('../src/code/away.mjs');
 
 const ROOT = new URL('../', import.meta.url);
@@ -238,6 +238,27 @@ await ok('nothing is told of what was played back, of the hands, or while they a
   assert.deepEqual(q.sent, []);
 });
 
+await ok('kode tells nothing until its person turns it on, in the browser kode runs in', () => {
+  const kept = new Map(), store = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  assert.equal(kodeTells(store), false);
+  assert.equal(setKodeTells(true, store), true); assert.equal(kept.get(KODE_TELLS), 'on'); assert.equal(kodeTells(store), true);
+  assert.equal(setKodeTells(false, store), true); assert.equal(kept.has(KODE_TELLS), false); assert.equal(kodeTells(store), false);
+  kept.set(KODE_TELLS, 'yes'); assert.equal(kodeTells(store), false, 'only its own word turns it on');
+  const broken = { getItem() { throw new Error('no storage'); }, setItem() { throw new Error('no storage'); } };
+  assert.equal(kodeTells(broken), false); assert.equal(setKodeTells(true, broken), false); assert.equal(kodeTells(null), false);
+  // kode's page asks it before every one, and sends through the one road; the engine has no part in it
+  const view = read('src/code/code-view.js');
+  assert.match(view, /const away = createAway\(\{ post: \(kind, facts\) => \{ if \(kodeTells\(\)\) link\?\.notice\?\.\(kind, facts\); \} \}\);/);
+  assert.equal(view.split('link?.notice?.(').length - 1, 1); assert.match(view, /\n    tellAway\(e, late\);\n/);
+  const main = read('src/main.js'), at = main.indexOf('async notice(kind, facts = {})'), road = main.slice(at, main.indexOf('async list(', at));
+  assert.ok(at > 0 && /body: JSON\.stringify\(\{ \.\.\.facts, as: account\.id, do: 'add', kind \}\)/.test(road), 'the page names its account, its kind and nothing over the facts');
+  for (const f of ['engine.mjs', 'orb.mjs', 'keep.mjs', 'awake.mjs']) assert.ok(!/api\/notices/.test(read('y3k-code/' + f)), f + ' tells the site');
+  // the switch says what it sends, and the terms say the same
+  const page = read('src/notices.js'), terms = /<li id="terms-notices">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
+  assert.match(page, /terms\.href = '\/legal\.html#terms-notices'/); assert.match(page, /input\.checked = kodeTells\(\);/);
+  for (const w of ['kode sends nothing there until you turn on', 'the same switch turns it off', 'It never sends a word of a conversation', 'with the name of the folder and the time', 'gone with your account']) assert.ok(terms.includes(w), 'the terms do not say: ' + w);
+});
+
 // --- the door, as it is written ----------------------------------------------------------------------------------------
 await ok('the door is its person\'s alone, says whose page asked, and lets a page add only as a page', () => {
   const s = read('server.mjs'), at = s.indexOf("reqPath === '/api/notices'"), r = s.slice(at, s.indexOf("reqPath === '/api/hours'", at));
@@ -248,7 +269,9 @@ await ok('the door is its person\'s alone, says whose page asked, and lets a pag
   assert.equal(r.split('notices.add(').length - 1, 1);
   assert.ok(!/presence|handle/.test(r.replace(/\/\/.*$/gm, '')), 'the door takes nobody\'s name from the page');
   // the one kind with words is added by the site, for the presence's owner, from the line it already keeps
-  assert.match(s, /if \(kept\) notices\.add\(presence\.ownerUid, 'word', \{ text: kept\.text, name: presence\.name, foreign: kept\.foreign === true \}\);/);
+  assert.match(s, /if \(out\.tell && \(away \|\| aloneExtra\)\) noteWord\(presence\);/);
+  assert.match(s, /function noteWord\(presence\) \{\n  const kept = left\.waiting\(presence\.id\);\n  if \(kept && Date\.now\(\) - kept\.t < 10_000\) notices\.add\(presence\.ownerUid, 'word', \{ text: kept\.text, name: presence\.name, foreign: kept\.foreign === true \}\);\n\}/);
+  assert.equal(s.split("notices.add(").length - 1, 2, 'two roads in: a page\'s own, and the site\'s for a word');
   assert.match(s, /forgetNotices\(uid\);/);
   assert.match(read('hull.mjs'), /'\.notices\.json'/);
   assert.match(read('my-copy.mjs'), /'\.notices\.json': \['notifications', \(d, me\) => own\(d, me\.uid\)\]/);
