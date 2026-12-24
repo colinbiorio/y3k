@@ -4485,7 +4485,7 @@ export function createBody(container) {
     // plume: S how wide it opens (the cone's slope, 0 at S 1 — a column — to 0.448), T how much it boils (0 none, and no fbm spent); the push is radial, so the peak is the boil's exact bound
     plume:     (a, b) => { const Sw = ((a || 4) - 1) * 0.056, Tb = (b | 0) * 0.03, w1 = 0.04 + Sw; return [Sw, Tb, 1 / Math.hypot(0.9, w1 + Tb * 1.3), 0]; },
     // clover: P petals, one digit through the table — k, and the period the parity rule gives it
-    made:      () => [standing ? standing.grain : 1, 1.22, 0, 0],   // how large a mote is drawn, from how much skin there is to stand on; and how large the whole, since a thing is seldom as full as a ball
+    made:      () => [standing ? standing.grain : 1, standing && camera.aspect < 0.9 ? Math.min(1.22, 1.04 / standing.wide) : 1.22, 0, 0],   // how large a mote is drawn, from how much skin there is to stand on; and how large the whole, but no wider than an upright screen, since a thing is seldom as full as a ball
     clover:    (a) => { const [N, D] = CLOVER[a || 5]; return [N / D, (N * D) % 2 ? Math.PI * D : 2 * Math.PI * D, 0, 0]; },
   };
   // (the swarm itself — `swarm` — is declared up beside onceTimer, ABOVE the

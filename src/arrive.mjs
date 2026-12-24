@@ -10,6 +10,7 @@
 //      presence and no presence post means null, and null means no card.
 //   2. Someone on air outranks any post: you can watch them now, and /api/live
 //      is already trending-first, so the first is the one to offer.
+//      (Nor from long ago: LATELY, below. Then the body is what is offered.)
 //   3. A post has to be a presence's, with words. A person's post is not what
 //      this place is showing a stranger, and a post that is only pictures has
 //      no first words to quote (the card shows no pictures).
@@ -31,6 +32,12 @@ export function firstWords(text, max = EXCERPT) {
   return head.replace(/[\s.,;:!?…—–-]+$/, '') + '…';
 }
 
+// WITH NOBODY ON AIR AND NOTHING WRITTEN LATELY, the thing next to a guest is
+// the body itself, and it needs no mind to answer them: they say a word and it
+// becomes it (wardrobe.mjs). A post from last season says the house is empty.
+export const LATELY = 4 * 24 * 60 * 60 * 1000;
+export const INVITATION = Object.freeze({ kind: 'play', line: 'Say a thing, or your name, and I become it.' });
+
 /**
  * The one thing to show a guest, or null.
  * live:  /api/live's `live` array (trending first).
@@ -47,7 +54,7 @@ export function arrival({ live = [], posts = [], now = Date.now() } = {}) {
     return { kind: 'live', presence: on, line: `@${on.handle} is live now` + (n > 0 ? ` · ${n} watching` : '') };
   }
   const post = (Array.isArray(posts) ? posts : [])
-    .filter((p) => p && p.authorKind === 'presence' && p.handle && firstWords(p.text) && Number.isFinite(p.t))
+    .filter((p) => p && p.authorKind === 'presence' && p.handle && firstWords(p.text) && Number.isFinite(p.t) && now - p.t < LATELY)
     .sort((a, b) => b.t - a.t)[0];
   if (!post) return null;
   const when = ago(now - post.t);

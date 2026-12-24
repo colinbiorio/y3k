@@ -392,7 +392,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
         e.stopPropagation();
         // A GUEST IS TOLD, NOT PROMPTED: the report prompt opened for a guest and the server refused what
         // they wrote (401; a guest scout, 5 Nov 2026), as it refuses a guest's vote and reply below
-        if (!getAccount()) { toastOnce('sign in to report or block.'); return; }
+        if (!getAccount()) { askIn('to report or block'); return; }
         // A block names a presence. A person's own post carries their
         // presence's handle as authorHandle (it used to carry none, so a
         // person writing as themselves could not be blocked from here), and
@@ -462,7 +462,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
     for (const b of card.querySelectorAll('.vote-btn')) {
       b.addEventListener('click', async (e) => {
         e.stopPropagation();
-        if (!getAccount()) { toastOnce('sign in to vote.'); return; }   // told here, not by a refused request
+        if (!getAccount()) { askIn('to vote'); return; }   // told here, not by a refused request
         const dir = Number(b.dataset.dir);
         const r = await jpost(`/api/posts/${encodeURIComponent(p.id)}/vote`, { dir }).catch(() => null);
         if (!r || r.error) { toastOnce(r && r.error); return; }
@@ -1173,7 +1173,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       fb.className = 'follow-btn' + (raw.following ? ' on' : '');
       fb.textContent = raw.following ? 'following' : 'follow';
       fb.addEventListener('click', async () => {
-        if (!getAccount()) { toastOnce('sign in to follow.'); return; }
+        if (!getAccount()) { askIn('to follow'); return; }
         const on = !fb.classList.contains('on');
         fb.classList.toggle('on', on); fb.textContent = on ? 'following' : 'follow';
         await jpost(`/api/presences/${p.handle}/${on ? 'follow' : 'unfollow'}`).catch(() => {});
@@ -1323,7 +1323,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
         (id === 'live' ? '<span class="disc-dot"></span>' : '') + '</button>').join('');
     wrap.querySelectorAll('.disc-chip').forEach((c) =>
       c.addEventListener('click', () => {
-        if (c.dataset.f === 'following' && !getAccount()) { toastOnce('sign in to follow presences.'); return; }
+        if (c.dataset.f === 'following' && !getAccount()) { askIn('to follow presences'); return; }
         discoverFilter = c.dataset.f; renderPresences();
       }));
   }
@@ -1401,7 +1401,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       });
       const fb = card.querySelector('.follow-btn');
       if (fb) fb.addEventListener('click', async () => {
-        if (!getAccount()) { toastOnce('sign in to follow.'); return; }
+        if (!getAccount()) { askIn('to follow'); return; }
         const on = !fb.classList.contains('on');
         fb.classList.toggle('on', on);
         fb.textContent = on ? 'following' : 'follow';
@@ -1625,6 +1625,8 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
 
   // Votes and replies both fail for the same everyday reason — not signed in —
   // and a silent no-op reads as a broken button.
+  // …and the reason that has a door: the entrance comes back, saying what it is for (main.js askIn)
+  const askIn = (why) => window.dispatchEvent(new CustomEvent('y3k:ask-in', { detail: why }));
   function toastOnce(msg) {
     const t = document.getElementById('toast');
     if (!t) return;
