@@ -60,7 +60,7 @@
   <div id="intro" aria-hidden="true">
     <div class="intro-black"></div>
     <div class="intro-halo"><i></i></div>
-    <div class="intro-mark"><img src="src/y3k-mark.png" alt="" /></div>
+    <div class="intro-mark"><img src="src/y3k-mark.webp" alt="" /></div>
   </div>
   <div id="stage"></div>
   <!-- THE ORB'S FRAME. Invisible. Laid out by the stylesheet exactly where the
@@ -73,7 +73,7 @@
   <div id="login" class="login" role="dialog" aria-modal="true" aria-label="Enter yearthreethousand">
     <div class="login-aura" aria-hidden="true"></div>
     <form id="login-form" class="login-card" autocomplete="on" data-mode="signin">
-      <img class="login-logo" src="cursive.png" alt="yearthreethousand" />
+      <img class="login-logo" src="cursive.webp" alt="yearthreethousand" />
       <!-- WHAT THIS PLACE IS, in one line, for someone who has never been here.
            Every word is kept by the code: making an account makes its presence
            (ensurePresenceForUser, at sign-up and again on any home load that
@@ -125,7 +125,7 @@
          older than our asking were never asked at all. Both meet this before
          the app opens, and either answer is honourable: say yes, or leave. -->
     <form id="terms-card" class="login-card terms-card" hidden>
-      <img class="login-logo" src="cursive.png" alt="yearthreethousand" />
+      <img class="login-logo" src="cursive.webp" alt="yearthreethousand" />
       <p class="login-tag">before you come in</p>
       <p class="terms-why">This place carries other people's writing, and a mind that answers in its own words. Neither is filtered for children, so we ask everyone the same two things once.</p>
       <p class="login-error" id="terms-error" role="alert" hidden></p>
@@ -341,7 +341,7 @@
        floats in the room above the orb when the bar folds away — instead of
        folding away with it. -->
   <div id="home-brand" class="home-brand">
-    <img id="home-brand-img" class="home-brand-img" src="cursive.png" alt="yearthreethousand" />
+    <img id="home-brand-img" class="home-brand-img" src="cursive.webp" alt="yearthreethousand" />
     <!-- THE APP, RIGHT OF THE NAME (src/download-glyph.js; Colin, 2026-10-24:
          "can you add a 'y3k' logo -- the same one used for the browser tab, as
          a download app glyph titled 'download' directly right of the
@@ -350,7 +350,7 @@
          spun on its own. Inside the name so it moves, fades and hides with it;
          a press opens the desktop app's download, a drag only turns it. -->
     <button id="home-download" class="home-download" type="button" title="download" aria-label="download">
-      <img id="home-download-img" class="home-download-img" src="icon.png" alt="" />
+      <img id="home-download-img" class="home-download-img" src="icon.webp" alt="" />
     </button>
   </div>
   <!-- WHAT IS THINKING, under the house's name (src/model-mark.js): the
@@ -574,16 +574,17 @@
        OpenRouter's one-click key, after the consent that says what it agrees
        to. The arrival card's glass, in the arrival card's corner. -->
   <div id="wake" class="invite-card arrive-card wake-card" hidden>
-    <span id="wake-line" class="invite-line">Your presence has nothing to think with yet. OpenRouter wakes it: one click, and free models.</span>
+    <span id="wake-line" class="invite-line">Your presence needs a mind. A free OpenRouter account gives it one.</span>
     <div class="invite-actions">
       <button type="button" id="wake-go" class="create-go">wake it</button>
+      <button type="button" id="wake-other" class="login-alt">another way</button>
       <button type="button" id="wake-later" class="login-alt">not now</button>
     </div>
   </div>
 
   <header id="hud-top">
     <button id="back-to-home" class="back-btn" aria-label="Back to home" title="Home">‹ home</button>
-    <img class="brand" src="cursive.png" alt="yearthreethousand" />
+    <img class="brand" src="cursive.webp" alt="yearthreethousand" />
     <span id="mood-tag" class="mood-tag">orion | calm</span>
     <span id="viewer-count" class="viewer-count"></span>
   </header>
@@ -697,8 +698,8 @@
       <!-- ?v= because air_logo.png used to BE the whole name, and pictures are
            kept a day (server.mjs cacheControl): a desktop that had the old
            file showed "airden" where "air" belongs until it expired. -->
-      <span class="chat-air-face chat-air-short mercury"><img class="chat-air-img" fetchpriority="low" src="air_logo.png?v=air" alt="" /></span>
-      <span class="chat-air-face chat-air-long mercury"><img class="chat-air-img" fetchpriority="low" src="airden_logo.png?v=air" alt="" /></span>
+      <span class="chat-air-face chat-air-short mercury"><img class="chat-air-img" fetchpriority="low" src="air_logo.webp?v=air" alt="" /></span>
+      <span class="chat-air-face chat-air-long mercury"><img class="chat-air-img" fetchpriority="low" src="airden_logo.webp?v=air" alt="" /></span>
     </button>
     <button id="chat-toggle" class="chat-toggle mercury" aria-label="Chat" title="Chat">
       <svg viewBox="0 0 24 24" width="92" height="92" fill="url(#merc)" stroke="url(#merc)" stroke-width="1.4" stroke-linejoin="round"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7.5L9 20.5V18H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z"/></svg>

@@ -7,7 +7,7 @@
 // the page's start does not pay for a game nobody has opened. If the void
 // cannot be drawn on this machine (no canvas to be had), the door says so and
 // opens the societies instead, and the next visit tries again.
-import { loadWhich, saveWhich } from './state.js';
+import { loadWhich, saveWhich } from './which.js';
 
 const pageStore = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 

@@ -6,7 +6,6 @@ import { cleanBuilding } from './world.js';
 import { cleanWeapon } from './combat.js';
 
 export const STATE_KEY = 'y3k.game.state';
-export const WHICH_KEY = 'y3k.world.which';
 export const MODES = ['survival', 'creative'];
 export const ZOOM = { min: 2, max: 12, start: 5.5 };
 
@@ -41,14 +40,5 @@ export function saveState(storage, s) {
   try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet })); return true; } catch { return false; }
 }
 
-// The world tab holds two worlds for now: the void (the game, new) and the
-// societies (the world that was there first, kept whole). It opens on the one
-// the person was last in; the first time, the void.
-export function loadWhich(storage) {
-  let w = '';
-  try { w = storage?.getItem?.(WHICH_KEY) || ''; } catch { w = ''; }
-  return w === 'societies' ? 'societies' : 'void';
-}
-export function saveWhich(storage, which) {
-  try { storage?.setItem?.(WHICH_KEY, which === 'societies' ? 'societies' : 'void'); return true; } catch { return false; }
-}
+// (which of the tab's two worlds it opens on is which.js's: the page asks that before any of the game is fetched)
+export { WHICH_KEY, loadWhich, saveWhich } from './which.js';

@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Walked as a beta tester would, and mended.** On a phone a reply was cut through the middle of
+- **2026-12-24** (latest) — **It opens sooner, and the first step is short.** On a slow phone the curtain lifted after eleven
+  seconds this morning and 7.5 now (`curtain` gone, measured, not guessed). The five large pictures travel as WebP (420 KB to
+  105; the PNGs stay for the tab, the app's icon and the scripts that make them), and the societies' world comes when it is
+  opened, as the void did (`src/social.js`; `src/game/which.js` so that the door does not fetch the island to ask which).
+  Connecting a mind: the card says what it needs and where, OpenRouter's sheet is three sentences and two choices with the
+  whole of it a tap under (`consent.js more`), the card says when it is waiting for the window, opening the window again asks
+  nothing twice, and "another way" goes to a key or a Claude plan.
+- **2026-12-24** — **Walked as a beta tester would, and mended.** On a phone a reply was cut through the middle of
   its first row: three rows fit now, a longer one is cut between rows, and your own line no longer lies on the air mark
   (`src/history.js`). A slow phone looked at plain black for eleven seconds: there is a light in it, and the compressed
   copies of our code go without its comments, a third of the weight (`delivery.mjs light`; the source keeps them). When
