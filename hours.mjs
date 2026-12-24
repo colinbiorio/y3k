@@ -77,3 +77,7 @@ export function createHours({ file = join(process.env.DATA_DIR || fileURLToPath(
     used(uid, usage) { if (!Object.hasOwn(all, uid)) return; const r = today(all[uid]); r.tokens += Math.max(0, (Number(usage?.in) || 0) + (Number(usage?.out) || 0)); save(); },
   };
 }
+
+// the site's own, and what /api/me/delete asks of every store
+export const hours = createHours();
+export function forgetHours(uid) { hours.forget(uid); }

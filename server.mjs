@@ -53,7 +53,7 @@ import { cleanStretch } from './src/stretch.mjs';
 
 import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
-import { createHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
 import * as patterns from './patterns.mjs';
@@ -1819,7 +1819,6 @@ const OWN_PROMPTS = {
 // ceiling with a handful of turns rather than sixty.
 // HOURS WITH THE TAB CLOSED (hours.mjs): y3kode comes with its own key, which opens
 // four doors; there it is its person, and nowhere else is it anyone.
-const hours = createHours();
 const sessionUser = (req) => (req.hoursUid ? userById(req.hoursUid) : cookieUser(req));
 const ownRelay = createRelay({ maxHeld: Math.max(0, Number(process.env.OWN_HELD_MAX) || 0) || undefined });
 // Every door that may think on someone's own sign-in tells the relay whose
@@ -2623,7 +2622,7 @@ const server = http.createServer(async (req, res) => {
       // its pages offering its own sign-in go now, and what they were asked
       // fails, rather than wait for each one's next ping (own-relay.mjs forget)
       ownRelay.forget(uid);
-      hours.forget(uid);
+      forgetHours(uid);
       const secureNow = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
       res.setHeader('Set-Cookie', clearSessionCookie(secureNow));
       return json(200, { ok: true });

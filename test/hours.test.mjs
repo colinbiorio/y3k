@@ -33,6 +33,7 @@ await ok('the site gives six a day, two hours apart, none while a page is open, 
   h.used('u', { in: 5000, out: 200 }); assert.equal(h.status('u').tokens, 5200);
   assert.ok(!readFileSync(join(DATA, 'a.json'), 'utf8').includes(key.slice(5)), 'the key itself is on the disk');
   const second = h.turnOn('u'); assert.equal(h.owner(key), null); assert.equal(h.status('u').today, 1, 'off and on again began the day again');
+  const other = h.turnOn('v'); h.forget('v'); assert.equal(h.owner(other), null); assert.ok(!readFileSync(join(DATA, 'a.json'), 'utf8').includes('"v"')); assert.equal(h.owner(second), 'u', 'someone else was forgotten with them');
   h.turnOff('u'); assert.equal(h.owner(second), null); assert.equal(siteHours({ file: join(DATA, 'a.json') }).status('u').on, false);
 });
 await ok('the key opens four doors', () => {
