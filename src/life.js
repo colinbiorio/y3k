@@ -60,6 +60,11 @@ export const LIFE_DOOR_ENGINE = '0.3.7';
 export const LIFE_ASK_ENGINE = '0.3.8';
 // …and the one that can show a sleeping life's days (life.dream, life.picture)
 export const LIFE_DREAM_ENGINE = '0.3.49';
+// WALK WHERE IT HAS LIVED (2026-12-24, y3k-code/walk.mjs). Its days went by like a film. Now, while it dreams, one press
+// steps into the place on the screen: what it looked like, what was said there, and the ways on, each a street it took
+// itself. A name goes to where that person was last met. It is all remembered: nothing thinks, and it is not woken.
+export const LIFE_WALK_ENGINE = '0.3.51';
+export const lightNow = (d = new Date()) => (d.getHours() >= 7 && d.getHours() < 19 ? 'day' : 'night');   // the light where the person is
 
 // ASLEEP, IT DREAMS OF DAYS IT LIVED (Colin, 2026-12-24). A life asleep was a black screen with a button, and the
 // thousands of moments it had lived could be seen nowhere. Now, while it sleeps on this computer, the page goes back
@@ -283,6 +288,7 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
   let dream = null;           // the remembered moment on the stage: { n, place, when, thought, say, answer, pic }
   let ahead = [];             // the rest of its scene
   let people = [], of = '';   // the people it knows, and the one being dreamed of, if a name was pressed
+  let walk = null;            // WALKING THERE: { place, ways, moments, at }, instead of the dream
   let sleptAt = 0;            // when "go to sleep" reached a life lived afar: asleep from then, whatever its last moment's age
 
   const h = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -339,8 +345,8 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
   const canDream = () => phase === 'resting' && !watch && versionAtLeast(engine?.version, LIFE_DREAM_ENGINE) && !(pub?.mine && awake(pub.life));
   function endDream() {
     unschedule(dreamTimer); dreamTimer = 0; dreamRun += 1;
-    dreaming = false; dream = null; ahead = []; people = []; of = '';
-    root?.classList.remove('turning', 'dreaming');
+    dreaming = false; dream = null; walk = null; ahead = []; people = []; of = '';
+    root?.classList.remove('turning', 'dreaming', 'walking');
   }
   function beginDream() {
     if (dreaming) return;
@@ -368,8 +374,59 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     root.classList.add('turning');
     unschedule(dreamTimer); dreamTimer = schedule(show, TURN_MS);
   }
+  // ---- walking where it has lived (LIFE_WALK_ENGINE) ---------------------------
+  const canWalk = () => dreaming && versionAtLeast(engine?.version, LIFE_WALK_ENGINE);
+  // { to } a place, { of } wherever that person was last met, { n } the place of the moment on the screen
+  async function walkTo(where) {
+    if (!canWalk()) return;
+    unschedule(dreamTimer); dreamTimer = 0;
+    const run = ++dreamRun, gone = () => run !== dreamRun || !root, from = walk?.place.id;
+    const byKey = !!doc.activeElement && [...(el.ways?.childNodes || [])].includes(doc.activeElement);
+    root.classList.add('turning');
+    const r = await cmd({ cmd: 'life.walk', ...where, ...(from ? { from } : {}) }).catch(() => null);
+    const p = r?.place && !gone() ? await cmd({ cmd: 'life.place', place: r.place.id, light: lightNow() }).catch(() => null) : null;
+    if (gone()) return;
+    if (!p?.ok) {   // that way is not there any more: they stay where they are, or it goes on dreaming
+      root.classList.remove('turning'); toast('it does not remember the way there');
+      if (walk) { paint(); if (walk.moments.length > 1) dreamTimer = schedule(() => recall(run), holdFor(dream)); } else dreamOn(run);
+      return;
+    }
+    const arrive = () => {
+      if (gone()) return;
+      const moments = Array.isArray(r.moments) ? r.moments : [];
+      walk = { place: r.place, ways: Array.isArray(r.ways) ? r.ways : [], moments, at: 0 }; ahead = []; of = where.of || '';
+      dream = { ...(moments[0] || {}), place: r.place.name, pic: 'data:image/jpeg;base64,' + p.frame };
+      root.classList.add('walking'); root.classList.remove('turning'); paint();
+      if (byKey) el.ways.childNodes[0]?.focus?.();   // walked by the keyboard: it stays on the ways
+      if (moments.length > 1) dreamTimer = schedule(() => recall(run), holdFor(dream));
+    };
+    dreamTimer = schedule(arrive, TURN_MS);
+  }
+  // standing there, the next thing remembered there, with what it saw as it was said; round again after the last
+  async function recall(run) {
+    const gone = () => run !== dreamRun || !root || !walk;
+    if (gone()) return;
+    if (doc.hidden) { dreamTimer = schedule(() => recall(run), 1500); return; }
+    walk.at = (walk.at + 1) % walk.moments.length;
+    const m = walk.moments[walk.at], p = await cmd({ cmd: 'life.picture', n: m.n }).catch(() => null);
+    if (gone()) return;
+    root.classList.add('turning');
+    dreamTimer = schedule(() => {
+      if (gone()) return;
+      dream = { ...m, place: walk.place.name, pic: p?.ok && p.frame ? 'data:image/jpeg;base64,' + p.frame : dream.pic };
+      root.classList.remove('turning'); paint();
+      dreamTimer = schedule(() => recall(run), holdFor(m));
+    }, TURN_MS);
+  }
+  function walkOrDream() {
+    if (!walk) { if (dream) walkTo({ n: dream.n }); return; }
+    walk = null; of = ''; ahead = []; root.classList.remove('walking');
+    unschedule(dreamTimer); dreamTimer = 0; paint();
+    dreamOn(++dreamRun);
+  }
   function dreamOf(id) {
     if (!dreaming) return;
+    if (walk) { walkTo({ of: id }); return; }
     of = of === id ? '' : id; ahead = [];
     paint();
     unschedule(dreamTimer); dreamTimer = 0;
@@ -532,17 +589,19 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     el.share = btn('', 'life-share', () => share(!pub?.shared)); el.share.hidden = true;
     el.line.append(el.status, el.share, el.hint);
     el.people = h('div', 'life-people'); el.people.hidden = true;
+    el.ways = h('div', 'life-ways'); el.ways.hidden = true;
     el.acts = h('div', 'life-acts');
     el.wake = btn('wake up', 'create-go life-wake', () => wake(false));
     el.sleep = btn('go to sleep', 'login-alt life-sleep', () => sleep());
-    el.acts.append(el.wake, el.sleep);
+    el.walk = btn('walk here', 'login-alt life-walk', () => walkOrDream()); el.walk.hidden = true;
+    el.acts.append(el.wake, el.walk, el.sleep);
     el.card = h('div', 'life-card'); el.card.hidden = true;
     // one column above the chat bar: the words, the line, the buttons. Anchored
     // to where the chat bar actually is (measure), not to the frame's edge: on
     // a wide, short window the bar sits far above it, and the words went under
     // the bar (Colin, 2026-10-25: "nothing overlaps").
     el.under = h('div', 'life-under');
-    el.under.append(el.words, el.line, el.people, el.acts);
+    el.under.append(el.words, el.line, el.ways, el.people, el.acts);
     root.append(el.frames, el.veil, el.under, el.card);
     root.classList.toggle('quiet', quiet);
     // a tap on the picture hides the words, and brings them back (Colin,
@@ -629,14 +688,15 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     const placeOf = (p) => { const t = String(p || '').trim(); return t.length > 44 ? t.slice(0, 43).trimEnd() + '…' : t; };
     // the world's own time, its first words ("dusk", "late afternoon": lucid's clock, 2026-10-29)
     const hourOf = (x) => String(x?.hour || '').split(',')[0].trim().slice(0, 24);
-    if (dream) line = dreamLine(dream, placeOf);
+    if (walk && dream) line = ['where it has lived', placeOf(dream.place), dream.when].filter(Boolean).join(' · ');
+    else if (dream) line = dreamLine(dream, placeOf);
     else if (phase === 'living' && m) line = [`moment ${m.n ?? 0}`, placeOf(m.place), hourOf(m), m.busy ? (m.status || 'thinking') : ''].filter(Boolean).join(' · ');
     else if (web) line = [`moment ${web.n ?? 0}`, placeOf(web.place), hourOf(web), web.who === 'me' ? 'lived through the door' : web.who === 'nobody' ? 'time stopped' : awake(web) ? 'living on its own' : 'asleep', agoText(web.at)].filter(Boolean).join(' · ');
     else if (phase === 'resting' && m) line = `asleep · moment ${m.n ?? 0}${m.place ? ' · ' + placeOf(m.place) : ''}`;
     else if (phase === 'living') line = 'dreaming the first moment…';
     setText(el.status, line);
     el.line.hidden = !line;
-    paintPeople();
+    paintPeople(); paintWays();
     // sharing, for the owner of a published life: one small word, not a button of its own
     const mine = !!pub?.ok && !!pub.mine && !watch;
     el.share.hidden = !(mine && pub.life);
@@ -650,6 +710,7 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     const canSleep = here && (phase === 'living' || awakeAfar);
     const canWake = here && phase === 'resting' && !awakeAfar;
     el.wake.hidden = !canWake; el.sleep.hidden = !canSleep;
+    el.walk.hidden = !(canWake && dream && canWalk() && !starting); setText(el.walk, walk ? 'let it dream' : 'walk here');
     el.acts.hidden = !(canWake || canSleep);
     el.wake.disabled = starting; setText(el.wake, starting ? (askedHere ? 'allow it on your computer…' : 'waking…') : 'wake up');
     el.sleep.disabled = stopping; setText(el.sleep, stopping ? 'going to sleep…' : 'go to sleep');
@@ -665,9 +726,18 @@ export function createLifeView({ toast = () => {}, cmd = engineCmd, speak = null
     if (el.people.key !== key) {
       el.people.key = key;
       for (const n of [...el.people.childNodes]) n.remove();
-      for (const p of people) { const b = btn(p.name, 'life-person', () => dreamOf(p.id)); b.setAttribute('aria-label', `dream of ${p.name}`); b.who = p.id; el.people.append(b); }
+      for (const p of people) { const b = btn(p.name, 'life-person', () => dreamOf(p.id)); b.who = p.id; el.people.append(b); }
     }
-    for (const b of el.people.childNodes) b.setAttribute('aria-pressed', String(b.who === of));
+    for (const b of el.people.childNodes) { b.setAttribute('aria-pressed', String(b.who === of)); b.setAttribute('aria-label', `${walk ? 'go to' : 'dream of'} ${b.textContent}`); }
+  }
+  // the ways on from where they stand: the one they came by first, with its arrow turned
+  function paintWays() {
+    el.ways.hidden = !walk || !walk.ways.length;
+    const key = walk ? walk.place.id + walk.ways.map((w) => w.id).join('|') : '';
+    if (el.ways.key === key) return;
+    el.ways.key = key;
+    for (const n of [...el.ways.childNodes]) n.remove();
+    for (const w of walk?.ways || []) { const b = btn(`${w.back ? '←' : '→'} ${w.name}`, 'life-way', () => walkTo({ to: w.id })); b.setAttribute('aria-label', `${w.back ? 'back' : 'walk'} to ${w.name}`); el.ways.append(b); }
   }
 
   // what stands between here and the life, only when something does

@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
+- **2026-12-24** (latest) — **Walk through the town it lives in** (y3kode 0.3.51; `y3k-code/walk.mjs`, `src/life.js`).
+  Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
+  the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
+  life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
+  Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
+  it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
+  neither woken nor changed. "let it dream" goes back.
+- **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
   there, what it keeps of itself, and, when the talk turns that way, at most five moments the line has to do with: asked

@@ -148,6 +148,8 @@ of its own, hosted by their account. The rails around the room are its places.
   Asleep, it dreams of days it lived (`y3k-code/dream.mjs`): the page goes back over
   its own moments, a scene at a time, with the people it knows; nothing thinks, and
   nothing leaves the computer.
+  "walk here" steps into the place on the screen, and from there along the streets the life
+  took itself, or to wherever someone it knows was last met (`y3k-code/walk.mjs`).
   And the one you talk to remembers them (`src/lived.mjs`): a line said to it at home,
   on your own Claude sign-in, brings back whom it knows there and the few moments the
   line has to do with, for that turn alone. It is off until you agree: asked the first

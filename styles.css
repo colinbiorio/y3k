@@ -3449,7 +3449,20 @@ body.panel-open.in-world #caption { opacity: 1; z-index: 45; }
 .life-words, .life-status { transition: opacity 0.6s ease; }
 .life-root.turning .life-words, .life-root.turning .life-status { opacity: 0; }
 .life-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; }
-.life-people[hidden] { display: none; }
+.life-people[hidden], .life-ways[hidden], .life-walk[hidden] { display: none; }
+/* walking where it has lived: the picture in its own colours, and the ways on under the words */
+.life-root.walking .life-frames { filter: none; }
+.life-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; }
+.life-way { background: rgba(8, 10, 16, 0.42); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; min-height: 36px; padding: 6px 14px; color: rgba(255, 255, 255, 0.88);
+  font: inherit; font-size: 0.88rem; cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease; }
+.life-way:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+/* little room: the ways stand on one line that slides, so the words keep their place */
+@media (max-width: 700px), (max-height: 640px) {
+  .life-ways { flex-wrap: nowrap; justify-content: safe center; max-width: 100%; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .life-ways::-webkit-scrollbar { display: none; }
+  .life-way { flex: none; white-space: nowrap; max-width: 82%; overflow: hidden; text-overflow: ellipsis; }   /* (the next one shows its edge) */
+}
+@media (max-height: 640px) { .life-root.walking .life-people { display: none; } }
 .life-person { background: none; border: 0; min-height: 32px; padding: 4px 9px; color: rgba(255, 255, 255, 0.58); font: inherit; font-size: 0.84rem; cursor: pointer;
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.8); transition: color 0.3s ease; }
 .life-person:hover, .life-person[aria-pressed="true"] { color: #fff; }

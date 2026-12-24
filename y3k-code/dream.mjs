@@ -226,5 +226,5 @@ export function createDream({ dir, random = Math.random } = {}) {
       of: back.people.map((o) => ({ name: text(o.name, 40), who: looks(o), notes: near(o.notes) })),
       moments: back.moments.map((m) => ({ n: m.n, place: m.placeName, when: m.when, thought: m.thought, say: m.say, answer: by(m), ...(m.asked ? { asked: m.asked } : {}) })) };
   }
-  return { dream, picture, remember };
+  return { dream, picture, remember, life: read };
 }
