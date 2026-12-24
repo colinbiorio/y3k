@@ -3285,9 +3285,21 @@ $('chat-voice').addEventListener('click', (ev) => {
   if (dictation) { const d = dictation; dictation = null; voice.stopListening(); try { d.onState?.(false); } catch { /* ignore */ } }
   dismissHint();
   if (!voice.sttSupported) { showCaption('Speech recognition needs Chrome or Edge — type to me instead.', 'y3k'); chatInput.focus(); return; }
-  if (!voiceMode) airden.stop('voice');   // an open mic would hear it speaking and answer itself
-  if (voiceMode) stopVoiceMode(); else startVoiceMode();
+  if (voiceMode) { stopVoiceMode(); return; }
+  micAgreed().then((yes) => {
+    if (!yes || voiceMode) return;
+    airden.stop('voice');   // an open mic would hear it speaking and answer itself
+    startVoiceMode();
+  });
 });
+// WHAT THE MICROPHONE HEARS, SAID BEFORE IT OPENS (24 Dec 2026). It stays open between lines, and people who agreed to
+// nothing may be in the room. In the words of the terms (legal.html#terms-hearing); "always" is asked once.
+function micAgreed() {
+  const who = presenceName();
+  return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
+    note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. Your browser turns the sound into words, and some browsers send it to their maker's servers for that.`,
+    more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
+}
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark
 // between listens and during a reply, and the mode is still on.
 // (While Code holds the dictation lease the microphone is its, so stopping the
