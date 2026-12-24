@@ -2273,6 +2273,8 @@ body.gated .invite-card { display: none; }
 .invite-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 .invite-actions .create-go { padding: 8px 16px; }
 .invite-actions .login-alt { font-size: 0.8rem; }
+.wake-card .invite-actions button { white-space: nowrap; }
+@media (max-width: 560px) { .wake-card .invite-actions { gap: 0; justify-content: space-between; } .wake-card .invite-actions .create-go { padding-inline: 12px; } .wake-card .invite-actions .login-alt { padding-inline: 4px; } }
 /* The guest's arrival card wears the same glass, in the same corner of the
    ROOM: inside the frame, below the top bar's arrow. The invitation's slot at
    the window's edge sits over the right rail's first glyph and, on a phone,
@@ -6082,6 +6084,7 @@ html[data-gfx="smooth"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { b
 .consent-title { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; }
 .consent-card { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
 .consent-note { margin: 0 0 14px; color: #c9ced8; white-space: pre-line; }
+.consent-more { margin: -4px 0 14px; } .consent-more summary { cursor: pointer; color: var(--muted); font-size: 0.84rem; } .consent-more .consent-note { margin: 8px 0 0; font-size: 0.84rem; }
 .consent-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .consent-acts button { flex: 0 1 auto; }
 .consent-terms { display: inline-block; margin-top: 12px; font-size: 0.78rem; color: var(--muted); }

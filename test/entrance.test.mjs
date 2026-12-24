@@ -206,7 +206,7 @@ ok('it is the invitation\'s twin: same glass, same corner, hidden while gated', 
   assert.ok(css.includes('.nav-collapse-top { top: calc(var(--hole-t) + 20px);') && /\.nav-collapse-top, \.nav-collapse-bottom \{ width: 44px; height: 44px; \}/.test(css),
     'the top arrow moved or grew: check the arrival card still clears it');
   // no door that does not exist yet
-  const card = html.slice(html.indexOf('<div id="arrive"'), html.indexOf('<header id="hud-top">'));
+  const card = html.slice(html.indexOf('<div id="arrive"'), html.indexOf('<div id="wake"'));   // (the wake card after it does open a way to an account: OpenRouter's)
   const words = card.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ');
   assert.ok(!/make my own|sign ?up|create|account/i.test(words), 'the card offers a door that does not exist');
   // and the only words it carries before it has something real are its buttons

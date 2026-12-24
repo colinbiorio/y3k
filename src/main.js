@@ -1156,6 +1156,8 @@ const wakeFlow = createWake({
     window.dispatchEvent(new Event('y3k:own-brain'));   // a stream opened on Claude Code closes (syncOwnBrain)
   },
   onConnected: (c) => woke(c),
+  // OpenRouter's window is open: the card says where to look, and that nothing more is needed here
+  onWaiting: () => { const l = $('wake-line'), g = $('wake-go'); if (l) l.textContent = 'Finish in the OpenRouter window. It wakes here by itself.'; if (g) g.textContent = 'reopen'; },
   onFailed: (line) => { hideWake(); showCaption(line, 'y3k'); },
   // whose the key will be: the account at the door, else a guest (brain.js
   // claimBrowser keys the browser the same way); a key begun for someone
@@ -3101,7 +3103,8 @@ function showWake() {   // → true when the card is on the screen
   const card = $('wake');
   hideArrive();
   const line = $('wake-line');
-  if (line) line.textContent = `${account ? 'Your presence has' : 'y3k has'} nothing to think with yet. OpenRouter wakes it: one click, and free models.`;
+  if (line) line.textContent = `${account ? 'Your presence needs a mind.' : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
+  if ($('wake-go')) $('wake-go').textContent = 'wake it';
   card.hidden = false;
   // one message on the screen, not two: the card says what is missing and
   // offers the way (a turn's own line was left unsaid: runReply `byCard`),
@@ -3117,6 +3120,7 @@ function hideWake() {
 }
 const onGlyphWake = (e) => { if (e.target?.closest?.('.nav-btn')) hideWake(); };
 $('wake-go')?.addEventListener('click', () => { wakeFlow.wake(); });
+$('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); });   // a key of their own, or their Claude plan
 $('wake-later')?.addEventListener('click', () => {
   hideWake();
   try { sessionStorage.setItem(WAKE_LATER, '1'); } catch { /* this page load only */ }

@@ -12,7 +12,6 @@ import { animate, reducedMotion } from './motion.js';
 import { createChess, wantsChessReturn } from './chess.js';
 import { createTwenty } from './twenty.js';
 import { createLifeView } from './life.js';
-import { createWorldView } from './world-view.js';
 import { createWorldGate } from './game/gate.js';
 import { createMine } from './mine.js';
 import { createFrequencies } from './frequencies.js';
@@ -72,7 +71,20 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // void (the open world being built: GAME.md) and the societies (the world
   // that was here first). It opens on the one last chosen; each has a button
   // to the other.
-  const worldView = createWorldView({ getAccount, toast: toastOnce, play, toVoid: () => world.go('void') });
+  // The societies' code comes when they are first opened, as the void's does (24 Dec 2026): 50 KB on every first visit.
+  let societies = null, wanted = null;
+  const worldView = {
+    open(grid) {
+      wanted = grid;
+      if (societies) { societies.open(grid); return; }
+      grid.innerHTML = '';
+      import('./world-view.js').then(({ createWorldView }) => {
+        societies = societies || createWorldView({ getAccount, toast: toastOnce, play, toVoid: () => world.go('void') });
+        if (wanted === grid) societies.open(grid);   // (they may have left while it was on its way)
+      }).catch(() => toastOnce?.('the world could not load. reload and try again.'));
+    },
+    close() { wanted = null; if (societies) societies.close(); else play?.stop?.(); },
+  };
   const world = createWorldGate({ societies: worldView, toast: toastOnce });
   // life (src/life.js): lucid on your own computer, watched from here; its words
   // in the presence's own voice, and the way to kode (main.js `life`)

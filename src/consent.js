@@ -25,8 +25,9 @@ export function forgetAll(store = localStorage) {
 }
 
 /** → 'always' | 'once' | null. Remembered kinds answer 'always' without asking.
+ *  `more`: the whole of it, folded under the note, where the note is only what decides it.
  *  `terms`: the field in the terms that says the same, where the kind has its own (terms-hands, say). */
-export function consent({ kind, title, note, always = 'always allow', once = 'allow just this time', cancel = 'cancel', terms: field = 'terms', doc = null, store = null } = {}) {
+export function consent({ kind, title, note, always = 'always allow', once = 'allow just this time', cancel = 'cancel', more = '', terms: field = 'terms', doc = null, store = null } = {}) {
   if (!kind) throw new Error('a consent has a kind');
   doc ??= globalThis.document; store ??= globalThis.localStorage;
   if (remembered(kind, store)) return Promise.resolve('always');
@@ -44,7 +45,11 @@ export function consent({ kind, title, note, always = 'always allow', once = 'al
     const terms = el('a', 'consent-terms', 'the terms say the same'); terms.href = /^terms(-[a-z]+)*$/.test(String(field)) ? '/legal.html#' + field : '/legal.html#terms'; terms.target = '_blank'; terms.rel = 'noopener';
     acts.append(bCancel, bOnce);
     if (always !== false) acts.append(bAlways);   // a question with no 'always' (kode from anywhere: a permission every time)
-    card.append(h, p, acts, terms);
+    if (more) {
+      if (always === false) bOnce.className = 'create-go consent-once';   // the one way on, so it looks like it
+      const det = el('details', 'consent-more'); det.append(el('summary', null, 'the details'), el('p', 'consent-note', more));
+      card.append(h, p, det, acts, terms);
+    } else card.append(h, p, acts, terms);
     scrim.append(card);
     const done = (answer) => {
       scrim.remove(); doc.removeEventListener('keydown', onKey, true);

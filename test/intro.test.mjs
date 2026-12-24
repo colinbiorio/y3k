@@ -259,7 +259,7 @@ await ok('the markup: the intro above the curtain, aria-hidden, its mark the cro
   assert.ok(curtain > 0 && intro > curtain && intro < html.indexOf('<div id="stage">'), 'the intro is not right after the curtain');
   const block = html.slice(intro, html.indexOf('<div id="stage">'));
   for (const c of ['intro-black', 'intro-halo', 'intro-mark']) assert.ok(block.includes(`class="${c}"`), c);
-  assert.match(block, /<img src="src\/y3k-mark\.png" alt="" \/>/);
+  assert.match(block, /<img src="src\/y3k-mark\.webp" alt="" \/>/);
 });
 
 await ok('the stylesheet: above the curtain, the whole spectrum, the first paint, less motion', () => {
