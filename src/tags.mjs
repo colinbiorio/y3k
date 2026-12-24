@@ -6,6 +6,7 @@
 // can say background/snowy taiga without this file loading a renderer, and the
 // parts a made form is described in.)
 import { ENVIRONMENTS } from './rooms.mjs';
+import { LIVING_MAX } from './holo.mjs';
 import { readMade, cleanMade, MAKE_MAX_BLOCK, MAKE_KINDS } from './make.mjs';
 
 // Moods MUST match src/body.js MOODS and the local brain. Forms MUST match
@@ -1156,12 +1157,14 @@ export const MAX_BEATS = 12;
 //   ~do gasp~ is the other kind of mark: one of the movements it wrote for itself
 // (holo.mjs), done on the word. Which names are kept is not known here, so any
 // ~do name~ is a mark and is never said, kept or not.
+// The movements every presence begins with (holo-moves.mjs) are marks without the `do` too: models write ~sigh~.
+export const FIRST_MOVE_NAMES = ['gasp', 'nod', 'shake', 'laugh', 'sigh', 'bow', 'jump', 'wave', 'lean', 'scatter', 'glimmer', 'heartbeat'];
 const BEAT_RE = /^~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+(\d))?)\s*~/i;
 // What a tilde could still GROW into if more text arrives. Checked only where a
 // complete mark was NOT found, which is the whole trick: tested against the end
 // of the buffer instead, it latches onto the CLOSING tilde of a finished mark
 // and swallows the rest of the sentence behind it.
-const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,8}(?:\s+\d?)?)\s*$/i;
+const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,9}(?:\s+\d?)?)\s*$/i;
 // A mark is short, so a long tail is not still growing into one. The length
 // is checked first because the pattern has three runs of spaces that overlap:
 // '~' and 2,000 spaces took 10 s to test, on every chunk of a stream.
@@ -1171,7 +1174,7 @@ const beatN = (d) => (d == null ? 5 : Math.max(0, Math.min(9, +d)));
 // Strip beats from a finished string (history, captions, anything already whole).
 export function stripBeats(s) {
   return String(s || '').replace(/~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+\d)?)\s*~/gi, (m, move, name) =>
-    move || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
+    move || FIRST_MOVE_NAMES.includes(String(name).toLowerCase()) || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
 }
 
 // A stateful splitter for the STREAM. push(chunk) returns the text that is safe
@@ -1202,8 +1205,9 @@ export function beatSplitter() {
       if (m) {
         const name = (m[1] || m[2]).toLowerCase();
         i = t + m[0].length;
-        if (m[1] || Object.prototype.hasOwnProperty.call(BEATS, name)) {
-          if (fired < MAX_BEATS) { fired += 1; beats.push(m[1] ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
+        const does = m[1] || FIRST_MOVE_NAMES.includes(name);
+        if (does || Object.prototype.hasOwnProperty.call(BEATS, name)) {
+          if (fired < MAX_BEATS) { fired += 1; beats.push(does ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
           // A mark BETWEEN words leaves the space on both sides of it; eat one,
           // but only where the text already broke, so "twice~hush~and" does not
           // become one word.
@@ -1231,15 +1235,17 @@ export function beatSplitter() {
 //   <<hologram: what it wants to show>>   it composes one, and the page plays it
 //   <<play: the lighthouse>>              one it made before, again
 //   <<movement: shrug, both sides lift and fall>>   a new one for its own library
+//   <<living: x += .4*sin(t + y0); when quiet > 30: sigh>>   how it moves from now on (holo.mjs readLiving)
 // Only asks: the composing is a turn of its own (/api/hologram). Never spoken,
 // and its words are kept from being read as colours, as a wait's are.
-const HOLO_BLOCKS = /<<\s*(hologram|play|movement)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
 export const HOLO_WISH_MAX = 600;
 export function parseHoloAsk(s) {
   const out = {};
   for (const m of String(s || '').matchAll(HOLO_BLOCKS)) {
     const kind = m[1].toLowerCase(), said = m[2].replace(/\s+/g, ' ').trim().slice(0, HOLO_WISH_MAX);
     if (!said) continue;
+    if (kind === 'living') { out.living = m[2].trim().slice(0, LIVING_MAX); continue; }   // its lines are lines
     if (kind === 'movement') {
       const n = /^([a-z]{2,14})(?![a-z])[\s,:.-]*(.*)$/i.exec(said);
       if (n && !out.move) out.move = { name: n[1].toLowerCase(), what: n[2] || n[1] };

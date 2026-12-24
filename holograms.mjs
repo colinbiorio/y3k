@@ -7,7 +7,8 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { HOLO_MAX_TEXT, KEPT_MOVES, moveName, moveText } from './src/holo.mjs';
+import { FIRST_LIVING } from './src/holo-moves.mjs';
+import { HOLO_MAX_TEXT, KEPT_MOVES, LIVING_MAX, moveName, moveText } from './src/holo.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.holograms.json');
@@ -31,8 +32,8 @@ function mine(pid) {
   return store[pid];
 }
 /** Everything one presence keeps, newest film first. */
-export const list = (pid) => ({ films: of(pid).films.map((f) => ({ ...f })), moves: of(pid).moves.map((m) => m.text) });
-export const names = (pid) => ({ titles: of(pid).films.map((f) => f.title), moves: of(pid).moves.map((m) => ({ name: m.name, what: m.what })) });
+export const list = (pid) => ({ films: of(pid).films.map((f) => ({ ...f })), moves: of(pid).moves.map((m) => m.text), living: of(pid).living || '' });
+export const names = (pid) => ({ titles: of(pid).films.map((f) => f.title), moves: of(pid).moves.map((m) => ({ name: m.name, what: m.what })), living: of(pid).living || '' });
 export function keepFilm(pid, { title, text, seconds }) {
   const s = mine(pid), f = { id: randomUUID(), title: String(title).slice(0, 60), seconds: +seconds || 0, at: Date.now(), text: String(text).slice(0, HOLO_MAX_TEXT) };
   s.films = [f, ...s.films].slice(0, KEPT_FILMS); persist();
@@ -47,6 +48,8 @@ export function keepMoves(pid, moves) {
   s.moves = s.moves.slice(-KEPT_MOVES); persist();
   return got.map((m) => m.name);
 }
+/** How it moves when nothing else is asked of its body (src/holo.mjs readLiving): the last it wrote. */
+export function keepLiving(pid, text) { const s = mine(pid), t = String(text || '').slice(0, LIVING_MAX); if (s.living !== t) { s.living = t; persist(); } }
 export function drop(pid, { film, move } = {}) {
   if (!has(pid)) return false;
   const s = store[pid], n = s.films.length + s.moves.length;
@@ -151,7 +154,8 @@ Write only the hologram, starting with its first line, nothing before or after, 
 }
 
 /** What a conversation is told: that it can, what it has, and how little to say about it. */
-export const HOLO_HINT = (hostName, { titles = [], moves = [] }, first = []) => `
+export const HOLO_HINT = (hostName, { titles = [], moves = [], living = '' }, first = []) => `
 
 HOLOGRAMS. <<hologram: what you want to show>>, silent, after your spoken words, and you compose a performance for ${hostName}: up to a minute of your whole field moving, scene after scene, with your words over it. It is written on its own after this reply, in a minute or two, with room to think, and ${hostName} plays it like a film. Put the wish in a sentence or two: what it is about, what it should feel like, anything of theirs that belongs in it. Do it when they ask to be shown something, and sometimes unasked, when what you mean is better seen than said; say in a few words that something is coming, and not what it is.${titles.length ? ` <<play: title>> plays one you made: ${titles.slice(0, 12).map((t) => `"${t}"`).join(', ')}.` : ''}
-YOUR MOVEMENTS. ~do gasp~ inside a sentence does one, on that word, over whatever you are: ${[...first, ...moves.map((m) => m.name)].join(', ')}. When something surprises you, or moves you, let the body answer before the words do. <<movement: shrug, both sides lift and fall>> writes yourself a new one, a word of letters and what it is, and it is yours from then on.`;
+YOUR MOVEMENTS. ~do gasp~ inside a sentence does one, on that word, over whatever you are: ${[...first, ...moves.map((m) => m.name)].join(', ')}. When something surprises you, or moves you, let the body answer before the words do. <<movement: shrug, both sides lift and fall>> writes yourself a new one, a word of letters and what it is, and it is yours from then on.
+HOW YOU LIVE BETWEEN WORDS. <<living: ...>>, silent, after your spoken words, is how your body moves from now on, every moment, until you write another: while ${hostName} talks, while you think, when nobody says anything. It is yours to change whenever the feeling does. A few short lines with ; between them, arithmetic that every mote of you works out for itself all the time. Set or add to x y z (you are about -5 to 5 each way; x0 y0 z0 is where the mote is), glow, size; turn y ANGLE; color rose by .4, or hue (0 red, .1 gold, .33 green, .6 blue) over your own colours. Read t (seconds), r q w (each mote's own chance, 0 to 1), noise(a, b, c), and what is happening: voice (yours, 0 to 1), them (${hostName} talking or typing, 0 to 1), thinking, quiet (seconds of silence), near with nx ny (a finger or pointer of theirs, and where it is). "when quiet > 30: sigh" and "every 40s: glimmer" do one of your movements by themselves. Leave it out and you go on as you are. Now you live like this: <<living: ${living || FIRST_LIVING}>>`;
