@@ -105,7 +105,7 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
     const picture = (photo && await beside(photo, seen)) || seen.split(',')[1]; if (job || !still()) return;
     const ctl = job = new AbortController(); ctl.looking = true; const r = await write({ mend: p.id.slice(4), picture, wish, ...(photo ? { from: true } : {}) }, ctl); if (job === ctl) job = null;
     if (!r.mended) return; const q = mineOf(r.done), i = mine.findIndex((o) => o.id === q.id); if (i < 0) return;
-    mine[i] = q; if (room() === q.id) { put(q.id, q.text); store(q); note('It looked at the place, and mended it.'); } tell();
+    mine[i] = q; if (room() === q.id) { put(q.id, q.text); store(q); note('It looked at the place, and mended it. /place undo puts it back.'); } tell();
   }
 
   // ---- one made whole -----------------------------------------------------------
@@ -129,8 +129,18 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
   }
 
   /** What was wished for: a name goes there, lines in the language change where they are, and anything else is made. */
+  // One step back: what it mended, or what was last changed, as it was before. Asked twice, it is as it is now.
+  async function undo() {
+    const p = mine.find((o) => o.id === room()); if (!p) { note('There is nothing to put back here.'); return false; }
+    if (job?.looking) { job.abort(); job = null; }
+    try {
+      const j = await call('POST', { undo: p.id.slice(4) }); if (!j?.place) { note('There is nothing to put back here.'); return false; }
+      const q = mineOf(j.place), i = mine.findIndex((o) => o.id === q.id); if (i >= 0) mine[i] = q; if (room() === q.id) { put(q.id, q.text); store(q); } tell(); note('It is as it was.'); return true;
+    } catch { note('It could not be put back just now.'); return false; }
+  }
   async function ask(wish, picture = null) {
     const w = String(wish || '').trim(); if (!w && !picture) return false;
+    if (/^(undo|as it was|put it back)$/i.test(w) && !picture) return undo();
     if (isChange(w) && await change(w)) return true;
     if (picture) return make(w.replace(/\s+/g, ' '), picture);
     const name = plain(w), known = [...mine, ...FIRST_PLACES].find((p) => plain(p.title) === name);

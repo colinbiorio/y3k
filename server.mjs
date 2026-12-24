@@ -5867,6 +5867,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const b = await readJsonBody(req, 1_600_000);          // a picture may come with it: one the person gave, or of the place itself
       if (forAnother(req, b?.as)) return json(409, RELOAD);
       if (typeof b?.forget === 'string') return json(200, { ok: places.drop(pres.id, b.forget) });
+      if (typeof b?.undo === 'string') { const place = places.undo(pres.id, b.undo); return place ? json(200, { place }) : json(404, { error: 'there is nothing before this' }); }
       if (b?.change && typeof b.change === 'object') {
         const lines = dataSafe(typeof b.change.lines === 'string' ? b.change.lines : '').slice(0, 900), first = FIRST_PLACES.find((p) => p.id === b.change.first);
         const id = first ? places.keep(pres.id, { title: first.title, text: first.text }).id : b.change.id;       // one written for anyone becomes its own when it is changed

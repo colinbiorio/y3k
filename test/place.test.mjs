@@ -102,6 +102,7 @@ try {
     assert.deepEqual((await events(await mend({ wish: 'fine as it is' }))).at(-1)[1].mended, false);
     const e = await events(await mend()), d = e.at(-1)[1]; assert.equal(d.mended, true); assert.deepEqual(e.map(([n]) => n), ['done'], 'its lines are not shown as a place');
     assert.match(d.place.text, /fog \.9 #112233/); assert.equal(read(d.place.text).things.find((t) => t.name === 'boat').parts.length, 2); assert.equal(d.place.id, id); assert.equal((await list(wren)).length, before, 'the same place, not another');
+    const undo = async (who = wren) => post('/api/place', { undo: id }, who); assert.doesNotMatch((await (await undo()).json()).place.text, /#112233/, 'as it was'); assert.match((await (await undo()).json()).place.text, /#112233/, 'and as it is now'); assert.equal((await undo(sam)).status, 404);
     assert.equal((await mend({}, sam)).status, 400); assert.equal((await mend({ picture: 'no <picture>' })).status, 400); assert.equal((await mend({ mend: 'nothing' })).status, 400);
   });
   await ok('a picture alone is a wish', async () => { const e = await events(await post('/api/place', { picture: Buffer.from('x').toString('base64'), ...KEY }, wren)); assert.equal(e.at(-1)[0], 'done'); assert.equal((await (await post('/api/place', { forget: e.at(-1)[1].place.id }, wren)).json()).ok, true); });

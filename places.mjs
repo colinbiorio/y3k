@@ -22,7 +22,12 @@ export function keep(pid, { title, text }) {
 export function change(pid, id, lines) {
   const p = one(pid, id); if (!p) return null;
   const text = placeWith(p.text, lines); if (!readPlace(text, { colorOf })) return null;
-  const now = { ...p, text, at: Date.now() }; setPlaces(pid, placesOf(pid).map((o) => (o.id === id ? now : o))); return { ...now };
+  const now = { ...p, text, was: p.text, at: Date.now() }; setPlaces(pid, placesOf(pid).map((o) => (o.id === id ? now : o))); return { ...now };
+}
+/** As it was before the last change to it; and asked again, as it is now. */
+export function undo(pid, id) {
+  const p = one(pid, id); if (!p?.was) return null;
+  const now = { ...p, text: p.was, was: p.text, at: Date.now() }; setPlaces(pid, placesOf(pid).map((o) => (o.id === id ? now : o))); return { ...now };
 }
 export function drop(pid, id) { if (!one(pid, id)) return false; setPlaces(pid, placesOf(pid).filter((p) => p.id !== id)); return true; }
 
