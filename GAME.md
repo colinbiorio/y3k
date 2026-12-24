@@ -73,6 +73,7 @@ Said to Colin before starting, and standing until he says otherwise.
   fetched are six small grey tiles that give a surface its weave or its
   grain, and five cards in the body sheet. ("prioritize high quality, smooth
   graphics with the least pixelation".)
+- **A life and the game are one world** (24 December 2026): the places a life has lived in are places of the game's map.
 - **The void keeps its own measure of how fine it is drawn** (Colin, 15 Nov:
   "is the pixelation necessary?" It was not). It had taken the room's tier,
   which begins in the middle and only steps down. Now it is the screen's own
@@ -118,6 +119,28 @@ and choose who you are there. **Stage 3 is begun** (17 November): press
 the house, the workshop, the tower, the hall) are in the bar's build list. **The first weapon and
 something to fight** came forward at Colin's word the same day: press **bots**,
 call one up, and throw the ring at it.
+
+### The town it lives in (24 December 2026)
+
+Colin, that day: "the game and the life have plenty of room to grow into themselves. they're just baby starts." The game
+had an island, bodies, ships and weapons, and nobody in it. A life in lucid (`src/life.js`) had streets and people, and
+nowhere for anyone else to stand. They are one world now, by a first step: under **controls, map**, where a life has lived
+on the person's own computer, there is a third place, **the town it lives in**
+([`src/game/town.js`](src/game/town.js), [`town-art.js`](src/game/town-art.js); `test/town.test.mjs`).
+
+- **What stands there.** Each place the life has lived in is a pane of light 4.6 m tall in the still water, with the
+  picture it kept of that place, mirrored under it. It turns slowly to whoever comes.
+- **The streets are the ones it took** (y3kode's `life.walk`), and are laid as they are walked: one comes within 6 m of a
+  place and the ways on from it rise, a line of small lights to each (bright from the place one is at, faint elsewhere), clear of every other place by 12 m. A place stays
+  where it first stood.
+- **What was said there** is read within 11 m, a thing at a time. Nobody's weapon is carried there and no bot comes up:
+  "not here: people live in these streets".
+- **It only reads**, from y3kode on that computer. Nothing is kept, sent on, thought of or said aloud, and the life is not
+  woken. Where there is no life, or y3kode is older than 0.3.52, the map has the two places it had.
+- **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median and 95th, with sixteen places standing. A phone was
+  looked at only at a phone's size on the same Mac. Pictures are held for the nearest twenty.
+- **What it wants to become**: the people met in those streets, in bodies of their own; the person's own AI walking beside
+  them there; and a way to leave something for the life to find when it wakes, on the person's yes and its own.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 

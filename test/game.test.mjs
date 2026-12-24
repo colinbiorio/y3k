@@ -2729,7 +2729,7 @@ ok('the board key: R, and the pad\'s left on the cross; the view wires the ships
   const b = I.defaults(); assert.deepEqual(b.keys.board, ['KeyR', '']); assert.equal(b.pad.board, 14);
   assert.ok(I.ACTIONS.find((a) => a.id === 'board')?.note);
   const view = read('src/game/view.js');
-  for (const line of ['id="game-ship-list"', 'if (inp.board) boardOrLeave();', 'stepShip(K.aboard,', 'carry(K.aboard, body);', 'hands: down || K.aboard || body.light ? {}']) assert.ok(view.includes(line), 'view.js lacks ' + line);
+  for (const line of ['id="game-ship-list"', 'if (inp.board) boardOrLeave();', 'stepShip(K.aboard,', 'carry(K.aboard, body);', 'hands: down || K.aboard || body.light || K.place === \'town\' ? {}']) assert.ok(view.includes(line), 'view.js lacks ' + line);
   assert.ok(read('src/game/ships/skiff.js').includes("from '../ships.js'"), 'the skiff drawn is not the numbers\' skiff');
   assert.ok(read('src/game/ships/dart.js').includes("from '../ships.js'"), 'the dart drawn is not the numbers\' dart');
   assert.ok(read('src/game/ships/dhow.js').includes("from '../ships.js'"), 'the dhow drawn is not the numbers\' dhow');
