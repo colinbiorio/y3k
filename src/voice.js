@@ -128,10 +128,50 @@ export const MIC_WHY = {
   'language-not-supported': 'This browser\'s speech recognition does not have English here. You can type to me instead.',
 };
 
+// THE SOUND KEPT ON THIS DEVICE (24 Dec 2026). A browser may send what the
+// microphone hears to its maker's servers to be turned into words. Some can do
+// it on the device instead, once they have a speech pack (about 60 MB). When
+// the person has asked for that it is asked for on every listen, and where it
+// cannot be had the microphone stays shut and says why: it NEVER goes back to
+// the servers by itself. A browser that does not know `processLocally` would
+// take it as any other property and send the sound anyway, so it is looked for
+// on the prototype first. The choice is this device's, not the account's: it
+// says nothing about anyone, and signing out must not undo it.
+const HERE = 'y3k.hearing.here';
+const HERE_LANG = 'en-US';
+const HERE_ASK = { langs: [HERE_LANG], processLocally: true };
+export const hearsHere = () => { try { return localStorage.getItem(HERE) === 'on'; } catch { return false; } };
+export const canHearHere = (R = SpeechRecognition) => Boolean(R && typeof R.available === 'function' && typeof R.install === 'function' && R.prototype && 'processLocally' in R.prototype);
+const HERE_OFF = 'You can turn that off in Settings → Voice → Hearing, or type to me instead.';
+export const HERE_WHY = {
+  'cannot': `You asked for the sound to stay on this device, and this browser cannot do that, so the microphone stayed off. ${HERE_OFF}`,
+  'language-not-supported': `You asked for the sound to stay on this device, and its speech pack is missing, so the microphone stayed off. ${HERE_OFF}`,
+  'service-not-allowed': `You asked for the sound to stay on this device, and this browser would not do that here, so the microphone stayed off. ${HERE_OFF}`,
+  'wordless': 'This browser hears you speaking but is giving me no words. That can happen when the sound is kept on this device. You can turn that off in Settings → Voice → Hearing, or type to me instead.',
+};
+// Turn it on or off: resolves true once it is as asked. On means the pack is
+// here and the browser says so; until then nothing is changed. Some browsers
+// never answer install(), so the wait has an end.
+export async function setHearsHere(on, { R = SpeechRecognition, waitMs = 300000 } = {}) {
+  try {
+    if (!on) { localStorage.removeItem(HERE); return true; }
+    if (!canHearHere(R)) return false;
+    let timer = 0;
+    const late = new Promise((r) => { timer = setTimeout(() => r(false), waitMs); });
+    const got = (async () => (await R.available(HERE_ASK)) === 'available'
+      || ((await R.install(HERE_ASK)) && (await R.available(HERE_ASK)) === 'available'))();
+    const ready = await Promise.race([got, late]).finally(() => clearTimeout(timer));
+    if (!ready) return false;
+    localStorage.setItem(HERE, 'on');
+    return localStorage.getItem(HERE) === 'on';
+  } catch { return false; }
+}
+
 export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS }) {
   const sttSupported = Boolean(SpeechRecognition);
   let recog = null;
   let listening = false;
+  let wordless = 0;   // listens in a row, kept on this device, that heard speech and gave no words
 
   let audioCtx = null;        // shared between the mic meter and audio playback
   let micStream = null;
@@ -211,6 +251,8 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
   // it grows (final: false), and it is handed on as final only once, when it is over.
   async function startListening() {
     if (listening || !sttSupported) return;
+    const here = hearsHere();
+    if (here && !canHearHere()) { try { onMicError?.('service-not-allowed', HERE_WHY.cannot); } catch { /* the room's reaction is its own */ } return; }
     listening = true;
     const listen = ++listenNo;
     onListeningChange?.(true);
@@ -220,19 +262,23 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     startMeter();
 
     recog = new SpeechRecognition();
-    recog.lang = 'en-US';
+    recog.lang = HERE_LANG;
+    if (here) recog.processLocally = true;
     recog.interimResults = true;
     recog.continuous = true;
     let finalText = '';
     let interim = '';
     let done = false;
     let quiet = 0;
+    let spoke = false;
     const mine = recog;
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(quiet);
       const text = (finalText + interim).trim();
+      if (text) wordless = 0;
+      else if (here && spoke && ++wordless === 3) onNotice?.(HERE_WHY.wordless);
       if (text) onTranscript?.({ text, final: true });
       if (recog === mine) stopListening();
     };
@@ -243,6 +289,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       quiet = setTimeout(() => { try { mine.stop(); } catch { finish(); } }, endSilenceMs);
     };
 
+    recog.onspeechstart = () => { spoke = true; };
     recog.onresult = (e) => {
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -257,7 +304,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     // listen ends; whoever holds the mode decides what to do with it
     recog.onerror = (e) => {
       const code = String(e?.error || '');
-      if (!done && MIC_FATAL.has(code)) { try { onMicError?.(code, MIC_WHY[code] || ''); } catch { /* the room's reaction is its own */ } }
+      if (!done && MIC_FATAL.has(code)) { try { onMicError?.(code, (here && HERE_WHY[code]) || MIC_WHY[code] || ''); } catch { /* the room's reaction is its own */ } }
       finish();
     };
     recog.onend = () => finish();

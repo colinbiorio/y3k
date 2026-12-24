@@ -6,6 +6,12 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-24** (latest) — **Face to face.** Colin asked whether a live form "where the ai can be reading your camera and reacting" was realistic. The reacting half is here: with /face, or the switch in Settings under Kamera, the body answers whoever is in front of the camera, at once and with no mind needed. A light in it looks back and follows them, a smile warms it to gold, and it comes nearer when they do, with a wave, a glimmer and a heartbeat of its own (`src/meet.mjs`). What `perceive.js` reads of the face becomes five more senses of the lines a body lives by (`face`, `facex`, `facey`, `smile`, `close`), so a presence can write its own answer to a smile, and is not told of one. It is off until a person turns it on, and a notice comes before the camera opens (`legal.html#terms-face`); "always" is what opens it again next time. Nothing it reads leaves the page. The camera button is still the only thing that sends pictures.
+- **2026-12-24** — **The sound can stay on your device** (`src/voice.js`, THE SOUND KEPT ON THIS DEVICE). Some
+  browsers send what the microphone hears to their maker's servers to turn it into words. Settings → Voice → Hearing has a
+  switch, shown where the browser can do that work itself, that asks for it on every listen, here and in Code. Turning it on
+  may fetch a speech pack, once; until the browser says the pack is there, nothing has changed. If it cannot be done, the
+  microphone stays off and says why: it never goes back to the servers by itself. If the browser hears speech three times
+  running and gives no words, it says that too. The microphone's sheet and the terms say which way the sound goes.
 - **2026-12-24** — **The microphone says what it hears before it opens.** It stays open between lines, and people who agreed to nothing may be in the room. The first press now says, on a sheet, that others nearby are heard too, that some browsers send the sound to their maker's servers to turn it into words, and what happens to what is said to your presence and to someone else; the terms say the same (`legal.html#terms-hearing`), and the list of who sees your data names the browser's maker. "Always allow" is asked once, and leaves with the account.
 - **2026-12-24** — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
   answer and a card about an account elsewhere. Now one card takes them through what the body can do by itself: it becomes

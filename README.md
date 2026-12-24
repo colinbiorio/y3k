@@ -69,7 +69,9 @@ of its own, hosted by their account. The rails around the room are its places.
   called it), by whether they were just talking, and by where they face when
   head tracking is on. Judged on the page. A line for someone else goes no
   further, and the presence is told only that there was one. One tap says it
-  was wrong; Settings → Voice switches it off.
+  was wrong; Settings → Voice switches it off. Where the browser can, a second
+  switch there keeps the sound itself on the device (`src/voice.js`), and the
+  microphone stays off sooner than send it out.
 - **The eye and the hands** (`src/perceive.js`, `src/handview.js`,
   `src/twohand.js`, `src/reach.js`, [`REACH.md`](REACH.md), [`SENSES.md`](SENSES.md))
   — on-device face and hand tracking (MediaPipe, downloaded only when switched
