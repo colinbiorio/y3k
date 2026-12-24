@@ -29,7 +29,7 @@ export const COMMANDS = [
   'session.toolOutput', 'shell.run', 'permission.answer', 'question.answer', 'mcp.list', 'mcp.add',
   'mcp.remove', 'mcp.toggle', 'mcp.reconnect', 'cloud.check', 'cloud.bring',
   'audit.tail', 'orb.done', 'self.claim', 'self.done', 'brain.complete', 'brain.partial', 'hours.set', 'hours.off', 'hours.status', 'far.status', 'far.set', 'far.off', 'far.pairing', 'far.forget', 'computer.status', 'computer.look', 'computer.act', 'computer.stop',
-  'browser.open', 'life.status', 'life.start', 'life.state', 'life.do', 'life.dream', 'life.picture', 'life.remember', 'life.stop', 'engine.update',
+  'browser.open', 'life.status', 'life.start', 'life.state', 'life.do', 'life.dream', 'life.picture', 'life.walk', 'life.place', 'life.remember', 'life.stop', 'engine.update',
 ];
 
 // How each mode is named and explained on the screen.

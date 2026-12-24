@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHearing, nameIn, turnOf, heardFrom, HEARD_HINT, JUST_NOW, A_WHILE } from '../src/address.mjs';
-import { parseNotMe, scrubTags } from '../src/tags.mjs';
+import { parseNotMe, beginsNotMe, hearsNotMe, scrubTags } from '../src/tags.mjs';
 
 const MAIN = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 let passed = 0;
@@ -148,6 +148,12 @@ await ok('its mind may say a line was not for it: asked only where nothing but t
   assert.equal(r.say('yes'), true); assert.deepEqual(r.h.tell(), { sign: 'told', near: 1 }, 'what it was to be told of was lost with the turn');
   r.h.doubted('did the plumber come by', null); r.h.letGo(); assert.equal(r.say('are you hungry'), false);
 });
+await ok('however a small model writes it, it is caught as it streams, and nothing else is held or changed', () => {
+  const through = (t, n) => { let o = ''; const e = hearsNotMe((c) => { o += c; }); for (let i = 0; i < t.length; i += n) e.push(t.slice(i, i + n)); e.end(); return o; };
+  for (const t of ['<<not me>>', '[calm] <<not me>>', '<not me>', '[not me]', '[calm] [NOT_ME]', '**<<Not me>>**', '<<not for me>> That was for him.', 'Not me.']) for (const n of [1, 3, 99]) assert.equal(through(t, n), '<<not me>>', t);
+  for (const t of ['Not me, but I would.', 'Not many ask that.', 'No.', 'n', '[calm field] Note the sky.', '[calm] He said (not me) once.', '<<body: at 3 4>> hi', '[array', '']) for (const n of [1, 3, 99]) assert.equal(through(t, n), t, t);
+  assert.equal(beginsNotMe('Notice', false), 'no'); assert.equal(beginsNotMe('[calm] <<no', false), 'wait');
+});
 
 console.log('\nwhat it is told:');
 await ok('how the line was taken and how many were let go, once, and never a word of them', () => {
@@ -173,16 +179,17 @@ const fnOf = (name) => { const at = MAIN.search(new RegExp('\\n(async )?function
 await ok('a line let go reaches nothing: no turn, no queue, no line in the column; the microphone opens again; a tap answers it, for nine seconds', () => {
   const from = MAIN.indexOf('  onTranscript: ({ text, final }) => {'), to = MAIN.indexOf('\n  },\n', from);
   const log = []; const timers = []; let tap = null;
-  const page = new Function('d', `
+  const page = new Function('d', `const sounded = () => {}, mayCut = { part() {}, end() {} };
     const { log, timers, hearing, voice, history, toastTo, document, $ } = d;
     let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null;
     let wonderTimer = 0; const PASSED_MS = 9000, WONDER_MS = 16000, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {}, setTimeout = (fn, ms) => timers.push([ms, fn]), clearCaption = () => {}, showCaption = (t) => log.push('caption ' + t), presenceName = () => 'Orion';
     const computerLine = () => false, handle = (t) => log.push('turn ' + t), queueMessage = (t) => log.push('queued ' + t), flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
     ${fnOf('passedBy')}
     ${fnOf('onListenEnded')}
+    ${fnOf('spokenLine')}
     const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript;
     return { on, onListenEnded, set interim(v) { lastInterim = v; heardThisListen = false; } };`)({ log, timers,
-    hearing: { part() {}, judge: (t) => ({ to: !/Sarah/.test(t) }), corrected: () => log.push('learned') }, voice: { stopListening() {} },
+    hearing: { part() {}, judge: (t) => ({ to: !/Sarah/.test(t) }), corrected: () => log.push('learned') }, voice: { stopListening() {}, takeSound: () => null },
     history: { drop: (w, t) => log.push(`dropped ${t}`) }, toastTo: (m, ms, go) => { log.push('note'); tap = go; assert.equal(ms, 9000); },
     document: { body: { classList: { contains: () => true } } }, $: () => ({ classList: { remove() {} } }) });
   const run = () => { const l = log.splice(0); return l; };
@@ -212,11 +219,12 @@ await ok('wondering, on the page: the body tilts, the microphone opens again, an
     const log = [], d = { log, tap: null, late: null, hearing: createHearing({ name: () => 'Orion' }) }; d.hearing.open();
     d.on = new Function('d', `const { log, hearing } = d; let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null, wonderTimer = 0;
       const PASSED_MS = 9000, WONDER_MS = 16000, setTimeout = (fn, ms) => { if (ms === WONDER_MS) d.late = fn; else if (ms === 300) fn(); return 1; }, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {};
-      const clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
+      const sounded = () => {}, mayCut = { part() {}, end() {} }, clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, takeSound: () => null, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
       const toastTo = (m, ms, go) => { log.push('asks'); d.tap = go; }, computerLine = () => false, handle = (t) => { busy = true; log.push('turn ' + t); }, queueMessage = () => {}, flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
       ${fnOf('wonderAt')}
       ${fnOf('passedBy')}
       ${fnOf('onListenEnded')}
+    ${fnOf('spokenLine')}
       const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript; d.cut = (t) => { lastInterim = t; heardThisListen = false; onListenEnded(); }; return on;`)(d);
     d.on({ text: 'did you feed the dog', final: true }); assert.deepEqual(run(log), ['do wonder', 'asks', 'listens']);
     return d;
@@ -235,10 +243,10 @@ await ok('the microphone opens only on a yes, said in the words of the terms; sw
   assert.match(fnOf('micAgreed'), /kind: 'microphone', terms: 'terms-hearing'/);
   const at = MAIN.indexOf("$('chat-voice').addEventListener('click', (ev) => {"), end = MAIN.indexOf('\n});\n', at) + 5;
   const log = []; let press = null, answer = null;
-  new Function('d', `const { log, voice, airden, micAgreed, $ } = d; let voiceMode = false, busy = false, dictation = null;
+  new Function('d', `const { log, voice, airden, micAgreed, $ } = d, howAgreed = async () => {}, askSound = () => {}; let voiceMode = false, busy = false, dictation = null;
     const dismissHint = () => {}, showCaption = () => {}, chatInput = {}, toast = () => {}, startVoiceMode = () => { voiceMode = true; log.push('on'); }, stopVoiceMode = () => { voiceMode = false; log.push('off'); };
     ${MAIN.slice(at, end)}`)({ log, voice: { sttSupported: true }, airden: { stop: () => log.push('quiet') }, micAgreed: async () => { log.push('asked'); return answer; }, $: () => ({ addEventListener: (_, fn) => { press = fn; } }) });
-  const run = async (a) => { answer = a; press({ isTrusted: true }); await null; await null; return log.splice(0); };
+  const run = async (a) => { answer = a; press({ isTrusted: true }); await new Promise((r) => setTimeout(r, 5)); return log.splice(0); };
   assert.deepEqual(await run(null), ['asked']);
   assert.deepEqual(await run(false), ['asked']);
   assert.deepEqual(await run('once'), ['asked', 'quiet', 'on']);

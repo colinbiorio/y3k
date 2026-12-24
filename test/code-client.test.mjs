@@ -50,7 +50,7 @@ await ok('it talks to the engine on this computer and nothing else — never the
     if (!f.endsWith('transport.js')) assert.ok(!/\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(src), `${f} reaches the network`);
     if (!f.endsWith('/far.js')) assert.ok(!/\/api\/|\bpublish\w*\(|startHosting|\bsocial\.|\/posts/.test(src), `${f} touches the site`);
   }
-  // KODE, FROM ANOTHER DEVICE (y3kode 0.3.53; CODE.md line 2, with the person's yes on their computer): far.js
+  // KODE, FROM ANOTHER DEVICE (y3kode 0.3.56; CODE.md line 2, with the person's yes on their computer): far.js
   // speaks to the site, to the door that carries its sealed frames and to no other, as the person signed in
   const farJs = read('src/code/far.js').replace(/^\s*\/\/.*$/gm, '');
   const reached = [...farJs.matchAll(/fetchFn\(\s*(`[^`]*`|'[^']*')/g)].map((m) => m[1].slice(1, -1));
@@ -6503,7 +6503,7 @@ console.log('\ny3kode\'s front door:');
     assert.match(cv, /function planCard\(\) \{/, 'no planning card');
     // every screen without a session carries it: planning needs no engine
     assert.match(cv, /const withPlan = \(screen\) => \{ const card = planCard\(\);/, 'the card is not on the setup screens');
-    assert.match(cv, /return withPlan\(farFirst\(ob\.firstRun\(/, 'the first-run screen has no planning card');   // (farFirst, 0.3.53: the person's computers above it, on a device with no y3kode)
+    assert.match(cv, /return withPlan\(farFirst\(ob\.firstRun\(/, 'the first-run screen has no planning card');   // (farFirst, 0.3.56: the person's computers above it, on a device with no y3kode)
     assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2400}h\('div\.cv-acts', gh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
     // what is said goes to the presence as a private turn, through the link — never to the engine
     const send = cv.slice(cv.indexOf('function planSend()'), cv.indexOf('function planUse('));

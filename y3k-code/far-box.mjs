@@ -1,4 +1,4 @@
-// FAR-BOX — what a far device and y3kode say to each other, sealed (0.3.53).
+// FAR-BOX — what a far device and y3kode say to each other, sealed (0.3.56).
 //
 // Colin, 23 Dec 2026: "i can leave my laptop running from home ... from mobile,
 // opening the kode screen serves as a remote ... basically everything that i

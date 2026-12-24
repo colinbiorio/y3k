@@ -1,4 +1,4 @@
-// KODE, FROM ANOTHER DEVICE (y3kode 0.3.53). Run: node test/far.test.mjs
+// KODE, FROM ANOTHER DEVICE (y3kode 0.3.56). Run: node test/far.test.mjs
 //
 // Colin, 23 Dec 2026: "from mobile, opening the kode screen serves as a remote ... basically everything that i could
 // do from my laptop, except the work is still just running on my laptop and my phone is just showing the work."

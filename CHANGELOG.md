@@ -5,30 +5,137 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **kode from another device** (y3kode 0.3.53; `far.mjs`, `y3k-code/far.mjs`,
+- **2026-12-24** (latest) — **kode from another device** (y3kode 0.3.56; `far.mjs`, `y3k-code/far.mjs`,
   `y3k-code/far-box.mjs`, `src/code/far.js`, `src/code/far-view.js`). Colin, 23 Dec: "i can leave my laptop running
   from home ... from mobile, opening the kode screen serves as a remote ... basically everything that i could do from
   my laptop, except the work is still just running on my laptop and my phone is just showing the work. like claude
   code remote control cloud sessions. i want the y3k version." kode's engine listens only on the person's own
   computer, so a phone could not reach it. Now, with their yes at the computer (a sheet in kode, then y3kode's own
   question), y3kode holds a line open to the site, their signed-in page on another device holds one too, and the site
-  carries frames between them. **The site cannot read a frame or write one:** every frame is sealed (AES-256-GCM) with
-  a key made between the computer and the device while the person sat at the computer. Pairing: the device and the
-  computer each make a key pair; the device commits to its half before it sees the computer's; both come to the same
-  key and the same six digits; the device shows the digits and the person types them into kode on the computer. One
-  try, and only while "Pair a device" is open there. A frame names which way it goes and the connection it belongs to,
-  and counts up, so one kept by whoever carries them cannot be turned round or played again. **What a far device may
-  ask is a short list** (`FAR_CMDS`): read the account's conversations, say a line, answer a card, stop a turn, pick a
-  conversation up, keep going, the model and the mode. Keys, sign-ins, installs, new folders, the shell, the orb's
-  hands, updates and the door itself are asked for at the computer; the engine holds that line itself as well. **On
-  the device** the kode screen is the same screen, over a third transport beside the two it had; a device with no
-  y3kode of its own shows the person's computers first, and goes back to the last one by itself. **At the computer** a
-  new glyph opens "From another device": turn it on, pair a device, take one off, turn it off. Plugged in, a computer
-  that can be reached is kept awake. The site keeps the computer's name, a hash of its key to this door, and when it
-  was last there: no frame, no key. CODE.md line 2 has a third exception, the person's choice; the terms have
-  `terms-far`. Tests: `test/far.test.mjs`, 26 checks over a real site on 127.0.0.1 and a real engine (pairing with
-  right and wrong digits, a line said and a card answered from afar, refusals, a frame played again, another account,
-  a dropped line). Not tried: a real phone on a real network; the site behind Render's proxy; many people at once.
+  carries frames between them. **The site is given no key:** every frame is sealed (AES-256-GCM) with a key made
+  between the computer and the device. **A device is paired by the person, in y3kode's own question at the computer:**
+  the device and the computer each make a key pair; the device commits to its half, and to who it says it is, before
+  it sees the computer's; both come to the same key and the same six digits; the device shows its digits, y3kode names
+  the computer's in the question it asks there, and the person allows the device only if they are the same. Never in
+  the page: the page is served by the site. One device may ask for each pressing of "Pair a device". The computer then
+  says "paired" under the new key, and the device asks its person once more before it keeps the key, as one its page
+  can use and cannot take out (IndexedDB). A frame names which way it goes and the connection it belongs to, and is
+  the next in count; each end says something every twenty seconds and lets a line go that has been quiet for seventy:
+  a frame kept by whoever carries them cannot be turned round, played again, dropped unseen or delivered late. **What
+  a far device may ask is a short list** (`FAR_CMDS`, within `farAllows`): read the account's conversations, say a
+  line, answer a card for that once, stop a turn, pick a conversation up, keep going, the model and the mode. What it
+  says to a coder the coder does, on that computer: the sheet, y3kode's question and the terms say so. Keys, sign-ins,
+  installs, new folders, the shell, the presence's hands, the orb's hands, updates and the door itself are asked for
+  at the computer; the engine holds that line itself as well. **On the device** the kode screen is the same screen,
+  over a third transport beside the two it had; a device with no y3kode of its own shows the person's computers first,
+  and goes back to the last one by itself. **At the computer** a new glyph opens "From another device": turn it on,
+  pair a device, take one off, turn it off. Plugged in, a computer that can be reached is kept awake. The site keeps
+  the computer's name, a hash of its key to this door, and when it was last there: no frame, no key. CODE.md line 2
+  has a third exception, the person's choice; the terms have `terms-far`. A second reader went through the first
+  version and found it wanting where it mattered (the digits were typed into the page; the carrier could try them
+  again and again; a "paired" in the clear was believed; the hands could be reached; a frame could be dropped unseen):
+  each is mended, and has its row in `test/far.test.mjs` (30 checks over a real site on 127.0.0.1 and a real engine).
+  Not tried: a real phone on a real network; the site behind Render's proxy; many people at once.
+- **2026-12-24** — **Any place it wants.** Your AI makes the whole world
+  around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
+  have more control over its background, less 'choose a background' and more 'create any
+  scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
+  in it, light, land shaped by arithmetic, water, things it builds, up to 400 of a kind,
+  weather, lamps, and where the eye goes. The page draws each piece as soon as it is
+  whole (`src/place-stage.js`), so a place grows out of whatever was there. In a talk it
+  writes `<<place: a harbour at dusk>>`; a few lines in the language itself, `<<place: fog
+  .6; snow .7>>`, change the place it is in at once, with nothing more asked of its mind;
+  a name goes back to one it made. You can ask with `/place`, or in Settings, Room. It
+  keeps 24, in the file its holograms are in, so they are copied and forgotten with
+  them (`places.mjs`, `/api/place`). Making one is one call on the mind you chose, as a
+  hologram is. Six to begin from (`src/first-places.mjs`), four of them written by
+  Claudes. Light over the whole sky that would flash more than three times a second is
+  not drawn. Tried with real Claude Opus, Sonnet and Haiku: 22 to 48 seconds each, 60
+  frames a second on an M2 Air. Not tried on a real phone, or with a free model.
+- **2026-12-24** — **The flow: a performance with no end.** Type `/flow`
+  and your AI performs with its whole body for as long as you stay, writing the next
+  few scenes while you watch the last (`flow.mjs`, `src/holo-flow.js`, `/api/flow`).
+  Colin, 24 Dec: the whole field should be its own "constantly", not once a message.
+  What you say is answered by the field: the scene that is on is left for the answer
+  as soon as that is written. You can touch it, and go on talking in the ordinary way;
+  the page steps back while you are still. It spends its owner's key or plan the whole
+  time, so it asks first (the server refuses without it; `terms-flow` in the terms),
+  and it stops at the ✕, when they leave home, when something else takes the stage,
+  after five minutes with nobody stirring, or after three failures; a hidden page
+  writes nothing. Nothing of it is kept. Measured with `claude -p`: Opus writes 5
+  times faster than it plays, Sonnet 8, Haiku 12. New scenes are joined on one at a
+  time as small programs of their own, since a program of four held a frame for
+  130 ms. Scenes can also read `voice` and `them` now. Not tried on a real phone, or
+  with a slow or free model.
+- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
+  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
+  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
+  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
+  handle of its own ("wren's AI" now).
+- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
+  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
+  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
+  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
+  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
+- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
+  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
+  Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
+  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
+  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
+  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
+  every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
+  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
+  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
+- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+- **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
+  "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
+  how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
+  under it. Those few numbers go with the words, and its mind is told they are not a feeling and not a name. A line for someone
+  else is not measured, and for this no sound leaves the device.
+  And where the mind is one of OpenRouter's that takes sound, "Send the sound itself" (off until switched on) sends the clip
+  of each such line with its words: the last 12 seconds at most, on that one call, kept and logged nowhere here. Claude's API
+  takes words and pictures, so it gets the measurements.
+- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
+  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
+  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
+  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
+  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
+  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
+  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
+  you can still cut in (say more before it has begun, and both halves are answered as one).
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+- **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
+  map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
+  pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
+  No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.54) on the person's own computer.
+- **2026-12-24** — **Walk through the town it lives in** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/life.js`).
+  Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
+  the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
+  life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
+  Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
+  it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
+  neither woken nor changed. "let it dream" goes back.
+- **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten

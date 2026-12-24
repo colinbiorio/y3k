@@ -1,4 +1,4 @@
-// KODE, FROM ANOTHER DEVICE: the site's half (24 Dec 2026; y3kode 0.3.53).
+// KODE, FROM ANOTHER DEVICE: the site's half (24 Dec 2026; y3kode 0.3.56).
 //
 // Colin, 23 Dec 2026: "i can leave my laptop running from home ... i can also
 // check in while i'm out and see how things are going, ask what has been
@@ -13,11 +13,18 @@
 // one too. This file carries frames between the two, and that is all it does.
 //
 // THE LINES IT KEEPS
-//  - IT CANNOT READ A FRAME, OR WRITE ONE. Everything between the two ends is
-//    sealed with a key made between them while the person sat at the computer
-//    (y3k-code/far-box.mjs). No key of theirs is ever here. A site that was
-//    taken over could drop frames or refuse to carry them; it could not speak
-//    to anyone's coder.
+//  - IT IS GIVEN NO KEY. Everything between the two ends is sealed with a key
+//    made between them (y3k-code/far-box.mjs), and none is ever sent here: this
+//    file cannot read a frame or write one. It can drop one, hold one back or
+//    refuse to carry it, and each end sees that at once (frames are counted,
+//    and a quiet line is let go).
+//  - AND THE PAGES ARE THE SITE'S TOO, so that promise is kept at the ends, not
+//    here: a device is paired by the person in y3kode's own question on their
+//    computer, which names the six digits (never in a page, which a site that
+//    served other code than this could answer for them); one device may ask
+//    for each pressing; and a device keeps its key as one its page can use and
+//    cannot take out. (A second reader, 24 Dec 2026, found each of these
+//    wanting in the first version.)
 //  - NOTHING IS KEPT. A frame is passed on or dropped. What is on disk is which
 //    computers an account has named, the hash of each one's key to this door,
 //    and when it was last here.

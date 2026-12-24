@@ -425,6 +425,8 @@ export function createFightArt(scene, { lite = false } = {}) {
     held() { if (!heldNow || !heldNow.visible) return null; const n = [['ring', ring], ['bow', bow], ['bell', bell], ['thread', spindle], ['torch', torch]].find(([, o]) => o === heldNow); return n ? { weapon: n[0], at: new THREE.Vector3(...heldAt).applyQuaternion(heldNow.quaternion).add(heldNow.position).toArray().map((v) => Math.round(v * 1000) / 1000) } : null; },
     // `hand`: the fist's place and turn in the world ({ p, q }, from the body's own bones), and how far the arm reaches
     // (`reach`, 0..1): what is in hand is drawn in it. Without one, beside the shoulder as before.
+    // put away: where people live nothing is carried (the town: view.js)
+    away(on) { root.visible = !on; },
     update(c, dt, camera, body, hand = null) {
       time.value += dt;
       const R = c.ring;

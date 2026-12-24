@@ -60,7 +60,7 @@ export const EVENTS = [
   'compact.changed',
   // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
   'awake.changed',
-  // kode, from another device (0.3.53, far.mjs): on or off, the devices it keeps a key for, a pairing under way
+  // kode, from another device (0.3.56, far.mjs): on or off, the devices it keeps a key for, a pairing under way
   'far.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
@@ -156,7 +156,7 @@ export const COMMANDS = {
   'hours.set': { token: S(64), site: S(200) },
   'hours.off': {},
   'hours.status': {},
-  // kode, from another device (0.3.53, far.mjs): asked at the computer
+  // kode, from another device (0.3.56, far.mjs): asked at the computer
   'far.status': {},
   'far.set': { token: S(64), site: S(200), eid: S(16), name: S(60, false) },
   'far.off': {},
@@ -181,6 +181,8 @@ export const COMMANDS = {
   'life.do': { do: S(12), to: S(12, false), move: S(10, false), text: S(500, false), delta: N() },
   'life.dream': { of: S(12, false), first: B() },   // asleep: a scene of a day it lived (dream.mjs); of: someone it knows; first: from the last day
   'life.picture': { n: N() },
+  'life.walk': { to: S(12, false), of: S(12, false), n: N(), from: S(12, false) },   // a place it has lived in, what is remembered there, and the ways on (walk.mjs)
+  'life.place': { place: S(12), light: S(5, false) },   // …and its picture
   'life.remember': { about: S(600, false), before: S(1200, false) },   // what a line said to its presence brings back of that life (dream.mjs)
   'life.stop': {},
   // the newest version from the site, on the person's yes (update.mjs)

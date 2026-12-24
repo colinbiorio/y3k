@@ -166,11 +166,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // held, then played as history (late): known, never the one on screen,
   // never acted on. (The desktop bridge hands its backlog over before it says
   // 'connected', so the hold begins before the transport does.)
-  // KODE, FROM ANOTHER DEVICE (y3kode 0.3.53; far.js, far-view.js). Colin, 23 Dec 2026: "from mobile, opening the kode
+  // KODE, FROM ANOTHER DEVICE (y3kode 0.3.56; far.js, far-view.js). Colin, 23 Dec 2026: "from mobile, opening the kode
   // screen serves as a remote ... the work is still just running on my laptop and my phone is just showing the work."
   // At the computer: a drawer that turns it on, pairs a device and takes one off. On a device with no y3kode of its
   // own: its person's computers, and the kode screen itself over a third transport, sealed end to end.
-  const FAR_ENGINE = '0.3.53';
+  const FAR_ENGINE = '0.3.56';
   const FAR_LAST = 'y3k-far:last';   // the computer this device was last on, from afar: opening kode goes there again
   let farAt = null;                  // { eid, name }: the computer this page is on, from afar
   const farHome = { computers: null, asking: false, pairing: null, note: '' };   // a device with no y3kode: its person's computers
@@ -288,11 +288,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         if (st === 'unpaired') {
           const was = transport;
           transport?.close(); transport = null;
-          // (0.3.53) from afar: that computer said, under this device's key, that it threw the key away; the one here goes too
+          // (0.3.56) from afar: that computer said, under this device's key, that it threw the key away; the one here goes too
           if (was?.kind === 'far') { const uid = getAccount()?.id; delete farKeys[was.eid]; dropFar(uid, was.eid); pref(FAR_LAST, ''); farHome.note = `This device was taken off ${farAt?.name || 'that computer'}. Pair it again to reach it.`; farAt = null; farHome.computers = null; hello = null; }
           else forgetPairing();
         }
-        // (0.3.53) from afar: that computer does not answer this device, or is no longer among the account's. Said by
+        // (0.3.56) from afar: that computer does not answer this device, or is no longer among the account's. Said by
         // whoever carries the frames, so the key is left where it is: the person tries again, or forgets it themselves.
         if (st === 'stale') {
           transport?.close(); transport = null; hello = null; pref(FAR_LAST, '');
@@ -309,7 +309,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (hasDesktopBridge()) { hold(); transport = createDesktop(handlers); S.conn = 'connecting'; return; }
     const saved = savedPairing();
     if (saved?.token) { hold(); transport = createCompanion({ ...saved, ...handlers, owner: () => selfBind }); S.conn = 'connecting'; return; }
-    // (0.3.53) no y3kode on this device: the computer of theirs it was last on from afar, while it has that key
+    // (0.3.56) no y3kode on this device: the computer of theirs it was last on from afar, while it has that key
     const uid = getAccount()?.id || null, last = uid ? pref(FAR_LAST) : null, rec = last ? farKeys[last] : null;
     if (rec) { hold(); farAt = { eid: last, name: rec.name || 'your computer' }; transport = createFar({ eid: last, dev: rec.dev, key: rec.key, as: uid, ...handlers }); S.conn = 'connecting'; return; }
     S.conn = 'off';
@@ -389,7 +389,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
-    S.far = r.far && typeof r.far === 'object' ? r.far : null;   // kode from another device (y3kode 0.3.53; an older engine has none)
+    S.far = r.far && typeof r.far === 'object' ? r.far : null;   // kode from another device (y3kode 0.3.56; an older engine has none)
     S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
@@ -1446,7 +1446,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     paintUltra(s);
     if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; tintSwitch(bar.burn, on && EMBER); }
     if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; tintSwitch(bar.keep, on && GREEN); }
-    // (0.3.53) from another device: its glyph only where it can be turned on, lit while it is on; its drawer follows the engine's word
+    // (0.3.56) from another device: its glyph only where it can be turned on, lit while it is on; its drawer follows the engine's word
     if (bar.far) { bar.far.hidden = !farHere(); bar.far.classList.toggle('on', !!S.far?.on); if (drawerKind === 'far') { if (farHere()) renderFar(); else toggleDrawer('far'); } }
     expanded();
     if (panel.open) renderPanel();
@@ -1586,7 +1586,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     agentsBtn.addEventListener('click', () => toggleDrawer('agents'));
     const act = h('button.cv-iconbtn.cv-glyphbtn', { type: 'button', title: 'What y3kode did on this computer' }, glyph('activity'));
     act.addEventListener('click', () => toggleDrawer('activity'));
-    // FROM ANOTHER DEVICE (0.3.53): shown at the computer, once its y3kode can; never on the far device itself
+    // FROM ANOTHER DEVICE (0.3.56): shown at the computer, once its y3kode can; never on the far device itself
     const farBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-farbtn', { type: 'button', title: 'From another device: reach kode on this computer from your phone', hidden: true }, glyph('far'));
     farBtn.addEventListener('click', () => toggleDrawer('far'));
     right.append(rapid, ultra, burnBtn, keep, plan, agentsBtn, plug, act, farBtn, keys);
@@ -1600,7 +1600,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const banners = [];
     for (const [, c] of S.consent) banners.push(ob.consentNote(c, transport));
     if (S.conn === 'reconnecting') banners.push(h('div.cv-note', transport?.kind === 'far' ? `Reconnecting to ${farAt?.name || 'your computer'}…` : 'Reconnecting to y3kode on this computer…'));
-    // (0.3.53) on a computer of theirs, from afar: said, with the way back one press away
+    // (0.3.56) on a computer of theirs, from afar: said, with the way back one press away
     if (transport?.kind === 'far' && farAt) {
       const leave = h('button.cv-link', { type: 'button' }, 'leave');
       leave.addEventListener('click', () => leaveFar());
@@ -4978,7 +4978,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // if it never answered, after 3 s if it did), or the app's engine that did not start.
   function isDown() {
     if (transport?.kind === 'desktop') return S.conn === 'offline';
-    // (0.3.53) from afar: the computer is not on the line (asleep, off), or the line to the site is down
+    // (0.3.56) from afar: the computer is not on the line (asleep, off), or the line to the site is down
     if (transport?.kind === 'far') return (S.conn === 'offline' || S.conn === 'reconnecting') && (!hello || (downAt > 0 && Date.now() - downAt >= 3000));
     if (transport?.kind !== 'companion' || (S.conn !== 'reconnecting' && S.conn !== 'offline')) return false;
     return !hello || (downAt > 0 && Date.now() - downAt >= 3000);

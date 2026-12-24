@@ -50,19 +50,24 @@ command-line tool and turns what it does into one stream the page can draw.
    site for a moment of their presence's own a few times a day and sends back
    the words it thought (y3k-code/hours.mjs), and nothing of kode's goes with
    it; and once they turn on kode from another device and say yes on this
-   computer (0.3.53, y3k-code/far.mjs; Colin, 23 Dec 2026: "from mobile,
+   computer (0.3.56, y3k-code/far.mjs; Colin, 23 Dec 2026: "from mobile,
    opening the kode screen serves as a remote ... the work is still just
    running on my laptop and my phone is just showing the work"), y3kode holds
    a line open to the site, which carries frames between it and the person's
    own signed-in page on a device they paired. Those frames are kode's own
-   words, and the site cannot read one or write one: they are sealed with a
-   key made between the computer and the device while the person sat at the
-   computer and typed in six digits the device showed (far-box.mjs). What a
-   far device may ask is a short list (FAR_CMDS): read the account's
-   conversations, say a line in one, answer its cards, stop it, pick it up.
-   Keys, sign-ins, installs, new folders, the shell, the orb's hands, updates
-   and that door itself are asked for at the computer, and the engine holds
-   that line itself whatever let a command through.
+   words, sealed with a key made between the computer and the device
+   (far-box.mjs): the site carries them, keeps none, and is given no key. A
+   device is paired by the person in y3kode's own question on the computer,
+   which names six digits: they allow it only if the device in their hand
+   shows the same (never in the page, which the site serves; one device for
+   each pressing of "pair a device"). What a far device may ask is a short
+   list (FAR_CMDS, within farAllows): read the account's conversations, say a
+   line in one, answer its cards for that once, stop it, pick it up. What it
+   says to a coder the coder does, on that computer, as when the person sits
+   at it; the question that opens the door says so. Keys, sign-ins, installs,
+   new folders, the shell, the presence's hands, the orb's hands, updates and
+   that door itself are asked for at the computer, and the engine holds that
+   line itself whatever let a command through.
 3. **Their own sign-in.** y3kode drives the coding client the person installed
    and signed into — Claude Code on their `claude` login, Codex on their
    `codex login`, Gemini CLI on its own Google sign-in, OpenCode on its own
@@ -183,6 +188,17 @@ account has at most two jobs out, and a stream is re-checked against its
 session each time it is used. With no key, an account thinks on Claude Code by
 default only on a y3kode it paired in this browser or chose on this device. Only
 clients with a verified no-tools mode are offered (Claude Code today).
+
+**airden too, and only this (y3kode 0.3.55).** 4irden.com, Colin's other home
+for an AI, may ask the engine for the same one thought (`http.mjs`
+`THINK_ORIGINS`). It pairs by asking, and the yes on the computer names it; its
+token is of a kind of its own, good from that origin alone, and opens four
+things: a hello that says y3kode is here and can think, `brain.complete`,
+`brain.partial` for its own thoughts, and giving the token back. No session,
+folder, command or event stream, and nothing about them in what it is told.
+What one yes can come to is held here (`think-sites.mjs`), out of the site's
+reach: 200 thoughts a day, one at a time and never in the presence's place, the
+five models it offers at one effort, and the person's plan, never a key.
 
 ## the handoff between orion and the coder
 
@@ -369,7 +385,9 @@ asked of the page (`self.ask`), the first page of the account to claim it
 (`self.claim`) carries it to the site and answers (`self.done`), and a line
 kept is said to the conversation (`self.kept`) and drawn under the composer
 with a strike; what a recall finds goes to the coder alone. No page, nothing
-kept. The page asks the site for the account's tag first (`bindOnly`), and
+kept. (`earlier`, beside them and for every kode conversation, asks no page: it
+searches the conversation's own record on this computer, `earlier.mjs`.)
+The page asks the site for the account's tag first (`bindOnly`), and
 every command and its event stream carry it (`owner`): a conversation begun
 with it is listed, reached, resumed, forked and heard only with it
 (`ownerHash`, kept as a hash). The boundary this holds is the site's account,

@@ -250,13 +250,14 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     const theirs = films[at] === visit;
     if (!(theirs ? guestMay : may)()) { note(theirs ? 'It can be played from home, when nobody is speaking.' : `One moment: ${name()} is still speaking.`); return; }
     take(); if (heard(loaded.holo) || loaded.kept.open) sound.start();
-    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs, saving: null };
+    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs, saving: null, touch: {} };
     if (saving) film();
     stage.show(loaded.kept, 0, tick); loaded = null;          // the stage owns it now, and lets it go when it is over
     set('playing');
   }
   function tick(v) {
     if (!show) return;
+    if (stage.playing && stage.touched && !v.leaving && !v.gone) show.touch[v.k] = (show.touch[v.k] || 0) + 1;
     if (v.gone) { over(); return; }
     if (v.leaving) return;
     if (v.k !== show.k) enter(v.k);
@@ -304,8 +305,17 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     down(); note(`Saved to your downloads: ${name_}`);
   }
   function leave() { if (!show) return; show.leaving = true; hush(); sound.stop(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
+  // HOW IT WAS WATCHED, for whoever made it: told with their next line (brain.js setWatched, holograms.mjs watchedLine).
+  // Only their own presence's, and only what happened on the stage. A touch is about a second of one, not a pointer passing.
+  let seen = null;
+  function saw(s) {
+    const id = s.id === draft?.id ? null : s.id; if (!id || (!s.whole && stage.time < 2)) return;
+    const was = seen?.film === id ? seen : null, touched = Object.keys(s.touch).filter((k) => s.touch[k] > 40).map(Number);
+    seen = { film: id, whole: !!s.whole || !!was?.whole, scene: Math.max(0, s.k), times: (was?.times || 0) + 1, touched: [...new Set([...(was?.touched || []), ...touched])], ...(s.filmed || was?.saved ? { saved: true } : {}) };
+  }
   function over() {
-    const s = show; show = null; sound.stop(); delete ui.box.dataset.wait; if (s?.saving) filmed(s);
+    const s = show; show = null; sound.stop(); delete ui.box.dataset.wait; if (s?.saving) { s.filmed = !!s.whole; filmed(s); }
+    if (s && !s.theirs) saw(s);
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
     if (visit?.once) { away(); return; }
@@ -407,6 +417,9 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     },
     /** Everything put down: the room left, the account changed. */
     stop() { job?.abort(); if (show) leave(); else { wanting += 1; free(); set('none'); } },
+    /** How the one it made was last watched, until it has been told (`heardOf`, with what it was told). */
+    get moves() { return moves; },
+    seen: () => (show ? null : seen), heardOf(w) { if (seen === w) seen = null; },
     get playing() { return state === 'playing'; }, get state() { return state; },
   };
 }

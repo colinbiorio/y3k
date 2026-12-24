@@ -1,4 +1,4 @@
-// KODE, FROM ANOTHER DEVICE: how it looks (y3kode 0.3.53). Two small things, both drawn by code-view.js:
+// KODE, FROM ANOTHER DEVICE: how it looks (y3kode 0.3.56). Two small things, both drawn by code-view.js:
 //  - the drawer at the computer: turn it on, pair a device, take one off, turn it off;
 //  - the card on a device with no y3kode of its own: its person's computers, and the way in.
 // What it does is in far.js (the page), y3k-code/far.mjs (the computer) and far.mjs (the site).
