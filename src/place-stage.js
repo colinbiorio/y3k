@@ -284,6 +284,8 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   let aim = null;
   /** This place is to be here now. at once: as it is, for a page that has just opened or a room that has just been entered. */
   function show(p, now = false) {
+    // somewhere else begins where it was written from: what the last one had flown (`go`) is not carried into its hills
+    if (!place || place.title !== p.title) u.uGo.value.set(0, 0);
     place = p; want = p; aim = goal(p);
     // a light that was not there comes up where it is, and does not travel from wherever the last one was
     if (u.uSunS.value.y < 0.02) u.uSun.value.copy(aim.uSun); if (u.uMoonS.value.y < 0.02) u.uMoon.value.copy(aim.uMoon);

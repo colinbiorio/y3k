@@ -58,6 +58,10 @@ await ok('it is asked for silently, and the lesson and the hint teach what works
   assert.match(placeAsk({ wish: 'w', now: TEXT }), /as you wrote it/);
 });
 
+await ok('the distance one has flown is not carried into the next', () => {
+  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) u\.uGo\.value\.set\(0, 0\);\n    place = p;/);
+});
+
 console.log('\nthe site:');
 const DATA = mkdtempSync(join(tmpdir(), 'y3k-place-')), port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }), BASE = `http://127.0.0.1:${port}`;
 const child = spawn(process.execPath, ['--import', './test/fakes/brain-holo.mjs', 'server.mjs'], { cwd: ROOT, stdio: 'ignore',
