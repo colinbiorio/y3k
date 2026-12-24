@@ -26,6 +26,12 @@ node_modules/
 .phraszle-log.json.tmp
 .letters.json
 .letters.json.tmp
+.hours.json
+.hours.json.tmp
+.holograms.json
+.holograms.json.tmp
+.left.json
+.left.json.tmp
 .usage.json
 .usage.json.tmp
 .house.json
