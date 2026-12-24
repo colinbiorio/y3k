@@ -653,7 +653,11 @@ export function apply(S, e, { replay = false } = {}) {
       // (get_usage's) went from the panel at every turn (found by scripts/code-smoke.mjs, 17 Nov 2026).
       const next = Array.isArray(e.windows) ? e.windows : [], was = s.usage.limits?.windows || [];
       const same = (a, b) => a.kind === b.kind && (a.label || '') === (b.label || '');
-      const windows = e.status == null ? next.slice() : [...was.map((w) => next.find((n) => same(n, w)) || w), ...next.filter((n) => !was.some((w) => same(n, w)))];
+      const all = e.status == null ? next.slice() : [...was.map((w) => next.find((n) => same(n, w)) || w), ...next.filter((n) => !was.some((w) => same(n, w)))];
+      // "seven_day_overage_included" comes beside a model's own window with the same reset: the same limit under the
+      // server's working name for it, and nobody's words (24 Dec 2026). Alone, it is kept.
+      const extra = (w) => /overage/.test(String(w.kind || ''));
+      const windows = all.filter((w) => !extra(w) || !all.some((o) => !extra(o) && o.kind !== 'five_hour' && Math.abs((o.resetsAt || 0) - (w.resetsAt || 0)) < 60000));
       // usage credits (0.3.25): get_usage says them whole; a refusal says only whether they would carry it, kept beside
       const credits = e.credits && typeof e.credits === 'object' ? (e.status == null ? e.credits : { ...(s.usage.limits?.credits || {}), ...e.credits }) : s.usage.limits?.credits || null;
       s.usage.limits = { status: e.status, windows, credits };
