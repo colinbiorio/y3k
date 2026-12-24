@@ -5422,8 +5422,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // silentOk), so nothing is bought for them here, and what they keep is
       // kept below: there is no retry for it to ride.
       const quiet = () => waitStands(waitHere, reached.wait);
-      const whole = () => !!firstTurn || !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
-      if (!whole() && !closed) {
+      const whole = () => !!speech.trim() || !!opening || !!paintOut || !!shapeOut || quiet();
+      if (!whole() && !closed && !firstTurn) {   // (a first reply is one call, never two)
         const rescue = await (ownP || BRAIN_PROVIDERS[pid]).chat(useKey, useModel, messages, image, paint, { ...opts, noThink: true, signal: ac.signal }).catch(thrownOut);
         left = closed;
         // The rescue is a SECOND full paid call. Its usage has to be added to
@@ -5520,7 +5520,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });
       return res.end();
     }
 
