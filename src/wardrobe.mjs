@@ -77,6 +77,8 @@ export function becomes(text) {
   const at = said.toLowerCase().indexOf(core), word = at >= 0 ? said.slice(at, at + core.length) : core;
   return write(word, word + '.');
 }
+// a name, in the body's own points, or null when it is too long to read there (src/naming.mjs)
+export const spelled = (name) => (name && [...String(name || '')].length <= 14 ? write(String(name).trim(), '')?.shape || null : null);
 function write(word, line) {
   const shape = parseShape('<<make: word "' + word.replace(/["<>|]/g, '') + '" 0 0 0 4>>');
   return shape ? { shape, paint: null, line } : null;

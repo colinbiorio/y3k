@@ -564,6 +564,7 @@ function reachOf(p) {
     // when it means to come back by itself (src/wait.mjs), sent only when this page keeps waits
     ...waitOf(p.wait),
     ...holoOf(p.holo),
+    ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.slice(0, 64) } : {}),   // a name its person gave it (src/naming.mjs)
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without
     // their tap only what their own words decide is done there, whatever the
@@ -671,6 +672,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && holo) body.holo = true;    // this page can show a hologram (HOLO_HINT)
+      if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
@@ -899,6 +901,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
       if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
