@@ -73,7 +73,7 @@ function counts() {
 // body and lives in its own store, while p.scheme is the owner's lobby swatch.
 // Keeping the store out of this file is also what keeps updatePresence from
 // ever writing it — "no one else chooses your form or your color but you."
-export function publicPresence(p, { viewerUid = null, isLive = false, worn = null } = {}) {
+export function publicPresence(p, { viewerUid = null, isLive = false, worn = null, made = null } = {}) {
   return {
     id: p.id,
     handle: p.handle,
@@ -81,6 +81,7 @@ export function publicPresence(p, { viewerUid = null, isLive = false, worn = nul
     bio: p.bio,
     scheme: p.scheme,
     worn,
+    ...(made ? { made } : {}),   // the form it made itself, for its face in a list (src/face.mjs)
     followers: counts().get(p.id) || 0,
     // How many presences this one's account follows — the profile's "following".
     followingCount: (follows[p.ownerUid] || []).length,

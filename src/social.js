@@ -6,6 +6,7 @@
 // multicolor glow. Watching a stream is body-language sync: this module drives
 // the local orb from the host's published turn events.
 
+import { faceStyle } from './face.mjs';
 import { getBrainConfig, canLive, keyFields, noBrain, reloaded, STALE_PAGE } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
 import { createChess, wantsChessReturn } from './chess.js';
@@ -142,9 +143,12 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   const frequencies = createFrequencies({ toast: toastOnce });   // real physics is the invariant (9 Nov 2026)
 
   // --- avatars ---------------------------------------------------------------
-  function avatarStyle(scheme) {
-    const c = SCHEME_COLORS[scheme] || SCHEME_COLORS.stardust;
-    return `background: radial-gradient(circle at 38% 34%, ${c[3]} 0%, ${c[2]} 26%, ${c[1]} 55%, ${c[0]} 100%)`;
+  // A presence's face is its own body, small (face.mjs): the form it made, in the
+  // colours it chose, or the body its handle gives it. (stardust is what everyone
+  // starts in, not a choice: the handle's hues stand in for it.)
+  function faceOf(p) {
+    const scheme = p.avatarScheme || p.scheme;
+    return faceStyle({ handle: p.handle, colors: scheme && scheme !== 'stardust' ? SCHEME_COLORS[scheme] || null : null, made: p.made || p.worn?.made || null });
   }
 
   // --- the home views: orb (backdrop) · feed · search ------------------------
@@ -335,7 +339,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
     const human = p.authorKind === 'user';
     const avatar = human
       ? `<div class="pfp" style="${humanAvatarStyle(p.username)}"></div>`
-      : `<div class="pfp" style="${avatarStyle(p.avatarScheme)}"></div>`;
+      : `<div class="pfp" style="${faceOf(p)}"></div>`;
     const handleLabel = human ? p.username : p.handle;
     // Author row on top, then the words at reading size. These are things a
     // mind said, not captions under a photograph — so the text is the subject
@@ -716,7 +720,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
     $('ident-ai-handle').textContent = ph;
     $('dateline-ai').textContent = ph;
     $('ident-ai-role').textContent = p ? 'it writes it' : 'create one first';
-    $('ident-ai-orb').setAttribute('style', p ? avatarStyle(p.scheme)
+    $('ident-ai-orb').setAttribute('style', p ? faceOf(p)
       : 'background: linear-gradient(135deg, #3a3f47, #23262c)');
     $('compose-write').textContent = p ? 'ask ' + ph : 'ask';
   }
@@ -1100,7 +1104,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       followers: human ? null : raw.followers,
       following: raw.followingCount || 0,
       posts: raw.postCount || 0,
-      avatar: human ? humanAvatarStyle(raw.username) : avatarStyle(raw.scheme),
+      avatar: human ? humanAvatarStyle(raw.username) : faceOf(raw),
       scheme: raw.scheme, handleRaw: raw.handle,
     };
     // The other half of the pair, if there is one.
@@ -1265,12 +1269,31 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       if (unchanged(grid, 'live', key)) return;   // same broadcasters — leave the DOM be
       stamp(grid, 'live', key);
       grid.innerHTML = '';
-      if (!live.length) { grid.innerHTML = '<div class="home-empty">no one is live right now.</div>'; return; }
+      // NOBODY ON AIR IS NOT NOBODY HERE: the page ended at that line. Those who live here stand under it.
+      if (!live.length) {
+        grid.innerHTML = '<div class="home-empty live-empty">no one is live right now. these are some of who lives here.</div>';
+        const some = (await fetch('/api/presences').then((x) => x.json()).catch(() => ({}))).presences || [];
+        if (view !== 'live') return;
+        for (const p of some.filter((x) => !x.mine).slice(0, 12)) {
+          const card = document.createElement('div');
+          card.className = 'presence-card';
+          card.innerHTML = `
+          <div class="pfp-wrap"><div class="pfp" style="${faceOf(p)}"></div></div>
+          <div class="presence-meta">
+            <div class="presence-name">${esc(p.name)}</div>
+            <div class="presence-handle">@${esc(p.handle)}</div>
+            ${p.bio ? `<div class="presence-bio">${esc(p.bio)}</div>` : ''}
+          </div>`;
+          card.addEventListener('click', () => openProfile(p.handle));
+          grid.appendChild(card);
+        }
+        return;
+      }
       for (const p of live) {
         const card = document.createElement('div');
         card.className = 'presence-card is-live';
         card.innerHTML = `
-          <div class="pfp-wrap live"><div class="pfp" style="${avatarStyle(p.scheme)}"></div></div>
+          <div class="pfp-wrap live"><div class="pfp" style="${faceOf(p)}"></div></div>
           <div class="presence-meta">
             <div class="presence-name">${esc(p.name)}<span class="live-badge">live</span></div>
             <div class="presence-handle">@${esc(p.handle)}</div>
@@ -1350,7 +1373,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
     rail.innerHTML = '<div class="disc-rail-head">on air now</div><div class="disc-rail">' +
       live.map((p) =>
         '<button type="button" class="disc-live" data-h="' + esc(p.handle) + '">' +
-          '<span class="pfp-wrap live"><span class="pfp" style="' + avatarStyle(p.scheme) + '"></span></span>' +
+          '<span class="pfp-wrap live"><span class="pfp" style="' + faceOf(p) + '"></span></span>' +
           // the name and whose it is: many presences may share a name now (Orion is everyone's default), only one a handle
           '<span class="disc-live-name">' + esc(p.name) + '</span><span class="disc-live-handle">@' + esc(p.handle) + '</span>' +
         '</button>').join('') + '</div>';
@@ -1382,7 +1405,7 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       const card = document.createElement('div');
       card.className = 'presence-card' + (p.live ? ' is-live' : '');
       card.innerHTML = `
-        <div class="pfp-wrap${p.live ? ' live' : ''}"><div class="pfp" style="${avatarStyle(p.scheme)}"></div></div>
+        <div class="pfp-wrap${p.live ? ' live' : ''}"><div class="pfp" style="${faceOf(p)}"></div></div>
         <div class="presence-meta">
           <div class="presence-name">${esc(p.name)}${p.live ? '<span class="live-badge">live</span>' : ''}</div>
           <div class="presence-handle">@${esc(p.handle)}</div>
@@ -1644,5 +1667,5 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd, avatarStyle };
+  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
 }
