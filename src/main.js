@@ -9,7 +9,7 @@ import { createEase } from './ease.js';
 // SyntaxError that takes the whole module graph down with it. Read off the
 // namespace it is simply undefined, and the optional call below skips it.
 import * as merc from './mercury-buttons.js';
-import { createVoice, browserVoice } from './voice.js';
+import { createVoice, browserVoice, hearsHere } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
@@ -3272,7 +3272,7 @@ $('chat-voice').addEventListener('click', (ev) => {
 function micAgreed() {
   const who = presenceName();
   return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
-    note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. Your browser turns the sound into words, and some browsers send it to their maker's servers for that.`,
+    note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. ${hearsHere() ? 'Your browser turns the sound into words on this device, as you asked.' : 'Your browser turns the sound into words, and some browsers send it to their maker\'s servers for that.'}`,
     more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
 }
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark

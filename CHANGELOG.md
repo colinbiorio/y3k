@@ -12,6 +12,12 @@ top, and move "(latest)" to it.*
   is on disk before it is asked for, and a count that cannot be read or written turns it off. Typed lines only, never what
   a presence does by itself. The terms say what is sent. Also: Haiku 5.5 is priced as itself on a person's ledger (it was
   counted at ten times its price).
+- **2026-12-24** — **The sound can stay on your device** (`src/voice.js`, THE SOUND KEPT ON THIS DEVICE). Some
+  browsers send what the microphone hears to their maker's servers to turn it into words. Settings → Voice → Hearing has a
+  switch, shown where the browser can do that work itself, that asks for it on every listen, here and in Code. Turning it on
+  may fetch a speech pack, once; until the browser says the pack is there, nothing has changed. If it cannot be done, the
+  microphone stays off and says why: it never goes back to the servers by itself. If the browser hears speech three times
+  running and gives no words, it says that too. The microphone's sheet and the terms say which way the sound goes.
 - **2026-12-24** — **The microphone says what it hears before it opens.** It stays open between lines, and people who agreed to nothing may be in the room. The first press now says, on a sheet, that others nearby are heard too, that some browsers send the sound to their maker's servers to turn it into words, and what happens to what is said to your presence and to someone else; the terms say the same (`legal.html#terms-hearing`), and the list of who sees your data names the browser's maker. "Always allow" is asked once, and leaves with the account.
 - **2026-12-24** — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
   answer and a card about an account elsewhere. Now one card takes them through what the body can do by itself: it becomes
