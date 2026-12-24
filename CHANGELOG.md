@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
+- **2026-12-24** (latest) — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
+  nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
+  the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,
+  and the line after it runs. So when nothing has been heard of the turn and the stop is not answered in 0.3 s, y3kode says
+  "Stopped" there and then, and takes that late result in without a word. Test: `test/code-claude.test.mjs`.
+- **2026-12-24** — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
   `y3k-code/adapters/claude.mjs`). A copy of kode was used for real work, and the worst of what got in the way was mended.
   **A page reloaded over a running conversation finds it:** the first question a page asks y3kode could not say whose page
   it was, so y3kode listed nothing, the page showed the folders, and "Continue" began a second conversation beside the one

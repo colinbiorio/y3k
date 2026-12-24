@@ -431,7 +431,14 @@ function credits() {
 }
 
 const rl = createInterface({ input: process.stdin });
+// FAKE_CLAUDE_DEAF_MS: from a line that says "still starting", nothing is read for that long, then all of it in order
+// (a real one whose connections are slow to come up: a stop sent meanwhile waits with the rest)
+let deafTill = 0;
 rl.on('line', (line) => {
+  if (!deafTill && process.env.FAKE_CLAUDE_DEAF_MS && /still starting/.test(line)) deafTill = Date.now() + Number(process.env.FAKE_CLAUDE_DEAF_MS);
+  if (Date.now() < deafTill) setTimeout(() => heardLine(line), deafTill - Date.now()); else heardLine(line);
+});
+function heardLine(line) {
   let m;
   try { m = JSON.parse(line); } catch { log({ kind: 'bad-line', line }); return; }
   log({ kind: 'in', pid: process.pid, msg: m });
@@ -488,6 +495,6 @@ rl.on('line', (line) => {
       default: return ok(m.request_id);
     }
   }
-});
+}
 rl.on('close', () => process.exit(0));
 }

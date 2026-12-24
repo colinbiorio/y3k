@@ -833,6 +833,37 @@ console.log('\nyour presence, on your own sign-in:');
   });
   engineT.shutdown();
 }
+await ok('a stop before Claude Code has finished starting is said at once; the line is not run, and the next one is (0.3.57)', async () => {
+  const st = createStore(join(base, 'config-early')); st.setConfig({ signIn: true });
+  const e = createEngine({ store: st, consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_DEAF_MS: '1500' }, bins: { claude: FAKE } });
+  const seen = []; e.subscribe((ev) => seen.push(ev));
+  const till = async (f, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out; last: ' + seen.slice(-6).map((x) => x.type)); };
+  const ends = () => seen.filter((x) => x.type === 'turn.ended').map((x) => x.status);
+  try {
+    await e.handle({ cmd: 'workspace.open', path: repo });
+    const s = await e.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+    // (a first turn, so that the fake's plain answer is what the next line gets)
+    await e.handle({ cmd: 'session.send', sid: s.sid, text: 'go slow, still starting' });
+    const t = Date.now();
+    assert.equal((await e.handle({ cmd: 'session.interrupt', sid: s.sid })).ok, true);
+    assert.ok(Date.now() - t < 1200, 'the stop waited for Claude Code to be ready');
+    assert.deepEqual(ends(), ['interrupted']);
+    assert.equal(seen.filter((x) => x.type === 'session.state').at(-1).state, 'idle');
+    assert.equal((await e.handle({ cmd: 'session.interrupt', sid: s.sid })).ok, true, 'Esc again is no error');
+    // the next line, sent while it is still starting: the aborted result it owes is not taken for this one's end
+    await e.handle({ cmd: 'session.send', sid: s.sid, text: 'hello again' });
+    await till(() => ends().length === 2);
+    assert.deepEqual(ends(), ['interrupted', 'success'], 'the late result ended the next turn');
+    assert.ok(seen.some((x) => x.type === 'message.block' && /again: hello again/.test(x.text || '')), 'the next line was answered');
+    // and a stop in a turn that has spoken is answered by Claude Code itself, once
+    await e.handle({ cmd: 'session.send', sid: s.sid, text: 'now slow' });
+    await till(() => seen.some((x) => x.type === 'message.delta' && /Working on it/.test(x.text || '')));
+    await e.handle({ cmd: 'session.interrupt', sid: s.sid });
+    await till(() => ends().length === 3);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual(ends(), ['interrupted', 'success', 'interrupted']);
+  } finally { e.shutdown(); }
+});
 engine.shutdown();
 engine2.shutdown();
 rmSync(base, { recursive: true, force: true });

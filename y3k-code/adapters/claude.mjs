@@ -719,6 +719,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   const calls = new Map();         // tool_use_id → {name, input, kind, parentCallId, preview}
   const streaming = new Map();     // parent call id ('' for the main agent) → message id streaming now
   let turnNo = 0;
+  // A STOP BEFORE IT HAS BEGUN (0.3.57). Claude Code reads nothing until it has finished starting (its connections,
+  // on a busy computer: 13 seconds once), so a stop pressed in a conversation's first seconds went unheard, with
+  // "Working" on the screen. What it does with one that waited, measured on 2.1.332: the line before the stop is never
+  // run, it ends with one aborted result, and a line sent after the stop runs as it should. So with nothing heard of
+  // the turn (`heard`) and the stop not answered in STOP_SAID_MS, the turn is said to be over there and then, and the
+  // aborted result it still owes (`owed`) is taken in without a word when it comes.
+  const STOP_SAID_MS = 300;
+  let heard = false, owed = 0;
   let signedOutSaid = false;   // said once per failing stretch; a good turn resets it
   // THE PLAN'S METER, KEPT CURRENT. Claude Code reports the 5-hour and weekly
   // windows of its own accord only now and then (a rate_limit_event), so the
@@ -937,6 +945,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   // Subagents stream alongside the main agent (--forward-subagent-text), so the
   // message being streamed is tracked per parent.
   function onStream(e) {
+    heard = true;
     const ev = e.event || {};
     const parentCallId = e.parent_tool_use_id || null;
     const key = parentCallId || '';
@@ -970,6 +979,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   function onAssistant(e) {
+    heard = true;
     const msg = e.message || {};
     // Claude Code reports an API failure as a message of its own (model
     // '<synthetic>'); a sign-in failure is said in words instead
@@ -1078,6 +1088,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // (0.3.56: a stop is `aborted_streaming` or `aborted_tools`, heard from 2.1.332; the word was looked for alone, so
     // every Esc said "Something went wrong: error_during_execution", and a turn of keep going's was taken for a failure)
     const status = e.is_error ? (/^aborted(_|$)/.test(e.terminal_reason || '') || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
+    // (the end of a turn already said to be over: the state is the next line's now. Any other end means nothing is owed.)
+    if (owed && status === 'interrupted') { owed--; return; }
+    owed = 0;
     const auth = !!e.is_error && AUTH_FAIL.test(String(e.result || ''));
     if (auth) signedOut();
     else if (status === 'success') signedOutSaid = false;
@@ -1337,6 +1350,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     content.push({ type: 'text', text });
     turnNo++;
+    if (state === 'idle') heard = false;   // (a line sent into a turn at work joins it)
     toldWhileIdle = false;   // this message's turn is the next to start, not one of the CLI's own
     emit({ type: 'turn.started', turnId: turnNo });
     setState('running');
@@ -1344,8 +1358,20 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   async function interrupt() {
-    const r = await control({ subtype: 'interrupt' }, 8000);
-    audit?.write('session.interrupt', { sid, ok: r.ok });
+    if (owed && state === 'idle') return { ok: true };   // (stopped already, and Claude Code still to hear of it)
+    const turn = turnNo;
+    let answered = false;
+    const asked = control({ subtype: 'interrupt' }, 60_000).then((r) => { answered = true; audit?.write('session.interrupt', { sid, ok: r.ok }); return r; });
+    let t = 0;
+    const r = await Promise.race([asked, new Promise((res) => { t = setTimeout(res, heard ? 8000 : STOP_SAID_MS); })]) || { ok: false, error: 'timeout' };
+    clearTimeout(t);
+    if (!answered && !heard && !ended && turn === turnNo && state === 'running') {
+      owed++;
+      audit?.write('session.interrupt', { sid, ok: true, early: true });
+      emit({ type: 'turn.ended', turnId: turn, status: 'interrupted', error: null });
+      setState('idle');
+      return { ok: true };
+    }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
