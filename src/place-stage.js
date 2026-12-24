@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { EXPR_LIB } from './holo.mjs';
 import { eyeAt, landUp, WEATHERS } from './place.mjs';
 
+const HOUSE = 0.8;      // how far a place's light goes down for a film
 const SKY_R = 92, FAR = 88, D = Math.PI / 180;
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const rgb = (hex) => new THREE.Vector3(...[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255));
@@ -25,7 +26,7 @@ const COMMON = /* glsl */`
 precision highp float; precision highp int;
 uniform float uT, uBright, uVoice, uTap, uFogN, uCloudN, uCloudT, uFlash, uSeaY, uSwell, uOctCap;
 uniform vec2 uMist; uniform vec3 uTop, uMid, uLow, uUnder, uSun, uSunC, uMoon, uMoonC, uMistC, uFogC, uCloudC, uSeaC, uOrb, uEye;
-uniform vec2 uGo, uSunS, uMoonS; uniform float uGlare;   // glareOf(): a bright place may be brighter, since the glow leaves it alone
+uniform vec2 uGo, uSunS, uMoonS; uniform float uGlare, uHouse;   // glareOf(): a bright place may be brighter, since the glow leaves it alone
 uniform vec4 uLamp[4]; uniform vec3 uLampC[4];
 ${EXPR_LIB}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);ivec3 c=ivec3(i);
@@ -73,7 +74,7 @@ vec3 lit(vec3 base,vec3 N,vec3 P,float sh){
   return c;}
 float dith(vec2 p){return hHash(uint(p.x)*1973u+uint(p.y)*9277u);}
 // Light that would burn out bends over instead, and keeps its colour: past here the glow (body.js bloom) does the rest.
-vec4 done(vec3 c,float a){ c=max(c,0.0); float m=max(c.r,max(c.g,c.b)); float n=0.58+0.07*uGlare; if(m>n){ float k=n+(0.27-0.04*uGlare)*(1.0-exp(-(m-n)/0.6)); c=mix(c*(k/m),vec3(k),0.45*smoothstep(1.0,3.0,m)); } return vec4(pow(max(c,0.0),vec3(2.2))*uBright,a);}`;
+vec4 done(vec3 c,float a){ c=max(c,0.0); float m=max(c.r,max(c.g,c.b)); float n=0.58+0.07*uGlare; if(m>n){ float k=n+(0.27-0.04*uGlare)*(1.0-exp(-(m-n)/0.6)); c=mix(c*(k/m),vec3(k),0.45*smoothstep(1.0,3.0,m)); } return vec4(pow(max(c,0.0),vec3(2.2))*uBright*(1.0-uHouse),a);}`;
 const END = '\n  #include <colorspace_fragment>\n}';
 const FADE = 'if(uFade<0.999&&dith(gl_FragCoord.xy)>uFade) discard;';
 
@@ -238,7 +239,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   // Every number a place slides between, and what the one that is on wants of it.
   const u = { uT: { value: 0 }, uBright: { value: 1 }, uVoice: { value: 0 }, uTap: { value: 0 }, uFogN: { value: 0 }, uCloudN: { value: 0 }, uCloudT: { value: 0 }, uFlash: { value: 0 }, uSeaY: { value: -2 }, uSwell: { value: -1 }, uOctCap: octCap || { value: 99 },
     uTop: { value: V() }, uMid: { value: V() }, uLow: { value: V() }, uUnder: { value: V() }, uSun: { value: bearing(0, 20) }, uSunC: { value: V() }, uMoon: { value: bearing(30, 40) }, uMoonC: { value: V() }, uFogC: { value: V() }, uMistC: { value: V() }, uMist: { value: new THREE.Vector2(0, -3) }, uCloudC: { value: V() }, uSeaC: { value: V() }, uOrb: { value: new THREE.Vector3(0.3, 0.3, 0.32) }, uEye: { value: new THREE.Vector3(0, 0, 5) },
-    uGo: { value: new THREE.Vector2() }, uGlare: { value: 0 }, uSunS: { value: new THREE.Vector2(1, 0) }, uMoonS: { value: new THREE.Vector2(1, 0) }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uLampC: { value: [0, 1, 2, 3].map(V) },
+    uGo: { value: new THREE.Vector2() }, uGlare: { value: 0 }, uHouse: { value: 0 }, uSunS: { value: new THREE.Vector2(1, 0) }, uMoonS: { value: new THREE.Vector2(1, 0) }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uLampC: { value: [0, 1, 2, 3].map(V) },
     uStars: { value: 0 }, uAur: { value: new THREE.Vector2() }, uAurC: { value: V() }, uAurD: { value: V() } };
   let want = null, place = null, first = true, order = 0, tapAt = -100, level = 0, nextFlash = 0, flashAt = -100, cloudV = 0.3, amountAt = {};
   const parts = new Map(), leaving = new Set();      // what stands here, by what it was made from; and what is fading away
@@ -303,7 +304,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uMistC: rgb(p.mist?.c || p.sky[2]), uMist: new THREE.Vector2(p.mist?.n || 0, p.mist?.y ?? -3), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
     uSun: bearing(p.sun?.a ?? 0, p.sun?.h ?? -20), uMoon: bearing(p.moon?.a ?? 30, p.moon?.h ?? 40), uSunS: new THREE.Vector2(p.sun?.size || 1, p.sun ? 1 : 0), uMoonS: new THREE.Vector2(p.moon?.size || 1, p.moon ? 1 : 0),
     uFogN: p.fog?.n || 0, uCloudN: p.clouds?.n || 0, uSeaY: p.sea?.y ?? -2, uSwell: p.sea ? p.sea.swell : -1, uStars: p.stars, uAur: new THREE.Vector2(p.aurora?.n || 0, 0), uAurC: rgb(p.aurora?.c || '#6dffb8'), uAurD: rgb(p.aurora?.c2 || '#8a6dff') });
-  let aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
+  let film = false, aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];
   /** This place is to be here now. at once: as it is, for a page that has just opened or a room that has just been entered. */
   function show(p, now = false) {
     // somewhere else begins where it was written from: what the last one had flown (`go`) is not carried into its hills
@@ -329,6 +330,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
     if (!place) return;
     u.uT.value = t; u.uCloudT.value += dt * cloudV * 0.05;
     settle(1 - Math.exp(-dt * 1.1));
+    u.uHouse.value += ((film ? HOUSE * glareOf(place) : 0) - u.uHouse.value) * (1 - Math.exp(-dt * 1.4));
     if (!still()) { u.uGo.value.x += goV.x * dt; u.uGo.value.y += goV.y * dt; }
     level += (0 - level) * Math.min(1, dt * 3); u.uVoice.value += (level - u.uVoice.value) * Math.min(1, dt * 8);
     u.uTap.value = Math.max(0, 1 - (t - tapAt) / 2.4);
@@ -360,6 +362,8 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   }
   return {
     group, u, show, tick, get place() { return place; }, get moving() { return leaving.size > 0 || [...parts.values()].some((o) => !o.ready || o.fade < 1); },
+    /** A hologram is on: a bright place goes down as a theatre does, and comes back up after it. */
+    house(on) { film = on; }, get glare() { return glareOf(place) * (1 - u.uHouse.value / HOUSE); },
     tap(t) { tapAt = t; }, hear(v) { if (Number.isFinite(v)) level = Math.max(level, Math.min(1, v)); }, glow(c) { u.uOrb.value.set(c.r, c.g, c.b); },
     clear() { for (const it of [...parts.values(), ...leaving]) { it.gone = true; if (it.ready) free(it); } parts.clear(); leaving.clear(); first = true; place = null; },
   };

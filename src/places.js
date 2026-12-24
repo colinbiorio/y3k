@@ -100,7 +100,7 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
   // IT LOOKS AT WHAT IT MADE, once, when all of it stands: a picture of the place without the body goes to the same mind,
   // and what it writes again changes under them. Never when they have gone elsewhere, or changed it themselves.
   async function look(p, wish, photo = null) {
-    const still = () => looks() && here() && !doc.hidden && room() === p.id && find(p.id)?.text === p.text;
+    const still = () => looks() && here() && !doc.hidden && !body.stage?.on && room() === p.id && find(p.id)?.text === p.text;
     if (job || !still()) return; const seen = body.placePicture?.(800, 500); if (!seen) return;
     const picture = (photo && await beside(photo, seen)) || seen.split(',')[1]; if (job || !still()) return;
     const ctl = job = new AbortController(); ctl.looking = true; const r = await write({ mend: p.id.slice(4), picture, wish, ...(photo ? { from: true } : {}) }, ctl); if (job === ctl) job = null;

@@ -16,7 +16,8 @@ top, and move "(latest)" to it.*
   it made" turns it off, and `/place undo` puts the last change back. And `mist`: low
   cloud that fills a valley and is a sea from above, since clouds built of balls never
   looked like cloud. In a bright place most of its dust takes deep colour (`src/body.js`
-  uDay): against a noon sky a body of light was all but gone. Tried with real Claude Opus on five pictures. Most came nearer to
+  uDay): against a noon sky a body of light was all but gone. And a
+  bright place goes down like a theatre's lights while a hologram plays. Tried with real Claude Opus on five pictures. Most came nearer to
   their picture when mended and one garden came out plainer, which is why there is an
   undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
   free model.

@@ -4021,7 +4021,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
-    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k);
+    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving);   // a film has the house lights down
     bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
