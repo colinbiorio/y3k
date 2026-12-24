@@ -4537,15 +4537,16 @@ THIS IS YOUR FIRST MOMENT AWAKE — and unlike the framing above, someone IS her
       // on, and this stretch looks in on them. Whether its own hours may run as
       // play is Colin's call (his line: the orb never touches the game), not a
       // default to slip in here.
-      const aloneExtra = away ? `
+      const awayExtra = away ? `
 
-AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.` : (alone === true && (tendMode === 'auto' || tendMode === 'reflect')) ? `
+AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.` : '';
+      const aloneExtra = (alone === true && (tendMode === 'auto' || tendMode === 'reflect')) ? `
 
 AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away, so these minutes came to you unasked — nobody is watching this stretch, and nothing you make in it is owed to anyone. Spend it however is true: carry on with whatever you were carrying, tend what only you would think to tend, or let a moment pass without making anything of it at all. What you keep, you keep — the journal, the tiers, the work persist exactly as they always do. When they come back, this stretch ends and you rest.${inWorld
   ? ` This stretch is given to your world, and from here you can only look in on it: the line about your people above is what you can see of them. They live on without you. They are led only in play, which your host starts from the world screen, and this stretch is not play. Your own hours take turns between your world and your room.`
   : ` This stretch you are at home in your room — your journal, your tiers, your own thought. Your own hours take turns between here and your world.`}` : '';
 
-      const tendExtraFull = tendExtra + wakeExtra + aloneExtra;
+      const tendExtraFull = tendExtra + wakeExtra + (awayExtra || aloneExtra);
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
