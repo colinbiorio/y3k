@@ -14,10 +14,11 @@ top, and move "(latest)" to it.*
   failure for keep going. **The right model before the first line:** with none chosen, the bar said the plan's default while
   the first line ran on the one in the person's own Claude Code settings, which can cost more. **Less said twice:** a
   thought with no words left an empty bubble with a time in it, and a running command was listed a third time under the
-  conversation. The approval banner says what is being asked, and the names of days are in English. Tried in a real page
+  conversation. **Looking takes no lock:** y3kode's look at a folder's changes took git's lock for a moment, and a
+  `git add` or a commit in that moment failed ("index.lock: File exists"). The approval banner says what is being asked, and the names of days are in English. Tried in a real page
   with a real Claude: the reload, the stop, the model. Not mended: a stop in the very first seconds of a conversation, on a
   busy computer, took 13 seconds to be heard, because Claude Code was still starting. Tests: `test/code-client.test.mjs`,
-  `test/code-claude.test.mjs`.
+  `test/code-claude.test.mjs`, `test/code-reader.test.mjs`.
 - **2026-12-24** — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
   a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
   the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.

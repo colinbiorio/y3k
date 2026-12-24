@@ -111,7 +111,9 @@ export function browse(p) {
 // git, always with the repository's own programs switched off: a trusted folder
 // may still have an fsmonitor or hooks, and the engine's own status checks must
 // never run them.
-const GIT_SAFE = ['-c', 'core.fsmonitor=', '-c', `core.hooksPath=${IS_WIN ? 'NUL' : '/dev/null'}`, '-c', 'color.ui=false'];
+// And it only looks (0.3.56): a plain `git status` takes the repository's lock to write back what it learned of the
+// files' times, and a `git add` or commit by the coder or the person in that moment failed: "index.lock: File exists".
+const GIT_SAFE = ['--no-optional-locks', '-c', 'core.fsmonitor=', '-c', `core.hooksPath=${IS_WIN ? 'NUL' : '/dev/null'}`, '-c', 'color.ui=false'];
 
 export async function git(cwd, args, opts = {}) {
   return run('git', [...GIT_SAFE, ...args], { cwd, timeout: 20000, ...opts });
