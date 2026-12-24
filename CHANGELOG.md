@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It opens sooner, and the first step is short.** On a slow phone the curtain lifted after eleven
+- **2026-12-24** (latest) — **A first minute that needs no mind** (`src/first.mjs`). A new account met an orb that could not
+  answer and a card about an account elsewhere. Now one card takes them through what the body can do by itself: it becomes
+  what they say, it takes a name and writes it in its own points, and it plays a short silent film; then the card for a
+  mind, by its name. Nothing in it passes for an AI: it is spoken about and never as, the first line says there is no mind
+  yet and it cannot talk, and the film says it was written ahead of time. The guest's card says the same (it said "I become
+  it"). An account sees it once in a browser, only with nothing to think with; nothing is sent and nothing is spent.
+- **2026-12-24** — **It opens sooner, and the first step is short.** On a slow phone the curtain lifted after eleven
   seconds this morning and 7.5 now (`curtain` gone, measured, not guessed). The five large pictures travel as WebP (420 KB to
   105; the PNGs stay for the tab, the app's icon and the scripts that make them), and the societies' world comes when it is
   opened, as the void did (`src/social.js`; `src/game/which.js` so that the door does not fetch the island to ask which).

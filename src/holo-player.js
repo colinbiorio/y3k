@@ -267,6 +267,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const s = show; show = null; delete ui.box.dataset.wait;
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
+    if (visit?.once) { away(); return; }
     if (s?.theirs && visit) { if (stage.time >= s.film.seconds) { at = films.indexOf(visit); ready(); } else away(); return; }   // to the end: it can be seen again
     // closed before the end while it is still being written: it is kept, and does not come back by itself
     if (draft && s?.id === draft.id) draft.left = true;
@@ -345,6 +346,14 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
       if (draft) draft.left = true;
       films = films.filter((f) => f !== visit); visit = { id: r.id, title: r.title, text: r.text, seconds: r.seconds, by: r.by }; films = [visit, ...films]; at = 0;
       return !!(await ready());
+    },
+    /** One that is part of the page (src/first.mjs): it plays at once, is not a kept one, and is put away when it ends. */
+    async showOne(f) {
+      if (state !== 'none') return false;
+      visit = { ...f }; films = [visit, ...films]; at = 0;
+      if (!await ready() || state !== 'ready') { away(); return false; }
+      press(); if (state !== 'playing') { free(); set('none'); away(); return false; }
+      return true;
     },
     /** Its own kept ones, from the newest (/holograms). */
     open() {

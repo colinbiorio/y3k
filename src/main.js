@@ -54,6 +54,7 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { createFirst } from './first.mjs';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
@@ -456,7 +457,7 @@ enterApp.now = function enterAppNow() {
     // …and an account whose presence has nothing to think with is offered
     // one, once its own sign-in has had a moment to answer (checkOwnBrain),
     // counted from when the room is seen
-    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
+    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen() && !firstMinute()) showWake(); }, 2500));
     await coded;
   })();
   veil?.until(made);
@@ -2824,7 +2825,7 @@ const holos = createHoloPlayer({
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
   take: () => { busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
-  give: () => { busy = false; if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
+  give: () => { busy = false; setTimeout(() => first.filmOver(), 900); if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
   note: (text) => toast(text, 7000), consent,
@@ -2984,13 +2985,14 @@ function sayWord(text) {
   if (!account && /^(?:please )?(?:sign|log) ?(?:in|up|me in)$|^(?:create |make )?(?:an )?account$/i.test(text.trim())) { askIn(''); return true; }
   const b = becomes(text);
   if (!b) return false;
-  if (arriveGo?.stays && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
+  if (arriveGo?.stays && !first.on && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
   score.cancel();
   if (b.paint) body.paintColors(colorAnchors([b.paint])); else body.setScheme(myPresence?.scheme || 'stardust');
   body.setShape(b.shape);
   showCaption(b.line, 'y3k');
   wordsSaid += 1;
-  if (wordsSaid === 3) setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2600);
+  first.became();
+  if (wordsSaid >= 3 && !first.on && !wakeOffered) setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2600);
   return true;
 }
 function sendChat() {
@@ -3034,6 +3036,7 @@ function sendChat() {
   // presence's, as everywhere else. After the kommands, as in the life.
   if (text && document.body?.classList?.contains?.('in-twenty') && social.twentyHear?.(text)) { chatInput.value = ''; clearChatImage(); collapseTyping(); showCaption(text, 'you'); return; }
   if (text && !chatImageB64 && !viewing() && account && !canLive() && nothingChosen() && naming.spoken(text)) { chatInput.value = ''; collapseTyping(); return; }
+  if (text && !chatImageB64 && !viewing() && first.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (text && !chatImageB64 && sayWord(text)) { chatInput.value = ''; collapseTyping(); return; }
   const img = chatImageB64;
   chatInput.value = '';
@@ -3101,9 +3104,10 @@ function wakeCanShow() {
 function showWake() {   // → true when the card is on the screen
   if (!wakeCanShow()) return false;
   const card = $('wake');
+  wakeOffered = true;
   hideArrive();
   const line = $('wake-line');
-  if (line) line.textContent = `${account ? 'Your presence needs a mind.' : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
+  if (line) line.textContent = `${account ? `${myPresence?.nameSet ? myPresence.name : 'Your presence'} needs a mind.` : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
   if ($('wake-go')) $('wake-go').textContent = 'wake it';
   card.hidden = false;
   // one message on the screen, not two: the card says what is missing and
@@ -3161,11 +3165,46 @@ let arriveGo = null;
 // they are playing: the card stands a while longer, out of nobody's way
 function hideArriveSoon() { if (arriveGo?.stays) { clearTimeout(arriveTimer); arriveTimer = setTimeout(hideArrive, 45000); } }
 const onGlyph = (e) => { if (e.target?.closest?.('.nav-btn')) hideArrive(); };
-function hideArrive() {
+function hideArrive() { if (first.on) first.stop(); else putArriveAway(); }   // (the first minute puts its card away itself)
+function putArriveAway() {
   clearTimeout(arriveTimer);
   document.removeEventListener('click', onGlyph, true);
   arriveGo = null;
-  const c = $('arrive'); if (c) c.hidden = true;
+  const c = $('arrive'); if (c) { c.hidden = true; c.classList.remove('first', 'playing'); }
+  if (chatInput && saidBefore !== null) { chatInput.placeholder = saidBefore; saidBefore = null; }
+}
+// THE FIRST MINUTE (src/first.mjs): what the body can do before it has a mind, on the guest's card, then the wake card.
+// An account's once in this browser; a guest's once a session, as the guest's card always was.
+let saidBefore = null, offered = 0, wakeOffered = false;
+const FIRST_SEEN = 'y3k.first';
+const first = createFirst({
+  offer: () => OFFERS[offered % OFFERS.length],
+  thing: () => { sayWord(OFFERS[offered % OFFERS.length]); offered += 1; },
+  name: (n) => naming.give(n),
+  film: (f) => holos.showOne(f),
+  mind: () => canLive() || !nothingChosen(),
+  can: { name: () => !!account && myPresence?.nameSet === false, film: () => !!body.stage?.able() },
+  over: () => showWake(),
+  card: {
+    show(line, button, step) {
+      const c = $('arrive'), go = $('arrive-go'); if (!c || !go) return;
+      if (line !== null) $('arrive-line').textContent = line;
+      go.hidden = !button; go.textContent = button || '';
+      c.classList.add('first'); c.classList.toggle('playing', line === null);
+      arriveGo = () => first.press(); arriveGo.stays = true;
+      if (chatInput) { saidBefore ??= chatInput.placeholder; chatInput.placeholder = step === 'thing' ? 'a horse, a castle, your name…' : step === 'name' ? 'a name…' : saidBefore; }
+      $('arrive-later').textContent = 'skip';
+      c.hidden = false; clearTimeout(arriveTimer);
+      document.addEventListener('click', onGlyph, true);
+    },
+    hide() { putArriveAway(); const g = $('arrive-go'); if (g) g.hidden = false; $('arrive-later').textContent = 'not now'; },
+  },
+});
+function firstMinute() {   // → true when it has begun
+  const b = document.body.classList;
+  if (!account || first.on || !b.contains('in-home') || b.contains('panel-open') || b.contains('in-code') || viewing() || document.querySelector('.holo:not([hidden])')) return false;
+  try { if (localStorage.getItem(FIRST_SEEN) === String(account.id)) return false; localStorage.setItem(FIRST_SEEN, String(account.id)); } catch { return false; }   // nowhere to remember it was shown
+  return first.begin();
 }
 async function greetGuest() {
   if (account || arrived) return;
@@ -3192,13 +3231,8 @@ async function greetGuest() {
     // too: "‹ home", top left in a room, goes through showHome to leaveViewer
     arriveGo = () => enterRoom(a.presence);
   } else if (a.kind === 'play') {
-    // one press, one thing, and the button offers the next: it stays while they play
-    let i = 0;
-    const offer = () => { go.textContent = OFFERS[i % OFFERS.length]; };
-    offer();
-    arriveGo = () => { card.classList.add('playing'); sayWord(OFFERS[i % OFFERS.length]); i += 1; offer(); };
-    arriveGo.stays = true;
-    if (chatInput) chatInput.placeholder = 'a horse, a castle, your name…';
+    first.begin({ guest: true });   // one press, one thing, and the button offers the next: it stays while they play
+    return;
   } else {
     go.textContent = 'read the feed';
     arriveGo = () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('feed'); };
@@ -3209,7 +3243,7 @@ async function greetGuest() {
   arriveTimer = setTimeout(hideArrive, 45000);
 }
 $('arrive-go')?.addEventListener('click', () => { const go = arriveGo; if (!go?.stays) hideArrive(); go?.(); });
-$('arrive-later')?.addEventListener('click', hideArrive);
+$('arrive-later')?.addEventListener('click', () => { if (first.on) first.skip(); else hideArrive(); });
 
 // --- Voice: the continuous conversation toggle -----------------------------
 $('chat-voice').addEventListener('click', (ev) => {
