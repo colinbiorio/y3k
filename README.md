@@ -68,7 +68,8 @@ of its own, hosted by their account. The rails around the room are its places.
   said to it from what is only said near it: by its name (whatever its person
   called it), by whether they were just talking, and by where they face when
   head tracking is on. Judged on the page. A line for someone else goes no
-  further, and the presence is told only that there was one. One tap says it
+  further, and the presence is told only that there was one. When it cannot
+  tell, the body tilts its head and asks, and a yes sends the line on. One tap says it
   was wrong; Settings → Voice switches it off. Where the browser can, a second
   switch there keeps the sound itself on the device (`src/voice.js`), and the
   microphone stays off sooner than send it out.
