@@ -159,7 +159,7 @@ ok('a chat picture leaves the turn room for its conversation', () => {
   assert.match(brain, /if \(attached && new Blob\(\[JSON\.stringify\(body\)\]\)\.size > BRAIN_BODY_MAX\) \{/);
   // the words come back to the box when nothing was sent, as for 'offline'
   assert.match(main, /unsent: !!result\?\.unsent,/, 'runReply carries it back to handle()');
-  assert.match(main, /if \(\(r\?\.why === 'offline' \|\| r\?\.unsent\) && !priv && text && !text\.startsWith\('\('\)\) \{/);
+  assert.match(main, /if \(\(r\?\.why === 'offline' \|\| r\?\.unsent \|\| unheard\) && !priv && text && !text\.startsWith\('\('\)\) \{/);
 });
 
 // --- the chat's turn, with the network stubbed ---------------------------------

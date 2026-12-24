@@ -668,6 +668,7 @@ body.cam-on #cam-popup { opacity: 1; transform: none; pointer-events: auto; }
   box-shadow: 0 0 18px 5px rgba(255, 255, 255, 0.55), 0 0 60px 18px rgba(190, 205, 255, 0.22); opacity: 0; animation: curtain-light 2.6s ease-in-out 0.7s infinite; }
 @keyframes curtain-light { 0%, 100% { opacity: 0; transform: scale(0.7); } 50% { opacity: 0.95; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { #curtain::after { animation: none; opacity: 0.7; } }
+:root[data-motion="less"] #curtain::after { animation: none; opacity: 0.7; }
 body:not(.entering) #curtain { opacity: 0; }
 body.entered #curtain { display: none; }
 
