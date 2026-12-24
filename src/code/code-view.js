@@ -5022,16 +5022,37 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const list = h('div.cv-folders.cv-browse');
     if (b.parent) { const up = h('button.cv-folderrow', { type: 'button' }, icon('chevron', 'flip'), h('span.cv-fname', '..')); up.addEventListener('click', () => loadBrowse(b.parent)); list.appendChild(up); }
+    const rows = [];
     for (const e of b.entries || []) {
       const row = h('button.cv-folderrow', { type: 'button' }, icon('folder'), h('span.cv-fname', e.name), e.git ? h('span.cv-branch', icon('branch'), 'git') : null);
       row.addEventListener('click', () => loadBrowse(e.path));
       list.appendChild(row);
+      rows.push([String(e.name).toLowerCase(), row, e.path]);
+    }
+    // Type to find (wren, 24 Dec 2026: "i've got like 100 folders in y3k-code", a long scroll the first time). Rows
+    // that do not hold what is typed are hidden where they stand, and Enter opens the one that is left (or the one
+    // named exactly, while longer names still hold it). What is typed lives on this listing, so a redraw keeps it
+    // and the folder stepped into begins empty.
+    const find = rows.length ? h('input.cv-keyin', { type: 'search', placeholder: 'type to find a folder', value: b.find || '', autocomplete: 'off', spellcheck: false, 'aria-label': 'Find a folder' }) : null;
+    const left = () => { const q = find.value.trim().toLowerCase(); return q ? rows.filter(([name]) => name.includes(q)) : rows; };
+    const sift = () => { const keep = new Set(left()); for (const r of rows) r[1].hidden = !keep.has(r); };
+    if (find) {
+      find.addEventListener('input', () => { b.find = find.value; sift(); });
+      find.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter') return;
+        const q = find.value.trim().toLowerCase(), l = left();
+        const one = !q ? null : l.find(([name]) => name === q) || (l.length === 1 ? l[0] : null);
+        if (one) loadBrowse(one[2]);
+      });
+      sift();
+      // the keys go to it without a click, where there is a keyboard (on a phone it would raise one over the list)
+      if (typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (find.isConnected && !document.activeElement?.closest?.('input, textarea, select, [contenteditable]')) find.focus({ preventScroll: true }); }, 50);
     }
     const use = h('button.btn.btn-allow', { type: 'button', disabled: !b.path || b.path === b.home }, 'Use this folder');
     use.addEventListener('click', () => chooseFolder(b.path));
     const back = h('button.btn', { type: 'button' }, 'Back');
     back.addEventListener('click', () => { home.screen = 'folders'; redrawHome(); });
-    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
+    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, find ? h('div.cv-keyrow', find) : null, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
   }
 
   // `provider`: the tool this folder should open with — "Continue" passes the

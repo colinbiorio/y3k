@@ -5151,6 +5151,68 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     delete window.y3kCode;
   });
 
+  // wren, 24 Dec 2026: "i've got like 100 folders in y3k-code. let me type to find it, and enter opens the one that's left"
+  await ok('the view: the folder list is typed into: the rest hide, a redraw keeps it, and Enter opens the one left (24 Dec)', async () => {
+    delete window.y3kCode;   // a browser, paired: only there is the list the page's own
+    const had = 'localStorage' in globalThis, realStore = globalThis.localStorage, realFetch = globalThis.fetch;
+    const kept = new Map([['y3k-code:pair',JSON.stringify({ port: 47821, token: 'tok' })]]);
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    const asked = [];
+    const dirs = { '/h': ['y3k', 'y3k-wt-door', 'y3k-wt-worn', 'Lean'], '/h/y3k-wt-worn': ['src', 'test'], '/h/y3k': [] };
+    globalThis.fetch = async (url, o = {}) => {
+      if (String(url).includes('/v1/events')) return { ok: true, status: 200, body: new ReadableStream({}) };
+      const c = o.body ? JSON.parse(o.body) : {};
+      if (c.cmd !== 'workspace.browse') return { ok: true, status: 200, json: async () => ({ ok: true }) };
+      asked.push(c.path || null);
+      const path = c.path || '/h';
+      return { ok: true, status: 200, json: async () => ({ ok: true, home: '/h', path, parent: path === '/h' ? null : '/h', entries: dirs[path].map((name) => ({ name, path: `${path}/${name}` })) }) };
+    };
+    const cv = await viewWith('findfolder', { toast: () => {} });
+    try {
+      cv.open();
+      await settle();
+      tick();
+      $('button.cv-pick').click();
+      await settle();
+      tick();
+      const find = () => $('div.cv-keyrow > input.cv-keyin');
+      const shown = () => $$('button.cv-folderrow').filter((b) => !b.hidden).map((b) => b.querySelector('span.cv-fname').textContent);
+      const type = (v) => { find().value = v; find().dispatch('input'); };
+      const enter = async () => { find().dispatch('keydown', { key: 'Enter' }); await settle(); tick(); };
+      assert.deepEqual(shown(), ['y3k', 'y3k-wt-door', 'y3k-wt-worn', 'Lean']);
+      await enter();
+      type('wt');
+      assert.deepEqual(shown(), ['y3k-wt-door', 'y3k-wt-worn']);
+      await enter();
+      type('nothing like it');
+      assert.deepEqual(shown(), []);
+      await enter();
+      assert.deepEqual(asked, [null], 'Enter opens nothing with none typed, two left, or none left');
+      type('WORN');
+      cv._feed({ type: 'workspace.recent', folders: [{ path: '/h/x', name: 'x' }] });   // the screen is drawn again
+      tick();
+      assert.equal(find().value, 'WORN', 'what was typed is still there');
+      assert.deepEqual(shown(), ['y3k-wt-worn'], 'whatever the case');
+      await enter();
+      assert.deepEqual(asked, [null, '/h/y3k-wt-worn']);
+      assert.equal(find().value, '', 'the folder stepped into begins empty');
+      type('test');
+      assert.deepEqual(shown(), ['..', 'test'], 'the way up stays');
+      $('button.cv-folderrow').click();
+      await settle();
+      tick();
+      type('y3k');
+      await enter();
+      assert.equal(asked.at(-1), '/h/y3k', 'a whole name opens its folder though longer names hold it too');
+      assert.equal(find(), null, 'no folders inside: nothing to find');
+      assert.ok(read('styles.css').includes('.cv-folderrow[hidden] { display: none; }'), 'a hidden grid row is really gone');
+    } finally {
+      cv.close();
+      globalThis.fetch = realFetch;
+      if (had) globalThis.localStorage = realStore; else delete globalThis.localStorage;
+    }
+  });
+
   await ok('the view: when y3kode runs as many sessions as it can, the folder screen lists them, each with a Stop (2026-10-08)', async () => {
     const asked = bridge();
     const cv = await viewWith('toomany', { toast: () => {} });
