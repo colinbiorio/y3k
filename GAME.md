@@ -187,8 +187,8 @@ pale, or it could not be seen).
 - **It is at your back in a fight** (`WARD` and `comingAt` in [`src/game/combat.js`](src/game/combat.js)). Your guard covers
   72 degrees to each side of where you look; what comes from outside that is its to turn. Half a second before such a bolt
   arrives it is there, 0.95 m out on that side, and sends it up and away. Then its light gathers for eight seconds. It
-  strikes no bot and sends nothing back, so the fight is still yours to win; walking alone, or with it told to wait far
-  off, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
+  strikes no bot and sends nothing back, so the fight is still yours to win; walking alone, or until
+  it is back from wherever it had gone, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
 - **What it wants to become**: it calls you to something it found.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
