@@ -24,6 +24,7 @@ import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
 import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, beginsNotMe, hearsNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
+import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
 // the prompt can never name a room the page does not have.
@@ -4445,7 +4446,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, watched, naming: namingAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
@@ -4493,6 +4494,7 @@ const server = http.createServer(async (req, res) => {
       const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
       const holoHere = browses && holoAsked === true;   // …and holograms, when its page can show them (HOLO_HINT)
       const namingHere = browses && namingAsked === true;   // …and a name its person gives it (NAME_HINT)
+      const livedHere = browses && !key && !page && foreign !== true ? livedFrom(livedAsked) : null;   // …and what the line brings back of the life it lived (src/lived.mjs), never on a key, nor beside someone else's words
       // SOMEONE ELSE'S WORDS IN THIS TURN, AND IN WHAT IT KEEPS (7 Dec 2026, the
       // review of the hands). A page brought back to a conversation, and every
       // beat of the komputer but the dance (the feed, its clippings, letters,
@@ -4658,6 +4660,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
+          + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5280,7 +5283,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, watched, naming: namingAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5300,6 +5303,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
       const holoHere = browses && holoAsked === true;   // holograms (as at /api/brain)
       const namingHere = browses && namingAsked === true;   // a name (as at /api/brain)
+      const livedHere = browses && !key && !page && foreign !== true ? livedFrom(livedAsked) : null;   // …and what the line brings back of the life it lived (src/lived.mjs), never on a key, nor beside someone else's words
       // a page brought back, or its hands' news (`foreign`), carries someone
       // else's words, and what its turn keeps marks the memory as holding them
       // (as at /api/brain: carriesOthers)
@@ -5315,6 +5319,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
+          + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()

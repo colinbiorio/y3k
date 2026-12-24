@@ -544,7 +544,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false, waits = 
     let lastSaid = '', roomHands = null;
     const handsHere = () => false, tryHandsBack = () => false, waits = d.waits;
     const stopVoiceMode = () => { voiceMode = false; };
-    const camOwners = new Set(), hearing = { tell: () => null }, passedBy = () => false;   // (who is spoken to: address.test.mjs)
+    const camOwners = new Set(), hearing = { tell: () => null }, passedBy = () => false, lived = { for: () => null };   // (who is spoken to: address.test.mjs; a life in lucid: lived.test.mjs)
     const room = { presence: { handle: 'orion' }, mode: 'host' };
     const chatInput = { value: '' }, autoGrow = () => {}, showWake = () => {}, showInvite = () => {}, goLiveAndPublish = () => {};
     const window = { dispatchEvent() {} }, naming = { take() {}, tell() {} };

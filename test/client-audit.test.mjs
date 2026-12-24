@@ -67,6 +67,7 @@ const ACCOUNT_STATE = {
   'y3k.consent.room-ultracode': 'always', 'y3k.consent.kode-ultracode': 'always', 'y3k.consent.kode-rapid': 'always',
   // the "always" for the hands the room reaches for (room-hands.js, 6 Dec 2026): the next person is asked for themselves
   'y3k.consent.hands-room': 'always',
+  'y3k.consent.lived': 'always', 'y3k.lived': 'off',   // days it lived in lucid, sent with a line (lived.mjs)
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
   'y3k.lichess': '{"token":"lip_a"}', 'y3k.lichess.bot': '{"token":"lip_bot"}', 'y3k.lichess.pkce': '{}',
@@ -486,6 +487,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null, her
     speedShown: () => true, setSpeedShown() {}, recentSpeeds: () => [], speedsByModel: () => [], fmtRate: String, fmtSec: String,
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
     hearsHere: () => false, canHearHere: () => false, setHearsHere: async () => false,   // the sound kept on this device (voice.js)
+    livedOn: () => false, setLived: () => false, LIVED_SAID: '',   // days it lived in lucid (lived.mjs)
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said
     wake: wakeStub, pickFreeModel: openrouter.pickFreeModel, isFreeModel: openrouter.isFreeModel,
     askWho: () => askWho(fetch), SOMEONE, NOBODY, NO_ANSWER, isSignedIn: () => here,
@@ -1457,7 +1459,7 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // strangerInWindow since 7 Dec: each turn asks whether its window holds a
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false;
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false, lived = { for: () => null };
   // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
   // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js;
   // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)
