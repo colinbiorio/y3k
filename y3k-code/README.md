@@ -353,6 +353,14 @@ run (with `run`) is not written to the audit log, since the page asks it while
 the presence thinks; the status that starts a run, and looks, acts and stops,
 still are.
 
+**Claude's sign-in in one click (0.3.45).** `provider.login` for Claude Code runs
+`claude auth login` itself: no terminal is needed, because that command opens
+Claude's page in the person's own browser and waits on this computer for their
+yes there. One runs at a time, for ten minutes at most, and none outlives the
+engine. What it prints is not kept (it holds the address of that sign-in). If
+it cannot start, the answer is `run-in-terminal` with the command, as before
+and as for the other tools. `account.endsAt` says when the sign-in ends.
+
 **The checklist (0.3.44).** The presence that codes here keeps a list with its
 person: what is planned, in order (the site's `checklist.mjs`). Its tool is
 `checklist` (`orb.mjs` LIST_TOOL: show, add, edit, move, done, remove, undo),

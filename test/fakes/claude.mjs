@@ -60,12 +60,21 @@ const args = process.argv.slice(2);
 if (args[0] === '--version') { process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION || '2.1.283'} (Claude Code)\n`); process.exit(0); }
 const EXPIRED = 'Failed to authenticate: OAuth session expired and could not be refreshed';
 const STRANGE = 'Your session could not be continued (code 7).';
+if (args[0] === 'auth' && args[1] === 'login') {
+  // FAKE_CLAUDE_LOGIN: a file. `wait` in it: the page is open, nobody has answered; `yes`: they approved; `no`: it cannot open
+  const f = process.env.FAKE_CLAUDE_LOGIN;
+  const says = () => { try { return readFileSync(f, 'utf8').trim(); } catch { return 'no'; } };
+  if (says() === 'no') process.exit(1);
+  process.stdout.write('https://claude.example/one-sign-in?secret\n');
+  await new Promise((r) => { const t = setInterval(() => { if (says() === 'yes') { clearInterval(t); r(); } }, 50); });
+  process.exit(0);
+}
 if (args[0] === 'auth') {
   const flip = process.env.FAKE_CLAUDE_AUTH_FLIP;
   const a = flip && existsSync(flip) ? 'out' : process.env.FAKE_CLAUDE_AUTH;
   if (a === 'out') { process.stdout.write(JSON.stringify({ loggedIn: false, authMethod: 'none', apiProvider: 'firstParty' }) + '\n'); process.exit(1); }
   if (a === 'mute') { process.stdout.write(JSON.stringify({ apiProvider: 'firstParty' }) + '\n'); process.exit(0); }
-  process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max' }) + '\n'); process.exit(0);
+  process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max', ...(process.env.FAKE_CLAUDE_ENDS && existsSync(process.env.FAKE_CLAUDE_ENDS) ? { loginExpiresAt: readFileSync(process.env.FAKE_CLAUDE_ENDS, 'utf8').trim() } : {}) }) + '\n'); process.exit(0);
 }
 
 const LOG = process.env.FAKE_CLAUDE_LOG;

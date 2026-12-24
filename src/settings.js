@@ -19,7 +19,7 @@ import { shown as speedShown, setShown as setSpeedShown, recent as recentSpeeds,
 import { modelsFor, modelName } from './models.js';
 import { detectPlatform, pickBuild } from './code/platform.js';
 import { savedPairing } from './code/transport.js';
-import { LOGIN } from './code/sign-in.js';
+import { LOGIN, openSignIn } from './code/sign-in.js';
 import { checkPresenceName, DEFAULT_PRESENCE_NAME, NAME_MAX } from './presence-name.mjs';
 import { kommandWords } from './tags.mjs';
 import { enabled as computerEnabled, setEnabled as setComputerEnabled, onSwitched as onComputerSwitched } from './computer.js';
@@ -2081,6 +2081,20 @@ function kommandPane() {
         cmdBox.hidden = !command;
         if (command) cmdText.textContent = command;
       }
+      // y3kode opens Claude's own sign-in page (code/sign-in.js); the card looks again while the person is there
+      async function signIn() {
+        const r = await openSignIn(engineCmd, { id: 'claude' });
+        line.textContent = r.say;
+        if (!r.opened) return;
+        const seq = ++cardSeq;
+        for (let i = 0; i < 60; i++) {
+          await new Promise((res) => setTimeout(res, 5000));
+          if (seq !== cardSeq || modal.hidden || provSel.value !== 'claude') return;
+          const s = await claudeCodeStatus({ fresh: true });
+          if (seq !== cardSeq) return;
+          if (s.auth === 'ok' && !s.ends) return refreshCard(true);
+        }
+      }
       const openKode = () => { close(); document.getElementById('nav-code')?.click(); };
       async function refreshCard(fresh = false) {
         if (provSel.value !== 'claude' || modal.hidden || updating) return;
@@ -2094,7 +2108,8 @@ function kommandPane() {
         if (s.reach === 'unpaired') return card('unpaired', 'This browser is not connected to y3kode. Open kode once to connect it.', ['Open kode', openKode]);
         if (s.reach === 'old') return oldCard(s, seq);
         if (s.installed === false || s.auth === 'not-installed') return card('not-installed', 'Claude Code is not installed on this computer.', ['Install Claude Code', install]);
-        if (s.auth === 'signed-out' || s.auth === 'needs-key') return card('signed-out', 'Claude Code is installed but not signed in. Run this in a terminal and approve the page that opens in your browser, then check again.', null, s.loginCommand || LOGIN.claude);
+        if (s.auth === 'signed-out' || s.auth === 'needs-key') return card('signed-out', 'Claude Code is installed but not signed in. Sign in opens Claude\'s page in your browser; or run this in a terminal, approve the page that opens, and check again.', ['Sign in', signIn], s.loginCommand || LOGIN.claude);
+        if (s.ends) return card('connected', s.ends + ' Renewing opens Claude\'s page in your browser.', ['Renew it', signIn]);
         const st = ownState();
         if (st.state === 'ready') return card('connected', 'Your presence replies through your Claude plan.');
         if (st.state === 'error') return card('error', st.why || 'y3kode did not answer.');

@@ -40,7 +40,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.44';   // 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.45';   // 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -348,13 +348,46 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     else { const bin = resolveBin(p.bin, { env, override }); d = { installed: !!bin, bin, version: null }; }
     if (d.installed && SIGNED_IN[id]) {
       const a = await SIGNED_IN[id](d).catch(() => null);
-      if (a) d.account = { state: a.state, method: a.method ?? null };
+      if (a) d.account = { state: a.state, method: a.method ?? null, ...(a.endsAt ? { endsAt: a.endsAt } : {}) };
     }
     // Ollama is a way into OpenCode's models that needs no key at all.
     if (d.installed && id === 'opencode') d.ollama = (await opencode.ollamaModels(env).catch(() => [])).length > 0;
     detected[id] = d;
     return d;
   }
+
+  // CLAUDE'S SIGN-IN, OPENED FROM HERE (adapters/claude.mjs openLogin). One at a time: asked again (the page was closed
+  // by accident), the first is let go and a new one opens. It needs no yes of y3kode's own: all it can do is open
+  // Claude's page in the person's browser, and the yes is theirs, there. → false when it could not be started (no Claude
+  // Code here, or it ended at once), and the caller names the command instead.
+  let login = null;
+  async function openClaudeLogin() {
+    if (!detected.claude?.bin) await detectOne('claude').catch(() => {});
+    const bin = detected.claude?.bin;
+    if (!bin || !detected.claude.installed) return false;
+    if (login) { const was = login; login = null; killTree(was.child); }
+    let mine;
+    try { mine = login = claude.openLogin(bin, claude.claudeEnv(env, { auth: 'subscription' })); } catch { login = null; return false; }
+    const atOnce = await Promise.race([mine.done, new Promise((r) => setTimeout(r, 1500, null))]);
+    if (login !== mine) return true;                      // asked again meanwhile: that one speaks
+    if (atOnce && !atOnce.ok) { login = null; return false; }
+    audit.write('signin.open', { provider: 'claude' });
+    mine.done.then(async (r) => {
+      if (login !== mine) return;
+      login = null;
+      await detectOne('claude').catch(() => {});
+      emit({ type: 'provider.status', providers: catalog() });
+      if (r.ok) { audit.write('signin.done', { provider: 'claude' }); notice('Signed in to Claude.', 'info', 'signin'); }
+    });
+    return true;
+  }
+  // a sign-in near its end is looked at now and then, so one renewed in a terminal stops being asked about
+  const nearEnd = setInterval(() => {
+    const at = detected.claude?.account?.endsAt;
+    if (!at || at - Date.now() > 6 * 86400000) return;
+    detectOne('claude').then((d) => { if (d.account?.endsAt !== at) emit({ type: 'provider.status', providers: catalog() }); }).catch(() => {});
+  }, 10 * 60 * 1000);
+  nearEnd.unref?.();
 
   async function detectAll() {
     await Promise.all(Object.keys(PROVIDERS).map((id) => detectOne(id).catch(() => { detected[id] = detected[id] || { installed: null }; })));
@@ -1084,6 +1117,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     'provider.login': async ({ provider }) => {
       if (!isProvider(provider)) return { ok: false, error: 'Unknown provider.' };
       const p = PROVIDERS[provider];
+      if (provider === 'claude' && await openClaudeLogin()) return { ok: true, opened: true };
       return { ok: false, code: 'run-in-terminal', command: p.login, loginCommand: p.login, error: `Sign in to ${p.label} by running this in a terminal, then check again.` };
     },
     'provider.setKey': async ({ provider, key }) => {
@@ -1612,6 +1646,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       try { keeper.stoppedAll(); } catch { /* ignore */ }
       try { waker.stoppedAll(); } catch { /* ignore */ }
     }
+    clearInterval(nearEnd);
+    if (login) { const l = login; login = null; killTree(l.child); }
     keeper.dispose();
     waker.dispose();
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed

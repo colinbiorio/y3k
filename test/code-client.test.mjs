@@ -6164,7 +6164,9 @@ console.log('\ny3kode\'s front door:');
     t.show(() => t.ob.toolRow(claudeOut));
     const text = t.box.textContent;
     // (claudeOut is an engine before 0.3.24, naming `claude`: the page shows the command that works)
-    assert.match(text, /Sign in to Claude Code first: open Terminal, run claude auth login, approve the page that opens in your browser, then come back\./);
+    // one click first (24 Dec 2026), and the command for whoever would rather
+    assert.match(text, /Or do it by hand: open Terminal, run claude auth login, approve the page that opens in your browser, then come back\./);
+    assert.equal(byClass(t.box, 'ob-opensignin').length, 1, 'no button opens the sign-in');
     assert.equal(byClass(byClass(t.box, 'ob-signin')[0], 'cm')[0].textContent, 'claude auth login');
     // whose sign-in: a person signed in to the Claude app all day reads "sign
     // in to Claude Code" as y3kode having lost it (Colin, 2026-11-27)
@@ -6181,6 +6183,9 @@ console.log('\ny3kode\'s front door:');
     assert.equal(all(t.box, (e) => e.tagName === 'INPUT').length, 0);
     t.show(() => t.ob.toolRow({ ...claudeOut, auth: 'ok' }));
     assert.match(t.box.textContent, /Signed in ✓/);
+    assert.equal(byClass(t.box, 'ob-renew').length, 0, 'asked to renew a sign-in with no end in sight');
+    t.show(() => t.ob.toolRow({ ...claudeOut, auth: 'ok', account: { state: 'signed-in', endsAt: Date.now() + 2 * 86400000 } }));
+    assert.match(byClass(t.box, 'ob-renew')[0].textContent, /ends .*Renew it/);
   });
 
   await ok('a key chosen for Claude Code and none saved: the key field, and the way back to the sign-in', async () => {
