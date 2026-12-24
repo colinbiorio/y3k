@@ -5302,8 +5302,12 @@ body.in-code .home-panel-head { display: none; }
    for 180px, or its own length when shorter; when a card cannot give it that, the time gives up its room first, and goes
    whole: its text wraps under the one line it shows, never cut in half. Held over the card's head, it is said in full (items.js toolCard).
    (Not a container query: these cards are as wide as what is in them, and one would fold them to nothing.) */
-.tl-at { display: flex; flex-wrap: wrap; flex: 0 9999 auto; min-width: 0; height: 1.5em; line-height: 1.5; overflow: hidden; margin-left: -8px; }
+.tl-at { display: flex; flex-wrap: wrap; flex: 0 999999999 auto; min-width: 0; height: 1.5em; line-height: 1.5; overflow: hidden; margin-left: -8px; }
 .tl-at::before { content: ''; width: 8px; height: 1.5em; }   /* .tl-head's gap, inside the time, so it goes with it */
+/* …then a search's count ("12 results"), the same way (Colin, 24 Dec 2026); how long it took stays. The time's shrink is so
+   far above the count's because losing even a hair of its width hides the count: it must lose none until the time is gone. */
+.tk-search .tl-sum { display: flex; flex-wrap: wrap; flex: 0 9999 auto; min-width: 0; height: 1.5em; line-height: 1.5; white-space: nowrap; overflow: hidden; margin-left: -8px; }
+.tk-search .tl-sum::before { content: ''; width: 8px; height: 1.5em; }
 .us-at { display: block; text-align: right; margin-top: 4px; }
 .as-at { display: block; margin-top: 6px; }
 .tl-cmd { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 10px; background: #0a0c10; border: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem; }
