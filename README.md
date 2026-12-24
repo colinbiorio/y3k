@@ -168,7 +168,7 @@ node server.mjs            # http://localhost:5173 — no build, no install
 Three.js and MediaPipe load from CDNs. Use `localhost`, not `file://`, so the
 microphone and camera work. Node 20.6 or newer.
 
-The site has no AI or voice of its own and pays for none: each person brings
+The site has no AI or voice of its own and pays for none (one exception, off by default: `FIRST_REPLIES_KEY`, below): each person brings
 their own key in Settings → Brain and Settings → Voice, connects OpenRouter in
 one click (its free models cost nothing; `src/openrouter.js`), or thinks on
 their own Claude sign-in through y3kode (Claude Code in Settings → Brain). The
@@ -178,6 +178,7 @@ or the environment:
 | variable | what it does |
 |---|---|
 | `MODEL`, `EFFORT=high\|xhigh\|max` | the defaults for a person's own Anthropic key |
+| `FIRST_REPLIES_KEY` | off unless set. A prepaid Anthropic key that gives each new account its first ten replies, on Haiku 5.5; the server stops at $5 a month and $1 a day (`first-replies.mjs`). Needs `DATA_DIR` |
 | `FOUNDER_PASSWORD` | seeds the founder account on first start |
 | `SESSION_SECRET` | signs sessions (set it anywhere that is not your laptop) |
 | `CODE_ROLLOUT` | `all` (default) · `founder` · `off` — who can see kode |

@@ -12,7 +12,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice, hearsHere } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
+import { respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -458,7 +458,7 @@ enterApp.now = function enterAppNow() {
     // …and an account whose presence has nothing to think with is offered
     // one, once its own sign-in has had a moment to answer (checkOwnBrain),
     // counted from when the room is seen
-    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen() && !firstMinute()) showWake(); }, 2500));
+    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen() && !firstOn() && !firstMinute()) showWake(); }, 2500));
     await coded;
   })();
   veil?.until(made);
@@ -2410,7 +2410,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
 
   return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
-    held: result?.held === true, shaped: !!result?.shape, refused: result?.refused === true, partly: result?.partly === true,
+    held: result?.held === true, shaped: !!result?.shape, lastFirst: result?.lastFirst === true, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
     nav: result?.nav || null, follow: result?.follow || null, scroll: result?.scroll || null, readMore: !!result?.readMore, open: result?.open || null };
 }
@@ -2547,6 +2547,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // nothing chosen to think on: the one-click key, in place of the line that
   // says so (runReply left that line unsaid when the card could show)
   if (r?.nobrain && !priv) showWake();
+  if (r?.lastFirst && !priv) setTimeout(() => showWake({ after: true }), 6000);   // (once it has been read)
   // A reply to y3kode is private as the line it answers (see codeLink.talk).
   if (r?.speech && !r.local) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'presence', text: r.speech, private: priv } }));
   if (roomGen === gen && r?.invite && !r.local && !r.seeded) showInvite(r.invite);
@@ -3047,7 +3048,7 @@ async function sayOutcome(done) {
 // one, once they know what it would be a mind for.
 let wordsSaid = 0;
 function sayWord(text) {
-  if (viewing() || canLive() || !nothingChosen()) return false;
+  if (viewing() || canLive() || !nothingChosen() || firstOn()) return false;
   if (!account && /^(?:please )?(?:sign|log) ?(?:in|up|me in)$|^(?:create |make )?(?:an )?account$/i.test(text.trim())) { askIn(''); return true; }
   const b = becomes(text);
   if (!b) return false;
@@ -3058,7 +3059,7 @@ function sayWord(text) {
   showCaption(b.line, 'y3k');
   wordsSaid += 1;
   first.became();
-  if (wordsSaid >= 3 && !first.on && !wakeOffered) setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2600);
+  if (wordsSaid >= 3 && !first.on && !wakeOffered) setTimeout(() => { if (!canLive() && nothingChosen() && !firstOn()) showWake(); }, 2600);
   return true;
 }
 function sendChat() {
@@ -3162,19 +3163,21 @@ $('invite-decline')?.addEventListener('click', () => {
 const WAKE_LATER = 'y3k.wake.later';
 // whether the card may show now: home, nothing open over it, not put away this visit
 function wakeCanShow() {
-  if (!$('wake') || !oneClickHere()) return false;   // the desktop app cannot finish it (openrouter.js)
+  if (!$('wake') || (!oneClickHere() && !firstOffered())) return false;   // the desktop app cannot finish it (openrouter.js)
   try { if (sessionStorage.getItem(WAKE_LATER)) return false; } catch { /* no storage: it may */ }
   if (document.querySelector('.holo:not([hidden])')) return false;   // in the same place: a shared hologram they came to see goes first
   const b = document.body.classList;
   return b.contains('in-home') && !b.contains('panel-open') && !b.contains('in-code') && !viewing();
 }
-function showWake() {   // → true when the card is on the screen
+function showWake({ after = false } = {}) {   // → true when the card is on the screen
   if (!wakeCanShow()) return false;
   const card = $('wake');
   wakeOffered = true;
   hideArrive();
   const line = $('wake-line');
-  if (line) line.textContent = `${account ? `${myPresence?.nameSet ? myPresence.name : 'Your presence'} needs a mind.` : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
+  // the site's own first replies, where it has them (brain.js firstOffered): who answers is said before the yes
+  const n = firstOn() ? 0 : firstOffered(), its = myPresence?.nameSet ? myPresence.name : 'Your presence';
+  if (line) line.textContent = n ? `${its} can answer you ${n === 1 ? 'once' : `${n} times`} now, free. What you say goes to Claude, made by Anthropic.` : after ? `That was the last of its first replies. A free OpenRouter account gives ${its === 'Your presence' ? 'it' : its} a mind.` : `${account ? `${myPresence?.nameSet ? myPresence.name : 'Your presence'} needs a mind.` : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
   if ($('wake-go')) $('wake-go').textContent = 'wake it';
   card.hidden = false;
   // one message on the screen, not two: the card says what is missing and
@@ -3190,7 +3193,10 @@ function hideWake() {
   const c = $('wake'); if (c) c.hidden = true;
 }
 const onGlyphWake = (e) => { if (e.target?.closest?.('.nav-btn')) hideWake(); };
-$('wake-go')?.addEventListener('click', () => { wakeFlow.wake(); });
+$('wake-go')?.addEventListener('click', () => {
+  if (!firstOn() && firstOffered() && firstYes()) { hideWake(); showCaption(`${myPresence?.nameSet ? myPresence.name : 'Your presence'} is listening. Say something.`, 'y3k'); return; }
+  wakeFlow.wake();
+});
 $('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); });   // a key of their own, or their Claude plan
 $('wake-later')?.addEventListener('click', () => {
   hideWake();
@@ -3249,7 +3255,7 @@ const first = createFirst({
   thing: () => { sayWord(OFFERS[offered % OFFERS.length]); offered += 1; },
   name: (n) => naming.give(n),
   film: (f) => holos.showOne(f),
-  mind: () => canLive() || !nothingChosen(),
+  mind: () => canLive() || !nothingChosen() || firstOn(),
   can: { name: () => !!account && myPresence?.nameSet === false, film: () => !!body.stage?.able() },
   over: () => showWake(),
   card: {

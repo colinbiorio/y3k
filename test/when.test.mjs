@@ -204,7 +204,7 @@ ok('an absent time is absent everywhere it is stored', () => {
   const brain = await import('../src/brain.js');
   const r = await brain.respond('yo');
   ok('no AI provider: the reply says so, naming both ways in, off the air, and the line is not kept as answered', () => {
-    assert.equal(r.speech, 'To talk with y3k, connect OpenRouter in one click (its free models cost nothing), add your own API key, or choose Claude Code in Settings → Brain. The site has no AI key of its own.');
+    assert.equal(r.speech, 'To talk with y3k, connect OpenRouter in one click (its free models cost nothing), add your own API key, or choose Claude Code in Settings → Brain.');
     assert.equal(r.speech, brain.NO_PROVIDER);
     assert.ok(/your own API key/.test(r.speech) && /Claude Code/.test(r.speech) && /Settings → Brain/.test(r.speech), 'a way in is not named');
     assert.ok(/OpenRouter in one click/.test(r.speech), 'the one-click key (2026-10-26) is not named');
@@ -228,7 +228,7 @@ ok('an absent time is absent everywhere it is stored', () => {
   brain.claimBrowser(null);   // a guest at the door
   const [g, gHeard] = await lines();
   ok('a guest is told to sign in for their own Claude plan, not to choose Claude Code they are not offered', () => {
-    assert.equal(g.speech, 'To talk with y3k, connect OpenRouter in one click (its free models cost nothing) or add your own API key in Settings → Brain, or sign in to think on your own Claude plan. The site has no AI key of its own.');
+    assert.equal(g.speech, 'To talk with y3k, connect OpenRouter in one click (its free models cost nothing) or add your own API key in Settings → Brain, or sign in to think on your own Claude plan.');
     assert.equal(g.speech, brain.NO_PROVIDER_GUEST);
     assert.deepEqual(gHeard, [brain.NO_PROVIDER_GUEST], 'arriving says the account\'s line to a guest');
     assert.ok(!/choose Claude Code/.test(g.speech) && /sign in/.test(g.speech) && /your own API key/.test(g.speech));
@@ -345,8 +345,8 @@ ok('an absent time is absent everywhere it is stored', () => {
   lines.ownChosen = brain.nothingChosen();
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   ok('the line for nothing to think on names what it was for, and is picked by who is here and what they chose', () => {
-    assert.equal(lines.account, 'For your presence to dance, connect OpenRouter in one click (its free models cost nothing), add your own API key, or choose Claude Code in Settings → Brain. The site has no AI key of its own.');
-    assert.equal(lines.guest, 'For your presence to dance, connect OpenRouter in one click (its free models cost nothing) or add your own API key in Settings → Brain, or sign in to think on your own Claude plan. The site has no AI key of its own.');
+    assert.equal(lines.account, 'For your presence to dance, connect OpenRouter in one click (its free models cost nothing), add your own API key, or choose Claude Code in Settings → Brain.');
+    assert.equal(lines.guest, 'For your presence to dance, connect OpenRouter in one click (its free models cost nothing) or add your own API key in Settings → Brain, or sign in to think on your own Claude plan.');
     assert.equal(lines.own, brain.OWN_UNREACHED, 'someone who chose Claude Code is told to choose it');
     assert.equal(lines.ownChosen, false, 'someone who chose Claude Code is offered another brain instead of what theirs needs');
     assert.equal(brain.noBrain(), brain.NO_PROVIDER, 'the conversation\'s own line changed');
