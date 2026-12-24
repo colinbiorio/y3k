@@ -186,6 +186,7 @@ await ok('a line let go reaches nothing: no turn, no queue, no line in the colum
     const computerLine = () => false, handle = (t) => log.push('turn ' + t), queueMessage = (t) => log.push('queued ' + t), flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
     ${fnOf('passedBy')}
     ${fnOf('onListenEnded')}
+    ${fnOf('spokenLine')}
     const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript;
     return { on, onListenEnded, set interim(v) { lastInterim = v; heardThisListen = false; } };`)({ log, timers,
     hearing: { part() {}, judge: (t) => ({ to: !/Sarah/.test(t) }), corrected: () => log.push('learned') }, voice: { stopListening() {} },
@@ -223,6 +224,7 @@ await ok('wondering, on the page: the body tilts, the microphone opens again, an
       ${fnOf('wonderAt')}
       ${fnOf('passedBy')}
       ${fnOf('onListenEnded')}
+    ${fnOf('spokenLine')}
       const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript; d.cut = (t) => { lastInterim = t; heardThisListen = false; onListenEnded(); }; return on;`)(d);
     d.on({ text: 'did you feed the dog', final: true }); assert.deepEqual(run(log), ['do wonder', 'asks', 'listens']);
     return d;
