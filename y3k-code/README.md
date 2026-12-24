@@ -353,6 +353,15 @@ run (with `run`) is not written to the audit log, since the page asks it while
 the presence thinks; the status that starts a run, and looks, acts and stops,
 still are.
 
+**A password said in a conversation is not kept in it (0.3.46).** The coder
+reads what it is sent, whole. What y3kode writes down afterwards (the
+conversation's file, its name, the audit) has dots where a password or a key
+was said (`hide.mjs`: known makers' keys, private keys, a value said after
+"password", "token" and the like, a line that is only a password). It goes by
+shape, so it is a net, not a wall. It cannot reach the coder's own record:
+Claude Code keeps every conversation under `~/.claude/projects`. Files written
+before 0.3.46 are left as they are.
+
 **Claude's sign-in in one click (0.3.45).** `provider.login` for Claude Code runs
 `claude auth login` itself: no terminal is needed, because that command opens
 Claude's page in the person's own browser and waits on this computer for their

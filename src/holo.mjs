@@ -60,6 +60,8 @@ const GL = { x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z'
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
+// Capitals do not matter, but R beside r is somebody's radius, not the random number.
+const wordOf = (w) => { const l = w.toLowerCase(); return w !== l && w.length === 1 && READS.includes(l) ? l + '_big' : l; };
 const TOK = /\s*(?:(\d+\.?\d*(?:e-?\d+)?|\.\d+)|([a-z_][a-z0-9_]*)|(==|!=|<=|>=|&&|\|\||[-+*/%^()<>?:,!]))/iy;
 function tokens(src) {
   const out = []; TOK.lastIndex = 0;
@@ -67,7 +69,7 @@ function tokens(src) {
   while (TOK.lastIndex < text.length) {
     const at = TOK.lastIndex, m = TOK.exec(text);
     if (!m) throw new Odd(`cannot read "${text.slice(at, at + 16)}"`);
-    out.push(m[1] !== undefined ? { n: +m[1] } : m[2] !== undefined ? { w: m[2].toLowerCase() } : { o: m[3] });
+    out.push(m[1] !== undefined ? { n: +m[1] } : m[2] !== undefined ? { w: wordOf(m[2]) } : { o: m[3] });
   }
   return out;
 }
@@ -162,7 +164,7 @@ function statement(line, ctx) {
     return withIf({ op: 'do', name, at: clampN(S(+m[2] || 0), 0, 60) });
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
-    const v = m[1].toLowerCase();
+    const v = wordOf(m[1]);
     if (own(FN, v) || own(CONST, v) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
     const fresh = !WRITES.includes(v) && !vars.has(v);
@@ -226,6 +228,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
           const n = (at.make ||= []).length, name = nm?.[1].toLowerCase(), said = name && !own(FN, name) && !own(CONST, name) && !READS.includes(name) ? name : null;
           if (name && !said) note(`${name} is a word of mine already, so it cannot be a part`, piece);
           if (said && !names[said]) names[said] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };
+          if (!said && !names[got.k] && !own(FN, got.k)) names[got.k] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };   // unnamed, it can be called what it is
           at.make.push(got); (at.parts ||= []).push(said ? names[said].n : n);
         }
         continue;
@@ -346,9 +349,10 @@ export function rehearse(scene, moves, at, count, motes = 180) {
     light.forEach((b, k) => b.push(sum[k]));
   }
   far.sort((a, b) => a - b);
-  const reach = far.length ? far[Math.floor(far.length * 0.92)] : 0;
-  const most = scene.stand === 'cloud' ? 15 : 11;      // a sky may run off the sides
-  return { fit: reach > most ? r2(most / reach) : 1, still: light.some((b) => flashes(b, dt) > 3) };
+  // Walking in from the side and a hill whose foot is out of sight are how scenes are made. It is
+  // brought in only when nearly all of it is out where nobody can see it.
+  const reach = far.length ? far[Math.floor(far.length * 0.25)] : 0;
+  return { fit: reach > 9 ? r2(8 / reach) : 1, still: light.some((b) => flashes(b, dt) > 3) };
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
 export function flashes(light, dt) {

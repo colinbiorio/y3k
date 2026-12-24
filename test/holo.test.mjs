@@ -30,7 +30,7 @@ await ok('arithmetic reads as it is written', () => {
   near(mote('x = 1 + 2*3^2 - 4/2').x, 17); near(mote('x = -2^2').x, -4); near(mote('x = 2 > 1 && !(3 < 2) ? 5 : 6').x, 5);
   near(mote('x += 1; x *= 3').x, 6, 'two on one line'); near(mote('k = t*2; x = k + s').x, 2.25);
   near(mote('x = smooth(0, 2, t)').x, 0.5); near(mote('x = mod(-1, 3)').x, 2); near(mote('x = len(3, 4)').x, 5);
-  near(mote('x = 9 if y > 5').x, 1); near(mote('x = 9 if y == 2').x, 9);
+  near(mote('R = 7\nx = R').x, 7); near(mote('x = 9 if y > 5').x, 1); near(mote('x = 9 if y == 2').x, 9);
 });
 await ok('nothing it divides, roots or raises can lose a mote', () => {
   for (const e of ['1/0', 'sqrt(-1)', 'pow(-2, .5)', 'exp(9999)', 'tan(pi/2)', '0/0', 'atan(0,0)']) assert.ok(Number.isFinite(mote('x = ' + e).x), e);

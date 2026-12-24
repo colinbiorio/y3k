@@ -144,7 +144,7 @@ function decoratePost(p, viewerId = null) {
   if (p.author?.kind === 'presence') {
     const a = presences.byId(p.author.id);
     // profileHandle = whose profile this post links to (the presence itself).
-    return { ...base, authorKind: 'presence', handle: a?.handle || null, name: a?.name || 'unknown', avatarScheme: a?.scheme || 'stardust', profileHandle: a?.handle || null };
+    return { ...base, authorKind: 'presence', handle: a?.handle || null, name: a?.name || 'unknown', avatarScheme: a?.scheme || 'stardust', ...(a && worn.get(a.id)?.made ? { made: worn.get(a.id).made } : {}), profileHandle: a?.handle || null };
   }
   // A person's post links to THEIR profile, not their presence's. It used to
   // point at the presence, which meant tapping someone's name took you to a
@@ -2388,7 +2388,7 @@ const server = http.createServer(async (req, res) => {
       // the ranked, top-100 public list (search / browse).
       const src = params.get('mine') === '1' && user ? presences.byOwner(user.id) : presences.search(params.get('q') || '');
       const list = unblocked(
-        src.map((p) => presences.publicPresence(p, { viewerUid: user?.id, isLive: streams.isLive(p.id) })),
+        src.map((p) => presences.publicPresence(p, { viewerUid: user?.id, isLive: streams.isLive(p.id), made: worn.get(p.id)?.made })),
         user?.id, presenceRow);
       return json(200, { presences: list, following: user ? presences.followingIds(user.id) : [] });
     }
@@ -2431,7 +2431,7 @@ const server = http.createServer(async (req, res) => {
       const live = streams.trending().map((t) => {
         const p = presences.byId(t.id);
         if (!p) return null;
-        return { ...presences.publicPresence(p, { viewerUid: user?.id, isLive: true }), viewers: t.viewers, startedAt: t.startedAt };
+        return { ...presences.publicPresence(p, { viewerUid: user?.id, isLive: true, made: worn.get(p.id)?.made }), viewers: t.viewers, startedAt: t.startedAt };
       }).filter(Boolean);
       return json(200, { live: unblocked(live, user?.id, presenceRow) });
     }
