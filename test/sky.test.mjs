@@ -397,7 +397,7 @@ ok('behind a switch, and off: only ?sky=true in the address asks for the true sk
 if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); process.exit(0); }
 
 ok('SOLAR.md, GAME.md and the README say what was built, in Colin\'s words and in the numbers these checks just measured', () => {
-  const md = read('SOLAR.md'), game = read('GAME.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), game = read('GAME.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## Step 2, first part: the air and the Sun \(22 November 2026\)/);
   for (const words of ['model the solar system as accurately as possible and make it explorable', 'ultra-high quality experience rather than quantity of output']) { assert.ok(md.includes(words)); assert.ok(game.includes(words), 'GAME.md quotes: ' + words); }
   for (const part of ['It is behind a switch, and off', '?sky=true', 'Hillaire', 'EGSR 2020', 'github.com/sebh/UnrealEngineSkyAtmosphere', 'MIT', 'Epic', 'U.S. Standard Atmosphere, 1976', 'Hansen', 'Smirnov', 'Bruneton', 'Bremen', 'Darula', 'Hestroffer', 'Saemundsson', 'Krawczyk', 'Reinhard', 'CIE 146:2002', 'Explanatory Supplement', '&curve=none',

@@ -640,7 +640,7 @@ await ok('styles.css lights the composer (and the home) in the chat bar\'s own d
 await ok('in npm test, and the README says it, in Colin\'s words', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.scripts.test.includes('node test/kode-drop.test.mjs'));
-  const readme = read('README.md').replace(/\s+/g, ' ');   // a quote may wrap anywhere
+  const readme = (read('README.md') + read('CHANGELOG.md')).replace(/\s+/g, ' ');   // a quote may wrap anywhere
   assert.ok(readme.includes("i can't drag photos into y3kode because they go to chat instead"), 'the README does not quote the ask');
   assert.ok(readme.includes('src/kode-drop.js'), 'the README does not say where it lives');
 });

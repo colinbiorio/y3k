@@ -236,7 +236,7 @@ ok('no page and no three in the Moon\'s numbers; they ask no clock; only sky.js 
 if (process.argv.includes('--measured')) { for (const line of measured) console.log(line); process.exit(0); }
 
 ok('SOLAR.md, GAME.md and the README say what was built, with the credit, in the numbers these checks just measured', () => {
-  const md = read('SOLAR.md'), game = read('GAME.md'), readme = read('README.md');
+  const md = read('SOLAR.md'), game = read('GAME.md'), readme = (read('README.md') + read('CHANGELOG.md'));
   assert.match(md, /## Step 2, third part: the Moon \(22 November 2026\)/);
   for (const part of ['NASA\'s Scientific Visualization Studio, CGI Moon Kit', 'LOLA', 'Lommel-Seeliger', 'Stevens', 'Thejll', 'Mallama', '### What is approximated in the Moon', 'moon-maps.py']) assert.ok(md.includes(part), 'SOLAR.md says: ' + part);
   for (const line of measured) assert.ok(md.includes(line[0].toUpperCase() + line.slice(1)), 'SOLAR.md is behind the measurement: ' + line);

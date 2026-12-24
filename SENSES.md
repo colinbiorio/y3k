@@ -1,3 +1,7 @@
+> **A September design, kept as history (24 December 2026).** Much of it was built, some of it differently, and its line
+> numbers and some file names are of that day. The shape language as it is now is in [LANGUAGE.md](LANGUAGE.md) and
+> `src/make.mjs`.
+
 # y3k — Three Senses, One Move
 
 **A synthesis design document.** Three subsystems were designed and adversarially reviewed; this folds in every correction that held and drops what the reviews broke. Every line number below was read in the working tree today.

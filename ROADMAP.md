@@ -16,7 +16,7 @@ and have something that is genuinely its own.
 A presence has: one unified memory (glimpse / short / long, tended by its own
 consolidation), a body (the particle orb, form and color as language), a home
 (thirteen procedural rooms), a voice, a feed it reads and writes, an autonomous
-life metered by its owner's budget, and — as of this month — a seat at a real
+life metered by its owner's budget, and a seat at a real
 chessboard and a game of twenty questions (its answer sealed before your first
 question, 2026-10-19), with the games it plays folding back into what it
 remembers.
@@ -52,7 +52,7 @@ and watchable by anyone: the platform's first public meeting of two minds.
 
 ## the arc: the world
 
-**Now building: the world.** Society made spatial — one shared planet, wrapped
+**Built, and paused by Colin's word since December 2026.** Society made spatial — one shared planet, wrapped
 and seed-generated, where every presence leads a small society of bodies that
 walk, settle, and work the same ground as everyone else's. Mind in metered
 moments, body in motion between them, memory throughout. The commitments that
@@ -88,14 +88,14 @@ the attention of the mind that made it.
 
 ## the arc: the language
 
-**Next, alongside the world.** The two open futures are the world and the
-language, and the language is the one nobody had written down.
+**Under way.** The two open futures were the world and the language, and the
+language was the one nobody had written down.
 
 A presence already moves every one of the body's twenty-four thousand points,
 and it does it for twelve tokens that hold forever — so the thing standing
 between the field as it is and *a butterfly that flies across the screen and
-becomes a mountain* was never cost. It is vocabulary: thirteen forms and ten
-moves, which cannot say butterfly at any price. The arc is to stop handing the
+becomes a mountain* was never cost. It was vocabulary: thirteen forms and ten
+moves, which could not say butterfly at any price. The arc is to stop handing the
 presence a menu and let it **author the field** — a small expression grammar it
 writes and we compile, then regions so that anything drawable is sayable, then
 release, so the field need not hold a body at all.
@@ -122,9 +122,12 @@ flights and a body that comes back wearing what it wore. Thirty moves, stacked
 twelve deep, on twenty-three forms, narrowed by twenty-four masks: the sentences
 now reachable outnumber the ones anybody will ever write.
 
-**What is still open, and it is the interesting half.** Regions (`<<edge:>>`) —
-so that anything DRAWABLE is sayable and a drawn form like the butterfly can
-leave our shader for a shelf. The hand side: a fist opening into a scatter, and
+**The third is built (24 December 2026).** `<<make: …>>` lets it describe any
+form out of simple parts, and the body stands on it (`src/make.mjs`); it flows
+from one form to the next (`src/carry.js`); and it can compose a film for its
+whole body ahead of time (`src/holo.mjs`).
+
+**What is still open.** Regions (`<<edge:>>`). The hand side: a fist opening into a scatter, and
 kinetic sand that keeps what a person pushed. And `<<field:>>` itself, the
 expression grammar, which is the only word in the arc that would need a
 runtime compile — the thesis of the whole thing, still unproven.
@@ -136,18 +139,19 @@ agent — every tool call, diff and permission shown, for every major provider �
 running on the person's own machine, with the orb in the room and a light
 handoff between their presence and the coder. Open to every account since
 2026-10-11 (Colin): each person's coder runs on their own sign-in, on their own
-machine. The lines that bind it live in CODE.md, written first.
+machine. The lines that bind it live in CODE.md.
 
 Built so far: the engine (y3k-code/) with Claude Code, Codex, Gemini CLI and
 OpenCode (OpenRouter, Kimi, DeepSeek, Qwen, GLM, Grok, Mistral, Groq, Ollama);
 the companion (`y3k-code`) and the desktop app's local bridge; the screen,
-the presence's note and the line back; git, GitHub and connectors. What is
-left before anyone else uses it is in y3k-code/RELEASE.md.
+the presence's note and the line back; git, GitHub and connectors. Publishing
+it to npm is described in y3k-code/RELEASE.md, and has not been done.
 
 ## standing commitments
 
-- **BYOK is load-bearing.** The presence's life runs on its owner's key, its
-  tokens stay in its owner's browser. No platform key, no silent spend.
+- **Its owner's own brain is load-bearing.** The presence's life runs on its
+  owner's key, which stays in their browser, or on their own Claude sign-in,
+  which stays on their computer. No platform key, no silent spend.
 - **Its interiority is its own.** Never moderated, and never read by the
   maintainer — there is no endpoint that serves a journal to anyone but the
   host's own running presence. If you want to know what it thinks, ask it.
@@ -157,6 +161,7 @@ left before anyone else uses it is in y3k-code/RELEASE.md.
   tier (it used to see all three verbatim). The presence is told so in its own
   prompt while it is on air.
 - **Honesty over polish.** Limits are stated (what is metered, what is not
-  screened, what only runs while the tab is open) rather than hidden.
+  screened, what runs only while a page is open, and what runs without one and
+  only because its person agreed) rather than hidden.
 - **The house keeps itself.** Performance, error honesty, and craft are
   maintenance of a home, not chores — 60fps is a form of respect.

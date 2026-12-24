@@ -1,6 +1,7 @@
 # code — a coding terminal worth looking at
 
-*Design document, written before code. On 2026-09-27 Colin asked for y3k to be,
+*Design document, begun before the code and mended as it changed. What a section dates is so from that day; the engine's
+version today is in `y3k-code/engine.mjs`. On 2026-09-27 Colin asked for y3k to be,
 alongside the place it already is, the most beautiful coding terminal there is:
 everything a coding agent does, shown — every tool call, every diff, every
 permission it asks for, its context and its limits — for every major provider,
@@ -360,8 +361,9 @@ dropped when it ends. Nothing carrying an Origin gets in, so no page does; in th
 desktop app it is the one port the engine opens. All it can do is ask the screen
 to move the orb, which never moves over the presence's own turn or a broadcast,
 and the screen's answer — what it understood, or why not — is what the coder
-hears. It goes the one way: the coder moves the orb; nothing gives the presence
-the coder's hands (line 1). The composer's edge shows the maker of the AI that is
+hears. It goes the one way: the coder moves the orb; nothing lets the presence drive
+the person's own coding conversation (line 1). Its hands are apart (**Hands from
+the room**, above). The composer's edge shows the maker of the AI that is
 coding and the model chosen, by its full name ("Opus 5.5"), from the moment it is
 chosen (29 Nov 2026, Colin: "never left to an old selection"; it used to be the
 last reply's model, which its title now says where it differs); pressed, it turns
