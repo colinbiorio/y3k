@@ -375,6 +375,12 @@ try {
     assert.ok(!HEARD.test(await ask({ browse: 'yes', heard: { sign: 'name' } })));
     const plain = await page.turn(() => post('/api/brain', { messages: said, presence: 'wren', browse: true, heard: { sign: 'talk', near: 1 } }, wren).then((r) => r.json()), '[calm] Hm.');
     assert.match(plain.job.system, /already talking with you\. .* Before it, one thing was said near you/);
+    // …live too: who is watching is no reason to answer a line said to someone else, and nothing else is reached for
+    assert.equal((await post('/api/live/wren/publish', { kind: 'start' }, wren)).status, 200);
+    try {
+      const live = await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, heard: { sign: 'talk', near: 0 } }), '<<not me>>');
+      assert.match(live.job.system, HEARD); assert.equal(doneOf(live.res).notMe, true);
+    } finally { await post('/api/live/wren/publish', { kind: 'end' }, wren); }
     // …and it may answer that the line was not for it: a whole reply, asked once, nothing kept; only where it was asked, and only without words
     const talk = { messages: said, presence: 'wren', browse: true, heard: { sign: 'talk', near: 0 } };
     const no = await page.turn(() => stream(talk), '<<not me>> <<memory glimpse: a plumber is coming>>');
