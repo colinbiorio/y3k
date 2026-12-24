@@ -49,9 +49,6 @@ top, and move "(latest)" to it.*
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
-  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
-  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
-  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
