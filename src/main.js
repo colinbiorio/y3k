@@ -56,6 +56,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { createFirst } from './first.mjs';
+import { tellOnce } from './way-back.js';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
@@ -486,16 +487,16 @@ async function submitAuth() {
   const mode = loginForm.dataset.mode;
   const id = $('login-email').value.trim();
   const username = $('login-user').value.trim();
-  const password = $('login-pass').value;
+  const password = $('login-pass').value, code = mode === 'back' ? $('login-code').value.trim() : '';
   showLoginError('');
-  if (!id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
+  if ((mode === 'back' && !code) || !id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
   if (mode === 'signup' && !$('login-age')?.checked) { showLoginError('You must be 17 or older to join.'); return; }
   if (mode === 'signup' && !$('login-terms')?.checked) { showLoginError('Please accept the terms and privacy policy.'); return; }
   authBusy = true;
   door.sent();
   try {
-    const url = mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
-    const payload = mode === 'signin'
+    const url = mode === 'back' ? '/api/auth/recover' : mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
+    const payload = mode === 'back' ? { identifier: id, code, password } : mode === 'signin'
       ? { identifier: id, password }
       : { email: id, username, password, age17: !!$('login-age')?.checked, terms: !!$('login-terms')?.checked };
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1795,6 +1796,7 @@ function homeContext() {
   }
   setMoodTag('calm');
   if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
+  if (account?.noWayBack) setTimeout(() => { if (stillHome() && !first.on && $('wake').hidden && !document.body.classList.contains('panel-open')) tellOnce(account, (line) => toastTo(line, 12000, () => settings.open('account'))); }, 14000);
 }
 
 // The home orb wears your presence's record: everything it chose, including

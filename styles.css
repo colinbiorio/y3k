@@ -810,7 +810,8 @@ body.intro-out .intro-halo {
 /* said after the card has risen, it comes at once: a row's turn in the rise is for the card's first moments only */
 body.entered .login-card > .login-wait { animation-delay: 0s; animation-duration: 0.35s; }
 /* Sign-in mode only needs an identifier + password. */
-#login-form[data-mode="signin"] #login-user-field { display: none; }
+#login-form:is([data-mode="signin"], [data-mode="back"]) #login-user-field, #login-code-field[hidden] { display: none; }
+#login-code-field { animation: none; }   /* it is asked for, long after the card rose */
 
 /* The ring tracks the WRAPPER and copies its corner radius, so a wrapper
    with no radius asks for a stadium — which is why a tall bio box came out
@@ -4102,6 +4103,12 @@ h4 + .tog { border-top: none; padding-top: 6px; }
 #acct-close-box { display: grid; gap: 8px; margin-top: 10px; }
 #acct-close-box[hidden] { display: none; }   /* opened by Delete account only */
 .acct-close-row { display: flex; gap: 8px; flex-wrap: wrap; }
+/* the way back in (way-back.js) */
+#way-back .acct-close-row, #way-back .way-form, #way-back .way-code { margin-top: 10px; }
+.way-form { display: grid; gap: 8px; } .way-code { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#way-back [hidden] { display: none; }
+.way-code code { flex: 1 0 100%; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: var(--ink);
+  font-size: 15px; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; overflow-wrap: anywhere; }
 
 /* The quiet third option on a post: report it, or stop seeing whoever wrote
    it. Dim until reached for — it should be findable, never loud. */
