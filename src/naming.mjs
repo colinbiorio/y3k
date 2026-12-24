@@ -25,8 +25,9 @@ export const nameTyped = (text) => { const m = /^\/name(?:\s+([^\n]*))?$/i.exec(
 
 const TOLD = 'y3k.named.told';
 // presence(): the account's own, as the site last said it; save(name): keeps it, -> { name } or { error };
+// wear(name): the body spells it, for a breath;
 // say(line, ms, go): a toast, with somewhere to go; chip(label, go): what waits for their tap
-export function createNaming({ presence, save, say, chip, settings = () => {}, store = globalThis.localStorage }) {
+export function createNaming({ presence, save, say, chip, wear = () => {}, settings = () => {}, store = globalThis.localStorage }) {
   let busy = false;
   async function give(name, { undo = true } = {}) {
     const p = presence();
@@ -40,7 +41,8 @@ export function createNaming({ presence, save, say, chip, settings = () => {}, s
     busy = false;
     if (r?.error) { say(r.error, 5000); return false; }
     const now = r?.name || c.name;
-    if (undo) say(`Your AI is ${now} now, everywhere. Tap to undo.`, 9000, () => give(before, { undo: false }));
+    if (undo) wear(now);
+    if (undo) say(`${now} it is. Tap to undo.`, 9000, () => give(before, { undo: false }));
     else say(`Back to ${now}.`, 3200);
     return true;
   }

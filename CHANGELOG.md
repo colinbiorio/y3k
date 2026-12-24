@@ -9,7 +9,8 @@ top, and move "(latest)" to it.*
   since 5 December, in one field deep in Settings, and nothing said so. Now "I'll call you Nova" is enough: the presence
   takes it with a silent `<<name: Nova>>` (`tags.mjs parseName`, `server.mjs NAME_HINT`), and the page keeps it
   (`src/naming.mjs`). A name in the person's own words is kept at once, with one tap to undo; one the presence came to by
-  itself, or that a page put to it, waits for their tap. `/name Nova` does the same with no brain at all. An AI nobody has
+  itself, or that a page put to it, waits for their tap. The body spells its new name
+  in its own points for a breath. `/name Nova` does the same with no brain at all. An AI nobody has
   named is told so and may ask, once, what it would be called, and the page says once that it can be named. What a name
   may be is still `src/presence-name.mjs`'s one rule. `test/naming.test.mjs`.
 - **2026-12-24** — **Hours with the tab closed** (y3kode 0.3.47). A presence lived only while a page of its person's was open. With a switch in Settings that says what it does and asks for agreement (the terms say the same, `legal.html#terms-hours`, and the site turns nothing on without it), and a yes on the computer, y3kode now asks the site for a moment of the presence's own at most six times a day, at least two hours apart, while no page is open, and thinks it on the person's own Claude sign-in (`hours.mjs`, `y3k-code/hours.mjs`). It can keep a journal line and tend its memory; it posts nothing and sends no letter. What it used today is said under the switch. The key y3kode holds for it opens those doors only, and stops working the moment the switch goes off. It is the one thing y3kode says to the site by itself, so CODE.md line 2 says so.

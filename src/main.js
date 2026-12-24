@@ -30,7 +30,7 @@ import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
 import { arrival, INVITATION } from './arrive.mjs';
-import { becomes, OFFERS } from './wardrobe.mjs';
+import { becomes, OFFERS, spelled } from './wardrobe.mjs';
 import { createTend, REFUSED } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
@@ -2729,6 +2729,13 @@ const naming = createNaming({
   say: (line, ms, go) => (go ? toastTo(line, ms, go) : toast(line, ms)),
   chip: (label, go) => chipLine().add(label, 12000, go),
   settings: () => settings.open('brain'),
+  // the body writes its name in its own points, then goes back to the shape it had, unless it has taken another since
+  wear: (name) => {
+    const shape = spelled(name), had = body.worn?.().shape || null;
+    if (!shape || viewing()) return;
+    body.setShape(shape);
+    setTimeout(() => { if (body.worn?.().shape?.made === shape.made) body.setShape(had); }, 6500);
+  },
 });
 
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the

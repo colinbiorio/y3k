@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createNaming, saidName, nameTyped } from '../src/naming.mjs';
+import { spelled } from '../src/wardrobe.mjs';
 import { parseName, stripName, scrubTags, parsePaint } from '../src/tags.mjs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 let passed = 0;
@@ -9,10 +10,10 @@ const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ok  ' +
 
 // a page's worth of it: the presence, what was said on screen, and what waits for a tap
 function page(p = { handle: 'fern', name: 'Orion', nameSet: false }) {
-  const w = { p, said: [], chips: [], saved: [], opened: 0, kept: new Map(), fail: null };
+  const w = { p, said: [], chips: [], saved: [], worn: [], opened: 0, kept: new Map(), fail: null };
   w.n = createNaming({ presence: () => w.p, say: (line, ms, go) => w.said.push({ line, go }), chip: (label, go) => w.chips.push({ label, go }),
     save: async (name) => { if (w.fail) return { error: w.fail }; w.saved.push(name); w.p = { ...w.p, name: name || 'Orion', nameSet: !!name }; return { name: w.p.name }; },
-    settings: () => { w.opened += 1; }, store: { getItem: (k) => w.kept.get(k) ?? null, setItem: (k, v) => w.kept.set(k, v) } });
+    wear: (n) => w.worn.push(n), settings: () => { w.opened += 1; }, store: { getItem: (k) => w.kept.get(k) ?? null, setItem: (k, v) => w.kept.set(k, v) } });
   return w;
 }
 const soon = () => new Promise((r) => setTimeout(r, 5));
@@ -33,9 +34,10 @@ await ok('whose words: a name counts as given only when it stands in theirs as a
 await ok('named in their own words: kept at once, and one tap puts it back to nobody having chosen', async () => {
   const w = page(); w.n.take('Nova', "I'll call you Nova"); await soon();
   assert.deepEqual(w.saved, ['Nova']); assert.equal(w.chips.length, 0);
-  assert.match(w.said[0].line, /^Your AI is Nova now, everywhere\. Tap to undo\.$/);
+  assert.match(w.said[0].line, /^Nova it is\. Tap to undo\.$/);
   w.said[0].go(); await soon();
   assert.deepEqual(w.saved, ['Nova', '']); assert.equal(w.said[1].line, 'Back to Orion.'); assert.equal(w.said[1].go, undefined);
+  assert.deepEqual(w.worn, ['Nova'], 'the body spells the name it is given, and not the one it goes back to');
 });
 await ok('a name it came to by itself waits for their tap, and nothing is kept without it', async () => {
   const w = page(); w.n.take('Nova', 'choose one you like'); await soon();
@@ -47,6 +49,10 @@ await ok('the house\'s own names, what is no name, the name it has, and a page w
   for (const n of ['admin', '<b>', '', 'Nova']) w.n.take(n, `call you ${n}`);
   w.p = null; w.n.take('Vega', 'Vega'); await soon();
   assert.deepEqual([w.saved.length, w.chips.length, w.said.length], [0, 0, 0]);
+});
+await ok('a name short enough to read is spelled by the body; a long one is not', () => {
+  for (const n of ['Nova', 'Little Bear', 'Zoë']) assert.ok(spelled(n), n);
+  for (const n of ['', null, 'a name far too long to read']) assert.equal(spelled(n), null);
 });
 await ok('Orion, said by them, is a choice as good as any', async () => {
   const w = page(); w.n.take('Orion', 'stay Orion'); await soon(); assert.deepEqual(w.saved, ['Orion']); assert.equal(w.p.nameSet, true);
@@ -69,6 +75,7 @@ await ok('the wiring: told only on its person\'s own turn, carried back on both 
   assert.equal(br.split('if (browse) body.naming = true;').length, 3);
   assert.match(mn, /if \(r\.name\) naming\.take\(r\.name, said\); else if \(r\.speech\) naming\.tell\(\);/);
   assert.match(mn, /if \(!viewing\(\) && naming\.typed\(text\)\)/);
+  assert.match(mn, /if \(body\.worn\?\.\(\)\.shape\?\.made === shape\.made\) body\.setShape\(had\);/, 'the body keeps a copy of a made form, so it is known by its parts');
   assert.match(read('presences.mjs'), /viewerUid != null && p\.ownerUid === viewerUid \? \{ nameSet: p\.nameSet !== false \} : \{\}/);
   assert.match(read('package.json'), / && node test\/naming\.test\.mjs(?: && |")/);
 });
