@@ -14,8 +14,10 @@
 // sent from here.
 import { mountAppMercury } from './mercury-mount.js';
 
-export const NEAR_MS = 500;
+export const NEAR_MS = 300;
 export const COMING_LINE = 'One moment, the rest is still on its way.';
+export const LOST_LINE = 'The rest of the site did not arrive. Reload the page to try again.';
+export const CARD_MS = 2500;   // the longest the house waits for the card's picture
 
 const $ = (id) => document.getElementById(id);
 
@@ -103,6 +105,16 @@ export function open() {
   const b = held; held = null; if ($('login-wait')) $('login-wait').textContent = '';
   if (b === loginForm) loginForm.requestSubmit(); else b.click();
 }
+
+// THE HOUSE IS CALLED FOR ONCE THE CARD HAS ITS FILES. Asked for together, 129 files share the line and the card's four
+// come in with the last of them (delivery.mjs, injectPreloads). The styles are here already: a module waits for them.
+async function callHouse() {
+  const mark = document.querySelector('#login .login-logo');
+  await Promise.race([mark?.decode?.().catch(() => {}), new Promise((res) => setTimeout(res, CARD_MS))]);
+  for (const l of document.querySelectorAll('link[rel="y3k-later"]')) l.rel = 'modulepreload';
+  try { await import('./main.js'); } catch (err) { console.error('[house]', err); if (!house) { held = null; if ($('login-wait')) $('login-wait').textContent = LOST_LINE; } }
+}
+callHouse();
 
 (async () => {
   if (/^\?h=/.test(location.search)) return;   // a shared hologram opens the guest's door itself (main.js)

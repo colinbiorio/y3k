@@ -808,7 +808,8 @@
        global exists before any module asks src/motion.js for it. -->
   <script src="src/vendor/motion-13.1.1.js"></script>
   <script type="module" src="src/doorstep.js"></script>
-  <script type="module" src="src/main.js"></script>
+  <!-- the house itself: nothing asks for it until the card has its files (src/doorstep.js, callHouse) -->
+  <link rel="y3k-house" href="src/main.js" />
   <!-- THE PORTAL. A way through to 4irden.com, which is Colin's other world:
        a simple tree in unimat at the top bar's left end (Colin, 2026-10-20:
        "let's change the airden glyph from the portal to just a simple tree

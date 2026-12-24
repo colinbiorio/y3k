@@ -10,19 +10,20 @@ let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; consol
 const settle = () => new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(r))));
 
 // the module run on a made-up page: its one import and its exports made plain
-async function page({ user = null, status = 200, search = '', fails = false } = {}) {
+async function page({ user = null, status = 200, search = '', fails = false, lost = false, decode = async () => {} } = {}) {
+  const log2 = [], later = [{ rel: 'y3k-later' }, { rel: 'y3k-later' }];
   const listeners = [], timers = [], classes = new Set(['gated', 'entering']), log = [];
   const el = (id, more = {}) => ({ id, textContent: '', hidden: false, dataset: {}, value: '', type: '', setAttribute() {}, addEventListener() {}, click() { log.push('click ' + id); }, closest(s) { return s === 'button' && more.button ? this : null; }, ...more });
   const els = { 'login-form': el('login-form', { requestSubmit() { log.push('submit'); } }), 'login-error': el('login-error'), 'login-tag': el('login-tag'), 'login-email': el('login-email'), 'login-pass': el('login-pass'), 'login-toggle': el('login-toggle', { button: true, type: 'button' }), 'login-agree': el('login-agree'), 'login-wait': el('login-wait'), 'login-skip': el('login-skip', { button: true, type: 'button' }), enter: el('enter', { button: true, type: 'submit' }), curtain: el('curtain', { remove() { log.push('curtain gone'); } }),
     login: el('login', { addEventListener: (t, f) => listeners.push([t, f]), removeEventListener: (t, f) => { const i = listeners.findIndex((l) => l[0] === t && l[1] === f); if (i >= 0) listeners.splice(i, 1); } }) };
-  const doc = { getElementById: (id) => els[id] || null, querySelector: () => null, body: { classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) } } };
+  const doc = { getElementById: (id) => els[id] || null, querySelector: (q) => (q === '#login .login-logo' ? { decode } : null), querySelectorAll: () => later, body: { classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), contains: (c) => classes.has(c) } } };
   const asked = []; const fetch = async (u) => { asked.push(u); if (fails) throw new TypeError('offline'); return { status, json: async () => ({ user }) }; };
-  const src = SRC.replace(/^import .*$/m, '').replace(/^export (let|const|function|async function)/gm, '$1');
-  const m = new Function('document', 'location', 'fetch', 'localStorage', 'setTimeout', 'matchMedia', 'mountAppMercury', 'console', src + '\nreturn { arrived, open, lift, setAuthMode, NEAR_MS, COMING_LINE, get sdf() { return sdfMercury; } };')(doc, { search }, fetch, { getItem: () => null, setItem() {} }, (f, ms) => timers.push([f, ms]), () => ({ matches: false }), () => true, console);
+  const src = SRC.replace(/^import .*$/m, '').replace("import('./main.js')", 'importHouse()').replace(/^export (let|const|function|async function)/gm, '$1');
+  const m = new Function('document', 'location', 'fetch', 'localStorage', 'setTimeout', 'matchMedia', 'mountAppMercury', 'importHouse', 'console', src + '\nreturn { arrived, open, lift, setAuthMode, NEAR_MS, COMING_LINE, LOST_LINE, CARD_MS, get sdf() { return sdfMercury; } };')(doc, { search }, fetch, { getItem: () => null, setItem() {} }, (f, ms) => timers.push([f, ms]), () => ({ matches: false }), () => true, async () => { log2.push(later.map((l) => l.rel).join()); if (lost) throw new Error('lost'); }, console);
   await settle();
   const near = async () => { timers.filter((t) => t[1] === m.NEAR_MS).forEach((t) => t[0]()); await settle(); };
   const press = (id, type = 'click') => { const e = { type, target: els[id], stopped: false, preventDefault() {}, stopImmediatePropagation() { this.stopped = true; } }; listeners.filter((l) => l[0] === type).forEach((l) => l[1](e)); return e.stopped; };
-  return { m, els, classes, near, press, log, asked };
+  return { m, els, classes, near, press, log, asked, log2, timers };
 }
 
 await ok('nobody is signed in and the house is far behind: the card is lifted, once', async () => {
@@ -42,8 +43,13 @@ await ok('it stays small: the liquid and nothing else, listed before the house, 
   assert.deepEqual(staticImports(SRC), ['./mercury-mount.js']);
   const html = read('index.html'), g = await moduleGraph(root.replace(/\/$/, ''), html);
   assert.deepEqual(g.paths.slice(0, g.first).sort(), ['/src/doorstep.js', '/src/mercury-buttons.js', '/src/mercury-mount.js', '/src/pace.js']); assert.equal(g.paths[g.first], '/src/main.js'); assert.equal(new Set(g.paths).size, g.paths.length);
-  const links = injectPreloads(html, g.paths, g.first).match(/<link rel="modulepreload"[^>]*>/g); assert.ok(links.slice(0, g.first).every((l) => !/fetchpriority/.test(l)) && links.slice(g.first).every((l) => /fetchpriority="low"/.test(l)));
-  assert.ok(html.indexOf('src="src/doorstep.js"') < html.indexOf('src="src/main.js"'));
+  const out = injectPreloads(html, g.paths, g.first); assert.equal(out.match(/<link rel="modulepreload"/g).length, g.first); assert.equal(out.match(/<link rel="y3k-later"/g).length, g.paths.length - g.first);
+  assert.ok(!/<script[^>]*src="src\/main\.js"/.test(html), 'the page asks for the house itself, beside the card'); assert.match(html, /<link rel="y3k-house" href="src\/main\.js" \/>/);
+});
+await ok('the house is called for once the card\'s picture is in, or has taken too long; one that never comes is said', async () => {
+  let done; const p = await page({ decode: () => new Promise((r) => { done = r; }) }); assert.deepEqual(p.log2, [], 'called for beside the card'); done(); await settle(); assert.deepEqual(p.log2, ['modulepreload,modulepreload']);
+  const q = await page({ decode: () => new Promise(() => {}) }); q.timers.filter((t) => t[1] === q.m.CARD_MS).forEach((t) => t[0]()); await settle(); assert.equal(q.log2.length, 1);
+  const err = console.error; console.error = () => {}; try { const r = await page({ lost: true }); await settle(); assert.equal(r.els['login-wait'].textContent, r.m.LOST_LINE); } finally { console.error = err; }
 });
 await ok('main.js stands on it: it says it has come, opens the card if nobody has, and makes the kept press after its buttons are wired', () => {
   const m = read('src/main.js'); assert.match(m, /const cardUp = doorstep\.arrived\(\);/); assert.match(m, /if \(cardUp && who\) \{ account = who; enterApp\(\); return; \}/);
