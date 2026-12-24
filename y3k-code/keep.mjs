@@ -43,7 +43,7 @@
 // person choosing a model themselves wins: it never moves them back over their
 // choice. Plan models only: nothing here spends.
 //
-// WHEN THE CONNECTION DROPS (0.3.51). Colin, 2026-12-24: "i keep leaving my
+// WHEN THE CONNECTION DROPS (0.3.52). Colin, 2026-12-24: "i keep leaving my
 // computer running and i come back to see that the work has stopped". A turn
 // cut off because the provider could not be reached (the network went, the
 // computer slept in the middle of a reply) used to be left where it fell when
@@ -52,7 +52,7 @@
 // five, ten, fifteen, and every half hour, with a line that says why, until a
 // turn gets through. The person speaking takes it back, as always.
 //
-// THE CHECKLIST FIRST (0.3.51). With nothing asked, the coder is told to take
+// THE CHECKLIST FIRST (0.3.52). With nothing asked, the coder is told to take
 // the first thing still open on the checklist it keeps with the person
 // (orb.mjs LIST_TOOL), and to say in one line what the person can do now that
 // they could not before. It has free reign only when that list is empty, or
@@ -64,8 +64,8 @@ export const KEEP_RETRY_MS = 15 * 60_000;   // a limit with no reset time known
 export const KEEP_RESTART_MS = 30_000;      // the engine came up with the switch on: this long before it goes on
 export const KEEP_BUSY_MS = 60_000;         // a turn was running when its time came: look again after this
 export const KEEP_FAILS = 3;                // its own turns failing in a row: it pauses
-export const KEEP_NET_STEPS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000, 30 * 60_000];   // (0.3.51) a turn the connection cut off: this long before each new try, the last over and over
-// (0.3.51) a turn cut off because the provider could not be reached, as Claude Code says it: "Can't reach the API
+export const KEEP_NET_STEPS = [60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000, 30 * 60_000];   // (0.3.52) a turn the connection cut off: this long before each new try, the last over and over
+// (0.3.52) a turn cut off because the provider could not be reached, as Claude Code says it: "Can't reach the API
 // server — check your internet or DNS (ENOTFOUND)", "Your computer went to sleep mid-response", "Connection dropped
 // (ECONNRESET)"; and a provider that is overloaded, or answers with an error of its own (5xx)
 export const NET_TEXT = /can.t reach the api server|went to sleep mid-response|connection (?:dropped|error|reset|refused|closed|timed out)|\b(?:ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|ENETDOWN|EPIPE)\b|fetch failed|socket hang up|network (?:error|is unreachable|connection)|check your internet|overloaded|\bAPI Error: 5\d\d\b|request timed out/i;
@@ -74,7 +74,7 @@ export const LIMIT_TEXT = /rate[_ -]?limit|usage limit|\blimit\b.*\b(reset|reach
 
 // What it says, on the person's behalf. Said as the person's standing word —
 // the switch — not as the coder's own thought, so the coder knows who asked.
-// (0.3.51) the checklist first: what the person and the coder planned together comes before what the coder would choose
+// (0.3.52) the checklist first: what the person and the coder planned together comes before what the coder would choose
 const LIST_FIRST = 'take the first thing still open on the checklist we keep (your checklist tool, if you have it: do show)';
 const GO_ON_REST = 'Go on from where you stopped, as if nothing had interrupted you: '
   + 'if a task was in the middle, finish it to a clean, tested, shipped point. If nothing is left, ' + LIST_FIRST + '; with nothing on it, choose what is worth doing next '
@@ -88,7 +88,7 @@ export const FREE_REIGN = '[keep going] Nothing is waiting from me. T' + LIST_FI
   + '— the open work in your memory and the READMEs\' owed lists, the life (go live it, in short sessions, and improve it), the site — '
   + 'add it to the checklist if you can, and do one session\'s worth of it to a clean, tested, shipped point. Then say plainly what you did and what comes next, and stop; '
   + 'the switch brings you back. Stop short of what only I decide: outward posts, sharing the life, keys.';
-// (0.3.51) after a turn the connection cut off
+// (0.3.52) after a turn the connection cut off
 export const NET_GO_ON = '[keep going] The connection dropped and the last turn was cut off. ' + GO_ON_REST;
 export const RESTARTED = '[keep going] y3kode restarted and the switch is still on. Go on from where you stopped: '
   + 'if a task was in the middle, finish it; if nothing is left, ' + LIST_FIRST + ', or with nothing on it choose what is worth doing next, and do one session\'s worth, '
@@ -158,7 +158,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
   let timer = null;
   let disposed = false;             // the engine shut down: inert, whatever still arrives
   let autoTurn = false;             // the turn now running (or next) is one it asked for
-  let nets = 0;                     // (0.3.51) turns in a row that the connection cut off
+  let nets = 0;                     // (0.3.52) turns in a row that the connection cut off
   const limits = new Map();         // sid -> the newest usage.limits (to know a reset when a turn is refused)
   const lastEnd = new Map();        // sid -> how its last turn ended ('limit' when refused by the plan)
   const lastErr = new Map();        // sid -> what a refusal said, when its last turn was refused by a limit
@@ -443,7 +443,7 @@ export function createKeeper({ config, setConfig, now = () => Date.now(), emit, 
           const mine = autoTurn; autoTurn = false;
           if (lastEnd.get(s.sid) === 'limit') { if (!stepDown(s, ev)) limited(s.sid); break; }
           if (ev.status === 'success') { st.fails = 0; nets = 0; if (!st.paused) wait(now() + idleMs, 'idle'); break; }
-          // (0.3.51) cut off because the provider could not be reached (the network went, the computer slept): tried
+          // (0.3.52) cut off because the provider could not be reached (the network went, the computer slept): tried
           // again, the person's turn as its own, and not counted towards the three. Their next word takes it back.
           if (ev.status === 'error' && !ev.auth && NET_TEXT.test(String(ev.error || ''))) {
             if (!st.paused) wait(now() + netSteps[Math.min(nets, netSteps.length - 1)], 'net');

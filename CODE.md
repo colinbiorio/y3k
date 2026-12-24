@@ -135,7 +135,7 @@ command-line tool and turns what it does into one stream the page can draw.
    seconds before a step is the step); a person speaking while it moves the
    model is answered, not spoken over; the whole plan's limits, and a refusal
    on the last step, still wait for the reset.
-   A dropped connection, the checklist, and staying awake (0.3.51; Colin, 24
+   A dropped connection, the checklist, and staying awake (0.3.52; Colin, 24
    Dec 2026: "the most harmful glitch is that i keep leaving my computer
    running and i come back to see that the work has stopped"): a turn cut off
    because the provider could not be reached, the person's or the switch's

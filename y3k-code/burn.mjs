@@ -93,7 +93,7 @@ export function createBurn({ dir, home, now = () => Date.now() }) {
     return status();
   }
 
-  // (0.3.51) only whether the switch is on: asked every half minute (awake.mjs), so it reads one small file
+  // (0.3.52) only whether the switch is on: asked every half minute (awake.mjs), so it reads one small file
   const on = () => !!readJson(file, { on: false }).on;
   return { status, set, on, file };
 }

@@ -44,7 +44,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.51';   // 0.3.51: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.52';   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -81,8 +81,16 @@ const ADAPTERS = { claude, codex, acp, opencode };
 // out of what a reload reads back) and the vendor's raw lines.
 // (0.3.27: and what is said only in passing: a page opened in the person's own browser, a picture of a page looked at)
 // the room a conversation is given unless the person chose another (0.3.28), and the ones kode offers
-export const COMPACT_DEFAULT = 200_000;
-export const COMPACT_CHOICES = [150_000, 200_000, 300_000, 500_000];
+// (0.3.51, 24 Dec 2026: 250,000, where it was 200,000. The first count weighed only what each step re-reads. Making room
+// costs too: the whole conversation read once more, a long summary written, everything after it cached afresh. In 101
+// stretches of one long, busy conversation a stretch began again at 111,000 tokens and had to make room at 167,000:
+// eight steps in the middle one, then 3.6 minutes of waiting. Its 1,123 steps put through other rooms, at the API's
+// price ratios: against 200,000, a step costs 15% less at 250,000, 18% less at 300,000, 24% more in the whole window. A
+// light setup is the other way about, and pays for a larger room: so the middle is what everyone begins with, and the
+// panel says 300k for long, busy work. 150,000 is offered no more: a busy conversation would have had almost no room
+// left at all. One already chosen still holds.)
+export const COMPACT_DEFAULT = 250_000;
+export const COMPACT_CHOICES = [200_000, 250_000, 300_000, 500_000];
 const NOT_PERSISTED = new Set(['message.delta', 'tool.progress', 'raw', 'browser.opened', 'look.shot']);
 // a conversation's cards that wait for the person's answer, and what answers or withdraws them (by requestId, 0.3.36)
 export const OPENS = new Set(['permission.request', 'question.request', 'plan.proposed']);
@@ -473,7 +481,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       const kept = hideIn(e.type === 'message.user' ? { ...e, text: hideSaid(e.text) } : e);
       try { appendFileSync(eventsFile(s.sid), JSON.stringify(kept) + '\n', { mode: 0o600 }); } catch { /* ignore */ }
     };
-    // (0.3.51) each row keeps the time it was said, the same one the page was told: read back later, a message
+    // (0.3.52) each row keeps the time it was said, the same one the page was told: read back later, a message
     // says when it was, not when the page was opened
     const out = (ev) => { const t = typeof ev.t === 'number' ? ev.t : Date.now(); const seq = bus.emit({ ...ev, sid: s.sid, t }); persist({ ...ev, sid: s.sid, seq, t }); };
     s.coalescer = createCoalescer(out, 25);
@@ -611,7 +619,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   // the new one is up or has failed): neither keep going nor the wake picks one up or speaks to it meanwhile
   const goingBack = new Set();
   // THE ROOM (0.3.28): how full a conversation gets before Claude Code makes room, for every conversation started from
-  // here on (adapters/claude.mjs COMPACT_ENV). The person's choice in kode, kept in config.json (`compact`); 200,000
+  // here on (adapters/claude.mjs COMPACT_ENV). The person's choice in kode, kept in config.json (`compact`); 250,000
   // until they choose; 0 leaves it to Claude Code. `own`: set outside y3k, in the engine's own environment: left alone.
   const compactOwn = () => (env[claude.COMPACT_ENV] ? String(env[claude.COMPACT_ENV]).slice(0, 24) : null);
   // (a size written into the file by hand that Claude Code would not take is not one: said as it is in force)
@@ -639,7 +647,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), hold: (s, still) => holdForKeep(s, 'wake', still), held: (sid) => goingBack.has(sid),
     // (0.3.37) one model's own limit: moved one step down, then its line, where the person said so
     setModel: stepTo, modelOf: modelChosen, ...wake });
-  // THIS COMPUTER STAYS AWAKE WHILE THERE IS WORK (awake.mjs, 0.3.51): a turn running holds it awake, on battery too;
+  // THIS COMPUTER STAYS AWAKE WHILE THERE IS WORK (awake.mjs, 0.3.52): a turn running holds it awake, on battery too;
   // work in the background, or the engine being due to go on by itself (keep going, a line armed for a reset, burn),
   // holds it while it is plugged in. Only where the host said so (`awake`: the y3kode a person runs; a test's engine
   // holds nothing). The switch is the person's, on unless they turned it off (config.json `awake`).
@@ -1387,7 +1395,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       emit({ type: 'compact.changed', ...compactStatus() });
       return { ok: true, ...compactStatus() };
     },
-    // staying awake while there is work (0.3.51, awake.mjs): the person's switch, for this computer
+    // staying awake while there is work (0.3.52, awake.mjs): the person's switch, for this computer
     'awake.set': async ({ on }) => {
       if (!awake.status().able) return { ok: false, code: 'unable', error: 'y3kode cannot keep this computer awake.' };
       store.setConfig({ awake: { on: on === true } });
@@ -1642,7 +1650,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       // the switch (keep.mjs): on, which conversation, what it waits for
       keep: keeper.status(),
       compact: compactStatus(),
-      // whether this computer is kept awake while there is work, and what for now (0.3.51, awake.mjs)
+      // whether this computer is kept awake while there is work, and what for now (0.3.52, awake.mjs)
       awake: awake.status(),
       // how many agents a workflow runs at once on this computer (0.3.25: the ultracode sheet says it)
       workflowAgents: claude.workflowAgents(totalMem),
@@ -1708,7 +1716,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (login) { const l = login; login = null; killTree(l.child); }
     keeper.dispose();
     waker.dispose();
-    awake.dispose();   // (0.3.51) the computer is let go of: nothing holds it awake for an engine that is gone
+    awake.dispose();   // (0.3.52) the computer is let go of: nothing holds it awake for an engine that is gone
     hours.dispose();
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed
     for (const s of sessions.values()) { try { s.adapter.stop(); } catch { /* ignore */ } }
@@ -1719,7 +1727,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   emit({ type: 'engine.hello', version: VERSION, protocol: PROTOCOL });
   keeper.init();   // a switch left on goes on soon (its conversation revived if need be)
-  awake.look();    // and the computer is held awake for it from now, where it is plugged in (0.3.51)
+  awake.look();    // and the computer is held awake for it from now, where it is plugged in (0.3.52)
   waker.init();    // and what was waiting for a reset when the engine went down
   detectAll().then((providers) => emit({ type: 'provider.status', providers })).catch(() => {});
 

@@ -268,7 +268,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
-    S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.51; an older engine, or one that cannot, has none)
+    S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
     offerUpdate(r);
@@ -1138,7 +1138,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const el = contextPanel({
       // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
       ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null,
-      // staying awake while there is work (y3kode 0.3.51): the engine keeps the switch, and says it back to every page
+      // staying awake while there is work (y3kode 0.3.52): the engine keeps the switch, and says it back to every page
       awake: S.awake,
       onAwake: async (on) => {
         const r = await cmd({ cmd: 'awake.set', on });
@@ -1156,7 +1156,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       },
       onCompact: async () => {
         closePanel(true);
-        const r = await cmd({ cmd: 'session.send', sid: s.sid, text: '/compact' });
+        const r = await cmd({ cmd: 'session.send', sid: s.sid, text: '/compact ' + COMPACT_FOCUS });   // (it went bare until 24 Dec 2026, and kept what it liked)
         if (!r?.ok) toast(r?.error || 'could not compact the session');
       },
     });
@@ -1549,12 +1549,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (w?.reason === 'limit' && KEEP_MODELS[w.fam]) return w.known ? `Keeping going · ${keepModel(w.fam)}'s own limit resets at ${at(w.until)}; it goes on then${on}` : `Keeping going · ${keepModel(w.fam)}'s own limit was reached; it tries again at ${at(w.until)}${on}`;
     if (w?.reason === 'limit') return `Keeping going · your plan's limit lifts at ${at(w.until)}; it goes on then${on}`;
     if (w?.reason === 'idle') return `Keeping going · nothing is waiting; it chooses what to do next at ${at(w.until)}${on}`;
-    if (w?.reason === 'net') return `Keeping going · the connection dropped; it tries again at ${at(w.until)}${on}`;   // (y3kode 0.3.51)
+    if (w?.reason === 'net') return `Keeping going · the connection dropped; it tries again at ${at(w.until)}${on}`;   // (y3kode 0.3.52)
     if (w?.reason === 'restart') return `Keeping going · y3kode restarted; it picks the conversation up at ${at(w.until)}${on}`;
     if (w?.reason === 'busy') return `Keeping going · a turn is on; it looks again when that ends${on}`;
     return `Keeping going${on}`;
   }
-  // (y3kode 0.3.51) keep going is due to go on by itself, and this computer would be asleep by then: said beside it
+  // (y3kode 0.3.52) keep going is due to go on by itself, and this computer would be asleep by then: said beside it
   function keepAwake(k) {
     const a = S.awake;
     if (!a || !k?.on || k.paused || !k.waiting) return '';

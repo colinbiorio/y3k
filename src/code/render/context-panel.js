@@ -78,7 +78,7 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // open:   whether the breakdown is showing
 // busy:   a turn is running (no compacting mid-turn)
 // room:   { window, own, choices } | null — how full a conversation gets before it makes room (y3kode 0.3.28)
-// awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.51)
+// awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.52)
 const AWAKE_WHY = { turn: 'a turn is running', background: 'something is working in the background', keep: 'keep going is due to go on by itself',
   wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on' };
 export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, awake = null, onToggle, onCompact, onRoom, onAwake, now = Date.now() } = {}) {
@@ -138,9 +138,9 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
         b.addEventListener('click', () => { if (!on) onRoom?.(n); });
         return b;
       })),
-    h('div.cx-muted.cx-roomnote', 'Every step re-reads the whole conversation: a smaller room spends your plan slower, and forgets detail sooner. It holds from the next time a conversation starts.')) : null;
+    h('div.cx-muted.cx-roomnote', 'A smaller room stops to make room more often and forgets sooner; a larger one re-reads more at every step. Long, busy work spends least at 300k. It holds from the next time a conversation starts.')) : null;
 
-  // STAYS AWAKE WHILE THERE IS WORK (y3kode 0.3.51). Colin, 24 Dec 2026: "i keep leaving my computer running and i come
+  // STAYS AWAKE WHILE THERE IS WORK (y3kode 0.3.52). Colin, 24 Dec 2026: "i keep leaving my computer running and i come
   // back to see that the work has stopped": his Mac put itself to sleep ten minutes after he left it. The engine holds
   // it awake now, and this is its switch; under it, what holds at this moment, in plain words. Drawn as the room's row
   // is, with its kind of button (the panel gives the keyboard back to one by its word).

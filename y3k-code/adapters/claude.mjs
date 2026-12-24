@@ -543,6 +543,9 @@ export const COMPACT_ENV = 'CLAUDE_CODE_AUTO_COMPACT_WINDOW';
 // more, for the middle of a task. The hook is a file of two lines beside the session's settings, run with no shell
 // (hands.mjs hookCommand); where it cannot be run, or the person has hooks off, the summary is Claude Code's own, as
 // it was. A hook that fails stops nothing (only an exit of 2 would, and this one prints and ends).
+// (24 Dec 2026: tried against a rewrite, on copies of five real stretches of one long conversation, 24 questions each on
+// what whoever goes on would need. These words kept 107.5 of 120, the rewrite 104.5 with a summary a third shorter. So
+// they stand: what a compression keeps was not the trouble, how often it came was; engine.mjs COMPACT_DEFAULT.)
 export const COMPACT_KEEP = 'Keep what matters to continuing this one conversation: what we are building and why; the decisions made and their reasons; what is open and what comes next; the file paths, commands, names and numbers that matter; how this person likes to work and what they have asked for; and what has passed between us. Drop tool output, resolved errors and superseded attempts. If this comes in the middle of a task, say exactly what was being done, the step it had reached and what remains, so the work goes on without a break.';
 export const KEEP_HOOK_FILE = 'compact-keep.mjs';
 export const KEEP_HOOK_SOURCE = `// y3kode: what to keep when Claude Code makes room by itself (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(COMPACT_KEEP)});\n`;
@@ -553,6 +556,19 @@ export const KEEP_HOOK_TIMEOUT_S = 10;
 export const KEEP_HOOK_MIN = HANDS_HOOK_MIN;
 // the hook as a session's settings name it: { command, args } (hookCommand) → the PreCompact entry, or null
 export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
+// THE LIST OF SKILLS, IN PROPORTION TO THE ROOM (0.3.51). Claude Code describes the person's skills to the model at the
+// start and again each time it makes room, in up to 1% of the context window; but it measures that against the model's
+// window (a million), not the room it was given, so 65 skills took 9,472 tokens of a room of 200,000. Given its own
+// variable for it, 1% of the room (four characters a token), it shortens the descriptions of the skills used least and
+// keeps every name (code.claude.com/docs/en/skills; tried with 2.1.332, a first turn in a room of 250,000: 26,673
+// tokens where it was 32,762, all 65 still listed). A budget the person set themselves, by the variable or in their Claude Code settings, is left alone.
+export const SKILLS_ENV = 'SLASH_COMMAND_TOOL_CHAR_BUDGET';
+export const skillChars = (room) => Math.round(room * 4 * 0.01);
+function ownSkillBudget(env) {
+  if (env[SKILLS_ENV]) return true;
+  if (!env.HOME && !env.CLAUDE_CONFIG_DIR) return false;
+  try { return JSON.parse(readFileSync(join(transcriptHome(env), 'settings.json'), 'utf8')).skillListingBudgetFraction != null; } catch { return false; }
+}
 export const COMPACT_MIN = 100_000;
 export const COMPACT_MAX = 1_000_000;
 // `hands` (0.3.27): the presence's hands get less of it (handsEnv, below). A kode conversation's is as it was.
@@ -564,7 +580,10 @@ export function claudeEnv(base, { auth, apiKey, totalMem = null, hands = false, 
   if (auth !== 'subscription' && apiKey) env.ANTHROPIC_API_KEY = apiKey;
   const agents = totalMem ? workflowAgents(totalMem) : 16;
   if (agents < 16 && !env[WORKFLOW_AGENTS_ENV]) env[WORKFLOW_AGENTS_ENV] = String(agents);
-  if (Number.isInteger(compactWindow) && compactWindow >= COMPACT_MIN && compactWindow <= COMPACT_MAX && !env[COMPACT_ENV]) env[COMPACT_ENV] = String(compactWindow);
+  if (Number.isInteger(compactWindow) && compactWindow >= COMPACT_MIN && compactWindow <= COMPACT_MAX && !env[COMPACT_ENV]) {
+    env[COMPACT_ENV] = String(compactWindow);
+    if (!ownSkillBudget(env)) env[SKILLS_ENV] = String(skillChars(compactWindow));
+  }
   return hands ? handsEnv(env) : env;
 }
 
@@ -1481,7 +1500,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
-    get background() { return bgCalls.size; },   // (0.3.51) commands and helpers still working in the background: the computer stays awake for them
+    get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them
     currentModel: () => model,   // the model it is on, as Claude Code last named it (its start's resolved name, or as set)
     chosenModel: () => chosen,   // (0.3.34) the model chosen for it, as chosen (null: the default): keep going's step-down
   };

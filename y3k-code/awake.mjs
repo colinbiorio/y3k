@@ -1,4 +1,4 @@
-// AWAKE — this computer stays awake while there is work (0.3.51).
+// AWAKE — this computer stays awake while there is work (0.3.52).
 //
 // Colin, 2026-12-24: "the most harmful glitch is that i keep leaving my
 // computer running and i come back to see that the work has stopped for

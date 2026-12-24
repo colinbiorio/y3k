@@ -1,4 +1,4 @@
-// IT KEEPS WORKING WHILE YOU ARE AWAY (y3kode 0.3.51). Run: node test/awake.test.mjs
+// IT KEEPS WORKING WHILE YOU ARE AWAY (y3kode 0.3.52). Run: node test/awake.test.mjs
 //
 // Colin, 24 Dec 2026: "the most harmful glitch is that i keep leaving my computer running and i come back to see
 // that the work has stopped for whatever reason", and "there's definitely an issue with timestamps btw -- hundreds
@@ -450,7 +450,7 @@ await ok('the page never makes a time up: what is read back says when it was, or
   const P = createState();
   apply(P, { sid: 's', type: 'session.started', provider: 'claude', cwd: '/x', mode: 'auto' }, { replay: true });
   const card = (id, e, how) => { apply(P, { sid: 's', type: 'tool.call', callId: id, name: 'Bash', kind: 'bash', title: 'ls', input: {}, ...e }, how); return P.sessions.get('s').byKey.get('t:' + id); };
-  assert.equal(card('old', {}, { replay: true }).at, null, 'a card from a file written before 0.3.51 took the moment the page read it');
+  assert.equal(card('old', {}, { replay: true }).at, null, 'a card from a file written before 0.3.52 took the moment the page read it');
   assert.equal(card('kept', { t: 1766556420000 }, { replay: true }).at, 1766556420000);
   const live = card('live', {}, {}).at;
   assert.ok(Math.abs(live - Date.now()) < 2000, 'one heard as it happens still has its moment');
@@ -476,13 +476,13 @@ await ok('the page hears whether the computer is held awake, and both lists of t
 });
 
 console.log('what goes with it (legal.html, package.json):');
-await ok('the terms say what it does, the engine is 0.3.51, and this file is in npm test', async () => {
+await ok('the terms say what it does, the engine is 0.3.52, and this file is in npm test', async () => {
   const terms = /<li id="terms-awake">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
   for (const words of ['While a coder\'s turn is running, y3kode keeps your Mac from going to sleep', 'only while the Mac is plugged in', 'The screen still sleeps',
     'closing the lid or choosing Sleep still puts the computer to sleep', 'the conversation says from when to when', 'It is on unless you switch it off, in the context panel in kode']) {
     assert.ok(terms.includes(words), `the terms do not say: ${words}`);
   }
-  assert.equal(VERSION, '0.3.51');
+  assert.equal(VERSION, '0.3.52');
   assert.match(read('package.json'), / && node test\/awake\.test\.mjs(?: && |")/, 'this file is not in npm test');
 });
 

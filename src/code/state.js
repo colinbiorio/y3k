@@ -15,7 +15,7 @@ export function createState() {
     active: null,
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
-    awake: null,          // staying awake while there is work (y3kode 0.3.51): { able, on, held, why, plugged } from the engine's hello and awake.changed
+    awake: null,          // staying awake while there is work (y3kode 0.3.52): { able, on, held, why, plugged } from the engine's hello and awake.changed
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
     // from wake.changed and wake.status; and the account's own "always", as the engine keeps it
@@ -328,7 +328,7 @@ export function apply(S, e, { replay = false } = {}) {
     case 'compact.changed':
       S.compact = { window: e.window | 0, own: e.own || null, choices: Array.isArray(e.choices) ? e.choices : [], default: e.default | 0 };
       out.engine = true; return out;
-    // staying awake while there is work (y3kode 0.3.51): the switch, and what the computer is held awake for now
+    // staying awake while there is work (y3kode 0.3.52): the switch, and what the computer is held awake for now
     case 'awake.changed':
       S.awake = e.able ? { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null } : null;
       out.engine = true; return out;

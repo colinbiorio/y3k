@@ -877,7 +877,7 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   const opts = Array.from(roomy.querySelectorAll('button.cx-roomopt'));
   assert.deepEqual(opts.map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['150k', 'false'], ['200k', 'true'], ['300k', 'false'], ['500k', 'false'], ['whole window', 'false']]);
   assert.match(roomy.textContent, /Makes room at/);
-  assert.match(roomy.textContent, /a smaller room spends your plan slower, and forgets detail sooner\. It holds from the next time a conversation starts\./);
+  assert.match(roomy.textContent, /Long, busy work spends least at 300k\. It holds from the next time a conversation starts\./);
   opts[1].click();
   assert.equal(chose, null, 'the one already chosen asks nothing');
   opts[2].click();
@@ -2718,7 +2718,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(document.activeElement.textContent, '500k', 'the keyboard left the option that was chosen');
       assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true', 'and it shows as chosen');
       assert.equal(asked('session.send').length, 0);
-      // staying awake while there is work (y3kode 0.3.51): drawn once the engine says it can; under the switch, what
+      // staying awake while there is work (y3kode 0.3.52): drawn once the engine says it can; under the switch, what
       // holds at this moment; a press goes to the engine; one that cannot is offered no switch
       assert.equal(el.querySelector('div.cx-awake'), null, 'an engine that has said nothing of it');
       cv._feed({ type: 'awake.changed', able: true, on: true, held: 'wait', why: 'keep', plugged: false });
@@ -2752,6 +2752,12 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(ring.getAttribute('aria-expanded'), 'false');
       assert.equal(document.activeElement, ring);
       assert.equal(asked('permission.answer').length, 0, 'Escape there closed only the panel');
+      // "Compact session" says what to keep, as the page does when it asks by itself (it went bare until 24 Dec 2026)
+      press(ring, 'Enter');
+      $('div.cv-meters').dispatch('keydown', { key: 'Enter', target: ring });
+      Array.from($('div.cx-panel').querySelectorAll('button.cx-btn')).find((b) => b.textContent === 'Compact session').click();
+      await settle();
+      assert.deepEqual(asked('session.send').map((o) => o.text.slice(0, 40)), ['/compact Keep what matters to continuing']);
       cv.close();
     } finally {
       Date.now = realNow;
@@ -5358,7 +5364,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(cv._keep()?.on, true);
       assert.equal($('button.cv-keep').getAttribute('aria-pressed'), 'true');
       assert.match($('div.cv-keepnote').textContent, /Keeping going · nothing is waiting; it chooses what to do next at/);
-      // (y3kode 0.3.51) a turn the connection cut off: it says when it tries again; and, beside whatever it waits
+      // (y3kode 0.3.52) a turn the connection cut off: it says when it tries again; and, beside whatever it waits
       // for, that the computer would be asleep by then, when it would be
       cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 60e3, reason: 'net' }, paused: null, fails: 0 });
       tick();
