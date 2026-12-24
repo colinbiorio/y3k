@@ -243,6 +243,9 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
       if (to) { attend(); sign = r.why; } else if (wonder) held = { line, at: now() }; else turnAway();
       return { to, why: r.why, line, wonder };
     },
+    // its mind read the line and says it was for someone else (<<not me>>): wondered about, like any it was not sure of.
+    // `told`: what it was handed with the line, which that turn, let go, never used.
+    doubted(line, told) { near += told?.near || 0; held = { line, at: now() }; },
     wondering: () => !!held,
     letGo,   // nobody said: it was for someone else
     // the person says a line that was let pass was for it. A hail it did not know is how its name sounds here.
@@ -276,8 +279,11 @@ export function heardFrom(h) {
 }
 const HOW = { name: 'they called you by name', talk: 'they were already talking with you', asked: 'it asked for something only you do',
   face: 'they were facing you', told: 'they said it was for you' };
+// Words alone do not say who "did the plumber come by" was for; what the talk was about does, and only the mind has
+// read that. Offered where nothing but the talk itself spoke for the line: never when it was called, faced, or told.
+const NOT_ME = 'Nothing but that says it was for you, and other people may be in the room, so before anything else ask who it was said to. The test: if an honest answer would have to be that you have no hands, no car, no errands or no part in it, or that you know nothing of the person, the thing or the plan it takes for granted, it was said to somebody in the room who does. Then do not play along and do not explain. Write <<not me>> as your whole reply, with no words and no tag: your body will ask whether it was for you, and nothing of the line is kept. Everything else is for you, and you answer it as you would any other line: a story, a feeling, news of their day or of people you have not met, a question about the world, about you or about what you two were saying.';
 export const HEARD_HINT = (hostName, h) => `
 
 WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.near
   ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
-  ? ' If this line reads as if it was for someone else after all, answer in a few words at most.' : ''}`;
+  ? ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;

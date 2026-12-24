@@ -1481,6 +1481,9 @@ export function parseName(s) {
   const n = m ? m[1].replace(/\s+/g, ' ').trim().replace(/^["“'‘](.+)["”'’]$/, '$1') : '';
   return n && n.length <= 64 ? n : null;
 }
+// <<not me>> — the line it was handed was said to somebody else (address.mjs, WHAT YOU HEAR). It is a whole reply by
+// itself: the server and the page heed it only where there are no words beside it.
+export const parseNotMe = (s) => /<<\s*not\s+(?:for\s+)?me\s*>>/i.test(s || '');
 // <<tell: ...>> — one line left for its person, in a moment nobody was watching (24 Dec 2026; left.mjs). The last one
 // in a reply is the one that waits. Never spoken; stripTell keeps its words from being read as colours.
 const TELL_BLOCKS = /<<\s*tell\s*:([^<>]{0,900})>>/gi;
@@ -1824,6 +1827,7 @@ export const searchTerms = (q) => String(q ?? '').split(/\s+/).filter((w) => w &
 // komputer: before this the stream dropped every one of them.
 export function readsIn(s) {
   const out = {};
+  if (parseNotMe(s)) out.notMe = true;
   const nav = parseReadNav(s);
   if (nav && nav.toLowerCase() !== 'more') out.nav = nav;
   if (parseReadMore(s)) out.readMore = true;
