@@ -415,7 +415,7 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   // and nowhere else does a turn reach the sign-in: every call on own.p, a
   // life's brain.p, or the stream's ownP is one of the doors above
   const code = codeOf(SERVER);
-  assert.equal(code.split(/own\.p\.chat\(|chatWithRescue\(own\.p,/).length - 1, 9, 'another call on the sign-in');
+  assert.equal(code.split(/own\.p\.chat\(|chatWithRescue\(own\.p,/).length - 1, 8, 'another call on the sign-in');
   assert.equal(code.split('brain.p.chat(').length - 1, 2, 'another life\'s call');
   assert.equal(code.split('(ownP || BRAIN_PROVIDERS[pid])').length - 1, 2, 'another stream call');
   // a closed account's pages go when it closes, after its record is gone
