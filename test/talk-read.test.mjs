@@ -390,6 +390,14 @@ try {
     assert.ok(!/a plumber is coming/.test((await page.turn(() => stream(talk), '[calm] Hm.')).job.system), 'a line that was not for it was remembered');
     assert.equal(doneOf((await page.turn(() => stream(talk), '[calm] I am here. <<not me>>')).res).notMe, undefined, 'it spoke, and was taken as silent');
     assert.equal(doneOf((await page.turn(() => stream({ ...talk, heard: { sign: 'name', near: 0 } }), '[calm] Hm. <<not me>>')).res).notMe, undefined);
+    // …a small model's own way of writing it is the same answer, on both routes, and is never spoken; elsewhere it is words
+    for (const way of ['[calm] [not me]', '**<<Not me>>**', '<<not me>> That was for somebody else in the room.']) {
+      const { res } = await page.turn(() => stream(talk), way);
+      assert.equal(doneOf(res).notMe, true, way); assert.equal(doneOf(res).speech, '', way); assert.ok(!/event: text/.test(typeof res === 'string' ? res : res.text || ''), way);
+      const f = (await page.turn(() => post('/api/brain', talk, wren).then((r) => r.json()), way)).res; assert.equal(f.notMe, true, way); assert.ok(!f.speech, way);
+    }
+    assert.match(doneOf((await page.turn(() => stream({ ...talk, heard: null }), '[calm] Not me.')).res).speech, /Not me\./);
+    assert.match(doneOf((await page.turn(() => stream(talk), '[calm] Not me, I never sleep.')).res).speech, /^Not me, I never sleep\.$/);
   });
 
   console.log('\ncoming back by itself (server.mjs WAIT_HINT, waitFrom, reachedFor):');
