@@ -167,6 +167,10 @@ it and it is easy to over-credit a system you already built.
 
 ### 1. `<<field:>>` — the presence writes the function
 
+*Built on 24 Dec 2026, another way: as a part of `<<make:>>`, `math "…"` (`src/formula.mjs`). The motes stand on the
+surface, so nothing is compiled and nothing stalls. What it does not have is `t`: a formula is a still form, and the
+moves, or a hologram's rules, move it.*
+
 The step from *choosing* to *authoring*. A tiny expression, parsed against a
 whitelist, compiled into the GLSL that already exists:
 
@@ -356,7 +360,7 @@ the decisions worth re-feeling are: the constellation web stands down under a
 scatter rather than flying to places the dots are not; a place and a flight
 are kept as digits and turned into the frame every frame, so the same word
 means the same place on a phone; and the hue move rides the move ladder so the
-masks reach it. `<<field:>>` and regions remain open. The order below is kept
+masks reach it. Regions remain open (`<<field:>>` came on 24 Dec, as `math`). The order below is kept
 as it was written, because it was right.*
 
 *Then the colour family (`sat`, `bright`, `dim`, 30d9b97) and what the first

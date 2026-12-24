@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It leaves you a word for when you are back.** A presence has hours nobody watches, with its
+- **2026-12-24** (latest) — **It can write the maths of its own body.** A part of `<<make:>>` may be a surface by its
+  equations: `math "x=(3+cos(v))*cos(u), y=sin(v), z=(3+cos(v))*sin(u)"`, or `r` alone, how far out in each direction,
+  with `hue` to colour it by its own maths. LANGUAGE.md had asked for this as `<<field:>>`, compiled for the graphics
+  card, and it waited on the stall that costs. The motes stand on it instead, as they do on every other part, so nothing
+  is compiled: `src/formula.mjs` reads the maths into a few small functions, knows only a listed set of words, cannot
+  loop, and refuses the rest. A place where it runs off to infinity is a hole. Six to a body; in holograms too.
+  `test/formula.test.mjs`.
+- **2026-12-24** — **It leaves you a word for when you are back.** A presence has hours nobody watches, with its
   room left open or with no page at all, and coming home after them was silent. In such a moment it may leave one line,
   `<<tell: ...>>` (`tags.mjs parseTell`; asked for only there: `server.mjs TELL_LINE`), and it is on the screen as its
   person comes in, with how long ago (`left.mjs`, `src/left.mjs`). One line waits, the newest; it is shown once, to them

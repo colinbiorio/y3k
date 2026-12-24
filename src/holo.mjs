@@ -24,7 +24,7 @@
 // THE STAGE: x to the person's right, y up, z toward them, each about -9 to 9,
 // the same space `make` draws in. Nothing is recentred: where a thing is said to
 // be is where it is, so a scene can have a small boat low on the left.
-import { MAKE_MAX_PARTS, readMade } from './make.mjs';
+import { MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
 
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
@@ -235,6 +235,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
         for (const piece of m[1].split('|')) {
           const nm = /^\s*([a-z][a-z0-9_]{0,23})\s*:\s*(.+)$/i.exec(piece), o = [], got = readMade(nm ? nm[2] : piece, colorOf, o)?.[0];
           if (o.length) note('part of this I could not read', o.join(' '));
+          if (got?.k === 'math' && (at.make || []).filter((x) => x.k === 'math').length >= MAKE_MAX_MATHS) { note('too many equations', piece); continue; }
           if (!got || (at.make?.length || 0) >= MAKE_MAX_PARTS) { if (got) note('too many parts', piece); continue; }
           const n = (at.make ||= []).length, name = nm?.[1].toLowerCase(), said = name && !own(FN, name) && !own(CONST, name) && !READS.includes(name) ? name : null;
           if (name && !said) note(`${name} is a word of mine already, so it cannot be a part`, piece);
