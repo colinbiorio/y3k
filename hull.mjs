@@ -35,17 +35,15 @@ try {
 } catch { /* the log about damage must never itself block boot */ }
 
 let pending = null;
-function persist() {
-  if (pending) return;
-  pending = setTimeout(() => {
-    pending = null;
-    try {
-      const tmp = FILE + '.tmp';
-      writeFileSync(tmp, JSON.stringify(log));
-      renameSync(tmp, FILE);
-    } catch { /* a hull that cannot write still flies */ }
-  }, 2000);
+function writeNow() {
+  clearTimeout(pending); pending = null;
+  try {
+    const tmp = FILE + '.tmp';
+    writeFileSync(tmp, JSON.stringify(log));
+    renameSync(tmp, FILE);
+  } catch { /* a hull that cannot write still flies */ }
 }
+function persist() { pending ||= setTimeout(writeNow, 2000); }
 
 // One incident. Same (where, what) within a day increments a count instead of
 // adding a line — the log records that something keeps happening, not spam.
@@ -113,3 +111,4 @@ export function sweepStores() {
   }
 }
 sweepStores(); // runs at import — before any store module parses its file
+if (pending) writeNow(); // what it found is written down now: a server stopped in its first seconds lost it
