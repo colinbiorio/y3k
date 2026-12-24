@@ -366,7 +366,7 @@ await ok('a conversation is started with a room of 250,000 tokens unless the per
   assert.ok((await a.cmd({ cmd: 'audit.tail', n: 30 })).entries.some((x) => x.kind === 'compact.set' && x.window === 500000));
   a.done();
   // the next conversation is given what was chosen
-  createStore(join(base, 'cfg-room-chosen')).setConfig({ compact: { window: 150000 } });   // (offered no more, 0.3.52, and still held)
+  createStore(join(base, 'cfg-room-chosen')).setConfig({ compact: { window: 150000 } });   // (offered no more, 0.3.51, and still held)
   const b = await room('room-chosen');
   assert.equal((await spawnOf(b, 'room-chosen')).compactWindow, '150000');
   b.done();
