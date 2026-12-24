@@ -6,13 +6,9 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-24** (latest) — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
-  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. **Passwords:** a wrong
-  one was counted after it was checked, so any number sent at once were all looked at, and five wrong ones from anyone kept
-  the owner out. Now a try is counted first, for the account however it is named and by who is asking (`auth.mjs`
-  `takeTry`): the one guessing is stopped and the owner, elsewhere, is not. The password asked for again (closing an account,
-  a recovery code, a new password) is counted too. **A live room** was sent the text of whatever its presence read, its
-  letters and its shelf among it, and anyone could ask for the whole of a shelf text while it was open: now it is told that
-  it is reading something of its own, and none of it. The presence is told to keep to itself what it was told in private.
+  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
+  pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
+  password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
   **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
   has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
   **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
@@ -25,6 +21,10 @@ top, and move "(latest)" to it.*
   one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
   only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
   every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
+  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
+  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.
