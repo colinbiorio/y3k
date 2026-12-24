@@ -57,7 +57,7 @@ import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
-import { HOLO_MAX_TEXT, moveName, readHolo, readMoves } from './src/holo.mjs';
+import { HOLO_MAX_TEXT, holoWhole, moveName, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
@@ -5643,11 +5643,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
         sse('begun', {});
-        let text = '', scenes = 0;
+        let text = '', scenes = 0, sent = 0;
         const take = (c) => {
           text = (text + c).slice(0, HOLO_MAX_TEXT);
-          const n = (text.match(/^\s*scene\b/gim) || []).length;
-          if (n !== scenes) { scenes = n; sse('scene', { n }); }
+          // a scene begins, so the ones before it are whole: they go now, and can be watched while this one is written
+          const { n, cut } = holoWhole(text);
+          if (n !== scenes) { scenes = n; sse('scene', { n, add: text.slice(sent, cut) }); sent = cut; }
         };
         const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
           { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);

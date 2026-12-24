@@ -27,7 +27,8 @@ of its own, hosted by their account. The rails around the room are its places.
   a place in the room, flights. What it wears persists (`worn.mjs`).
 - **Holograms** (`src/holo.mjs`, `src/holo-stage.js`, `src/holo-player.js`,
   `holograms.mjs`) — a film it composes for its own body ahead of time, about
-  half a minute, every mote under its control, played like a video. The
+  half a minute, every mote under its control, played like a video, from its
+  first scenes on while the rest is still being written. The
   movements it writes stay in its library and serve in ordinary speech too.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
   [`MIND.md`](MIND.md)) — one memory (glimpse / short / long, consolidated by

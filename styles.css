@@ -6370,7 +6370,7 @@ body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"
 .holo .holo-forget { padding: 0 10px; font-size: 13px; }
 .holo-title { min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .holo-time { flex: none; padding-right: 6px; color: var(--muted, #9aa3ad); font-variant-numeric: tabular-nums; }
-.holo[data-state="making"] .holo-title::before {
+.holo:is([data-state="making"], [data-wait]) .holo-title::before {
   content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 10px 0 4px; border-radius: 50%; background: #e8ebef; animation: cv-pulse 1.8s ease-in-out infinite;
 }
 .holo-line, .holo-words { display: none; }
