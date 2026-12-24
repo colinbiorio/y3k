@@ -546,6 +546,7 @@ function holoOf(h) {
   const line = (v) => (typeof v === 'string' && v.trim() ? v.slice(0, 600) : null), o = {};
   if (line(h.make)) o.make = line(h.make); else if (line(h.play)) o.play = line(h.play);
   if (/^[a-z]{2,14}$/.test(h.move?.name || '')) o.move = { name: h.move.name, what: line(h.move.what) || h.move.name };
+  if (typeof h.living === 'string' && h.living.trim()) o.living = h.living.slice(0, 1200);     // how it moves until it says otherwise
   return Object.keys(o).length ? { holo: o } : {};
 }
 function reachOf(p) {

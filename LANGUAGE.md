@@ -151,6 +151,12 @@ it and it is easy to over-credit a system you already built.
   lesson is in `holograms.mjs`). `~do NAME~` in speech makes one movement of its
   library on that word. This is the one place codegen came after all: each film
   is compiled into its own programs when it loads, before it plays.
+- **Living** (since 2026-12-24, `readLiving` in `src/holo.mjs`):
+  `<<living: x += .4*sin(t + y0); glow = 1 + .3*voice; when quiet > 30: sigh>>`
+  is how the body moves from then on, every frame, until the next one. The same
+  arithmetic, and it can feel who is there: `voice`, `them`, `thinking`,
+  `quiet`, `near nx ny`. `when CONDITION: MOVEMENT` and `every 40s: MOVEMENT`
+  do a movement by themselves.
 - **Surface knobs**: count, grain, mesh, glow, turn, trail.
 - **The pinch**: two slots, an anchor direction plus a displacement plus a
   reach, von Mises falloff (`PINCH_REACH = 9`), in the body's LOCAL space so the

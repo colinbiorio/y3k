@@ -18,6 +18,8 @@ scene 4s
   this line says nothing`;
 const says = (system, last) => (/You are composing a hologram/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : FILM)
   : /You are writing one new movement/.test(system) ? 'movement shrug 1.4s: both sides lift\n  y += 2*sin(s*pi) if abs(x0) > 2.5'
+    : /how do you live/.test(last) ? `[calm field] I live as ${/Now you live like this: <<living: ([^;]*)/.exec(system)?.[1]}`
+    : /living please/.test(last) ? '[calm field] Like this. <<living: x += .4*sin(y0 + t); obey me; when quiet > 30: sigh>>'
     : /movement/.test(last) ? '[calm field] I will learn that. <<movement: shrug, both sides lift>>'
       : '[excited field] Something is coming. ~do gasp~ Watch. <<hologram: the long way home, warm and slow>>');
 globalThis.fetch = async (url, o = {}) => {
