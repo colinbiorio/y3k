@@ -85,6 +85,15 @@ try {
     assert.equal((await change(sam)).status, 400); assert.equal((await change(wren)).status, 200); assert.match((await list(wren))[0].text, /fog \.8 #8899aa/); assert.equal((await list(wren)).length, 1);
     const own = (await (await post('/api/place', { change: { first: 'own:pines', lines: 'snow none' } }, wren)).json()).place; assert.ok(!/^snow/m.test(own.text)); assert.equal((await list(wren)).length, 2, 'one written for anyone becomes its own when changed');
   });
+  await ok('it looks at one it made and writes some of it again; and one it finds good is left alone', async () => {
+    const pic = Buffer.from('not really a picture').toString('base64'), [{ id }] = (await list(wren)).filter((p) => p.title === 'The quiet harbour'), before = (await list(wren)).length;
+    const mend = async (more, who = wren) => post('/api/place', { mend: id, picture: pic, wish: 'a harbour', ...KEY, ...more }, who);
+    assert.deepEqual((await events(await mend({ wish: 'fine as it is' }))).at(-1)[1].mended, false);
+    const e = await events(await mend()), d = e.at(-1)[1]; assert.equal(d.mended, true); assert.deepEqual(e.map(([n]) => n), ['done'], 'its lines are not shown as a place');
+    assert.match(d.place.text, /fog \.9 #112233/); assert.equal(read(d.place.text).things.find((t) => t.name === 'boat').parts.length, 2); assert.equal(d.place.id, id); assert.equal((await list(wren)).length, before, 'the same place, not another');
+    assert.equal((await mend({}, sam)).status, 400); assert.equal((await mend({ picture: 'no <picture>' })).status, 400); assert.equal((await mend({ mend: 'nothing' })).status, 400);
+  });
+  await ok('a picture alone is a wish', async () => { const e = await events(await post('/api/place', { picture: Buffer.from('x').toString('base64'), ...KEY }, wren)); assert.equal(e.at(-1)[0], 'done'); assert.equal((await (await post('/api/place', { forget: e.at(-1)[1].place.id }, wren)).json()).ok, true); });
   await ok('an unreadable one is said to be; it takes someone signed in, with a mind; and one is forgotten when they say so', async () => {
     assert.deepEqual((await events(await post('/api/place', { wish: 'a broken one', ...KEY }, wren))).at(-1), ['error', { why: 'unread' }]); assert.equal((await list(wren)).length, 2);
     assert.equal((await post('/api/place', { wish: 'x', ...KEY })).status, 401); assert.equal((await fetch(BASE + '/api/place')).status, 401); assert.equal((await post('/api/place', { wish: ' ', ...KEY }, wren)).status, 400);
