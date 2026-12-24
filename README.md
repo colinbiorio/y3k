@@ -61,6 +61,12 @@ of its own, hosted by their account. The rails around the room are its places.
   chosen or described human voice whose waveform drives the body. When a voice
   service refuses a sentence, the page says why (`voice-providers.mjs`
   refusalOf) and the browser's voice speaks it.
+- **Hearing** (`src/address.mjs`) — with the microphone on, it tells what is
+  said to it from what is only said near it: by its name (whatever its person
+  called it), by whether they were just talking, and by where they face when
+  head tracking is on. Judged on the page. A line for someone else goes no
+  further, and the presence is told only that there was one. One tap says it
+  was wrong; Settings → Voice switches it off.
 - **The eye and the hands** (`src/perceive.js`, `src/handview.js`,
   `src/twohand.js`, `src/reach.js`, [`REACH.md`](REACH.md), [`SENSES.md`](SENSES.md))
   — on-device face and hand tracking (MediaPipe, downloaded only when switched

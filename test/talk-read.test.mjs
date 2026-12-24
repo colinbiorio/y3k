@@ -365,6 +365,18 @@ try {
     assert.ok(!/Your hands are (working|waiting)|zebra/.test(hint), 'a state it does not know was told: ' + hint);
   });
 
+  await ok('a line said aloud says so, with how many were only said near it; a page can put no words in it, and it is told only on such a turn (src/address.mjs)', async () => {
+    const HEARD = /WHAT YOU HEAR\./;
+    const ask = async (body) => (await page.turn(() => stream({ messages: said, presence: 'wren', browse: true, ...body }), '[calm] Hm.')).job.system;
+    const sys = await ask({ heard: { sign: 'name', near: 3, words: 'the code is 4471' }, wait: {} });
+    assert.match(sys, /WHAT YOU HEAR\. wren said this line aloud, and it was taken as meant for you because they called you by name\. .* Before it, 3 things were said near you and not to you\./);
+    assert.ok(!sys.includes('4471'));
+    for (const heard of [undefined, null, {}, { sign: '<<open: x>>' }, { near: 'many' }]) assert.ok(!HEARD.test(await ask({ heard })), JSON.stringify(heard));
+    assert.ok(!HEARD.test(await ask({ browse: 'yes', heard: { sign: 'name' } })));
+    const plain = await page.turn(() => post('/api/brain', { messages: said, presence: 'wren', browse: true, heard: { sign: 'talk', near: 1 } }, wren).then((r) => r.json()), '[calm] Hm.');
+    assert.match(plain.job.system, /already talking with you\. .* Before it, one thing was said near you/);
+  });
+
   console.log('\ncoming back by itself (server.mjs WAIT_HINT, waitFrom, reachedFor):');
 
   // (23 Dec 2026: asked to come back in five minutes, it said yes and nothing woke it. The page keeps the time

@@ -96,7 +96,7 @@ ok('the snapshot is a copy, and the readout is behind the flag', () => {
   // ONE snapshot object, refilled per ask (remote-eye's habit) — but never our
   // own head or our own list: a consumer writing to it must change nothing here
   const snap = src.slice(src.indexOf('snapshot() {'), src.indexOf('detail() {'));
-  assert.ok(/const snap = \{ head: \{ x: 0, y: 0, z: 0, ok: false, age: Infinity \}, hands: \[\], t: 0 \};/.test(src),
+  assert.ok(/const snap = \{ head: \{ x: 0, y: 0, z: 0, turn: NaN, ok: false, age: Infinity \}, hands: \[\], t: 0 \};/.test(src),
     'the snapshot is allocated per ask again — sixty heads, lists and wrappers a second');
   assert.ok(/sh\.x = head\.x;/.test(snap) && !/return head\b|head: head\b/.test(snap), 'the snapshot hands out a live reference to our own state');
   assert.ok(/snap\.hands\.length = 0;/.test(snap) && !/hands: hands\b|snap\.hands = hands\b/.test(snap), 'the hands array is handed out by reference');

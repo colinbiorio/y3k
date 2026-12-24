@@ -34,6 +34,8 @@
 // Turn the readout on with ?reach — same shape as ?perf. Inert without it.
 // ============================================================================
 
+import { turnOf } from './address.mjs';   // how far a head is turned from the screen
+
 // Pinned, deliberately, and served from here (src/vendor/tasks-vision@1.0.1,
 // byte-for-byte the published package; until 2026-11-05 from jsDelivr, so the
 // one script on the site that came from a third party). The path IS the
@@ -307,7 +309,7 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
   // ---- what the outside world reads ---------------------------------------
   // One object, rewritten in place, handed out as a shallow copy. Consumers
   // poll it; nobody gets a reference they could mutate under us.
-  const head = { x: 0, y: 0, z: 0, ok: false, age: Infinity, seenAt: 0 };
+  const head = { x: 0, y: 0, z: 0, turn: NaN, ok: false, age: Infinity, seenAt: 0 };
   const hands = [];
   let t = 0;
 
@@ -604,6 +606,7 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
       head.x = -m[12];
       head.y = m[13];
       head.z = m[14];
+      head.turn = turnOf(m);   // how far it is turned from the screen (address.mjs: is it being spoken to?)
       head.from = 'matrix';
     } else {
       // The documented fallback, kept live rather than kept in a comment: the
@@ -613,6 +616,7 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
       head.x = -(n.x - 0.5);
       head.y = -(n.y - 0.5);
       head.z = eyeSpan(lm);
+      head.turn = NaN;
       head.from = 'landmarks';
     }
     // Carried regardless, because the open question about the matrix's noise
@@ -802,11 +806,11 @@ export function createPerceive({ camera, video, onStatus = null, onError = null 
   // with the camera on or off, and a fresh head, list and wrapper each time
   // was garbage made sixty times a second for nothing. Still a copy of our
   // state: writing to it changes nothing in here.
-  const snap = { head: { x: 0, y: 0, z: 0, ok: false, age: Infinity }, hands: [], t: 0 };
+  const snap = { head: { x: 0, y: 0, z: 0, turn: NaN, ok: false, age: Infinity }, hands: [], t: 0 };
   const api = {
     snapshot() {
       const sh = snap.head;
-      sh.x = head.x; sh.y = head.y; sh.z = head.z; sh.ok = head.ok; sh.age = head.age;
+      sh.x = head.x; sh.y = head.y; sh.z = head.z; sh.turn = head.turn; sh.ok = head.ok; sh.age = head.age;
       snap.hands.length = 0;
       for (let i = 0; i < hands.length; i++) snap.hands.push(hands[i]);
       snap.t = t;
