@@ -22,14 +22,17 @@
 //  - It rests when nobody watches: if no page has asked how it is for
 //    IDLE_MS, it is stopped. A life running all night on someone's plan,
 //    unseen, would be no gift.
+//  - Asleep, the page is shown days it lived (0.3.49, dream.mjs): read from its
+//    journal and its pictures, with nothing thinking and nothing written.
 //  - What reaches it is what lucid's window allows: the mode, a move, a line
 //    spoken to it, the pace, stop.
 
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { spawnChild, stopChild, ndjson } from './proc.mjs';
 import { claudeEnv } from './adapters/claude.mjs';
+import { createDream } from './dream.mjs';
 
 export const IDLE_MS = 10 * 60 * 1000;
 export const MOVES = ['forward', 'back', 'left', 'right', 'up', 'down', 'stay'];
@@ -85,6 +88,9 @@ export function createLife({ ask, audit, env = process.env, config = () => ({}),
   let asking = null;
 
   const at = () => lucidAt({ env, config: config() });
+  // where the life is kept: lucid's own folder, or where its flags say (a test's scratch life never dreams the real one)
+  const kept = () => { const a = extraArgs(env), i = a.indexOf('--life'), eq = a.find((x) => x.startsWith('--life=')); return resolve(at().dir, eq ? eq.slice(7) : (i >= 0 && a[i + 1]) || 'life'); };
+  const memories = createDream({ dir: kept });
   const running = () => !!child && child.exitCode == null && child.signalCode == null;
 
   // the watchdog: a life nobody has looked at for idleMs rests
@@ -171,6 +177,10 @@ export function createLife({ ask, audit, env = process.env, config = () => ({}),
     return out;
   }
 
+  // asleep: a scene of a day it lived, and the pictures of it (dream.mjs)
+  const dream = (c) => (running() ? { ok: true, awake: true, scene: null, people: [] } : memories.dream(c));
+  const picture = (c) => memories.picture(c);
+
   function act(c) {
     if (!running()) return { ok: false, code: 'not-running', error: 'The life is not running.' };
     const line = lineFor(c);
@@ -215,5 +225,5 @@ export function createLife({ ask, audit, env = process.env, config = () => ({}),
 
   function dispose() { clear(watch); stop('y3kode stopped'); }
 
-  return { status, start, state, act, stop, dispose };
+  return { status, start, state, act, stop, dream, picture, dispose };
 }

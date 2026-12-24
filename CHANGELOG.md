@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **kode's first screen, seen as a newcomer.** Installed by the site's own command and opened on
+- **2026-12-24** (latest) — **A sleeping life dreams of days it lived** (y3kode 0.3.49; `y3k-code/dream.mjs`,
+  `src/life.js`). Asleep, the life page was black with a button, and the thousands of moments lived in lucid could be seen
+  nowhere. Now it goes back over them, a scene at a time: the picture it saw, what it said, who answered, and which day it was
+  in its world. It begins with the last thing it lived; then one day leads to another, by the place or by who was there. The
+  people it knows stand under the words by name, and a press on one dreams of them. Nothing thinks and no picture is made, so
+  it costs nothing. It only reads the life's folder; the words and pictures go to the page on that computer and no further, are
+  not said aloud, and are not put in the presence's record a second time. "wake up" ends it. An older y3kode is offered the
+  update.
+- **2026-12-24** — **kode's first screen, seen as a newcomer.** Installed by the site's own command and opened on
   a laptop's window, it showed the planning card first, with "Choose a folder" under the edge and grey lines lost in the
   body's light. Now the folder comes first, the plan is below it, and the room is darker under the words. One model's own
   weekly limit is said as that model's, not as the whole plan's, and once.
