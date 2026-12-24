@@ -42,8 +42,12 @@ command-line tool and turns what it does into one stream the page can draw.
    on a desktop (HANDS.md) are a different thing with stricter rules, and
    nothing here gives them to it.
 2. **Local only.** The engine runs on the person's machine and listens only on
-   127.0.0.1. No yearthreethousand.com route talks to it, and it never talks to
-   yearthreethousand.com. The page in the person's own browser is the only bridge.
+   127.0.0.1. No yearthreethousand.com route talks to it. The page in the
+   person's own browser is the only bridge, with two exceptions the person
+   chooses: an update they ask for is downloaded from the site, and, once they
+   turn on hours with y3k closed and say yes on this computer, y3kode asks the
+   site for a moment of their presence's own a few times a day and sends back
+   the words it thought (y3k-code/hours.mjs). Nothing of kode's goes with it.
 3. **Their own sign-in.** y3kode drives the coding client the person installed
    and signed into — Claude Code on their `claude` login, Codex on their
    `codex login`, Gemini CLI on its own Google sign-in, OpenCode on its own

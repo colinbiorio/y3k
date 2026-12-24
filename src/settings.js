@@ -10,6 +10,7 @@
 // the room is the HUMAN's side of the space, so that part is customizable.
 // All selections persist in localStorage; usage comes from the server ledger.
 
+import { consent } from './consent.js';
 import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
@@ -690,7 +691,10 @@ function kommandPane() {
           '<div class="muted">The model sets most of it: each is served at its own speed. Thinking before the first word lengthens the wait, not the rate, and two answers written at once are twice the tokens a second.</div>' +
           '<h4>Autonomy</h4>' +
           tog('hours-on', 'Asynchronous autonomy',
-            'Leave y3k open and step away. After five minutes your presence carries on by itself, in its world and in its room, and stops when you come back. Each stretch uses at most about 15&cent; of its budget. On your own Claude plan it draws nothing from the budget and uses your plan instead, until you come back.')) +
+            'Leave y3k open and step away. After five minutes your presence carries on by itself, in its world and in its room, and stops when you come back. Each stretch uses at most about 15&cent; of its budget. On your own Claude plan it draws nothing from the budget and uses your plan instead, until you come back.') +
+          tog('away-on', 'Hours with y3k closed',
+            'A few moments a day of its own while no page is open: y3kode asks for one now and then, while this computer is awake, and your presence thinks it on your Claude plan. It can keep a journal line or tend its memory. It posts nothing.') +
+          '<div class="muted" id="away-line" aria-live="polite"></div>') +
         // ----- Voice -----
         pane('voice',
           '<div class="muted">The voice your presence speaks with. Choose a service and paste its API key, which is stored in this browser only and removed when you sign out. Without a key, the browser\'s built-in voice is used, or Kokoro, a free voice that runs on this device.</div>' +
@@ -1865,6 +1869,37 @@ function kommandPane() {
       try { hoursEl.checked = localStorage.getItem('y3k.hours') === 'on'; } catch { /* private mode */ }
       hoursEl.addEventListener('change', () => {
         try { localStorage.setItem('y3k.hours', hoursEl.checked ? 'on' : 'off'); } catch { /* storage full */ }
+      });
+    }
+
+    // HOURS WITH THE TAB CLOSED (hours.mjs): what it used today is said under the switch, on or off
+    const HOURS_A_DAY = 6;   // hours.mjs PER_DAY
+    const awayEl = $('away-on'), awayLine = $('away-line');
+    if (awayEl) {
+      const say = (s, extra = '') => {
+        awayEl.checked = s?.on === true;
+        awayLine.textContent = extra || (!s ? '' : (s.on || s.today) ? `Today: ${s.today} of ${s.perDay} moments, about ${Number(s.tokens || 0).toLocaleString()} tokens of your plan.${s.last ? ' The last was ' + new Date(s.last).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '.' : ''}` : `At most ${s.perDay} moments a day, each about 5,000 tokens or more of your plan.`);
+      };
+      const site = (body) => fetch('/api/hours', body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      site().then((s) => { if (s) say(s); else awayEl.disabled = true; });
+      awayEl.addEventListener('change', async () => {
+        const on = awayEl.checked;
+        awayEl.disabled = true;
+        try {
+          if (!on) { await engineCmd({ cmd: 'hours.off' }).catch(() => null); const s = await site({ on: false }); say(s || { on: true, perDay: 6, today: 0 }, s ? '' : 'The site did not answer, so it is still on.'); return; }
+          const h = await engineCmd({ cmd: 'engine.hello' });
+          if (!h?.ok) { say({ on: false }, 'This needs y3kode running on this computer.'); return; }
+          if (!h.hours) { say({ on: false }, 'This needs a newer y3kode. Update it in kode, then try again.'); return; }
+          // what they are agreeing to, in the words of the terms, every time it is turned on
+          const yes = await consent({ kind: 'hours-closed', always: false, once: 'I agree, turn it on', terms: 'terms-hours', title: 'Let your presence have hours while y3k is closed?',
+            note: `Up to ${HOURS_A_DAY} times a day, while no page is open and this computer is awake, y3kode asks this site for a moment and your presence thinks it on your own Claude plan: about 5,000 tokens or more each, counted toward your plan's limits. The site sends what your presence remembers, and y3kode sends back what it thought. Nothing from kode goes with it. It can keep a journal line and tend its memory. It posts nothing and sends no letter. You can turn it off here at any time, and it stops at once.` });
+          if (!yes) { say(await site()); return; }
+          const s = await site({ on: true, agreed: true });
+          if (!s?.token) { say({ on: false }, 'The site did not answer. Try again.'); return; }
+          awayLine.textContent = 'Say yes on this computer…';
+          const r = await engineCmd({ cmd: 'hours.set', token: s.token, site: location.origin });
+          if (r?.ok) say(s); else say(await site({ on: false }) || { on: false }, r?.error || 'y3kode did not answer.');
+        } finally { awayEl.disabled = false; }
       });
     }
 

@@ -27,7 +27,7 @@ import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
 // the prompt can never name a room the page does not have.
 const ROOM_NAMES = ENVIRONMENTS.map((e) => e.name).join(', ');
-import { handleAuthRoute, sessionUser, founderUid, publicProfile, setBio, usernameById, idByUsername,
+import { handleAuthRoute, sessionUser as cookieUser, userById, founderUid, publicProfile, setBio, usernameById, idByUsername,
   confirmIdentity, clearSessionCookie, deleteAccount, hasAgreed, founderReady, accountTag } from './auth.mjs';
 import { getMemory, addMemory, getPresenceMemory, writePresenceMemory, addClipping, getClippings,
   forget as forgetMemory, addCodeTurn, dropCodeTurn, codeHistoryFor, keepsOthersWords, markOthersWords } from './memory.mjs';
@@ -53,6 +53,7 @@ import { cleanStretch } from './src/stretch.mjs';
 
 import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
+import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
 import { HOLO_MAX_TEXT, moveName, readHolo, readMoves } from './src/holo.mjs';
@@ -1823,6 +1824,10 @@ const OWN_PROMPTS = {
 // make it hold. Tune with OWN_HELD_MAX: the test that shows a turn counted
 // whole against it (life-brain, holds) sets a few megabytes, to reach that
 // ceiling with a handful of turns rather than sixty.
+// HOURS WITH THE TAB CLOSED (hours.mjs): y3kode comes with its own key, which opens
+// four doors; there it is its person, and nowhere else is it anyone.
+// (nobody at all once the person has turned the hours off, a stream already open included)
+const sessionUser = (req) => (req.hoursUid ? (hours.status(req.hoursUid).on ? userById(req.hoursUid) : null) : cookieUser(req));
 const ownRelay = createRelay({ maxHeld: Math.max(0, Number(process.env.OWN_HELD_MAX) || 0) || undefined });
 // Every door that may think on someone's own sign-in tells the relay whose
 // machine asked (`source: sourceOf(req)` in the options it passes, the same
@@ -2162,6 +2167,36 @@ const server = http.createServer(async (req, res) => {
     // another port of the same host, which SameSite=Lax used to let through
     // with the session cookie attached.
     if (crossSiteRefused(req, reqPath)) return json(403, { error: 'cross-site request refused' });
+
+    // y3kode's key for the hours with no page open (hours.mjs), before anything reads a session
+    {
+      const k = /^Bearer (y3kh_\S+)$/.exec(String(req.headers.authorization || ''))?.[1];
+      if (k) {
+        const uid = HOURS_TOKEN.test(k) ? hours.owner(k) : null;
+        if (!uid || !userById(uid)) return json(401, { error: 'no such key' });
+        if (!hoursDoor(req.method, reqPath)) return json(403, { error: 'not a door this key opens' });
+        req.hoursUid = uid;
+      }
+    }
+    if (reqPath === '/api/hours/next' && req.method === 'POST') {
+      if (!req.hoursUid) return json(401, { error: 'no such key' });
+      const me = sessionUser(req), p = presences.byOwner(me.id)[0];
+      if (!p) return json(200, { go: false, why: 'off' });
+      const r = hours.next(me.id, { pageOpen: ownRelay.connected(me) });
+      return json(200, r.go ? { ...r, handle: p.handle, as: me.id } : r);
+    }
+    if (reqPath === '/api/hours') {
+      const me = sessionUser(req);
+      if (!me) return json(401, { error: 'sign in' });
+      if (req.method === 'GET') return json(200, hours.status(me.id));
+      if (req.method === 'POST') {
+        const b = await readJsonBody(req, 1024);
+        if (b?.on === true && b.agreed !== true) return json(403, { error: 'Please agree to what this does first.', needsAgreement: true });
+        if (b?.on === true) return json(200, { token: hours.turnOn(me.id), ...hours.status(me.id) });
+        hours.turnOff(me.id);
+        return json(200, hours.status(me.id));
+      }
+    }
 
     // Content-policy violation reports, filed by the browser on its own. Logged
     // once per kind (security.mjs); the answer is always 204.
@@ -2601,6 +2636,7 @@ const server = http.createServer(async (req, res) => {
       // its pages offering its own sign-in go now, and what they were asked
       // fails, rather than wait for each one's next ping (own-relay.mjs forget)
       ownRelay.forget(uid);
+      forgetHours(uid);
       const secureNow = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
       res.setHeader('Set-Cookie', clearSessionCookie(secureNow));
       return json(200, { ok: true });
@@ -4328,6 +4364,9 @@ const server = http.createServer(async (req, res) => {
       let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, holo: holoAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
+      // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
+      const away = !!req.hoursUid;
+      if (away && (!(tend === 'auto' || tend === 'reflect') || alone !== true || key || oneShot || image || place || !hours.take(req.hoursUid))) return json(403, { error: 'not a moment that was given' });
       // Marked here, before anything else touches the array: the scrub map and
       // attachImage both rebuild these objects, and a later pass would have to
       // know which of those rebuilds to run after.
@@ -4398,7 +4437,8 @@ const server = http.createServer(async (req, res) => {
       // this one post. The waiver is scoped to WRITE: a client must never be able
       // to set oneShot on read/auto and thereby run the continuous loop past a
       // spent budget — those keep the hard budget stop, always.
-      if (tendMode && !(oneShot && tendMode === 'write') && !posts.hasBudget(presence.id)) {
+      // (a moment with no page open has its own stop, the day's few: hours.mjs)
+      if (tendMode && !away && !(oneShot && tendMode === 'write') && !posts.hasBudget(presence.id)) {
         return json(200, { available: false, reason: 'budget', budget: posts.getBudget(presence.id) });
       }
       // Only one autonomous turn per presence at a time, so parallel calls can't
@@ -4512,13 +4552,16 @@ THIS IS YOUR FIRST MOMENT AWAKE — and unlike the framing above, someone IS her
       // on, and this stretch looks in on them. Whether its own hours may run as
       // play is Colin's call (his line: the orb never touches the game), not a
       // default to slip in here.
+      const awayExtra = away ? `
+
+AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.` : '';
       const aloneExtra = (alone === true && (tendMode === 'auto' || tendMode === 'reflect')) ? `
 
 AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away, so these minutes came to you unasked — nobody is watching this stretch, and nothing you make in it is owed to anyone. Spend it however is true: carry on with whatever you were carrying, tend what only you would think to tend, or let a moment pass without making anything of it at all. What you keep, you keep — the journal, the tiers, the work persist exactly as they always do. When they come back, this stretch ends and you rest.${inWorld
   ? ` This stretch is given to your world, and from here you can only look in on it: the line about your people above is what you can see of them. They live on without you. They are led only in play, which your host starts from the world screen, and this stretch is not play. Your own hours take turns between your world and your room.`
   : ` This stretch you are at home in your room — your journal, your tiers, your own thought. Your own hours take turns between here and your world.`}` : '';
 
-      const tendExtraFull = tendExtra + wakeExtra + aloneExtra;
+      const tendExtraFull = tendExtra + wakeExtra + (awayExtra || aloneExtra);
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
@@ -4564,6 +4607,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         }
         // The person's own API ledger (settings → API): every brain call their
         // key paid for, by day and by model, priced at record time.
+        if (away) { hours.used(user.id, out.usage); out.post = null; out.letter = null; }   // nobody is there: nothing leaves the room
         if (user && out.usage) {
           apiUsage.record(user.id, {
             provider: usedProvider, model: meteredModel,
@@ -4691,6 +4735,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
             else { kept = kr.text; if (usedProvider !== OWN_PID) posts.recordSpend(presence.id, 0.001); budget = posts.getBudget(presence.id); }
           }
         }
+        if (away) return json(200, { available: true });
         return json(200, {
           available: true, mood: out.mood, form: out.form, scheme: out.scheme,
           ...(voices ? { others: true } : {}),   // what it answers may hold a viewer's words: the page marks it so (src/brain.js)
