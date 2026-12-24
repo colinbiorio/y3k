@@ -452,6 +452,7 @@ enterApp.now = function enterAppNow() {
     // comes behind the intro
     (veil ? veil.opened : Promise.resolve()).then(() => waits?.resume());
     const coded = revealCode(health);
+    revealBell();           // notifications, for someone signed in
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
     showThinking();         // and what is thinking, under the house's name
@@ -1412,6 +1413,18 @@ const codeLink = {
       return r.ok ? d : null;
     } catch { return null; }
   },
+  // A NOTIFICATION FROM KODE'S PAGE (server.mjs /api/notices; src/code/away.mjs): THAT the coder stopped, asked or
+  // finished while they were elsewhere. A kind and a few facts (a folder's name, a time), never a word of it.
+  async notice(kind, facts = {}) {
+    if (!account) return false;
+    try {
+      const r = await fetch('/api/notices', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...facts, as: account.id, do: 'add', kind }) });
+      const d = await r.json().catch(() => ({}));
+      if (reloaded(d)) return false;   // this page is another account's now
+      if (r.ok) social.noticesLook();  // (the bell on this page counts it too, for when they are back at it)
+      return r.ok;
+    } catch { return false; }
+  },
   // THE CHECKLIST (server.mjs /api/code/list): the list when there is no `op`, or one change to it, `by` the person or
   // by its presence ('ai'). → { ok, list, item, why }, or null when the site did not answer
   async list(op = null, by = 'you') {
@@ -1988,6 +2001,15 @@ $('nav-orb').addEventListener('click', () => showHome());
 $('nav-search').addEventListener('click', () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('search'); });
 $('nav-feed').addEventListener('click', () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('feed'); });
 $('nav-live').addEventListener('click', () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('live'); });
+// NOTIFICATIONS (src/notices.js): the bell is there once someone is signed in, and begins to look then
+$('nav-notices')?.addEventListener('click', () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('notices'); });
+function revealBell() {
+  const b = $('nav-notices');
+  if (!b) return;
+  b.hidden = !account;
+  fitRailBulge();
+  if (account) social.noticesLook();
+}
 $('nav-profile').addEventListener('click', () => {
   // Your OWN profile opens first — the presence you host has its own, one tap
   // away on the switch at the top.

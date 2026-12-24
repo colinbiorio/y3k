@@ -1,0 +1,114 @@
+// THE NOTIFICATIONS PAGE, AND THE BELL'S COUNT (24 Dec 2026; the site's half is notices.mjs).
+//
+// Colin, 23 Dec 2026: "a notifications page -- this should be added to the left side of the nav bar as a new glyph."
+//
+// One list, newest first: who it is from (kode and the folder, or their presence's name), what happened, and when,
+// said in this device's own clock (src/notice-words.mjs). What is new is marked while they look at it, and counted on
+// the bell until they have. The bell looks once a minute while the page is shown, and when it is shown again.
+// Nothing here is spoken, and no mind is asked: the words were made from facts.
+import { sayOf, fromOf, inKode, clock } from './notice-words.mjs';
+import { ago } from './when.mjs';
+import { reloaded } from './brain.js';
+
+export const LOOK_MS = 60_000;
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+// getAccount(): who is signed in, or null · kodeWay(): the way to kode from this device (a function), or null where
+// there is none · onCount(n): the bell's number
+export function createNoticesView({ getAccount, kodeWay = () => null, onCount = () => {}, now = Date.now } = {}) {
+  let grid = null, list = [], unread = 0, loaded = false, failed = false, timer = 0, watching = false, asking = null;
+
+  // one call to the door: a read, or a change (`body`). → what it answered, or null (signed out, offline, another's page)
+  async function ask(body) {
+    const a = getAccount?.();
+    if (!a?.id) { list = []; unread = 0; loaded = false; onCount(0); return null; }
+    try {
+      const r = body
+        ? await fetch('/api/notices', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: a.id, ...body }) })
+        : await fetch('/api/notices?as=' + encodeURIComponent(a.id), { cache: 'no-store' });
+      const d = await r.json().catch(() => null);
+      if (reloaded(d)) return null;   // this page is another account's now
+      if (!d || !Array.isArray(d.notices) || getAccount?.()?.id !== a.id) return null;
+      list = d.notices; unread = Math.max(0, Number(d.unread) || 0); loaded = true; failed = false;
+      onCount(unread);
+      return d;
+    } catch { return null; }
+  }
+
+  function row(n) {
+    const t = now();
+    const li = el('li', 'nt' + (n.seen ? '' : ' nt-new'));
+    const head = el('div', 'nt-head');
+    head.append(el('span', 'nt-from', fromOf(n)), el('span', 'nt-when', [ago(t - n.t), clock(n.t, t)].filter(Boolean).join(' · ')));
+    li.append(head, el('p', 'nt-say', sayOf(n, t)));
+    if (n.kind === 'word' && n.foreign) li.append(el('p', 'nt-note', 'Written after it had read someone else\'s words.'));
+    const acts = el('div', 'nt-acts');
+    const way = inKode(n) ? kodeWay() : null;
+    if (way) {
+      const go = el('button', 'nt-go', 'open kode'); go.type = 'button';
+      go.addEventListener('click', () => way());
+      acts.append(go);
+    }
+    const x = el('button', 'nt-x', 'remove'); x.type = 'button';
+    x.addEventListener('click', async () => { x.disabled = true; if (await ask({ do: 'remove', id: n.id })) draw(); else x.disabled = false; });
+    acts.append(x);
+    li.append(acts);
+    return li;
+  }
+
+  function draw() {
+    if (!grid) return;
+    const box = el('section', 'nt-page');
+    box.setAttribute('aria-label', 'notifications');
+    if (!getAccount?.()?.id) box.append(el('p', 'nt-empty', 'Notifications are kept with your account. Sign in to see yours.'));
+    else if (!loaded) box.append(el('p', 'nt-empty', failed ? 'The site did not answer. Try again in a moment.' : 'Looking…'));
+    else if (!list.length) {
+      box.append(el('p', 'nt-empty', 'Nothing yet.'),
+        el('p', 'nt-hint', 'When the coder in kode stops, asks you something or finishes while you are away, it is said here, on any device you are signed in on. So is a word your AI leaves for you.'));
+    } else {
+      const fresh = list.filter((n) => !n.seen).length;
+      const bar = el('div', 'nt-bar');
+      const clear = el('button', 'nt-clear', 'clear all'); clear.type = 'button';
+      clear.addEventListener('click', async () => { clear.disabled = true; if (await ask({ do: 'clear' })) draw(); else clear.disabled = false; });
+      bar.append(el('span', 'nt-count', fresh ? `${fresh} new` : 'nothing new'), clear);
+      const ul = el('ul', 'nt-list');
+      for (const n of list) ul.append(row(n));
+      box.append(bar, ul);
+    }
+    grid.replaceChildren(box);
+  }
+
+  // Read them, show them with what is new still marked, and only then say they were seen: the bell goes quiet, and
+  // the marks stay for this look.
+  async function refresh() {
+    if (asking) return asking;
+    asking = (async () => {
+      const d = await ask(null);
+      failed = !d && !!getAccount?.()?.id;
+      draw();
+      if (d && unread && list.length) await ask({ do: 'seen', upTo: list[0].t });
+    })().finally(() => { asking = null; });
+    return asking;
+  }
+
+  // the bell's own look: the count only, unless the page is open (then it is the page's)
+  const look = () => (grid ? refresh() : ask(null));
+  const shown = () => { if (document.visibilityState !== 'hidden') look(); };
+  // Begin looking (once): now, each minute while the page is shown, and when it is shown again.
+  function watch() {
+    if (watching) { look(); return; }
+    watching = true;
+    document.addEventListener('visibilitychange', shown);
+    timer = setInterval(shown, LOOK_MS);
+    look();
+  }
+
+  return {
+    // the contract of a view (social.js showView): open(grid), and close(), which every change of view calls
+    async open(g) { grid = g; draw(); await refresh(); },
+    close() { grid = null; },
+    watch, look,
+    stop() { clearInterval(timer); timer = 0; watching = false; document.removeEventListener('visibilitychange', shown); },
+  };
+}

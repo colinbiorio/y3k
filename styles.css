@@ -7212,3 +7212,40 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .ck-add { display: flex; align-items: flex-start; gap: 8px; padding: 7px 4px 7px 22px; }
 .ck-plus { width: 18px; text-align: center; color: #8b93a3; font-size: 17px; line-height: 24px; }
 .ck-new::placeholder { color: #8b93a3; }
+
+/* NOTIFICATIONS (src/notices.js, 24 Dec 2026): a column to read, as the feed is, and the count on the bell. */
+.home-grid.mode-notices { display: block; max-width: 592px; margin: 0 auto; }
+.nt-page { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 48px; }
+.nt-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.8rem; color: var(--muted); }
+.nt-clear, .nt-go, .nt-x {
+  background: none; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; color: inherit;
+  font: inherit; font-size: 0.78rem; padding: 6px 13px; min-height: 32px; cursor: pointer;
+}
+.nt-clear:hover, .nt-go:hover, .nt-x:hover { background: rgba(255, 255, 255, 0.07); }
+.nt-clear:focus-visible, .nt-go:focus-visible, .nt-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.nt-clear:disabled, .nt-x:disabled { opacity: 0.5; cursor: default; }
+.nt-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.nt {
+  position: relative; padding: 15px 18px 13px; border-radius: 18px; color: var(--muted);
+  background: var(--frost-grain, none), rgba(255, 255, 255, 0.035); border: 1px solid transparent;
+}
+.nt-new { border-color: rgba(255, 255, 255, 0.3); background: var(--frost-grain, none), rgba(255, 255, 255, 0.07); }
+.nt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 0.76rem; }
+.nt-from { font-weight: 600; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-new .nt-from::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--ink); vertical-align: 1px; }
+.nt-when { flex: none; }
+.nt-say { margin: 7px 0 0; font-size: 0.95rem; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.nt-note { margin: 6px 0 0; font-size: 0.76rem; }
+.nt-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.nt-empty { margin: 56px 0 0; text-align: center; font-size: 1rem; color: var(--ink); }
+.nt-hint { margin: 8px auto 0; max-width: 430px; text-align: center; font-size: 0.84rem; line-height: 1.55; color: var(--muted); }
+#nav-notices { position: relative; }
+.nav-badge {
+  position: absolute; top: 12px; right: 8px; z-index: 2; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px; background: #fff; color: #0b0b12; font: 700 12px/20px system-ui, -apple-system, sans-serif;
+  text-align: center; pointer-events: none;
+}
+.nav-badge[hidden] { display: none; }
+@media (max-width: 900px) {
+  .nav-badge { top: 0; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10.5px; line-height: 17px; }
+}

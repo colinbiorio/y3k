@@ -154,6 +154,16 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // wherever you are in the house.
   const onNeedsYou = (on) => $('nav-code')?.classList.toggle('needs-you', !!on);
   const mine = createMine({ toast: toastOnce });
+  // NOTIFICATIONS (src/notices.js, 24 Dec 2026): the page, and the count on its bell. It comes when the bell first
+  // looks (someone is signed in), or when it is first opened.
+  const bell = (n) => {
+    const b = $('nav-notices'), dot = b?.querySelector('.nav-badge');
+    if (!b || !dot) return;
+    dot.textContent = n > 9 ? '9+' : String(n); dot.hidden = !n;
+    b.setAttribute('aria-label', n ? `notifications, ${n} new` : 'notifications');
+  };
+  const notices = later(async () => (await import('./notices.js')).createNoticesView({ getAccount, onCount: bell,
+    kodeWay: () => { const c = $('nav-code'); return c && !c.hidden ? () => showView('code') : null; } }), { sorry });
   const frequencies = later(async () => (await import('./frequencies.js')).createFrequencies({ toast: toastOnce }), { sorry });   // real physics is the invariant (9 Nov 2026)
 
   // --- avatars ---------------------------------------------------------------
@@ -223,13 +233,14 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     const mode = 'mode-' + (v === 'orb' ? 'feed' : v);
     for (const el of [$('home-grid'), $('home-panel')]) {
       if (!el) continue;
-      el.classList.remove('mode-feed', 'mode-search', 'mode-live', 'mode-profile', 'mode-chess', 'mode-twenty', 'mode-world', 'mode-mine', 'mode-code', 'mode-life', 'mode-frequencies');
+      el.classList.remove('mode-feed', 'mode-search', 'mode-live', 'mode-profile', 'mode-chess', 'mode-twenty', 'mode-world', 'mode-mine', 'mode-code', 'mode-life', 'mode-frequencies', 'mode-notices');
       el.classList.add(mode);
     }
     $('nav-feed').classList.toggle('on', v === 'feed');
     $('nav-search').classList.toggle('on', v === 'search');
     $('nav-live').classList.toggle('on', v === 'live');
     $('nav-profile').classList.toggle('on', v === 'profile');
+    $('nav-notices')?.classList.toggle('on', v === 'notices');
     // These three had no lit state at all: you could be standing in the world
     // and the rail would not say so. The glyph you are inside should be lit.
     $('nav-mine').classList.toggle('on', v === 'mine');
@@ -254,7 +265,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     // feed with filters that had nothing to filter.
     $('discover-filters').hidden = v !== 'search';
     if (v !== 'search') $('discover-live').hidden = true;
-    $('home-title').textContent = v === 'search' ? 'discover' : v === 'live' ? 'live now' : v === 'profile' ? '' : inGames ? 'games' : v === 'world' ? 'the world' : v === 'mine' ? 'the mine' : v === 'frequencies' ? 'frequencies' : v === 'code' ? 'code' : v === 'life' ? 'life' : 'feed';
+    $('home-title').textContent = v === 'search' ? 'discover' : v === 'live' ? 'live now' : v === 'profile' ? '' : inGames ? 'games' : v === 'world' ? 'the world' : v === 'mine' ? 'the mine' : v === 'frequencies' ? 'frequencies' : v === 'code' ? 'code' : v === 'life' ? 'life' : v === 'notices' ? 'notifications' : 'feed';
     if (v === 'feed') renderFeed();
     else if (v === 'live') renderLive();
     else if (v === 'search') { loadPresences(); setTimeout(() => $('home-search').focus(), 60); }
@@ -266,6 +277,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     else if (v === 'frequencies') frequencies.open($('home-grid'));
     else if (v === 'code') openCode();
     else if (v === 'life') lifeView.open($('home-grid'));
+    else if (v === 'notices') notices.open($('home-grid'));
     if (v !== 'code' && codeView?.isOpen()) { codeView.close(); code?.react('closed'); }
     if (v !== 'chess') chess.close();
     if (v !== 'twenty') twenty.close();
@@ -273,6 +285,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     if (v !== 'mine') mine.close();
     if (v !== 'frequencies') frequencies.close();
     if (v !== 'life') lifeView.close();
+    if (v !== 'notices') notices.close();
   }
   // THE GAMES' CHOOSER (2026-10-19): two chips under the title, chess and
   // twenty questions. Each is its own view, so chess opens, closes and keeps
@@ -1714,5 +1727,5 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
+  return { enterHome, leaveHome, showView, noticesLook: () => notices.get().then((r) => r.watch(), () => {}), lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
 }

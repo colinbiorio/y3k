@@ -30,6 +30,7 @@ export const COPIED = {
   '.mind.json': ['mind', byPresence],
   '.patterns.json': ['noticed', byPresence],
   '.left.json': ['leftForYou', byPresence],
+  '.notices.json': ['notifications', (d, me) => own(d, me.uid)],
   '.library.json': ['shelf', (d, me) => byPresence(d?.shelves, me)],
   '.letters.json': ['lettersReceived', (d, me) => byPresence(d?.boxes, me)],
   '.checklist.json': ['checklist', byPresence],

@@ -421,6 +421,7 @@ export function mountAppMercury() {
     ['nav-games', (el) => ({ svgEl: svgOf(el), size: S(70) })],
     ['nav-world', (el) => ({ svgEl: svgOf(el), size: S(70) })],
     ['nav-search', (el) => ({ svgEl: svgOf(el), size: S(70), thicken: 1.35 })],
+    ['nav-notices', (el) => ({ svgEl: svgOf(el), size: S(70), thicken: 1.35 })],   // the bell (src/notices.js)
     ['nav-orb', () => ({ shape: 'ring', size: S(70) })],
     ['nav-collapse', (el) => ({ svgEl: svgOf(el), size: S(26), viscosity: 2.2 })],
     ['nav-collapse-right', (el) => ({ svgEl: svgOf(el), size: S(26), viscosity: 2.2 })],

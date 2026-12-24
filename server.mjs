@@ -58,6 +58,7 @@ import { cleanStretch } from './src/stretch.mjs';
 import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
+import { notices, forgetNotices } from './notices.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
@@ -2268,6 +2269,25 @@ const server = http.createServer(async (req, res) => {
       const b = await readJsonBody(req, 1024);
       return json(200, { ok: !!p && left.heard(p.id, Number(b?.heard)) });
     }
+    // NOTIFICATIONS (notices.mjs; Colin, 23 Dec 2026): what happened while they were elsewhere, read by its person
+    // alone, on whichever device they open. GET → { notices, unread }. POST, from their own page: `add` (kode's page,
+    // which says only THAT the coder stopped, asked or finished: a kind and a few facts, never a word of it), `seen`
+    // { upTo }, `remove` { id }, `clear`. The page always says whose it is, and every answer is no-store.
+    if ((req.method === 'GET' || req.method === 'POST') && reqPath === '/api/notices') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const body = req.method === 'POST' ? await readJsonBody(req, 2 * 1024).catch(() => null) : { as: new URL(req.url, 'http://x').searchParams.get('as') };
+      if (forAnother(req, body?.as)) return json(409, RELOAD);
+      if (body?.as == null) return json(409, RELOAD);   // the page always says whose it is
+      const jsonNS = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      const theirs = () => ({ notices: notices.list(user.id), unread: notices.unread(user.id) });
+      if (req.method === 'GET') return jsonNS(200, theirs());
+      if (body.do === 'add') { const n = notices.add(user.id, body.kind, body, { page: true }); return jsonNS(n ? 200 : 400, { ok: !!n, ...theirs() }); }
+      if (body.do === 'seen') { notices.seen(user.id, Number(body.upTo)); return jsonNS(200, { ok: true, ...theirs() }); }
+      if (body.do === 'remove') return jsonNS(200, { ok: notices.remove(user.id, String(body.id ?? '')), ...theirs() });
+      if (body.do === 'clear') return jsonNS(200, { ok: notices.clear(user.id), ...theirs() });
+      return jsonNS(400, { ok: false, error: 'unknown' });
+    }
     if (reqPath === '/api/hours') {
       const me = sessionUser(req);
       if (!me) return json(401, { error: 'sign in' });
@@ -2734,6 +2754,7 @@ const server = http.createServer(async (req, res) => {
       worn.forget(pids);       // what it was wearing
       holograms.forget(pids);  // what it composed, and its movements
       forgetLeft(pids);        // a line it left for them
+      forgetNotices(uid);      // their notifications
       forgetImports(pids);     // which airden bundles it took in
       safety.forget(uid, pids);
       for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
@@ -4799,7 +4820,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // publish kind, below: 5 Dec 2026).
           if (presence && out.journal) journal.addEntry(presence.id, out.journal);
         }
-        if (out.tell && (away || aloneExtra)) left.leave(presence.id, out.tell, { foreign: carriesOthers || held });   // only from hours nobody watches
+        if (out.tell && (away || aloneExtra)) {   // only from hours nobody watches
+          const kept = left.leave(presence.id, out.tell, { foreign: carriesOthers || held });
+          // ...and it is among their notifications, wherever they open the site next (notices.mjs)
+          if (kept) notices.add(presence.ownerUid, 'word', { text: kept.text, name: presence.name, foreign: kept.foreign === true });
+        }
         // <<recall:>> reaches into the whole journal; what it once kept rides the
         // response so the client can hand it to the presence's next moment.
         let recalled = null;

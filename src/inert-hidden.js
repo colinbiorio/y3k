@@ -39,7 +39,7 @@ const keepsOver = (c) => !!(c.classList?.contains('modal') || c.classList?.conta
   || /^(script|style|link|template)$/i.test(c.tagName || ''));
 // ESCAPE, IN A ROOM FOR READING, IS THE WAY HOME (24 Dec 2026): it did nothing there, and the orb's glyph was a dozen
 // Tabs away. Not in the world, the games, kode or the life, where the key is theirs; and never over words being written.
-export const READING = ['nav-feed', 'nav-search', 'nav-live', 'nav-profile'];
+export const READING = ['nav-feed', 'nav-search', 'nav-live', 'nav-profile', 'nav-notices'];
 export function leaveRoom(e, doc) {
   const orb = doc.getElementById('nav-orb'), t = e.target;
   if (!orb || !READING.some((id) => doc.getElementById(id)?.classList?.contains('on'))) return false;

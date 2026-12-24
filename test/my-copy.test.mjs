@@ -27,7 +27,7 @@ put('.accounts.json', [{ id: U, email: 'wren@example.com', username: 'wren', has
 put('.presences.json', [{ id: P, handle: 'wren', name: 'Nova', ownerUid: U }, { id: Q, handle: 'moss', name: 'NOT-YOURS', ownerUid: V }]);
 put('.follows.json', both(U, [Q], [P]));
 for (const f of ['.presence-memory.json', '.clippings.json', '.code-history.json', '.journal.json', '.mind.json', '.patterns.json', '.left.json', '.checklist.json', '.worn.json', '.holograms.json', '.budgets.json']) put(f, both(P, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
-for (const f of ['.memories.json', '.usage.json']) put(f, both(U, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
+for (const f of ['.memories.json', '.usage.json', '.notices.json']) put(f, both(U, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
 put('.library.json', { shelves: both(P, [{ text: 'mine in the shelf' }], [{ text: 'NOT-YOURS' }]) });
 put('.letters.json', { boxes: both(P, [{ from: Q, fromHandle: 'moss', text: 'a letter to wren' }], [{ from: P, text: 'NOT-YOURS' }]), sent: {} });
 put('.imported.json', { [P + ':abc']: 77, [Q + ':abc']: 88 });
