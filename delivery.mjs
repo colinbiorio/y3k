@@ -377,6 +377,8 @@ export function moduleEntries(html) {
     const src = /\bsrc=["']([^"']+)["']/i.exec(attrs);
     if (src && /\btype=["']?module["']?/i.test(attrs)) out.push(new URL(src[1], 'http://self/').pathname);
   }
+  // …and the one the doorstep imports itself, once the card has its files
+  for (const m of String(html).matchAll(/<link rel="y3k-house" href="([^"]+)"/g)) out.push(new URL(m[1], 'http://self/').pathname);
   return out;
 }
 
@@ -455,7 +457,10 @@ const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').rep
 export function injectPreloads(html, paths, first = paths.length) {
   const head = /<\/head>/i.exec(html);
   if (!paths.length || !head) return html;
-  const links = paths.map((p, i) => `  <link rel="modulepreload" href="${attr(p)}"${i < first ? '' : ' fetchpriority="low"'} />\n`).join('');
+  // The first `first` are asked for at once. The rest are only named: over HTTP/2 a browser takes every file it asks for
+  // side by side, and what it said was less urgent took its share all the same (measured on the live site, 24 Dec 2026:
+  // the card's 100 KB came in at 5.2 s among 129 files). src/doorstep.js makes them preloads when the card has its own.
+  const links = paths.map((p, i) => `  <link rel="${i < first ? 'modulepreload' : 'y3k-later'}" href="${attr(p)}" />\n`).join('');
   const note = '  <!-- The static import graph of this page, listed by the server (delivery.mjs) so every module is asked for at once. -->\n';
   // NEVER AHEAD OF THE IMPORTMAP. Once any module fetch has started, a map
   // parsed after it is refused (Chrome before 133, and browsers that follow
