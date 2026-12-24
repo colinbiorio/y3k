@@ -22,6 +22,19 @@ const plain = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^
 
 /** What Settings shows of them: every place there is, and what can be done. Filled in by createPlaces. */
 export const standing = { all: FIRST_PLACES.map((p) => ({ ...p, first: true })), changed: () => {}, make: null, forget: null };
+const opened = (src) => new Promise((yes) => { const i = new Image(); i.onload = () => yes(i); i.onerror = () => yes(null); i.src = src; });
+/** The picture they gave, drawn again: small enough to send, and without what a camera writes into a file (where it was taken). */
+async function redrawn(b64, side = 1000) {
+  const i = await opened('data:;base64,' + b64); if (!i) return null; const k = Math.min(1, side / Math.max(i.width, i.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+}
+/** The picture they gave, and the place made from it, in one picture side by side: one is all that a mind is sent. */
+async function beside(photo, seen, h = 500) {
+  const [a, b] = await Promise.all([opened('data:image/jpeg;base64,' + photo), opened(seen)]); if (!a || !b) return null;
+  const w = Math.min(900, Math.round(a.width * h / a.height)), c = document.createElement('canvas'), ctx = c.getContext('2d'), wide = Math.round(b.width * h / b.height); c.width = w + 12 + wide; c.height = h;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, h); const k = Math.max(w / a.width, h / a.height); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); ctx.drawImage(a, (w - a.width * k) / 2, (h - a.height * k) / 2, a.width * k, a.height * k); ctx.restore(); ctx.drawImage(b, w + 12, 0, wide, h);
+  return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+}
 /** Three colours of its sky and one of its ground: a place at a glance. */
 export function swatch(text) {
   const p = readPlace(text, { colorOf }); if (!p) return '';
@@ -86,10 +99,11 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
   }
   // IT LOOKS AT WHAT IT MADE, once, when all of it stands: a picture of the place without the body goes to the same mind,
   // and what it writes again changes under them. Never when they have gone elsewhere, or changed it themselves.
-  async function look(p, wish) {
+  async function look(p, wish, photo = null) {
     const still = () => looks() && here() && !doc.hidden && room() === p.id && find(p.id)?.text === p.text;
-    if (job || !still()) return; const picture = body.placePicture?.(800, 500)?.split(',')[1]; if (!picture) return;
-    const ctl = job = new AbortController(); ctl.looking = true; const r = await write({ mend: p.id.slice(4), picture, wish }, ctl); if (job === ctl) job = null;
+    if (job || !still()) return; const seen = body.placePicture?.(800, 500); if (!seen) return;
+    const picture = (photo && await beside(photo, seen)) || seen.split(',')[1]; if (job || !still()) return;
+    const ctl = job = new AbortController(); ctl.looking = true; const r = await write({ mend: p.id.slice(4), picture, wish, ...(photo ? { from: true } : {}) }, ctl); if (job === ctl) job = null;
     if (!r.mended) return; const q = mineOf(r.done), i = mine.findIndex((o) => o.id === q.id); if (i < 0) return;
     mine[i] = q; if (room() === q.id) { put(q.id, q.text); store(q); note('It looked at the place, and mended it.'); } tell();
   }
@@ -105,9 +119,10 @@ export function createPlaces({ body, fields, said, note, enter, here = () => tru
       if (!put(DRAFT, whole)) return;
       if (!up && here()) { up = true; enter(DRAFT); }
     };
+    if (picture) picture = await redrawn(picture) || picture;
     const { done, why } = await write({ wish, now: now && !picture ? now.text : '', said: said(), ...(picture ? { picture } : {}) }, mineNow, (add) => { text += add; const n = placeWhole(text); if (n > cut) { cut = n; show(text.slice(0, n)); } });
     if (job === mineNow) job = null;
-    if (done) { const p = mineOf(done); mine = [p, ...mine].slice(0, 24); put(p.id, p.text); tell(); if (!up || room() === DRAFT) { if (here()) go(p); } note(`${p.title}. It is kept: it can be gone back to by name.`); setTimeout(() => look(p, wish), SETTLED_MS); return true; }
+    if (done) { const p = mineOf(done); mine = [p, ...mine].slice(0, 24); put(p.id, p.text); tell(); if (!up || room() === DRAFT) { if (here()) go(p); } note(`${p.title}. It is kept: it can be gone back to by name.`); setTimeout(() => look(p, wish, picture), SETTLED_MS); return true; }
     if (up && room() === DRAFT) enter(leftFrom === DRAFT ? 'room' : leftFrom);          // half a place is not left standing
     note(why === 'key' ? 'It cannot make a place until it has a mind to think with.' : why === 'limit' ? 'Its plan or key is at its limit for now, so the place was not made.' : 'The place did not come out this time.');
     return false;

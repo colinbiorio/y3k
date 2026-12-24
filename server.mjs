@@ -5887,7 +5887,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       try {
         const mem = getPresenceMemory(pres.id);
         const system = placeSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 4000), host: user.username, held: keepsOthersWords(pres.id), mending: !!mend });
-        const ask = mend ? mendAsk({ text: dataSafe(mend.text), wish, host: user.username }) : placeAsk({ wish, picture: !!pic, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
+        const ask = mend ? mendAsk({ text: dataSafe(mend.text), wish, host: user.username, from: b?.from === true }) : placeAsk({ wish, picture: !!pic, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 400)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();

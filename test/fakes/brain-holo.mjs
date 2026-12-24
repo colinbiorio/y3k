@@ -17,7 +17,7 @@ scene 4s
   color blue
   this line says nothing`;
 const says = (system, last) => (/You are composing a hologram/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : FILM)
-  : /This picture is the place you wrote/.test(last) ? (/fine as it is/.test(last) ? 'good' : 'fog .9 #112233\nthing boat 5 0 -18 size 2 on sea')
+  : /the place you wrote, as it stands/.test(last) ? (/fine as it is/.test(last) ? 'good' : 'fog .9 #112233\nthing boat 5 0 -18 size 2 on sea')
   : /You are making the place you are in/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : readFileSync(new URL('./place.txt', import.meta.url), 'utf8').trim())
   : /You are writing one new movement/.test(system) ? 'movement shrug 1.4s: both sides lift\n  y += 2*sin(s*pi) if abs(x0) > 2.5'
     : /how do you live/.test(last) ? `[calm field] I live as ${/Now you live like this: <<living: ([^;]*)/.exec(system)?.[1]}`

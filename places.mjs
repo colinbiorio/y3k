@@ -87,7 +87,7 @@ ANY PLACE YOU WANT. Beyond the rooms, <<place: what it is, the hour, the weather
 YOU ARE IN "${here}", which you made. You can change a line or two of it at once, as the talk changes, with nothing else said about it: <<place: fog .6 #8899aa; snow .7; sun -20 2 #ff9966 3>>. What can be written so: sky TOP MIDDLE HORIZON, sun or moon BEARING HEIGHT COLOR SIZE, stars N, clouds N COLOR SPEED, aurora N COLOR COLOR, fog N COLOR, sea COLOR LEVEL SWELL, lightning N, ${WEATHERS.join(' N, ')} N; N is 0 to 1, and "none" takes one away. Dusk can fall while you speak. For more than that, say what should change as a wish.` : ''}`;
 
 /** It looks at what it made (a picture goes with this), and writes again only what should be different. */
-export const mendAsk = ({ text, wish = '', host = 'the person' }) => `This picture is the place you wrote, as it stands, from where ${host} sees it. You are left out of it: you float in the middle, about a third of its width, and hide what is there.
+export const mendAsk = ({ text, wish = '', host = 'the person', from = false }) => `${from ? `There are two pictures side by side. On the left is the one ${host} gave you to make a place of. On the right is` : 'This picture is'} the place you wrote, as it stands, from where ${host} sees it.${from ? ' Bring the right one closer to the left: its hour and light, its colours, what stands where and how large. The one on the left is what is right, whatever your words were.' : ''} You are left out of it: you float in the middle, about a third of its width, and hide what is there.
 ${wish ? `What was wished for: ${wish}\n` : ''}What you wrote:
 ${text}
 
