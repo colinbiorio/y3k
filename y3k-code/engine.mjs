@@ -305,7 +305,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   const selves = new Map();   // sid → cleanSelf
   // whose each conversation is (ownerHash), from the index and every session begun since; null for one begun before
   const owners = new Map();
-  const earlier = createEarlier({ fileOf: (sid) => eventsFile(sid), meta: (sid) => ({ ownerH: owners.get(sid) || null }) });
+  const earlier = createEarlier({ fileOf: (sid) => eventsFile(sid), meta: (sid) => ({ ownerH: owners.get(sid) || null, aside: !!sessions.get(sid)?.aside }) });
   const ownerOf = (sid) => (typeof sid === 'string' ? owners.get(sid) || null : null);
   const withOrb = (m, sid) => {
     const base = door();

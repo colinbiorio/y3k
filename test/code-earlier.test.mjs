@@ -74,6 +74,8 @@ try {
     write('new', [started('old'), mine('harbour 3')]);
     assert.deepEqual((await find('new', 'harbour')).map((p) => [p.text, p.ago]), [['harbour 1', 1], ['harbour 3', 0]]);
     write('ring', [started('ring'), got('harbour 4')]);
+    const beside = createEarlier({ fileOf: file, meta: (sid) => ({ ownerH: 'me', aside: sid === 'new' }) });
+    assert.deepEqual((await beside.search('new', 'harbour')).passages.map((p) => p.text), ['harbour 3'], 'a second opinion read the conversation beside it');
     assert.equal((await find('ring', 'harbour')).length, 1, 'one that names itself ends');
   });
 

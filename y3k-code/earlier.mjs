@@ -97,7 +97,7 @@ export function standing(chain) {
   return out;
 }
 
-// fileOf(sid): its record's path. meta(sid): its row in the index ({ ownerH }), or null.
+// fileOf(sid): its record's path. meta(sid): its row in the index ({ ownerH, aside }), or null.
 export function createEarlier({ fileOf, meta }) {
   // this conversation and the ones it continues, newest first
   async function chainOf(sid) {
@@ -117,7 +117,9 @@ export function createEarlier({ fileOf, meta }) {
         if (e?.prior && !c.prior) { c.prior = e.prior; c.priorCut = Number.isInteger(e.priorCut) ? e.priorCut : null; }
         return false;
       });
-      chain.push(c); at = c.prior;
+      chain.push(c);
+      // (a second opinion has only its own: the conversation it was asked beside may be another company's coder's)
+      at = meta(at)?.aside ? null : c.prior;
     }
     return { chain, whole };
   }
