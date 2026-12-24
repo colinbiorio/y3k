@@ -281,7 +281,7 @@ await ok('the stylesheet: above the curtain, the whole spectrum, the first paint
 await ok('the first paint knows a browser someone has signed in on', () => {
   const boot = read('src/boot-gfx.js');
   assert.match(boot, /if \(get\('y3k\.been'\) === '1'\) root\.setAttribute\('data-been', '1'\);/);
-  assert.match(read('src/main.js'), /const BEEN = 'y3k\.been';/, 'main.js writes the mark under another name');
+  assert.match(read('src/doorstep.js'), /const BEEN = 'y3k\.been';/, 'main.js writes the mark under another name');
 });
 
 await ok('the door: an account comes in through the intro, a guest still flares; kode is decided with the room', () => {
@@ -297,7 +297,7 @@ await ok('the door: an account comes in through the intro, a guest still flares;
   assert.match(main, /async function revealCode\(asked = fetch\('\/api\/health'\)\.then\(\(r\) => r\.json\(\)\)\) \{/);
   const ent = main.slice(main.indexOf('// THE ENTRANCE.'), main.indexOf('// A way through to the other world.'));
   assert.match(ent, /if \(!needsTerms\(\)\) intro\.play\(\{ fromBlack: true \}\);\s*else intro\.dismiss\(\);/, 'the remembered door does not go straight into the intro');
-  assert.match(ent, /intro\.dismiss\(\);[^\n]*\n\s*done\(\);/, 'a guest keeps the first paint\'s ring');
+  assert.match(ent, /intro\.dismiss\(\);[^\n]*\n\s*doorstep\.lift\(\);/, 'a guest keeps the first paint\'s ring');
   assert.match(main, /poured: \(\) => \(sdfMercury && merc\.whenPoured \? merc\.whenPoured\(\) : Promise\.resolve\(true\)\)/);
 });
 

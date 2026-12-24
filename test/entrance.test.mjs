@@ -116,6 +116,7 @@ ok('the guest door says what a guest can do', () => {
 });
 
 ok('the card opens on create for a first-timer, on sign in for anyone who has been', () => {
+  const main = read('src/doorstep.js');   // (the card's own file since 24 Dec 2026)
   assert.ok(main.includes("setAuthMode(hasBeen() ? 'signin' : 'signup');"), 'the opening mode no longer depends on having been here');
   assert.ok(!/^setAuthMode\('signin'\);/m.test(main), 'the card is forced back to sign in for everyone');
   // both ends of the mark survive a browser that refuses storage

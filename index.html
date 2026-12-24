@@ -26,6 +26,7 @@
   <!-- The font is on the critical path for every label on the page: fetch it
        in parallel with the stylesheet instead of after it. -->
   <link rel="preload" href="fonts/Supreme-Variable.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="cursive.webp" as="image" fetchpriority="high" />
   <!-- THE GRAPHICS TIER, BEFORE THE FIRST PAINT (src/boot-gfx.js). A classic
        script so it runs before <body> is parsed; external because inline
        scripts are allowed only by hash. Above the stylesheet so it never waits
@@ -806,7 +807,9 @@
   <!-- The feel engine (motion.dev, vendored+pinned) — a plain script so the
        global exists before any module asks src/motion.js for it. -->
   <script src="src/vendor/motion-13.1.1.js"></script>
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/doorstep.js"></script>
+  <!-- the house itself: nothing asks for it until the card has its files (src/doorstep.js, callHouse) -->
+  <link rel="y3k-house" href="src/main.js" />
   <!-- THE PORTAL. A way through to 4irden.com, which is Colin's other world:
        a simple tree in unimat at the top bar's left end (Colin, 2026-10-20:
        "let's change the airden glyph from the portal to just a simple tree

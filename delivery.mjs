@@ -377,6 +377,8 @@ export function moduleEntries(html) {
     const src = /\bsrc=["']([^"']+)["']/i.exec(attrs);
     if (src && /\btype=["']?module["']?/i.test(attrs)) out.push(new URL(src[1], 'http://self/').pathname);
   }
+  // …and the one the doorstep imports itself, once the card has its files
+  for (const m of String(html).matchAll(/<link rel="y3k-house" href="([^"]+)"/g)) out.push(new URL(m[1], 'http://self/').pathname);
   return out;
 }
 
@@ -418,7 +420,11 @@ export async function moduleGraph(root, html) {
   const seen = new Set();
   const paths = [];
   const deps = [];
-  let queue = moduleEntries(html);
+  // Entry by entry: the first one's modules are listed before any of the next's (index.html: the doorstep, then the house),
+  // and `first` says how many they are.
+  let first = 0;
+  for (const entry of moduleEntries(html)) {
+  let queue = [entry];
   while (queue.length) {
     // One level at a time, read in parallel, kept in discovery order.
     const level = [];
@@ -442,14 +448,19 @@ export async function moduleGraph(root, html) {
     });
     queue = next;
   }
-  return { paths, deps };
+  first ||= paths.length;
+  }
+  return { paths, deps, first };
 }
 
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-export function injectPreloads(html, paths) {
+export function injectPreloads(html, paths, first = paths.length) {
   const head = /<\/head>/i.exec(html);
   if (!paths.length || !head) return html;
-  const links = paths.map((p) => `  <link rel="modulepreload" href="${attr(p)}" />\n`).join('');
+  // The first `first` are asked for at once. The rest are only named: over HTTP/2 a browser takes every file it asks for
+  // side by side, and what it said was less urgent took its share all the same (measured on the live site, 24 Dec 2026:
+  // the card's 100 KB came in at 5.2 s among 129 files). src/doorstep.js makes them preloads when the card has its own.
+  const links = paths.map((p, i) => `  <link rel="${i < first ? 'modulepreload' : 'y3k-later'}" href="${attr(p)}" />\n`).join('');
   const note = '  <!-- The static import graph of this page, listed by the server (delivery.mjs) so every module is asked for at once. -->\n';
   // NEVER AHEAD OF THE IMPORTMAP. Once any module fetch has started, a map
   // parsed after it is refused (Chrome before 133, and browsers that follow
@@ -489,7 +500,7 @@ export async function appShell(root, filePath, st) {
       // A preload list is an optimisation; the page must never fail for it.
       console.error('[static] module graph walk failed; serving index.html without preloads:', e.message);
     }
-    const html = Buffer.from(injectPreloads(raw, graph.paths));
+    const html = Buffer.from(injectPreloads(raw, graph.paths, graph.first));
     shell = {
       file: filePath, mtimeMs: st.mtimeMs, size: st.size, checked: Date.now(),
       deps: graph.deps, preloads: graph.paths, html, etag: etagOf(html),

@@ -1,6 +1,7 @@
 // Wiring. Turns input (voice or text) into a brain reply, then drives the body
 // and the voice together so shape, color, and words land as one gesture.
 
+import * as doorstep from './doorstep.js';
 import { createBody } from './body.js';
 import { createGfx, createStepNotice } from './gfx.js';
 import { createEase } from './ease.js';
@@ -40,7 +41,7 @@ import { createOpenSites } from './open-sites.js';
 import { createWindows } from './windows.js';
 import { initMercury } from './mercury.js';
 import { initMercuryGL } from './mercury-gl.js';
-import { mountAppMercury, pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
+import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
 import { scrubTags, beatSplitter, parseKommand, colorAnchors } from './tags.mjs';
@@ -117,15 +118,10 @@ window.addEventListener('hashchange', () => {
   if (document.getElementById('nav-code')?.hidden === false) openCodeRoom(); else codeAsked = true;
 });
 
-// The buttons are liquid mercury. Preferred: the SDF particle system — each
-// glyph is its own body of liquid (the cursor slices into it and it heals; a
-// click clumps, pops into droplets, reforms). Without WebGL2, the older
-// SVG-filter look + whole-glyph transforms take over instead.
-let sdfMercury = false;
-try { sdfMercury = mountAppMercury(); } catch (err) { console.warn('[mercury]', err); }
-if (sdfMercury) {
-  document.body.classList.add('merc-sdf');
-} else {
+// The liquid is mounted by the doorstep (src/doorstep.js), which stands the card up while this file is still on its way.
+const cardUp = doorstep.arrived();
+const { sdfMercury, showLoginError, setAuthMode, hasBeen, markBeen } = doorstep;
+if (!sdfMercury) {
   initMercury(); // stretch toward the cursor, pop on click (whole-glyph)
   initMercuryGL().then((ok) => { if (ok) document.body.classList.add('merc-gl'); }).catch(() => {});
 }
@@ -476,44 +472,10 @@ enterApp.now = function enterAppNow() {
   else { inside(); setTimeout(() => { loginEl.style.display = 'none'; }, 1300); }
 };
 
-function showLoginError(msg) { if (loginErr) { loginErr.textContent = msg || ''; loginErr.hidden = !msg; } }
 // A reason goes once a field is edited, or once the browser's own check stops
 // a submit, so it never sits beside a message about a different field.
 loginForm?.addEventListener('input', () => showLoginError(''));
 loginForm?.addEventListener('invalid', () => showLoginError(''), true);
-
-// Toggle between creating an account and signing in.
-function setAuthMode(mode) {
-  if (!loginForm) return;
-  loginForm.dataset.mode = mode;
-  const signin = mode === 'signin';
-  $('login-tag').textContent = 'who are you?'; // fits both — identify yourself, or become someone
-  const email = $('login-email');
-  email.type = signin ? 'text' : 'email';
-  email.placeholder = signin ? 'email or username' : 'email';
-  email.setAttribute('aria-label', email.placeholder);   // its name is what it asks for (test/field-names.test.mjs)
-  email.autocomplete = signin ? 'username' : 'email';
-  $('login-pass').autocomplete = signin ? 'current-password' : 'new-password';
-  $('login-toggle').textContent = signin ? 'new here? create an account' : 'have an account? sign in';
-  // the age and terms are asked only of someone making a new account
-  const agree = $('login-agree');
-  if (agree) agree.hidden = signin;
-  showLoginError('');
-}
-// WHICH WAY THE CARD OPENS (2026-10-08; it was sign-in for everyone, so a
-// first-timer had to find "new here? create an account" in 12px muted type).
-// Someone who has never signed in on this browser meets "create an account"
-// first, with the age and terms questions in view; anyone who has meets
-// sign-in. The switch between them is one tap either way, so a returning
-// person on a new device (or with cleared storage) is not stuck. The mark is
-// written by enterApp, the one door every account comes through: a password,
-// a remembered session, Google or Apple, and the terms card.
-const BEEN = 'y3k.been';
-function hasBeen() { try { return localStorage.getItem(BEEN) === '1'; } catch { return false; } }
-function markBeen() { try { localStorage.setItem(BEEN, '1'); } catch { /* private mode: the card opens on create, one tap from sign in */ } }
-setAuthMode(hasBeen() ? 'signin' : 'signup');
-$('login-toggle')?.addEventListener('click', () =>
-  setAuthMode(loginForm.dataset.mode === 'signin' ? 'signup' : 'signin'));
 
 let authBusy = false;
 // (The door is told when the form is sent, door.sent(): words asking for a second press on the guest's door are taken
@@ -711,6 +673,8 @@ if (hasBeen()) intro.prepare();
     mo?.disconnect();   // whichever won, it has nothing left to watch for
   }
 
+  // The card is up already (src/doorstep.js) and the site has said "someone" since, from another tab: in, as after a sign-in
+  if (cardUp && who) { account = who; enterApp(); return; }
   if (who) {
     // REMEMBERED. The card is never shown at all — not shown and dismissed,
     // which is what the flash was. Straight from black into the intro, whose
@@ -738,20 +702,10 @@ if (hasBeen()) intro.prepare();
     if (enterApp.asGuest) { intro.dismiss(); document.body.classList.add('entered'); done(); curtain?.remove(); return; }
   }
 
-  // NOT REMEMBERED. The wordmark pours itself into being out of a droplet, and
-  // the rest of the card surfaces behind it a beat later — late enough that the
-  // mark is legible first, early enough that it reads as one movement.
+  // NOT REMEMBERED: the card (doorstep.js lift).
   intro.dismiss();   // the ring a returning browser's first paint showed fades with the curtain
-  done();   // curtain lifts on black + the poured wordmark, nothing else yet
-  const wrap = document.querySelector('.login-logo-wrap');
-  if (wrap && wrap.__merc && wrap.__merc.pour
-      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    wrap.__merc.pour({ delay: 260 });                 // after the curtain is off
-    setTimeout(() => document.body.classList.add('surfacing'), 900);
-  } else {
-    document.body.classList.add('surfacing');
-  }
-  setTimeout(() => { document.body.classList.add('entered'); if (curtain) curtain.remove(); }, 2400);
+  doorstep.lift();   // (unless it is up already)
+  doorstep.open();   // …and a press made before these buttons were wired is made now
 })();
 
 // A way through to the other world. It lights itself when it is first seen.
@@ -2911,6 +2865,7 @@ document.addEventListener('visibilitychange', () => leftWord.seen(!document.hidd
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
 // body itself. It takes the floor while it plays, as a stretch of its own speaking does.
 const holos = createHoloPlayer({
+  canvas: () => body.canvas, eachFrame: (fn) => body.eachFrame(fn),
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), name: presenceName, refused: reloaded,
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
