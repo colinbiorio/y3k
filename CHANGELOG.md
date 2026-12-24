@@ -13,6 +13,7 @@ top, and move "(latest)" to it.*
   it costs nothing. It only reads the life's folder; the words and pictures go to the page on that computer and no further, are
   not said aloud, and are not put in the presence's record a second time. "wake up" ends it. An older y3kode is offered the
   update.
+- **2026-12-24** — **A hologram can be saved as a video.** A link plays only here; a file goes anywhere. "save", beside "share", plays the film once and writes down what is drawn, with its words painted on and its music beside it (`src/holo-video.mjs`): an mp4 where the browser can make one, 1080 across, in the shape of the screen, up to sixty frames a second, with the site's name small at the foot. The buttons are not in it. On a computer it goes to the downloads; on a phone the film comes back with "keep it", which opens the phone's own sheet. It is made on the device and sent nowhere. Its words are written and not spoken: a browser's voice cannot be recorded, and a voice service would be paid for twice.
 - **2026-12-24** — **The card before the house** (`src/doorstep.js`). Someone new waited at black until all 129
   modules had arrived, three.js included, though the sign-in card needs four of them. Now those come first, the card
   stands and pours, and the rest arrives behind it: on an emulated slow phone the curtain lifts at 2.7 s where it lifted
