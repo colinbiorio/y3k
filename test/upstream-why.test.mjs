@@ -462,7 +462,7 @@ await ok('main.js gives the words back when the site could not be reached; airde
   // the returned words first, then anything typed since: the order they were written.
   // (2026-10-08: a turn whose attached picture did not fit is given back the
   // same way, brain.js `unsent`; test/media.test.mjs holds that half.)
-  assert.match(main, /if \(\(r\?\.why === 'offline' \|\| r\?\.unsent\) && !priv && text && !text\.startsWith\('\('\)\) \{\n\s+chatInput\.value = \[text, chatInput\.value\.trim\(\)\]\.filter\(Boolean\)\.join\('\\n'\);/);
+  assert.match(main, /if \(\(r\?\.why === 'offline' \|\| r\?\.unsent \|\| unheard\) && !priv && text && !text\.startsWith\('\('\)\) \{\n\s+chatInput\.value = \[text, chatInput\.value\.trim\(\)\]\.filter\(Boolean\)\.join\('\\n'\);/);
   assert.match(main, /why: result\?\.why \|\| null/, 'the turn does not carry its reason back to handle()');
   // with no reason named, the line a reply would say too: Claude Code on the
   // person's own plan, never "your AI provider in Settings → Brain"
@@ -543,6 +543,12 @@ async function streamed(body, cookie) {
   return { status: r.status, raw, events, error: events.find((x) => x.event === 'error')?.data };
 }
 // none of the provider's words: the key it echoed, or its message
+{ // and the site's own log: the line that hides a key, run as it is written
+  const src = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'), hide = new Function(src.slice(src.indexOf('function hideKeys(t)'), src.indexOf('\n', src.indexOf('function hideKeys(t)'))) + '; return hideKeys;')();
+  for (const k of ['sk-ant-api03-abcDEF_123-xyz', 'sk-proj-****abcd', 'sk-or-v1-0123456789abcdef', 'AIzaSyA1234567890abcdef', 'gsk_abcdefghijk']) assert.ok(!hide(`Incorrect API key: ${k}.`).includes(k.slice(0, 10)), k);
+  assert.equal(hide('Your credit balance is too low (429)'), 'Your credit balance is too low (429)');
+  for (const m of src.matchAll(/console\.error\(`\[[^`]*detail[^`]*`/g)) assert.match(m[0], /hideKeys\(/, m[0]);
+}
 const LEAK = /sk-ant-revoked|sk-ant-broke|sk-ant-midway|sk-quota|sk-fast|sk-or-broke|sk-ant-busy|sk-ant-unplugged|sk-ant-slow|sk-noaccess|sk-or-capped|invalid x-api-key|credit balance|current quota|Rate limit reached|Insufficient credits|Overloaded \(|ECONNREFUSED|aborted due to timeout|does not have access|Key limit exceeded/;
 
 try {

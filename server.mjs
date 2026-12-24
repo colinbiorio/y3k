@@ -86,7 +86,7 @@ import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCs
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
-import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf } from './delivery.mjs';
+import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
@@ -1237,7 +1237,9 @@ function takeUpload(uid, bytes) {
   return { release() { if (!held) return; held = false; uploads.who.delete(uid); uploads.bytes -= bytes; } };
 }
 
-async function safeText(r) { try { return (await r.text()).slice(0, 300); } catch { return ''; } }
+async function safeText(r) { try { return hideKeys((await r.text()).slice(0, 300)); } catch { return ''; } }
+// A provider's refusal can quote the key it refused, and what it says is written to the site's log: no key goes there.
+function hideKeys(t) { return String(t).replace(/\b(?:sk|xai|gsk|key|r8|hf|pk)[-_][\w*.-]{6,}|\bAIza[\w-]{10,}|\b[0-9a-f]{32,}\b/gi, '[key]'); }
 
 // Read an SSE response body and hand each parsed `data:` JSON object to onEvent.
 async function parseSSE(body, onEvent) {
@@ -2151,7 +2153,7 @@ function elevenlabs(path, { method = 'GET', body, query } = {}, key) {
 async function logUpstream(label, r) {
   let detail = '';
   try { detail = await r.text(); } catch { /* ignore */ }
-  console.error(`[upstream] ${label} ${r.status} ${detail.slice(0, 300)}`);
+  console.error(`[upstream] ${label} ${r.status} ${hideKeys(detail).slice(0, 300)}`);
   return detail;
 }
 
@@ -4364,7 +4366,7 @@ const server = http.createServer(async (req, res) => {
         } catch (err) { out = thrownOut(err); }
         // why it did not, for airden to say (and to stop at once on a refusal
         // that asking again cannot change: src/airden.js)
-        if (!out?.ok) { console.error(`[speak] ${brain.pid} ${out?.status} ${out?.detail || ''}`); return json(200, { available: false, ...upstreamRefused(brain.pid, out) }); }
+        if (!out?.ok) { console.error(`[speak] ${brain.pid} ${out?.status} ${hideKeys(out?.detail || '')}`); return json(200, { available: false, ...upstreamRefused(brain.pid, out) }); }
         const u = out.usage || {};
         drawBudget(presence.id, brain.pid, posts.estimateCost(brain.model, u.in || 0, u.out || 0));
         if (out.usage) {
@@ -4859,7 +4861,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (!out.ok) {
             // a first call that came back before its retry ran out of time was paid for (chatWithRescue)
             if (user && out.usage) apiUsage.record(user.id, { provider: pid, model: useModel, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(pid, useModel, out.usage) });
-            console.error(`[upstream] byok ${pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(pid, out) });
+            console.error(`[upstream] byok ${pid} ${out.status} ${hideKeys(out.detail || '')}`); return json(200, { available: false, ...upstreamRefused(pid, out) });
           }
           return await finish(out, useModel, pid); // await: the finally's in-flight release must wait for a <<keep>> refetch
         }
@@ -4888,7 +4890,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
             : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, waitHere);
-          if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
+          if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${hideKeys(out.detail || '')}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
           return await finish(out, own.model, own.pid);
         }
 
@@ -5356,7 +5358,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // second call on a 429 is refused again at once, and on a 529 it is more
       // load on a provider that just said it has too much.
       if (!out.ok) {
-        console.error(`[upstream] stream ${pid} ${out.status} ${out.detail || ''}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
+        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
       }
 
       // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead (but for a wait, below)
@@ -5672,7 +5674,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const all = { ...FIRST_KEPT, ...readMoves(holograms.list(pres.id).moves, colorOf) };
         const film = readHolo(text, { colorOf, roomOf, kept: all });
         // cut off part way, what is whole of it still plays; with nothing whole, it did not work
-        if (!out?.ok && !(film && !move && film.scenes.length > 1)) { console.error(`[hologram] ${own.pid} ${out?.status} ${String(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        if (!out?.ok && !(film && !move && film.scenes.length > 1)) { console.error(`[hologram] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
         if (move ? !film?.moves[move.name] : !film?.scenes.length) { sse('error', { why: 'unread' }); return res.end(); }
         if (film.odd.length) console.warn(`[hologram] ${film.odd.length} lines not read: ${film.odd.slice(0, 3).join(' | ')}`);
         const added = holograms.keepMoves(pres.id, move ? { [move.name]: film.moves[move.name] } : film.moves);
@@ -5837,11 +5839,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       return res.end();
     }
     const enc = zip && st.size >= MIN_COMPRESS_BYTES ? negotiate(req.headers['accept-encoding']) : null;
+    const ours = !rel.split(/[\\/]/).includes('vendor');   // (another's code goes as it came)
     // A compressed copy in memory means the disk is not read at all — except
     // for a page, whose inline scripts the policy header below is made from.
     let out = enc && ext !== '.html' && !known.data ? cached(known.etag, enc) : null;
     const data = out ? null : known.data || await readFile(filePath);
-    if (!out) out = enc ? await encoded(data, known.etag, enc) : { buf: data, tag: known.etag };
+    if (!out) out = enc ? await encoded(ours && (ext === '.js' || ext === '.mjs' || ext === '.css') ? light(data, ext) : data, known.etag, enc) : { buf: data, tag: known.etag };
     return send(res, 200, out.buf, {
       // The app shell's content policy, enforced (security.mjs): the browser
       // refuses anything it does not list, and reports it.

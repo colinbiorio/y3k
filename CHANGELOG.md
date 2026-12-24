@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Whoever codes in kode can make a body of its own** (y3kode 0.3.48). The orb beside the work
+- **2026-12-24** (latest) — **Walked as a beta tester would, and mended.** On a phone a reply was cut through the middle of
+  its first row: three rows fit now, a longer one is cut between rows, and your own line no longer lies on the air mark
+  (`src/history.js`). A slow phone looked at plain black for eleven seconds: there is a light in it, and the compressed
+  copies of our code go without its comments, a third of the weight (`delivery.mjs light`; the source keeps them). When
+  nothing could answer, what you wrote goes back in the box. "Your name is Juniper" names it before it has a mind. "/hologram
+  a fox" asks for one. A key a provider quoted in its refusal is not written to the site's log. In kode, the cards that ask
+  for a yes can be read over a bright body.
+- **2026-12-24** — **Whoever codes in kode can make a body of its own** (y3kode 0.3.48). The orb beside the work
   could be a heart or a ring, words somebody else drew. Its tool now takes `make:` and a list of parts, equations among
   them, as the presence has in its room: the thing being built can stand beside the chat. What it could not read is said
   back, so it can mend it (`y3k-code/orb.mjs`, `src/tags.mjs makeBlock`).

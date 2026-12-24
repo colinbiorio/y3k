@@ -2450,7 +2450,10 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // wrote itself, and not a line said to y3kode, whose box is its own. The
   // same when nothing was sent because the attached picture did not fit beside
   // the conversation (brain.js `unsent`): the words wait for a smaller one.
-  if ((r?.why === 'offline' || r?.unsent) && !priv && text && !text.startsWith('(')) {
+  // And whenever nothing was there to hear them (no mind yet, a key refused, no credit, a provider down): what they
+  // wrote is theirs to send again, not to write again (24 Dec 2026).
+  const unheard = r?.local && !r.partly && (r.nobrain || (r.why && r.why !== 'reload'));
+  if ((r?.why === 'offline' || r?.unsent || unheard) && !priv && text && !text.startsWith('(')) {
     chatInput.value = [text, chatInput.value.trim()].filter(Boolean).join('\n');
     autoGrow(chatInput);
   }
@@ -2967,8 +2970,10 @@ function sayWord(text) {
   return true;
 }
 function sendChat() {
-  const text = chatInput.value.trim();
+  let text = chatInput.value.trim();
   if (!text && !chatImageB64) return;
+  // "/hologram a fox in snow" is asked of it, in words: the one word alone opens the ones it has made
+  text = text.replace(/^\/holograms?[\s:]+(?=\S)/i, 'Make me a hologram: ');
   if (text && computerLine(text)) { chatInput.value = ''; collapseTyping(); return; }
   // BEFORE the caption, the chat event, the busy queue and handle(): a kommand
   // is not a turn, so none of those may see it. A refused one stays in the box
@@ -3004,6 +3009,7 @@ function sendChat() {
   // that is not the game's (no game on, or one that answers nothing) is the
   // presence's, as everywhere else. After the kommands, as in the life.
   if (text && document.body?.classList?.contains?.('in-twenty') && social.twentyHear?.(text)) { chatInput.value = ''; clearChatImage(); collapseTyping(); showCaption(text, 'you'); return; }
+  if (text && !chatImageB64 && !viewing() && account && !canLive() && nothingChosen() && naming.spoken(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (text && !chatImageB64 && sayWord(text)) { chatInput.value = ''; collapseTyping(); return; }
   const img = chatImageB64;
   chatInput.value = '';
