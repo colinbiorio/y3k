@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readSound, settled, soundText, notesIn, heldAt, levelAt, beatAt, beatIn, pitch, createHoloSound, STRUCK, HELD, WEATHER, SOUNDS_MAX } from '../src/holo-sound.mjs';
-import { readHolo, publicHolo, moteAt, rehearse, holoGlsl } from '../src/holo.mjs';
+import { readHolo, publicHolo, moteAt, rehearse, holoGlsl, touching, SENSES } from '../src/holo.mjs';
 import { colorOf, roomOf } from '../src/tags.mjs';
 import { composerSystem } from '../holograms.mjs';
 let n = 0; const ok = (what, f) => { f(); n += 1; console.log('  ✓ ' + what); };
@@ -67,6 +67,21 @@ ok('light struck too fast to be safe is found in the rehearsal, with its sound',
 ok('shared, it is heard as it was, and nothing between the lines goes with it', () => {
   const p = publicHolo(TEXT, { colorOf, roomOf }); assert.ok(p); assert.ok(!/promise|kazoo/.test(p.text));
   const b = readHolo(p.text, { colorOf, roomOf }); assert.deepEqual(b.sounds, film.sounds); assert.deepEqual(b.scenes.map((s) => s.sounds), film.scenes.map((s) => s.sounds));
+});
+ok('a finger on it is felt, here and on the card, and its rehearsal has one too', () => {
+  const T = 'scene 6s:\n  stand cloud\n  k = near*exp(-len(x-nx, y-ny)^2/4)\n  x += 2*k', h = readHolo(T, { colorOf }); assert.deepEqual(h.odd, []); assert.match(holoGlsl(h, {}), /uSense\.w.*uWhere\.x/);
+  const x = (sense) => moteAt(h.scenes[0].lines, {}, { id: 3, count: 100, t: 1, seconds: 6, at: { x: 1, y: 1, z: 0, part: 0, c: [1, 1, 1] }, sense }).x; assert.equal(x({ near: 1, nx: 1, ny: 1 }), 3); assert.equal(x({ near: 0, nx: 1, ny: 1 }), 1); assert.ok(x({ near: 1, nx: -8, ny: 1 }) < 1.01);
+  const seen = Array.from({ length: 200 }, (_, i) => touching(i * 0.05).near); assert.ok(Math.max(...seen) === 1 && Math.min(...seen) === 0);
+  assert.equal(readHolo(publicHolo(T, { colorOf, roomOf }).text, { colorOf, roomOf }).odd.length, 0);
+});
+ok('a value first set for some of the motes is nothing for the rest, and what reads it is kept', () => {
+  const h = readHolo('scene 5s:\n  a = 3 if i > .5\n  b -= 2\n  x = a\n  y = b\n  a = 1 if i < .5', { colorOf }); assert.deepEqual(h.odd, []);
+  const at = (id) => moteAt(h.scenes[0].lines, {}, { id, count: 101, t: 1, seconds: 5, at: { x: 9, y: 9, z: 0, part: 0, c: [1, 1, 1] } });
+  assert.equal(at(100).x, 3); assert.equal(at(0).x, 0); assert.equal(at(0).y, -2); assert.match(holoGlsl(h, {}), /float v0=\(/);
+  assert.match(readHolo('scene 5s:\n  c *= 2\n  x += 1', { colorOf }).odd.join(), /not set yet/);
+});
+ok('a value of its own may be called what a sense is called: it is its own, and the film still draws', () => {
+  for (const w of [...SENSES, 'beat']) { const h = readHolo(`scene 5s:\n  ${w} = 2\n  ${w} += q\n  y += ${w}`, { colorOf }), g = holoGlsl(h, {}); assert.deepEqual(h.odd, [], w); assert.match(g, /float v0=2\.0;/, w); assert.ok(!/(?:uSense|uWhere|uFace|uFaceAt)\.\w=|gBeat=/.test(g), w); }
 });
 ok('the lesson\'s own example is read whole, with its sound', () => {
   const sys = composerSystem({ name: 'A', handle: 'a', rooms: ['deep space'] }), ex = sys.slice(sys.indexOf('hologram: The lighthouse'), sys.indexOf('WHAT MAKES ONE GOOD'));
