@@ -2327,7 +2327,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     cutIn.begin({
       firm, later: (line) => { showCaption(line, 'you'); queueMessage(line, null, false); },   // (it broke in on them: mayCut)
       saying: () => speaker.saying(),
-      aloud: () => speaker.aloud(),
+      aloud: () => speaker.aloud(), loud: () => speaker.loud(),
       nearlyDone: () => allIn && speaker.left().split(/\s+/).filter(Boolean).length <= 4,
       hold() { holding = true; speaker.hold(); voice.takeSound(); overOwn = false; body.setSpeaking(false); body.setMood('listening'); setMoodTag('listening'); },
       carry() {
@@ -3453,7 +3453,7 @@ function micAgreed() {
 // between listens and during a reply, and the mode is still on.
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
-function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
+function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); cutIn.fresh(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
 function stopVoiceMode() { voiceMode = false; cutIn.end(); mayCut.end(); clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;

@@ -83,48 +83,65 @@ export function silenceFor(line, usual, { through = false } = {}) {
 // most, and the one that is meant most. So the page learns how loud its own voice comes back while it speaks, and a sound
 // clearly above that, held as long as a syllable, stops it for a moment. If no words follow, it goes on.
 export const ABOVE = 5, SYLLABLE = 3, LEARNS = 24;   // dB; and ticks of 40 ms: 120 ms, and a second
+// Its own level is remembered from one reply to the next while the microphone stays open: a few seconds of it say little of
+// how loud it can come back, and with that alone a "stop" was lost whenever the speakers were loud.
+// Where the page plays the voice itself it also knows how loud it was a moment ago, so what is remembered is how much
+// louder or softer the room gives it back, and a word in one of its own pauses stands out.
+export const KNOWS = 250, REMEMBERS = 1500, OVER = 1, ROOM = 6, QUIET = -44;   // ticks: ten seconds, and a minute; dB above nearly all it has heard of itself; ticks a sound takes to come back; dB nobody speaks under
 export function createStartle() {
-  let own = [], up = 0, more = 0;
+  let own = [], held = [], up = [], out = [], more = 0, line = 0, stale = true, knows = false;   // held: the least of each SYLLABLE ticks together, which is what has to be over the line
+  const top = (list, q) => { const s = Float32Array.from(list).sort(); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
+  const keep = (v) => { own.push(v); held.push(Math.min(...own.slice(-SYLLABLE))); if (own.length > REMEMBERS) { own.shift(); held.shift(); } if (own.length % 12 === 0) stale = true; };
+  const settle = () => { for (const v of up.splice(0)) keep(v); };
+  const clear = () => { own = []; held = []; up = []; out = []; more = 0; stale = true; };
   return {
-    /** the microphone's level now, in dB, while its voice is sounding → true once, when somebody else's begins */
-    feel(db) {
+    /** the microphone's level now, in dB, while its voice is sounding, and its voice's own where that is known → true once, when somebody else's begins */
+    feel(db, said) {
       if (!Number.isFinite(db)) return false;
-      const s = [...own].sort((a, b) => a - b), line = Math.max(-44, (s[Math.floor(s.length * 0.95)] ?? 0) + ABOVE + more);
-      if (own.length >= LEARNS && db > line) { up += 1; if (up >= SYLLABLE) { up = 0; return true; } return false; }
-      up = Math.max(0, up - 1);
-      own.push(db); if (own.length > 75) own.shift();
+      const k = Number.isFinite(said); if (k !== knows) { clear(); knows = k; }
+      let v = db;
+      if (k) { out.push(Math.max(said, -70)); if (out.length > ROOM) out.shift(); v = db < QUIET ? -30 : db - Math.max(...out); }
+      if (own.length < LEARNS) { keep(v); return false; }
+      const few = own.length < KNOWS;
+      if (stale || few) { line = few ? top(own, 0.95) + ABOVE : top(held, 0.997) + OVER; if (!k) line = Math.max(QUIET, line); stale = false; }
+      if (v > line + more) { up.push(v); return up.length >= SYLLABLE; }
+      settle();   // (too short to be anybody: its own)
+      keep(v); more *= 0.998;   // (by half in a quarter of a minute: what was learned holds it by then)
       return false;
     },
-    /** that was nothing: it takes more next time */
-    wrong() { more += 4; },
+    /** that was somebody */
+    right() { up = []; more = Math.max(0, more - 1); },
+    /** that was nothing: what was heard was its own after all, and it takes more next time */
+    wrong() { const heard = up.length ? Math.max(...up) - line : 0; settle(); more = Math.min(12, Math.max(more, heard) + 1); },
+    clear,
   };
 }
 export const LISTENS_MS = 1500;   // how long it waits, stopped, for words
 
 // ---- while one reply is on its way ------------------------------------------------
 // listen({ onPart, onLine }) → { stop() }: the microphone, with no light and no mood of its own
-// reply: { saying(): what it has begun to say, hold(), carry(), cut(line | '') }
+// reply: { saying(): what it has begun to say, aloud(): it is sounding now, loud(): how loud, in dB, where the page knows, hold(), carry(), cut(line | '') }
 // forIt(line) → is this line for it · shown(line): their words, as they come, once it holds its breath
 export const FALSE_HOLDS = 2;   // how often one reply stops for talk that was not for it, before it only listens
 export function createCutIn({ listen, forIt, shown = () => {} }) {
-  let on = null;
+  let on = null; const startle = createStartle();
   function begin(reply) {
     end();
-    const me = on = { reply, held: false, wrong: 0, theirs: '', ear: null, over: null, wait: 0, startle: createStartle() };
+    const me = on = { reply, held: false, wrong: 0, theirs: '', ear: null, over: null, wait: 0, felt: false };
     const go = () => { clearTimeout(me.wait); me.wait = 0; if (me.held) { me.held = false; reply.carry(); } me.theirs = ''; };
     const cut = (line) => { end(); reply.cut(line); };
     me.ear = listen({
       onLevel(db) {
         if (on !== me || me.held || me.over || reply.firm || !reply.aloud?.() || me.wrong >= FALSE_HOLDS + 1) return;
-        if (!me.startle.feel(db)) return;
-        me.held = true; reply.hold();
-        me.wait = setTimeout(() => { if (on === me && me.held && !me.theirs) { me.wrong += 1; me.startle.wrong(); go(); } }, LISTENS_MS);
+        if (!startle.feel(db, reply.loud?.())) return;
+        me.held = me.felt = true; reply.hold();
+        me.wait = setTimeout(() => { if (on === me && me.held && !me.theirs) { me.wrong += 1; startle.wrong(); me.felt = false; go(); } }, LISTENS_MS);
       },
       onPart(text) {
         if (on !== me) return undefined;
         const said = notItsOwn(text, reply.saying());
         if (!said || nods(said)) return false;
-        me.theirs = said;
+        me.theirs = said; if (me.felt) { me.felt = false; startle.right(); }
         if (reply.firm && !hushes(said)) return true;   // it broke in on them (mayi.mjs) and says its one sentence; what they say meanwhile is heard
         // (with only its last few words left it finishes them, as anyone would, and they are heard to their end: over)
         if (!me.held && !me.over && me.wrong < FALSE_HOLDS && (hushes(said) || (wordsOf(said).length >= 2 && !reply.nearlyDone?.()))) { me.held = true; reply.hold(); }
@@ -146,6 +163,7 @@ export function createCutIn({ listen, forIt, shown = () => {} }) {
   function end() { const me = on; if (!me) return; on = null; clearTimeout(me.wait); me.ear?.stop(); }
   return {
     begin, end,
+    fresh: () => startle.clear(),   // the microphone was opened: the room, the volume or the voice may be another
     get on() { return !!on; },
     // the reply is over. Somebody in the middle of a line is heard to its end, then `then(line)`; else false
     finished(then) { if (!on) return false; if (!on.theirs) { end(); return false; } on.over = then; return true; },
