@@ -485,6 +485,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null, her
     // how fast it writes (speed.js, 2026-10-19): the pane's Speed section, standing still here
     speedShown: () => true, setSpeedShown() {}, recentSpeeds: () => [], speedsByModel: () => [], fmtRate: String, fmtSec: String,
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
+    hearsHere: () => false, canHearHere: () => false, setHearsHere: async () => false,   // the sound kept on this device (voice.js)
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said
     wake: wakeStub, pickFreeModel: openrouter.pickFreeModel, isFreeModel: openrouter.isFreeModel,
     askWho: () => askWho(fetch), SOMEONE, NOBODY, NO_ANSWER, isSignedIn: () => here,

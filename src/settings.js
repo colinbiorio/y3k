@@ -27,7 +27,7 @@ import { enabled as computerEnabled, setEnabled as setComputerEnabled, onSwitche
 import { glassSelectAll } from './glass-select.js';
 import { getControls, setControl } from './controls.js';
 import { animate, reducedMotion } from './motion.js';
-import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voiceSpoke, lastRefusal, watchRefusal, refusalLine } from './voice.js';
+import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voiceSpoke, lastRefusal, watchRefusal, refusalLine, canHearHere, hearsHere, setHearsHere } from './voice.js';
 import { rankVoices, pickVoice, voiceLabel } from './voice-pick.mjs';
 import { kokoro, kokoroVoiceOf, KOKORO_VOICES, sizeLine, toWav } from './kokoro.js';
 import { ENVIRONMENTS } from './environments.js';
@@ -701,6 +701,9 @@ function kommandPane() {
           // who is being spoken to (address.mjs; Orion asked for it, 24 Dec 2026)
           '<h4>Hearing</h4>' +
           tog('hear-mine', 'Know when it is spoken to', 'With the microphone on, your presence answers what is said to it and lets go of what is said to someone else nearby. It judges by its name, by whether you were just talking together, and, with head tracking on, by whether you are facing it. That is judged in this browser, and words it lets go are not sent to its mind or kept: it is told only how many times it happened. Turning sound into words is your browser\'s own work, and some browsers send the sound to their maker\'s servers for it. When off, it answers everything the microphone hears.') +
+          // the sound kept on this device (voice.js), offered only where the browser can
+          (canHearHere() || hearsHere() ? tog('hear-here', 'Keep the sound on this device', 'Your browser turns what the microphone hears into words here, instead of on its maker\'s servers. Turning this on may download a speech pack from your browser\'s maker, about 60 MB, once. If it cannot be done here, the microphone stays off and says so.') +
+            '<div class="muted" id="hear-here-line" role="status"></div>' : '') +
           '<h4>Its voice</h4>' +
           '<div class="muted">The voice your presence speaks with. Choose a service and paste its API key, which is stored in this browser only and removed when you sign out. Without a key, the browser\'s built-in voice is used, or Kokoro, a free voice that runs on this device.</div>' +
           '<div class="row"><span>Service</span><select id="voice-provider">' +
@@ -1874,6 +1877,20 @@ function kommandPane() {
       try { mineEl.checked = localStorage.getItem('y3k.hearing') !== 'all'; } catch { mineEl.checked = true; }
       mineEl.addEventListener('change', () => {
         try { if (mineEl.checked) localStorage.removeItem('y3k.hearing'); else localStorage.setItem('y3k.hearing', 'all'); } catch { /* private mode */ }
+      });
+    }
+    const hereEl = $('hear-here'), hereLine = $('hear-here-line');
+    if (hereEl) {
+      hereEl.checked = hearsHere();
+      hereEl.addEventListener('change', async () => {
+        const on = hereEl.checked;
+        hereEl.disabled = true;
+        if (on) hereLine.textContent = 'Getting the speech pack. Until it is here, nothing has changed.';
+        const done = await setHearsHere(on);
+        hereEl.disabled = false;
+        hereEl.checked = hearsHere();
+        hereLine.textContent = !on ? '' : done ? 'On. From the next time it listens, the sound stays on this device.'
+          : 'This browser could not get its speech pack, so this is still off and nothing has changed.';
       });
     }
     const hoursEl = $('hours-on');
