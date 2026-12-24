@@ -84,7 +84,7 @@ console.log('\nthe room (src/main.js):');
 
 await ok('every chip goes through the one line, and a toast waits for it', () => {
   const main = read('src/main.js');
-  assert.equal((main.match(/chip: \(label, go\) => chipLine\(\)\.add\(label, 12000, go\)/g) || []).length, 2, 'the reads and the sites do not share the line');
+  assert.equal((main.match(/chip: \(label, go\) => chipLine\(\)\.add\(label, 12000, go\)/g) || []).length, 3, 'the reads, the sites and the names do not share the line');
   assert.match(main, /function toast\(msg, ms = 3200\) \{\n  if \(chipLine\.q\?\.hold\(\(\) => toast\(msg, ms\)\)\) return;/, 'a toast takes a chip\'s place');
   assert.match(main, /function toastTo\(msg, ms, go\) \{\n  toast\(msg, ms\);\n  if \(chipLine\.q\?\.hold\(\(\) => toastTo\(msg, ms, go\)\)\) return;/, 'a toast with a click takes a chip\'s place');
   assert.match(main, /function chipLine\(\) \{\n  return chipLine\.q \|\|= createChips\(\{/);
