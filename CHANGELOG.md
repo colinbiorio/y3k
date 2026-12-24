@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Tried with real Claudes, and what they found.** The day's new words were given to a large and
+- **2026-12-24** (latest) — **On a phone, the first minute belongs to the orb.** The card that offers a mind stood over the
+  top third of the body, which was already answering: say hello and it becomes the word. It stands low now, on the empty
+  floor under the orb, in fewer words (`styles.css #wake`).
+- **2026-12-24** — **Tried with real Claudes, and what they found.** The day's new words were given to a large and
   a small Claude exactly as the site gives them. Both wrote equations that stand, took the name they were given, and,
   with something to remember, left their person a word (one became the octopus its person had told it of, to keep
   watch). Two things were wrong. Asked to become "something nobody has ever drawn", both came in excited plasma, whose
