@@ -351,10 +351,11 @@ export function rehearse(scene, moves, at, count, motes = 180) {
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
 export function flashes(light, dt) {
-  let ext = light[0], dir = 0; const turns = [];
+  let lo = light[0], hi = light[0], dir = 0; const turns = [];      // since the last turn: the darkest and the brightest
   light.forEach((v, j) => {
-    if (dir >= 0 && v > ext) ext = v; else if (dir <= 0 && v < ext) ext = v;
-    if (dir >= 0 && ext - v >= 0.1) { dir = -1; ext = v; turns.push(j * dt); } else if (dir <= 0 && v - ext >= 0.1) { dir = 1; ext = v; turns.push(j * dt); }
+    lo = Math.min(lo, v); hi = Math.max(hi, v);
+    if (dir <= 0 && v - lo >= 0.1) { dir = 1; hi = v; turns.push(j * dt); }
+    else if (dir >= 0 && hi - v >= 0.1) { dir = -1; lo = v; turns.push(j * dt); }
   });
   let most = 0;
   for (let a = 0, b = 0; b < turns.length; b++) { while (turns[b] - turns[a] >= 1) a += 1; most = Math.max(most, b - a + 1); }

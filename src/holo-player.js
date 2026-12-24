@@ -203,7 +203,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
       }
     },
     /** Its own kept ones, from the newest (/holograms). */
-    open() { if (state === 'playing' || state === 'making') return; if (!films.length) { note(`${name()} has not made a hologram yet. Ask to be shown something.`); return; } at = 0; ready({ shelf: true }); },
+    open() { if (state === 'playing' || state === 'making') return; if (!who() || !films.length) { note(`${name()} has not made a hologram yet. Ask to be shown something.`); return; } at = 0; ready({ shelf: true }); },
     /** Everything put down: the room left, the account changed. */
     stop() { job?.abort(); if (show) leave(); else { wanting += 1; free(); set('none'); } },
     get playing() { return state === 'playing'; }, get state() { return state; },

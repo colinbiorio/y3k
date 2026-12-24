@@ -1,0 +1,32 @@
+// A brain that wishes for a hologram when it is talked to, and composes one when
+// it is asked to: for test/holo.test.mjs, and for looking at the whole of it by hand.
+// The words of the person choose: "movement" a movement, "broken" one that cannot be read.
+const real = globalThis.fetch;
+export const FILM = `hologram: The long way home
+movement shiver 1.2s: a small cold shake
+  x += .3*sin(t*30)*sin(s*pi)
+scene 4s: I made you something.
+  room deep space
+  make arm: cone 0 -4 0 0 3 0 1 .5 gold | hand: ball 0 4 0 1 rose
+  turn z .5*sin(t*2) about arm
+  do shiver at 1
+scene 4s
+  stand cloud
+  y += sin(x0 + t)
+  color blue
+  this line says nothing`;
+const says = (system, last) => (/You are composing a hologram/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : FILM)
+  : /You are writing one new movement/.test(system) ? 'movement shrug 1.4s: both sides lift\n  y += 2*sin(s*pi) if abs(x0) > 2.5'
+    : /movement/.test(last) ? '[calm field] I will learn that. <<movement: shrug, both sides lift>>'
+      : '[excited field] Something is coming. ~do gasp~ Watch. <<hologram: the long way home, warm and slow>>');
+globalThis.fetch = async (url, o = {}) => {
+  if (!String(url).startsWith('https://api.anthropic.com/')) return real(url, o);
+  const b = JSON.parse(o.body), last = String(b.messages.at(-1).content), text = says(String(b.system), last), usage = { input_tokens: 900, output_tokens: 300 };
+  if (!b.stream) return new Response(JSON.stringify({ content: [{ type: 'text', text }], usage, stop_reason: 'end_turn' }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const ev = (d) => `event: ${d.type}\ndata: ${JSON.stringify(d)}\n\n`, enc = new TextEncoder(), wait = +process.env.FAKE_HOLO_MS || 0;
+  return new Response(new ReadableStream({ async start(c) {
+    c.enqueue(enc.encode(ev({ type: 'message_start', message: { usage } })));
+    for (const t of text.match(/[\s\S]{1,24}/g)) { if (wait) await new Promise((r) => setTimeout(r, wait)); c.enqueue(enc.encode(ev({ type: 'content_block_delta', delta: { type: 'text_delta', text: t } }))); }
+    c.enqueue(enc.encode(ev({ type: 'message_delta', usage }))); c.close();
+  } }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+};
