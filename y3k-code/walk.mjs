@@ -11,8 +11,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const WAYS_MAX = 5;           // the ways on from a place
+export const FOLK_MAX = 3;           // the people who stand in one place (0.3.53)
 export const HERE_MAX = 6;           // what is remembered in one place, the newest first
-const NAME_MAX = 40, PICTURE_MAX = 2 * 1024 * 1024;
+const LOOKS_MAX = 160, NAME_MAX = 40, PICTURE_MAX = 2 * 1024 * 1024;
 const PLACE = /^p\d{1,8}$/;
 
 /** The places that can be walked, by id: { id, name, last, moments, ways: Map(id → times) }. */
@@ -57,11 +58,28 @@ export function waysFrom(town, id, from = '') {
   return out.map((p) => ({ id: p.id, name: called.get(p.id), ...(p.id === from ? { back: true } : {}) }));
 }
 
+// WHO STANDS WHERE (0.3.53; the game gives them bodies, src/game/folk.js): each person it has spoken with, in the place it
+// last did, and how they look in lucid's own words. Known by the name it knows them by; without one, by their looks alone.
+export function folkOf(town, others) {
+  const met = new Map();   // person → { place, n }
+  for (const p of town.values()) for (const m of p.moments) if (m.with && !(met.get(m.with)?.n > m.n)) met.set(m.with, { place: p.id, n: m.n });
+  const at = new Map(), one = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  for (const o of (Array.isArray(others) ? others : [])) {
+    const last = met.get(o?.id); if (!last) continue;
+    if (!at.has(last.place)) at.set(last.place, []);
+    at.get(last.place).push({ id: o.id, name: one(o.name, NAME_MAX), looks: one(o.looks, LOOKS_MAX) || one(o.who, LOOKS_MAX), n: last.n });
+  }
+  for (const list of at.values()) list.sort((a, b) => b.n - a.n).splice(FOLK_MAX);
+  return at;
+}
+
 export function createWalk({ dir, life }) {
   let kept = null;   // { of: the moments it was made from, town }
+  const people = () => { try { return JSON.parse(readFileSync(join(dir(), 'others.json'), 'utf8')); } catch { return []; } };
   function town() {
     const l = life(); if (!l) return null;
     if (kept?.of !== l.moments) kept = { of: l.moments, town: townOf(l.moments, (id) => existsSync(join(dir(), 'places', `${id}.jpg`))) };
+    kept.folk ||= folkOf(kept.town, people());
     return kept.town;
   }
 
@@ -78,7 +96,8 @@ export function createWalk({ dir, life }) {
     const spoke = here.filter((m) => m.say && m.answer);
     const list = (spoke.length ? spoke : here.slice(0, 2)).sort((a, b) => (of ? (b.with === of) - (a.with === of) : 0) || b.n - a.n).slice(0, HERE_MAX);
     return { ok: true, places: t.size, place: { id: p.id, name: p.name }, ways: waysFrom(t, p.id, from),
-      moments: list.map(({ n: k, when, thought, say, answer }) => ({ n: k, when, thought, say, answer })) };
+      folk: (kept.folk.get(p.id) || []).map(({ id: who, name, looks }) => ({ id: who, name, looks })),
+      moments: list.map(({ n: k, when, thought, say, answer, with: who }) => ({ n: k, when, thought, say, answer, ...(who ? { with: who } : {}) })) };
   }
 
   /** The picture kept of a place, by its id and nothing else; by day or by night where lucid kept that light. */
