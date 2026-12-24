@@ -12,7 +12,7 @@
 //   a movement   a push on whatever the body is wearing: no form to go back to,
 //                because it never left it
 import * as THREE from 'three';
-import { HOLO_MAX_SCENES, holoGlsl, movesGlsl, rehearse, whereAt } from './holo.mjs';
+import { HOLO_MAX_SCENES, holoGlsl, movesGlsl, rehearse, rehearsing, whereAt } from './holo.mjs';
 import { standOn } from './make.mjs';
 
 const WIDE = 160;                  // texels a row, as carry.js
@@ -38,12 +38,12 @@ in vec4 vP, vC, vE;
 void main(){ oP = vP; oC = vC; oE = vE; }`;
 const RANDOMS = 'vec3 uR = vec3(hHash(uint(gl_VertexID + 11)), hHash(uint(gl_VertexID + 70001)), hHash(uint(gl_VertexID + 140009))); float uI = float(gl_VertexID) / (uCount - 1.0);';
 
-const filmVert = (holo, moves) => HEAD + /* glsl */`
+const filmVert = (holo, moves, from) => HEAD + /* glsl */`
 uniform sampler2D uStandP, uStandC;
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
 uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife;
-${holoGlsl(holo, moves)}
+${holoGlsl(holo, moves, from)}
 void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
   ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
   if (n < 0) { B = vec4(uIn * texelFetch(uBody, at, 0).xyz / ${STAGE.toFixed(6)}, 0.0); tint = vec4(0.86, 0.9, 1.0, 0.0); }
@@ -116,6 +116,7 @@ function steady(m, moves, count) {
   return r.still ? { ...m, lines: m.lines.filter((l) => l.op !== 'color' && !(l.op === 'set' && LIGHT.has(l.v))) } : m;
 }
 const breathe = () => new Promise((r) => { setTimeout(r, 0); });
+const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); });
 
 /** uniforms: the body's, whose guide this fills. where(): the body's own places as a texture (carry.js).
  *  build(scene, target): the programs, compiled without holding a frame. */
@@ -145,10 +146,24 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   let film = null, T = 0, playing = false, leaving = false, over = 0, life = 0;
   let onTick = null;
   let hold = false, lag = { k: -1, s: 0 };       // a scene kept waiting for its words goes on moving, past its own end
-  async function load(holo, moves, onStep) {
+  // While something is on the stage the work is done a few milliseconds a frame.
+  async function share(work) {
+    let t = performance.now();
+    for (;;) { const v = work.next(); if (v.done) return v.value; if (performance.now() - t > (film ? 3 : 14)) { await (film ? nextFrame() : breathe()); t = performance.now(); } }
+  }
+  function* standing(at) {
+    const p = new Float32Array(WIDE * rows * 4), c = new Uint8Array(WIDE * rows * 4), o = [0, 0, 0, 0];
+    for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = 255; if (j % 2000 === 1999) yield; }
+    return { p, c };
+  }
+  /** before: the same film as it was loaded when less of it was written; only what is new is worked out.
+   *  It gets a program of its own, with the new scenes and the one they follow: a card makes a program
+   *  ready at its first use, in the middle of a frame, and the whole film again cost up to 250 ms. */
+  async function load(holo, moves, onStep, before = null) {
     if (!able()) return null;
-    const list = holo.scenes, seen = [], P = [], C = [], stand = [], grain = [], fit = [], still = [];
-    for (let k = 0; k < list.length; k++) {
+    const list = holo.scenes, begin = before ? before.holo.scenes.length : 0; let had = before?.had || { seen: [], P: [], C: [], stand: [], grain: [], fit: [], still: [] };
+    const seen = [...had.seen], P = [...had.P], C = [...had.C], stand = [...had.stand], grain = [...had.grain], fit = [...had.fit], still = [...had.still];
+    for (let k = stand.length; k < list.length; k++) {
       const s = list[k];
       let at;
       if (s.stand === 'body') { stand.push(-1); grain.push(1); at = standFor({ stand: 'orb' }, count); }
@@ -158,14 +173,13 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         else {
           at = standFor(s, count, letters);
           stand.push(seen.length); seen.push({ key, at });
-          const p = new Float32Array(WIDE * rows * 4), c = new Uint8Array(WIDE * rows * 4), o = [0, 0, 0, 0];
-          for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = 255; }
+          const { p, c } = await share(standing(at));
           P.push(p); C.push(c);
         }
         grain.push(at.grain);
       }
       onStep?.((k + 0.5) / (list.length + 1)); await breathe();
-      const o = [0, 0, 0, 0], r = rehearse(s, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count);
+      const o = [0, 0, 0, 0], r = await share(rehearsing(s, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
       fit.push(r.fit); still.push(r.still ? 1 : 0);
       onStep?.((k + 1) / (list.length + 1)); await breathe();
     }
@@ -173,27 +187,33 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       const all = new Kind(Math.max(1, parts.length) * WIDE * rows * 4); parts.forEach((p, i) => all.set(p, i * WIDE * rows * 4));
       const t = new THREE.DataTexture(all, WIDE, rows * Math.max(1, parts.length), THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
     };
-    const pad = (a, v) => { while (a.length < HOLO_MAX_SCENES) a.push(v); return a; };
+    had = { seen, P, C, stand, grain, fit, still };
+    const pad = (a, v) => { a = [...a]; while (a.length < HOLO_MAX_SCENES) a.push(v); return a; };
     const sp = tex(P, Float32Array, THREE.FloatType), sc = tex(C, Uint8Array, THREE.UnsignedByteType);
-    const p = program(filmVert(holo, moves), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
+    const p = program(filmVert(holo, moves, Math.max(0, begin - 1)), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
       uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 } });
-    const kept = { holo, p, fit, still, free() { p.free(); sp.dispose(); sc.dispose(); } };
+    const part = { begin, p, gone: false, free() { if (this.gone) return; this.gone = true; p.free(); sp.dispose(); sc.dispose(); } };
+    // the parts that were there go over to the longer film with it
+    const kept = { holo, parts: [...(before?.parts || []), part], fit, still, had, open: false, free() { for (const o of this.parts) o.free(); } };
     await build(p.scene, into());
-    if (!stands(p)) { kept.free(); return null; }
+    if (!stands(p)) { part.free(); return null; }
+    draw(p);                                     // its first use is now, and not at the press or the change of scene
     onStep?.(1);
     return kept;
   }
   function place(k) {
-    const w = whereAt(k.holo, T), u = k.p.u;
+    const w = whereAt(k.holo, T), p = k.parts.findLast((o) => o.begin <= w.k).p, u = p.u;
     u.uK.value = w.k; u.uT.value = w.t; u.uWas.value = w.was; u.uWasT.value = w.wasT; u.uGo.value = w.go;
     if (w.k === lag.k) u.uT.value += lag.s; else if (w.was === lag.k) u.uWasT.value += lag.s;
-    return w;
+    u.uLife.value = life;
+    return { ...w, p };
   }
 
   // ---- movements ---------------------------------------------------------
-  let lib = null, run = [], wanted = 0;
+  let lib = null, run = [], wanted = 0; const calmed = new Map();
   async function learn(moves) {
-    moves = Object.fromEntries(Object.entries(moves).map(([n, m]) => [n, steady(m, moves, count)]));
+    const calm = (m) => { const k = JSON.stringify([m.seconds, m.lines]); if (!calmed.has(k)) calmed.set(k, steady(m, moves, count)); return calmed.get(k); };
+    moves = Object.fromEntries(Object.entries(moves).map(([n, m]) => [n, calm(m)]));
     const mine = ++wanted, names = Object.keys(moves).filter((n) => moves[n].lines.length);
     if (!able() || !names.length) return;
     const p = program(moveVert(moves, names), { uMk: { value: new Array(SLOTS).fill(-1) }, uMt: { value: new Array(SLOTS).fill(0) } });
@@ -210,6 +230,9 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       film = kept; T = from; hold = false; lag = { k: -1, s: 0 }; playing = true; leaving = false; onTick = tick;
       front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
     },
+    /** The film that is on has more written: the longer one goes on from where it is. kept.open: more is still
+     *  to come, so its last scene goes on moving at its end instead of the film being over. */
+    longer(old, kept) { if (film !== old) return false; film = kept; return true; },
     play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); lag = { k: -1, s: 0 }; if (leaving) leaving = false; } },
     /** Keep the scene that is on from ending. held: how long it has been kept. */
     hold(on) { hold = !!on; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
@@ -232,20 +255,19 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       if (film && !run.length) {                    // a movement already begun is finished first
         if (playing && !leaving) {
           const w = whereAt(film.holo, T), end = w.from + film.holo.scenes[w.k].seconds;
-          if (hold && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; }
+          if ((hold || film.open && w.k === film.holo.scenes.length - 1) && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; }
           else T = Math.min(film.holo.seconds, T + dt);
         }
         over = Math.max(0, Math.min(1, over + (leaving ? -dt : dt) / LEAVE_S));
         const w = place(film);
-        film.p.u.uLife.value = life;
         // the hand that turns the body turns the film; the turning it had when the film began is taken out
         shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
         shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(front).invert()));
-        const n = film.p.u.uStand.value;
+        const n = w.p.u.uStand.value;
         if (n[w.k] < 0 || (w.was >= 0 && n[w.was] < 0)) shared.uBody.value = where();
-        draw(film.p);
+        draw(w.p);
         uniforms.uGuideMode.value = 1; uniforms.uGuide.value = over;
-        onTick?.({ T, k: w.k, over, leaving, done: T >= film.holo.seconds });
+        onTick?.({ T, k: w.k, over, leaving, done: !film.open && T >= film.holo.seconds });
         if (leaving && over <= 0) { const f = film; film = null; uniforms.uGuide.value = 0; f.free(); onTick?.({ gone: true }); onTick = null; }
         return;
       }
