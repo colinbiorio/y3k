@@ -161,7 +161,6 @@ export const COMMANDS = {
   'far.set': { token: S(64), site: S(200), eid: S(16), name: S(60, false) },
   'far.off': {},
   'far.pairing': { open: B(true) },
-  'far.pair': { digits: S(16) },
   'far.forget': { device: S(32) },
   // the orb's hands on this computer (computer.mjs): asked on the computer first
   // (run, 0.3.41: the run's ticket, given by computer.status, so a stop on the computer ends that run)

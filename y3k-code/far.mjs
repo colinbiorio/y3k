@@ -1,4 +1,4 @@
-// FAR — kode, from another device: this computer's half (0.3.53; the site's half is far.mjs in its root).
+// FAR — kode, from another device: this computer's half (0.3.56; the site's half is far.mjs in its root).
 //
 // Colin, 23 Dec 2026: "i can leave my laptop running from home, and if you run
 // into a question that you deem askable ... i can respond from anywhere. i can
@@ -11,47 +11,70 @@
 // first is hours.mjs). With the person's yes on this computer it holds one line
 // open to the site, and the site carries frames between it and the person's own
 // signed-in page on another device. What goes over it is sealed with a key the
-// site never has (far-box.mjs), made between this computer and that device
-// while the person sat here and typed in six digits the device showed.
+// site is never given (far-box.mjs), made between this computer and that
+// device.
+//
+// A DEVICE IS PAIRED BY THE PERSON, IN y3kode's OWN QUESTION. The page that
+// shows kode is served by the site, so nothing the page says can be the
+// person's yes to a new device (a second reader, 24 Dec 2026: a page that
+// typed the digits in could have paired a device of the site's own). The
+// device and this computer each make the six digits; the device shows its own;
+// y3kode shows this computer's in the question it asks here, on the computer,
+// and the person allows it only if they are the same. One device may ask for
+// each pressing of "pair a device": whoever carries the frames gets one chance
+// in a million, once, not as many as it can send.
 //
 // WHAT A FAR DEVICE MAY ASK is a list, and short (FAR_CMDS): to read the
 // conversations of the account that turned this on, to say a line in one, to
-// answer its cards, to stop it, to pick it up again. Never a key, a sign-in, an
-// install, a new folder, a line in a shell, the orb's hands on this computer,
-// an update, or this door itself: those are asked for at the computer. Each is
-// written in the activity record as come from afar.
+// answer its cards for that once, to stop it, to pick it up again. What it says
+// to a coder the coder does, on this computer, as when the person sits at it:
+// that is what the door is for, and the question that opens it says so. Never a
+// key, a sign-in, an install, a new folder, a line in a shell of its own, the
+// presence's hands, the orb's hands on this computer, an update, or this door
+// itself: those are asked for at the computer. Each thing asked is written in
+// the activity record as come from afar.
+//
+// A LINE IS IN ORDER, WHOLE AND NOW. Frames are counted and none may be
+// missing; each end says something every little while, and an end that has
+// heard nothing for a minute lets the line go. So a frame the carrier held back
+// is not taken later, and one it dropped is missed at once.
 //
 // NOTHING GOES WHEN NOBODY IS THERE. The line to the site is held; a frame is
 // sent only to a device that is on it, has the key, and has asked.
 
 import { events as sseEvents } from './hours.mjs';
-import { half, keptTo, agree, digitsMatch, box, line, pieces, joiner, b64, unb64, UP, DOWN, PUB_BYTES, NONCE_BYTES } from './far-box.mjs';
+import { half, keptTo, agree, whoOf, box, line, pieces, joiner, b64, unb64, UP, DOWN, PUB_BYTES, NONCE_BYTES } from './far-box.mjs';
 
 export const PAIR_OPEN_MS = 10 * 60_000;   // "pair a device", once pressed at the computer, stays open this long
 export const MAX_DEVICES = 5;              // far devices one computer keeps a key for
+export const MAX_LINES = 8;                // lines held at once, all devices together
+export const MAX_LINES_EACH = 3;           // ...and by one device
 export const BATCH_MS = 150;               // what happens here is sent in small batches, this far apart
 export const BACKLOG_MAX = 2_000_000;      // a device that fell further behind than this reads the conversation again instead
 export const CMD_MAX = 2_000_000;          // the longest thing a far device may ask, pieces together
+export const TICK_MS = 20_000;             // a line with nothing to say says so this often
+export const QUIET_MS = 70_000;            // a line nothing has come on for this long is let go
+export const WAITING_MAX = 4000;           // frames waiting to go to the site; past it, the line with the most is let go
 const RETRY_MS = [1000, 2000, 5000, 15_000, 30_000, 60_000];
 const TOKEN = /^y3kf_[A-Za-z0-9_-]{43}$/, ID = /^[A-Za-z0-9_-]{12}$/, DEV = /^[A-Za-z0-9_-]{22}$/;
 const clean = (s, n = 40) => String(s ?? '').replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
-// What a far device may ask (the rest answers `code: 'far'`). Reading, and steering a conversation.
+// What a far device may ask (the rest answers `code: 'far'`): to read, and to steer a conversation.
 export const FAR_CMDS = new Set([
   'engine.hello', 'provider.list', 'provider.refresh', 'models.list', 'workspace.recent', 'workspace.open', 'workspace.files', 'git.status', 'git.diff',
-  'session.list', 'session.load', 'session.contextUsage', 'session.limits', 'session.toolOutput', 'agents.list', 'wake.status', 'burn.status', 'mcp.list', 'audit.tail',
-  'hours.status',
+  'session.list', 'session.load', 'session.contextUsage', 'session.limits', 'wake.status', 'burn.status', 'mcp.list', 'hours.status',
   'session.start', 'session.send', 'session.interrupt', 'session.stop', 'session.setMode', 'session.setModel', 'session.setEffort', 'session.resume', 'session.rename',
   'permission.answer', 'question.answer', 'keep.set', 'wake.set', 'wake.arm', 'wake.cancel', 'compact.set', 'orb.done', 'self.claim', 'self.done',
 ]);
 // what happens here that a far device is not told: this door's own state, and the vendor's raw stream
 const NOT_SENT = new Set(['far.changed', 'raw']);
-const REFUSED = { ok: false, code: 'far', error: 'That is asked for at the computer, not from another device.' };
+export const FAR_REFUSED = { ok: false, code: 'far', error: 'That is asked for at the computer, not from another device.' };
 
-// handle(cmd, ctx), since(after), subscribe(fn), epoch(), seq(): the engine's own. allow(cmd): a last look at one that
-// is on the list (workspace.open only of a folder already trusted: a new one is trusted at the computer).
+// handle(cmd, ctx), since(after), subscribe(fn), epoch(), seq(): the engine's own. allow(cmd): the engine's last look
+// at one that is on the list (engine.mjs farAllows). hide(e): an event a far device is not sent (the presence's hands).
 export function createFar({ store, ask, audit = { write() {} }, emit = () => {}, notice = () => {}, sites = [], handle, since, subscribe, epoch, seq, ownerHash, ownerOf,
-  allow = () => true, version = '', fetchFn = globalThis.fetch, now = Date.now, retryMs = RETRY_MS, batchMs = BATCH_MS, pairOpenMs = PAIR_OPEN_MS, pieceMax = undefined }) {
+  allow = () => true, hide = () => false, version = '', fetchFn = globalThis.fetch, now = Date.now, retryMs = RETRY_MS, batchMs = BATCH_MS, pairOpenMs = PAIR_OPEN_MS,
+  tickMs = TICK_MS, quietMs = QUIET_MS, pieceMax = undefined }) {
   const conf = () => { const c = store.config().far; return c && typeof c === 'object' ? c : {}; };
   const token = () => store.secrets().far || null;
   const keys = () => { try { const k = JSON.parse(store.secrets()['far.keys'] || '{}'); return k && typeof k === 'object' ? k : {}; } catch { return {}; } };
@@ -62,18 +85,20 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
   // the wait between two tries, and the way to cut it short (turned on again, turned off, going down)
   const nap = (ms) => new Promise((res) => { wake = res; retry = setTimeout(res, ms); retry.unref?.(); });
   const stir = () => { clearTimeout(retry); const w = wake; wake = null; w?.(); };
-  let pairing = null;            // { until, asking: null | { cid, dev, name, commit, mine, key?, digits? } }
-  const conns = new Map();       // cid → { dev, ln, join, last, unsub, batch, timer, bytes }
-  const lost = new Set();        // lines told once that this computer no longer has them (so the device begins again)
+  let pairing = null;            // { until, used, asking: null | { cid, dev, name, who, commit, mine, key?, digits?, stop? } }
+  const conns = new Map();       // cid → { dev, ln, join, last, unsub, batch, timer, bytes, tail, heard, said, born, dead }
+  const told = new Set();        // lines told once, in the clear, that there is nothing for them here (so they begin again, or stop)
   const out = [];                // frames waiting to go to the site, in order
   let sending = false;
+  let beat = null;               // the one clock of every line here
 
   const status = () => ({
     on: on(), site: conf().site || null, name: conf().name || null, eid: conf().eid || null, online: on() && online,
-    devices: devices().map((d) => ({ id: d.id, name: d.name, added: d.added, here: [...conns.values()].some((c) => c.dev === d.id && c.ln?.theirs) })),
+    devices: devices().map((d) => ({ id: d.id, name: d.name, added: d.added, here: [...conns.values()].some((c) => c.dev === d.id && c.ln?.theirs && !c.dead) })),
     pairing: pairing && now() < pairing.until ? { until: pairing.until, asking: pairing.asking?.digits ? { name: pairing.asking.name } : null } : null,
   });
   const changed = () => { try { emit({ type: 'far.changed', ...status() }); } catch { /* a page's trouble */ } };
+  const tellOnce = (cid, frame) => { if (told.has(cid)) return; if (told.size > 400) told.clear(); told.add(cid); post(cid, frame); };
 
   // --- to the site, one frame after another -----------------------------------------------------------------------
   async function pump() {
@@ -94,34 +119,58 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
       }
     } finally { sending = false; }
   }
-  const post = (cid, frame) => { out.push({ cid, frame }); pump(); };
+  function post(cid, frame) {
+    out.push({ cid, frame });
+    // more waiting than a line should ever have: the one with the most is let go (it begins again when it can read)
+    if (out.length > WAITING_MAX) {
+      const n = new Map();
+      for (const o of out) n.set(o.cid, (n.get(o.cid) || 0) + 1);
+      const worst = [...n].sort((a, b) => b[1] - a[1])[0][0];
+      if (conns.has(worst)) dropConn(worst); else for (let i = out.length - 1; i >= 0; i--) if (out[i].cid === worst) out.splice(i, 1);
+    }
+    pump();
+  }
   // One thing at a time on a line: its frames are counted, and the pieces of one thing go together. (Two answers
-  // sealed at once could reach the site the other way round, and the second would be taken for a frame played again.)
+  // sealed at once could reach the site the other way round, and the second would be taken for a frame out of turn.)
   function say(c, cid, obj) {
     c.tail = c.tail.then(async () => {
       if (conns.get(cid) !== c) return;
       for (const p of pieces(obj, pieceMax)) {
         const f = await c.ln.seal(p);
         c.bytes += f.c.length;
+        c.said = now();
         post(cid, { k: 'far', ...f });
       }
       // a device that reads slower than this computer writes is let go, and reads again when it is back
-      if (c.bytes > 24_000_000) dropConn(cid);
+      if (c.bytes > 24_000_000) dropConn(cid, true);
     }).catch(() => {});
     return c.tail;
   }
-  function dropConn(cid) {
+  // `tell`: the device is told, in the clear, that this line is gone here, so it begins another now and not at a timeout
+  function dropConn(cid, tell = false) {
     const c = conns.get(cid);
     if (!c) return;
     conns.delete(cid);
+    c.dead = true;
     c.unsub?.(); clearTimeout(c.timer);
     for (let i = out.length - 1; i >= 0; i--) if (out[i].cid === cid) out.splice(i, 1);
+    if (tell) tellOnce(cid, { k: 'lost' });
+    if (!conns.size) { clearInterval(beat); beat = null; }
     changed();
+  }
+  // every line says something each little while, and one nothing has come on for a minute is let go: a frame the
+  // carrier held back is not taken later
+  function pulse() {
+    const t = now();
+    for (const [cid, c] of [...conns]) {
+      if (t - c.heard > quietMs) dropConn(cid, true);
+      else if (t - c.said >= tickMs) say(c, cid, { t: 'tick' });
+    }
   }
 
   // --- a device on the line ----------------------------------------------------------------------------------------
   const mineH = () => ownerHash(conf().owner);
-  // (an event of another account's conversation is not sent: as the local door, http.mjs)
+  // (an event of another account's conversation is not sent: as the local door, http.mjs; nor one the engine hides)
   const theirs = (e) => { const h = e.sid ? ownerOf(e.sid) : (e.ownerH || null); return !!h && h !== mineH(); };
   function flush(cid) {
     const c = conns.get(cid);
@@ -139,7 +188,9 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
     const take = (e) => {
       if (e.seq <= c.last) return;
       c.last = e.seq;
-      if (NOT_SENT.has(e.type) || theirs(e)) return;
+      let skip = NOT_SENT.has(e.type) || theirs(e);
+      if (!skip) { try { skip = hide(e) === true; } catch { skip = true; } }
+      if (skip) return;
       c.batch.push(e);
       if (!c.timer) c.timer = setTimeout(() => { c.timer = null; flush(cid); }, batchMs);
     };
@@ -157,28 +208,42 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
       const ln = line(await box(k), DOWN, UP);
       const hello = await ln.open(frame, { first: true });
       if (!hello || hello.t !== 'hello' || !ln.meet(hello.me)) {
-        // a device this computer knows, going on with a line it let go of (it read too slowly, or was dropped): told
-        // once, in the clear, to begin again. Said by anyone else it would only make the device say hello again.
-        if (!lost.has(cid)) { if (lost.size > 200) lost.clear(); lost.add(cid); post(cid, { k: 'lost' }); }
+        // a device this computer knows, going on with a line it let go of (it read too slowly, or was quiet too long):
+        // told once, in the clear, to begin again. Said by anyone else it would only make the device say hello again.
+        tellOnce(cid, { k: 'lost' });
         return;
       }
       if (conns.has(cid)) return;   // (two firsts at once: the one that got here is the line)
-      c = { dev, ln, join: joiner(CMD_MAX), last: 0, unsub: null, batch: [], timer: null, bytes: 0, tail: Promise.resolve() };
+      // so many lines and no more: the oldest of this device's, or of all, makes room
+      const mine = [...conns].filter(([, x]) => x.dev === dev);
+      if (mine.length >= MAX_LINES_EACH) dropConn(mine.sort((a, b) => a[1].born - b[1].born)[0][0], true);
+      if (conns.size >= MAX_LINES) dropConn([...conns].sort((a, b) => a[1].born - b[1].born)[0][0], true);
+      const t = now();
+      c = { dev, ln, join: joiner(CMD_MAX), last: 0, unsub: null, batch: [], timer: null, bytes: 0, tail: Promise.resolve(), heard: t, said: t, born: t, dead: false };
       conns.set(cid, c);
+      if (!beat) { beat = setInterval(pulse, Math.max(20, Math.min(tickMs, quietMs) / 2)); beat.unref?.(); }
       audit.write('far.here', { device: dev });
       say(c, cid, { t: 'welcome', me: ln.mine, epoch: epoch(), seq: seq(), version });
       watch(cid, c, hello);
       changed();
       return;
     }
-    const got = c.join.take(await c.ln.open(frame));
-    if (got === false) { dropConn(cid); return; }
+    if (c.dead) return;
+    const opened = await c.ln.open(frame);
+    // one that came too soon: a frame before it was held back or dropped on the way. The line ends here.
+    if (opened === false) { dropConn(cid, true); return; }
+    if (!opened) return;
+    c.heard = now();
+    const got = c.join.take(opened);
+    if (got === false) { dropConn(cid, true); return; }
     if (!got) return;
     if (got.t === 'cmd' && (Number.isInteger(got.id) || typeof got.id === 'string')) {
       const cmd = got.cmd;
-      if (!cmd || typeof cmd !== 'object' || Array.isArray(cmd) || !FAR_CMDS.has(cmd.cmd) || !allow(cmd)) {
+      let fine = false;
+      try { fine = !!cmd && typeof cmd === 'object' && !Array.isArray(cmd) && FAR_CMDS.has(cmd.cmd) && allow(cmd) === true; } catch { fine = false; }
+      if (!fine) {
         audit.write('far.refused', { cmd: clean(cmd?.cmd, 40), device: c.dev });
-        say(c, cid, { t: 'reply', id: got.id, result: REFUSED });
+        say(c, cid, { t: 'reply', id: got.id, result: FAR_REFUSED });
         return;
       }
       // (not waited for here: a slow one does not hold up the frames behind it. Whose conversations: the account
@@ -189,47 +254,69 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
     } else if (got.t === 'bye') dropConn(cid);
   }
 
-  // --- pairing: the person is at the computer, and typed "pair a device" -------------------------------------------
+  // --- pairing: the person is at the computer, and pressed "pair a device" -----------------------------------------
+  const endPairing = (why = null) => {
+    const a = pairing?.asking;
+    pairing = null;
+    try { a?.stop?.(); } catch { /* already answered */ }
+    if (a && why) post(a.cid, { k: 'pair', step: 0, why });
+  };
   async function onPair(cid, f) {
-    const no = (why) => post(cid, { k: 'pair', step: 0, why });
-    if (!pairing || now() >= pairing.until) { pairing = null; return no('closed'); }
+    const no = (why) => tellOnce(cid, { k: 'pair', step: 0, why });
+    if (!pairing || now() >= pairing.until) { if (pairing) { endPairing(); changed(); } return no('closed'); }
     if (f.step === 1) {
+      // ONE DEVICE A PRESSING: the first to ask is the one. A second asker, or the same one asking again, is told the
+      // door is closed, so whoever carries the frames cannot try the digits again and again with halves of its own.
+      if (pairing.used) return no('closed');
       if (devices().length >= MAX_DEVICES) return no('full');
-      if (!DEV.test(String(f.dev)) || typeof f.commit !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(f.commit)) return no('bad');
+      const name = typeof f.name === 'string' ? f.name : null;
+      if (!DEV.test(String(f.dev)) || name === null || name.length > 60 || typeof f.commit !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(f.commit)) return no('bad');
+      pairing.used = true;
       const mine = await half();
-      // (a newer asker takes the older one's place: the number the person types is the one on the device in their hand)
-      pairing.asking = { cid, dev: f.dev, name: clean(f.name, 30) || 'A device', commit: f.commit, mine };
+      if (!pairing || pairing.asking) return;
+      // (who it says it is goes into the digits as it was sent; what the person is shown of it is plain letters)
+      pairing.asking = { cid, dev: f.dev, name: clean(name, 30) || 'A device', who: whoOf(f.dev, name), commit: f.commit, mine };
       return post(cid, { k: 'pair', step: 2, pub: b64(mine.pub), nonce: b64(mine.nonce) });
     }
     const a = pairing.asking;
-    if (f.step === 3 && a && a.cid === cid && !a.digits) {
+    if (f.step === 3 && a && a.cid === cid && !a.digits && !a.revealed) {
+      a.revealed = true;   // (its half is shown once)
       const pub = unb64(f.pub, PUB_BYTES), nonce = unb64(f.nonce, NONCE_BYTES);
-      const made = pub && nonce && pub.length === PUB_BYTES && nonce.length === NONCE_BYTES && (await keptTo(a.commit, pub, nonce))
-        ? await agree(a.mine.priv, pub, { pub, nonce }, { pub: a.mine.pub, nonce: a.mine.nonce }) : null;
+      const made = pub && nonce && pub.length === PUB_BYTES && nonce.length === NONCE_BYTES && (await keptTo(a.commit, pub, nonce, a.who))
+        ? await agree(a.mine.priv, pub, { pub, nonce }, { pub: a.mine.pub, nonce: a.mine.nonce }, a.who) : null;
       if (pairing?.asking !== a) return;
-      if (!made) { pairing.asking = null; return no('bad'); }
+      if (!made) { endPairing('bad'); changed(); return; }
       a.key = made.key; a.digits = made.digits;
-      changed();   // the page here now asks for the number
+      changed();
+      confirm(a);   // (not waited for: the person takes their time, and the line goes on)
     }
   }
-  // the six digits the device shows, typed at the computer. One try: a wrong number ends this pairing.
-  function pair({ digits }) {
-    const a = pairing && now() < pairing.until ? pairing.asking : null;
-    if (!a?.digits) return { ok: false, code: 'none', error: 'No device is asking right now. Start on the device first.' };
+  // THE PERSON'S YES, IN y3kode's OWN QUESTION, AT THE COMPUTER. They are shown the six digits this computer made,
+  // and allow the device only if the one in their hand shows the same.
+  async function confirm(a) {
+    const stop = new AbortController();
+    a.stop = () => stop.abort();
+    const over = setTimeout(() => stop.abort(), Math.max(0, pairing.until - now()));
+    over.unref?.();
+    let yes = false;
+    try { yes = (await ask('far.pair', { name: a.name, digits: a.digits }, { signal: stop.signal })) === true; } catch { yes = false; }
+    clearTimeout(over);
+    if (pairing?.asking !== a || disposed || !on()) return;   // stopped, or the pressing ran out, meanwhile
     pairing = null;
-    if (!digitsMatch(digits, a.digits)) {
-      post(a.cid, { k: 'pair', step: 0, why: 'wrong' });
-      audit.write('far.pair', { ok: false });
+    if (!yes) {
+      post(a.cid, { k: 'pair', step: 0, why: 'declined' });
+      audit.write('far.pair', { ok: false, name: a.name });
       changed();
-      return { ok: false, code: 'wrong', error: 'That is not the number the device shows. Start again on the device.' };
+      return;
     }
     const kept = devices().filter((d) => d.id !== a.dev);
     store.setSecret('far.keys', JSON.stringify({ ...Object.fromEntries(kept.map((d) => [d.id, keys()[d.id]])), [a.dev]: b64(a.key) }));
     store.setConfig({ far: { ...conf(), devices: [...kept.map((d) => ({ id: d.id, name: d.name, added: d.added })), { id: a.dev, name: a.name, added: now() }] } });
     audit.write('far.pair', { ok: true, device: a.dev, name: a.name });
-    post(a.cid, { k: 'pair', step: 4 });
+    // said to the device under the key they now share: a "paired" from anyone else does not open
+    const proof = await (await box(a.key)).seal(DOWN, { t: 'paired', dev: a.dev });
+    post(a.cid, { k: 'pair', step: 4, ...proof });
     changed();
-    return { ok: true, device: { id: a.dev, name: a.name } };
   }
 
   // --- the line to the site ----------------------------------------------------------------------------------------
@@ -256,14 +343,16 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
                 // (one at a time, in the order they came: a line counts its frames)
                 try { if (f.k === 'pair') await onPair(d.cid, f); else if (f.k === 'far') await onFar(d.cid, f); } catch { /* a frame that is not one */ }
               } else if (ev.type === 'gone' && typeof d?.cid === 'string') {
-                dropConn(d.cid); lost.delete(d.cid);
-                if (pairing?.asking?.cid === d.cid) { pairing.asking = null; changed(); }
+                dropConn(d.cid); told.delete(d.cid);
+                // the device that was asking left: this pressing is over (it is pressed again for another try)
+                if (pairing?.asking?.cid === d.cid) { endPairing(); changed(); }
               } else if (ev.type === 'end') { ended = d?.why === 'off' ? 'off' : 'again'; break; }
             }
           }
         } catch { /* dropped: again, below */ }
         online = false;
         for (const cid of [...conns.keys()]) dropConn(cid);
+        if (pairing) endPairing();
         if (ended === 'off') {
           if (on()) { forget(); notice('Reaching kode from another device was turned off for this computer.', 'info', 'far'); }
           break;
@@ -278,7 +367,7 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
     if (token()) store.setSecret('far', null);
     if (store.secrets()['far.keys']) store.setSecret('far.keys', null);
     if (conf().on || conf().devices?.length) { store.setConfig({ far: { on: false } }); audit.write('far.off', {}); }
-    pairing = null;
+    endPairing();
     for (const cid of [...conns.keys()]) dropConn(cid);
     out.length = 0;
     ac?.abort(); stir();
@@ -304,29 +393,32 @@ export function createFar({ store, ask, audit = { write() {} }, emit = () => {},
       return { ok: true, ...status() };
     },
     off() { forget(); return { ok: true, ...status() }; },
-    // "pair a device", pressed at the computer: a device may ask for the next ten minutes
+    // "pair a device", pressed at the computer: ONE device may ask, for the next ten minutes. Pressed again, or
+    // stopped, whatever was under way is over, and its question here is taken back.
     pairing({ open }) {
       if (!on()) return { ok: false, error: 'Turn it on first.' };
       if (open === true && devices().length >= MAX_DEVICES) return { ok: false, code: 'full', error: `This computer keeps ${MAX_DEVICES} devices at most. Take one off first.` };
-      pairing = open === true ? { until: now() + pairOpenMs, asking: null } : null;
+      endPairing(open === true ? 'closed' : 'declined');
+      pairing = open === true ? { until: now() + pairOpenMs, used: false, asking: null } : null;
       changed();
       return { ok: true, ...status() };
     },
-    pair,
     // one device's key is thrown away: it reaches nothing here again until it is paired anew
     forget({ device }) {
       if (!devices().some((d) => d.id === device)) return { ok: false, error: 'No such device.' };
       const kept = devices().filter((d) => d.id !== device);
+      // its lines take nothing more from now, and are told why under the key it is about to lose
+      const lines = [...conns].filter(([, c]) => c.dev === device);
+      for (const [, c] of lines) c.dead = true;
       store.setSecret('far.keys', JSON.stringify(Object.fromEntries(kept.map((d) => [d.id, keys()[d.id]]))));
       store.setConfig({ far: { ...conf(), devices: kept.map((d) => ({ id: d.id, name: d.name, added: d.added })) } });
-      // (told, under the key it is about to lose, so it says so there instead of waiting for answers that will not come)
-      for (const [cid, c] of [...conns]) if (c.dev === device) say(c, cid, { t: 'bye', why: 'forgotten' }).then(() => dropConn(cid));
+      for (const [cid, c] of lines) say(c, cid, { t: 'bye', why: 'forgotten' }).then(() => dropConn(cid));
       audit.write('far.forget', { device });
       changed();
       return { ok: true, ...status() };
     },
     // the engine came up: a door left on is opened again
     init() { if (on()) run(); },
-    dispose() { disposed = true; ac?.abort(); stir(); for (const cid of [...conns.keys()]) dropConn(cid); },
+    dispose() { disposed = true; endPairing(); ac?.abort(); stir(); for (const cid of [...conns.keys()]) dropConn(cid); },
   };
 }

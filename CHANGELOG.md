@@ -5,7 +5,31 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
+- **2026-12-24** (latest) — **kode from another device** (y3kode 0.3.53; `far.mjs`, `y3k-code/far.mjs`,
+  `y3k-code/far-box.mjs`, `src/code/far.js`, `src/code/far-view.js`). Colin, 23 Dec: "i can leave my laptop running
+  from home ... from mobile, opening the kode screen serves as a remote ... basically everything that i could do from
+  my laptop, except the work is still just running on my laptop and my phone is just showing the work. like claude
+  code remote control cloud sessions. i want the y3k version." kode's engine listens only on the person's own
+  computer, so a phone could not reach it. Now, with their yes at the computer (a sheet in kode, then y3kode's own
+  question), y3kode holds a line open to the site, their signed-in page on another device holds one too, and the site
+  carries frames between them. **The site cannot read a frame or write one:** every frame is sealed (AES-256-GCM) with
+  a key made between the computer and the device while the person sat at the computer. Pairing: the device and the
+  computer each make a key pair; the device commits to its half before it sees the computer's; both come to the same
+  key and the same six digits; the device shows the digits and the person types them into kode on the computer. One
+  try, and only while "Pair a device" is open there. A frame names which way it goes and the connection it belongs to,
+  and counts up, so one kept by whoever carries them cannot be turned round or played again. **What a far device may
+  ask is a short list** (`FAR_CMDS`): read the account's conversations, say a line, answer a card, stop a turn, pick a
+  conversation up, keep going, the model and the mode. Keys, sign-ins, installs, new folders, the shell, the orb's
+  hands, updates and the door itself are asked for at the computer; the engine holds that line itself as well. **On
+  the device** the kode screen is the same screen, over a third transport beside the two it had; a device with no
+  y3kode of its own shows the person's computers first, and goes back to the last one by itself. **At the computer** a
+  new glyph opens "From another device": turn it on, pair a device, take one off, turn it off. Plugged in, a computer
+  that can be reached is kept awake. The site keeps the computer's name, a hash of its key to this door, and when it
+  was last there: no frame, no key. CODE.md line 2 has a third exception, the person's choice; the terms have
+  `terms-far`. Tests: `test/far.test.mjs`, 26 checks over a real site on 127.0.0.1 and a real engine (pairing with
+  right and wrong digits, a line said and a card answered from afar, refusals, a frame played again, another account,
+  a dropped line). Not tried: a real phone on a real network; the site behind Render's proxy; many people at once.
+- **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
   minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The

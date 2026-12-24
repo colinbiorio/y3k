@@ -7,16 +7,17 @@ import { h } from './dom.js';
 // What the person agrees to by turning it on (the sheet, src/consent.js; the terms say the same: legal.html#terms-far;
 // and the computer asks once more in its own words: y3k-code/consent.mjs far.on).
 export const FAR_NOTE = 'While this is on, y3kode on this computer holds a line open to yearthreethousand.com, and the site carries what your coder says and does '
-  + 'to a device you pair with this computer, and what you say back. It is sealed between the two with a key the site never has, made when you type in the six '
-  + 'digits the device shows: the site cannot read it or write to it. A paired device, signed in as you, can read your conversations here, say a line in one, answer '
-  + 'its questions, stop it and pick it up again. Keys, sign-ins, installs, new folders, a line in the shell and the orb\'s hands stay at this computer. Plugged in, '
-  + 'the computer is kept awake so that it can be reached. Your computer asks you once more as you turn it on. One press turns it off, and a device can be taken '
-  + 'off by itself.';
+  + 'to a device you pair with this computer, and what you say back. It goes sealed between the two, with a key made on your own devices: the site carries it, '
+  + 'keeps none of it, and is given no key to it. A paired device, signed in as you, can read your conversations here and tell your coder what to do, and the '
+  + 'coder runs commands on this computer as it does when you sit at it; it can answer the coder\'s questions for that once, stop it and pick it up again. Keys, '
+  + 'sign-ins, installs, new folders and your presence\'s hands stay at this computer. A device is paired only by you, here: y3kode asks you on this computer, '
+  + 'naming six digits, and you allow it only if the device in your hand shows the same. Plugged in, the computer is kept awake so that it can be reached. Your '
+  + 'computer asks you once more as you turn this on. One press turns it off, and a device can be taken off by itself.';
 // why a pairing ended, for the device that asked
 export const FAR_WHY = {
-  closed: 'That computer is not expecting a device. In kode there, open "From another device", press "Pair a device", then try again here.',
+  closed: 'That computer is not expecting a device, or another one asked first. In kode there, open "From another device", press "Pair a device", then try again here.',
   offline: 'That computer is not on the line: it is asleep, switched off, or y3kode is not running there.',
-  wrong: 'Another number was typed there, so nothing was paired. Try again.',
+  declined: 'It was not allowed on that computer, so nothing was paired.',
   full: 'That computer keeps five devices at most. Take one off there first.',
   bad: 'The pairing did not go through. Try again.',
   gone: 'The line dropped before it was done. Try again.',
@@ -24,9 +25,10 @@ export const FAR_WHY = {
 };
 const spaced = (digits) => `${String(digits).slice(0, 3)} ${String(digits).slice(3)}`;
 
-// THE DRAWER, AT THE COMPUTER. st: the engine's far.status (or null before it has said). draft: { name, digits }, kept
-// by the caller between redraws, so a number half typed is still there. on: { turnOn(name), turnOff(), pairing(open),
-// pair(digits), forget(id) }. → the drawer's nodes
+// THE DRAWER, AT THE COMPUTER. st: the engine's far.status (or null before it has said). draft: { name }, kept by the
+// caller between redraws. on: { turnOn(name), turnOff(), pairing(open), forget(id) }. → the drawer's nodes
+// (No digits are typed here: this page is served by the site, so the person's yes to a device is given in y3kode's
+// own question, on the computer. A second reader, 24 Dec 2026.)
 export function farDrawer({ st, draft, busy = false, note = '', on }) {
   const out = [];
   const say = (text) => h('div.muted.cv-small', text);
@@ -37,7 +39,8 @@ export function farDrawer({ st, draft, busy = false, note = '', on }) {
     go.addEventListener('click', () => on.turnOn(name.value.trim() || 'My computer'));
     out.push(say('Reach kode on this computer from your phone, or from any other device you are signed in on: read the conversation, say a line, answer its questions, stop it. '
       + 'It is off until you turn it on, and your computer asks you before it does.'),
-    h('div.cv-prov', h('div.cv-provhead', h('b', 'This computer')), name, h('div.cv-acts', go)));
+    // (a field sits in a row with its button: by itself in the column it is drawn as tall as it is meant to be wide)
+    h('div.cv-prov', h('div.cv-provhead', h('b', 'This computer')), h('div.cv-keyrow', name, go)));
   } else {
     const off = h('button.cv-link', { type: 'button' }, 'turn off');
     off.addEventListener('click', () => on.turnOff());
@@ -48,55 +51,56 @@ export function farDrawer({ st, draft, busy = false, note = '', on }) {
       ...devices.map((d) => {
         const x = h('button.cv-link', { type: 'button', title: `Throw away the key kept for ${d.name}` }, 'take off');
         x.addEventListener('click', () => on.forget(d.id));
-        return h('div.cv-histrow', h('span', h('i.cv-live.' + (d.here ? 'ok' : 'off')), ' ', h('b', d.name), d.here ? h('span.muted.cv-small', ' · here now') : null), h('span.cv-grow'), x);
+        return h('div.cv-provhead.cv-fardev', h('span', h('i.cv-live.' + (d.here ? 'ok' : 'off')), ' ', h('b', d.name), d.here ? h('span.muted.cv-small', ' · here now') : null), h('span.cv-grow'), x);
       }),
       devices.length ? null : say('None yet. A device is paired once, with you here.')));
     const p = st.pairing;
+    const how = `On the device: open yearthreethousand.com signed in as you, go to kode, and choose “${st.name || 'this computer'}”. It will show six digits, and y3kode will ask you here, on this computer, whether to pair it.`;
     if (!p) {
       const go = h('button.btn', { type: 'button' }, 'Pair a device');
       go.addEventListener('click', () => on.pairing(true));
-      out.push(h('div.cv-prov', h('div.cv-acts', go),
-        say('Then, on the device: open yearthreethousand.com signed in as you, go to kode, and choose this computer. It will show six digits to type in here.')));
+      out.push(h('div.cv-prov', h('div.cv-acts', go), say(`One device for each press. ${how}`)));
     } else {
       const stop = h('button.cv-link', { type: 'button' }, 'stop');
       stop.addEventListener('click', () => on.pairing(false));
-      if (!p.asking) {
-        out.push(h('div.cv-prov', h('div.cv-provhead', h('b', 'Waiting for a device'), h('span.cv-grow'), stop),
-          say(`On the device: open yearthreethousand.com signed in as you, go to kode, and choose “${st.name || 'this computer'}”. It will show six digits to type in here.`)));
-      } else {
-        const digits = h('input.cv-keyin', { type: 'text', inputMode: 'numeric', autocomplete: 'off', maxLength: 9, placeholder: '000 000', 'aria-label': 'The six digits the device shows', value: draft.digits });
-        digits.addEventListener('input', () => { draft.digits = digits.value; });
-        const go = h('button.btn', { type: 'button' }, 'Pair');
-        const send = () => { if (digits.value.replace(/\D/g, '').length === 6) on.pair(digits.value); };
-        go.addEventListener('click', send);
-        digits.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
-        out.push(h('div.cv-prov', h('div.cv-provhead', h('b', `“${p.asking.name}” is asking`), h('span.cv-grow'), stop),
-          say('Type the six digits it shows. One try: a wrong number ends this pairing.'), digits, h('div.cv-acts', go),
-          say('If no device in your hand is showing digits, press stop.')));
-      }
+      out.push(p.asking
+        ? h('div.cv-prov', h('div.cv-provhead', h('b', `“${p.asking.name}” is asking`), h('span.cv-grow'), stop),
+          say('y3kode is asking you about it now, on this computer, and names six digits. Allow it there only if the device in your hand shows the same six, and you began this yourself.'))
+        : h('div.cv-prov', h('div.cv-provhead', h('b', 'Waiting for a device'), h('span.cv-grow'), stop), say(how)));
     }
   }
   if (note) out.push(h('div.cv-note.warn', note));
-  out.push(say('Sealed between this computer and the device: the site carries it and cannot read it. Keys, sign-ins, installs, new folders and the orb\'s hands stay here.'));
+  out.push(say('Sealed between this computer and the device: the site carries it and is given no key to it. A paired device can tell your coder what to do. Keys, sign-ins, installs, new folders and your presence\'s hands stay here.'));
   return out;
 }
 
 // THE CARD, ON A DEVICE WITH NO y3kode OF ITS OWN. computers: [{ eid, name, online }] from the site; kept: this
-// device's keys by eid; pairing: { eid, digits } | null. on: { open(eid), pair(eid), stopPair(), again() }. → the card,
-// or null when the person has named no computer.
+// device's keys by eid; pairing: { eid, digits, said } | null (said: the computer has answered, under the new key,
+// that it paired this device; the person is asked here too whether the number was the same). on: { open(eid),
+// pair(eid), stopPair(), same(yes), forget(eid), again() }. → the card, or null when the person has named no computer.
 export function farCard({ computers, kept = {}, pairing = null, note = '', on }) {
   if (!Array.isArray(computers) || !computers.length) return note ? h('div.cv-card.cv-farcard', h('div.cv-note.warn', note)) : null;
   const rows = computers.map((c) => {
     const mine = !!kept[c.eid], asking = pairing?.eid === c.eid;
     const act = h('button.btn' + (mine ? '.btn-allow' : ''), { type: 'button', disabled: !!pairing && !asking }, mine ? 'Open' : asking ? 'Stop' : 'Pair this device');
     act.addEventListener('click', () => (mine ? on.open(c.eid) : asking ? on.stopPair() : on.pair(c.eid)));
+    const forget = mine ? h('button.cv-link', { type: 'button', title: 'Throw away the key this device keeps for it' }, 'forget') : null;
+    forget?.addEventListener('click', () => on.forget(c.eid));
+    let step = null;
+    if (asking && !pairing.digits) step = h('div.muted.cv-small', 'Asking that computer…');
+    else if (asking) {
+      const digits = h('div.cv-fardigits', { 'aria-live': 'polite', style: { fontSize: '30px', letterSpacing: '0.12em', fontVariantNumeric: 'tabular-nums', padding: '8px 0 4px' } }, spaced(pairing.digits));
+      if (!pairing.said) step = h('div', digits, h('div.muted.cv-small', `y3kode on “${c.name}” is asking you there, now, whether to pair this device. Allow it there only if it names this same number.`));
+      else {
+        const yes = h('button.btn.btn-allow', { type: 'button' }, 'Yes, the same number'), no = h('button.btn', { type: 'button' }, 'No');
+        yes.addEventListener('click', () => on.same(true)); no.addEventListener('click', () => on.same(false));
+        step = h('div', digits, h('div.muted.cv-small', `“${c.name}” says it paired a device. Did y3kode there name this same number, and did you allow it yourself?`), h('div.cv-acts', no, yes));
+      }
+    }
     return h('div.cv-prov',
-      h('div.cv-provhead', h('span', h('i.cv-live.' + (c.online ? 'ok' : 'off')), ' ', h('b', c.name)), h('span.cv-grow'), act),
+      h('div.cv-provhead', h('span', h('i.cv-live.' + (c.online ? 'ok' : 'off')), ' ', h('b', c.name)), h('span.cv-grow'), forget, act),
       h('div.muted.cv-small', c.online ? 'On the line now.' : 'Not on the line: asleep, switched off, or y3kode is not running there.'),
-      asking ? (pairing.digits
-        ? h('div', h('div.cv-fardigits', { 'aria-live': 'polite', style: { fontSize: '30px', letterSpacing: '0.12em', fontVariantNumeric: 'tabular-nums', padding: '8px 0 4px' } }, spaced(pairing.digits)),
-          h('div.muted.cv-small', `Type this number into kode on “${c.name}” (From another device). It is asked for once.`))
-        : h('div.muted.cv-small', 'Asking that computer…')) : null);
+      step);
   });
   const again = h('button.cv-link', { type: 'button' }, 'look again');
   again.addEventListener('click', () => on.again());

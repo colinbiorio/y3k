@@ -11,7 +11,7 @@
 import { createInterface } from 'node:readline';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
-export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room', 'hours.on', 'far.on'];
+export const KINDS = ['pair', 'folder.trust', 'mcp.add', 'provider.install', 'provider.login', 'cloud.attach', 'brain.own', 'engine.update', 'computer.control', 'shell.run', 'life.run', 'hands.room', 'hours.on', 'far.on', 'far.pair'];
 
 // A character a terminal or a dialog acts on instead of printing: an escape
 // sequence or a carriage return can erase the line just written and print
@@ -53,8 +53,13 @@ export function describe(kind, d = {}) {
       `While y3kode runs, up to ${shown(d.perDay)} times a day it asks ${shown(d.site)} for a moment and your presence thinks it with your own Claude sign-in, on your plan's limits, with no tools and no access to your files. It posts nothing. You can turn it off in Settings.`].join('\n');
     case 'far.on': return ['Let your other devices reach kode on this computer?',
       `While y3kode runs it holds a line open to ${shown(d.site)}, which carries what your coder says and does to a device you pair with this computer, and what you say back. `
-      + 'It is sealed between the two: the site cannot read it or write to it. A paired device can read your conversations here, say a line in one, answer its questions and stop it. '
-      + 'Keys, sign-ins, installs, new folders and the orb\'s hands stay at this computer. Plugged in, the computer is kept awake so that it can be reached. You can turn it off in kode.'].join('\n');
+      + 'It goes sealed between the two, with a key made on your own devices: the site carries it, keeps none of it, and is given no key to it. '
+      + 'A paired device can read your conversations here and tell your coder what to do, and the coder runs commands on this computer as it does when you sit at it. '
+      + 'Keys, sign-ins, installs, new folders and your presence\'s hands stay at this computer. Plugged in, the computer is kept awake so that it can be reached. You can turn it off in kode.'].join('\n');
+    // (the six digits are this computer's own: the person allows the device only if the one in their hand shows the same)
+    case 'far.pair': return [`Pair “${shown(d.name)}” with this computer?`,
+      `A device is asking to reach kode here from afar. It shows six digits. Allow it only if they are ${shown(String(d.digits).slice(0, 3))} ${shown(String(d.digits).slice(3))}, the device is in your hand, and you began this yourself. `
+      + 'Paired, it can read your conversations here and tell your coder what to do. If the digits are not the same, or you did not ask for this, say no.'].join('\n');
     case 'engine.update': return [`Update y3kode from ${shown(d.from)} to ${shown(d.to)}?`,
       `The new version is downloaded from ${shown(d.site)} and y3kode restarts with it. Coding sessions running now will stop.`].join('\n');
     case 'computer.control': return ['Let your orb use this computer?',
@@ -96,6 +101,7 @@ export function title(kind) {
     'hands.room': 'Your presence\'s hands, from its room?',
     'hours.on': 'Hours of its own, with y3k closed?',
     'far.on': 'kode, from your other devices?',
+    'far.pair': 'Pair a device with this computer?',
   }[kind] || 'Allow this?';
 }
 

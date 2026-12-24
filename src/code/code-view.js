@@ -174,7 +174,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const FAR_LAST = 'y3k-far:last';   // the computer this device was last on, from afar: opening kode goes there again
   let farAt = null;                  // { eid, name }: the computer this page is on, from afar
   const farHome = { computers: null, asking: false, pairing: null, note: '' };   // a device with no y3kode: its person's computers
-  const farDraft = { name: '', digits: '', busy: false, note: '' };              // the drawer, at the computer
+  let farKeys = {};                  // the computers this device keeps a key for (far.js keptFar: not readable by the page), by eid
+  const farDraft = { name: '', busy: false, note: '' };                          // the drawer, at the computer
   const farHere = () => transport?.kind !== 'far' && !!transport && versionAtLeast(hello?.version, FAR_ENGINE) && !!hello?.far;
   const takeFar = (r) => { S.far = { on: !!r.on, site: r.site || null, name: r.name || null, eid: r.eid || null, online: !!r.online, devices: Array.isArray(r.devices) ? r.devices : [], pairing: r.pairing || null }; };
   function leaveFar() {
@@ -187,14 +188,31 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const uid = getAccount()?.id, c = (farHome.computers || []).find((x) => x.eid === eid);
     if (!uid || !c || farHome.pairing) return;
     const p = pairFar({ eid, as: uid, name: deviceName(), onDigits: (digits) => { if (farHome.pairing?.eid === eid) { farHome.pairing.digits = digits; redrawHome(); } } });
-    farHome.pairing = { eid, digits: null, stop: p.stop }; farHome.note = '';
+    const mine = farHome.pairing = { eid, digits: null, said: null, stop: p.stop }; farHome.note = '';
     redrawHome();
     p.result.then((r) => {
-      farHome.pairing = null;
-      if (r.ok) { keepFar(uid, eid, { dev: r.dev, key: r.key, name: c.name }); pref(FAR_LAST, eid); connect(); renderChrome(); }
-      else farHome.note = FAR_WHY[r.why] ?? FAR_WHY.bad;
+      if (farHome.pairing !== mine) return;
+      // the computer says, under the new key, that it paired this device: the person is asked here too whether the
+      // number was the same, and the key is kept only on their yes (farSame)
+      if (r.ok) { mine.digits = r.digits; mine.said = { dev: r.dev, key: r.key, name: c.name }; mine.stop = () => farSame(false); }
+      else { farHome.pairing = null; farHome.note = FAR_WHY[r.why] ?? FAR_WHY.bad; }
       redrawHome();
     });
+  }
+  async function farSame(yes) {
+    const uid = getAccount()?.id, p = farHome.pairing;
+    if (!p?.said) return;
+    farHome.pairing = null;
+    if (!yes || !uid) {
+      p.said.key.fill?.(0);
+      farHome.note = 'Not kept on this device. If a device you do not know is listed in kode on that computer (From another device), take it off there.';
+      redrawHome();
+      return;
+    }
+    await keepFar(uid, p.eid, p.said);
+    farKeys = await keptFar(uid);
+    pref(FAR_LAST, p.eid); farHome.note = '';
+    connect(); redrawHome(); renderChrome();
   }
   // the first screen of a device with no y3kode of its own: its person's computers above the way to get one
   function farFirst(screen) {
@@ -202,11 +220,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (hasDesktopBridge() || !uid) return screen;
     if (farHome.computers === null && !farHome.asking) {
       farHome.asking = true;
-      farComputers().then((list) => { farHome.asking = false; farHome.computers = list || []; redrawHome(); });
+      Promise.all([farComputers(), keptFar(uid)]).then(([list, keys]) => {
+        farHome.asking = false; farHome.computers = list || []; farKeys = keys || {};
+        // opening kode on a device that was last on a computer of theirs goes there again, now that its key is in hand
+        if (!transport && pref(FAR_LAST) && farKeys[pref(FAR_LAST)]) { connect(); renderChrome(); }
+        redrawHome();
+      });
     }
-    const card = farCard({ computers: farHome.computers, kept: keptFar(uid), pairing: farHome.pairing, note: farHome.note, on: {
+    const card = farCard({ computers: farHome.computers, kept: farKeys, pairing: farHome.pairing, note: farHome.note, on: {
       open: (eid) => { pref(FAR_LAST, eid); farHome.note = ''; connect(); redrawHome(); renderChrome(); },
-      pair: (eid) => farPair(eid), stopPair: () => farHome.pairing?.stop?.(),
+      pair: (eid) => farPair(eid), stopPair: () => farHome.pairing?.stop?.(), same: (yes) => farSame(yes),
+      forget: async (eid) => { await dropFar(uid, eid); farKeys = await keptFar(uid); if (pref(FAR_LAST) === eid) pref(FAR_LAST, ''); redrawHome(); },
       again: () => { farHome.computers = null; farHome.note = ''; redrawHome(); } } });
     return card ? h('div', h('div.cv-center.cv-wide', card), screen) : screen;
   }
@@ -239,13 +263,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         farDraft.note = r?.ok ? '' : r?.error || 'Could not turn it off.';
         renderFar(); renderChrome();
       },
-      pairing: async (open) => { const r = await cmd({ cmd: 'far.pairing', open }); farDraft.digits = ''; farDraft.note = r?.ok ? '' : r?.error || 'Could not do that.'; if (r?.ok) takeFar(r); renderFar(); },
-      pair: async (digits) => {
-        const r = await cmd({ cmd: 'far.pair', digits });
-        farDraft.digits = ''; farDraft.note = r?.ok ? '' : r?.error || 'That did not pair.';
-        if (r?.ok) toast(`Paired: ${r.device?.name || 'the device'}`);
-        refreshFar();
-      },
+      pairing: async (open) => { const r = await cmd({ cmd: 'far.pairing', open }); farDraft.note = r?.ok ? '' : r?.error || 'Could not do that.'; if (r?.ok) takeFar(r); renderFar(); },
       forget: async (id) => { const r = await cmd({ cmd: 'far.forget', device: id }); if (r?.ok) takeFar(r); farDraft.note = r?.ok ? '' : r?.error || ''; renderFar(); },
     };
     swap(ui.drawer, drawerHead('From another device'), farDrawer({ st: S.far, draft: farDraft, busy: farDraft.busy, note: farDraft.note, on }));
@@ -270,9 +288,16 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         if (st === 'unpaired') {
           const was = transport;
           transport?.close(); transport = null;
-          // (0.3.53) from afar: that computer keeps no key for this device any more; its key here goes too
-          if (was?.kind === 'far') { dropFar(getAccount()?.id, was.eid); pref(FAR_LAST, ''); farHome.note = `This device is no longer paired with ${farAt?.name || 'that computer'}.`; farAt = null; farHome.computers = null; hello = null; }
+          // (0.3.53) from afar: that computer said, under this device's key, that it threw the key away; the one here goes too
+          if (was?.kind === 'far') { const uid = getAccount()?.id; delete farKeys[was.eid]; dropFar(uid, was.eid); pref(FAR_LAST, ''); farHome.note = `This device was taken off ${farAt?.name || 'that computer'}. Pair it again to reach it.`; farAt = null; farHome.computers = null; hello = null; }
           else forgetPairing();
+        }
+        // (0.3.53) from afar: that computer does not answer this device, or is no longer among the account's. Said by
+        // whoever carries the frames, so the key is left where it is: the person tries again, or forgets it themselves.
+        if (st === 'stale') {
+          transport?.close(); transport = null; hello = null; pref(FAR_LAST, '');
+          farHome.note = `${farAt?.name || 'That computer'} did not answer this device. Try again; if this device was taken off there, forget it here and pair it again.`;
+          farAt = null; farHome.computers = null; S.conn = 'off';
         }
         // A blip (an engine restart) is back within a second; home says
         // "isn't running" only once it has been gone for 3.
@@ -285,7 +310,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const saved = savedPairing();
     if (saved?.token) { hold(); transport = createCompanion({ ...saved, ...handlers, owner: () => selfBind }); S.conn = 'connecting'; return; }
     // (0.3.53) no y3kode on this device: the computer of theirs it was last on from afar, while it has that key
-    const uid = getAccount()?.id || null, last = uid ? pref(FAR_LAST) : null, rec = last ? keptFar(uid)[last] : null;
+    const uid = getAccount()?.id || null, last = uid ? pref(FAR_LAST) : null, rec = last ? farKeys[last] : null;
     if (rec) { hold(); farAt = { eid: last, name: rec.name || 'your computer' }; transport = createFar({ eid: last, dev: rec.dev, key: rec.key, as: uid, ...handlers }); S.conn = 'connecting'; return; }
     S.conn = 'off';
   }
@@ -4920,7 +4945,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ui.homeEl.hidden = false;
     ui.dock.hidden = true;
     const down = isDown();
-    const sig = [homeRev, home.screen, home.pending ? 1 : 0, home.continuing ? 1 : 0, home.wantsFolders ? 1 : 0, home.pairing?.status || '', S.conn, hello ? 1 : 0, farHome.computers ? JSON.stringify(farHome.computers) : '-', farHome.pairing ? `${farHome.pairing.eid}:${farHome.pairing.digits || ''}` : '', farHome.note, transport?.kind || '', transport?.port || '', down,
+    const sig = [homeRev, home.screen, home.pending ? 1 : 0, home.continuing ? 1 : 0, home.wantsFolders ? 1 : 0, home.pairing?.status || '', S.conn, hello ? 1 : 0, farHome.computers ? JSON.stringify(farHome.computers) : '-', farHome.pairing ? `${farHome.pairing.eid}:${farHome.pairing.digits || ''}:${farHome.pairing.said ? 1 : 0}` : '', Object.keys(farKeys).join(), farHome.note, transport?.kind || '', transport?.port || '', down,
       plan.rev, plan.waiting ? 1 : 0, draft.trim() ? 1 : 0, attachments.length ? attachVer : 0, companion()?.name || '',
       home.full ? runningSessions().map((x) => `${x.sid}:${x.state}:${x.waiting}:${x.title}`).join() : '',
       JSON.stringify(S.providers), JSON.stringify(S.recent)].join('|');

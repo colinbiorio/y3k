@@ -8,6 +8,14 @@
 // computer (127.0.0.1, its own DATA_DIR) and a real engine against the stand-in `claude`:
 //   the sealing (far-box.mjs, the same file for the engine and the page), the site's carrying (far.mjs and its
 //   routes), the engine's door (y3k-code/far.mjs), and the page's transport (src/code/far.js).
+//
+// A second reader (24 Dec 2026) found the first version wanting, and each thing found has its row here: the digits
+// were typed into a page the site serves (now the computer's own question names them, and the person says yes
+// there); the carrier could try the digits again and again (now one device a pressing); a "paired" in the clear was
+// believed (now it is said under the new key); the presence's hands could be reached (now nothing of theirs but a
+// stop); an "always" could be said from afar (now a yes is for that once); a frame could be held back or dropped
+// unseen (now frames come in order with none missing, and a quiet line is let go); and a device's key could be
+// thrown away on the carrier's word (now only on the computer's, under that key).
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -44,34 +52,41 @@ await ok('the engine and the page have the same file', async () => {
 });
 
 await ok('pairing: both ends come to the same key and the same six digits, and neither is sent', async () => {
-  const dev = await P.half(), eng = await E.half();
-  const commit = await P.commitOf(dev.pub, dev.nonce);
-  assert.equal(await E.keptTo(commit, dev.pub, dev.nonce), true);
-  const d = await P.agree(dev.priv, eng.pub, dev, eng), e = await E.agree(eng.priv, dev.pub, dev, eng);
+  const dev = await P.half(), eng = await E.half(), who = P.whoOf('d'.repeat(22), 'iPhone');
+  const commit = await P.commitOf(dev.pub, dev.nonce, who);
+  assert.equal(await E.keptTo(commit, dev.pub, dev.nonce, who), true);
+  const d = await P.agree(dev.priv, eng.pub, dev, eng, who), e = await E.agree(eng.priv, dev.pub, dev, eng, who);
   assert.equal(E.b64(d.key), E.b64(e.key));
   assert.deepEqual([d.key.length, d.digits, /^\d{6}$/.test(d.digits)], [32, e.digits, true]);
-  // what went over the line (two halves, two nonces, a commitment) gives neither
+  assert.equal(E.spaced('483921'), '483 921');
+  // what went over the line (two halves, two nonces, a commitment, who asks) gives neither
   const said = [commit, E.b64(dev.pub), E.b64(dev.nonce), E.b64(eng.pub), E.b64(eng.nonce)].join(' ');
   assert.ok(!said.includes(E.b64(d.key)));
-  // the digits as a person types them
-  assert.equal(E.digitsMatch(`${d.digits.slice(0, 3)} ${d.digits.slice(3)}`, e.digits), true);
-  for (const bad of ['', '12345', d.digits + '1', String((Number(d.digits) + 1) % 1e6).padStart(6, '0'), null]) assert.equal(E.digitsMatch(bad, e.digits), false, String(bad));
 });
 
-await ok('someone in the middle gets other digits, and a half shown after another was promised is refused', async () => {
-  const dev = await P.half(), eng = await E.half(), mid1 = await E.half(), mid2 = await E.half();
+await ok('someone in the middle gets other digits; a half shown after another was promised is refused; who asks cannot be changed on the way', async () => {
+  const dev = await P.half(), eng = await E.half(), mid1 = await E.half(), mid2 = await E.half(), who = P.whoOf('d'.repeat(22), 'iPhone');
   // the device thinks the middle is the computer; the computer thinks the middle is the device
-  const d = await P.agree(dev.priv, mid1.pub, dev, mid1);
-  const e = await E.agree(eng.priv, mid2.pub, mid2, eng);
+  const d = await P.agree(dev.priv, mid1.pub, dev, mid1, who);
+  const e = await E.agree(eng.priv, mid2.pub, mid2, eng, who);
   assert.notEqual(d.digits + E.b64(d.key), e.digits + E.b64(e.key));
   assert.notEqual(E.b64(d.key), E.b64(e.key));
-  const commit = await P.commitOf(dev.pub, dev.nonce);
-  assert.equal(await E.keptTo(commit, mid2.pub, mid2.nonce), false, 'another half than the one committed to');
-  assert.equal(await E.keptTo(commit, dev.pub, mid2.nonce), false);
-  assert.equal(await E.keptTo('x', dev.pub, dev.nonce), false);
-  // a half that is not a point on the curve, or the wrong size
-  assert.equal(await E.agree(eng.priv, new Uint8Array(65).fill(4), dev, eng), null);
-  assert.equal(await E.agree(eng.priv, dev.pub, { pub: dev.pub.slice(1), nonce: dev.nonce }, eng), null);
+  const commit = await P.commitOf(dev.pub, dev.nonce, who);
+  assert.equal(await E.keptTo(commit, mid2.pub, mid2.nonce, who), false, 'another half than the one committed to');
+  assert.equal(await E.keptTo(commit, dev.pub, mid2.nonce, who), false);
+  assert.equal(await E.keptTo('x', dev.pub, dev.nonce, who), false);
+  // the device's name for itself, or the name the person is shown, changed by whoever carries it: other digits, another
+  // key, and the commitment does not hold (it could have put a new key in an old device's place)
+  const honest = await E.agree(eng.priv, dev.pub, dev, eng, who);
+  for (const other of [P.whoOf('e'.repeat(22), 'iPhone'), P.whoOf('d'.repeat(22), 'Colin\'s iPhone')]) {
+    const bent = await E.agree(eng.priv, dev.pub, dev, eng, other);
+    assert.notEqual(E.b64(bent.key), E.b64(honest.key));
+    assert.equal(await E.keptTo(commit, dev.pub, dev.nonce, other), false);
+  }
+  // a half that is not a point on the curve, or the wrong size; and nobody asking at all
+  assert.equal(await E.agree(eng.priv, new Uint8Array(65).fill(4), dev, eng, who), null);
+  assert.equal(await E.agree(eng.priv, dev.pub, { pub: dev.pub.slice(1), nonce: dev.nonce }, eng, who), null);
+  assert.equal(await E.agree(eng.priv, dev.pub, dev, eng), null);
 });
 
 await ok('a frame cannot be read without the key, changed, turned round, played again, or taken by another connection', async () => {
@@ -86,13 +101,24 @@ await ok('a frame cannot be read without the key, changed, turned round, played 
   assert.equal(eng.meet(h.me), true);
   const w = await dev.open(await eng.seal({ t: 'welcome', me: eng.mine }));
   assert.equal(dev.meet(w.me), true);
-  const a = await dev.seal({ t: 'cmd', id: 1 }), b = await dev.seal({ t: 'cmd', id: 2 });
+  const a = await dev.seal({ t: 'cmd', id: 1 }), b = await dev.seal({ t: 'cmd', id: 2 }), c3 = await dev.seal({ t: 'cmd', id: 3 }), c4 = await dev.seal({ t: 'cmd', id: 4 });
   assert.equal((await eng.open(a)).id, 1);
   assert.equal(await eng.open(a), null, 'played again');
   assert.equal(await dev.open(a), null, 'turned round');
   const bent = { n: b.n, c: b.c.slice(0, -2) + (b.c.endsWith('AA') ? 'BB' : 'AA') };
   assert.equal(await eng.open(bent), null, 'changed');
   assert.equal((await eng.open(b)).id, 2);
+  // one held back or dropped on the way: the next is a true frame of this line come too soon, and says so (false),
+  // so the end that sees it lets the line go; nothing is taken out of turn, then or after
+  assert.equal(await eng.open(c4), false);
+  assert.equal((await eng.open(c3)).id, 3, 'the one that was held back is still the next');
+  assert.equal((await eng.open(c4)).id, 4);
+  // a key kept as a far device keeps it (one the page can use and cannot read) seals and opens the same
+  const put = await P.kept(key);
+  assert.deepEqual([put.type, put.extractable], ['secret', false]);
+  const again = P.line(await P.box(put), P.UP, P.DOWN);
+  assert.equal((await E.line(await E.box(key), E.DOWN, E.UP).open(await again.seal({ t: 'hello', me: again.mine }), { first: true })).t, 'hello');
+  await assert.rejects(() => P.box({ type: 'public' }));
   // a later connection of the same device: nothing from this one is taken there, but its own first frame
   const later = E.line(await E.box(key), E.DOWN, E.UP);
   assert.equal(await later.open(b), null);
@@ -129,7 +155,7 @@ const mkEnd = () => { const e = { got: [], ended: false, cut: false, write(ev, d
 await ok('a computer is named with the person\'s yes, by a key said once; three at most; off ends its lines', async () => {
   const file = join(base, 'far-a.json');
   const site = createSite({ file, now: () => clock.t });
-  const one = site.add('u1', '  Colin’s  Air‮\n ');
+  const one = site.add('u1', '  Colin\u2019s  Air\u202e\n ');
   assert.ok(TOKEN.test(one.token) && /^[A-Za-z0-9_-]{12}$/.test(one.eid));
   assert.deepEqual(site.list('u1').map((c) => [c.name, c.online]), [['Colin’s Air', false]]);
   assert.deepEqual(site.owner(one.token), { uid: 'u1', eid: one.eid });
@@ -246,9 +272,10 @@ const { CLAUDE_CODE_AUTO_COMPACT_WINDOW: _room, ...outer } = process.env;
 const none = join(base, 'not-installed');
 const asked = [];
 let yes = true;
+const desk = { sees: null, asked: 0 };   // the digits on the device in their hand; how often y3kode asked them about a device
 const store = createStore(join(base, 'cfg'));
-const engine = createEngine({ store, consent: async (kind, d) => { asked.push({ kind, d }); return yes; }, env: { ...outer, CLAUDE_CONFIG_DIR: join(base, 'claude'), FAKE_CLAUDE_LOG: join(base, 'claude.log') },
-  bins: { claude: FAKE, codex: none, gemini: none, opencode: none }, far: { sites: [BASE], retryMs: [40, 80], batchMs: 15, pieceMax: 3000 } });
+const engine = createEngine({ store, consent: async (kind, d) => { asked.push({ kind, d }); if (kind !== 'far.pair') return yes; desk.asked += 1; for (let k = 0; k < 150 && desk.sees === null; k++) await tick(20); return d.digits === desk.sees; },   // (they look at the device in their hand, then answer) env: { ...outer, CLAUDE_CONFIG_DIR: join(base, 'claude'), FAKE_CLAUDE_LOG: join(base, 'claude.log') },
+  bins: { claude: FAKE, codex: none, gemini: none, opencode: none }, far: { sites: [BASE], retryMs: [40, 80], batchMs: 15, pieceMax: 3000, tickMs: 150, quietMs: 1200 } });
 const live = [];
 const here = (c) => engine.handle({ ...c, owner: OWNER }, { via: 'test' });   // a page on the computer itself
 let answers = 'here';   // who answers the coder's cards: a page on the computer, or the far one
@@ -296,7 +323,11 @@ await ok('y3kode turns it on only for a key and a site it knows, with a yes on t
   const on = await here({ cmd: 'far.set', token: named.token, site: BASE, eid: named.eid, name: 'Air' });
   assert.deepEqual([on.ok, on.on, on.name, on.eid, on.devices], [true, true, 'Air', named.eid, []]);
   const sheet = describe('far.on', asked.at(-1).d);
-  for (const words of ['Let your other devices reach kode on this computer?', BASE, 'the site cannot read it or write to it', 'Keys, sign-ins, installs, new folders and the orb\'s hands stay at this computer', 'kept awake', 'turn it off in kode']) assert.ok(sheet.includes(words), words);
+  // (said as it is: the site carries it and is given no key; and what a paired device can do is what the person can do in kode)
+  for (const words of ['Let your other devices reach kode on this computer?', BASE, 'the site carries it, keeps none of it, and is given no key to it',
+    'tell your coder what to do, and the coder runs commands on this computer as it does when you sit at it',
+    'Keys, sign-ins, installs, new folders and your presence\'s hands stay at this computer', 'kept awake', 'turn it off in kode']) assert.ok(sheet.includes(words), words);
+  assert.ok(!/cannot read/.test(sheet), 'nothing is promised of a site that served other code than this');
   assert.ok(KINDS.includes('far.on'));
   // its key is with the engine's other secrets, never in what a page is told
   assert.equal(store.secrets().far, named.token);
@@ -308,45 +339,97 @@ await ok('y3kode turns it on only for a key and a site it knows, with a yes on t
 
 console.log('pairing a device, with the person at the computer:');
 let kept = null;
-const digitsOf = (p) => new Promise((res) => { p.then((d) => res(d)); });
-await ok('a device that asks while "pair a device" was not pressed gets nothing', async () => {
+await ok('a device that asks while "pair a device" was not pressed gets nothing, and the person is not asked', async () => {
   const p = pairFar({ eid: named.eid, as: wren.id, name: 'iPhone', fetchFn: wren.fetchFn });
   assert.deepEqual(await p.result, { ok: false, why: 'closed' });
-  assert.equal((await here({ cmd: 'far.pair', digits: '123456' })).code, 'none');
+  assert.equal(desk.asked, 0);
+  // the page on the computer has no way to say yes to a device: that command is gone, and what is left opens a door
+  assert.ok(!Object.hasOwn(COMMANDS, 'far.pair'));
+  assert.equal((await here({ cmd: 'far.pair', digits: '123456' })).code, 'invalid');
 });
 
-await ok('a wrong number ends the pairing: one try, and nothing is kept', async () => {
+await ok('the person is asked by y3kode itself, with its own digits; another number on the device in their hand, and they say no: nothing is kept', async () => {
   assert.equal((await here({ cmd: 'far.pairing', open: true })).pairing.asking, null);
   let shown = null;
+  desk.sees = null;
   const p = pairFar({ eid: named.eid, as: wren.id, name: 'iPhone', fetchFn: wren.fetchFn, onDigits: (d) => { shown = d; } });
   await until(() => shown, 'the digits');
-  await until(async () => (await here({ cmd: 'far.status' })).pairing?.asking?.name === 'iPhone', 'the computer to say who asks');
-  const wrong = String((Number(shown) + 1) % 1e6).padStart(6, '0');
-  assert.equal((await here({ cmd: 'far.pair', digits: wrong })).code, 'wrong');
-  assert.deepEqual(await p.result, { ok: false, why: 'wrong' });
-  assert.equal((await here({ cmd: 'far.pair', digits: shown })).code, 'none', 'the right number after a wrong one: too late');
-  assert.deepEqual([(await here({ cmd: 'far.status' })).devices, (await here({ cmd: 'far.status' })).pairing], [[], null]);
+  desk.sees = String((Number(shown) + 1) % 1e6).padStart(6, '0');   // (as if someone in the middle had its own exchange with each end)
+  assert.deepEqual(await p.result, { ok: false, why: 'declined' });
+  const q = asked.at(-1);
+  assert.deepEqual([q.kind, q.d.digits, q.d.name, desk.asked], ['far.pair', shown, 'iPhone', 1]);
+  const words = describe('far.pair', q.d);
+  for (const part of ['Pair “iPhone” with this computer?', `Allow it only if they are ${shown.slice(0, 3)} ${shown.slice(3)}`, 'the device is in your hand, and you began this yourself', 'tell your coder what to do', 'say no']) assert.ok(words.includes(part), part);
+  assert.deepEqual([(await here({ cmd: 'far.status' })).devices, (await here({ cmd: 'far.status' })).pairing], [[], null], 'and that pressing is over');
+  assert.equal(store.secrets()['far.keys'], undefined);
+  assert.ok((await here({ cmd: 'audit.tail', n: 40 })).entries.some((x) => x.kind === 'far.pair' && x.ok === false));
+});
+
+await ok('one device a pressing: a second asker, or the same one again, is told the door is closed, however many halves it brings', async () => {
+  await here({ cmd: 'far.pairing', open: true });
+  let first = null;
+  desk.sees = null;   // (they have not answered yet)
+  const a = pairFar({ eid: named.eid, as: wren.id, name: 'first', fetchFn: wren.fetchFn, onDigits: (d) => { first = d; } });
+  await until(() => first, 'the first asker\'s digits');
+  const before = desk.asked;
+  // whoever carries the frames, trying again and again with new halves to hit the same six digits
+  const more = [];
+  for (let k = 0; k < 6; k++) more.push(await pairFar({ eid: named.eid, as: wren.id, name: 'again', fetchFn: wren.fetchFn }).result);   // (one after another: the site holds four pages on a line at most)
+  assert.deepEqual(more, Array(6).fill({ ok: false, why: 'closed' }));
+  await until(async () => (await here({ cmd: 'far.status' })).pairing?.asking, 'y3kode to ask about the first');
+  assert.equal((await here({ cmd: 'far.status' })).pairing.asking.name, 'first', 'the one that asked first is still the one');
+  // the first one leaves: the pressing is over, and nothing is asked in its place
+  a.stop();
+  await until(async () => (await here({ cmd: 'far.status' })).pairing === null, 'the pressing to end with its asker');
+  assert.deepEqual(await pairFar({ eid: named.eid, as: wren.id, fetchFn: wren.fetchFn }).result, { ok: false, why: 'closed' });
+  assert.ok(desk.asked <= before + 1, 'the person was asked about one device at most');
   assert.equal(store.secrets()['far.keys'], undefined);
 });
 
-await ok('the six digits the device shows, typed at the computer, pair it; the key is kept at both ends and never by the site', async () => {
+await ok('the same digits on the device and in y3kode\'s question, and their yes there, pair it; the key is at both ends and never with the site', async () => {
   await here({ cmd: 'far.pairing', open: true });
   let shown = null;
-  const p = pairFar({ eid: named.eid, as: wren.id, name: 'Wren’s iPhone‮', fetchFn: wren.fetchFn, onDigits: (d) => { shown = d; } });
-  await until(() => shown, 'the digits');
-  assert.match(shown, /^\d{6}$/);
-  await until(async () => (await here({ cmd: 'far.status' })).pairing?.asking, 'the computer to ask for the number');
-  const done = await here({ cmd: 'far.pair', digits: `${shown.slice(0, 3)} ${shown.slice(3)}` });
-  assert.deepEqual([done.ok, done.device.name], [true, 'Wren s iPhone']);
+  desk.sees = null;
+  const p = pairFar({ eid: named.eid, as: wren.id, name: 'Wren\u2019s iPhone\u202e', fetchFn: wren.fetchFn, onDigits: (d) => { shown = d; desk.sees = d; } });
   kept = await p.result;
-  assert.equal(kept.ok, true);
-  assert.equal(JSON.parse(store.secrets()['far.keys'])[kept.dev], kept.key);
+  assert.deepEqual([kept.ok, kept.digits, kept.key.length, /^\d{6}$/.test(shown)], [true, shown, 32, true]);
+  assert.equal(asked.at(-1).d.digits, shown, 'what y3kode named is what the device showed');
+  assert.equal(JSON.parse(store.secrets()['far.keys'])[kept.dev], E.b64(kept.key));
   const s = await here({ cmd: 'far.status' });
   assert.deepEqual([s.devices.map((d) => [d.id, d.name, d.here]), s.pairing], [[[kept.dev, 'Wren s iPhone', false]], null]);
-  assert.ok(!JSON.stringify([s, store.config()]).includes(kept.key), 'the key is not in what a page is told');
-  assert.ok(!readFileSync(join(DATA, '.far.json'), 'utf8').includes(kept.key), 'nor anywhere on the site');
+  assert.ok(!JSON.stringify([s, store.config(), await here({ cmd: 'engine.hello' })]).includes(E.b64(kept.key)), 'the key is not in what a page is told');
+  assert.ok(!readFileSync(join(DATA, '.far.json'), 'utf8').includes(E.b64(kept.key)), 'nor anywhere on the site');
   // one device a pressing: the window closed with it
   assert.deepEqual(await pairFar({ eid: named.eid, as: wren.id, fetchFn: wren.fetchFn }).result, { ok: false, why: 'closed' });
+});
+
+await ok('a "paired" that the computer did not say under the new key is passed over, whoever sends it', async () => {
+  // the site in the middle of a device's pairing: it answers as the computer would, then says "paired" in the clear,
+  // then sealed under some other key. The device takes neither. (Sealed under the key it shares with this middle it
+  // would open: that is what the digits are for, and why the person is asked on the device as well.)
+  const enc = new TextEncoder();
+  let ctl = null, steps = [];
+  const push = (ev, data) => ctl.enqueue(enc.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`));
+  const mid = await E.half();
+  const fetchFn = async (path, init = {}) => {
+    if (!init.method) { const body = new ReadableStream({ start(c) { ctl = c; } }); setTimeout(() => push('open', { cid: 'c'.repeat(12), online: true }), 5); return new Response(body, { status: 200 }); }
+    const { frame } = JSON.parse(init.body);
+    steps.push(frame.step);
+    if (frame.step === 1) setTimeout(() => push('in', { frame: { k: 'pair', step: 2, pub: E.b64(mid.pub), nonce: E.b64(mid.nonce) } }), 5);
+    if (frame.step === 3) setTimeout(async () => {
+      push('in', { frame: { k: 'pair', step: 4 } });
+      push('in', { frame: { k: 'pair', step: 4, ...(await (await E.box(E.random(32))).seal(E.DOWN, { t: 'paired', dev: 'x' })) } });
+    }, 5);
+    return new Response(JSON.stringify({ ok: true, why: 'ok' }), { status: 200 });
+  };
+  let shown = null, done = null;
+  const p = pairFar({ eid: 'A'.repeat(12), as: 'u', name: 'iPhone', fetchFn, onDigits: (d) => { shown = d; }, waitMs: 60_000 });
+  p.result.then((r) => { done = r; });
+  await until(() => shown && steps.includes(3), 'the exchange with the middle');
+  await tick(200);
+  assert.equal(done, null, 'neither "paired" was believed');
+  p.stop();
+  assert.deepEqual(await p.result, { ok: false, why: 'stopped' });
 });
 
 await ok('someone else\'s account cannot ask, even while pairing is open', async () => {
@@ -358,7 +441,7 @@ await ok('someone else\'s account cannot ask, even while pairing is open', async
 
 console.log('kode, from the paired device (src/code/far.js):');
 const far = { events: [], statuses: [], resets: [], answered: [] };
-const open = (over = {}) => createTransport({ eid: named.eid, dev: kept.dev, key: kept.key, as: wren.id, fetchFn: wren.fetchFn, helloMs: 400, retry: () => 40,
+const open = (over = {}) => createTransport({ eid: named.eid, dev: kept.dev, key: kept.key, as: wren.id, fetchFn: wren.fetchFn, helloMs: 400, retry: () => 40, tickMs: 150, quietMs: 1200,
   onEvent: (e) => { far.events.push(e); if (e.type === 'permission.request' && answers === 'far') far.answered.push(t.cmd({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' })); },
   onStatus: (s) => far.statuses.push(s), onReset: (r) => far.resets.push(r), ...over });
 let t = null;
@@ -415,7 +498,7 @@ await ok('the site carried all of that and could read none of it', async () => {
 
 await ok('what is not on the list is refused, whatever it is, and written down; the list has no key, install, folder, shell or hands in it', async () => {
   for (const cmd of [{ cmd: 'shell.run', sid: st.sid, line: 'ls' }, { cmd: 'provider.setKey', provider: 'opencode', key: 'k' }, { cmd: 'far.off' }, { cmd: 'far.pairing', open: true },
-    { cmd: 'far.pair', digits: '000000' }, { cmd: 'engine.update' }, { cmd: 'computer.act', run: 'x' }, { cmd: 'awake.set', on: false }, { cmd: 'burn.set', on: true }, { cmd: 'workspace.pick' },
+    { cmd: 'audit.tail', n: 5 }, { cmd: 'agents.list' }, { cmd: 'engine.update' }, { cmd: 'computer.act', run: 'x' }, { cmd: 'awake.set', on: false }, { cmd: 'burn.set', on: true }, { cmd: 'workspace.pick' },
     { cmd: 'hours.off' }, { cmd: 'browser.open', url: 'https://example.com' }, { cmd: 'made.up' }, null, 'engine.hello', []]) {
     const r = await t.cmd(cmd);
     assert.deepEqual([r.ok, r.code], [false, 'far'], JSON.stringify(cmd));
@@ -424,7 +507,7 @@ await ok('what is not on the list is refused, whatever it is, and written down; 
   assert.ok((await here({ cmd: 'audit.tail', n: 80 })).entries.some((x) => x.kind === 'far.refused' && x.cmd === 'shell.run'));
   for (const never of ['provider.install', 'provider.login', 'provider.setKey', 'provider.clearKey', 'workspace.pick', 'workspace.browse', 'workspace.forget', 'github.clone', 'files.put', 'shell.run',
     'mcp.add', 'mcp.remove', 'cloud.bring', 'awake.set', 'burn.set', 'session.setFast', 'session.setUltracode', 'brain.complete', 'hours.set', 'hours.off', 'computer.look', 'computer.act',
-    'browser.open', 'life.start', 'life.do', 'engine.update', 'far.status', 'far.set', 'far.off', 'far.pairing', 'far.pair', 'far.forget']) assert.ok(!FAR_CMDS.has(never), never);
+    'browser.open', 'life.start', 'life.do', 'engine.update', 'audit.tail', 'agents.list', 'session.fork', 'session.rewind', 'far.status', 'far.set', 'far.off', 'far.pairing', 'far.forget']) assert.ok(!FAR_CMDS.has(never), never);
   for (const c of FAR_CMDS) assert.ok(Object.hasOwn(COMMANDS, c), `${c} is not a command`);
   // a folder nobody trusted at the computer is not opened from afar (it would ask there, with nobody to answer)
   const stranger = realpathSync(mkdtempSync(join(base, 'stranger-')));
@@ -474,19 +557,68 @@ await ok('a line that drops comes back by itself and misses nothing; a computer 
   assert.equal(far.resets.length, 1, 'no reset: it went on from where it was');
 });
 
-await ok('a device the computer keeps no key for is not answered, and says it is not paired', async () => {
-  const stranger = [];
-  const s = createTransport({ eid: named.eid, dev: E.b64(E.random(16)), key: E.b64(E.random(32)), as: wren.id, fetchFn: wren.fetchFn, helloMs: 150, retry: () => 30, onEvent: (e) => stranger.push(e), onStatus: () => {} });
-  await until(() => s.status === 'unpaired', 'it to give up', 5000);
-  assert.deepEqual([stranger.length, (await s.cmd({ cmd: 'engine.hello' })).code], [0, 'offline']);
+await ok('a device the computer keeps no key for is not answered; it says so and leaves its key alone (only the computer\'s own word, under that key, throws it away)', async () => {
+  const stranger = [], saidOf = (list) => (st, detail) => list.push([st, detail || '']);
+  const a = [], b = [], c = [];
+  const s = createTransport({ eid: named.eid, dev: E.b64(E.random(16)), key: E.b64(E.random(32)), as: wren.id, fetchFn: wren.fetchFn, helloMs: 150, retry: () => 30, onEvent: (e) => stranger.push(e), onStatus: saidOf(a) });
+  await until(() => s.status === 'stale', 'it to give up', 5000);
+  assert.deepEqual([stranger.length, (await s.cmd({ cmd: 'engine.hello' })).code, a.at(-1)], [0, 'offline', ['stale', 'unanswered']]);
   // the right device, the wrong key
-  const w = createTransport({ eid: named.eid, dev: kept.dev, key: E.b64(E.random(32)), as: wren.id, fetchFn: wren.fetchFn, helloMs: 150, retry: () => 30, onEvent: (e) => stranger.push(e), onStatus: () => {} });
-  await until(() => w.status === 'unpaired', 'it to give up', 5000);
-  assert.equal(stranger.length, 0);
+  const w = createTransport({ eid: named.eid, dev: kept.dev, key: E.b64(E.random(32)), as: wren.id, fetchFn: wren.fetchFn, helloMs: 150, retry: () => 30, onEvent: (e) => stranger.push(e), onStatus: saidOf(b) });
+  await until(() => w.status === 'stale', 'it to give up', 5000);
+  assert.deepEqual([stranger.length, b.at(-1)], [0, ['stale', 'unanswered']]);
   // someone else's account, with the key in hand: the site gives them no line to this computer
-  const f = createTransport({ eid: named.eid, dev: kept.dev, key: kept.key, as: finch.id, fetchFn: finch.fetchFn, helloMs: 150, retry: () => 30, onEvent: (e) => stranger.push(e), onStatus: () => {} });
-  await until(() => f.status === 'unpaired', 'it to be turned away', 5000);
-  assert.equal(stranger.length, 0);
+  const f = createTransport({ eid: named.eid, dev: kept.dev, key: kept.key, as: finch.id, fetchFn: finch.fetchFn, helloMs: 150, retry: () => 30, onEvent: (e) => stranger.push(e), onStatus: saidOf(c) });
+  await until(() => f.status === 'stale', 'it to be turned away', 5000);
+  assert.deepEqual([stranger.length, c.at(-1)], [0, ['stale', 'gone']]);
+  assert.ok(![...a, ...b, ...c].some(([st]) => st === 'unpaired'), 'none of them was told its key is gone: nobody with the key said so');
+});
+
+await ok('a frame dropped on the way is missed at the next, and one held back is not taken later: the line is begun again, and what was lost never runs', async () => {
+  const users = () => live.filter((e) => e.type === 'message.user' && e.sid === st.sid).map((e) => e.text);
+  // whoever carries the frames lets one command fall, and passes the rest
+  let drop = false, dropped = 0;
+  const lossy = (path, init = {}) => {
+    if (drop && init.method === 'POST' && path === '/api/far/page') { drop = false; dropped += 1; return Promise.resolve(new Response(JSON.stringify({ ok: true, why: 'ok' }), { status: 200 })); }
+    return wren.fetchFn(path, init);
+  };
+  const said = [];
+  const t3 = open({ fetchFn: lossy, cmdMs: 1500, onEvent: () => {}, onStatus: (s) => said.push(s), onReset: () => {} });
+  await until(() => t3.status === 'connected', 'a third far page');
+  drop = true;
+  const lost = t3.cmd({ cmd: 'session.send', sid: st.sid, text: 'this one fell on the way' });
+  await until(() => dropped === 1, 'the frame to fall');
+  const next = await t3.cmd({ cmd: 'session.list' });
+  assert.equal(next.ok, false, 'the one after it came too soon, and was not taken');
+  assert.equal((await lost).ok, false);
+  await until(() => said.includes('reconnecting') && t3.status === 'connected', 'the line begun again');
+  assert.equal((await t3.cmd({ cmd: 'session.list' })).ok, true);
+  assert.ok(!users().includes('this one fell on the way'));
+  // a device that goes quiet (its frames held back, or gone): this computer lets the line go after a little while,
+  // so nothing held back is taken when it finally comes
+  const quiet = [];
+  const t4 = open({ tickMs: 1e9, onEvent: () => {}, onStatus: (s) => quiet.push(s), onReset: () => {} });
+  await until(() => t4.status === 'connected', 'a quiet far page');
+  await until(() => quiet.includes('reconnecting'), 'the quiet line to be let go', 6000);
+  t3.close(); t4.close();
+});
+
+await ok('the presence\'s hands stay at the computer, and a yes from afar is for that once', async () => {
+  // none is begun from afar, by any of the commands that could
+  for (const cmd of [{ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto', hands: true }, { cmd: 'session.resume', provider: 'claude', cwd: repo, sid: st.sid, hands: true }]) {
+    assert.equal((await t.cmd(cmd)).code, 'far', cmd.cmd);
+    assert.equal((await engine.handle({ ...cmd, owner: OWNER }, { via: 'far' })).code, 'far', `${cmd.cmd}, whoever let it through`);
+  }
+  // "always" is a rule kept in the coder's own settings: it is said at the computer
+  for (const scope of ['always', 'session', 'forever']) assert.equal((await t.cmd({ cmd: 'permission.answer', sid: st.sid, requestId: 'r1', decision: 'allow', scope })).code, 'far', scope);
+  assert.notEqual((await t.cmd({ cmd: 'permission.answer', sid: st.sid, requestId: 'no-such-card', decision: 'allow', scope: 'once' })).code, 'far');
+  assert.notEqual((await t.cmd({ cmd: 'permission.answer', sid: st.sid, requestId: 'no-such-card', decision: 'allow' })).code, 'far');
+  assert.ok((await here({ cmd: 'audit.tail', n: 60 })).entries.some((x) => x.kind === 'far.refused' && x.cmd === 'permission.answer'));
+  // and the code that decides it says the rest: a conversation that is the hands' takes nothing from afar but a stop
+  const eng = read('y3k-code/engine.mjs');
+  assert.match(eng, /if \(\(theirs\(c\.sid\) \|\| theirs\(c\.resumeOf\)\) && c\.cmd !== 'session\.interrupt' && c\.cmd !== 'session\.stop'\) return false;/);
+  assert.match(eng, /hide: \(e\) => !!e\.sid && sessions\.get\(e\.sid\)\?\.hands === true,/);
+  assert.match(eng, /if \(ctx\.via === 'far' && !farAllows\(\{ cmd, \.\.\.args \}\)\) return/);
 });
 
 await ok('taken off at the computer, a device reaches nothing; turned off, the key to the site is thrown away and the line ends', async () => {
@@ -494,7 +626,8 @@ await ok('taken off at the computer, a device reaches nothing; turned off, the k
   const gone = await here({ cmd: 'far.forget', device: kept.dev });
   assert.deepEqual([gone.ok, gone.devices], [true, []]);
   assert.equal(store.secrets()['far.keys'], '{}');
-  await until(() => t.status === 'unpaired', 'the far page to be let go', 6000);
+  await until(() => t.status === 'unpaired', 'the far page to be told, under its key, that it was taken off', 6000);
+  assert.equal(far.statuses.at(-1), 'unpaired');
   assert.equal((await t.cmd({ cmd: 'engine.hello' })).code, 'offline');
   const off = await here({ cmd: 'far.off' });
   assert.deepEqual([off.ok, off.on, off.online, off.devices], [true, false, false, []]);
@@ -518,9 +651,9 @@ await ok('turned off from the site while y3kode is on its line, y3kode turns it 
 
 console.log('what goes with it:');
 await ok('both lists of the engine\'s words agree, the door is asked for at the computer only, and this file is in npm test', async () => {
-  for (const c of ['far.status', 'far.set', 'far.off', 'far.pairing', 'far.pair', 'far.forget']) assert.ok(Object.hasOwn(COMMANDS, c) && pageProtocol.COMMANDS.includes(c), c);
+  for (const c of ['far.status', 'far.set', 'far.off', 'far.pairing', 'far.forget']) assert.ok(Object.hasOwn(COMMANDS, c) && pageProtocol.COMMANDS.includes(c), c);
+  assert.ok(!pageProtocol.COMMANDS.includes('far.pair'));
   assert.ok(EVENTS.includes('far.changed') && pageProtocol.EVENTS.includes('far.changed'));
-  assert.equal(validateCommand({ cmd: 'far.pair' }).ok, false);
   assert.equal(validateCommand({ cmd: 'far.pairing', open: 'yes' }).ok, false);
   assert.equal(validateCommand({ cmd: 'far.set', token: 'x', site: 'y', eid: 'z', more: 1 }).ok, false);
   assert.match(read('package.json'), / && node test\/far\.test\.mjs(?: && |")/, 'this file is not in npm test');

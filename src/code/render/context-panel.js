@@ -80,7 +80,7 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // room:   { window, own, choices } | null — how full a conversation gets before it makes room (y3kode 0.3.28)
 // awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.52)
 const AWAKE_WHY = { turn: 'a turn is running', background: 'something is working in the background', keep: 'keep going is due to go on by itself',
-  wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on' };
+  wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on', far: 'it can be reached from your other devices' };
 export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, awake = null, onToggle, onCompact, onRoom, onAwake, now = Date.now() } = {}) {
   const parts = Array.isArray(ctx?.breakdown) ? ctx.breakdown.filter((p) => p && typeof p.tokens === 'number') : [];
   const limit = ctx?.limit || null;

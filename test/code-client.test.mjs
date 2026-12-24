@@ -1415,6 +1415,40 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       cv._feed({ sid, type: 'permission.resolved', requestId: 'pr1', decision: 'allow' });
       $('button.cv-planbtn').click();
       assert.ok($('div.cv-drawer').hidden, 'the glyph does not close it again');
+      // FROM ANOTHER DEVICE (y3kode 0.3.56): its glyph is there only where y3kode says it can; its drawer says how it
+      // stands, opens the door for one device, and takes a device off. No digits are typed here: this page is the
+      // site's, so the yes to a device is given in y3kode's own question (a second reader, 24 Dec 2026).
+      assert.equal($('button.cv-farbtn').hidden, true, 'an engine that has said nothing of it');
+      const before = cv._hello();
+      cv._hello({ version: '0.3.99', far: { on: false, devices: [], pairing: null } });
+      cv._feed({ type: 'far.changed', on: false, devices: [], pairing: null });
+      tick();
+      assert.equal($('button.cv-farbtn').hidden, false);
+      $('button.cv-farbtn').click(); await settle(20);
+      const farSays = () => $('div.cv-drawer').textContent;
+      assert.match(farSays(), /^From another device.*It is off until you turn it on, and your computer asks you before it does\./);
+      assert.ok([...$('div.cv-drawer').querySelectorAll('button.btn')].some((b) => b.textContent === 'Turn it on'));
+      const farOn = (pairing) => cv._feed({ type: 'far.changed', on: true, name: 'Air', eid: 'AAAAAAAAAAAA', online: true, devices: [{ id: 'd'.repeat(22), name: 'iPhone', added: 1, here: true }], pairing });
+      farOn(null); tick(); await settle(20);
+      assert.match(farSays(), /On, as “Air”.*On its line to the site.*One device.*iPhone · here now.*One device for each press/);
+      assert.equal($('button.cv-farbtn').classList.contains('on'), true, 'lit while it is on');
+      [...$('div.cv-drawer').querySelectorAll('button.btn')].find((b) => b.textContent === 'Pair a device').click(); await settle(20);
+      assert.deepEqual(sent.filter((o) => o.cmd === 'far.pairing').map((o) => o.open), [true]);
+      farOn({ until: Date.now() + 60000, asking: null }); tick(); await settle(20);
+      assert.match(farSays(), /Waiting for a device.*It will show six digits, and y3kode will ask you here, on this computer, whether to pair it\./);
+      farOn({ until: Date.now() + 60000, asking: { name: 'iPad' } }); tick(); await settle(20);
+      assert.match(farSays(), /“iPad” is asking.*y3kode is asking you about it now, on this computer, and names six digits\. Allow it there only if the device in your hand shows the same six/);
+      assert.equal($('div.cv-drawer').querySelector('input'), null, 'nothing is typed into this page to pair a device');
+      assert.ok(!sent.some((o) => o.cmd === 'far.pair'), 'and the page has no word for it');
+      [...$('div.cv-drawer').querySelectorAll('button.cv-link')].find((b) => b.textContent === 'stop').click(); await settle(20);
+      assert.deepEqual(sent.filter((o) => o.cmd === 'far.pairing').map((o) => o.open), [true, false]);
+      farOn(null); tick(); await settle(20);
+      [...$('div.cv-drawer').querySelectorAll('button.cv-link')].find((b) => b.textContent === 'take off').click(); await settle(20);
+      assert.deepEqual(sent.filter((o) => o.cmd === 'far.forget').map((o) => o.device), ['d'.repeat(22)]);
+      // by an older y3kode the glyph is not offered, and its drawer goes with it
+      cv._hello({ version: '0.3.52' }); cv._feed({ type: 'far.changed', on: false, devices: [], pairing: null }); tick();
+      assert.deepEqual([$('button.cv-farbtn').hidden, $('div.cv-drawer').hidden], [true, true], 'its drawer goes with it');
+      cv._hello({ version: before.version, far: undefined });
       // what it kept shows under the composer, with a strike
       cv._feed({ sid, type: 'self.kept', kind: 'journal', t: Date.now() - 1000, text: 'The scroll fix mattered.' });
       tick(); await settle(); tick();

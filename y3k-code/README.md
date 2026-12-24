@@ -29,6 +29,20 @@ asked in that terminal **and** on a small local page,
 `http://127.0.0.1:<port>/approve` (the Code screen has an *Open the approval
 window* button). Answer in either; the first answer counts.
 
+**From another device (0.3.53).** Off until you turn it on, in the Code screen
+(the phone glyph), and y3kode asks you once more on this computer. While it is
+on, y3kode holds a line open to the site (`far.mjs`), and the site carries
+frames between it and your own signed-in page on a device you paired. Every
+frame is sealed with a key the site never has (`far-box.mjs`): it is made
+between this computer and the device while you sit here and type in the six
+digits the device shows. A paired device can read your conversations, say a
+line in one, answer its questions, stop it and pick it up; what it may ask is
+a list (`FAR_CMDS`), and keys, sign-ins, installs, new folders, the shell, the
+orb's hands, updates and this door itself are not on it. What it asks is in
+the activity record as come from afar. The site's key for this door is with
+the engine's secrets, and each device's key too; `far.off`, or taking a device
+off, throws them away. Plugged in, the computer is kept awake while this is on.
+
 **Stays awake while there is work (0.3.52).** On a Mac the engine keeps the
 computer from going to sleep (`awake.mjs`, with macOS's own `caffeinate`, tied
 to the engine's process): while a turn is running, on battery too; while

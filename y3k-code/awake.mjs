@@ -13,7 +13,8 @@
 //
 //   'work'  a turn is running: awake, on battery too.
 //   'wait'  something runs in the background, or the engine is to go on by
-//           itself later (keep going, a line armed for a limit's reset, burn):
+//           itself later (keep going, a line armed for a limit's reset, burn),
+//           or it can be reached from the person's other devices (far.mjs):
 //           awake while it is plugged in. macOS does not count this one on
 //           battery, where hours of waiting would only empty it; the page says
 //           so then.

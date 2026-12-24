@@ -44,11 +44,25 @@ command-line tool and turns what it does into one stream the page can draw.
    nothing here gives them to it.
 2. **Local only.** The engine runs on the person's machine and listens only on
    127.0.0.1. No yearthreethousand.com route talks to it. The page in the
-   person's own browser is the only bridge, with two exceptions the person
-   chooses: an update they ask for is downloaded from the site, and, once they
+   person's own browser is the only bridge, with three exceptions the person
+   chooses: an update they ask for is downloaded from the site; once they
    turn on hours with y3k closed and say yes on this computer, y3kode asks the
    site for a moment of their presence's own a few times a day and sends back
-   the words it thought (y3k-code/hours.mjs). Nothing of kode's goes with it.
+   the words it thought (y3k-code/hours.mjs), and nothing of kode's goes with
+   it; and once they turn on kode from another device and say yes on this
+   computer (0.3.53, y3k-code/far.mjs; Colin, 23 Dec 2026: "from mobile,
+   opening the kode screen serves as a remote ... the work is still just
+   running on my laptop and my phone is just showing the work"), y3kode holds
+   a line open to the site, which carries frames between it and the person's
+   own signed-in page on a device they paired. Those frames are kode's own
+   words, and the site cannot read one or write one: they are sealed with a
+   key made between the computer and the device while the person sat at the
+   computer and typed in six digits the device showed (far-box.mjs). What a
+   far device may ask is a short list (FAR_CMDS): read the account's
+   conversations, say a line in one, answer its cards, stop it, pick it up.
+   Keys, sign-ins, installs, new folders, the shell, the orb's hands, updates
+   and that door itself are asked for at the computer, and the engine holds
+   that line itself whatever let a command through.
 3. **Their own sign-in.** y3kode drives the coding client the person installed
    and signed into — Claude Code on their `claude` login, Codex on their
    `codex login`, Gemini CLI on its own Google sign-in, OpenCode on its own

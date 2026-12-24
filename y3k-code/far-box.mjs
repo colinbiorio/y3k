@@ -14,15 +14,19 @@
 // makes a key pair; the far device first commits to its half (a hash), the
 // computer answers with its half, and only then does the device show what it
 // committed to. Both now hold the same secret, and the same six digits made
-// from everything that was said. The device shows the digits; the person types
-// them into kode on the computer. Someone in the middle would have had to
-// choose their halves before seeing the other side's, so the digits differ for
-// them, but for one chance in a million; and a wrong number ends the pairing.
+// from everything that was said, the device's name for itself among it. The
+// device shows the digits; y3kode on the computer shows its own, in its own
+// question (never in the page, which the site serves), and the person says
+// whether they are the same. Someone in the middle would have had to choose
+// their halves before seeing the other side's, so the digits differ for them,
+// but for one chance in a million; and one device may ask for each pressing
+// of "pair a device", so that chance is taken once.
 //
 // EVERY FRAME after that is AES-256-GCM under that key, says which way it is
 // going (a frame cannot be turned round), names the connection the other end
 // made up, and counts up: one kept by whoever carries them cannot be played
-// again, in this connection or a later one.
+// again, in this connection or a later one, and one held back or dropped is
+// missed at the next: the line ends there, and is begun again.
 //
 // ONE FILE, THE SAME IN TWO PLACES: y3k-code/far-box.mjs for y3kode and
 // src/code/far-box.mjs for the page (test/far.test.mjs holds them equal). It
@@ -65,34 +69,40 @@ export async function half() {
   const k = await subtle().generateKey(CURVE, true, ['deriveBits']);
   return { priv: k.privateKey, pub: new Uint8Array(await subtle().exportKey('raw', k.publicKey)), nonce: random(NONCE_BYTES) };
 }
-// What the far device says first: it holds itself to its half without showing it.
-export const commitOf = async (pub, nonce) => b64(await sha(tag('commit'), pub, nonce));
-export const keptTo = async (commit, pub, nonce) => { const c = unb64(commit, 64); return !!c && same(c, await sha(tag('commit'), pub, nonce)); };
+// Who is asking: the device's name for itself on this door, and the name it gave for the person to read. Both are
+// part of what is committed to, of the key and of the digits, so neither can be changed on the way.
+export const whoOf = (dev, name) => te.encode(JSON.stringify([String(dev), String(name)]));
+// What the far device says first: it holds itself to its half, and to who it says it is, without showing the half.
+export const commitOf = async (pub, nonce, who) => b64(await sha(tag('commit'), pub, nonce, who));
+export const keptTo = async (commit, pub, nonce, who) => { const c = unb64(commit, 64); return !!c && same(c, await sha(tag('commit'), pub, nonce, who)); };
 // Both ends, once each has the other's half: → { key (32 bytes), digits ('483921') } or null for a half that is not one.
-// `dev` and `eng` are { pub, nonce } of the far device and of the computer; `priv` is this end's own.
-export async function agree(priv, theirPub, dev, eng) {
+// `dev` and `eng` are { pub, nonce } of the far device and of the computer; `priv` is this end's own; `who`: whoOf.
+export async function agree(priv, theirPub, dev, eng, who) {
   try {
-    if (dev.pub.length !== PUB_BYTES || eng.pub.length !== PUB_BYTES || dev.nonce.length !== NONCE_BYTES || eng.nonce.length !== NONCE_BYTES) return null;
+    if (dev.pub.length !== PUB_BYTES || eng.pub.length !== PUB_BYTES || dev.nonce.length !== NONCE_BYTES || eng.nonce.length !== NONCE_BYTES || !(who instanceof Uint8Array) || !who.length) return null;
     const their = await subtle().importKey('raw', theirPub, CURVE, false, []);   // (refuses a point that is not on the curve)
     const shared = new Uint8Array(await subtle().deriveBits({ name: 'ECDH', public: their }, priv, 256));
     const ikm = await subtle().importKey('raw', shared, 'HKDF', false, ['deriveBits']);
-    const key = new Uint8Array(await subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: cat(dev.nonce, eng.nonce), info: cat(tag('key'), dev.pub, eng.pub) }, ikm, 256));
-    const h = await sha(tag('digits'), dev.pub, eng.pub, dev.nonce, eng.nonce);
+    const key = new Uint8Array(await subtle().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: cat(dev.nonce, eng.nonce), info: cat(tag('key'), dev.pub, eng.pub, who) }, ikm, 256));
+    const h = await sha(tag('digits'), dev.pub, eng.pub, dev.nonce, eng.nonce, who);
     const n = (((h[0] << 24) | (h[1] << 16) | (h[2] << 8) | h[3]) >>> 0) % 1_000_000;
     return { key, digits: String(n).padStart(6, '0') };
   } catch { return null; }
 }
-// what the person typed, against what this end made: only the six digits count, however they were spaced
-export const digitsMatch = (typed, digits) => { const t = String(typed ?? '').replace(/\D/g, ''); return t.length === 6 && same(te.encode(t), te.encode(String(digits))); };
+// six digits as a person reads them: '483 921'
+export const spaced = (digits) => `${String(digits).slice(0, 3)} ${String(digits).slice(3)}`;
 
 // --- sealing -------------------------------------------------------------------------------------------------------
 // The two ways a frame goes. A frame sealed for one cannot be opened as the other.
 export const UP = 'device>computer', DOWN = 'computer>device';
 export const FRAME_MAX = 200_000;   // the most one frame's words may be, in bytes (the site carries a little more: far.mjs)
-// → { seal(way, obj) → { n, c }, open(way, frame) → obj | null }
-export async function box(keyBytes) {
-  if (!(keyBytes instanceof Uint8Array) || keyBytes.length !== KEY_BYTES) throw new Error('not a key');
-  const key = await subtle().importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+// A key as it is kept on a far device: one the page can use and cannot take out again (it is put away in the
+// browser's own store, IndexedDB, as it is; far.js). The bytes it was made from are let go after this.
+export const kept = (keyBytes) => subtle().importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+// → { seal(way, obj) → { n, c }, open(way, frame) → obj | null }, of the key's 32 bytes or of a key kept as above
+export async function box(k) {
+  const key = k instanceof Uint8Array ? (k.length === KEY_BYTES ? await kept(k) : null) : (k && k.type === 'secret' && k.algorithm?.name === 'AES-GCM' ? k : null);
+  if (!key) throw new Error('not a key');
   return {
     async seal(way, obj) {
       const n = random(12);
@@ -112,10 +122,13 @@ export async function box(keyBytes) {
 
 // One connection, from one end. `out` and `back` are the ways this end sends and hears (UP and DOWN for the far
 // device, DOWN and UP for the computer). Every frame it sends names the other end's connection (`s`) and counts up
-// (`i`); every frame it opens must name its own, and count higher than the last. The far device speaks first, before
+// (`i`); every frame it opens must name its own, and be the next in count. The far device speaks first, before
 // it can know the computer's name for this connection: its first frame (`first`) names none, and is the only one that
 // may. What the first frame is answered with is sealed to the name it gave, so playing an old one again gets nothing
 // a listener could use, and nothing after it is taken.
+// open() → the frame's words; null for what is not a frame of this line (another key, another way, another line,
+// one played again); and false for a true frame of this line that came too soon: one before it was held back or
+// dropped by whoever carries them, and the line is ended there by the end that sees it.
 export function line(bx, out, back) {
   const mine = b64(random(16));
   let theirs = null, sent = 0, got = -1;
@@ -128,6 +141,7 @@ export function line(bx, out, back) {
       const o = await bx.open(back, frame);
       if (!o || !Number.isInteger(o.i) || o.i <= got) return null;
       if (first ? o.s !== null : o.s !== mine) return null;
+      if (o.i !== got + 1) return false;
       got = o.i;
       return o;
     },

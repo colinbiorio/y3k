@@ -361,6 +361,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     codeList: route("reqPath === '/api/code/list'", "reqPath === '/api/code/self' || reqPath === '/api/code/keep'"),
     // One Orion (2026-12-06): its own memory read in kode, a line kept from there, and one struck
     codeSelf: route("reqPath === '/api/code/self' || reqPath === '/api/code/keep'", "reqPath === '/api/code/handoff' || reqPath === '/api/code/note')"),
+    // kode from another device (2026-12-24, far.mjs): a computer named or taken off, and a frame sent on a far page's line
+    farNames: route("if (reqPath === '/api/far') {", "if (forAnother(req, q.get('as')) || q.get('as') == null) return json(409, RELOAD);"),
+    farFrame: route("if (forAnother(req, q.get('as')) || q.get('as') == null) return json(409, RELOAD);", "if (reqPath === '/api/hours/next' && req.method === 'POST') {"),
   };
   for (const [name, src] of Object.entries(doors)) {
     const code = codeOf(src);
@@ -376,8 +379,10 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   const kept = codeOf(finished);
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
-  // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 21, 'a door refuses for another account that is not one of the twenty-one, or one does not');
+  // presence named that is not its own; the checklist's says the first two; kode from another device says it five
+  // times: the two for a computer named or taken off, one as a far page's line is opened (a GET: it has no body, so
+  // it is not among the doors above), and the two for a frame sent on it
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 26, 'a door refuses for another account that is not one of the twenty-six, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
