@@ -299,7 +299,8 @@ async function isTheirs(u, password) {   // their password, asked for again; tri
   right();
   return null;
 }
-function setPassword(u, { salt, hash }) { u.salt = salt; u.hash = hash; u.sessionsFrom = Date.now(); }
+// A recovery code made with the old password goes with it: whoever knew the one could have made the other.
+function setPassword(u, { salt, hash }) { u.salt = salt; u.hash = hash; u.sessionsFrom = Date.now(); delete u.recovery; }
 
 async function makeRecovery(uid, body) {
   const u = accounts.find((a) => a.id === uid);

@@ -15,7 +15,7 @@ export function wayBack(box, who, { doc = document, ask = fetch, clip = (t) => n
   const has = el('div', 'muted', ''), msg = el('div', 'muted'), acts = el('div', 'acct-close-row'), form = el('form', 'way-form'), out = el('div', 'way-code');
   msg.setAttribute('role', 'status'); form.hidden = out.hidden = true;
   const says = (made) => { has.textContent = made ? 'You have a recovery code. It brings you back if you forget your password.' : WHY; };
-  says(who.recovery);
+  let had = !!who.recovery; says(had);
   const [nowL, now] = field('Current password', 'current-password'), [nextL, next] = field('New password', 'new-password');
   let doing = '';
   const close = () => { form.hidden = true; acts.hidden = false; now.value = next.value = ''; };
@@ -31,8 +31,8 @@ export function wayBack(box, who, { doc = document, ask = fetch, clip = (t) => n
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { msg.textContent = d.error || 'That did not work. Nothing was changed.'; return; }
       close();
-      if (what !== 'code') { msg.textContent = 'Your password is changed. Everywhere else you were signed in is signed out.'; return; }
-      says(true); msg.textContent = KEEP;
+      if (what !== 'code') { msg.textContent = `Your password is changed. Everywhere else you were signed in is signed out.${had ? ' Your recovery code went with the old one: make a new one.' : ''}`; says(had = false); return; }
+      says(had = true); msg.textContent = KEEP;
       const code = el('code', null, d.code), copy = btn('Copy', async () => { try { await clip(d.code); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select it to copy'; } });
       out.replaceChildren(code, copy, btn('I have kept it', () => { out.hidden = true; out.replaceChildren(); msg.textContent = ''; })); out.hidden = false;
     } catch { msg.textContent = 'Could not reach the server. Try again.'; } finally { go.disabled = false; }

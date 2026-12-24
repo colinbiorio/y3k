@@ -43,6 +43,13 @@ top, and move "(latest)" to it.*
   conversation's width). One limit is in the design and is said in the terms: the pages are served by the site, so the
   sealing holds while the site serves the code it publishes. Not tried: a real phone on a real network; the site
   behind Render's proxy; many people at once.
+- **2026-12-24** — **The newest parts, tried as a stranger would.**
+  Recovery codes, the copy of your data, shared holograms, places, the endless
+  performance and cutting in, on a private server with made-up people
+  (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was
+  made with is changed, and Settings says so. A hologram being written is read
+  once as it grows, not from its beginning at every word (`src/holo.mjs`
+  holoWhole).
 - **2026-12-24** — **Any place it wants.** Your AI makes the whole world
   around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
   have more control over its background, less 'choose a background' and more 'create any

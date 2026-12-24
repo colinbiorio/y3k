@@ -198,14 +198,15 @@ export const wordsTake = (say) => { const n = (say.match(/\S+/g) || []).length; 
 
 const clean = (raw) => raw.slice(0, 2400).replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
 /** Of a text still being written: how many scenes are begun, and where the last of them
- *  begins. What stands before that is whole, and reads the same as it will in the end. */
-export function holoWhole(text) {
-  let n = 0, cut = 0, at = 0;
+ *  begins. What stands before that is whole, and reads the same as it will in the end.
+ *  `so`: what it said last time, so a text that grows is read once and not again at every word. */
+export function holoWhole(text, so = null) {
+  let { n = 0, cut = 0, at = 0 } = so || {};
   for (let end; (end = text.indexOf('\n', at)) >= 0; at = end + 1) {
     const line = clean(text.slice(at, end));
     if (/^scene\b/i.test(line) && SCENE.test(line)) { n += 1; cut = at; }
   }
-  return { n, cut };
+  return { n, cut, at };
 }
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
