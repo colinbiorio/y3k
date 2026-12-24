@@ -58,9 +58,11 @@ export const FIRST_MOVES = [
   y *= 1 + .16*b
   z *= 1 + .16*b
   color rose by .6*b`,
-`movement wonder 2.6s: a head tilted, not sure
-  k = smooth(0, .18, s)*(1 - smooth(.7, 1, s))
-  turn z .3*k
-  z += .7*k
-  glow = 1 + .18*k*sin(s*tau*2)`,
+`movement wonder 3.4s: a head tilted, not sure
+  k = smooth(0, .14, s)*(1 - smooth(.78, 1, s))
+  y *= 1 + .24*k
+  x *= 1 - .16*k
+  turn z .5*k
+  z += .8*k
+  glow = 1 + .2*k*sin(s*tau*2)`,
 ];

@@ -110,7 +110,7 @@ const SLIDER_NAMES = { stability: 'Stability', speed: 'Speed' };
 // camera does needs to know its live state, not guess it.
 // wake: the one-click OpenRouter key (src/openrouter.js createWake, made once
 // in main.js and pressed from here and from the room's wake card)
-export function createSettings(body, { music, cameraIsOn = null, setFace = null, setHands = null, setCamView = null, wake = null,
+export function createSettings(body, { music, cameraIsOn = null, setMeet = null, meets = null, setFace = null, setHands = null, setCamView = null, wake = null,
   isSignedIn = () => true, presence = () => null, onPresence = null } = {}) {
   // A GUEST'S SETTINGS DO NOT ASK FOR AN ACCOUNT'S THINGS. The shelf, the usage and the other
   // devices are an account's: asked as a guest they answered 401, a console error each, the
@@ -542,6 +542,7 @@ function kommandPane() {
     eg('background/snowy taiga', 'where it is') +
     eg('/new', 'a new conversation; otherwise the last one goes on') +
     eg('/holograms', 'the performances your presence has made, to play again') +
+    eg('/face', 'face to face: with your camera on, its body answers you') +
     eg('/name Nova', 'names your AI; or just tell it: “I\u2019ll call you Nova”') +
     eg('color/red,blue/form/sphere/size/8', 'all at once, in any order: size/8/color/red,blue/form/sphere is the same') +
     '<h4>The words</h4>' +
@@ -786,6 +787,7 @@ function kommandPane() {
           // is sent a picture only while the button by the message box is held.
           // Say both halves: the light will come on, and nothing leaves.
           '<div class="muted">Turning any of these on opens the camera, so its light will come on. Nothing is captured, sent or kept: each frame is read on this device and discarded. Your presence is only sent a camera image while you are holding the camera button by the message box.</div>' +
+          tog('room-meet', 'Face to face', 'Your presence\'s body answers your face: it looks back at you, warms when you smile, and comes closer when you do. Its mind is not told what the camera saw. Typing /face does the same.') +
           tog('room-face', 'Head tracking', 'Moving your head shifts your view of the room, like looking through a window. Only the room moves; the interface stays in place. Depth sets how strong the effect is.') +
           '<label class="slider">Depth <input id="room-eye" type="range" min="0" max="1" step="0.05"></label>' +
           tog('room-hands', 'Hand tracking', 'Shows a marker for each finger you hold out. Sweep a finger over the orb to rotate it, or over text to scroll. Pinch to press, and keep the pinch closed to drag. Make a ring with your thumb and a finger and turn the back of your hand to the camera to change its form. With two hands, touching the same number of fingertips together sets that many colors, and moving open hands apart or together resizes it. The microphone and camera buttons answer a hand once you have tapped the page yourself: the browser asks for one real tap first. Choosing a file always needs your own click. Downloads about 7.5 MB the first time.') +
@@ -1362,6 +1364,11 @@ function kommandPane() {
     // property of the room, it is a property of how this person wants to be
     // looked back at, and it survives changing environments.
     const eyeEl = $('room-eye'), eyeNote = $('room-eye-note');
+    const meetEl = $('room-meet');
+    if (meetEl) {
+      meetEl.checked = !!meets?.();
+      meetEl.addEventListener('change', async () => { meetEl.checked = !!(await setMeet?.(meetEl.checked)); });
+    }
     const faceEl = $('room-face'), handsEl = $('room-hands'), viewEl = $('room-camview');
 
     // HOLD STILL TO PRESS. Remembered here rather than in reach, which is a
@@ -1396,7 +1403,7 @@ function kommandPane() {
         if (!eyeNote) return;
         const st = body.eye?.() || {};
         const camOn = Boolean(cameraIsOn && cameraIsOn());
-        const wantsSomething = (faceEl?.checked && parseFloat(eyeEl.value) > 0) || handsEl?.checked;
+        const wantsSomething = meets?.() || (faceEl?.checked && parseFloat(eyeEl.value) > 0) || handsEl?.checked;
         eyeNote.textContent = !wantsSomething
           ? 'Nothing is switched on, and the camera is not being read.'
           : !camOn ? 'The camera did not open. Your browser may have refused it; check the address bar.'
