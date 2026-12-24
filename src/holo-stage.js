@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { HOLO_MAX_SCENES, holoGlsl, isSo, livingGlsl, movesGlsl, rehearse, rehearsing, talk, whereAt } from './holo.mjs';
 import { standOn } from './make.mjs';
+import { beatIn } from './holo-sound.mjs';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
 
 const WIDE = 160;                  // texels a row, as carry.js
@@ -43,7 +44,7 @@ const filmVert = (holo, moves, from) => HEAD + /* glsl */`
 uniform sampler2D uStandP, uStandC;
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
-uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife;
+uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife; uniform vec2 uBeat;     // what it hears itself play, in this scene and in the one it is leaving
 ${holoGlsl(holo, moves, from)}
 void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
   ivec2 at = texel(); vec4 B, tint; int n = uStand[k];
@@ -63,10 +64,10 @@ void mote(int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e)
 }
 void main(){
   ${RANDOMS}
-  vec4 p, c, e; mote(uK, uT, uR, uI, p, c, e);
+  vec4 p, c, e; gBeat = uBeat.x; mote(uK, uT, uR, uI, p, c, e);
   if (uWas >= 0) {
     // one scene becomes the next: both go on moving, and each mote crosses in its own time, a wave over the body
-    vec4 q, d, f; mote(uWas, uWasT, uR, uI, q, d, f);
+    vec4 q, d, f; gBeat = uBeat.y; mote(uWas, uWasT, uR, uI, q, d, f);
     float a = float(uK) * 2.399963, y = sin(float(uK) * 1.7) * 0.7; vec3 from = vec3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y));
     float late = 0.5 - 0.5 * dot(q.xyz, from) / max(length(q.xyz), 1e-3), g = clamp((uGo * 1.55 - (late * 0.8 + uR.x * 0.2) * 0.55), 0.0, 1.0);
     g = g * g * g * (g * (g * 6.0 - 15.0) + 10.0);
@@ -208,12 +209,13 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // ---- a film ------------------------------------------------------------
   let film = null, T = 0, playing = false, leaving = false, over = 0, life = 0;
   let onTick = null;
-  let hold = false, lag = { k: -1, s: 0 };       // a scene kept waiting for its words goes on moving, past its own end
+  let hold = false, lag = { k: -1, s: 0 }, slack = 0;       // slack: all the waiting there has been, for a sound that runs through the film. A scene kept waiting for its words goes on moving, past its own end
   // While something is on the stage the work is done a few milliseconds a frame.
   async function share(work, gentle = !!film) {
     let t = performance.now();
     for (;;) { const v = work.next(); if (v.done) return v.value; if (performance.now() - t > (gentle ? 3 : 14)) { await (gentle ? nextFrame() : breathe()); t = performance.now(); } }
   }
+  const before_ = (holo, k) => holo.scenes.slice(0, k).reduce((n, s) => n + s.seconds, 0);
   function* standing(at) {
     const p = new Float32Array(WIDE * rows * 4), c = new Uint8Array(WIDE * rows * 4), o = [0, 0, 0, 0];
     for (let j = 0; j < count; j++) { at.put(j, o); p.set(o, j * 4); for (let n = 0; n < 3; n++) c[j * 4 + n] = 255 * (at.rgb ? at.rgb[j * 3 + n] : PLAIN[n]); c[j * 4 + 3] = 255; if (j % 2000 === 1999) yield; }
@@ -242,7 +244,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         grain.push(at.grain);
       }
       onStep?.((k + 0.5) / (list.length + 1)); await breathe();
-      const o = [0, 0, 0, 0], r = await share(rehearsing(s, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
+      const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, sense: (t) => ({ beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
       fit.push(r.fit); still.push(r.still ? 1 : 0);
       onStep?.((k + 1) / (list.length + 1)); await breathe();
     }
@@ -254,7 +256,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     const pad = (a, v) => { a = [...a]; while (a.length < HOLO_MAX_SCENES) a.push(v); return a; };
     const sp = tex(P, Float32Array, THREE.FloatType), sc = tex(C, Uint8Array, THREE.UnsignedByteType);
     const p = program(filmVert(holo, moves, Math.max(0, begin - 1)), { uStandP: { value: sp }, uStandC: { value: sc }, uRows: { value: rows }, uDur: { value: pad(list.map((s) => s.seconds), 1) }, uFit: { value: pad(fit, 1) },
-      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 } });
+      uStill: { value: pad(still, 0) }, uGrain: { value: pad(grain, 1) }, uStand: { value: pad(stand, 0) }, uK: { value: 0 }, uWas: { value: -1 }, uT: { value: 0 }, uWasT: { value: 0 }, uGo: { value: 1 }, uLife: { value: 0 }, uBeat: { value: new THREE.Vector2() } });
     const part = { begin, p, gone: false, free() { if (this.gone) return; this.gone = true; p.free(); sp.dispose(); sc.dispose(); } };
     // the parts that were there go over to the longer film with it
     const kept = { holo, parts: [...(before?.parts || []), part], fit, still, had, open: false, free() { for (const o of this.parts) o.free(); } };
@@ -268,6 +270,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     const w = whereAt(k.holo, T), p = k.parts.findLast((o) => o.begin <= w.k).p, u = p.u;
     u.uK.value = w.k; u.uT.value = w.t; u.uWas.value = w.was; u.uWasT.value = w.wasT; u.uGo.value = w.go;
     if (w.k === lag.k) u.uT.value += lag.s; else if (w.was === lag.k) u.uWasT.value += lag.s;
+    u.uBeat.value.set(beatIn(k.holo, w.k, u.uT.value, T + slack), w.was < 0 ? 0 : beatIn(k.holo, w.was, u.uWasT.value, T + slack));
     u.uLife.value = life;
     return { ...w, p };
   }
@@ -377,15 +380,15 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
       if (film && film !== kept) film.free();
-      film = kept; T = from; hold = false; lag = { k: -1, s: 0 }; playing = true; leaving = false; onTick = tick;
+      film = kept; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
       front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
     },
     /** The film that is on has more written: the longer one goes on from where it is. kept.open: more is still
      *  to come, so its last scene goes on moving at its end instead of the film being over. */
     longer(old, kept) { if (film !== old) return false; film = kept; return true; },
-    play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); lag = { k: -1, s: 0 }; if (leaving) leaving = false; } },
+    play(on) { playing = !!on; }, seek(s) { if (film) { T = Math.max(0, Math.min(film.holo.seconds, s)); lag = { k: -1, s: 0 }; slack = 0; if (leaving) leaving = false; } },
     /** Keep the scene that is on from ending. held: how long it has been kept. */
-    hold(on) { hold = !!on; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
+    hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
     leave() { if (film) leaving = true; },
     get on() { return !!film; }, get leaving() { return leaving; }, get playing() { return playing && !!film && !leaving; }, get time() { return T; }, get film() { return film; },
     /** Do one of the movements it keeps, over whatever the body is. */
@@ -419,7 +422,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
       if (film && !run.length && !lives) {          // a movement already begun is finished first, and how it lives is laid down
         if (playing && !leaving) {
           const w = whereAt(film.holo, T), end = w.from + film.holo.scenes[w.k].seconds;
-          if ((hold || film.open && w.k === film.holo.scenes.length - 1) && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; }
+          if ((hold || film.open && w.k === film.holo.scenes.length - 1) && T + dt >= end) { if (lag.k !== w.k) lag = { k: w.k, s: 0 }; T = Math.max(T, end - 1e-3); lag.s += dt; slack += dt; }
           else T = Math.min(film.holo.seconds, T + dt);
         }
         over = Math.max(0, Math.min(1, over + (leaving ? -dt : dt) / LEAVE_S));
