@@ -458,7 +458,7 @@ await ok('it is paid, behind the terms, and forgotten with the account; the life
   assert.ok(decl('cls').includes('|twenty)'), 'the paid class no longer names it');
   const gated = new RegExp(/const GATED = \/(.*)\/;/.exec(SERVER)?.[1] || '$^');
   assert.ok(gated.test('/api/twenty'), 'not behind the terms gate');
-  assert.match(route("reqPath === '/api/me/delete'", "reqPath === '/api/feed'"), /twentyGames\.forget\(uid\);/);
+  assert.match(route('function forgetEverything(', 'const server = http.createServer('), /twentyGames\.forget\(uid\);/);
   const life = read('test/life-brain.test.mjs');
   assert.ok(life.includes("twenty: route(\"reqPath === '/api/twenty'\", '// ===== THE WORLD')"), 'the doors that refuse a page for another account do not list it');
   assert.ok(life.includes("['/api/twenty', { op: 'start', mode: 'it' }]"), 'the stale tab walk does not knock on it');
