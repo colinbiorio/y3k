@@ -1819,7 +1819,8 @@ const OWN_PROMPTS = {
 // ceiling with a handful of turns rather than sixty.
 // HOURS WITH THE TAB CLOSED (hours.mjs): y3kode comes with its own key, which opens
 // four doors; there it is its person, and nowhere else is it anyone.
-const sessionUser = (req) => (req.hoursUid ? userById(req.hoursUid) : cookieUser(req));
+// (nobody at all once the person has turned the hours off, a stream already open included)
+const sessionUser = (req) => (req.hoursUid ? (hours.status(req.hoursUid).on ? userById(req.hoursUid) : null) : cookieUser(req));
 const ownRelay = createRelay({ maxHeld: Math.max(0, Number(process.env.OWN_HELD_MAX) || 0) || undefined });
 // Every door that may think on someone's own sign-in tells the relay whose
 // machine asked (`source: sourceOf(req)` in the options it passes, the same
@@ -2378,7 +2379,7 @@ const server = http.createServer(async (req, res) => {
       // cookie (auth.mjs sessionsFrom), and a deleted account has none. So the
       // relay asks again, of this stream's own cookie, before it hands this
       // page a turn (own-relay.mjs, valid).
-      return ownRelay.open(req, res, me, { provider: params.get('provider'), valid: () => sessionUser(req)?.id === me.id && (!req.hoursUid || hours.status(me.id).on) });
+      return ownRelay.open(req, res, me, { provider: params.get('provider'), valid: () => sessionUser(req)?.id === me.id });
     }
     {
       // what a turn has said so far, from the page thinking it (own-relay.mjs part)
