@@ -1,0 +1,241 @@
+// ============================================================================
+// holo-sound.mjs — A HOLOGRAM'S SOUND.
+//
+// A film was silent but for its words. Its presence can now write what is heard
+// as it writes what is seen: a line in a scene, or above the first scene for the
+// whole film.
+//
+//   sound pad C3 E3 G3 B3 | A2 C3 E3 G3        chords, one after another
+//   sound bell E5 - G5 C6 every .5 soft        one note, or a rest, at a time
+//   sound sea quiet                            weather
+//
+// Every sound is made in the browser out of a few waves: nothing is downloaded,
+// no service is asked, and it costs nothing. The first half of this file is
+// arithmetic: a line and a moment go in, notes come out, so a film can be stopped
+// and scrubbed and is the same for everyone. The motes can feel it: `beat` in a
+// scene's lines is 1 as a note is struck and dies away with it. The second half
+// plays it, softer while words are said. test/holo-sound.test.mjs.
+// ============================================================================
+export const STRUCK = ['bell', 'glass', 'pluck', 'keys', 'drum', 'tick', 'heart'];
+export const HELD = ['pad', 'strings', 'choir', 'flute', 'bass', 'hum'];
+export const WEATHER = ['wind', 'sea', 'rain', 'fire'];
+export const SOUNDS_MAX = 6;             // to a scene, and to the film
+const STEPS_MAX = 64;
+const SAME = { drip: 'glass', drop: 'glass', drops: 'glass', celesta: 'glass', gong: 'bell', marimba: 'pluck', kalimba: 'pluck', lute: 'pluck', koto: 'pluck', horn: 'strings', horns: 'strings', oboe: 'flute', whistle: 'flute', snare: 'tick', clap: 'tick', surf: 'sea', river: 'sea', rainfall: 'rain', flames: 'fire', chime: 'bell', chimes: 'bell', bells: 'bell', harp: 'pluck', guitar: 'pluck', piano: 'keys', kick: 'drum', drums: 'drum', thump: 'drum', heartbeat: 'heart', click: 'tick', hat: 'tick', violin: 'strings', cello: 'strings', string: 'strings', voices: 'choir', voice: 'choir', organ: 'pad', synth: 'pad', drone: 'hum', ocean: 'sea', waves: 'sea', water: 'sea', storm: 'wind', breeze: 'wind' };
+const LOUD = { quiet: 0.28, soft: 0.5, loud: 1 }, PLAIN = 0.75;
+const NOTE = /^([a-g])(#|♯|b|♭)?(-?\d)?$/i, SEMI = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const r3 = (n) => Math.round(n * 1000) / 1000, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const pitch = (midi) => 440 * 2 ** ((midi - 69) / 12);
+function midiOf(w, inst) {
+  const m = NOTE.exec(w); if (!m) return null;
+  const n = 12 * ((m[3] === undefined ? (inst === 'bass' || inst === 'hum' ? 2 : 4) : +m[3]) + 1) + SEMI[m[1].toLowerCase()] + (m[2] ? (/[#♯]/.test(m[2]) ? 1 : -1) : 0);
+  return clamp(n, 24, 108);
+}
+
+/** What comes after the word "sound". → { inst, steps, every, from, to, vol, shape, once } or { odd: why } */
+export function readSound(line) {
+  const T = String(line).replace(/[,;:]/g, ' ').replace(/\|/g, ' | ').trim().split(/\s+/), word = (T.shift() || '').toLowerCase(), inst = SAME[word] || word;
+  const kind = STRUCK.includes(inst) ? 'struck' : HELD.includes(inst) ? 'held' : WEATHER.includes(inst) ? 'weather' : null;
+  if (!kind) return { odd: `there is no sound called ${word.slice(0, 24)}` };
+  const o = { inst, steps: [], every: null, from: 0, to: null, vol: PLAIN, shape: null, once: false }; let bar = null, long = null;
+  const toks = inst === 'drum' || inst === 'tick' || inst === 'heart';
+  for (let i = 0; i < T.length; i++) {
+    const w = T[i], l = w.toLowerCase(), secs = () => { const v = parseFloat(T[i + 1]); if (Number.isFinite(v)) i += 1; return Number.isFinite(v) ? v : null; };
+    if (l in LOUD) o.vol = LOUD[l];
+    else if (/^(swells?|fades?)$/.test(l)) o.shape = l.startsWith('sw') ? 'swell' : 'fade';
+    else if (l === 'once') o.once = true;
+    else if (l === 'every') { const v = secs(); if (v === null) return { odd: 'every how long?' }; o.every = clamp(v, 0.1, 30); }
+    else if (l === 'from' || l === 'at') o.from = clamp(secs() ?? 0, 0, 60);
+    else if (l === 'to' || l === 'until') o.to = clamp(secs() ?? 60, 0, 60);
+    else if (l === 'for') long = secs();
+    else if (/^(s|sec|seconds)$/.test(l)) continue;
+    else if (kind === 'weather') return { odd: `${inst} has no notes` };
+    else if (l === '|') bar = null;
+    else {
+      const rest = /^[-–—._]$/.test(l), hit = toks && /^[xo*]$/.test(l) ? [36] : null, notes = rest ? [] : hit || w.split('+').map((n) => midiOf(n, inst));
+      if (notes.includes(null)) return { odd: `${w.slice(0, 16)} is not a note` };
+      if (kind === 'held' && !rest) { if (!bar) { bar = []; o.steps.push(bar); } bar.push(...notes); if (bar.length > 6) bar.length = 6; }
+      else { bar = null; o.steps.push(notes.slice(0, 6)); }
+    }
+  }
+  if (long !== null) o.to = o.from + long;
+  if (o.steps.length > STEPS_MAX) o.steps.length = STEPS_MAX;
+  if (!o.steps.length) { if (kind === 'weather' || toks) o.steps = [[36]]; else if (inst === 'hum') o.steps = [[36, 43]]; else return { odd: `which notes does the ${inst} play?` }; }
+  if (kind === 'weather') o.every = 0;
+  if (kind === 'struck') o.every ??= inst === 'heart' ? 1.1 : 0.5;
+  if (o.to !== null && o.to <= o.from) o.to = null;
+  return o;
+}
+/** Its steps given their length: a scene's chords share the scene, a film's change every six seconds. 0: it goes on. */
+export const settled = (s, seconds = null) => ({ ...s, every: s.every ?? (s.steps.length < 2 ? 0 : seconds ? r3(Math.max(0.5, (seconds - s.from) / s.steps.length)) : 6) });
+/** Written again from what was read of it. */
+export function soundText(s) {
+  const name = (n) => (['drum', 'tick', 'heart'].includes(s.inst) ? 'x' : NAMES[n % 12] + (Math.floor(n / 12) - 1)), held = HELD.includes(s.inst);
+  const notes = WEATHER.includes(s.inst) ? '' : ' ' + s.steps.map((c) => (c.length ? c.map(name).join(held ? ' ' : '+') : '-')).join(held ? ' | ' : ' ');
+  const vol = Object.keys(LOUD).find((k) => LOUD[k] === s.vol);
+  return `sound ${s.inst}${notes}${s.every ? ` every ${s.every}` : ''}${s.from ? ` from ${s.from}` : ''}${s.to !== null ? ` to ${s.to}` : ''}${vol ? ' ' + vol : ''}${s.shape ? ' ' + s.shape : ''}${s.once ? ' once' : ''}`;
+}
+
+// ---- when ------------------------------------------------------------------
+const stepAt = (s, n) => (n < 0 || (s.once && n >= s.steps.length) ? null : s.steps[n % s.steps.length]);
+/** The notes that begin in [a, b), u seconds into what it belongs to. → [{ u, notes, dur }] */
+export function notesIn(s, a, b) {
+  const out = [], end = Math.min(b, s.to ?? Infinity);
+  if (!s.every) { if (s.from >= a && s.from < end) out.push({ u: s.from, notes: s.steps[0], dur: (s.to ?? Infinity) - s.from }); return out; }
+  for (let n = Math.max(0, Math.ceil((a - s.from) / s.every - 1e-6)); out.length < 200; n++) {
+    const u = s.from + n * s.every, c = stepAt(s, n);
+    if (u >= end - 1e-9 || !c) break;
+    if (c.length) out.push({ u, notes: c, dur: Math.min(s.every, (s.to ?? Infinity) - u) });
+  }
+  return out;
+}
+/** A held note that was already sounding at u, as what is left of it: a film is let go of and taken up in the middle. */
+export function heldAt(s, u) {
+  if (STRUCK.includes(s.inst) || u < s.from || u >= (s.to ?? Infinity)) return null;
+  if (!s.every) return { u, notes: s.steps[0], dur: (s.to ?? Infinity) - u };
+  const n = Math.floor((u - s.from) / s.every), c = stepAt(s, n);
+  return c?.length ? { u, notes: c, dur: Math.min(s.from + (n + 1) * s.every, s.to ?? Infinity) - u } : null;
+}
+/** How loud it is at u, by its swell or its fade over its length. */
+export function levelAt(s, u, seconds) {
+  if (!s.shape) return s.vol;
+  const k = clamp((u - s.from) / Math.max(0.1, (s.to ?? Math.max(seconds, s.from + 0.1)) - s.from), 0, 1);
+  return s.vol * (s.shape === 'swell' ? k : 1 - k);
+}
+/** What the motes feel of it: 1 as a loud note is struck, dying away. */
+export function beatAt(s, u) {
+  if (!STRUCK.includes(s.inst) || u < s.from) return 0;
+  const last = Math.floor((u - s.from) / s.every + 1e-9);
+  for (let n = last; n >= 0 && n > last - 12; n--) {
+    const at = s.from + n * s.every, c = at < (s.to ?? Infinity) ? stepAt(s, n) : null;
+    if (c?.length) return s.vol * Math.exp(-5 * (u - at));
+  }
+  return 0;
+}
+/** All of it at once: a scene's own sounds t seconds in, and the film's, T seconds in. */
+export const beatIn = (holo, k, t, T) => Math.max(0, ...(holo.scenes[k]?.sounds || []).map((s) => beatAt(s, t)), ...(holo.sounds || []).map((s) => beatAt(s, T)));
+
+// ---- the playing -----------------------------------------------------------
+const AHEAD = 0.18;                  // seconds put to the card before they are due
+const MOST = 48;                     // notes at once
+const TRIM = { bell: 0.2, glass: 0.2, pluck: 0.34, keys: 0.28, drum: 0.7, tick: 0.16, heart: 0.75, pad: 0.075, strings: 0.07, choir: 0.22, flute: 0.1, bass: 0.16, hum: 0.095, wind: 0.34, sea: 0.4, rain: 0.13, fire: 0.3 };
+const RELEASE = { pad: 1.6, strings: 0.7, choir: 1.1, flute: 0.25, bass: 0.3, hum: 1.5 }, ATTACK = { pad: 0.9, strings: 0.35, choir: 0.6, flute: 0.07, bass: 0.04, hum: 1.2 };
+
+/** make(): the audio context, asked for at the press. */
+export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)() } = {}) {
+  let ctx = null, out = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null;
+  function open() {
+    if (ctx) return ctx;
+    ctx = make();
+    const hold = ctx.createDynamicsCompressor(); hold.threshold.value = -16; hold.knee.value = 12; hold.ratio.value = 12; hold.attack.value = 0.004; hold.release.value = 0.25;
+    out = ctx.createGain(); out.gain.value = 0;
+    const top = ctx.createGain(); top.gain.value = 0.75;       // the limiter's own make-up is taken back: it stays under a voice
+    out.connect(hold); hold.connect(top); top.connect(ctx.destination);
+    // a room for it: two and a half seconds of noise dying away, darker as it goes
+    const n = Math.floor(ctx.sampleRate * 2.6), imp = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const p = i / n; low += ((Math.random() * 2 - 1) - low) * (0.75 - 0.62 * p); d[i] = low * (1 - p) ** 3.2; } }
+    const room = ctx.createConvolver(); room.buffer = imp; wet = ctx.createGain(); wet.gain.value = 0.5; wet.connect(room); room.connect(out);
+    const m = Math.floor(ctx.sampleRate * 3); noise = ctx.createBuffer(1, m, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < m; i++) d[i] = Math.random() * 2 - 1;
+    return ctx;
+  }
+  const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
+  const wave = (type, f, at, end, to, detune = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.connect(to); o.start(at); if (Number.isFinite(end)) o.stop(end); return o; };
+  const pass = (type, f, q, to) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
+  const hiss = (at, end, to) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.connect(to); s.start(at, Math.random() * 2.5); if (Number.isFinite(end)) s.stop(end); return s; };
+  const slow = (f, depth, param, at, end) => { const g = ctx.createGain(); g.gain.value = depth; g.connect(param); return wave('sine', f, at, end, g); };
+  const track = (g, src) => { alive += 1; src.onended = () => { alive -= 1; try { g.disconnect(); } catch { /* gone */ } }; };
+
+  // one that is struck: a few partials, each dying in its own time
+  function strike(l, notes, at) {
+    for (const n of notes) {
+      if (alive >= MOST) return;
+      const f = pitch(n), g = gain(TRIM[l.s.inst] / Math.sqrt(notes.length), l.g); let end = at;
+      const part = (type, hz, v, dies, soft = 0.004) => { if (hz > ctx.sampleRate * 0.45) return null; const e = gain(0, g); e.gain.setValueAtTime(0.0001, at); e.gain.exponentialRampToValueAtTime(v, at + soft); e.gain.exponentialRampToValueAtTime(0.0001, at + dies); const o = wave(type, hz, at, at + dies + 0.02, e); if (at + dies > end) { end = at + dies; part.longest = o; } return o; };
+      switch (l.s.inst) {
+        case 'bell': part('sine', f, 1, 3.4); part('sine', f * 2.756, 0.45, 1.7); part('sine', f * 5.404, 0.2, 0.7); part('sine', f * 0.5, 0.25, 2.6, 0.02); break;
+        case 'glass': part('sine', f, 1, 2.4, 0.03); part('sine', f * 2.002, 0.35, 1.8, 0.05); part('sine', f * 3.011, 0.12, 1.1, 0.02); break;
+        case 'pluck': { part('triangle', f, 1, 1.5); part('sine', f * 2, 0.4, 0.7); part('sine', f * 3, 0.18, 0.35); break; }
+        case 'keys': [1, 0.5, 0.26, 0.13, 0.08].forEach((v, k) => part('sine', f * (k + 1) * (1 + 0.0004 * k * k), v, 2.6 / (1 + 0.55 * k) * clamp(330 / f, 0.35, 1.4))); break;
+        case 'tick': { const e = gain(0, pass('highpass', 5200, 0.7, g)); e.gain.setValueAtTime(1, at); e.gain.exponentialRampToValueAtTime(0.0001, at + 0.06); part.longest = hiss(at, at + 0.08, e); break; }
+        default: {
+          const thump = (t, v) => { const e = gain(0, g); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(v, t + 0.006); e.gain.exponentialRampToValueAtTime(0.0001, t + 0.42); const o = wave('sine', 120, t, t + 0.45, e); o.frequency.setValueAtTime(l.s.inst === 'heart' ? 88 : 132, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.12); part.longest = o; };
+          thump(at, 1); if (l.s.inst === 'heart') thump(at + 0.24, 0.7);
+        }
+      }
+      if (part.longest) track(g, part.longest);
+    }
+  }
+  // one that is held: it comes in, stays, and is let go
+  function holds(l, e, at) {
+    const i = l.s.inst, off = Number.isFinite(e.dur) ? at + e.dur : Infinity, rel = RELEASE[i], end = off + rel + 0.05, g = gain(0, l.g), v = TRIM[i] / Math.sqrt(e.notes.length);
+    if (alive >= MOST) return;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + Math.min(ATTACK[i], Number.isFinite(e.dur) ? e.dur * 0.6 : 9));
+    const src = [];
+    let to = i === 'pad' ? pass('lowpass', 950, 0.4, g) : i === 'strings' ? pass('lowpass', 2300, 0.3, g) : i === 'bass' ? pass('lowpass', 520, 0.4, g) : g;
+    if (i === 'pad') src.push(slow(0.11, 320, to.frequency, at, end));
+    if (i === 'choir') { const mix = gain(1, g); to = ctx.createGain(); for (const [f, q, a] of [[520, 7, 1], [980, 9, 0.6], [2500, 10, 0.22]]) { const b = pass('bandpass', f, q, gain(a, mix)); to.connect(b); } }
+    for (const n of e.notes) {
+      const f = pitch(n);
+      if (i === 'pad') src.push(wave('sawtooth', f, at, end, to, -7), wave('sawtooth', f, at, end, to, 6));
+      else if (i === 'strings') { const o = wave('sawtooth', f, at, end, to, -4); src.push(o, wave('sawtooth', f, at, end, to, 5), slow(5.1, 7, o.detune, at, end)); }
+      else if (i === 'choir') { const o = wave('sawtooth', f, at, end, to, -5); src.push(o, wave('sawtooth', f, at, end, to, 6), slow(4.6, 11, o.detune, at, end)); }
+      else if (i === 'flute') { const o = wave('sine', f, at, end, to); src.push(o, wave('triangle', f * 2, at, end, gain(0.12, to)), slow(5, 9, o.detune, at, end)); }
+      else if (i === 'bass') src.push(wave('triangle', f, at, end, to), wave('sine', f, at, end, to));
+      else src.push(wave('sine', f, at, end, to, -3), wave('sine', f, at, end, to, 4), wave('sine', f * 2, at, end, gain(0.2, to)));
+    }
+    if (Number.isFinite(off)) { g.gain.setValueAtTime(v, Math.max(off, at + ATTACK[i])); g.gain.setTargetAtTime(0, off, rel / 4); }
+    track(g, src[src.length - 1]); if (off === Infinity) l.on.push(...src); else l.due.push({ src, end });
+  }
+  function weather(l, e, at) {
+    const i = l.s.inst, g = gain(0, l.g); g.gain.setTargetAtTime(TRIM[i], at, 0.6);
+    const src = [], end = Number.isFinite(e.dur) ? at + e.dur + 1.5 : Infinity; if (end < Infinity) g.gain.setTargetAtTime(0, at + e.dur, 0.4);
+    if (i === 'wind') { const f = pass('bandpass', 420, 1.6, g); src.push(hiss(at, end, f), slow(0.13, 210, f.frequency, at, end), slow(0.31, 90, f.frequency, at, end)); }
+    else if (i === 'sea') { const b = gain(0.55, g), f = pass('lowpass', 620, 0.3, b); src.push(hiss(at, end, f), slow(0.12, 0.42, b.gain, at, end), slow(0.12, 330, f.frequency, at, end)); }
+    else if (i === 'rain') { const f = pass('highpass', 1900, 0.3, pass('lowpass', 8200, 0.3, g)); src.push(hiss(at, end, f)); }
+    else { const f = pass('lowpass', 420, 0.5, g); src.push(hiss(at, end, f)); const c = gain(0, pass('bandpass', 2600, 1.2, g)); l.crackle = c; src.push(hiss(at, end, c)); }
+    track(g, src[0]); if (end === Infinity) l.on.push(...src); else l.due.push({ src, end });
+  }
+  const begin = (l, e, at) => (STRUCK.includes(l.s.inst) ? strike(l, e.notes, at) : WEATHER.includes(l.s.inst) ? weather(l, e, at) : holds(l, e, at));
+  function letGo(l, over) {
+    const t = ctx.currentTime; l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, over / 4);
+    for (const s of [...l.on, ...l.due.filter((d) => d.end > t + over).flatMap((d) => d.src)]) { try { s.stop(t + over + 0.1); } catch { /* over */ } }
+    setTimeout(() => { try { l.g.disconnect(); l.send.disconnect(); } catch { /* gone */ } }, (over + 4) * 1000);
+  }
+  function layer(s, u) {
+    const l = { s, g: gain(0, out), send: null, on: [], due: [], upto: u, crackle: null }; l.send = gain(WEATHER.includes(s.inst) || s.inst === 'drum' || s.inst === 'heart' || s.inst === 'bass' ? 0.08 : 0.45, wet); l.g.connect(l.send);
+    const h = heldAt(s, u); if (h && s.from < u) begin(l, h, ctx.currentTime);
+    return l;
+  }
+  const hush = (over = 0.25) => { for (const l of layers.values()) letGo(l, over); layers = new Map(); last = null; };
+  /** Every frame a film is on: k, t: the scene and how far in (t goes on past its end while it waits); T: the film. */
+  function at({ holo, k, t, T, playing, talking }) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (!playing || quiet) { if (layers.size) hush(0.2); return; }
+    // dragged, or left behind by a stalled page: begun again from here
+    if (last && (T < last.T - 0.05 || T > last.T + 0.6)) hush(0.12);
+    last = { T };
+    out.gain.setTargetAtTime(talking ? 0.42 : 1, now, 0.12);
+    const want = new Map();
+    (holo.scenes[k]?.sounds || []).forEach((s, i) => want.set(`${k}:${i}`, [s, t, holo.scenes[k].seconds]));
+    (holo.sounds || []).forEach((s, i) => want.set(`all:${i}`, [s, T, holo.seconds]));
+    for (const [id, l] of layers) if (!want.has(id)) { letGo(l, 1.2); layers.delete(id); }
+    for (const [id, [s, u, seconds]] of want) {
+      let l = layers.get(id); if (!l) { l = layer(s, u); layers.set(id, l); }
+      l.g.gain.setTargetAtTime(levelAt(s, u, seconds), now, 0.05);
+      if (u + AHEAD > l.upto) { for (const e of notesIn(s, l.upto, u + AHEAD)) begin(l, e, Math.max(now, now + e.u - u)); l.upto = u + AHEAD; }
+      if (l.crackle && Math.random() < 0.09) { const c = l.crackle.gain; c.setValueAtTime(0.25 + Math.random(), now); c.setTargetAtTime(0, now + 0.004, 0.012); }
+      l.due = l.due.filter((d) => d.end > now);
+    }
+  }
+  return {
+    /** In the press that begins it: a browser lets a page be heard only from one. */
+    start() { clearTimeout(sleep); try { open(); const r = ctx.resume?.(); r?.catch?.(() => {}); } catch (e) { console.warn('[sound]', e); ctx = null; } },
+    at,
+    stop() { if (!ctx) return; hush(1.2); clearTimeout(sleep); sleep = setTimeout(() => { ctx?.suspend?.(); }, 5000); },
+    /** The page is not being looked at: no film goes on, so no chord does either. */
+    away(on) { if (!ctx) return; if (on) { hush(0.1); setTimeout(() => { if (document.hidden) ctx.suspend(); }, 300); } else { clearTimeout(sleep); ctx.resume(); } },
+    set quiet(on) { quiet = !!on; if (quiet && ctx) hush(0.15); }, get quiet() { return quiet; },
+    get playing() { return layers.size; }, get context() { return ctx; }, get out() { return out; },
+  };
+}

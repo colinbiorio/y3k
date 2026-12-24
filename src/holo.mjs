@@ -24,6 +24,7 @@
 // THE STAGE: x to the person's right, y up, z toward them, each about -9 to 9,
 // the same space `make` draws in. Nothing is recentred: where a thing is said to
 // be is where it is, so a scene can have a small boat low on the left.
+import { readSound, settled, soundText, SOUNDS_MAX } from './holo-sound.mjs';
 import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
 
 export const HOLO_MAX_TEXT = 16000;
@@ -59,7 +60,7 @@ const READS = [...WRITES, 't', 's', 'i', 'r', 'q', 'w', 'part', 'x0', 'y0', 'z0'
 // And, when they have turned the camera on for it (meet.mjs), a face in front of it: where, its smile, how close it has come.
 export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'facex', 'facey', 'smile', 'close'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
-const GL = { x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
+const GL = { beat: 'gBeat', x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
   voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z',
   face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y' };
@@ -130,6 +131,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
       }
       if (vars.has(t.w)) return node({ k: 'var', v: t.w });
       if (READS.includes(t.w) || (cost.live && SENSES.includes(t.w))) return node({ k: 'var', v: t.w });
+      if (t.w === 'beat' && cost.heard) return node({ k: 'var', v: 'beat' });       // the film's own sound, as it is struck (holo-sound.mjs)
       if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
       throw new Odd(`nothing is called ${t.w}`);
@@ -207,10 +209,11 @@ export function holoWhole(text) {
  *  → { title, scenes, moves, odd, seconds } or null when no scene stands. */
 export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept };
+  const sounds = [];                       // heard through the whole film; a scene's own are its `sounds`
   let title = '', at = null, total = 0, last = Object.create(null);
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null) }, scene: kind === 'scene', moves: all, dos: 0 } });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0 } });
   const shut = () => {
     if (!at) return;
     const { kind, ctx, pieces: said, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
@@ -220,7 +223,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     total += seconds;
     pieces?.push(said);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
-      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines });
+      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, sounds: o.sounds.map((s) => settled(s, seconds)) });
   };
   for (const raw of lines) {
     const line = clean(raw);
@@ -233,6 +236,11 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
       continue;
     }
     if (/^scene\b/i.test(line) && (m = SCENE.exec(line))) { shut(); at = open('scene', +m[1] || 0, words(m[2].replace(/^["“]|["”]$/g, ''), 240)); continue; }
+    if ((m = /^sound\s*[:=]?\s+(.+)$/i.exec(line)) && at?.kind !== 'movement') {
+      const s = readSound(m[1]), into = at ? at.sounds : sounds;
+      if (s.odd) note(s.odd, line); else if (into.length >= SOUNDS_MAX) note('too many sounds', line); else into.push(at ? s : settled(s));
+      continue;
+    }
     if (!at) { if (/=/.test(line)) note('it is outside any scene', line); continue; }
     const inScene = at.kind === 'scene';
     if (inScene) {
@@ -269,7 +277,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
   // 'same' is the scene before it, which has to be there; and the presence's own body is its own only once
   scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1]; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; s.parts = p ? p.parts : null; } });
   if (!scenes.length && !Object.keys(moves).length) return null;
-  return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, moves, odd, seconds: r2(total) };
+  return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, sounds, moves, odd, seconds: r2(total) };
 }
 // A line written again from what was understood of it, and never from how it was written: whatever its presence called
 // a value is v1, v2 … here. `called`: the names so far, one map to a scene or a movement.
@@ -313,7 +321,8 @@ export function publicHolo(text, { colorOf, roomOf, kept = {}, first = {} }) {
   }
   film.scenes.forEach((s, i) => {
     const called = new Map();
-    out.push(`scene ${s.seconds}s: "${s.say}"`, ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
+    if (!i) out.push(...film.sounds.map(soundText));
+    out.push(`scene ${s.seconds}s: "${s.say}"`, ...s.sounds.map((x) => '  ' + soundText(x)), ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
       ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
   });
   const shared = out.join('\n'), back = readHolo(shared, { colorOf, roomOf, kept: first });
@@ -529,6 +538,7 @@ void do_${m.name}(float t, float uI, vec3 uR, float part, inout vec3 P0, inout v
   P0=mix(P0,P,e); C0=mix(C0,C,e); E0=mix(E0,E,e); H0=mix(H0,H,e); K0=max(K0,K*e);
 }`;
 const LIB = /* glsl */`
+float gBeat = 0.0;
 float hSq(float a){return a*a;}
 float hDiv(float a,float b){return a/(abs(b)<1e-5?(b<0.0?-1e-5:1e-5):b);}
 float hMod(float a,float b){float d=abs(b)<1e-5?1e-5:b;return a-d*floor(a/d);}
