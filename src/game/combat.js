@@ -212,6 +212,10 @@ export const LEVELS = [
   { name: 'warden', hp: 200, speed: 8.2, range: [5, 9], every: 1.5, burst: 3, lead: 1, spread: 0.014, dodge: 0.6, bolt: { speed: 26, damage: 12 }, r: 0.8, colour: [1.0, 0.22, 0.52] },
 ];
 export const PLAYER = { hp: 100, regenAfter: 4, regen: 14, down: 2.6, mercy: 1.6, r: 0.38 };
+// AT YOUR BACK (beside.js; 24 December 2026): the one who walks with you turns aside a bolt that comes from outside what your
+// own guard covers, before it touches you: one, and then its light gathers again (`every`, s). It strikes nothing and sends
+// nothing back, so the fight is still yours to win. `r`: how far from the body it meets it; `soon`: how long before, it goes.
+export const WARD = { every: 8, r: 1.1, soon: 0.5 };
 export const MAX_BOTS = 12;
 export const STEP = 1 / 60;
 const RISE = 1.1;                           // s a bot takes to come up out of the water
@@ -274,6 +278,7 @@ export function createCombat({ seed = 7 } = {}) {
     torch: { mode: 'held', held: 0, cool: 0, wallCool: 0, fuel: TORCH.jet.time, from: null, dir: [0, 0, 1], reach: 0 }, fires: [], flared: 0,
     bots: [], bolts: [], level: 1, broken: 0, turned: 0, ids: 1, rand: rng(seed), events: [],
     player: { hp: PLAYER.hp, hurt: 99, mercy: 0, down: 0 },
+    ward: { t: WARD.every, turned: 0 },
   };
 }
 
@@ -293,7 +298,19 @@ export function spawnBot(c, body, yaw, level = c.level, ahead = 12) {
   c.events.push({ type: 'spawn', at: [b.p[0], 0, b.p[2]], level: b.level, id: b.id });
   return b;
 }
-export function clearBots(c) { for (const b of c.bots) if (b.mode !== 'broken') c.events.push({ type: 'gone', at: [...b.p], id: b.id, level: b.level }); c.bots = []; c.bolts = c.bolts.filter((x) => x.owner === 'player'); }
+const unguarded = (x, yaw) => { const u = unit([-x.v[0], 0, -x.v[2]]); return u[0] * Math.sin(yaw) + u[2] * Math.cos(yaw) <= Math.cos(RING.guard.arc) ? u : null; };
+/** the bolt about to reach the body from outside its guard, that the one beside it can still turn: the way it comes from, [x, z]; or null */
+export function comingAt(c, body, yaw) {
+  if (c.ward.t < WARD.every || c.player.down > 0) return null;
+  const mid = [body.p[0], body.p[1] + 0.95, body.p[2]]; let first = WARD.soon, from = null;
+  for (const x of c.bolts) {
+    if (x.owner !== 'bot') continue;
+    const s = len(x.v), u = unguarded(x, yaw), far = sub(mid, x.p), along = dot(far, x.v) / (s || 1), t = along / (s || 1);
+    if (u && t > 0 && t < first && Math.sqrt(Math.max(0, dot(far, far) - along * along)) < 1) { first = t; from = [u[0], u[2]]; }
+  }
+  return from;
+}
+export function clearBots(c) { c.ward.turned = 0; for (const b of c.bots) if (b.mode !== 'broken') c.events.push({ type: 'gone', at: [...b.p], id: b.id, level: b.level }); c.bots = []; c.bolts = c.bolts.filter((x) => x.owner === 'player'); }
 
 function hit(c, b, damage, from, kind, knock = 4) {
   if (b.mode === 'broken') return;
@@ -569,9 +586,9 @@ function cast(c, hand, aim, power) {
 }
 
 // One frame. ctx: { body (body.js), aim: { from, dir } (the eye and the way it looks), hands: { attack, attackPressed,
-// guard, guardPressed, sweep } (input.js), creative, world: { solid(p) } or null }. Answers c; what happened is in c.events.
+// guard, guardPressed, sweep } (input.js), creative, world: { solid(p) } or null, friend: someone walks beside (WARD) }. Answers c; what happened is in c.events.
 export function stepCombat(c, dt, ctx) {
-  const { body, aim, creative = false, world = null } = ctx;
+  const { body, aim, creative = false, world = null, friend = false } = ctx;
   let hands = ctx.hands || {};
   const P = c.player, R = c.ring;
   dt = Math.min(dt, 0.1);
@@ -580,7 +597,7 @@ export function stepCombat(c, dt, ctx) {
     P.down -= dt;
     if (P.down <= 0) { P.down = 0; P.hp = PLAYER.hp; P.mercy = PLAYER.mercy; c.events.push({ type: 'rise', at: [...body.p] }); }
   }
-  P.mercy = Math.max(0, P.mercy - dt); P.hurt += dt;
+  P.mercy = Math.max(0, P.mercy - dt); P.hurt += dt; c.ward.t += dt;
   if (creative) P.hp = PLAYER.hp;
   else if (P.down <= 0 && P.hurt > PLAYER.regenAfter && P.hp < PLAYER.hp) P.hp = Math.min(PLAYER.hp, P.hp + PLAYER.regen * dt);
   const able = P.down <= 0, hand = handOf(body), aimYaw = Math.atan2(aim.dir[0], aim.dir[2]);
@@ -739,7 +756,7 @@ export function stepCombat(c, dt, ctx) {
 
   // ---- in steps
   const n = Math.max(1, Math.ceil(dt / STEP - 1e-9)), h = dt / n;
-  for (let i = 0; i < n; i++) step(c, h, body, aim, aimYaw, world, creative);
+  for (let i = 0; i < n; i++) step(c, h, body, aim, aimYaw, world, creative, friend);
   c.bots = c.bots.filter((b) => b.mode !== 'broken');
   return c;
 }
@@ -747,7 +764,7 @@ export function stepCombat(c, dt, ctx) {
 // what a bot hovers over: the island's ground (or the sea's level over water), else the void's water
 const floorUnder = (world, x, z) => (world?.ground ? Math.max(0, world.ground.height(x, z)) : 0);
 
-function step(c, h, body, aim, aimYaw, world, creative) {
+function step(c, h, body, aim, aimYaw, world, creative, friend) {
   const R = c.ring, P = c.player, hand = handOf(body);
   R.spin += h * (R.mode === 'held' ? 5 : R.mode === 'charging' ? 6 + 34 * R.charge : 30);
   // ---- the ring
@@ -1045,7 +1062,11 @@ function step(c, h, body, aim, aimYaw, world, creative) {
       continue;
     }
     let gone = false;
-    if (x.owner === 'bot' && segSeg(was, x.p, foot, top) < PLAYER.r + 0.08 && P.down <= 0) {
+    if (friend && x.owner === 'bot' && c.ward.t >= WARD.every && P.down <= 0 && segSeg(was, x.p, foot, top) < WARD.r && unguarded(x, aimYaw)) {
+      const s = len(x.v) * 0.6, v = unit([-x.v[0], Math.abs(x.v[1]) + s, -x.v[2]]);      // up and away, and it can hurt no one
+      x.v = [v[0] * s, v[1] * s, v[2] * s]; x.owner = 'none'; x.life = 0.8; c.ward.t = 0; c.ward.turned++;
+      c.events.push({ type: 'ward', at: [...x.p] });
+    } else if (x.owner === 'bot' && segSeg(was, x.p, foot, top) < PLAYER.r + 0.08 && P.down <= 0) {
       const g = c.guard, toward = unit([-x.v[0], 0, -x.v[2]]), facing = [Math.sin(aimYaw), 0, Math.cos(aimYaw)];
       if (g.up && dot(toward, facing) > Math.cos(RING.guard.arc)) {
         const sender = c.bots.find((b) => b.id === x.from && b.mode !== 'broken');
