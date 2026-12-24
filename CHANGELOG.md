@@ -72,6 +72,28 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
+  Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
+  the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
+  minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
+  computer is kept awake while there is work:** while a turn runs, on battery too; while a command or a helper works
+  in the background, or while keep going, a line waiting for a limit's reset, or burn is due to go on by itself, only
+  while it is plugged in (macOS's own rule for that kind of hold). The screen still sleeps, and a closed lid still
+  puts the computer to sleep. One switch, in kode's context panel, on unless switched off; under it, what holds at
+  this moment. **A sleep is said:** if the computer slept while there was something to stay awake for, each
+  conversation that is up says from when to when, once, and keeps the line. **Keep going tries again after a dropped
+  connection:** a turn cut off because the provider could not be reached ("Can't reach the API server", "Your computer
+  went to sleep mid-response") was left where it fell when the turn was the person's, and counted towards the three
+  failures that pause the switch when it was its own. Now either is tried again after a minute, then two, five, ten,
+  fifteen, and every half hour, and the banner says when; the person speaking takes it back. **Message times are
+  true:** the engine's file kept no time for a message, so a conversation read back from it showed every tool card
+  with the minute the page was opened ("hundreds of messages in a row read 12:07 am"). Each row keeps its time now,
+  and the page shows none where none was kept (rows written before this have none). **Keep going takes the checklist
+  first:** with nothing asked, the coder is told to take the first thing open on the list it keeps with the person,
+  and to say in one line what the person can do now that they could not; it chooses by itself only when the list is
+  empty. The sheet that asks for the switch says all of this, and the terms have a line (`terms-awake`). Tests:
+  `test/awake.test.mjs`, with a stand-in for caffeinate (no test holds this computer awake). Not tried: a night on a
+  real Mac left alone.
 - **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
   `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
   stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
