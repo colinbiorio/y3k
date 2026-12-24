@@ -281,7 +281,7 @@ await ok('the stylesheet: above the curtain, the whole spectrum, the first paint
 await ok('the first paint knows a browser someone has signed in on', () => {
   const boot = read('src/boot-gfx.js');
   assert.match(boot, /if \(get\('y3k\.been'\) === '1'\) root\.setAttribute\('data-been', '1'\);/);
-  assert.match(read('src/main.js'), /const BEEN = 'y3k\.been';/, 'main.js writes the mark under another name');
+  assert.match(read('src/doorstep.js'), /const BEEN = 'y3k\.been';/, 'main.js writes the mark under another name');
 });
 
 await ok('the door: an account comes in through the intro, a guest still flares; kode is decided with the room', () => {
