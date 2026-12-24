@@ -23,7 +23,7 @@ function rig({ name = 'Orion', on = true } = {}) {
 console.log('its name:');
 await ok('called, only mentioned, or not there', () => {
   const t = (line, want, ...names) => assert.equal(nameIn(line, names.length ? names : ['Orion']), want, line);
-  for (const l of ['Orion', 'hey Orion', 'Orion, what is that?', 'Orion can you hear me', 'Orion is it raining', 'okay so Orion tell me a story', 'what do you think Orion', 'good night, Orion',
+  for (const l of ['Orion', 'hey Orion', 'Orion, what is that?', 'Orion can you hear me', 'Orion is it raining', 'Good night Orion sleep well', 'good evening Orion I am home', 'okay so Orion tell me a story', 'what do you think Orion', 'good night, Orion',
     'so what do you think, Orion, of the new room', "you're beautiful Orion"]) t(l, 'called');
   for (const l of ['Orion is my AI', 'I was talking to Orion', 'you should ask Orion', 'Orion said something funny yesterday', 'this is called Orion', "Orion's body is made of light"]) t(l, l.startsWith("Orion's") ? '' : 'mentioned');
   t('what time is it', '');
@@ -108,6 +108,36 @@ await ok('switched off, everything is for it, and it is told nothing', () => {
   assert.equal(r.h.tell(), null);
 });
 
+console.log('\nwhen it cannot tell:');
+await ok('a line for someone with hands, right after it spoke and with no name, is wondered about: not answered, not yet let go', () => {
+  for (const l of ['did you feed the dog', 'can you pass me the salt', 'dinner is ready', 'how was school', 'do you want some coffee', 'come here', 'hey Ryan what is that', 'please take out the trash', 'can you pass me the sword', 'have you seen my charger', 'it is your turn to do the dishes', 'your sister called', 'are you almost done in the bathroom']) {
+    const r = rig(); r.h.spoke('What shall we do?'); r.t += 2 * S; r.h.part();
+    const v = r.h.judge(l); assert.deepEqual([v.to, v.wonder], [false, true], l); assert.equal(r.h.wondering(), true);
+  }
+  for (const l of ['I fed the dog', 'my mom took my keys', 'do you want to hear a story', 'give me a hint', 'dogs are the best', 'I want coffee', 'what is your favourite food', 'where did I put my keys']) {
+    const r = rig(); r.h.spoke('Hello.'); assert.equal(r.say(l), true, 'not answered: ' + l);
+  }
+  const r = rig(); assert.equal(r.say('Orion did you feed the dog'), true, 'its name leaves nothing to wonder about');
+  r.face = { ok: true, age: 20, turn: 0.1 }; assert.equal(r.say('come here'), true, 'nor does a face turned to it');
+  r.face = null; r.say('hey Sarah come here'); r.h.judge('did you feed the dog'); assert.equal(r.h.wondering(), false, 'it wonders all through a talk of two people');
+});
+await ok('a yes or its name sends that line on; a no, anything else, or a while, lets it go', () => {
+  const ask = () => { const r = rig(); r.say('did you feed the dog'); assert.equal(r.h.wondering(), true); return r; };
+  for (const l of ['yes', 'Yeah.', 'yes it was', 'yep that was for you', 'Orion', 'I was talking to you', 'yes you']) {
+    const r = ask(); r.t += 2 * S; r.h.part(); const v = r.h.judge(l);
+    assert.deepEqual([v.to, v.line], [true, 'did you feed the dog'], l); assert.deepEqual(r.h.tell(), { sign: 'told', near: 0 }); assert.equal(r.h.wondering(), false);
+  }
+  for (const l of ['no', 'nope sorry', 'not you', 'yes I fed him this morning', 'okay thanks']) { const r = ask(); assert.equal(r.say(l), false, l); assert.equal(r.h.wondering(), false); assert.ok(r.h.tell().near >= 1); }
+  const late = ask(); assert.equal(late.say('yes', 20 * S), false, 'a yes to nothing');
+  const gone = ask(); gone.h.letGo(); assert.equal(gone.h.wondering(), false); assert.equal(gone.say('yeah'), false);
+  const on = ask(); on.t += S; const v = on.h.judge('Orion tell me a story'); assert.deepEqual([v.to, v.line], [true, 'Orion tell me a story']);
+});
+await ok('a name a browser may have misheard is asked about once, and learned either way', () => {
+  const r = rig(); assert.equal(r.say('hey Ryan how are you'), false); r.h.judge('yes'); assert.deepEqual(r.kept, ['ryan']); assert.equal(r.say('hey Ryan good morning'), true);
+  const o = rig(); o.say('hey Ryan how are you'); o.say('no'); assert.equal(o.say('hey Ryan come here'), false); assert.equal(o.h.wondering(), false, 'a friend called Ryan is asked about every time'); assert.deepEqual(o.kept, []);
+  const s = rig(); s.say('hey Sarah'); assert.equal(s.h.wondering(), false);
+});
+
 console.log('\nwhat it is told:');
 await ok('how the line was taken and how many were let go, once, and never a word of them', () => {
   const r = rig();
@@ -135,7 +165,7 @@ await ok('a line let go reaches nothing: no turn, no queue, no line in the colum
   const page = new Function('d', `
     const { log, timers, hearing, voice, history, toastTo, document, $ } = d;
     let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null;
-    const PASSED_MS = 9000, setTimeout = (fn, ms) => timers.push([ms, fn]), clearCaption = () => {}, showCaption = (t) => log.push('caption ' + t), presenceName = () => 'Orion';
+    let wonderTimer = 0; const PASSED_MS = 9000, WONDER_MS = 16000, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {}, setTimeout = (fn, ms) => timers.push([ms, fn]), clearCaption = () => {}, showCaption = (t) => log.push('caption ' + t), presenceName = () => 'Orion';
     const computerLine = () => false, handle = (t) => log.push('turn ' + t), queueMessage = (t) => log.push('queued ' + t), flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
     ${fnOf('passedBy')}
     ${fnOf('onListenEnded')}
@@ -163,6 +193,28 @@ await ok('a line let go reaches nothing: no turn, no queue, no line in the colum
   assert.deepEqual(run(), ['caption how are you', 'turn how are you']);
   page.interim = 'Sarah come here'; page.onListenEnded();             // words the recogniser never finished
   assert.ok(!run().some((l) => l.startsWith('turn')), 'half-heard words to someone else were answered');
+});
+
+await ok('wondering, on the page: the body tilts, the microphone opens again, and a yes or one tap answers the line it wondered about', () => {
+  const from = MAIN.indexOf('  onTranscript: ({ text, final }) => {'), to = MAIN.indexOf('\n  },\n', from), run = (l) => l.splice(0);
+  const page = () => {
+    const log = [], d = { log, tap: null, late: null, hearing: createHearing({ name: () => 'Orion' }) }; d.hearing.open();
+    d.on = new Function('d', `const { log, hearing } = d; let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null, wonderTimer = 0;
+      const PASSED_MS = 9000, WONDER_MS = 16000, setTimeout = (fn, ms) => { if (ms === WONDER_MS) d.late = fn; else if (ms === 300) fn(); return 1; }, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {};
+      const clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
+      const toastTo = (m, ms, go) => { log.push('asks'); d.tap = go; }, computerLine = () => false, handle = (t) => { busy = true; log.push('turn ' + t); }, queueMessage = () => {}, flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
+      ${fnOf('passedBy')}
+      ${fnOf('onListenEnded')}
+      const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript; d.cut = (t) => { lastInterim = t; heardThisListen = false; onListenEnded(); }; return on;`)(d);
+    d.on({ text: 'did you feed the dog', final: true }); assert.deepEqual(run(log), ['do wonder', 'asks', 'listens']);
+    return d;
+  };
+  let p = page(); p.on({ text: 'yes', final: true }); assert.deepEqual(run(p.log), ['turn did you feed the dog']); p.tap(); assert.deepEqual(run(p.log), [], 'answered twice');
+  p = page(); p.cut('yes'); assert.deepEqual(run(p.log), ['turn did you feed the dog'], 'a yes the recogniser never finished was not heard');
+  p = page(); p.tap(); assert.deepEqual(run(p.log), ['turn did you feed the dog']);
+  p = page(); p.late(); p.tap(); assert.deepEqual(run(p.log), [], 'the words were kept past their time');
+  p = page(); p.on({ text: 'no', final: true }); assert.deepEqual(run(p.log), ['listens'], 'a no was answered, or asked about');
+  assert.match(fnOf('stopVoiceMode'), /hearing\.letGo/);
 });
 
 await ok('the microphone opens only on a yes, said in the words of the terms; switching it off asks nothing', async () => {

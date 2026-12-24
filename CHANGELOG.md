@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The sound can stay on your device** (`src/voice.js`, THE SOUND KEPT ON THIS DEVICE). Some
+- **2026-12-24** (latest) — **When it cannot tell who a line was for, it wonders** (`src/address.mjs`, `src/main.js`
+  passedBy). A line with no name in it, said to someone else right after the presence spoke, was answered: "did you feed the
+  dog". And "hey Ryan", which is how a recogniser often writes "hey Orion", was let go. Now neither is guessed at. The line is
+  held on the page for up to sixteen seconds while the body tilts its head and a small line asks "Was that for Orion?". A
+  yes, its name or a tap sends it on; a no, or nothing, lets it go. No mind is asked. A name misheard is learned from the
+  yes, and a friend's name from the no. "Good night Orion, sleep well" was let go too, and is not now. The tilt is a
+  movement of the presence's own as well, `~wonder~`.
+- **2026-12-24** — **The sound can stay on your device** (`src/voice.js`, THE SOUND KEPT ON THIS DEVICE). Some
   browsers send what the microphone hears to their maker's servers to turn it into words. Settings → Voice → Hearing has a
   switch, shown where the browser can do that work itself, that asks for it on every listen, here and in Code. Turning it on
   may fetch a speech pack, once; until the browser says the pack is there, nothing has changed. If it cannot be done, the
