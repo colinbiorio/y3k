@@ -27,6 +27,16 @@
 //     again when it loses it: a site that pops this window open under a
 //     person's double-click gets the second click on a button that is off
 //
+// AIRDEN MAY THINK HERE, AND NOTHING ELSE (0.3.54; Colin, 24 Dec 2026: "make it
+// possible to use subscription just like y3k"). 4irden.com, his other home for
+// an AI, may ask this engine for a thought on the person's own sign-in. It is
+// let through 3, and then everything is narrower (thinkOnly, below): it pairs by
+// asking, with no code, and the person's yes on this machine names it; its token
+// is of its own kind (pair.mjs), good from that origin alone; and it may say
+// hello (told that y3kode is here and can think: no folder, no session, no
+// name), ask for one thought with no tools, read that thought as it is written,
+// and give its token back. No other command, no event stream.
+//
 // And pairing can come pre-approved: `y3k-code --pair <CODE>` (pair.mjs) — the
 // person typed the command, so /v1/pair with that code needs no second yes.
 
@@ -35,6 +45,8 @@ import { createHash } from 'node:crypto';
 import { title as consentTitle } from './consent.mjs';
 
 export const SITE_ORIGINS = ['https://yearthreethousand.com', 'https://www.yearthreethousand.com'];
+export const THINK_ORIGINS = ['https://4irden.com', 'https://www.4irden.com'];
+const THINK_CMDS = new Set(['engine.hello', 'brain.complete', 'brain.partial']);
 export const PORTS = [47821, 47822, 47823, 47824, 47825, 47826, 47827, 47828, 47829, 47830];
 const CMD_MAX = 32 * 1024 * 1024;
 const SMALL_MAX = 4096;
@@ -139,7 +151,7 @@ function approvePage(asks, done) {
 ${said ? `<p class="done">${esc(said)}</p>` : ''}
 <h1>${asks.length ? (asks.length === 1 ? 'y3kode is asking' : `y3kode is asking ${asks.length} things`) : close ? 'Nothing else is waiting. You can close this window.' : 'Nothing is waiting for an answer right now.'}</h1>
 ${cards}
-<p class="fine">Only you, at this computer, can answer these. yearthreethousand.com can ask; it cannot say yes. The same questions are in the window where y3kode is running — answer in either place.</p>
+<p class="fine">Only you, at this computer, can answer these. A website can ask; it cannot say yes. The same questions are in the window where y3kode is running — answer in either place.</p>
 </main><script>${APPROVE_JS}</script></body></html>`;
 }
 
@@ -148,12 +160,12 @@ const bearer = (req) => {
   return m ? m[1] : null;
 };
 
-// `origins`: exact origins allowed in addition to the site's own (dev only).
+// `origins`: exact origins allowed in addition to the site's own (dev only); `thinkOrigins`: those that may only think.
 // `desk`: the consent desk whose questions the approval page lists and answers
 // (consent.mjs); without one there is no approval page. `onPaired`: told
 // {origin, agent, preapproved} each time a browser pairs. `pingMs`: how often an
 // open event stream is pinged and its token checked again (tests shorten it).
-export function createHttp({ engine, pairing, origins = [], desk = null, onPairCode, onPaired, log = () => {}, pingMs = PING_MS } = {}) {
+export function createHttp({ engine, pairing, origins = [], thinkOrigins = THINK_ORIGINS, desk = null, onPairCode, onPaired, log = () => {}, pingMs = PING_MS } = {}) {
   const allowed = new Set([...SITE_ORIGINS, ...origins]);
   let port = 0;
   let streams = 0;
@@ -182,17 +194,10 @@ export function createHttp({ engine, pairing, origins = [], desk = null, onPairC
     if (mcp && engine.orb) return orbDoor(engine, req, res, mcp[1]);
     // 3 — Origin
     const origin = req.headers.origin;
+    if (origin && thinkOrigins.includes(origin) && !allowed.has(origin)) return thinkOnly(req, res, path, origin);
     if (!origin || !allowed.has(origin)) return send(res, 403, { error: 'This page may not use y3kode.' });
     // 4 — preflight
-    if (req.method === 'OPTIONS') {
-      const h = {
-        'access-control-allow-methods': 'GET, POST',
-        'access-control-allow-headers': 'authorization, content-type, last-event-id',
-        'access-control-max-age': '600',
-      };
-      if (req.headers['access-control-request-private-network'] === 'true') h['access-control-allow-private-network'] = 'true';
-      return send(res, 204, null, origin, h);
-    }
+    if (req.method === 'OPTIONS') return preflight(req, res, origin);
 
     if (path === '/v1/hello' && req.method === 'GET') {
       // Enough for the page to know an engine is here and whether its token still works.
@@ -245,6 +250,62 @@ export function createHttp({ engine, pairing, origins = [], desk = null, onPairC
       return send(res, 200, { ok: true }, origin);
     }
 
+    return send(res, 404, { error: 'not found' }, origin);
+  }
+
+  function preflight(req, res, origin) {
+    const h = {
+      'access-control-allow-methods': 'GET, POST',
+      'access-control-allow-headers': 'authorization, content-type, last-event-id',
+      'access-control-max-age': '600',
+    };
+    if (req.headers['access-control-request-private-network'] === 'true') h['access-control-allow-private-network'] = 'true';
+    return send(res, 204, null, origin, h);
+  }
+
+  // A site that may only think (the top of this file). Everything it can reach is here.
+  const askingFor = new Set(); // the origins with a question open: a second press does not ask a second time
+  async function thinkOnly(req, res, path, origin) {
+    if (req.method === 'OPTIONS') return preflight(req, res, origin);
+    const token = bearer(req);
+    const mine = !!token && pairing.verify(token, { think: origin });
+    const about = () => { const h = engine.hello(null); return { name: h.name, protocol: h.protocol, version: h.version, thinks: h.thinkers.length > 0, thinkers: h.thinkers }; };
+    if (path === '/v1/hello' && req.method === 'GET') return send(res, 200, { ...about(), paired: mine }, origin);
+    if (req.method !== 'POST') return send(res, 404, { error: 'not found' }, origin);
+
+    if (path === '/v1/pair') {
+      const b = await readBody(req, SMALL_MAX);
+      if (b.tooLarge) return send(res, 413, { error: 'too large' }, origin);
+      if (b.bad || b.value?.ask !== true) return send(res, 400, { error: 'bad request' }, origin);
+      if (askingFor.has(origin)) return send(res, 409, { error: 'Already asked: answer on this computer.' }, origin);
+      if (!pairing.claim()) return send(res, 429, { error: 'Too many tries — wait a minute.' }, origin);
+      const agent = browserName(String(req.headers['user-agent'] || '').replace(/[^\x20-\x7e]/g, '').slice(0, 120));
+      askingFor.add(origin);
+      let yes = false;
+      try { yes = await engine.ask('think.site', { origin, agent }); } finally { askingFor.delete(origin); }
+      if (!yes) return send(res, 403, { error: 'Not allowed on the computer.' }, origin);
+      const t = pairing.mint({ origin, agent, think: origin });
+      engine.audit.write('pair', { origin, agent, think: true });
+      log(`${origin} may think with your own sign-in.`);
+      return send(res, 200, { token: t }, origin);
+    }
+
+    if (!mine) return send(res, 401, { error: 'not paired' }, origin);
+    if (path === '/v1/revoke') {
+      pairing.revoke(token);
+      engine.audit.write('revoke', { origin, think: true });
+      return send(res, 200, { ok: true }, origin);
+    }
+    if (path === '/v1/cmd') {
+      if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'json only' }, origin);
+      const b = await readBody(req, CMD_MAX);
+      if (b.tooLarge) return send(res, 413, { error: 'too large' }, origin);
+      if (b.bad) return send(res, 400, { error: 'bad json' }, origin);
+      const cmd = b.value?.cmd;
+      if (!THINK_CMDS.has(cmd)) return send(res, 200, { ok: false, code: 'not-allowed', error: 'This site may only think here.' }, origin);
+      if (cmd === 'engine.hello') return send(res, 200, { ok: true, ...about() }, origin);
+      return send(res, 200, await engine.handle(b.value, { via: 'http', origin, think: origin }), origin);
+    }
     return send(res, 404, { error: 'not found' }, origin);
   }
 

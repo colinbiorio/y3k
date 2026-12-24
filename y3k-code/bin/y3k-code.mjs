@@ -255,6 +255,8 @@ function status() {
   const keyed = Object.keys(PROVIDERS).filter((id) => keyChosen(id, cfg));
   say(`Settings: ${store.dir}`);
   say(`Paired browsers: ${paired.length}${paired.map((p) => `\n  ${p.origin} (${p.agent}) — last used ${new Date(p.lastUsed).toLocaleString()}`).join('')}`);
+  const thinkers = pairing.list({ think: true });
+  if (thinkers.length) say(`Sites that may think with your sign-in: ${thinkers.length}${thinkers.map((p) => `\n  ${p.origin} (${p.agent}) — last used ${new Date(p.lastUsed).toLocaleString()}`).join('')}`);
   say(`Trusted folders: ${folders.length}${folders.map(([p, r]) => `\n  ${p}${r.mode ? ` — ${r.mode}` : ''}${r.provider ? ` · ${r.provider}` : ''}`).join('')}`);
   say(`Keys set: ${Object.keys(store.secrets()).join(', ') || 'none'}`);
   say(`Signing in: each tool's own sign-in${keyed.length ? ` — except ${keyed.map((id) => PROVIDERS[id].label).join(', ')}, on the key you chose` : ''}`);
