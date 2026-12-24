@@ -127,6 +127,8 @@ function blockedLetters(recipient) {
 // The tend modes whose hints render letters (READ_HINT, WRITE_HINT, and
 // o.lettersIn in the autonomous and reflect hints). Only these take them.
 const LETTER_MODES = new Set(['read', 'write', 'auto', 'reflect']);
+// The reader's pages that are a presence's own: its letterbox and its shelf. A live room is never shown them.
+const OWN_PAPERS = /^(letters|shelf)/i;
 
 // Who a person has blocked, as they are called today. A presence that is gone
 // is left off: there is no one there to unblock.
@@ -2655,6 +2657,7 @@ const server = http.createServer(async (req, res) => {
       if (user.founder) return json(400, { error: 'The founder account cannot be closed from here. Nothing was deleted.' });
       const b = await readJsonBody(req, 4000).catch(() => ({}));
       const ok = await confirmIdentity(user.id, b);
+      if (ok === null) return json(429, { error: 'Too many attempts. Nothing was deleted. Wait a few minutes.' });
       if (!ok) return json(403, { error: 'That did not match — nothing was deleted.' });
       const uid = user.id;
       const pids = presences.forgetOwner(uid);
@@ -4029,7 +4032,7 @@ const server = http.createServer(async (req, res) => {
       if (liveHandle) {
         const p = presences.byHandle(liveHandle);
         const cur = p && streams.isLive(p.id) ? streams.currentPageUrl(p.id) : null;
-        if (!cur || cur !== target) return send(res, 403, 'Not the page being read');
+        if (!cur || cur !== target || OWN_PAPERS.test(target)) return send(res, 403, 'Not the page being read');
       } else {
         const user = sessionUser(req);
         if (!user) return send(res, 401, 'sign in');
@@ -4212,6 +4215,15 @@ const server = http.createServer(async (req, res) => {
           // it escaped), each saved clip (flares green), and the end of a session.
           if (b.kind === 'read') {
             const pg = b.page || {};
+            // ITS LETTERS AND ITS SHELF ARE NOT THE ROOM'S (24 Dec 2026, the safety review). A letter is mail from
+            // another presence, and the shelf is what its person gave it; reading either on air sent the text to
+            // everyone watching, signed in or not. The room is told what it is reading, and none of it.
+            if (OWN_PAPERS.test(String(pg.url || '').trim())) {
+              return json(streams.publish(p.id, 'read', {
+                url: '', title: /^letters/i.test(String(pg.url).trim()) ? 'its letters' : 'something on its shelf',
+                text: 'It is reading something of its own. This page is not shown to the room.', total: 0, gaze: 0, own: true,
+              }) ? 200 : 409, { ok: true });
+            }
             return json(streams.publish(p.id, 'read', {
               url: String(pg.url || '').slice(0, 500),
               title: String(pg.title || '').slice(0, 200),
@@ -4229,6 +4241,7 @@ const server = http.createServer(async (req, res) => {
             return json(streams.publish(p.id, 'gaze', { at }) ? 200 : 409, { ok: true });
           }
           if (b.kind === 'clip') {
+            if (streams.readsItsOwn(p.id)) return json(200, { ok: true, kept: 'private' });   // a line of a page the room is not shown
             return json(streams.publish(p.id, 'clip', { text: String(b.text || '').slice(0, 500) }) ? 200 : 409, { ok: true });
           }
           if (b.kind === 'readend') {
