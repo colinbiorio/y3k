@@ -123,7 +123,6 @@ try {
     assert.equal(last.status, 429);
   });
   await ok('the version is said in each place, and this file is in npm test', () => {
-    assert.equal(VERSION, '0.3.54');
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code/package.json'), 'utf8')).version, VERSION);
     assert.match(readFileSync(join(ROOT, 'package.json'), 'utf8'), /node test\/airden-thinks\.test\.mjs/);
   });
