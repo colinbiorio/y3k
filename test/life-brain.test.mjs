@@ -160,7 +160,7 @@ await ok('chess, matches, airden, the translator, the voice it designs, its step
   const calls = SERVER.match(/lifeBrain\([^)]*\)/g).filter((c) => !c.startsWith('lifeBrain(user, { key, provider, model, own: asked } = {}'));
   // (the whole body: its key and its own: false, if the page declined the sign-in;
   // the fifth whole body is twenty questions', 2026-10-19)
-  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
+  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
     'lifeBrain(user, { key: body.key, provider: body.provider, own: body.own })'].sort(), calls.join(', '));
   // the translator: whose brain is decided before the day's count is taken, so
   // a page with nothing to think with spends none of it; and its model is a
@@ -345,6 +345,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     // twenty questions (2026-10-19): its thinking steps, and its end, which
     // keeps the game on the shelf
     twenty: route("reqPath === '/api/twenty'", '// ===== THE WORLD'),
+    // holograms (2026-12-24): one forgotten, and one composed
+    holograms: route("reqPath === '/api/holograms'", "reqPath === '/api/hologram')"),
+    hologram: route("reqPath === '/api/hologram')", "reqPath === '/api/voice/self'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
     // the dreamed life (2026-10-21): a moment lived in lucid becomes a line of
@@ -373,7 +376,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 18, 'a door refuses for another account that is not one of the eighteen, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 20, 'a door refuses for another account that is not one of the twenty, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {

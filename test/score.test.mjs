@@ -158,7 +158,7 @@ ok('THE TURN IS IN SECONDS: the same spin, fling and grace at 30, 60, 120 and 14
   const rig = new Function('DAMP', 'IDLE_SPEED', `
     let halted = false, dragging = false, idleEnabled = true, idleTurn = 1, shown = false, shownT = 0;   // no form with a front: the spin alone
     let velX = 0, velY = 0, resumeTimer = 0, turned = 0;
-    const faceHeld = null, handPush = { held: false }, pinches = [null, null];   // no held face: the spin alone
+    const faceHeld = null, handPush = { held: false }, pinches = [null, null], stage = { on: false };   // no film, no held face: the spin alone
     const spin = (x) => { turned += x; };
     ${src}
     return { step: updateTrackball, fling(v, grace) { velX = v; resumeTimer = grace; }, get turned() { return turned; } };`);
@@ -476,7 +476,7 @@ ok('THE LIGHTEST MODE IS NUMBERS, NOT PROGRAMS — setQuality', () => {
   for (const src of [vert, line]) assert.ok(/for\(int i=0;i<4;i\+\+\)\{ if \(float\(i\) >= uOct\) break;/.test(src), 'the octave cap is not a uniform break inside fbm');
   // culled nodes first, before any noise; plasma only when there is plasma
   const main0 = vert.indexOf('void main(){');
-  const cull = vert.indexOf('if (aRank > uKeep)', main0);
+  const cull = vert.indexOf('if (aRank > uKeep', main0);
   assert.ok(cull > main0 && cull < vert.indexOf('fbm(', main0) && cull < vert.indexOf('normalize(position)', main0), 'culled nodes pay for noise before they are culled');
   assert.ok(/if \(uPlasma > 0\.001\) \{\s*\n\s*float flow=fbm\(/.test(vert), 'the plasma fbm runs for every node outside the plasma form');
   assert.ok(/uniforms\.uOct\.value = lite \? 2 : 4;/.test(body) && /envs\.setDetail\(lite \? 'lite' : 'full'\);/.test(body), 'lite does not reach the orb and the skies');

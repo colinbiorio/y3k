@@ -145,6 +145,12 @@ it and it is easy to over-credit a system you already built.
   body's. The choreography half of "butterfly, then mountains,
   then a wave" is *already built*. This is worth saying loudly because it means
   the remaining work is forms, not timing.
+- **Holograms** (since 2026-12-24, `src/holo.mjs`): `<<hologram: what it should
+  be>>` in a reply asks for a film, composed on its own in the hologram
+  language (scenes, `make` or `stand`, then arithmetic for every mote; the
+  lesson is in `holograms.mjs`). `~do NAME~` in speech makes one movement of its
+  library on that word. This is the one place codegen came after all: each film
+  is compiled into its own programs when it loads, before it plays.
 - **Surface knobs**: count, grain, mesh, glow, turn, trail.
 - **The pinch**: two slots, an anchor direction plus a displacement plus a
   reach, von Mises falloff (`PINCH_REACH = 9`), in the body's LOCAL space so the
