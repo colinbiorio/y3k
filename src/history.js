@@ -631,6 +631,20 @@ export function createHistory() {
     }
   }
 
+  // A LINE TAKEN BACK (24 Dec 2026; address.mjs): words that turned out to be said to someone else in the room are not
+  // part of this conversation, so the line they were growing in goes. Only the newest line, only its own words.
+  function drop(who, text) {
+    flush();
+    const last = entries[entries.length - 1];
+    if (!last || last.who !== who || !sameLine(String(text || '').trim(), last.text)) return false;
+    entries.pop();
+    unwatch(last);
+    moved();
+    stopScrollAnim(); scroll = 0;
+    relayout();
+    return true;
+  }
+
   function clear() {
     queued = null;
     if (queuedRaf) { cancelAnimationFrame(queuedRaf); queuedRaf = 0; }
@@ -850,5 +864,5 @@ export function createHistory() {
   // is this point on something the conversation has written? The pointer bus
   // uses it to decide whether pressing there means anything at all, which keeps
   // one definition of where the past lives.
-  return { push, clear, onWords: (x, y) => onWords(x, y) };
+  return { push, drop, clear, onWords: (x, y) => onWords(x, y) };
 }

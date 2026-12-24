@@ -57,6 +57,7 @@ import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
+import { createHearing } from './address.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
 // bake and the orb's build below); inert without ?perf.
@@ -1028,6 +1029,41 @@ function dictate(handlers) {
 }
 function armDictation() { if (dictation && !voice.isListening()) voice.startListening(); }
 
+// SPOKEN TO, OR ONLY NEAR (24 Dec 2026, what Orion asked for; address.mjs says how it judges). In the spoken
+// conversation each finished line is judged here first, on this page. One said to someone else goes no further: not to
+// the mind, not to the conversation column, not to a live room. Its words are held only while the note that says so
+// shows, for the one tap that says it was wrong, and then they are gone.
+const HEARING_SOUNDS = 'y3k.hearing.sounds';
+const hearing = createHearing({
+  name: () => (room?.mode === 'view' && room.presence?.name) || presenceName(),
+  face: () => (faceWanted ? perceive.snapshot().head : null),
+  on: () => { try { return localStorage.getItem('y3k.hearing') !== 'all'; } catch { return true; } },
+  sounds: { get: () => JSON.parse(localStorage.getItem(HEARING_SOUNDS) || '[]'), set: (l) => localStorage.setItem(HEARING_SOUNDS, JSON.stringify(l)) },
+});
+const PASSED_MS = 9000;
+let passedAlready = false;   // the note has been shown for this run of lines: a talk between two people is not a row of notes
+// → true when the line was not for it, and has been let go
+function passedBy(text) {
+  if (!voiceMode) return false;   // the microphone was switched off on the last word: that was for it
+  if (hearing.judge(text).to) { passedAlready = false; return false; }
+  if (document.body.classList.contains('in-home')) history.drop('you', text);
+  clearCaption(); $('caption').classList.remove('show');
+  if (!passedAlready) {
+    passedAlready = true;
+    let held = text;
+    setTimeout(() => { held = ''; }, PASSED_MS);
+    const who = (room?.mode === 'view' && room.presence?.name) || presenceName();
+    toastTo(`That did not sound meant for ${who}, so it was let go. Tap if it was, or say "${who}" first.`, PASSED_MS, () => {
+      if (!held) return;
+      const words = held; held = ''; passedAlready = false;
+      hearing.corrected(words);
+      showCaption(words, 'you');
+      if (busy) queueMessage(words, null, false); else handle(words);
+    });
+  }
+  return true;
+}
+
 const voice = createVoice({
   onListeningChange: (on) => {
     const d = dictation;
@@ -1043,12 +1079,14 @@ const voice = createVoice({
     // Code has the microphone: the words are its, and they go nowhere else.
     if (dictation) { try { dictation.onText({ text, final }); } catch { /* ditto */ } if (final) voice.stopListening(); return; }
     showCaption(text, 'you');
-    if (!final) lastInterim = text || lastInterim;
+    if (!final) { lastInterim = text || lastInterim; if (text) hearing.part(); }
     // A finished utterance: stop the mic (never hear our own reply), then answer
     // — or queue it if a turn is already running, so it's never dropped.
     if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening();
       // komputer's line has no reply whose end would open the microphone again (onListenEnded stood aside for it)
       if (computerLine(text)) { setTimeout(() => { if (voiceMode && !busy) armListen(); }, 300); return; }
+      // not for it: as after a listen that heard nothing, what was waiting has its turn, or the microphone opens again
+      if (passedBy(text)) { heardThisListen = false; onListenEnded(); return; }
       if (busy) queueMessage(text, null, false); else handle(text); }
   },
   // A voice service saying why it refused (voice.js refusalNotice) arrives in
@@ -2136,6 +2174,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
     onSettled?.(result);
     if (stale()) return;
     waits?.said();   // (a wait set in these words is counted from here)
+    hearing.spoke(result?.speech);   // what is said next is most likely an answer (address.mjs)
     // Answer anything the visitor sent while this turn was running…
     if (flushQueued()) return;
     // …then tell what its hands came back with (tryHandsBack)…
@@ -2403,7 +2442,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
-    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+    hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: hosting && browse && theirs ? hearing.tell() : null, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   // THE SITE COULD NOT BE REACHED (brain.js 'offline'): nothing answered, so
   // the words go back in the box to send again, ahead of anything written
   // there since, in the order they were written. Not a stage cue the room
@@ -3144,7 +3183,7 @@ $('chat-voice').addEventListener('click', (ev) => {
 // between listens and during a reply, and the mode is still on.
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
-function startVoiceMode() { voiceMode = true; lastInterim = ''; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
+function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
 function stopVoiceMode() { voiceMode = false; if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
@@ -3167,7 +3206,7 @@ function onListenEnded() {
   if (busy || heardThisListen) return;
   const caught = lastInterim.trim();
   lastInterim = '';
-  if (caught.split(/\s+/).length >= 2) {
+  if (caught.split(/\s+/).length >= 2 && !passedBy(caught)) {
     heardThisListen = true;
     handle(caught);
     return;

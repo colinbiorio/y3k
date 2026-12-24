@@ -90,6 +90,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode',
   'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce',
   'y3k.openrouter.key', 'y3k.openrouter.pkce',
+  'y3k.hearing', 'y3k.hearing.sounds',   // whether it judges who is spoken to, and how its name sounds here (address.mjs)
   // …and the "always allow" given to it: the next person at a shared computer
   // is asked for themselves (review, 2026-10-26); the same for ultracode
   // switched on from the orb screen (room-choice.js, its own sheet), and in
@@ -648,7 +649,7 @@ function localZone() {
 const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
-export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, foreign = false } = {}) {
+export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
@@ -670,6 +671,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (foreign || holdsStranger(msgs)) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago), whatever screen asks: what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
+      if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && holo) body.holo = true;    // this page can show a hologram (HOLO_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
@@ -868,7 +870,9 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // (its hands' news), and is marked as one that brought a page; the site is
 // told, so that what it keeps marks the memory (server.mjs carriesOthers).
 // wait: the wait under way, or {} when it may set one (src/wait.mjs info).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, foreign = false } = {}) {
+// heard: for a line said aloud, why it was taken as for the presence, and how
+// many lines near it were not (address.mjs tell).
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -899,6 +903,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (foreign || holdsStranger(msgs)) body.foreign = true;
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
+      if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
