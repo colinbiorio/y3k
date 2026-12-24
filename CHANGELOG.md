@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
+- **2026-12-24** (latest) — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
+  `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
+  stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
+  one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy
+  work spends least at 300k; it used to say that a smaller room always spends less, which its own steps, replayed, do not
+  bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
+  "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
+  kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
+- **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.
 - **2026-12-24** — **A sleeping life dreams of days it lived** (y3kode 0.3.49; `y3k-code/dream.mjs`,

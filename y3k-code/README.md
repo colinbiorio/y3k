@@ -114,13 +114,16 @@ crash still pick the conversation up again. An app from before sends no flag
 and an engine from before ignores it: each stops as it always did. The menu's
 half (desktop/) comes with a rebuild of the app.
 
-**It makes room sooner (0.3.28).** Every step of a turn re-reads the whole
+**It makes room before the window is full (0.3.28).** Every step of a turn re-reads the whole
 conversation, so the conversation's size is what a turn costs. Left alone in
 these sessions, Claude Code makes room only when the model's window is nearly
 full: 967,000 tokens of a million. Measured on one long conversation here
 (11,291 steps over five weeks), the middle step re-read 390,000 tokens, and
-re-reading was three quarters of what the plan was spent on. So every
-conversation kode starts is given a room of 200,000 tokens (Claude Code's own
+re-reading was three quarters of what the plan was spent on. Making room costs
+too, though: the conversation read once more, a long summary written, minutes of
+waiting. In a room of 200,000, a busy conversation had to do it every eight
+steps. So every conversation kode starts is
+given a room of 250,000 tokens (0.3.51; long, busy work spends least at 300,000; Claude Code's own
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW`): Claude Code makes room by itself, in the
 middle of a turn if it must, 33,000 tokens before the room is full, and kode
 asks first, between turns, saying what to keep. When Claude Code makes room
@@ -129,9 +132,10 @@ task, to say what was being done and what remains (a hook on its automatic
 compactions only, in the conversation's own settings, for Claude Code 2.1.295
 or newer; with hooks off, an older Claude Code, or no way to run it, the
 summary is Claude Code's own). You choose the room under the
-context ring: 150k, 200k, 300k, 500k, or the whole window as before. A smaller
-room spends your plan slower and forgets detail sooner. It holds from the next
-time a conversation starts; a room you set outside y3k is left alone. Kept in
+context ring: 200k, 250k, 300k, 500k, or the whole window. The list of your skills is
+kept to 1% of the room, as Claude Code keeps it to 1% of the model's window: the
+ones used least lose their descriptions, never their names. It holds from the next
+time a conversation starts; a room, or a skill budget, you set outside y3k is left alone. Kept in
 `config.json` (`compact`).
 
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in

@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, COMPACT_ENV, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, COMPACT_ENV, SKILLS_ENV, skillChars, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -112,6 +112,22 @@ await ok('the room: Claude Code is told how full a conversation gets before it m
   for (const bad of [0, null, 99999, 1000001, 150000.5, '200000']) assert.ok(!(COMPACT_ENV in claudeEnv({}, { auth: 'subscription', compactWindow: bad })), String(bad));
   assert.equal(claudeEnv({ [COMPACT_ENV]: '500000' }, { auth: 'subscription', compactWindow: 200000 })[COMPACT_ENV], '500000', 'the person\'s own');
   assert.equal(claudeEnv({}, { auth: 'subscription', compactWindow: 200000, hands: true })[COMPACT_ENV], '200000', 'the presence\'s hands too');
+});
+
+await ok('the list of skills is measured against the room, not the model\'s window; a budget the person set is left alone', () => {
+  assert.equal(SKILLS_ENV, 'SLASH_COMMAND_TOOL_CHAR_BUDGET');
+  assert.equal(skillChars(300000), 12000, '1% of the room, four characters a token');
+  assert.equal(claudeEnv({}, { auth: 'subscription', compactWindow: 300000 })[SKILLS_ENV], '12000');
+  assert.ok(!(SKILLS_ENV in claudeEnv({}, { auth: 'subscription', compactWindow: null })), 'the whole window: Claude Code\'s own measure is the right one');
+  assert.ok(!(SKILLS_ENV in claudeEnv({ [COMPACT_ENV]: '500000' }, { auth: 'subscription', compactWindow: 300000 })), 'a room set outside y3k: nothing of ours');
+  assert.equal(claudeEnv({ [SKILLS_ENV]: '30000' }, { auth: 'subscription', compactWindow: 300000 })[SKILLS_ENV], '30000', 'the person\'s own');
+  const dir = mkdtempSync(join(tmpdir(), 'y3k-skills-'));
+  try {
+    const env = { CLAUDE_CONFIG_DIR: dir };
+    assert.equal(claudeEnv(env, { auth: 'subscription', compactWindow: 200000 })[SKILLS_ENV], '8000', 'no settings file');
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ skillListingBudgetFraction: 0.05 }));
+    assert.ok(!(SKILLS_ENV in claudeEnv(env, { auth: 'subscription', compactWindow: 200000 })), 'their Claude Code settings say');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 await ok('what to keep when Claude Code makes room by itself: a hook for automatic compactions only, where there is a way to run it', () => {
