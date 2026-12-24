@@ -111,18 +111,19 @@ export function createHistory() {
     const r = a.getBoundingClientRect();
     return (r.width && r.height) ? r : null;
   }
-  function duck(lane) {
+  // (your own lane, below the orb, gives up all but a row: you know what you said, and on a phone it lay on the air mark)
+  function duck(lane, keep = 46) {
     for (const p of [portalRect(), shownRect('.nav-collapse-bottom'), shownRect('#chat-air')]) {
       if (!p) continue;
       const over = Math.min(lane.x + lane.w, p.right) - Math.max(lane.x, p.left);
       if (over < DUCK_MIN) continue;
       const floor = p.top - 12;
-      if (floor < lane.top + 46) continue;   // nothing left to give: the words win
+      if (floor < lane.top + keep) continue;   // nothing left to give: the words win
       lane = { ...lane, bottom: Math.min(lane.bottom, floor) };
     }
     return lane;
   }
-  const ducked = (L) => ({ ...L, y3k: duck(L.y3k), you: duck(L.you) });
+  const ducked = (L) => ({ ...L, y3k: duck(L.y3k), you: duck(L.you, L.split || L.merged ? 46 : 20) });
 
   // TWO COLUMNS, OR ONE STACK. Beside the orb when there is room beside it;
   // above and below when there is not. The switch is on MEASURED width, not on
@@ -243,7 +244,8 @@ export function createHistory() {
     // Merged is ONE region holding both speakers, so the second dash would land
     // exactly on the first. One of them stands down rather than stacking.
     const spots = [
-      L.merged ? null : [L.y3k.x + L.y3k.w - foldSize(folds[0]), L.y3k.top],
+      // (above the orb its lane is three rows tall: on the lane's top the dash lay across the words, so it stands over them)
+      L.merged ? null : [L.y3k.x + L.y3k.w - foldSize(folds[0]), L.y3k.top - (L.split ? 0 : foldSize(folds[0]) / 2 + 8)],
       [L.you.x, L.you.top],
     ];
     for (let i = 0; i < folds.length; i++) {
@@ -262,7 +264,7 @@ export function createHistory() {
   // ---- layout: measure only what changed, then write only transforms -------
   // Heights are cached per entry and re-measured only when the text or the
   // chord width changes, so a momentum frame is pure transform/opacity writes.
-  function measure(entry) { entry.h = entry.node.offsetHeight || entry.h || 22; }
+  function measure(entry) { entry.h = entry.node.offsetHeight || entry.h || 22; entry.row = px(getComputedStyle(entry.node).lineHeight, 0); }
 
   // HEIGHTS STAY TRUE AFTER THEY ARE WRITTEN. A line is measured when it is
   // written, but its box can change later with nothing written to it. Written
@@ -322,6 +324,7 @@ export function createHistory() {
     placeFolds(L);
     // the 'you — ' prefix earns its place only when both speakers share a column
     el.classList.toggle('merged', !!L.merged);
+    el.classList.toggle('stacked', !L.split);   // above and below the orb: smaller letters, so a phone shows three rows
     const rewrapped = [];
     // WHICH RULER THE LINES ARE MEASURED ON. Two, and the layout picks:
     //   · SPLIT — ONE shared stack, both columns running off the band's floor.
@@ -394,13 +397,17 @@ export function createHistory() {
       // line lying across the orb while it scrolls past — 'never overlapping'
       // has to be true of the pixels, not just of the resting positions — so
       // each line is clipped to its lane's floor and ceiling as well.
-      const cutT = Math.max(0, lane.top - top), cutB = Math.max(0, (top + en.h) - lane.bottom);
+      let cutT = Math.max(0, lane.top - top); const cutB = Math.max(0, (top + en.h) - lane.bottom);
+      // At rest it is cut between two rows, never through one: half a row of letters read as broken (a phone, 24 Dec
+      // 2026). A drag lets go of that at once, so nothing jumps under a finger.
+      const rest = over && cutT && en.row ? Math.max(0, 1 - Math.abs(scroll) / 10) : 0;
+      if (rest) cutT += ((en.row - (cutT % en.row)) % en.row) * rest;
       const clip = (cutT || cutB) ? `inset(${cutT.toFixed(1)}px 0px ${cutB.toFixed(1)}px 0px)` : '';
       if (clip !== en.clip) { en.clip = clip; n.style.clipPath = clip; cuts.set(n, [cutT, cutB]); }
       // …and one too tall for its lane is READ while it is cut, so the edge
       // that cuts it is soft: a row of letters going under, not half a row.
       const soft = over && clip ? 'linear-gradient(to bottom, '
-        + `transparent ${cutT.toFixed(1)}px, #000 ${(cutT + Math.min(SOFT, cutT)).toFixed(1)}px, `
+        + `${rest ? `rgba(0, 0, 0, ${(0.55 * rest).toFixed(2)})` : 'transparent'} ${cutT.toFixed(1)}px, #000 ${(cutT + Math.min(SOFT, cutT)).toFixed(1)}px, `
         + `#000 ${(en.h - cutB - Math.min(SOFT, cutB)).toFixed(1)}px, transparent ${(en.h - cutB).toFixed(1)}px)` : '';
       if (soft !== en.soft) { en.soft = soft; n.style.webkitMaskImage = soft; n.style.maskImage = soft; }
       // Words climbing out of the band go INTO the screen, the same depth cue

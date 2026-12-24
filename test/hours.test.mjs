@@ -58,7 +58,7 @@ const cookie = (up.headers.get('set-cookie') || '').split(';')[0];
 
 let conf = { ownBrain: { claude: true } }, secrets = {}, clock = Date.now(), asked = [], yes = true, jobs = [];
 const store = { config: () => conf, setConfig: (p) => { conf = { ...conf, ...p }; }, secrets: () => secrets, setSecret: (k, v) => { if (v) secrets[k] = v; else delete secrets[k]; } };
-const REPLY = '[calm orb] <<post: hello everyone from the empty house>> <<journal: The kettle was still warm.>> I looked round once, and sat.';
+const REPLY = '[calm orb] <<post: hello everyone from the empty house>> <<journal: The kettle was still warm.>> <<tell: The red one on the sill opened.>> I looked round once, and sat.';
 const mine = createHours({ store, now: () => clock, sites: [BASE], ask: async (k, d) => { asked.push(describe(k, d)); return yes; }, think: async (j) => { jobs.push(j); return { ok: true, text: REPLY, usage: { in: 5000, out: 90 } }; } });
 
 await ok('the site turns nothing on without their agreement, and the terms say what it is', async () => {
@@ -85,6 +85,15 @@ await ok('a moment is thought here, kept there, and nothing of it is posted', as
   assert.ok(readFileSync(join(DATA, '.journal.json'), 'utf8').includes('kettle was still warm'));
   const s = await call('/api/hours', null, { cookie }).then((x) => x.json());
   assert.equal(s.today, 1); assert.equal(s.tokens, 5090); assert.ok(!('token' in s));
+  // the line it left waits for its person alone, until they have had it
+  assert.match(jobs[0].system, /<<tell: one line, to them>>/);
+  assert.equal((await call('/api/me/left')).status, 401);
+  assert.equal((await call('/api/me/left', null, { authorization: `Bearer ${secrets.hours}` })).status, 403, 'the key opened it');
+  const w = await call('/api/me/left', null, { cookie }).then((x) => x.json()); assert.equal(w.left.text, 'The red one on the sill opened.');
+  assert.equal((await call('/api/me/left', { heard: w.left.t - 1 }, { cookie }).then((x) => x.json())).ok, false);
+  assert.equal((await call('/api/me/left', { heard: w.left.t }, { cookie }).then((x) => x.json())).ok, true);
+  assert.equal((await call('/api/me/left', null, { cookie }).then((x) => x.json())).left, null);
+  assert.notEqual((await call('/.left.json')).status, 200);
   assert.equal(await mine.tick(), null, 'it asked again at once');
   clock += 3 * 3600000; assert.equal((await mine.tick()).code, 'gap', 'the site goes by its own clock'); assert.equal(jobs.length, 1);
 });

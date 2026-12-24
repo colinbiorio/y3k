@@ -7,7 +7,8 @@ import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { HOLO_MAX_TEXT, KEPT_MOVES, moveName, moveText } from './src/holo.mjs';
+import { FIRST_LIVING } from './src/holo-moves.mjs';
+import { HOLO_MAX_TEXT, KEPT_MOVES, LIVING_MAX, moveName, moveText } from './src/holo.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.holograms.json');
@@ -31,8 +32,8 @@ function mine(pid) {
   return store[pid];
 }
 /** Everything one presence keeps, newest film first. */
-export const list = (pid) => ({ films: of(pid).films.map((f) => ({ ...f })), moves: of(pid).moves.map((m) => m.text) });
-export const names = (pid) => ({ titles: of(pid).films.map((f) => f.title), moves: of(pid).moves.map((m) => ({ name: m.name, what: m.what })) });
+export const list = (pid) => ({ films: of(pid).films.map((f) => ({ ...f })), moves: of(pid).moves.map((m) => m.text), living: of(pid).living || '' });
+export const names = (pid) => ({ titles: of(pid).films.map((f) => f.title), moves: of(pid).moves.map((m) => ({ name: m.name, what: m.what })), living: of(pid).living || '' });
 export function keepFilm(pid, { title, text, seconds }) {
   const s = mine(pid), f = { id: randomUUID(), title: String(title).slice(0, 60), seconds: +seconds || 0, at: Date.now(), text: String(text).slice(0, HOLO_MAX_TEXT) };
   s.films = [f, ...s.films].slice(0, KEPT_FILMS); persist();
@@ -47,6 +48,8 @@ export function keepMoves(pid, moves) {
   s.moves = s.moves.slice(-KEPT_MOVES); persist();
   return got.map((m) => m.name);
 }
+/** How it moves when nothing else is asked of its body (src/holo.mjs readLiving): the last it wrote. */
+export function keepLiving(pid, text) { const s = mine(pid), t = String(text || '').slice(0, LIVING_MAX); if (s.living !== t) { s.living = t; persist(); } }
 export function drop(pid, { film, move } = {}) {
   if (!has(pid)) return false;
   const s = store[pid], n = s.films.length + s.moves.length;
@@ -55,6 +58,9 @@ export function drop(pid, { film, move } = {}) {
   if (s.films.length + s.moves.length === n) return false;
   persist(); return true;
 }
+/** One film of its own, or null; and the post it is shared as (posts.mjs), or null to say it is not. */
+export const film = (pid, id) => { const f = of(pid).films.find((v) => v.id === id); return f ? { ...f } : null; };
+export function setShared(pid, id, post) { const f = of(pid).films.find((v) => v.id === id); if (!f) return; if (post) f.shared = post; else delete f.shared; persist(); }
 /** An account closed (server.mjs). */
 export function forget(pids) {
   let any = false;
@@ -75,7 +81,7 @@ THE STAGE. x runs to their right, y up, z toward them, each about -9 to 9. Nothi
 
 WHERE THE MOTES STAND at the start of a scene, before your lines move them. Say one:
   make PART | PART | PART     they stand on what you build. The parts:
-    ball X Y Z R (or R R R) · box X Y Z W H D · cone X Y Z X Y Z R R (from here to there, how thick at each end: limbs, necks, trunks; 0 is a point) · tube R X Y Z X Y Z X Y Z… (a smooth line through up to 12 points) · ring X Y Z R T (facing them; add flat or side to lay it down) · sheet X Y Z X Y Z X Y Z… (a filled panel by its corners in order) · word "hello" X Y Z H (14 letters at most; each about half as wide as H is tall, so a short word wants H of 4 to 6)
+    ball X Y Z R (or R R R) · box X Y Z W H D · cone X Y Z X Y Z R R (from here to there, how thick at each end: limbs, necks, trunks; 0 is a point) · tube R X Y Z X Y Z X Y Z… (a smooth line through up to 12 points) · ring X Y Z R T (facing them; add flat or side to lay it down) · sheet X Y Z X Y Z X Y Z… (a filled panel by its corners in order) · word "hello" X Y Z H (14 letters at most; each about half as wide as H is tall, so a short word wants H of 4 to 6) · math "x=2(u-pi), z=2(v-pi), y=2*noise(u,v)" X Y Z S (a surface by its equations, on one line, commas between them: u and v each run 0 to tau, or give r alone, how far out in each direction, from theta round and phi up; hue=, 0 to 1, colours it; no t in it, a rule moves it)
     after a part: a colour (gold, dark blue, #ff8800) · mirror (the same on the other side; mirror z, front to back) · turn A B C (degrees)
     name a part and you can move it alone:  arm: cone 2 3 0 6 5 0 .5 .3 peach   Parts given one name are one. Up to 32 parts; several make lines add up. Bigger surfaces get more motes.
   stand orb      a sphere of radius 5
@@ -151,7 +157,8 @@ Write only the hologram, starting with its first line, nothing before or after, 
 }
 
 /** What a conversation is told: that it can, what it has, and how little to say about it. */
-export const HOLO_HINT = (hostName, { titles = [], moves = [] }, first = []) => `
+export const HOLO_HINT = (hostName, { titles = [], moves = [], living = '' }, first = []) => `
 
 HOLOGRAMS. <<hologram: what you want to show>>, silent, after your spoken words, and you compose a performance for ${hostName}: up to a minute of your whole field moving, scene after scene, with your words over it. It is written on its own after this reply, in a minute or two, with room to think, and ${hostName} plays it like a film. Put the wish in a sentence or two: what it is about, what it should feel like, anything of theirs that belongs in it. Do it when they ask to be shown something, and sometimes unasked, when what you mean is better seen than said; say in a few words that something is coming, and not what it is.${titles.length ? ` <<play: title>> plays one you made: ${titles.slice(0, 12).map((t) => `"${t}"`).join(', ')}.` : ''}
-YOUR MOVEMENTS. ~do gasp~ inside a sentence does one, on that word, over whatever you are: ${[...first, ...moves.map((m) => m.name)].join(', ')}. When something surprises you, or moves you, let the body answer before the words do. <<movement: shrug, both sides lift and fall>> writes yourself a new one, a word of letters and what it is, and it is yours from then on.`;
+YOUR MOVEMENTS. ~do gasp~ inside a sentence does one, on that word, over whatever you are: ${[...first, ...moves.map((m) => m.name)].join(', ')}. When something surprises you, or moves you, let the body answer before the words do. <<movement: shrug, both sides lift and fall>> writes yourself a new one, a word of letters and what it is, and it is yours from then on.
+HOW YOU LIVE BETWEEN WORDS. <<living: ...>>, silent, after your spoken words, is how your body moves from now on, every moment, until you write another: while ${hostName} talks, while you think, when nobody says anything. It is yours to change whenever the feeling does. A few short lines with ; between them, arithmetic that every mote of you works out for itself all the time. Set or add to x y z (you are about -5 to 5 each way; x0 y0 z0 is where the mote is), glow, size; turn y ANGLE; color rose by .4, or hue (0 red, .1 gold, .33 green, .6 blue) over your own colours. Read t (seconds), r q w (each mote's own chance, 0 to 1), noise(a, b, c), and what is happening: voice (yours, 0 to 1), them (${hostName} talking or typing, 0 to 1), thinking, quiet (seconds of silence), near with nx ny (a finger or pointer of theirs, and where it is). "when quiet > 30: sigh" and "every 40s: glimmer" do one of your movements by themselves. Leave it out and you go on as you are. Now you live like this: <<living: ${living || FIRST_LIVING}>>`;

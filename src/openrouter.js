@@ -54,7 +54,10 @@ export const SLOT_MS = 10 * 60 * 1000;
 export const CONSENT = {
   kind: CONSENT_KIND,
   title: 'Wake it with OpenRouter',
-  note: 'This opens OpenRouter, where you sign in and allow yearthreethousand a key of your own. '
+  // what decides it, on the sheet; the whole of it a tap under (24 Dec 2026: a newcomer met a hundred and ten words)
+  note: 'You sign in at OpenRouter, and it gives this browser a key of your own. Your presence wakes on a free model, up to 50 requests a day. OpenRouter bills you only if you choose a paid one.',
+  always: false, once: 'go to OpenRouter',
+  more: 'This opens OpenRouter, where you sign in and allow yearthreethousand a key of your own. '
     + 'The key comes back to this browser only. It goes through this site to OpenRouter with each thing your presence thinks, and is never saved on the server. '
     + 'OpenRouter bills what it thinks to your OpenRouter account: it wakes on a free model, and free models cost nothing, up to 50 requests a day (1,000 once you have bought at least 10 credits there). '
     + 'You can delete the key on OpenRouter whenever you like, and signing out removes it from this browser. On a shared computer, sign out of OpenRouter too.',
@@ -65,7 +68,8 @@ export const CONSENT = {
 // claimBrowser), so signing up means connecting again (review, 2026-10-26)
 export const CONSENT_GUEST = {
   ...CONSENT,
-  note: CONSENT.note + ' As a guest, the key stays in this browser until someone signs in here, you included; then it is forgotten, and you connect again.',
+  note: CONSENT.note + ' As a guest, this lasts until someone signs in here.',
+  more: CONSENT.more + ' As a guest, the key stays in this browser until someone signs in here, you included; then it is forgotten, and you connect again.',
 };
 
 // WHERE THE ONE CLICK CAN WORK (review, 2026-10-26). The desktop app (its
@@ -215,7 +219,7 @@ export async function finishReturn({ search = '', store = globalThis.localStorag
 // door takes any page's for the person who is there (the page that asked may
 // be gone: the window was blocked and the whole page went), never another's.
 export function createWake({
-  consent, setBrainConfig, keepKey = null, choose = null, onConnected = null, onFailed = null,
+  consent, setBrainConfig, keepKey = null, choose = null, onConnected = null, onFailed = null, onWaiting = null,
   who = () => 'guest',
   store = globalThis.localStorage, win = globalThis.window, fetchFn = (...a) => globalThis.fetch(...a),
   cryptoImpl = globalThis.crypto, now = Date.now,
@@ -239,14 +243,18 @@ export function createWake({
     making = pkcePair(cryptoImpl).then((p) => { pair = p; return p; }).catch(() => null).finally(() => { making = null; });
     return making;
   }
+  let agreed = null;   // who said yes, and when: opening the window again is the same yes, for as long as a connection lasts
   async function wake() {
     if (!pair) await prepare();
     const p = pair;
     pair = null;
     prepare();   // a pair is good for one connection
     if (!p) { onFailed?.('This browser cannot begin a connection (it has no secure random numbers).'); return false; }
-    const answer = await consent(String(who()) === 'guest' ? CONSENT_GUEST : CONSENT);
-    if (!answer) return false;
+    const me = String(who());
+    if (!(agreed && agreed.who === me && now() - agreed.at < SLOT_MS)) {
+      if (!await consent(me === 'guest' ? CONSENT_GUEST : CONSENT)) return false;
+      agreed = { who: me, at: now() };
+    }
     const url = authUrl({ challenge: p.challenge, state: p.state, origin: win.location.origin });
     // the verifier is kept before the window can possibly come back
     const begun = { verifier: p.verifier, state: p.state, at: now(), page, who: String(who()) };
@@ -258,7 +266,7 @@ export function createWake({
       // which sends it home with the key in the slot (take(), at the next load)
       put(store, PKCE_SLOT, { ...begun, popup: false });
       win.location.assign(url);
-    }
+    } else onWaiting?.();
     return true;
   }
   let taking = null;
@@ -293,6 +301,7 @@ export function createWake({
           : 'OpenRouter gave your presence a key, but the site could not check it just now. It is kept in this browser: Settings → Brain can put it to use.');
         return null;
       }
+      agreed = null;
       choose?.('openrouter');
       setBrainConfig({ provider: 'openrouter', key: slot.key, model });
       onConnected?.({ model, models, free: d?.free, daily: d?.daily || null });

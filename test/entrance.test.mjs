@@ -206,7 +206,7 @@ ok('it is the invitation\'s twin: same glass, same corner, hidden while gated', 
   assert.ok(css.includes('.nav-collapse-top { top: calc(var(--hole-t) + 20px);') && /\.nav-collapse-top, \.nav-collapse-bottom \{ width: 44px; height: 44px; \}/.test(css),
     'the top arrow moved or grew: check the arrival card still clears it');
   // no door that does not exist yet
-  const card = html.slice(html.indexOf('<div id="arrive"'), html.indexOf('<header id="hud-top">'));
+  const card = html.slice(html.indexOf('<div id="arrive"'), html.indexOf('<div id="wake"'));   // (the wake card after it does open a way to an account: OpenRouter's)
   const words = card.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ');
   assert.ok(!/make my own|sign ?up|create|account/i.test(words), 'the card offers a door that does not exist');
   // and the only words it carries before it has something real are its buttons
@@ -233,7 +233,7 @@ ok('it withdraws: after 45 seconds, on any glyph, on either button', () => {
   assert.ok(/arriveTimer = setTimeout\(hideArrive, 45000\);/.test(main), 'it no longer withdraws on its own');
   assert.ok(/const onGlyph = \(e\) => \{ if \(e\.target\?\.closest\?\.\('\.nav-btn'\)\) hideArrive\(\); \};/.test(main), 'a glyph press leaves it up');
   assert.ok(/document\.addEventListener\('click', onGlyph, true\);/.test(main) && /document\.removeEventListener\('click', onGlyph, true\);/.test(main), 'the glyph listener is not added and taken away');
-  assert.ok(/\$\('arrive-later'\)\?\.addEventListener\('click', hideArrive\);/.test(main), '"not now" does nothing');
+  assert.ok(/\$\('arrive-later'\)\?\.addEventListener\('click', \(\) => \{ if \(first\.on\) first\.skip\(\); else hideArrive\(\); \}\);/.test(main), '"not now" does nothing');
   assert.ok(/\$\('arrive-go'\)\?\.addEventListener\('click', \(\) => \{ const go = arriveGo; if \(!go\?\.stays\) hideArrive\(\); go\?\.\(\); \}\);/.test(main), 'the card stays up over where it sent you');
 });
 

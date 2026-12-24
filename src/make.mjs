@@ -13,11 +13,14 @@
 // to 9; decimals welcome. Nothing has to fit: the whole is centred and scaled
 // to the body afterwards, so only the proportions between parts are said.
 
+import { formula, skinOf, FORMULA_MAX, unnamed } from './formula.mjs';
+
 export const MAKE_MAX_BLOCK = 1800;   // characters: a surfer on a wave is about 500
 export const MAKE_MAX_PARTS = 32;
 export const MAKE_MAX_POINTS = 12;    // corners of a sheet, points of a tube
 const LIMIT = 20;                     // as far as a coordinate may go
 export const MAKE_LETTERS = 14;
+export const MAKE_MAX_MATHS = 6;      // surfaces written as equations (formula.mjs): each is worked out point by point
 
 // A part's kind, and the words a mind reaches for that mean it.
 const KINDS = {
@@ -28,6 +31,7 @@ const KINDS = {
   ring: ['ring', 'torus', 'hoop', 'circle'],
   sheet: ['sheet', 'panel', 'plane', 'leaf', 'wing', 'sail', 'fin', 'triangle'],
   word: ['word', 'text', 'letters'],
+  math: ['math', 'maths', 'formula', 'equation', 'function', 'surface'],
 };
 const KIND_OF = Object.fromEntries(Object.entries(KINDS).flatMap(([k, ws]) => ws.map((w) => [w, k])));
 export const MAKE_KINDS = Object.keys(KINDS);
@@ -50,6 +54,7 @@ function shapeNumbers(kind, n) {
     return [at(0), at(1), at(2), at(3), at(4), at(5), r, n.length > 7 ? Math.abs(coord(n[7])) : r];
   }
   if (kind === 'ring') { if (n.length < 3) return null; const R = size(n[3], 2), r = size(n[4], R * 0.12); return [at(0), at(1), at(2), R, r > R * 0.6 ? Math.round(R * 12) / 100 : r]; }   // 'ring … 2 2' was meant as a wheel, not a ball with a pinched middle
+  if (kind === 'math') return [at(0), at(1), at(2), size(n[3], 1)];   // where its middle is, and how many times larger
   if (kind === 'word') { if (n.length < 3) return null; return [at(0), at(1), at(2), size(n[3], 3)]; }
   // tube R then points; sheet, points only
   const head = kind === 'tube' ? 1 : 0;
@@ -70,6 +75,13 @@ function part(kind, nums, o = {}) {
     if (!t) return null;
     p.t = t;
   }
+  if (kind === 'math') {
+    // only what formula.mjs can read, and what stands somewhere; in characters that cannot close the block or the quote
+    const t = String(o.t || '').replace(/["“”<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const f = t && t.length <= FORMULA_MAX ? formula(t) : null;
+    if (!f || !(f.stands ??= !!skinOf(f, LIMIT, 12))) return null;
+    p.t = t;
+  }
   if (/^#[0-9a-f]{6}$/.test(o.c || '')) p.c = o.c;
   if (o.m) p.m = o.m === 'z' ? 'z' : true;
   if (o.lay === 'flat' || o.lay === 'side') p.lay = o.lay;
@@ -83,9 +95,10 @@ function part(kind, nums, o = {}) {
 // stream's viewers, the worn record and anything read back off a disk.
 export function cleanMade(list) {
   if (!Array.isArray(list)) return null;
-  const out = [];
+  const out = []; let maths = 0;
   for (const p of list.slice(0, MAKE_MAX_PARTS)) {
     if (!p || typeof p !== 'object' || typeof p.k !== 'string' || !own(KINDS, p.k) || !Array.isArray(p.n)) continue;
+    if (p.k === 'math' && ++maths > MAKE_MAX_MATHS) continue;
     const c = part(p.k, p.n.slice(0, 1 + MAKE_MAX_POINTS * 3), p);
     if (c) out.push(c);
   }
@@ -97,11 +110,13 @@ export function cleanMade(list) {
 // over, a part that does not stand is left out. `odd` collects both.
 export function readMade(text, colorOf, odd = null) {
   const out = [];
-  for (const piece of String(text || '').split(/[|\n;]/)) {
+  let maths = 0;
+  // parts end at a bar, a line or a semicolon, except inside the quotes of an equation, which may be written on three lines
+  for (const piece of String(text || '').match(/(?:\b(?:maths?|formula|equation|function|surface)\s*["“”][^"“”]*["“”]|[^|\n;])+/gi) || []) {
     if (out.length >= MAKE_MAX_PARTS) break;
     // the letters of a word part are taken out first, in quotes or bare
     let src = piece.trim(), letters = null;
-    const q = /["“”]([^"“”]{1,60})["“”]/.exec(src);
+    const q = /["“”]([^"“”]{1,600})["“”]/.exec(src);
     if (q) { letters = q[1]; src = src.slice(0, q.index) + ' ' + src.slice(q.index + q[0].length); }
     const toks = src.toLowerCase().match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|[-+]?(?:\d+\.?\d*|\.\d+)|[a-z]+/g) || [];
     if (!toks.length) continue;
@@ -133,11 +148,20 @@ export function readMade(text, colorOf, odd = null) {
       if (c) { o.c = c.length === 4 ? '#' + [...c.slice(1)].map((h) => h + h).join('') : c; continue; }
       if (odd) odd.push(t);
     }
-    if (kind === 'word') o.t = letters;
-    const p = kind ? part(kind, nums, o) : null;
+    if (kind === 'word' || kind === 'math') o.t = letters;
+    const p = kind && !(kind === 'math' && ++maths > MAKE_MAX_MATHS) ? part(kind, nums, o) : null;
     if (p) out.push(p); else if (odd) odd.push(piece.trim().slice(0, 40));
   }
   return out.length ? out : null;
+}
+/** One part as only what was read of it: a word nothing understood is left out, so text meant for nobody cannot travel in it. */
+export function tidyPart(piece, colorOf) {
+  const odd = []; if (!readMade(piece, colorOf, odd)) return null;
+  const q = /["“”]([^"“”]{1,600})["“”]/.exec(piece), src = q ? piece.slice(0, q.index) + ' ' + piece.slice(q.index + q[0].length) : piece, un = new Set(odd);
+  let letters = q ? ` "${q[1]}"` : '';
+  const out = (src.toLowerCase().match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|[-+]?(?:\d+\.?\d*|\.\d+)|[a-z]+/g) || []).filter((t) => !un.has(t))
+    .map((t) => { if (letters && ['word', 'math'].includes(KIND_OF[t])) { t += KIND_OF[t] === 'math' ? ` "${unnamed(q[1])}"` : letters; letters = ''; } return t; });
+  return out.join(' ');
 }
 
 // Said back in the words it was written in: what the presence reads of itself,
@@ -175,6 +199,7 @@ function spline(P, t) {
 }
 // The body is light on dark, so nothing on it can be darker than the room: a
 // black tyre is the dimmest light that is still seen.
+const rainbow = (h) => [0, 8, 4].map((n) => { const k = (n + h * 12) % 12; return 0.6 - 0.4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); });   // hue 0..1, bright
 const lit = (c) => { const m = Math.max(...c); return m >= 0.46 ? c : m < 0.02 ? [0.46, 0.46, 0.5] : c.map((v) => v * 0.46 / m); };
 const triples = (n, from = 0) => { const P = []; for (let i = from; i + 2 < n.length; i += 3) P.push([n[i], n[i + 1], n[i + 2]]); return P; };
 
@@ -233,6 +258,10 @@ function solid(p, letters) {
     s = { area: 2 * sum, c: P[0],
       at: (u, v, w) => { const f = w * sum, t = T.find((x) => f <= x.end) || T[T.length - 1], q = Math.sqrt(u);
         return [[0, 1, 2].map((k) => t.a[k] * (1 - q) + t.b[k] * q * (1 - v) + t.d[k] * q * v), t.n]; } };
+  } else if (p.k === 'math') {
+    const k = n[3], skin = skinOf(formula(p.t), LIMIT);
+    if (!skin) return null;
+    s = { area: skin.area * k * k, c, at: (u, v, w) => { const [q, nn, hue] = skin.at(u, v, w); return [[c[0] + q[0] * k, c[1] + q[1] * k, c[2] + q[2] * k], nn, hue]; } };
   } else {
     // a word: whoever holds a pen gives the ink as points in a unit-high box
     const ink = (letters && letters(p.t)) || null;
@@ -244,7 +273,7 @@ function solid(p, letters) {
   }
   if (p.turn) {
     const base = s, ce = p.k === 'cone' || p.k === 'tube' || p.k === 'sheet' ? s.c : c;
-    s = { ...base, at: (u, v, w) => { const [q, nn] = base.at(u, v, w); return [turned(q, ce, p.turn), turned(nn, [0, 0, 0], p.turn)]; }, inside: null };
+    s = { ...base, at: (u, v, w) => { const [q, nn, hue] = base.at(u, v, w); return [turned(q, ce, p.turn), turned(nn, [0, 0, 0], p.turn), hue]; }, inside: null };
   }
   return s;
 }
@@ -311,6 +340,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   const W = S.map((x) => x.s.area ** 0.72), sumW = W.reduce((a, b) => a + b, 0), floor = Math.min(70, count / (S.length * 3));
   const free = Math.max(0, count - floor * S.length);
   const P = new Float32Array(count * 3), own_ = new Uint8Array(count), light = new Float32Array(count);
+  let tint = null;   // the colour a formula gave each mote (its hue)
   let at = 0, area = 0;
   const SUN = unit([-0.35, 0.8, 0.55]);
   S.forEach((x, k) => {
@@ -318,13 +348,13 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
     area += x.s.area;
     let seq = 1 + k * 977;
     for (let g = 0; g < m; g++) {
-      let q = null, nn = null;
+      let q = null, nn = null, hue;
       for (let tries = 0; tries < 6; tries++) {
         seq += 1;
         // three even sequences (the plastic number's, R3)
         // (and the second shaken loose: along a thin tube two even sequences draw a spring)
         const u = (seq * 0.8191725134) % 1, v = (seq * 0.6710436067 + hash(seq)) % 1, w = (seq * 0.5497004779) % 1;
-        [q, nn] = x.s.at(u, v, w);
+        [q, nn, hue] = x.s.at(u, v, w);
         // what is buried inside another part is not surface: stand elsewhere
         let buried = false;
         for (const y of S) if (y !== x && y.s.inside && y.joint === x.joint && y.s.inside([q[0] * x.fx * y.fx, q[1], q[2] * x.fz * y.fz]) < 0.8) { buried = true; break; }
@@ -333,6 +363,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
       const o = at * 3;
       P[o] = q[0] * x.fx; P[o + 1] = q[1]; P[o + 2] = q[2] * x.fz;
       own_[at] = k;
+      if (hue !== undefined) (tint ||= new Float32Array(count).fill(-1))[at] = hue;
       light[at] = 0.8 + 0.4 * Math.max(-0.6, nn[0] * x.fx * SUN[0] + nn[1] * SUN[1] + nn[2] * x.fz * SUN[2]);
       at += 1;
     }
@@ -352,7 +383,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   for (let i = 0; i < count; i++) key[i] = Math.round((hi[1] - P[i * 3 + 1]) * sc * 4e6) * K + i;
   key.sort();
   const pos = new Float32Array(count * 3), partOf = new Float32Array(count), joint = new Int16Array(count);
-  const painted = S.some((x) => x.rgb), rgb = painted ? new Float32Array(count * 3) : null;
+  const painted = !!tint || S.some((x) => x.rgb), rgb = painted ? new Float32Array(count * 3) : null;
   for (let b = 0; b < count; b += band) {
     const m = Math.min(band, count - b), here = new Float64Array(m);
     for (let j = 0; j < m; j++) { const i = key[b + j] % K; here[j] = Math.round((Math.atan2(P[i * 3 + 2] - mid[2], P[i * 3] - mid[0]) + 4) * 1e6) * K + i; }
@@ -361,7 +392,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
       const from = here[j] % K, to = bearings[b + j], x = S[own_[from]];
       for (let k = 0; k < 3; k++) pos[to * 3 + k] = (P[from * 3 + k] - mid[k]) * sc;
       partOf[to] = x.id; joint[to] = x.joint;
-      if (rgb) { const c = x.rgb || plain; for (let k = 0; k < 3; k++) rgb[to * 3 + k] = Math.min(1, c[k] * light[from]); }
+      if (rgb) { const c = tint && tint[from] >= 0 ? rainbow(tint[from]) : x.rgb || plain; for (let k = 0; k < 3; k++) rgb[to * 3 + k] = Math.min(1, c[k] * light[from]); }
     }
   }
   const J = joints.map((j) => ({ ...j, c: j.c.map((v, k) => (v - mid[k]) * sc) }));

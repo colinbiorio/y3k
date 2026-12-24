@@ -24,7 +24,7 @@
 // THE STAGE: x to the person's right, y up, z toward them, each about -9 to 9,
 // the same space `make` draws in. Nothing is recentred: where a thing is said to
 // be is where it is, so a scene can have a small boat low on the left.
-import { MAKE_MAX_PARTS, readMade } from './make.mjs';
+import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, readMade } from './make.mjs';
 
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
@@ -54,9 +54,13 @@ const ALIAS = { smoothstep: 'smooth', length: 'len', hypot: 'len', atan2: 'atan'
 // The words a scene can read. Written ones first.
 export const WRITES = ['x', 'y', 'z', 'red', 'green', 'blue', 'hue', 'sat', 'glow', 'size', 'show'];
 const READS = [...WRITES, 't', 's', 'i', 'r', 'q', 'w', 'part', 'x0', 'y0', 'z0', 'seconds'];
+// What a body that is with someone can read besides (readLiving): its own voice and theirs, 0 to 1; whether it is
+// thinking; how long nobody has said anything; and a finger or a pointer of theirs, and where.
+export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
-  t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur' };
+  t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
+  voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
@@ -123,7 +127,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
         return node({ k: 'fn', f, a });
       }
       if (vars.has(t.w)) return node({ k: 'var', v: t.w });
-      if (READS.includes(t.w)) return node({ k: 'var', v: t.w });
+      if (READS.includes(t.w) || (cost.live && SENSES.includes(t.w))) return node({ k: 'var', v: t.w });
       if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
       throw new Odd(`nothing is called ${t.w}`);
@@ -165,8 +169,9 @@ function statement(line, ctx) {
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
     const v = wordOf(m[1]);
-    if (own(FN, v) || own(CONST, v) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
+    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
+    if (v === 'hue' && !m[2] && e.k === 'num' && e.v > 1.5) e = { k: 'num', v: (e.v % 360) / 360 };      // written as an angle
     const fresh = !WRITES.includes(v) && !vars.has(v);
     if (fresh && (m[2] || cond)) throw new Odd(`${v} is not set yet`);
     if (m[2]) e = { k: m[2], a: [{ k: 'var', v }, e] };
@@ -198,19 +203,20 @@ export function holoWhole(text) {
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
  *  → { title, scenes, moves, odd, seconds } or null when no scene stands. */
-export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {}) {
+export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept };
   let title = '', at = null, total = 0, last = Object.create(null);
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
-  const open = (kind, seconds, say) => ({ kind, seconds, say, make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null) }, scene: kind === 'scene', moves: all, dos: 0 } });
+  const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null) }, scene: kind === 'scene', moves: all, dos: 0 } });
   const shut = () => {
     if (!at) return;
-    const { kind, ctx, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
+    const { kind, ctx, pieces: said, ...o } = at; at = null; if (kind === 'scene') last = ctx.cost.names;
     if (kind === 'movement') { if (o.lines.length) { const mv = { name: o.name, seconds: o.seconds, what: o.say, lines: o.lines, src: o.src }; moves[o.name] = mv; all[o.name] = mv; } return; }
     const seconds = Math.min(HOLO_MAX_SECONDS - total, clampN(Math.max(o.seconds || 0, wordsTake(o.say)) || 5, 1.5, 30));
     if (seconds < 1 || scenes.length >= HOLO_MAX_SCENES) { note('there is no time left for it', 'scene ' + (o.say || '')); return; }
     total += seconds;
+    pieces?.push(said);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines });
   };
@@ -235,11 +241,13 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
         for (const piece of m[1].split('|')) {
           const nm = /^\s*([a-z][a-z0-9_]{0,23})\s*:\s*(.+)$/i.exec(piece), o = [], got = readMade(nm ? nm[2] : piece, colorOf, o)?.[0];
           if (o.length) note('part of this I could not read', o.join(' '));
+          if (got?.k === 'math' && (at.make || []).filter((x) => x.k === 'math').length >= MAKE_MAX_MATHS) { note('too many equations', piece); continue; }
           if (!got || (at.make?.length || 0) >= MAKE_MAX_PARTS) { if (got) note('too many parts', piece); continue; }
           const n = (at.make ||= []).length, name = nm?.[1].toLowerCase(), said = name && !own(FN, name) && !own(CONST, name) && !READS.includes(name) ? name : null;
           if (name && !said) note(`${name} is a word of mine already, so it cannot be a part`, piece);
           if (said && !names[said]) names[said] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };
           if (!said && !names[got.k] && !own(FN, got.k)) names[got.k] = { n, at: got.n.slice(got.k === 'tube' ? 1 : 0).slice(0, 3) };   // unnamed, it can be called what it is
+          at.pieces.push(tidyPart(nm ? nm[2] : piece, colorOf));
           at.make.push(got); (at.parts ||= []).push(said ? names[said].n : n);
         }
         continue;
@@ -261,6 +269,56 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null } = {})
   if (!scenes.length && !Object.keys(moves).length) return null;
   return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, moves, odd, seconds: r2(total) };
 }
+// A line written again from what was understood of it, and never from how it was written: whatever its presence called
+// a value is v1, v2 … here. `called`: the names so far, one map to a scene or a movement.
+const plainNum = (v) => String(+(+v).toFixed(6)), LEVEL = Object.fromEntries(BIN.flatMap((ops, l) => ops.map((o) => [o, l + 1])));
+function exprText(e, called) {
+  const level = (n) => (n.k === 'if' ? 0 : LEVEL[n.k] || (n.k === 'neg' || n.k === 'not' ? 7 : n.k === 'sq' ? 8 : 9));
+  const w = (n, least) => (level(n) < least ? `(${exprText(n, called)})` : exprText(n, called)), a = e.a;
+  switch (e.k) {
+    case 'num': return String(e.v);
+    case 'var': return called.get(e.v) || e.v;
+    case 'fn': return `${e.f}(${a.map((n) => exprText(n, called)).join(', ')})`;
+    case 'if': return `${w(a[0], 1)} ? ${exprText(a[1], called)} : ${exprText(a[2], called)}`;
+    case 'neg': return '-' + w(a[0], 7);
+    case 'not': return '!' + w(a[0], 7);
+    case 'sq': return w(a[0], 9) + '^2';
+    default: return `${w(a[0], LEVEL[e.k])} ${e.k} ${w(a[1], LEVEL[e.k] + 1)}`;
+  }
+}
+function lineText(l, called, moveOf) {
+  const cond = l.cond ? ` if ${exprText(l.cond, called)}` : '';
+  if (l.op === 'do') return `do ${moveOf(l.name)} at ${plainNum(l.at)}${cond}`;
+  if (l.op === 'color') return `color ${l.c}${l.by ? ' by ' + exprText(l.by, called) : ''}${cond}`;
+  if (l.op === 'turn') return `turn ${l.axis} ${exprText(l.e, called)}${l.at.some(Boolean) ? ' about ' + l.at.map(plainNum).join(' ') : ''}${cond}`;
+  const more = '+-*/'.includes(l.e.k) && l.e.a[0].k === 'var' && l.e.a[0].v === l.v, e = exprText(more ? l.e.a[1] : l.e, called);
+  if (!WRITES.includes(l.v) && !called.has(l.v)) called.set(l.v, `v${called.size + 1}`);
+  return `${called.get(l.v) || l.v} ${more ? l.e.k : ''}= ${e}${cond}`;
+}
+/** A film as somebody else may have it (Colin's holograms, shared): its title, its words, and what is seen. It is
+ *  written again from what was read, so nothing else can go along: not a note between the lines, a line that failed or
+ *  what a movement is for, and not the names its presence gave to parts, movements and values either, which nobody is
+ *  shown before they say yes. The movements it does come with it, but for the ones everybody begins with.
+ *  → { title, seconds, text, words }, or null. */
+export function publicHolo(text, { colorOf, roomOf, kept = {}, first = {} }) {
+  const pieces = [], film = readHolo(text, { colorOf, roomOf, kept: { ...first, ...kept }, pieces });
+  if (!film?.scenes.length) return null;
+  const all = { ...first, ...kept, ...film.moves }, out = [`hologram: ${film.title}`], moved = new Map();
+  for (const n of usedBy(film.scenes, all)) {
+    if (first[n] && moveText(all[n]) === moveText(first[n])) continue;
+    moved.set(n, 'own' + String.fromCharCode(97 + Math.floor(moved.size / 26), 97 + moved.size % 26));
+    const called = new Map(); out.push(`movement ${moved.get(n)} ${all[n].seconds}s`, ...all[n].lines.map((l) => '  ' + lineText(l, called)));
+  }
+  film.scenes.forEach((s, i) => {
+    const called = new Map();
+    out.push(`scene ${s.seconds}s: "${s.say}"`, ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
+      ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
+  });
+  const shared = out.join('\n'), back = readHolo(shared, { colorOf, roomOf, kept: first });
+  if (shared.length > HOLO_MAX_TEXT || back?.scenes.length !== film.scenes.length || back.odd.length) return null;
+  const words = film.scenes.flatMap((s) => [s.say, ...(s.make || []).filter((p) => p.k === 'word').map((p) => p.t)]).filter(Boolean);
+  return { title: film.title, seconds: film.seconds, text: shared, words: [...new Set(words)] };
+}
 /** A movement as the text it is kept in. */
 export const moveText = (m) => `movement ${m.name} ${m.seconds}s${m.what ? ': ' + m.what : ''}\n  ${m.src.join('\n  ')}`;
 /** Movements read from the texts they are kept in. */
@@ -268,6 +326,47 @@ export function readMoves(texts, colorOf) {
   const out = {};
   for (const t of (texts || []).slice(0, KEPT_MOVES * 2)) Object.assign(out, readHolo(t, { colorOf })?.moves);
   return out;
+}
+
+// ---- how it lives between words ---------------------------------------------
+// A film is watched; the rest of the time a body is only there, with someone. This is
+// the few lines it goes on doing then, for as long as it likes, until it writes others
+// (Colin, 24 Dec 2026: "full control over a particle field ... constantly"). They are
+// written once, in a reply, and run on the card every frame, so moving the whole time
+// asks nothing more of a mind: what changes from moment to moment comes in by SENSES.
+//   x += .4*sin(y0 + t) ; glow = 1 + .3*voice ; when quiet > 30: sigh ; every 20s: glimmer
+export const LIVING_MAX = 1200;
+const LIVING_LINES = 24, LIVING_RULES = 6;
+/** → { lines, rules: [{ name, cond } | { name, every }], src, odd }, or null when none of it can be read. */
+export function readLiving(text, { colorOf } = {}) {
+  const ctx = { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), live: true }, scene: false, moves: {}, dos: 0 };
+  const lines = [], rules = [], src = [], odd = [];
+  for (const raw of String(text || '').slice(0, LIVING_MAX).split(/[\n;]/)) {
+    const one = clean(raw); if (!one) continue;
+    try {
+      const m = /^when\s+(.+?)\s*(?::|\bdo\b)\s*(?:do\s+)?~?([a-z]{2,14})~?$/i.exec(one), n = /^every\s+(\d+(?:\.\d+)?)\s*s?(?:ec(?:onds?)?)?\s*(?::|\bdo\b)\s*(?:do\s+)?~?([a-z]{2,14})~?$/i.exec(one);
+      if (m || n) {
+        if (rules.length >= LIVING_RULES) throw new Odd('too many movements to watch for');
+        rules.push(m ? { name: m[2].toLowerCase(), cond: readExpr(m[1], ctx.vars, ctx.cost) } : { name: n[2].toLowerCase(), every: clampN(+n[1], 5, 3600) });
+      } else {
+        if (lines.length >= LIVING_LINES) throw new Odd('too many lines');
+        lines.push(statement(one, ctx));
+      }
+      src.push(one);
+    } catch (e) { if (!(e instanceof Odd)) throw e; if (odd.length < 12) odd.push(`${e.message}: ${words(one, 80)}`); }
+  }
+  return lines.length || rules.length ? { lines, rules, src: src.join('; '), odd } : null;
+}
+/** Is a rule's condition so, now? m: t and the senses. */
+export const isSo = (e, m) => value(e, m) > 0.5;
+/** Talk for a rehearsal: a voice in syllables, then the other's, a silence, a finger that comes and goes. */
+export function talk(t) {
+  const beat = 0.5 + 0.5 * Math.sin(t * 28), say = t % 24, on = (a, b) => (say >= a && say < b ? 1 : 0);
+  return { voice: on(0, 9) * Math.min(1, t % 24 / 6 + 0.1) * (0.88 + 0.12 * beat), them: on(10, 17) * Math.min(1, (say - 10) / 5 + 0.1) * (0.88 + 0.12 * beat), thinking: on(17, 20), near: on(5, 14), nx: 4 * Math.sin(t), ny: 3 * Math.cos(t * 0.7), quiet: Math.max(0, say - 20) };
+}
+export function livingGlsl(was, now) {
+  const fn = (n, l) => `void ${n}(${ARGS}){\n  ${l ? body(l.lines) : ''}\n}`;
+  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere;', fn('lvWas', was), fn('lvNow', now)].join('\n');
 }
 
 // ---- the same arithmetic, here ---------------------------------------------
@@ -330,9 +429,9 @@ function run(lines, m, moves) {
 }
 function wheel(m) { const h = m.hue - Math.floor(m.hue), s = clampN(m.sat, 0, 1); return [0, 2 / 3, 1 / 3].map((o) => { const v = clampN(Math.abs(((h + o) % 1) * 6 - 3) - 1, 0, 1); return 1 + (v - 1) * s; }); }
 /** One mote, at one moment. `at`: its place in the stand and what it is there. */
-export function moteAt(lines, moves, { id, count, t, seconds, at }) {
+export function moteAt(lines, moves, { id, count, t, seconds, at, sense = null }) {
   const m = { t, seconds, s: clampN(t / seconds, 0, 1), i: id / Math.max(1, count - 1), r: hash(id + 11), q: hash(id + 70001), w: hash(id + 140009),
-    part: at.part || 0, x: at.x, y: at.y, z: at.z, x0: at.x, y0: at.y, z0: at.z, red: at.c[0], green: at.c[1], blue: at.c[2], hue: -9, sat: 0.85, glow: 1, size: 1, show: 1 };
+    part: at.part || 0, x: at.x, y: at.y, z: at.z, x0: at.x, y0: at.y, z0: at.z, red: at.c[0], green: at.c[1], blue: at.c[2], hue: -9, sat: 0.85, glow: 1, size: 1, show: 1, ...sense };
   run(lines, m, moves);
   const c = m.hue > -5 ? wheel(m) : [m.red, m.green, m.blue], ok = Number.isFinite(m.x + m.y + m.z);
   return { x: ok ? m.x : at.x, y: ok ? m.y : at.y, z: ok ? m.z : at.z, c: c.map((v) => clampN(S(v), 0, 1)), glow: clampN(S(m.glow), 0, 2.5), size: clampN(S(m.size), 0, 4), show: clampN(S(m.show), 0, 1) };
@@ -354,7 +453,7 @@ export function* rehearsing(scene, moves, at, count, motes = 180) {
   for (let j = 0; j < steps; j++) {
     const sum = new Float64Array(BANDS + 1), t = j * dt;
     ids.forEach((id, k) => {
-      const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id) });
+      const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense: scene.sense?.(t) });
       const l = (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(1, m.glow) * m.show * Math.min(1.5, m.size * m.size);
       sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n;
       if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) far.push(Math.hypot(m.x, m.y, m.z));

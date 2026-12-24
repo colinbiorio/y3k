@@ -180,7 +180,7 @@ await ok('a button titled download, inside the name and right after its png, hol
   const b = brand.indexOf('<button id="home-download" class="home-download" type="button" title="download" aria-label="download">');
   assert.ok(b > 0, 'the download glyph is not a button titled download inside the name');
   assert.ok(brand.indexOf('id="home-brand-img"') < b, 'it is not right of the name');
-  assert.ok(/<img id="home-download-img" class="home-download-img" src="icon\.png" alt="" \/>/.test(brand), 'it is not the tab\'s icon.png');
+  assert.ok(/<img id="home-download-img" class="home-download-img" src="icon\.webp" alt="" \/>/.test(brand), 'it is not the tab\'s icon.png');
 });
 await ok('it hangs off the name\'s ink, smaller, and sets nothing that would let it show where the name does not', () => {
   const rules = [...css.matchAll(/\n([^\n{}]*home-download[^\n{}]*)\{([^}]*)\}/g)];

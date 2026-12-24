@@ -662,6 +662,13 @@ body.cam-on #cam-popup { opacity: 1; transform: none; pointer-events: auto; }
   opacity: 1; pointer-events: none;
   transition: opacity 700ms ease;
 }
+/* a light in the black while the house is on its way: a slow phone looked at nothing at all for eleven seconds. It comes
+   after a moment, so whoever's page is quick never sees it, and it goes with the curtain. */
+#curtain::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 18px 5px rgba(255, 255, 255, 0.55), 0 0 60px 18px rgba(190, 205, 255, 0.22); opacity: 0; animation: curtain-light 2.6s ease-in-out 0.7s infinite; }
+@keyframes curtain-light { 0%, 100% { opacity: 0; transform: scale(0.7); } 50% { opacity: 0.95; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #curtain::after { animation: none; opacity: 0.7; } }
+:root[data-motion="less"] #curtain::after { animation: none; opacity: 0.7; }
 body:not(.entering) #curtain { opacity: 0; }
 body.entered #curtain { display: none; }
 
@@ -996,6 +1003,7 @@ body.panel-open #chat-history, body.gated #chat-history, body.viewing #chat-hist
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.9), 0 0 22px rgba(0, 0, 0, 0.65), 0 1px 2px #000;
   word-wrap: break-word; /* opacity is spring-driven now — a CSS transition would lag it */
   transform-origin: 50% 100%; will-change: transform, opacity; }
+#chat-history.stacked .hl { font-size: 15px; line-height: 1.4; }
 #chat-history .hl-you { color: #9aa3b0; }
 /* the lane is the attribution now — which side it is on says who said it, in
    BOTH the two-column layout and the above/below one — so the prefix comes
@@ -2256,13 +2264,18 @@ body.gated .invite-card { display: none; }
 /* once they are playing, the words have done their work: the button is enough,
    and on a phone the card no longer stands in front of what it made */
 .arrive-card.playing .invite-line { display: none; }
-/* on a phone the taller card stands where the last lines said are: they wait under it, unread through its glass */
-@media (max-width: 560px) { body:has(#wake:not([hidden])) :is(#caption, #chat-history) { opacity: 0; } }
+/* on a phone the card stands low in the room, in the empty floor under the orb: at the top it hid a third of the body,
+   which was already answering them. The last lines said are there: they wait under it, unread through its glass */
+@media (max-width: 560px) { #wake { top: auto; bottom: calc(var(--hole-b, 0px) + 14px); gap: 10px; padding: 12px 16px; } }
+@media (max-width: 560px) { #arrive.first { top: auto; bottom: calc(var(--hole-b, 0px) + 14px); gap: 10px; padding: 12px 16px; } }
+@media (max-width: 560px) { body:has(:is(#wake, #arrive.first):not([hidden])) :is(#caption, #chat-history) { opacity: 0; } }
 @keyframes invite-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 .invite-line { color: #dfe3ea; font-size: 0.92rem; }
 .invite-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 .invite-actions .create-go { padding: 8px 16px; }
 .invite-actions .login-alt { font-size: 0.8rem; }
+.wake-card .invite-actions button { white-space: nowrap; }
+@media (max-width: 560px) { .wake-card .invite-actions { gap: 0; justify-content: space-between; } .wake-card .invite-actions .create-go { padding-inline: 12px; } .wake-card .invite-actions .login-alt { padding-inline: 4px; } }
 /* The guest's arrival card wears the same glass, in the same corner of the
    ROOM: inside the frame, below the top bar's arrow. The invitation's slot at
    the window's edge sits over the right rail's first glyph and, on a phone,
@@ -2295,6 +2308,8 @@ body.gated .invite-card { display: none; }
   background: rgba(20, 16, 34, 0.94); border: 1px solid var(--glass-line); color: #e8e6f0; font-size: 0.85rem;
   box-shadow: 0 10px 34px rgba(0,0,0,0.5); transition: opacity 0.3s ease, transform 0.3s ease; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* on a phone the wake card stands where a toast does: the toast goes to the top of the room, off its buttons */
+@media (max-width: 560px) { body:has(:is(#wake, #arrive.first):not([hidden])) #toast { bottom: auto; top: calc(var(--hole-t, 0px) + 52px); } }
 /* A toast that leads somewhere (main.js toastTo: the graphics notice opens
    Settings → Graphics) takes the pointer while it shows. Only then: every
    other toast floats over the room without catching a click. */
@@ -6068,7 +6083,9 @@ html[data-gfx="smooth"] .code-root .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { b
   background: linear-gradient(168deg, rgba(50, 54, 64, 0.97), rgba(22, 24, 30, 0.985) 55%, rgba(14, 15, 19, 0.99));
   box-shadow: 0 0 0 1px rgba(190, 198, 208, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 60px -20px rgba(0, 0, 0, 0.85); }
 .consent-title { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; }
+.consent-card { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
 .consent-note { margin: 0 0 14px; color: #c9ced8; white-space: pre-line; }
+.consent-more { margin: -4px 0 14px; } .consent-more summary { cursor: pointer; color: var(--muted); font-size: 0.84rem; } .consent-more .consent-note { margin: 8px 0 0; font-size: 0.84rem; }
 .consent-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .consent-acts button { flex: 0 1 auto; }
 .consent-terms { display: inline-block; margin-top: 12px; font-size: 0.78rem; color: var(--muted); }
@@ -6368,6 +6385,13 @@ body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"
 .holo .holo-go { color: #14161c; background: #e8ebef; font-size: 11px; }
 .holo .holo-go:is(:hover, :focus-visible) { color: #14161c; background: #fff; }
 .holo .holo-forget { padding: 0 10px; font-size: 13px; }
+.post-holo { display: block; width: 100%; margin-top: 12px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: #0b0c10; color: #e8ebef; font: inherit; text-align: left; cursor: pointer; }
+.post-holo canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.post-holo-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 12px 14px; }
+.post-holo-line b { font-size: 12px; font-weight: 400; }
+.post-holo-line span { flex: 1 1 60%; min-width: 0; }
+.post-holo-line i { flex: none; margin-left: auto; color: var(--muted, #9aa3ad); font-style: normal; font-size: 13px; }
+.post-holo:is(:hover, :focus-visible) { background: #14161c; }
 .holo-title { min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .holo-time { flex: none; padding-right: 6px; color: var(--muted, #9aa3ad); font-variant-numeric: tabular-nums; }
 .holo:is([data-state="making"], [data-wait]) .holo-title::before {
@@ -7037,6 +7061,8 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-bar { background-attachment: fixed, fixed; box-shadow: none; }
 .code-root .cv-list > .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { box-shadow: none; text-shadow: var(--wg-ink);
   background: var(--cv-tint, linear-gradient(transparent, transparent)), var(--frost-grain, none), var(--frost-rail); background-blend-mode: normal, overlay, normal; }
+/* …and so do the cards that ask or tell under them: a question that wants a yes was unreadable over a bright body */
+.code-root .cv-notecard { background: linear-gradient(180deg, rgba(255, 158, 207, 0.09), rgba(143, 123, 255, 0.04)), var(--frost-grain, none), var(--frost-rail); background-blend-mode: normal, overlay, normal; }
 .code-root .cv-list > .it.us { --cv-tint: linear-gradient(165deg, rgba(143, 184, 255, 0.1), rgba(143, 184, 255, 0.02) 60%); }
 .code-root .cv-list > .it.or, .code-root .cv-list > .it.tl.orbcall { --cv-tint: linear-gradient(165deg, rgba(255, 158, 207, 0.13), rgba(143, 123, 255, 0.06)); }
 .code-root .cv-list > .it.tl.tk-bash { --cv-tint: linear-gradient(180deg, rgba(255, 207, 110, 0.07), transparent 70%); }

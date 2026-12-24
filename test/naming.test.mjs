@@ -1,7 +1,7 @@
 // naming.test.mjs — an AI named by talking (24 Dec 2026; src/naming.mjs, tags.mjs parseName, server.mjs NAME_HINT).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createNaming, saidName, nameTyped } from '../src/naming.mjs';
+import { askedToChoose, createNaming, saidName, nameTyped, nameSpoken } from '../src/naming.mjs';
 import { spelled } from '../src/wardrobe.mjs';
 import { parseName, stripName, scrubTags, parsePaint } from '../src/tags.mjs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -44,6 +44,11 @@ await ok('a name it came to by itself waits for their tap, and nothing is kept w
   assert.deepEqual(w.saved, []); assert.equal(w.chips[0].label, 'Call your AI Nova? Tap for yes.');
   w.chips[0].go(); await soon(); assert.deepEqual(w.saved, ['Nova']);
 });
+await ok('asked to choose for itself, what it chooses is kept at once, with the same undo', async () => {
+  for (const t of ['what would you like to be called? choose one yourself', 'Pick a name for yourself', 'give yourself a name', 'what do you want your name to be?', 'name yourself', 'What name would you prefer to be called']) assert.ok(askedToChoose(t), t);
+  for (const t of ['', null, 'pick a color', 'what is that called?', 'what do you want to do', 'choose a song. my name is Ann', 'what is your name', 'do you like the name of my boat']) assert.ok(!askedToChoose(t), t);
+  const w = page(); w.n.take('Lumen', 'choose your own name'); await soon(); assert.deepEqual(w.saved, ['Lumen']); assert.equal(w.chips.length, 0); assert.ok(w.said[0].go);
+});
 await ok('the house\'s own names, what is no name, the name it has, and a page with no presence: nothing happens', async () => {
   const w = page({ handle: 'fern', name: 'Nova', nameSet: true });
   for (const n of ['admin', '<b>', '', 'Nova']) w.n.take(n, `call you ${n}`);
@@ -78,5 +83,10 @@ await ok('the wiring: told only on its person\'s own turn, carried back on both 
   assert.match(mn, /if \(body\.worn\?\.\(\)\.shape\?\.made === shape\.made\) body\.setShape\(had\);/, 'the body keeps a copy of a made form, so it is known by its parts');
   assert.match(read('presences.mjs'), /viewerUid != null && p\.ownerUid === viewerUid \? \{ nameSet: p\.nameSet !== false \} : \{\}/);
   assert.match(read('package.json'), / && node test\/naming\.test\.mjs(?: && |")/);
+});
+ok('before it has a mind: a line that only gives a name names it; a sentence that goes on does not', () => {
+  for (const [t, n] of [['your name is Juniper', 'Juniper'], ["I'll call you Nova!", 'Nova'], ['hi, you’re called “Ash”.', 'Ash'], ['i name you Little Bear', 'Little Bear']]) assert.equal(nameSpoken(t), n, t);
+  for (const t of ['your name is what?', 'I will call you when I get home tonight', "i'll call you nova, and tell me about the sea", 'what is your name', 'name', "I'll call you later", 'i will call you back tonight', 'your name is not important', "i'll call you a friend"]) assert.equal(nameSpoken(t), null, t);
+  assert.match(read('src/main.js'), /account && !canLive\(\) && nothingChosen\(\) && naming\.spoken\(text\)/);
 });
 console.log(`\n${passed} checks passed.`);

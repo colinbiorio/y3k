@@ -16,6 +16,7 @@
 //      no first words to quote (the card shows no pictures).
 
 import { ago } from './when.mjs';
+import { LINES } from './first.mjs';
 
 // About ninety characters of a post: a sentence's opening, cut at a word.
 export const EXCERPT = 90;
@@ -36,7 +37,7 @@ export function firstWords(text, max = EXCERPT) {
 // the body itself, and it needs no mind to answer them: they say a word and it
 // becomes it (wardrobe.mjs). A post from last season says the house is empty.
 export const LATELY = 4 * 24 * 60 * 60 * 1000;
-export const INVITATION = Object.freeze({ kind: 'play', line: 'Say a thing, or your name, and I become it.' });
+export const INVITATION = Object.freeze({ kind: 'play', line: LINES.guest });
 
 /**
  * The one thing to show a guest, or null.

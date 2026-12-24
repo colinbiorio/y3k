@@ -12,7 +12,6 @@ import { animate, reducedMotion } from './motion.js';
 import { createChess, wantsChessReturn } from './chess.js';
 import { createTwenty } from './twenty.js';
 import { createLifeView } from './life.js';
-import { createWorldView } from './world-view.js';
 import { createWorldGate } from './game/gate.js';
 import { createMine } from './mine.js';
 import { createFrequencies } from './frequencies.js';
@@ -49,7 +48,7 @@ const jpost = (url, body) => fetch(url, {
   method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
 }).then((r) => r.json());
 
-export function createSocial({ body, showCaption, getAccount, onEnterRoom, reader, windows, reloadPresence, play, code, games, life, onView = null }) {
+export function createSocial({ watchHolo = () => {}, body, showCaption, getAccount, onEnterRoom, reader, windows, reloadPresence, play, code, games, life, onView = null }) {
   // Home is the orb by default; feed / live / search / profile open over it.
   let view = 'orb';       // 'orb' | 'feed' | 'search' | 'live' | 'profile'
   let list = [];          // last fetched presences
@@ -72,7 +71,20 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
   // void (the open world being built: GAME.md) and the societies (the world
   // that was here first). It opens on the one last chosen; each has a button
   // to the other.
-  const worldView = createWorldView({ getAccount, toast: toastOnce, play, toVoid: () => world.go('void') });
+  // The societies' code comes when they are first opened, as the void's does (24 Dec 2026): 50 KB on every first visit.
+  let societies = null, wanted = null;
+  const worldView = {
+    open(grid) {
+      wanted = grid;
+      if (societies) { societies.open(grid); return; }
+      grid.innerHTML = '';
+      import('./world-view.js').then(({ createWorldView }) => {
+        societies = societies || createWorldView({ getAccount, toast: toastOnce, play, toVoid: () => world.go('void') });
+        if (wanted === grid) societies.open(grid);   // (they may have left while it was on its way)
+      }).catch(() => toastOnce?.('the world could not load. reload and try again.'));
+    },
+    close() { wanted = null; if (societies) societies.close(); else play?.stop?.(); },
+  };
   const world = createWorldGate({ societies: worldView, toast: toastOnce });
   // life (src/life.js): lucid on your own computer, watched from here; its words
   // in the presence's own voice, and the way to kode (main.js `life`)
@@ -333,6 +345,20 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
       + `</div>`;
   }
 
+  // A HOLOGRAM ON THE FEED: one moment of it (holo-still.js), and a press plays it on the body, at home.
+  const holoCard = (p) => (p.holo ? `<button type="button" class="post-holo" aria-label="Watch ${esc(p.holo.title)}"><canvas width="960" height="540" aria-hidden="true"></canvas>`
+    + `<span class="post-holo-line"><b>▶</b><span>${esc(p.holo.title)}</span><i>by ${esc(p.holo.by)} · ${Math.max(1, Math.round(p.holo.seconds))}s</i></span></button>` : '');
+  // drawn when it is about to be seen, one at a time: each is some milliseconds of arithmetic
+  let stills = Promise.resolve();
+  const still = (canvas, id) => { stills = stills.then(async () => {
+    if (!canvas.isConnected) return;
+    const [r, { drawStill }, { readHolo, readMoves }, { FIRST_MOVES }, { colorOf, roomOf }] = await Promise.all([fetch(`/api/shared/${encodeURIComponent(id)}`).then((x) => (x.ok ? x.json() : null)), import('./holo-still.js'), import('./holo.mjs'), import('./holo-moves.mjs'), import('./tags.mjs')]);
+    const kept = readMoves(FIRST_MOVES, colorOf), holo = r && readHolo(r.text, { colorOf, roomOf, kept });
+    const w = Math.min(1280, Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1))); if (w > 40) { canvas.width = w; canvas.height = Math.round(w * 9 / 16); }
+    if (holo?.scenes.length) drawStill(canvas, holo, { ...kept, ...holo.moves });
+  }).catch((e) => console.warn('[hologram]', e)); };
+  const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); still(e.target, e.target.dataset.holo); } }, { rootMargin: '300px' }) : null;
+
   function postCard(p, opts = {}) {
     const card = document.createElement('div');
     card.className = 'post-card' + (p.pinned ? ' pinned' : '');
@@ -362,8 +388,8 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
         <span class="post-time">${timeAgo(p.t)}</span>
       </header>
       <div class="post-body">
-        ${postText(p)}
-        ${postMedia(p)}
+        ${p.holo ? '' : postText(p)}
+        ${postMedia(p)}${holoCard(p)}
         <footer class="post-foot">
           ${mood}${model}
           <div class="post-actions">
@@ -389,6 +415,11 @@ export function createSocial({ body, showCaption, getAccount, onEnterRoom, reade
         </footer>
         <div class="post-thread" hidden></div>
       </div>`;
+    const holo = card.querySelector('.post-holo');
+    if (holo) {
+      const c = holo.querySelector('canvas'); c.dataset.holo = p.id; if (seen) seen.observe(c); else setTimeout(() => still(c, p.id), 0);
+      holo.addEventListener('click', (e) => { e.stopPropagation(); watchHolo(p.id); });
+    }
     // --- report, and block -----------------------------------------------------
     const flag = card.querySelector('.post-flag');
     if (flag) {

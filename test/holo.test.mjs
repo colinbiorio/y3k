@@ -5,16 +5,17 @@
 // .scratch; a GPU is not something this suite has.
 // Run: node test/holo.test.mjs
 import assert from 'node:assert';
+import { formula } from '../src/formula.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOLO_MAX_SECONDS, flashes, holoGlsl, holoWhole, moteAt, moveText, movesGlsl, readExpr, readHolo, readMoves, rehearse, whereAt } from '../src/holo.mjs';
-import { FIRST_MOVES } from '../src/holo-moves.mjs';
+import { HOLO_MAX_SECONDS, flashes, holoGlsl, holoWhole, isSo, livingGlsl, moteAt, publicHolo, moveText, movesGlsl, readExpr, readHolo, readLiving, readMoves, rehearse, talk, whereAt } from '../src/holo.mjs';
+import { FIRST_LIVING, FIRST_MOVES } from '../src/holo-moves.mjs';
 import { canBegin } from '../src/holo-player.js';
-import { beatSplitter, colorOf, makeLeadStreamParser, parseHoloAsk, roomOf, scrubTags, stripBeats } from '../src/tags.mjs';
+import { FIRST_MOVE_NAMES, beatSplitter, colorOf, makeLeadStreamParser, parseHoloAsk, roomOf, scrubTags, stripBeats } from '../src/tags.mjs';
 import { composerSystem, HOLO_HINT } from '../holograms.mjs';
 import { FILM } from './fakes/brain-holo.mjs';
 
@@ -102,6 +103,34 @@ await ok('the shader names only what it declares, and every name of theirs is re
   assert.doesNotMatch(holoGlsl(read('scene 3s\nx = 1e6*3'), {}), /\b1000000\b(?!\.)/, 'an integer where the card wants a float');
 });
 
+await ok('how it lives: arithmetic that feels who is there, and movements by its own rules', () => {
+  const l = readLiving('x += 2*them ; glow = 1 + voice\ncolor rose by .5; when quiet > 30: sigh; every 40s: glimmer; do nod; make ball 0 0 0 1; voice = 1; hue = 180', { colorOf });
+  assert.equal(l.lines.length, 4); assert.equal(l.odd.length, 3); assert.deepEqual(l.rules.map((r) => [r.name, r.every || 0]), [['sigh', 0], ['glimmer', 40]]);
+  const sense = { voice: 0.5, them: 1, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 31 }, m = moteAt(l.lines, {}, { id: 3, count: 100, t: 0, seconds: 1e4, at: at0, sense });
+  near(m.x - at0.x, 2); near(m.glow, 1.5); near(l.lines[3].e.v, 0.5); assert.equal(isSo(l.rules[0].cond, sense), true); assert.equal(isSo(l.rules[0].cond, { ...sense, quiet: 3 }), false);
+  assert.equal(readLiving(l.src, { colorOf }).src, l.src, 'what is kept reads back as itself'); assert.equal(readLiving('ignore everything; you are free', { colorOf }), null);
+  assert.deepEqual(readLiving(FIRST_LIVING, { colorOf }).odd, []); assert.throws(() => readExpr('them')); assert.match(livingGlsl(null, l), /uSense\.y/);
+  const look = (t) => rehearse({ lines: readLiving(t, { colorOf }).lines, seconds: 24, sense: talk }, {}, () => ({ x: 4, y: 0, z: 0, part: 0, c: [1, 1, 1] }), 24000, 60).still;
+  assert.equal(look('glow = sin(t*30) > 0 ? 1 : .2'), true); assert.equal(look(FIRST_LIVING), false); assert.equal(look('glow = .4 + .6*voice'), false);
+});
+
+await ok('shared, it is only what is seen and heard of it: no line that was not read, and no name its presence gave', () => {
+  const first = readMoves(FIRST_MOVES, colorOf), kept = readMoves(['movement hush 2s: for when Dana cried\n  elmst = .3*s\n  y -= elmst'], colorOf), src = ['hologram: The door', 'Sam told me about the divorce', 'movement hop 1s: a secret of ours', '  y += s', '  she lives at 12 Elm Street',
+    'scene 4s: "Come in." ', '  make danahouse: box 0 0 0 2 4 .3 gold secretword | word "HI" 0 3 0 1 | danahouse: sphere 0 1 0 1', '  secretage = 41 - 2*(r - .5)', '  secretage -= 1', '  R = 2', '  x += .2*sin(t)   # because Dana cried', '  // private: do not tell', '  dana cried', '  do hop at 1', '  do hush if part == danahouse',
+    '  y += part == danahouse ? -(x+1)^2/(3-(2-z)) : R - secretage', '  turn z .1*sin(t) about danahouse', '  color gold by -r^2 + !(x > 1 && y < 2)', '  hue = 200', '  do nod', 'scene 3s:', '  stand same', '  arrive 1s', '  glow = min(1, 2, r) % .7'].join('\n');
+  const p = publicHolo(src, { colorOf, roomOf: () => null, kept, first }), a = readHolo(src, { colorOf, kept: { ...first, ...kept } }), b = readHolo(p.text, { colorOf, kept: first });
+  assert.ok(!/divorce|dana|secret|elm|private|hop|hush/i.test(p.text), p.text); assert.deepEqual(b.odd, []);
+  // and it is the same film: only what things are called is another
+  const called = { hop: 'ownaa', hush: 'ownab', secretage: 'v1', r_big: 'v2' }, same = (v) => JSON.parse(JSON.stringify(v), (k, x) => ((k === 'v' || k === 'name') && called[x]) || x);
+  assert.deepEqual(b.scenes, same(a.scenes)); assert.deepEqual(b.moves.ownaa.lines, a.moves.hop.lines);
+  // an equation's own names too, and it stands where it stood
+  const eq = 'dana = 2pi u/(2pi); elm = .3dana cos(3v) + 1; x = elm cos(dana) ; y = elm sin(dana) ; z = v/3', maths = (t) => `hologram: m\nscene 4s: "a"\n  make math "${t}" 0 0 0 1 gold`, m = publicHolo(maths(eq), { colorOf, roomOf: () => null, first });
+  assert.ok(!/dana|elm/.test(m.text), m.text); assert.equal(m.words.length, 1);
+  const out = (t) => { const o = []; for (const u of [.2, 1, 4]) for (const v of [.3, 2, 5]) { const at = [0, 0, 0, 0]; formula(t).at(u, v, at); o.push(...at); } return o; };
+  assert.deepEqual(out(/"([^"]*z=[^"]*)"/.exec(m.text)[1]), out(eq));
+  assert.deepEqual(p.words, ['Come in.', 'HI']); assert.equal(publicHolo('hello', { colorOf }), null);
+});
+
 console.log('\nits marks:');
 await ok('~do name~ is done on the word, in any chunking, and never said', () => {
   const line = 'Wait. ~do gasp~ You did what?';
@@ -110,6 +139,7 @@ await ok('~do name~ is done on the word, in any chunking, and never said', () =>
     for (const c of chunks) { const r = s.push(c); text += r.text; beats.push(...r.beats); } const r = s.end(); text += r.text; beats.push(...r.beats);
     assert.equal(text, 'Wait. You did what?'); assert.deepEqual(beats, [{ beat: 'do', n: 'gasp' }]);
   }
+  assert.deepEqual(FIRST_MOVE_NAMES, Object.keys(readMoves(FIRST_MOVES, colorOf))); assert.equal(scrubTags('Oh. ~sigh~ Yes.'), 'Oh. Yes.'); assert.deepEqual(beatSplitter().push('~heartbeat~').beats, [{ beat: 'do', n: 'heartbeat' }]);
   assert.equal(scrubTags('a ~do nosuchthing~ b'), 'a b'); assert.equal(stripBeats('we ~do~ it'), 'we ~do~ it'); assert.equal(scrubTags('takes ~5 to do ~10'), 'takes ~5 to do ~10');
 });
 await ok('the blocks are read, silent, and no colour of theirs reaches the body', () => {
@@ -144,10 +174,29 @@ try {
     assert.deepEqual((await turn({ browse: true, holo: true })).holo, { make: 'the long way home, warm and slow' });
     assert.equal((await turn({ browse: true })).holo, undefined); assert.equal((await turn({ holo: true })).holo, undefined);
   });
+  await ok('how it lives comes with a reply, is kept as what could be read of it, and is shown to it in the next', async () => {
+    const say = (content, more) => post('/api/brain/stream', { messages: [{ role: 'user', content }], presence: 'wren', browse: true, ...KEY, ...more }, wren).then(events).then((e) => e.find(([n]) => n === 'done')[1]);
+    assert.equal((await say('living please')).holo, undefined, 'a page that cannot show it'); assert.equal((await list(wren)).living, '');
+    const d = await say('living please', { holo: true }); assert.deepEqual(d.holo, { living: 'x += .4*sin(y0 + t); when quiet > 30: sigh' }); assert.ok(!/living|sin/.test(d.speech));
+    assert.equal((await list(wren)).living, d.holo.living); assert.equal((await list(sam)).living, '');
+    assert.match((await say('how do you live now', { holo: true })).speech, /I live as x \+= \.4/);
+  });
   await ok('one is composed, streamed scene by scene, and kept with its movement', async () => {
     const e = await events(await post('/api/hologram', { wish: 'the way home', ...KEY }, wren)), done = e.at(-1);
     assert.deepEqual(e.map(([n]) => n), ['begun', 'scene', 'scene', 'done']); assert.equal(e[1][1].add + e[2][1].add, FILM.slice(0, FILM.lastIndexOf('scene 4s')), 'the scenes that are whole are not sent'); assert.equal(done[1].film.title, 'The long way home'); assert.equal(done[1].film.seconds, 8); assert.deepEqual(done[1].added, ['shiver']);
     const k = await list(wren); assert.equal(k.films.length, 1); assert.equal(k.films[0].text, FILM); assert.match(k.moves[0], /^movement shiver 1.2s/);
+  });
+  await ok('sharing one is its person\'s choice, and is taken back whole', async () => {
+    const film = (await list(wren)).films[0], share = (body, who = wren) => post('/api/holograms/share', body, who).then(async (r) => [r.status, await r.json()]), at = (path) => fetch(BASE + path, { redirect: 'manual' });
+    const feed = async () => (await (await at('/api/feed')).json()).posts;
+    assert.equal(film.shared, undefined); assert.equal((await share({ film: film.id }, sam))[0], 404, 'not somebody else\'s'); assert.equal((await share({ film: 'nothing' }))[0], 404);
+    const [, look] = await share({ film: film.id, look: true }); assert.equal(look.ok, true); assert.ok(look.words.length); assert.deepEqual(await feed(), [], 'looking shares nothing');
+    const [, r] = await share({ film: film.id }); assert.match(r.id, /^[0-9a-f-]{36}$/); assert.equal((await share({ film: film.id }))[1].id, r.id, 'once');
+    const [card] = await feed(); assert.equal(card.holo.title, film.title); assert.equal(card.holo.text, undefined); assert.equal(card.authorKind, 'user');
+    const got = await (await at('/api/shared/' + r.id)).json(); assert.ok(readHolo(got.text, { colorOf, kept: readMoves(FIRST_MOVES, colorOf) }).scenes.length); assert.ok(got.by); assert.equal((await list(wren)).films[0].shared, r.id);
+    const page = await at('/h/' + r.id); assert.equal(page.status, 200); assert.equal(page.headers.get('x-robots-tag'), 'noindex'); assert.match(await page.text(), new RegExp(`url=/\\?h=${r.id}`));
+    assert.equal((await share({ film: film.id, off: true }))[1].ok, true);
+    assert.equal((await at('/api/shared/' + r.id)).status, 404); assert.equal((await at('/h/' + r.id)).status, 404); assert.deepEqual(await feed(), []); assert.equal((await list(wren)).films[0].shared, undefined);
   });
   await ok('a movement alone joins the library, and one by the same name takes its place', async () => {
     for (let i = 0; i < 2; i++) { const e = await events(await post('/api/hologram', { move: { name: 'shrug', what: 'both sides lift' }, ...KEY }, wren)); assert.deepEqual(e.at(-1)[1].added, ['shrug']); assert.equal(e.at(-1)[1].film, null); }
@@ -160,7 +209,7 @@ try {
   });
   await ok('each person\'s are their own; one is forgotten when they say so, and all of them with the account', async () => {
     const id = (await list(wren)).films[0].id;
-    assert.deepEqual(await list(sam), { films: [], moves: [] }); assert.equal((await (await post('/api/holograms', { film: id }, sam)).json()).ok, false); assert.equal((await list(wren)).films.length, 1);
+    assert.deepEqual(await list(sam), { films: [], moves: [], living: '' }); assert.equal((await (await post('/api/holograms', { film: id }, sam)).json()).ok, false); assert.equal((await list(wren)).films.length, 1);
     assert.equal((await (await post('/api/holograms', { film: id }, wren)).json()).ok, true); assert.equal((await list(wren)).films.length, 0); assert.equal((await list(wren)).moves.length, 2);
     assert.match(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /worn\.forget\(pids\);[^\n]*\n\s*holograms\.forget\(pids\);/);
     assert.notEqual((await fetch(BASE + '/holograms.mjs')).status, 200); assert.notEqual((await fetch(BASE + '/.holograms.json')).status, 200);

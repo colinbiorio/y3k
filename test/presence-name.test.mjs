@@ -163,7 +163,7 @@ await ok('the page: whose room is which is said by its @handle where names can r
   assert.match(read('src/social.js'), /'<span class="disc-live-name">' \+ esc\(p\.name\) \+ '<\/span><span class="disc-live-handle">@' \+ esc\(p\.handle\) \+ '<\/span>'/);
   const html = read('index.html');
   assert.match(html, /aria-label="Enter yearthreethousand"/);
-  assert.match(html, /<img class="brand" src="cursive\.png" alt="yearthreethousand" \/>/);
+  assert.match(html, /<img class="brand" src="cursive\.webp" alt="yearthreethousand" \/>/);
   assert.match(html, /<input id="pedit-name" aria-label="your AI’s name" type="text" maxlength="64" placeholder="Orion" \/>/);
 });
 

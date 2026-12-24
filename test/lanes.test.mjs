@@ -96,7 +96,7 @@ ok('the portal costs a lane height, never width', () => {
     'safeBand is reserving room for the portal again — taking its WIDTH out of ' +
     'the band narrows both columns everywhere, including the 700px of lane ' +
     'nowhere near it, until neither clears MIN_COL and the layout collapses');
-  const d = between('  function duck(lane) {', '\n  const ducked =');
+  const d = between('  function duck(lane, keep = 46) {', '\n  const ducked =');
   assert.ok(/\{ \.\.\.lane, bottom:/.test(d), 'duck must return the lane with a new bottom');
   assert.ok(!/\bx:/.test(d) && !/\bw:/.test(d),
     'duck is moving a lane sideways — the whole point is that it does not');
@@ -225,9 +225,9 @@ ok('a line faded to nothing is taken off the screen, and lines rest unlayered', 
 // The layout pass itself, run as it is written, on lines of any height in a lane of any height.
 const num = (name) => Number(new RegExp(`\\n  const ${name} = (\\d+);`).exec(src)[1]);
 const PASS = src.slice(src.indexOf('  function positionPass() {'), src.indexOf('\n  function relayout() {'));
-const laid = (H, heights, scroll, split = false) => {
+const laid = (H, heights, scroll, split = false, row = 0) => {
   const lane = { x: 0, w: 300, top: 134, bottom: 134 + H, align: 'left' };
-  const entries = heights.map((h) => ({ who: 'ai', h, enter: 1, node: { style: {} } }));
+  const entries = heights.map((h) => ({ who: 'ai', h, row, enter: 1, node: { style: {} } }));
   const d = { cuts: new WeakMap(), entries, scroll, layered: false, GAP: num('GAP'), SOFT: num('SOFT'), el: { classList: { toggle() {} } }, moved() {}, placeFolds() {}, lanesNow: () => ({ split, y3k: lane, you: lane }) };
   new Function('d', `with (d) { ${PASS}\npositionPass(); }`)(d);
   return entries.map((en) => ({ op: en.baseOpacity, hidden: en.hidden === true, clip: en.clip, soft: en.soft, tf: en.tf }));
@@ -242,6 +242,9 @@ ok('a reply taller than its lane is read through it: the end of it at rest, its 
     assert.deepEqual([first.op, first.hidden], [1, false], `${h} tall in a lane of ${H}: its beginning is not seen`);
     assert.ok(!/^inset\((?!0\.0px)/.test(first.clip), `${h} tall in a lane of ${H}: its first row is cut (${first.clip})`);
   }
+  // at rest it is cut between two rows, never through one (its rows known); a drag lets go of that
+  assert.match(laid(63, [84], 0, false, 21)[0].clip, /^inset\(21\.0px/); assert.match(laid(70, [84], 0, false, 21)[0].clip, /^inset\(21\.0px/, 'fourteen hidden is a whole row');
+  assert.match(laid(70, [84], 12, false, 21)[0].clip, /^inset\(2\.0px/);
   // cut through its own words, the edge is soft; a line that fits is never masked
   assert.equal(laid(63, [200], 0)[0].soft, 'linear-gradient(to bottom, transparent 137.0px, #000 151.0px, #000 200.0px, transparent 200.0px)');
   assert.equal(laid(63, [200], 100)[0].soft, 'linear-gradient(to bottom, transparent 37.0px, #000 51.0px, #000 86.0px, transparent 100.0px)');

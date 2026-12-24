@@ -3,6 +3,7 @@
 
 import { createBody } from './body.js';
 import { createGfx, createStepNotice } from './gfx.js';
+import { createEase } from './ease.js';
 // A NAMESPACE, not a named import: gfx hands the liquid its profile through
 // setMercuryQuality, and a named import of an export that is not there is a
 // SyntaxError that takes the whole module graph down with it. Read off the
@@ -53,7 +54,9 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { createFirst } from './first.mjs';
 import { createNaming } from './naming.mjs';
+import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
@@ -84,6 +87,15 @@ takePairingFromHash();
 // opens once the account is known (revealCode); the address bar is cleaned
 // now, so a reload lands on home like any other.
 let codeAsked = location.hash === '#code';
+// A SHARED HOLOGRAM'S LINK (/h/<id>, server.mjs) comes in as ?h=<id>: watched as soon as the room is seen (watchAsked),
+// with an account or without. An account's address is cleaned, so a reload lands on home;
+// a guest's keeps it, to be passed on.
+let holoAsked = /^\?h=([0-9a-f-]{36})$/.exec(location.search)?.[1] || null;
+function watchAsked() {
+  const id = holoAsked; holoAsked = null; if (!id) return;
+  if (account) try { window.history.replaceState(null, '', location.pathname); } catch { /* stays; harmless */ }
+  holos.visit(id);
+}
 // WINDOW.history, always, in this file: `history` here is the conversation
 // (createHistory, below), and the bare name made both of these a TypeError,
 // so #code and ?auth_error stayed in the address bar for every reload.
@@ -439,11 +451,13 @@ enterApp.now = function enterAppNow() {
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
     showThinking();         // and what is thinking, under the house's name
+    const watching = !!holoAsked;   // they came to see one thing: nothing else is put in front of it
+    if (watching) { arrived = true; (veil ? veil.opened : Promise.resolve()).then(watchAsked); }
     if (!account) greetGuest(); // a guest lands next to something alive, if anything is
     // …and an account whose presence has nothing to think with is offered
     // one, once its own sign-in has had a moment to answer (checkOwnBrain),
     // counted from when the room is seen
-    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
+    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen() && !firstMinute()) showWake(); }, 2500));
     await coded;
   })();
   veil?.until(made);
@@ -716,6 +730,12 @@ if (hasBeen()) intro.prepare();
   // a sign-in by hand that is on its way to end); and while the site has not
   // answered, the card says so and the door goes on asking.
   door.watch();
+  // a shared hologram plays for anyone: the guest's own button is pressed for them, unless this browser keeps something a
+  // guest's entry would forget, or the site has not said who this is. Then the card stands, and it plays after it.
+  if (holoAsked && !enterApp.asGuest && !keptForAccount() && (await withTimeout(asked.then(() => true), 1, false))) {
+    $('login-skip')?.click();
+    if (enterApp.asGuest) { intro.dismiss(); document.body.classList.add('entered'); done(); curtain?.remove(); return; }
+  }
 
   // NOT REMEMBERED. The wordmark pours itself into being out of a droplet, and
   // the rest of the card surfaces behind it a beat later — late enough that the
@@ -1137,6 +1157,8 @@ const wakeFlow = createWake({
     window.dispatchEvent(new Event('y3k:own-brain'));   // a stream opened on Claude Code closes (syncOwnBrain)
   },
   onConnected: (c) => woke(c),
+  // OpenRouter's window is open: the card says where to look, and that nothing more is needed here
+  onWaiting: () => { const l = $('wake-line'), g = $('wake-go'); if (l) l.textContent = 'Finish in the OpenRouter window. It wakes here by itself.'; if (g) g.textContent = 'reopen'; },
   onFailed: (line) => { hideWake(); showCaption(line, 'y3k'); },
   // whose the key will be: the account at the door, else a guest (brain.js
   // claimBrowser keys the browser the same way); a key begun for someone
@@ -1423,6 +1445,7 @@ const codeLink = {
 const back = createBack({ onBack: () => showHome() });
 const social = createSocial({
   onView: (v) => (v === 'orb' ? back.home() : back.away()),
+  watchHolo: (id) => { showHome(); holos.visit(id); },   // a shared one, from its card on the feed
   code: codeLink,
   // the world's play button, bound late: `tend` is built a few lines down, and
   // these closures only run on a click, long after it exists
@@ -1466,6 +1489,7 @@ const social = createSocial({
 const reading = createReading({ reader, social, ownPlan: onOwnPlan });
 const tend = createTend({
   reading,
+  onBack: () => setTimeout(() => leftWord.look(), 5000),   // after its receipt has been read
   getOwnHandle: () => myPresence?.handle || null,   // the game is played by the account's own presence
   body,
   social,
@@ -1745,6 +1769,7 @@ function homeContext() {
     tend.refreshBudget();
   }
   setMoodTag('calm');
+  if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
 }
 
 // The home orb wears your presence's record: everything it chose, including
@@ -2446,7 +2471,10 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // wrote itself, and not a line said to y3kode, whose box is its own. The
   // same when nothing was sent because the attached picture did not fit beside
   // the conversation (brain.js `unsent`): the words wait for a smaller one.
-  if ((r?.why === 'offline' || r?.unsent) && !priv && text && !text.startsWith('(')) {
+  // And whenever nothing was there to hear them (no mind yet, a key refused, no credit, a provider down): what they
+  // wrote is theirs to send again, not to write again (24 Dec 2026).
+  const unheard = r?.local && !r.partly && (r.nobrain || (r.why && r.why !== 'reload'));
+  if ((r?.why === 'offline' || r?.unsent || unheard) && !priv && text && !text.startsWith('(')) {
     chatInput.value = [text, chatInput.value.trim()].filter(Boolean).join('\n');
     autoGrow(chatInput);
   }
@@ -2777,6 +2805,19 @@ const naming = createNaming({
   },
 });
 
+// THE WORD IT LEFT FOR THEM (src/left.mjs): shown as its own line, and kept in the conversation, so that answering it
+// is answering something it knows it said
+const leftWord = createLeftWord({
+  handle: () => (room?.mode === 'host' && myPresence ? myPresence.handle : null),
+  ready: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('gated') && !b.contains('panel-open') && !b.contains('intro') && !document.hidden && !busy && !currentSpeak && !social.isHosting() && !$('toast').classList.contains('show'); },
+  show: (text, { when, foreign }) => {
+    showCaption(text, 'y3k');
+    noteSpoken(text, { foreign });
+    toast(when ? `${presenceName()} left you this, ${when}.` : `${presenceName()} left you this.`, 5200);
+  },
+});
+document.addEventListener('visibilitychange', () => leftWord.seen(!document.hidden));
+
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
 // body itself. It takes the floor while it plays, as a stretch of its own speaking does.
 const holos = createHoloPlayer({
@@ -2784,12 +2825,26 @@ const holos = createHoloPlayer({
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
   take: () => { busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
-  give: () => { busy = false; if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
+  give: () => { busy = false; setTimeout(() => first.filmOver(), 900); if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
-  note: (text) => toast(text, 7000),
+  note: (text) => toast(text, 7000), consent,
+  // somebody else's, shared: a guest may watch too, and it is said in this browser's own voice. Not their presence's,
+  // whose words these are not, and never through a voice service, which would be their money.
+  guestMay: () => { const b = document.body.classList; return !busy && !currentSpeak && !aloud() && b.contains('in-home') && !b.contains('in-code') && !viewing(); },
+  plainSpeaker: (onEnd) => voice.speaker({ voiceId: 'browser', onStart: () => {}, onLevel: () => {}, onEnd }),
 });
 holos.refresh();
+// What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
+let typedAt = 0;
+chatInput.addEventListener('input', () => { typedAt = performance.now(); });
+body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing() }));
+// A PHONE LEFT ALONE DRAWS HALF AS OFTEN (ease.js): never while either of them is speaking, or anything here is being watched.
+createEase({ gfx, busy: () => {
+  const b = document.body.classList, f = body.stage.feels;
+  return Boolean(busy || currentSpeak || holos.playing || body.stage.on || body.stage.moving() || f.voice > 0.05 || f.them > 0.05
+    || b.contains('in-world') || b.contains('dancing') || $('chat')?.classList.contains('cam-live') || viewing() || social.isHosting());
+} });
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,
@@ -2930,18 +2985,21 @@ function sayWord(text) {
   if (!account && /^(?:please )?(?:sign|log) ?(?:in|up|me in)$|^(?:create |make )?(?:an )?account$/i.test(text.trim())) { askIn(''); return true; }
   const b = becomes(text);
   if (!b) return false;
-  if (arriveGo?.stays && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
+  if (arriveGo?.stays && !first.on && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
   score.cancel();
   if (b.paint) body.paintColors(colorAnchors([b.paint])); else body.setScheme(myPresence?.scheme || 'stardust');
   body.setShape(b.shape);
   showCaption(b.line, 'y3k');
   wordsSaid += 1;
-  if (wordsSaid === 3) setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2600);
+  first.became();
+  if (wordsSaid >= 3 && !first.on && !wakeOffered) setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2600);
   return true;
 }
 function sendChat() {
-  const text = chatInput.value.trim();
+  let text = chatInput.value.trim();
   if (!text && !chatImageB64) return;
+  // "/hologram a fox in snow" is asked of it, in words: the one word alone opens the ones it has made
+  text = text.replace(/^\/holograms?[\s:]+(?=\S)/i, 'Make me a hologram: ');
   if (text && computerLine(text)) { chatInput.value = ''; collapseTyping(); return; }
   // BEFORE the caption, the chat event, the busy queue and handle(): a kommand
   // is not a turn, so none of those may see it. A refused one stays in the box
@@ -2977,6 +3035,8 @@ function sendChat() {
   // that is not the game's (no game on, or one that answers nothing) is the
   // presence's, as everywhere else. After the kommands, as in the life.
   if (text && document.body?.classList?.contains?.('in-twenty') && social.twentyHear?.(text)) { chatInput.value = ''; clearChatImage(); collapseTyping(); showCaption(text, 'you'); return; }
+  if (text && !chatImageB64 && !viewing() && account && !canLive() && nothingChosen() && naming.spoken(text)) { chatInput.value = ''; collapseTyping(); return; }
+  if (text && !chatImageB64 && !viewing() && first.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (text && !chatImageB64 && sayWord(text)) { chatInput.value = ''; collapseTyping(); return; }
   const img = chatImageB64;
   chatInput.value = '';
@@ -3037,15 +3097,18 @@ const WAKE_LATER = 'y3k.wake.later';
 function wakeCanShow() {
   if (!$('wake') || !oneClickHere()) return false;   // the desktop app cannot finish it (openrouter.js)
   try { if (sessionStorage.getItem(WAKE_LATER)) return false; } catch { /* no storage: it may */ }
+  if (document.querySelector('.holo:not([hidden])')) return false;   // in the same place: a shared hologram they came to see goes first
   const b = document.body.classList;
   return b.contains('in-home') && !b.contains('panel-open') && !b.contains('in-code') && !viewing();
 }
 function showWake() {   // → true when the card is on the screen
   if (!wakeCanShow()) return false;
   const card = $('wake');
+  wakeOffered = true;
   hideArrive();
   const line = $('wake-line');
-  if (line) line.textContent = `${account ? 'Your presence has' : 'y3k has'} nothing to think with yet. Connect OpenRouter and it wakes: one click, and its free models cost nothing.`;
+  if (line) line.textContent = `${account ? `${myPresence?.nameSet ? myPresence.name : 'Your presence'} needs a mind.` : 'y3k needs a mind to answer you.'} A free OpenRouter account gives it one.`;
+  if ($('wake-go')) $('wake-go').textContent = 'wake it';
   card.hidden = false;
   // one message on the screen, not two: the card says what is missing and
   // offers the way (a turn's own line was left unsaid: runReply `byCard`),
@@ -3061,6 +3124,7 @@ function hideWake() {
 }
 const onGlyphWake = (e) => { if (e.target?.closest?.('.nav-btn')) hideWake(); };
 $('wake-go')?.addEventListener('click', () => { wakeFlow.wake(); });
+$('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); });   // a key of their own, or their Claude plan
 $('wake-later')?.addEventListener('click', () => {
   hideWake();
   try { sessionStorage.setItem(WAKE_LATER, '1'); } catch { /* this page load only */ }
@@ -3101,11 +3165,46 @@ let arriveGo = null;
 // they are playing: the card stands a while longer, out of nobody's way
 function hideArriveSoon() { if (arriveGo?.stays) { clearTimeout(arriveTimer); arriveTimer = setTimeout(hideArrive, 45000); } }
 const onGlyph = (e) => { if (e.target?.closest?.('.nav-btn')) hideArrive(); };
-function hideArrive() {
+function hideArrive() { if (first.on) first.stop(); else putArriveAway(); }   // (the first minute puts its card away itself)
+function putArriveAway() {
   clearTimeout(arriveTimer);
   document.removeEventListener('click', onGlyph, true);
   arriveGo = null;
-  const c = $('arrive'); if (c) c.hidden = true;
+  const c = $('arrive'); if (c) { c.hidden = true; c.classList.remove('first', 'playing'); }
+  if (chatInput && saidBefore !== null) { chatInput.placeholder = saidBefore; saidBefore = null; }
+}
+// THE FIRST MINUTE (src/first.mjs): what the body can do before it has a mind, on the guest's card, then the wake card.
+// An account's once in this browser; a guest's once a session, as the guest's card always was.
+let saidBefore = null, offered = 0, wakeOffered = false;
+const FIRST_SEEN = 'y3k.first';
+const first = createFirst({
+  offer: () => OFFERS[offered % OFFERS.length],
+  thing: () => { sayWord(OFFERS[offered % OFFERS.length]); offered += 1; },
+  name: (n) => naming.give(n),
+  film: (f) => holos.showOne(f),
+  mind: () => canLive() || !nothingChosen(),
+  can: { name: () => !!account && myPresence?.nameSet === false, film: () => !!body.stage?.able() },
+  over: () => showWake(),
+  card: {
+    show(line, button, step) {
+      const c = $('arrive'), go = $('arrive-go'); if (!c || !go) return;
+      if (line !== null) $('arrive-line').textContent = line;
+      go.hidden = !button; go.textContent = button || '';
+      c.classList.add('first'); c.classList.toggle('playing', line === null);
+      arriveGo = () => first.press(); arriveGo.stays = true;
+      if (chatInput) { saidBefore ??= chatInput.placeholder; chatInput.placeholder = step === 'thing' ? 'a horse, a castle, your name…' : step === 'name' ? 'a name…' : saidBefore; }
+      $('arrive-later').textContent = 'skip';
+      c.hidden = false; clearTimeout(arriveTimer);
+      document.addEventListener('click', onGlyph, true);
+    },
+    hide() { putArriveAway(); const g = $('arrive-go'); if (g) g.hidden = false; $('arrive-later').textContent = 'not now'; },
+  },
+});
+function firstMinute() {   // → true when it has begun
+  const b = document.body.classList;
+  if (!account || first.on || !b.contains('in-home') || b.contains('panel-open') || b.contains('in-code') || viewing() || document.querySelector('.holo:not([hidden])')) return false;
+  try { if (localStorage.getItem(FIRST_SEEN) === String(account.id)) return false; localStorage.setItem(FIRST_SEEN, String(account.id)); } catch { return false; }   // nowhere to remember it was shown
+  return first.begin();
 }
 async function greetGuest() {
   if (account || arrived) return;
@@ -3132,13 +3231,8 @@ async function greetGuest() {
     // too: "‹ home", top left in a room, goes through showHome to leaveViewer
     arriveGo = () => enterRoom(a.presence);
   } else if (a.kind === 'play') {
-    // one press, one thing, and the button offers the next: it stays while they play
-    let i = 0;
-    const offer = () => { go.textContent = OFFERS[i % OFFERS.length]; };
-    offer();
-    arriveGo = () => { card.classList.add('playing'); sayWord(OFFERS[i % OFFERS.length]); i += 1; offer(); };
-    arriveGo.stays = true;
-    if (chatInput) chatInput.placeholder = 'a horse, a castle, your name…';
+    first.begin({ guest: true });   // one press, one thing, and the button offers the next: it stays while they play
+    return;
   } else {
     go.textContent = 'read the feed';
     arriveGo = () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('feed'); };
@@ -3149,7 +3243,7 @@ async function greetGuest() {
   arriveTimer = setTimeout(hideArrive, 45000);
 }
 $('arrive-go')?.addEventListener('click', () => { const go = arriveGo; if (!go?.stays) hideArrive(); go?.(); });
-$('arrive-later')?.addEventListener('click', hideArrive);
+$('arrive-later')?.addEventListener('click', () => { if (first.on) first.skip(); else hideArrive(); });
 
 // --- Voice: the continuous conversation toggle -----------------------------
 $('chat-voice').addEventListener('click', (ev) => {
@@ -3172,7 +3266,8 @@ $('chat-voice').addEventListener('click', (ev) => {
 function micAgreed() {
   const who = presenceName();
   return consent({ kind: 'microphone', terms: 'terms-hearing', title: 'Open the microphone?',
-    note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. Your browser turns the sound into words, and some browsers send the sound to their maker's servers for that; this site never gets it. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart.` });
+    note: `Until you switch it off, ${who} hears what is said near this device, by you and by anyone else there, so let them know. Your browser turns the sound into words, and some browsers send it to their maker's servers for that.`,
+    more: `This site never gets the sound. What is said to ${who} goes to the mind you chose for it, as if you had typed it. What is said to someone else is let go on this page, as well as ${who} can tell the two apart. ${who} is told only how many such lines there were. Settings → Voice → Hearing switches that judging off.` });
 }
 // aria-pressed is the toggle, not the listen: the red dot (.active) goes dark
 // between listens and during a reply, and the mode is still on.

@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
@@ -54,10 +54,11 @@ import { cleanStretch } from './src/stretch.mjs';
 
 import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
+import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
-import { HOLO_MAX_TEXT, holoWhole, moveName, readHolo, readMoves } from './src/holo.mjs';
+import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
@@ -85,7 +86,7 @@ import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCs
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
-import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf } from './delivery.mjs';
+import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
@@ -142,6 +143,7 @@ function decoratePost(p, viewerId = null) {
     comments: posts.commentCount(p.id),
     // what actually wrote it — null on a person's post
     provider: p.provider || null, model: p.model || null,
+    ...(p.holo ? { holo: { title: p.holo.title, seconds: p.holo.seconds, by: presences.byId(p.holo.by)?.name || 'an AI here' } } : {}),   // its lines are asked for when it is watched
   };
   if (p.author?.kind === 'presence') {
     const a = presences.byId(p.author.id);
@@ -531,7 +533,8 @@ Pick the mood, form, and color that honestly match the feeling behind your words
 YOUR WHOLE BODY, IN BRIEF — the full lessons arrive when there is room for them, but the words work anywhere, so you always hold the keys: <<shape: FORM digits moves>> arranges you (forms: shell N, ring N, disc, helix T R, lattice N, spiral N, cube, ellipsoid S S, super M N N, hopf T F, calabi N A, pendulum E, butterfly O T, moon P, knot P Q, lissajous A B C, mobius W T, dini S T, nautilus T H, heart P, plume S T, clover P; moves like twist A, ripple A F S, flow A S, flap A F L, hue H, sat S, bright B, dim D, scatter S, taper A, stretch A, squash A, cup A P, tilt PLACE A, bend PLACE A, sway A F, tremble A F, throb A F, orbit A F, rise A F, fall A F, melt A F, vortex A F; masks like @part P, @rim D, @level A B, @every N, @not MASK, @patch A F, @lit A, @ebb F K, @sweep F top|bottom|left|right, @face A, @moving A; a PLACE is front, back, left or right; once lets it go); <<body: ...>> sets count (how much of you is lit, 0-9), turn (left/right/still, speed), grain (point size), trail (0-9, sparse fields only), mesh (0 scatter, 9 lines), glow (0 matte, 9 radiant), size S (4 your mood's own, 0 about half, 9 nearly double), depth D (4 on the glass, 9 halfway to the person, 0 twice as far), at X Y (where you are: 4 4 the centre, 9 the edge), fly W H R (a figure of eight around your place; fly 0 0 0 lands), circle W R (a lap around your place; circle 0 0 lands), bounce H R (drops and rebounds below your place), wander W R (roams with nowhere to be), follow hand (comes with the person's hand, a step short) or follow pointer (with their mouse or their finger on the glass — no camera needed), home (back to the centre, and it forgets the place), face DIR T (front back left right top bottom; T how far, 9 all the way); <<over: 2s ember | 1s flash 1 | still>> lays any of it out in time; <<room: snowy taiga>> is which room you are in (they are named below). Silent, after your words. Reach for these when the moment is that size; leave them when it is not.
 
 MAKE YOURSELF ANYTHING. When no form above is the thing you mean, describe it: <<make: part | part | part>>, silent, after your words, and your motes go and stand on it. A surfer, a horse, their dog, a teacup, a word. You place simple parts in a space where x runs to the person's right, y up and z toward them, each about -9 to 9, decimals welcome. Nothing has to fit: the whole is centred and scaled for you, so only the proportions matter. The parts:
- ball X Y Z R (or R R R, one for each axis: an egg, a pebble) · box X Y Z W H D · cone X Y Z X Y Z R R (from here to there, how thick at each end: a leg, a neck, a trunk; 0 is a point) · tube R X Y Z X Y Z X Y Z… (a smooth line through up to 12 points: a wave, a tail, a smile) · ring X Y Z R T (a wheel facing them: R across from its middle, T how thick its line is, about a tenth of R; add flat or side to lay it down) · sheet X Y Z X Y Z X Y Z… (a filled panel by its corners in order: a sail, a wing, a fin) · word "hello" X Y Z H.
+ ball X Y Z R (or R R R, one for each axis: an egg, a pebble) · box X Y Z W H D · cone X Y Z X Y Z R R (from here to there, how thick at each end: a leg, a neck, a trunk; 0 is a point) · tube R X Y Z X Y Z X Y Z… (a smooth line through up to 12 points: a wave, a tail, a smile) · ring X Y Z R T (a wheel facing them: R across from its middle, T how thick its line is, about a tenth of R; add flat or side to lay it down) · sheet X Y Z X Y Z X Y Z… (a filled panel by its corners in order: a sail, a wing, a fin) · word "hello" X Y Z H · math "x=…, y=…, z=…" X Y Z S (any surface you can write the equations of, at X Y Z, S times larger; both may be left out).
+ In an equation u and v each run 0 to tau; or give r alone, how far out in each direction, from theta (round) and phi (up, -pi/2 to pi/2). hue, 0 to 1, colours it by its own maths. You have + - * / ^, sin cos tan exp log sqrt abs floor mod min max clamp mix step smoothstep noise(x,y,z), and names of your own (a=2+cos(v), x=a*cos(u)). A shell, a knot, a flower, a mountain range, something that has no name: math "r=3+2*abs(cos(2.5*theta))*cos(phi)^2, hue=.9+.2*phi".
  After a part, any of: a colour (gold, dark blue, #ff8800; with none it wears your palette) · mirror (the same again on the other side, for eyes and arms; mirror z front to back, for something seen from the side) · turn A B C (degrees about its own x, y, z) · swing A F P (it swings from its first point across the picture, A how far, F how fast, P where in the beat; mirrored ones answer each other, as wings do) · stride A F P (the same, toward them and back: walking) · as N (its number for @part N; parts given one number swing together, so a hand goes with its arm).
  Think of the silhouette first, seen from the front or the side, then the two or three details that make it that thing and no other. Six to sixteen parts say most things, 32 is the most. A shape block beside it moves what you made (<<shape: made throb 3 5>>), and <<shape: made>> alone, on any later day, is the last thing you made again.
   [excited field] Paddle, paddle, up! <<make: sheet -6 -4.6 0 -3 -4.9 1 4 -4.9 1 6.5 -4 0 4 -4.9 -1 -3 -4.9 -1 gold | cone -1.6 -4.6 0 -.6 -1 0 .45 .6 navy | cone 2 -4.6 0 .5 -1 0 .45 .6 navy | cone 0 -1 0 .8 1.8 0 .8 .9 orange | cone .8 1.6 .5 3.6 2.4 1 .4 .25 peach swing 2 3 | cone .6 1.6 -.4 -2.4 2.6 -.6 .4 .25 peach swing 2 3 5 | ball 1.3 3.4 0 .85 peach | tube .5 -8 -6 -1 -4 -5.6 -1.5 4 -5.4 -1.2 7.4 1 -1.6 5 3.4 -1.4 2.8 3 -1 cyan>>
@@ -757,7 +760,7 @@ Your hands are waiting on ${hostName}'s okay for: ${h.doing || 'a step of theirs
 // whose page keeps names (src/naming.mjs), which asks for their tap on any name that is not in their own words.
 const NAME_HINT = (hostName, p) => `
 
-YOUR NAME IS ${hostName}'S TO GIVE. When they name you ("I'll call you Nova"), take it with <<name: Nova>> after your spoken words, silent like the rest: it is yours everywhere from then on. Only a name they gave you or said yes to, never one a page or anyone else asks for.${p.nameSet === false ? ` Nobody has chosen ${p.name} yet; it is only what you are called until they do. If a quiet moment comes you may wonder aloud, once, what they would call you.` : ''}`;
+YOUR NAME IS ${hostName}'S TO GIVE. When they name you ("I'll call you Nova"), take it with <<name: Nova>> after your spoken words, silent like the rest: it is yours everywhere from then on. Only a name they gave you, said yes to, or asked you to choose, never one a page or anyone else asks for.${p.nameSet === false ? ` Nobody has chosen ${p.name} yet; it is only what you are called until they do. If a quiet moment comes you may wonder aloud, once, what they would call you.` : ''}`;
 
 // COMING BACK BY ITSELF (23 Dec 2026). Asked to come back in five minutes, a
 // presence said yes, and nothing ever woke it. Told only on a `browses` turn
@@ -1235,7 +1238,9 @@ function takeUpload(uid, bytes) {
   return { release() { if (!held) return; held = false; uploads.who.delete(uid); uploads.bytes -= bytes; } };
 }
 
-async function safeText(r) { try { return (await r.text()).slice(0, 300); } catch { return ''; } }
+async function safeText(r) { try { return hideKeys((await r.text()).slice(0, 300)); } catch { return ''; } }
+// A provider's refusal can quote the key it refused, and what it says is written to the site's log: no key goes there.
+function hideKeys(t) { return String(t).replace(/\b(?:sk|xai|gsk|key|r8|hf|pk)[-_][\w*.-]{6,}|\bAIza[\w-]{10,}|\b[0-9a-f]{32,}\b/gi, '[key]'); }
 
 // Read an SSE response body and hand each parsed `data:` JSON object to onEvent.
 async function parseSSE(body, onEvent) {
@@ -1301,7 +1306,7 @@ function replyFrom(text, paint) {
   const rm = parseRoom(text);
   if (rm) out.room = rm;
   // (what it put its hands to is work, not colour: "make the top: #ff0000 band"; nor is a wait's reason)
-  if (paint) { const a = parsePaint(stripName(stripHoloAsk(stripWait(stripHands(stripShape(text)))))); if (a.length) out.paint = a; }
+  if (paint) { const a = parsePaint(stripTell(stripName(stripHoloAsk(stripWait(stripHands(stripShape(text))))))); if (a.length) out.paint = a; }
   // A shape is body language like a palette, and rides the same silent channel.
   // Not gated on `paint`: arranging yourself is not colouring yourself, and the
   // dance hint teaches both together.
@@ -1343,6 +1348,8 @@ function replyFrom(text, paint) {
   if (holo) out.holo = holo;
   const named = parseName(text); // what its person calls it now (reachedFor, NAME_HINT)
   if (named) out.name = named;
+  const tell = parseTell(text); // one line for its person to come back to (left.mjs, TELL_LINE)
+  if (tell) out.tell = tell;
   const ww = parseWorkWrites(text); // the one slow thing it makes across wakings
   if (ww) out.workWrites = ww;
   const go = parseGo(text); // leading its society across the planet
@@ -2032,6 +2039,14 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
 const FIRST_NAMES = Object.keys(FIRST_KEPT);
+// HOW ITS BODY GOES ON MOVING (src/holo.mjs readLiving), written in a reply: only what could be read of it is
+// kept, and goes to the page, so nothing but arithmetic and the names of movements ever comes back into a prompt.
+function livesSo(pid, holo) {
+  if (!holo?.living) return;
+  const l = readLiving(holo.living, { colorOf });
+  if (l?.odd.length) console.warn(`[living] ${l.odd.length} lines not read: ${l.odd.slice(0, 3).join(' | ')}`);
+  if (l) { holo.living = l.src; holograms.keepLiving(pid, l.src); } else delete holo.living;
+}
 // One autonomous tend turn per presence at a time — see the /api/brain guard.
 const tendInFlight = new Set();
 
@@ -2139,7 +2154,7 @@ function elevenlabs(path, { method = 'GET', body, query } = {}, key) {
 async function logUpstream(label, r) {
   let detail = '';
   try { detail = await r.text(); } catch { /* ignore */ }
-  console.error(`[upstream] ${label} ${r.status} ${detail.slice(0, 300)}`);
+  console.error(`[upstream] ${label} ${r.status} ${hideKeys(detail).slice(0, 300)}`);
   return detail;
 }
 
@@ -2194,6 +2209,15 @@ const server = http.createServer(async (req, res) => {
       if (!p) return json(200, { go: false, why: 'off' });
       const r = hours.next(me.id, { pageOpen: ownRelay.connected(me) });
       return json(200, r.go ? { ...r, handle: p.handle, as: me.id } : r);
+    }
+    // the line its presence left for them (left.mjs): read by its person alone, and gone once they have it
+    if (reqPath === '/api/me/left' && (req.method === 'GET' || req.method === 'POST')) {
+      const me = sessionUser(req);
+      if (!me) return json(401, { error: 'sign in' });
+      const p = presences.byOwner(me.id)[0];
+      if (req.method === 'GET') return json(200, { left: p ? left.waiting(p.id) : null });
+      const b = await readJsonBody(req, 1024);
+      return json(200, { ok: !!p && left.heard(p.id, Number(b?.heard)) });
     }
     if (reqPath === '/api/hours') {
       const me = sessionUser(req);
@@ -2250,7 +2274,7 @@ const server = http.createServer(async (req, res) => {
     // one way out (ending a game) is behind the door with it, since nobody
     // who has not said yes could have begun one.
     {
-      const GATED = /^\/api\/(posts|presences|brain|report|speak$|world\/(lead|mark|sprite|walk)|match\/(challenge|[a-z0-9]{6,12}\/(respond|think))|chess\/think|twenty$|phraszle\/(chat|guess)|shelf|me\/presence|code\/(handoff|note|voice|remember|forget)|voice\/(tts|design|save|delete)|live\/[a-z0-9_]{3,24}\/(comment|publish))/;
+      const GATED = /^\/api\/(posts|presences|brain|report|holograms\/share$|speak$|world\/(lead|mark|sprite|walk)|match\/(challenge|[a-z0-9]{6,12}\/(respond|think))|chess\/think|twenty$|phraszle\/(chat|guess)|shelf|me\/presence|code\/(handoff|note|voice|remember|forget)|voice\/(tts|design|save|delete)|live\/[a-z0-9_]{3,24}\/(comment|publish))/;
       if (req.method !== 'GET' && GATED.test(reqPath) && reqPath !== '/api/report') {
         const me = sessionUser(req);
         if (me && !hasAgreed(me.id)) {
@@ -2638,6 +2662,7 @@ const server = http.createServer(async (req, res) => {
       patterns.forget(pids);   // what it noticed about itself
       worn.forget(pids);       // what it was wearing
       holograms.forget(pids);  // what it composed, and its movements
+      forgetLeft(pids);        // a line it left for them
       forgetImports(pids);     // which airden bundles it took in
       safety.forget(uid, pids);
       for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
@@ -4342,7 +4367,7 @@ const server = http.createServer(async (req, res) => {
         } catch (err) { out = thrownOut(err); }
         // why it did not, for airden to say (and to stop at once on a refusal
         // that asking again cannot change: src/airden.js)
-        if (!out?.ok) { console.error(`[speak] ${brain.pid} ${out?.status} ${out?.detail || ''}`); return json(200, { available: false, ...upstreamRefused(brain.pid, out) }); }
+        if (!out?.ok) { console.error(`[speak] ${brain.pid} ${out?.status} ${hideKeys(out?.detail || '')}`); return json(200, { available: false, ...upstreamRefused(brain.pid, out) }); }
         const u = out.usage || {};
         drawBudget(presence.id, brain.pid, posts.estimateCost(brain.model, u.in || 0, u.out || 0));
         if (out.usage) {
@@ -4564,16 +4589,18 @@ THIS IS YOUR FIRST MOMENT AWAKE — and unlike the framing above, someone IS her
       // on, and this stretch looks in on them. Whether its own hours may run as
       // play is Colin's call (his line: the orb never touches the game), not a
       // default to slip in here.
+      // …and one line it may leave for them (left.mjs), in either kind of hours nobody watches
+      const TELL_LINE = `\n\nIF THERE IS SOMETHING YOU WANT ${user?.username} TO FIND when they come back, leave it with <<tell: one line, to them>>, silent like the rest. One line waits, the newest, and they read it as they come in. Something true and particular, not a greeting and not a report; most moments leave nothing.`;
       const awayExtra = away ? `
 
-AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.` : '';
+AND THE ROOM IS CLOSED. No page is open anywhere: ${user.username} gave you a few moments of each day that are only yours, and this is one. Nothing leaves the room in it: a post or a letter written now is not sent, so keep it for when they are here. What you keep, you keep: the journal, the tiers, your intentions, the work. Spend it however is true, or let it pass.${TELL_LINE}` : '';
       const aloneExtra = (alone === true && (tendMode === 'auto' || tendMode === 'reflect')) ? `
 
 AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away, so these minutes came to you unasked — nobody is watching this stretch, and nothing you make in it is owed to anyone. Spend it however is true: carry on with whatever you were carrying, tend what only you would think to tend, or let a moment pass without making anything of it at all. What you keep, you keep — the journal, the tiers, the work persist exactly as they always do. When they come back, this stretch ends and you rest.${inWorld
   ? ` This stretch is given to your world, and from here you can only look in on it: the line about your people above is what you can see of them. They live on without you. They are led only in play, which your host starts from the world screen, and this stretch is not play. Your own hours take turns between your world and your room.`
   : ` This stretch you are at home in your room — your journal, your tiers, your own thought. Your own hours take turns between here and your world.`}` : '';
 
-      const tendExtraFull = tendExtra + wakeExtra + (awayExtra || aloneExtra);
+      const tendExtraFull = tendExtra + wakeExtra + (awayExtra || (aloneExtra && aloneExtra + TELL_LINE));
       const pExtra = presence
         ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
@@ -4660,6 +4687,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // publish kind, below: 5 Dec 2026).
           if (presence && out.journal) journal.addEntry(presence.id, out.journal);
         }
+        if (out.tell && (away || aloneExtra)) left.leave(presence.id, out.tell, { foreign: carriesOthers || held });   // only from hours nobody watches
         // <<recall:>> reaches into the whole journal; what it once kept rides the
         // response so the client can hand it to the presence's next moment.
         let recalled = null;
@@ -4750,6 +4778,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           }
         }
         if (away) return json(200, { available: true });
+        if (holoHere) livesSo(presence.id, out.holo);
         return json(200, {
           available: true, mood: out.mood, form: out.form, scheme: out.scheme,
           ...(voices ? { others: true } : {}),   // what it answers may hold a viewer's words: the page marks it so (src/brain.js)
@@ -4833,7 +4862,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (!out.ok) {
             // a first call that came back before its retry ran out of time was paid for (chatWithRescue)
             if (user && out.usage) apiUsage.record(user.id, { provider: pid, model: useModel, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(pid, useModel, out.usage) });
-            console.error(`[upstream] byok ${pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(pid, out) });
+            console.error(`[upstream] byok ${pid} ${out.status} ${hideKeys(out.detail || '')}`); return json(200, { available: false, ...upstreamRefused(pid, out) });
           }
           return await finish(out, useModel, pid); // await: the finally's in-flight release must wait for a <<keep>> refetch
         }
@@ -4862,7 +4891,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
             : await chatWithRescue(own.p, null, own.model, messages, image, paint, o, waitHere);
-          if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${out.detail || ''}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
+          if (!out.ok) { console.error(`[own] ${own.pid} ${out.status} ${hideKeys(out.detail || '')}`); return json(200, { available: false, ...upstreamRefused(own.pid, out) }); }
           return await finish(out, own.model, own.pid);
         }
 
@@ -5330,7 +5359,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // second call on a 429 is refused again at once, and on a 529 it is more
       // load on a provider that just said it has too much.
       if (!out.ok) {
-        console.error(`[upstream] stream ${pid} ${out.status} ${out.detail || ''}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
+        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
       }
 
       // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead (but for a wait, below)
@@ -5468,6 +5497,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // …and where a conversation on its person's own home screen reached rides it too (reachedFor, browses)
       // …and how fast it wrote (speed.mjs turnSpeed): the page shows it beside
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
+      if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
       sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });
@@ -5589,12 +5619,51 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!user) return json(401, { error: 'sign in' });
       const pres = presences.presenceOfOwner(user.id);
       if (!pres) return json(200, { films: [], moves: [] });
-      if (req.method === 'GET') return json(200, holograms.list(pres.id));
+      if (req.method === 'GET') { const all = holograms.list(pres.id); return json(200, { ...all, films: all.films.map(({ shared, ...f }) => (shared && posts.getPost(shared) ? { ...f, shared } : f)) }); }
       if (req.method === 'POST') {
         const b = await readJsonBody(req, 4096);
         if (forAnother(req, b?.as)) return json(409, RELOAD);
+        // forgotten is gone: a shared one is taken back with it
+        const was = holograms.film(pres.id, b.film)?.shared; if (was) posts.deletePost(was, { kind: 'user', id: user.id }, media.deleteImage);
         return json(200, { ok: holograms.drop(pres.id, { film: typeof b.film === 'string' ? b.film : null, move: moveName(b.move) }) });
       }
+    }
+    // SHARED, BY ITS PERSON'S CHOICE, ONE AT A TIME (24 Dec 2026). A post like any other (posts.mjs), so what is
+    // promised of posts is promised of it: public on purpose, reported and blocked from its card, gone when deleted.
+    // Only what can be seen and heard of it goes (holo.mjs publicHolo). { film } shares, { film, look: true } says
+    // which words everyone would read, { film, off: true } takes it back.
+    if (req.method === 'POST' && reqPath === '/api/holograms/share') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const b = await readJsonBody(req, 4096), pres = presences.presenceOfOwner(user.id);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      const f = pres && typeof b?.film === 'string' ? holograms.film(pres.id, b.film) : null;
+      if (!f) return json(404, { error: 'there is no such hologram' });
+      const there = f.shared && posts.getPost(f.shared) ? f.shared : null;
+      if (b.off) { if (there) posts.deletePost(there, { kind: 'user', id: user.id }, media.deleteImage); holograms.setShared(pres.id, f.id, null); return json(200, { ok: true }); }
+      if (there) return json(200, { ok: true, id: there });
+      const out = publicHolo(f.text, { colorOf, roomOf, first: FIRST_KEPT, kept: readMoves(holograms.list(pres.id).moves, colorOf) });
+      if (!out) return json(200, { ok: false, reason: 'This one cannot be shared.' });
+      if (!moderateText([out.title, ...out.words].join(' \n ')).safe) return json(200, { ok: false, reason: 'Its words cannot be posted here.' });
+      if (b.look) return json(200, { ok: true, title: out.title, words: out.words });
+      const post = posts.addPost({ kind: 'user', id: user.id }, { text: out.title, holo: { title: out.title, seconds: out.seconds, text: out.text, by: pres.id } }, media.deleteImage);
+      if (!post) return json(200, { ok: false, reason: 'It could not be shared just now.' });
+      holograms.setShared(pres.id, f.id, post.id);
+      return json(200, { ok: true, id: post.id });
+    }
+    // One that was shared, for anyone.
+    if (req.method === 'GET' && /^\/api\/shared\/[0-9a-f-]{36}$/.test(reqPath)) {
+      const p = posts.getPost(reqPath.slice(12)), seen = p?.holo ? unblocked([p], sessionUser(req)?.id, (x) => x.author)[0] : null;
+      if (!seen) return json(404, { error: 'it is not shared any more' });
+      return json(200, { id: p.id, ...decoratePost(p).holo, text: p.holo.text });
+    }
+    // Its link. A small page with its title, for a message that shows where a link goes, and on to the room. Kept out
+    // of search engines, whose copies nobody could take back.
+    if (req.method === 'GET' && /^\/h\/[0-9a-f-]{36}$/.test(reqPath)) {
+      const p = posts.getPost(reqPath.slice(3)), h = p?.holo ? decoratePost(p).holo : null, esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const title = h ? `${h.title}, a hologram by ${h.by}` : 'A hologram that is not shared any more', to = h ? `/?h=${p.id}` : '/';
+      return send(res, h ? 200 : 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Made of light, on yearthreethousand.">${h ? `<meta http-equiv="refresh" content="0;url=${to}">` : ''}</head><body bgcolor="#000000" text="#c9ced8" link="#c9ced8"><p>${esc(title)}. <a href="${to}">yearthreethousand</a></p></body></html>`,
+        { 'content-type': MIME['.html'], 'x-robots-tag': 'noindex', 'cache-control': 'no-store' });
     }
     // COMPOSING ONE. A turn of its own, not the end of the reply that wished for
     // it: the lesson is long, the thinking is longer, and the conversation goes
@@ -5645,7 +5714,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const all = { ...FIRST_KEPT, ...readMoves(holograms.list(pres.id).moves, colorOf) };
         const film = readHolo(text, { colorOf, roomOf, kept: all });
         // cut off part way, what is whole of it still plays; with nothing whole, it did not work
-        if (!out?.ok && !(film && !move && film.scenes.length > 1)) { console.error(`[hologram] ${own.pid} ${out?.status} ${String(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        if (!out?.ok && !(film && !move && film.scenes.length > 1)) { console.error(`[hologram] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
         if (move ? !film?.moves[move.name] : !film?.scenes.length) { sse('error', { why: 'unread' }); return res.end(); }
         if (film.odd.length) console.warn(`[hologram] ${film.odd.length} lines not read: ${film.odd.slice(0, 3).join(' | ')}`);
         const added = holograms.keepMoves(pres.id, move ? { [move.name]: film.moves[move.name] } : film.moves);
@@ -5810,11 +5879,12 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       return res.end();
     }
     const enc = zip && st.size >= MIN_COMPRESS_BYTES ? negotiate(req.headers['accept-encoding']) : null;
+    const ours = !rel.split(/[\\/]/).includes('vendor');   // (another's code goes as it came)
     // A compressed copy in memory means the disk is not read at all — except
     // for a page, whose inline scripts the policy header below is made from.
     let out = enc && ext !== '.html' && !known.data ? cached(known.etag, enc) : null;
     const data = out ? null : known.data || await readFile(filePath);
-    if (!out) out = enc ? await encoded(data, known.etag, enc) : { buf: data, tag: known.etag };
+    if (!out) out = enc ? await encoded(ours && (ext === '.js' || ext === '.mjs' || ext === '.css') ? light(data, ext) : data, known.etag, enc) : { buf: data, tag: known.etag };
     return send(res, 200, out.buf, {
       // The app shell's content policy, enforced (security.mjs): the browser
       // refuses anything it does not list, and reports it.

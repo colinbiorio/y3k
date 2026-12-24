@@ -195,10 +195,12 @@ export const isOrbCall = (it) => it?.kind === 'tool' && typeof it.input?.kommand
 function orbCard(it) {
   const st = it.status || 'running';
   const out = String(it.output?.text || '');
+  // a body it made of its own is a list of parts: its beginning here, the whole under the pointer
+  const k = it.input.kommand.trim(), short = k.length > 90 ? k.slice(0, 88).trimEnd() + '…' : k;
   return h('div.it.tl.orbcall.st-' + st,
     h('span.or-dot'),
     h('span.orb-what', st === 'running' ? 'moving the orb' : st === 'ok' ? 'moved the orb' : 'the orb did not move'),
-    h('code.orb-k', it.input.kommand),
+    h('code.orb-k', short === k ? null : { title: k }, short),
     st === 'error' && out ? h('span.orb-why.muted', out.replace(/^The orb did not move:\s*/, '')) : null);
 }
 

@@ -367,12 +367,15 @@ await ok('the consent note and the terms say the same things, and the terms carr
     ['and signing out', /signing out removes it from this browser/, /signing out removes it from this browser/],
     ['and a shared computer', /On a shared computer, sign out of OpenRouter too\./, /on a shared computer, sign out of OpenRouter too/],
   ]) {
-    assert.match(CONSENT.note, inNote, `the note does not say ${what}`);
+    assert.match(CONSENT.more, inNote, `the note does not say ${what}`);
     assert.match(terms, inTerms, `the terms do not say ${what}`);
   }
-  assert.match(terms, /you may allow it once or always; pressing it is agreeing to this/);
+  assert.match(terms, /says this before it does it; pressing it is agreeing to this/);
+  // what decides it is on the sheet itself, short: where they go, whose key, what is free, who bills; the rest is under it
+  for (const says of [/sign in at OpenRouter/, /key of your own/, /free model, up to 50 requests a day/, /OpenRouter bills you only if you choose a paid one/]) assert.match(CONSENT.note, says);
+  assert.ok(CONSENT.note.split(/\s+/).length < 45 && CONSENT.always === false); assert.match(CONSENT_GUEST.note, /As a guest, this lasts until someone signs in here/);
   // and a guest is told, there and in the terms, that a guest's key is forgotten at the next sign-in, theirs included
-  assert.match(CONSENT_GUEST.note, /As a guest, the key stays in this browser until someone signs in here, you included; then it is forgotten/);
+  assert.match(CONSENT_GUEST.more, /As a guest, the key stays in this browser until someone signs in here, you included; then it is forgotten/);
   assert.match(terms, /If you connect as a guest, the key stays in your browser until someone signs in there, you included; then it is forgotten/);
   assert.equal(CONSENT_GUEST.kind, CONSENT.kind, 'a guest\'s always would be remembered apart');
   // the wording OpenRouter's limits page uses: 1,000 needs at least 10 credits bought, not any credit
@@ -422,7 +425,7 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   // the conversation column is as it was: nothing to take back
   assert.ok(!/dropLast/.test(main) && !/dropLast/.test(read('src/history.js')));
   // (2.5 s after the room is seen: an account comes in through the intro, src/intro.js, and the card waits for it)
-  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
+  assert.match(main, /else \(veil \? veil\.opened : Promise\.resolve\(\)\)\.then\(\(\) => setTimeout\(\(\) => \{ if \(!canLive\(\) && nothingChosen\(\) && !firstMinute\(\)\) showWake\(\); \}, 2500\)\);/, 'an account coming home to nothing is not offered it');
   // taken only after whoever came in has claimed the browser: a key left for someone else is forgotten first
   const door = main.slice(main.indexOf('enterApp.now = function enterAppNow()'));
   assert.ok(door.indexOf('claimBrowser(account);') < door.indexOf('wakeFlow.take({ any: true });'), 'the key is taken before the door forgets what is not theirs');
@@ -433,7 +436,8 @@ await ok('the room offers the click where nothing was chosen, Settings → Brain
   assert.match(main, /createSettings\(body, \{[^}]*wake: oneClickHere\(\) \? \(\) => wakeFlow\.wake\(\) : null \}\)/);
   assert.match(main, /if \(!\$\('wake'\) \|\| !oneClickHere\(\)\) return false;/, 'the desktop app is offered a click it cannot finish');
   const html = read('index.html');
-  for (const id of ['wake', 'wake-line', 'wake-go', 'wake-later']) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
+  assert.match(readFileSync(new URL('../styles.css', import.meta.url), 'utf8'), /@media \(max-width: 560px\) \{ #wake \{ top: auto; bottom: calc\(var\(--hole-b, 0px\) \+ 14px\);/, 'on a phone the card stands over the orb again');
+  for (const id of ['wake', 'wake-line', 'wake-go', 'wake-other', 'wake-later']) assert.ok(html.includes(`id="${id}"`), `#${id} is missing`);
   const set = read('src/settings.js');
   assert.match(set, /orConnect\.hidden = v !== 'openrouter' \|\| !wake;/);
   assert.match(set, /return KEY_PROVIDERS\.find\(\(\[id\]\) => keyFor\(id\)\)\?\.\[0\] \|\| \(wake \? 'openrouter' : KEY_PROVIDERS\[0\]\[0\]\);/, 'nothing chosen does not land on the one-click provider');

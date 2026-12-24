@@ -14,8 +14,8 @@
 // first among the films (the draft). Its scenes come whole, one at a time; it can be
 // played as soon as it is unlikely to run out, and the rest joins it on the stage.
 // Meanwhile any kept one can be turned to and played.
-import { readHolo, readMoves } from './holo.mjs';
-import { FIRST_MOVES } from './holo-moves.mjs';
+import { readHolo, readLiving, readMoves } from './holo.mjs';
+import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -33,13 +33,14 @@ export function canBegin({ seconds, scenes, took }) {
 
 /** stage: body.stage · fields(): the brain's own (keyFields) · said(): the turns just had · may(): can a film begin now
  *  take/give: the floor · speaker(onEnd): a fresh voice · room(): the room's id · enterRoom(id) · note(text): a small line */
-export function createHoloPlayer({ stage, fields, said, may, take, give, speaker, room, enterRoom, note, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
+export function createHoloPlayer({ stage, fields, said, may, take, give, speaker, room, enterRoom, note, consent = async () => null, guestMay = may, plainSpeaker = speaker, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
   let told = false;        // how to see one again, said once
   let draft = null;        // the one being written: { id, title, text, holo, since, can, left }
   let after = null;        // composed while another was on: it comes up when that one is over
   let growing = null;      // the draft's new scenes on their way to the stage
+  let visit = null;        // somebody else's, shared (visit, below): it stands first until it is put away
   let show = null;         // { id, kept, film, k, voice, talking, home, held }
 
   // ---- the pill -----------------------------------------------------------
@@ -50,10 +51,11 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     box.setAttribute('aria-label', 'Hologram'); words.setAttribute('aria-live', 'polite');
     const go = btn('holo-go', '▶', 'Play', () => press()), title = el('span', 'holo-title'), time = el('span', 'holo-time');
     const back = btn('holo-step', '‹', 'The one before', () => turn(1)), next = btn('holo-step', '›', 'The one after', () => turn(-1));
+    const share = btn('holo-forget holo-share', 'share', 'Share this one', () => sharing());
     const gone = btn('holo-forget', 'forget', 'Forget this one', () => forget()), x = btn('holo-x', '✕', 'Close', () => close());
     const line = el('input', 'holo-line'); line.type = 'range'; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute('aria-label', 'Where in it');
     line.addEventListener('input', () => { if (show) { hush(); stage.seek(+line.value / 1000 * span()); show.k = -1; show.quiet = true; } });
-    pill.append(go, title, time, back, next, gone, x); box.append(words, line, pill); doc.body.append(box);
+    pill.append(go, title, time, back, next, share, gone, x); box.append(words, line, pill); doc.body.append(box);
     // the field itself is the button while it plays: a press that did not drag
     let down = null;
     doc.addEventListener('pointerdown', (e) => { down = state === 'playing' && !box.contains(e.target) ? [e.clientX, e.clientY] : null; }, true);
@@ -63,7 +65,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
       else if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); e.stopPropagation(); press(); }
     }, true);
-    return { box, words, go, title, time, back, next, gone, line };
+    return { box, words, go, title, time, back, next, share, gone, line };
   }
   function draw(what = {}) {
     if (state === 'none') { if (ui) ui.box.hidden = true; return; }
@@ -71,12 +73,13 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const f = films[at];
     ui.box.hidden = false; ui.box.dataset.state = state;
     if (state !== 'playing') ui.words.textContent = '';
-    ui.title.textContent = state === 'making' ? `${name()} is composing${draft?.n ? ` · scene ${draft.n}` : ''}` : f?.title || '';
+    ui.title.textContent = state === 'making' ? `${name()} is composing${draft?.n ? ` · scene ${draft.n}` : ''}` : f?.by ? `${f.by} · ${f.title}` : f?.title || '';
     ui.time.textContent = state === 'ready' && f === draft ? 'still being written' : state === 'ready' && f?.seconds ? clock(f.seconds) : '';
     ui.go.hidden = state === 'making'; ui.go.disabled = !!what.loading; ui.go.textContent = state === 'playing' && stage.playing ? '❚❚' : '▶';
     ui.go.setAttribute('aria-label', state === 'playing' && stage.playing ? 'Pause' : 'Play');
-    ui.back.hidden = ui.next.hidden = state === 'playing' || films.length < 2; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
-    ui.gone.hidden = state !== 'ready' || f === draft || !what.shelf && !ui.box.dataset.shelf;
+    ui.back.hidden = ui.next.hidden = state === 'playing' || films.length < 2 || f === visit; ui.back.disabled = at >= films.length - 1; ui.next.disabled = at <= 0;
+    ui.share.hidden = state !== 'ready' || f === draft || f === visit || !f?.id; ui.share.textContent = f?.shared ? 'shared' : 'share';
+    ui.gone.hidden = state !== 'ready' || f === draft || f === visit || !what.shelf && ui.box.dataset.shelf === undefined;
     if (what.shelf) ui.box.dataset.shelf = ''; else if (state !== 'ready') delete ui.box.dataset.shelf;
   }
   const set = (s, what) => { state = s; doc.body.classList.toggle('showing', s === 'playing'); draw(what); };
@@ -89,12 +92,14 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   }
   async function refresh() {
     const me = ++mine, w = who();
-    if (!w) { films = []; learn([]); if (state === 'ready') set('none'); return; }
+    if (!w) { films = visit ? [visit] : []; learn([]); live(''); if (state === 'ready' && !visit) set('none'); return; }
     let r = null;
     try { r = await fetch('/api/holograms').then((x) => (x.ok ? x.json() : null)); } catch { /* offline: what is here stands */ }
     if (me !== mine || w !== who() || !r) return;
-    films = [...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves);
+    films = [...(visit ? [visit] : []), ...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves); live(r.living);
   }
+  // How it lives between words: what it last wrote, or what a body does until it has written any.
+  function live(text) { stage.living(readLiving(text, { colorOf }) || readLiving(FIRST_LIVING, { colorOf })).catch((e) => console.warn('[living]', e)); }
 
   // ---- composing ----------------------------------------------------------
   // An answer the site streams: begun, scene (how many are written), done, error.
@@ -201,9 +206,10 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   async function load(f) {
     if (loaded?.id === f.id) return loaded;
     free();
-    const holo = f === draft ? f.holo : readHolo(f.text, { colorOf, roomOf, kept: moves });
+    // somebody else's brings its own movements, and means the first ones by the names it does not bring
+    const kin = f === visit ? readMoves(FIRST_MOVES, colorOf) : moves, holo = f === draft ? f.holo : readHolo(f.text, { colorOf, roomOf, kept: kin });
     if (!holo?.scenes.length) return null;
-    const kept = await stage.load(holo, { ...moves, ...holo.moves }, (p) => ui?.box.style.setProperty('--loaded', String(p)));
+    const kept = await stage.load(holo, { ...kin, ...holo.moves }, (p) => ui?.box.style.setProperty('--loaded', String(p)));
     if (!kept) return null;
     kept.open = f === draft || f.holo?.scenes.length > holo.scenes.length;      // finished meanwhile: grow brings the rest
     loaded = { id: f.id, kept, holo }; grow(f); return loaded;
@@ -227,9 +233,10 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   function hush() { const v = show?.voice; if (v) { show.voice = null; show.talking = false; v.stop?.(); } stage.hold(false); }
   function play() {
     if (!loaded || loaded.id !== films[at]?.id) return;
-    if (!may()) { note(`One moment: ${name()} is still speaking.`); return; }
+    const theirs = films[at] === visit;
+    if (!(theirs ? guestMay : may)()) { note(theirs ? 'It can be played from home, when nobody is speaking.' : `One moment: ${name()} is still speaking.`); return; }
     take();
-    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0 };
+    show = { id: loaded.id, kept: loaded.kept, film: loaded.holo, k: -1, voice: null, talking: false, home: room(), moved: false, held: 0, theirs };
     stage.show(loaded.kept, 0, tick); loaded = null;          // the stage owns it now, and lets it go when it is over
     set('playing');
   }
@@ -252,7 +259,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     ui.words.textContent = s.say; ui.words.classList.remove('in'); void ui.words.offsetWidth; ui.words.classList.add('in');
     if (s.room && s.room !== room()) { show.moved = true; enterRoom(s.room); }
     if (!s.say || show.quiet) { show.quiet = false; return; }
-    const mineNow = show, v = speaker(() => { if (show === mineNow && show.voice === v) { show.talking = false; show.voice = null; } });
+    const mineNow = show, v = (show.theirs ? plainSpeaker : speaker)(() => { if (show === mineNow && show.voice === v) { show.talking = false; show.voice = null; } });
     show.voice = v; show.talking = true; v.push(s.say); v.end();
   }
   function leave() { if (!show) return; hush(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
@@ -260,6 +267,8 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const s = show; show = null; delete ui.box.dataset.wait;
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
+    if (visit?.once) { away(); return; }
+    if (s?.theirs && visit) { if (stage.time >= s.film.seconds) { at = films.indexOf(visit); ready(); } else away(); return; }   // to the end: it can be seen again
     // closed before the end while it is still being written: it is kept, and does not come back by itself
     if (draft && s?.id === draft.id) draft.left = true;
     else {
@@ -271,7 +280,41 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   function close() {
     if (state === 'playing') { leave(); return; }
     if (state === 'making') job?.abort(); else if (draft) draft.left = true;
-    wanting += 1; free(); set('none');
+    wanting += 1; free(); set('none'); away();
+  }
+  // Somebody else's is put away: it was never among one's own.
+  function away() { if (!visit) return; const v = visit; visit = null; films = films.filter((f) => f !== v); at = 0; if (after) { const i = films.indexOf(after); after = null; if (i >= 0) { at = i; ready(); } } }
+  // SHARING IS A CHOICE MADE FOR ONE, WITH ITS WORDS IN VIEW: a hologram can say what was only meant for one person.
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, as: fields().as }) }).then((r) => r.json());
+  const linkOf = (id) => `${location.origin}/h/${id}`;
+  async function give_(id, title) {
+    const url = linkOf(id);
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title, url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(url); note(`The link is copied: ${url}`); } catch { note(`Its link: ${url}`); }
+  }
+  async function sharing() {
+    const f = films[at]; if (!f || state !== 'ready' || f === draft || f === visit) return;
+    try {
+      if (f.shared) {
+        const a = await consent({ kind: 'holo-shared', title: `“${f.title}” is shared`, note: 'Anyone with the link can watch it, and it is on the feed. Taken back, the link stops working and it leaves the feed. Someone who recorded it still has their recording.', always: false, once: 'take it back', cancel: 'copy the link' });
+        if (a === false) { await give_(f.shared, f.title); return; }
+        if (a !== 'once') return;
+        if (!(await post('/api/holograms/share', { film: f.id, off: true })).ok) throw 0;
+        delete f.shared; note('Taken back. Its link does not work any more.');
+      } else {
+        const look = await post('/api/holograms/share', { film: f.id, look: true });
+        if (!look.ok) { note(look.reason || look.error || 'It could not be shared just now.'); return; }
+        if (!look.id) {
+          const said = look.words.length ? `Everyone will read and hear these words:\n\n${look.words.map((w) => `“${w}”`).join('\n')}` : 'It has no words in it.';
+          const a = await consent({ kind: 'holo-share', title: `Share “${look.title}”?`, note: `It becomes a post of yours: on the feed under your username, with ${name()} named as its maker, and at a link that plays for anyone, with or without an account. The conversation around it stays private. You can take it back whenever you like.\n\n${said}`, always: false, once: 'share it', cancel: 'keep it private' });
+          if (a !== 'once') return;
+        }
+        const r = look.id ? look : await post('/api/holograms/share', { film: f.id });
+        if (!r.ok || !r.id) { note(r.reason || r.error || 'It could not be shared just now.'); return; }
+        f.shared = r.id; if (state === 'ready') draw(); await give_(r.id, f.title);
+      }
+      if (state === 'ready') draw();
+    } catch { note('That did not reach the site. Try again.'); }
   }
   async function forget() {
     const f = films[at]; if (!f || state !== 'ready') return;
@@ -284,8 +327,9 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
 
   return {
     refresh,
-    /** What a reply asked for: { make } { play } { move }. */
+    /** What a reply asked for: { make } { play } { move } { living }. */
     ask(h) {
+      if (h.living) live(h.living);
       if (h.move) compose({ move: h.move });
       if (h.make) compose({ wish: h.make });
       else if (h.play && state !== 'playing') {
@@ -293,9 +337,28 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
         if (j >= 0) { at = j; ready(); }
       }
     },
+    /** One somebody shared (/h/…, and the feed's cards): it comes up ready to be pressed. */
+    async visit(id) {
+      if (state === 'playing') return false;
+      const r = await fetch(`/api/shared/${encodeURIComponent(id)}`).then((x) => x.json(), () => null);
+      if (state === 'playing') return false;
+      if (!r?.text) { note(r?.error ? 'That hologram is not shared any more.' : 'That hologram could not be reached.'); return false; }
+      if (draft) draft.left = true;
+      films = films.filter((f) => f !== visit); visit = { id: r.id, title: r.title, text: r.text, seconds: r.seconds, by: r.by }; films = [visit, ...films]; at = 0;
+      return !!(await ready());
+    },
+    /** One that is part of the page (src/first.mjs): it plays at once, is not a kept one, and is put away when it ends. */
+    async showOne(f) {
+      if (state !== 'none') return false;
+      visit = { ...f }; films = [visit, ...films]; at = 0;
+      if (!await ready() || state !== 'ready') { away(); return false; }
+      press(); if (state !== 'playing') { free(); set('none'); away(); return false; }
+      return true;
+    },
     /** Its own kept ones, from the newest (/holograms). */
     open() {
       if (state === 'playing') return;
+      if (visit) { wanting += 1; free(); away(); }
       if (draft) draft.left = false;             // looking for them brings the one being written back too
       if (!who() || !films.length) { note(`${name()} has not made a hologram yet. Ask to be shown something.`); return; } at = films[0] === draft && films.length > 1 && !draft.can ? 1 : 0; ready({ shelf: true });
     },

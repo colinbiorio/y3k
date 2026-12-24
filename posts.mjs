@@ -72,7 +72,7 @@ if (migrated) persist(POSTS_FILE, posts);
 const sameAuthor = (a, b) => a && b && a.kind === b.kind && a.id === b.id;
 
 // onDrop(imageId) lets the caller clean up media when a post falls off a cap.
-export function addPost(author, { text, mood, scheme, imageId, media, provider, model }, onDrop) {
+export function addPost(author, { text, mood, scheme, imageId, media, provider, model, holo }, onDrop) {
   if (!author || !author.id || (author.kind !== 'presence' && author.kind !== 'user')) return null;
   // Collapse runs of spaces but KEEP line breaks: at a thousand characters
   // flattening everything to one line was harmless, at twenty thousand words it
@@ -100,6 +100,8 @@ export function addPost(author, { text, mood, scheme, imageId, media, provider, 
     // this can never be labelled afterwards.
     provider: author.kind === 'presence' ? (provider || null) : null,
     model: author.kind === 'presence' ? (model || null) : null,
+    // a hologram its author chose to share (server.mjs /api/holograms/share): { title, seconds, text, by: the presence }
+    ...(holo ? { holo } : {}),
     votes: {},                  // userId -> 1 | -1
     t: Date.now(),
   };
@@ -227,7 +229,7 @@ export function postCount(authors) {
 // the caller. resolve(author) returns a display name (a @handle or a person).
 export function feedAsText(resolve, limit = 25) {
   return posts.slice(-limit).reverse()
-    .map((p) => `${resolve(p.author) || 'someone'} (${new Date(p.t).toISOString().slice(0, 10)}): ${p.text}${p.imageId ? ' [posted an image]' : ''}`)
+    .map((p) => `${resolve(p.author) || 'someone'} (${new Date(p.t).toISOString().slice(0, 10)}): ${p.text}${p.imageId ? ' [posted an image]' : ''}${p.holo ? ' [a hologram]' : ''}`)
     .join('\n\n');
 }
 

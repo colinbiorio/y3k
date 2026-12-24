@@ -22,11 +22,12 @@ import { createSwarm, epsOf } from './pendulum.js';
 import { standOn } from './make.mjs';
 import { easeForSeconds, flashPeriod } from './score.js';
 import { reducedMotion } from './motion.js';
+import { askedStill } from './motion.js';
 import { createBreath } from './breath.js';
 import { createOneEuro3 } from './euro.js';
 import { due, stats as paceStats } from './pace.js';
 import { CARRY_GLSL, carryUniforms, createCarry, paceOf } from './carry.js';
-import { createHoloStage, guideUniforms } from './holo-stage.js';
+import { STAGE, createHoloStage, guideUniforms } from './holo-stage.js';
 
 // A phone is not a small desktop. It renders at dpr 3, has a fraction of the
 // fill rate, and this scene is expensive in every direction at once: 24k
@@ -3223,7 +3224,25 @@ export function createBody(container) {
   ] });
   // What it wrote ahead, and the movements it keeps (holo-stage.js).
   const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, able: () => carry.able, where: () => carry.where(),
-    letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc) });
+    letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
+  // WHAT IT FEELS OF WHO IS THERE (holo.mjs SENSES): its own voice and theirs from the meters this body has already,
+  // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
+  let attend = () => null, finger = null;
+  const _feel = new THREE.Vector3(), _feelAt = new THREE.Vector3();
+  if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, (e) => { finger = { x: e.clientX, y: e.clientY, at: performance.now() }; }, { passive: true, capture: true });
+  function senses() {
+    const page = attend() || {}, talks = speakingBoost > 0;
+    const out = { ...page, voice: talks ? Math.max(0.35, audioLevel) : 0, them: Math.max(talks ? 0 : audioLevel, page.typing ? 0.6 : 0), near: 0, away: !!page.away || askedStill() };
+    if (finger && performance.now() - finger.at < 2500) {
+      const r = renderer.domElement.getBoundingClientRect(), w = r.width || 1, h = r.height || 1;
+      // the pointer, on the plane the middle of the body stands in, in the stage's own numbers
+      rig.getWorldPosition(_feelAt); _feel.copy(_feelAt).project(camera);
+      _feel.set((finger.x - r.left) / w * 2 - 1, 1 - (finger.y - r.top) / h * 2, _feel.z).unproject(camera).sub(_feelAt);
+      const by = rig.getWorldScale(_feelAt).x * STAGE || 1;
+      out.near = 1; out.nx = _feel.x / by; out.ny = _feel.y / by;
+    }
+    return out;
+  }
 
   // Pull the camera back so the whole sphere fits whichever FOV axis is tighter
   // (portrait phones are limited by horizontal FOV). setLength keeps the current
@@ -3728,7 +3747,7 @@ export function createBody(container) {
   const breathOff = { radius: 0, amp: 0, val: 0 }, breath = createBreath();
   let breathing = false;
   function beat(name, n) {
-    if (name === 'do') return !reducedMotion() && stage.move(n);   // one of its own (holo.mjs)
+    if (name === 'do') return !askedStill() && stage.move(n);   // one of its own (holo.mjs)
     const key = String(name || '').toLowerCase();
     const b = BEATS[key];
     if (!b) return false;
@@ -3974,7 +3993,10 @@ export function createBody(container) {
     envT += step;
     envs.tick(step, envT);
 
-    uniforms.uPlasma.value = lerp(uniforms.uPlasma.value, plasmaTarget, 1 - Math.pow(1 - morphK[1], dtN));
+    // A BODY IN ITS OWN COLOURS KEEPS THEM (24 Dec 2026): a ribbon lifts a mote 2.7 times and a third of the way to white,
+    // for a palette's crests. Over a painting, or a made thing's colours, that was a white blob: both of the Claudes asked
+    // to become "something nobody has ever drawn" came in excited plasma, and nobody could see what they had made.
+    uniforms.uPlasma.value = lerp(uniforms.uPlasma.value, plasmaTarget * (1 - 0.75 * uniforms.uPaint.value), 1 - Math.pow(1 - morphK[1], dtN));
     // The field eases on the same k as the mood keys — one pace for the whole body.
     uniforms.uCondense.value = lerp(uniforms.uCondense.value, fieldTarget.condense, k);
     uniforms.uKeep.value = lerp(uniforms.uKeep.value, fieldTarget.keep, k);
@@ -5052,6 +5074,8 @@ export function createBody(container) {
     setAudioLevel(v, hz = 0) { audioTarget = Math.max(0, Math.min(1, v)); envs.hear({ level: audioTarget, hz }); },
     // While the voice talks, pulse the surface even without an analyser
     // (and tell the worlds: the plate is given a cadence to move to).
+    // What only the page knows of who is there: () => ({ typing, thinking, away }) (senses, above).
+    setAttend(fn) { attend = typeof fn === 'function' ? fn : () => null; },
     setSpeaking(on) { speakingBoost = on ? 0.35 : 0; envs.hear({ speaking: !!on }); },
     // What a world may sound through (see createEnvironments' sound). main.js
     // lends the voice's ring; nothing lent, the worlds are silent.

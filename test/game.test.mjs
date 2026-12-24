@@ -1566,6 +1566,9 @@ ok('the world tab goes through the door, and each world has the button to the ot
   const social = read('src/social.js');
   assert.match(social, /import \{ createWorldGate \} from '\.\/game\/gate\.js';/);
   assert.match(social, /else if \(v === 'world'\) world\.open\(\$\('home-grid'\)\);/); assert.match(social, /if \(v !== 'world'\) world\.close\(\);/);
+  // the page's start carries neither world: the societies come when opened, and asking which one opens fetches no game
+  assert.ok(!/^import [^\n]*world-view\.js/m.test(social) && /import\('\.\/world-view\.js'\)/.test(social)); assert.match(read('src/game/gate.js'), /from '\.\/which\.js'/);
+  assert.ok(!/^import/m.test(read('src/game/which.js')));
   assert.ok(!/worldView\.(open|close)\(/.test(social), 'nothing opens the societies round the door');
   assert.match(social, /toVoid: \(\) => world\.go\('void'\)/);
   const wv = read('src/world-view.js');

@@ -6,6 +6,7 @@
 // can say background/snowy taiga without this file loading a renderer, and the
 // parts a made form is described in.)
 import { ENVIRONMENTS } from './rooms.mjs';
+import { LIVING_MAX } from './holo.mjs';
 import { readMade, cleanMade, MAKE_MAX_BLOCK, MAKE_KINDS } from './make.mjs';
 
 // Moods MUST match src/body.js MOODS and the local brain. Forms MUST match
@@ -866,6 +867,8 @@ export function stripRoom(s) { return String(s || '').replace(ROOM_BLOCK, ''); }
 // (spin/3) turn the form it already has rather than a sphere.
 export function parseKommand(text, now = {}) {
   const raw = String(text || '').trim();
+  const block = MAKE_LONG.exec(raw);
+  if (block) return makeBlock(block[1].replace(/>>\s*$/, ''));
   if (!looksLikeKommand(raw)) return null;
   const k = readKommand(raw, now);
   // A REFUSAL THAT READS AS A SENTENCE WAS ONE. Without a slash in front, a
@@ -1044,6 +1047,21 @@ function readKommand(raw, now) {
   return out;
 }
 
+// /make: ball 0 3 0 2 gold | math "r=2+cos(5*theta)" — the presence's own block, whole, for the coder's orb tool
+// (y3k-code/orb.mjs): an equation is full of slashes and commas, which the short way below cannot carry. Only with the
+// slash in front (the page puts it there for the coder), so nobody's sentence is taken for one. What it stepped over is said.
+const MAKE_LONG = /^\/\s*(?:<<\s*)?make\s*:([\s\S]*)$/i;
+function makeBlock(inside) {
+  if (inside.length > MAKE_MAX_BLOCK) return { ok: false, why: 'keep a body under ' + MAKE_MAX_BLOCK + ' characters' };
+  const odd = [];
+  const made = readMade(inside, colorOf, odd);
+  const missed = [...new Set(odd.map((o) => String(o).slice(0, 40)))].slice(0, 6).join(', ');
+  if (!made) return { ok: false, why: (missed ? 'nothing in it stands (not understood: ' + missed + ')' : 'nothing in it stands') + ' — parts are ' + MAKE_KINDS.join(', ') + ', like ball 0 3 0 2 gold | math "r=2+cos(5*theta)"' };
+  const n = {}; for (const p of made) n[p.k] = (n[p.k] || 0) + 1;
+  return { ok: true, shape: { shape: 'made', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [], made },
+    said: 'make: ' + Object.entries(n).map(([k, c]) => (c > 1 ? c + ' × ' : '') + k).join(', ') + (missed ? ' (left out, not understood: ' + missed + ')' : '') };
+}
+
 // /make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue — a form out of parts, by hand.
 const MAKE_LINE = 1200;      // longer than a gesture: it is a list
 function makeKommand(raw) {
@@ -1051,7 +1069,7 @@ function makeKommand(raw) {
   if (!parts.length) return { ok: false, why: 'make what? parts, like make/ball,0,3,0,2,gold/box,0,-2,0,3,5,2,blue' };
   const odd = [];
   const made = readMade(parts.join(' | '), colorOf, odd);
-  if (!made || odd.length) return { ok: false, why: 'there is no part called “' + (odd[0] || parts[0]).slice(0, 40) + '” — the parts are ' + MAKE_KINDS.join(', ') };
+  if (!made || odd.length) return { ok: false, why: 'there is no part called “' + (odd[0] || parts[0]).slice(0, 40) + '” — the parts are ' + MAKE_KINDS.filter((k) => k !== 'math').join(', ') };
   return { ok: true, shape: { shape: 'made', a: 0, b: 0, c: 0, d: 0, once: false, ops: [], pull: [], made }, said: 'make/' + parts.map((p) => p.replace(/\s+/g, ',')).join('/') };
 }
 
@@ -1156,12 +1174,14 @@ export const MAX_BEATS = 12;
 //   ~do gasp~ is the other kind of mark: one of the movements it wrote for itself
 // (holo.mjs), done on the word. Which names are kept is not known here, so any
 // ~do name~ is a mark and is never said, kept or not.
+// The movements every presence begins with (holo-moves.mjs) are marks without the `do` too: models write ~sigh~.
+export const FIRST_MOVE_NAMES = ['gasp', 'nod', 'shake', 'laugh', 'sigh', 'bow', 'jump', 'wave', 'lean', 'scatter', 'glimmer', 'heartbeat'];
 const BEAT_RE = /^~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+(\d))?)\s*~/i;
 // What a tilde could still GROW into if more text arrives. Checked only where a
 // complete mark was NOT found, which is the whole trick: tested against the end
 // of the buffer instead, it latches onto the CLOSING tilde of a finished mark
 // and swallows the rest of the sentence behind it.
-const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,8}(?:\s+\d?)?)\s*$/i;
+const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,9}(?:\s+\d?)?)\s*$/i;
 // A mark is short, so a long tail is not still growing into one. The length
 // is checked first because the pattern has three runs of spaces that overlap:
 // '~' and 2,000 spaces took 10 s to test, on every chunk of a stream.
@@ -1171,7 +1191,7 @@ const beatN = (d) => (d == null ? 5 : Math.max(0, Math.min(9, +d)));
 // Strip beats from a finished string (history, captions, anything already whole).
 export function stripBeats(s) {
   return String(s || '').replace(/~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+\d)?)\s*~/gi, (m, move, name) =>
-    move || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
+    move || FIRST_MOVE_NAMES.includes(String(name).toLowerCase()) || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
 }
 
 // A stateful splitter for the STREAM. push(chunk) returns the text that is safe
@@ -1202,8 +1222,9 @@ export function beatSplitter() {
       if (m) {
         const name = (m[1] || m[2]).toLowerCase();
         i = t + m[0].length;
-        if (m[1] || Object.prototype.hasOwnProperty.call(BEATS, name)) {
-          if (fired < MAX_BEATS) { fired += 1; beats.push(m[1] ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
+        const does = m[1] || FIRST_MOVE_NAMES.includes(name);
+        if (does || Object.prototype.hasOwnProperty.call(BEATS, name)) {
+          if (fired < MAX_BEATS) { fired += 1; beats.push(does ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
           // A mark BETWEEN words leaves the space on both sides of it; eat one,
           // but only where the text already broke, so "twice~hush~and" does not
           // become one word.
@@ -1231,15 +1252,17 @@ export function beatSplitter() {
 //   <<hologram: what it wants to show>>   it composes one, and the page plays it
 //   <<play: the lighthouse>>              one it made before, again
 //   <<movement: shrug, both sides lift and fall>>   a new one for its own library
+//   <<living: x += .4*sin(t + y0); when quiet > 30: sigh>>   how it moves from now on (holo.mjs readLiving)
 // Only asks: the composing is a turn of its own (/api/hologram). Never spoken,
 // and its words are kept from being read as colours, as a wait's are.
-const HOLO_BLOCKS = /<<\s*(hologram|play|movement)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
 export const HOLO_WISH_MAX = 600;
 export function parseHoloAsk(s) {
   const out = {};
   for (const m of String(s || '').matchAll(HOLO_BLOCKS)) {
     const kind = m[1].toLowerCase(), said = m[2].replace(/\s+/g, ' ').trim().slice(0, HOLO_WISH_MAX);
     if (!said) continue;
+    if (kind === 'living') { out.living = m[2].trim().slice(0, LIVING_MAX); continue; }   // its lines are lines
     if (kind === 'movement') {
       const n = /^([a-z]{2,14})(?![a-z])[\s,:.-]*(.*)$/i.exec(said);
       if (n && !out.move) out.move = { name: n[1].toLowerCase(), what: n[2] || n[1] };
@@ -1458,6 +1481,14 @@ export function parseName(s) {
   const n = m ? m[1].replace(/\s+/g, ' ').trim().replace(/^["“'‘](.+)["”'’]$/, '$1') : '';
   return n && n.length <= 64 ? n : null;
 }
+// <<tell: ...>> — one line left for its person, in a moment nobody was watching (24 Dec 2026; left.mjs). The last one
+// in a reply is the one that waits. Never spoken; stripTell keeps its words from being read as colours.
+const TELL_BLOCKS = /<<\s*tell\s*:([^<>]{0,900})>>/gi;
+export function parseTell(s) {
+  const said = [...String(s || '').matchAll(TELL_BLOCKS)].map((m) => m[1].replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return said.length ? said[said.length - 1] : null;
+}
+export const stripTell = (s) => String(s || '').replace(TELL_BLOCKS, '');
 export const stripName = (s) => String(s || '').replace(NAME_BLOCKS, '');
 
 // --- The world: leading a society, leaving a mark ------------------------------
@@ -1993,7 +2024,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         // this strip is what keeps that true of the next word anyone adds.
         // (A hands block goes too: "make the top: #ff0000 band" is work for
         // its hands, not a colour for its body. So does a wait's reason.)
-        const region = stripName(stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt))))))))));
+        const region = stripTell(stripName(stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt)))))))))));
         const a = parsePaint(region);
         if (a.length && onPaint) onPaint(a);
         // Whatever survives once every control block is scrubbed is speech that
