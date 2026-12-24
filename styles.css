@@ -6391,7 +6391,7 @@ body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"
 .holo[data-state="playing"] .holo-pill { padding: 0; min-height: 32px; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 0.75; }
 .holo[data-state="playing"] .holo-go { color: #e8ebef; background: none; }
 .holo[data-state="playing"] .holo-title { color: var(--muted, #9aa3ad); }
-body.showing > *:not(#stage, .holo, .toast, .modal.open) { opacity: 0 !important; pointer-events: none !important; }
+body.showing > *:not(#stage, .holo, .toast, .modal.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.8s ease !important; }
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
 :root[data-motion="less"] :is(.holo-pill, .holo-words.in) { animation: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }

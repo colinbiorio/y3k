@@ -1640,6 +1640,7 @@ async function loadMyPresence() {
   try { const r = await fetch('/api/me/presence').then((x) => x.json()); myPresence = r.presence || null; }
   catch { myPresence = null; }
   document.body.classList.toggle('has-presence', !!myPresence);
+  holos.refresh();             // what it has composed, and the movements it keeps
   // Rebind the home room to the fresh presence object so chat + tend + the mood
   // tag use the new handle/scheme after an edit (a rename would otherwise leave
   // room.presence pointing at the old, now-404 handle).
@@ -1791,6 +1792,7 @@ function leaveHomeHosting() {
   // queue is empty: stopping it ends its turn at once, and a turn that ended
   // with a message waiting would answer it in the room being entered.
   replySpeaker?.stop();
+  holos.stop();
   hideInvite();
 }
 
@@ -2721,6 +2723,7 @@ const holos = createHoloPlayer({
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
   note: (text) => toast(text, 7000),
 });
+holos.refresh();
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,
