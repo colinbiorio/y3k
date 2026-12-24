@@ -45,4 +45,9 @@ ok('a wide thing is held by an upright screen', () => {
   assert.ok(w > 0.8 && w <= 1.001, 'a whale is ' + w); assert.ok(t < 0.5, 'a sword is ' + t);
   assert.match(readFileSync(new URL('../src/body.js', import.meta.url), 'utf8'), /camera\.aspect < 0\.9 \? Math\.min\(1\.22, 1\.04 \/ standing\.wide\)/);
 });
+{ // Christmas Eve: "a christmas tree" was an apple tree, and santa was spelled out
+  const is = (t) => becomes(t)?.line;
+  for (const t of ['a christmas tree', 'Christmas tree', 'a christmas tree with lights and a star', 'merry christmas']) assert.equal(is(t), 'a christmas tree.', t);
+  assert.equal(is('santa in his sleigh'), 'santa.'); assert.equal(is('a tree'), 'a tree.'); assert.equal(is('a christmas star'), 'a star.'); assert.equal(is('Holly'), 'Holly.');
+}
 console.log(`\n${n} checks passed.`);
