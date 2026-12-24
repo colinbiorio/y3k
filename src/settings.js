@@ -539,6 +539,7 @@ function kommandPane() {
     eg('size/8', 'bigger: 0 to 9, or small, big, huge') +
     eg('mood/excited', 'how it feels') +
     eg('background/snowy taiga', 'where it is') +
+    eg('/new', 'a new conversation; otherwise the last one goes on') +
     eg('color/red,blue/form/sphere/size/8', 'all at once, in any order: size/8/color/red,blue/form/sphere is the same') +
     '<h4>The words</h4>' +
     '<div class="muted"><code>color</code> (or ' + also('color') + ') · <code>form</code> (or ' + also('form') + ') · <code>size</code> · <code>mood</code> · <code>background</code> (or ' + also('room') + ') · <code>pace</code> · <code>liquid</code> — and every body word and move below is a word too: <code>glow/5</code>, <code>turn/left</code>, <code>spin/3</code>.</div>' +

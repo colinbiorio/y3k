@@ -1347,6 +1347,7 @@ const fnOf = (name) => {
 const makeHome = new Function('d', `
   const { body, fetch, windows, social, tend, setMoodTag, applyBodyBlock, resetHistory, history } = d;
   let room = null, roomGen = 0, myPresence = d.myPresence;
+  const account = { id: 'a1' }, openThread = d.openThread || (() => []);
   ${fnOf('homeContext')}
   ${fnOf('wearHome')}
   return { homeContext, leave() { roomGen += 1; room = { presence: { handle: 'someone' }, mode: 'view' }; }, get myPresence() { return myPresence; } };

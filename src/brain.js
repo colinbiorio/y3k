@@ -6,6 +6,7 @@
 // orb says so (NO_PROVIDER, below) instead of answering.
 
 
+import { THREAD_KEY, keepThread, keptThread, dropThread } from './thread.mjs';
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
@@ -22,6 +23,12 @@ const BRAIN_KEY = 'y3k.brain'; // localStorage: { provider, key, model }
 // now. An offset is a difference between two readings of this one clock, so a
 // device whose clock is wrong still reports true intervals.
 const history = [];
+// KEPT ACROSS A RELOAD (thread.mjs), at home only: whose conversation this is,
+// or null in someone else's room, where nothing is kept. Every line that goes in
+// is kept as it goes in, so there is no moment a reload can lose.
+let threadOf = null;
+const keep = () => { if (threadOf) { try { keepThread(localStorage, threadOf, history); } catch { /* no storage here */ } } };
+Object.defineProperty(history, 'push', { value(...m) { const n = Array.prototype.push.apply(this, m); keep(); return n; } });
 
 // Store assistant turns in the SAME format the model is taught to emit
 // ('[mood form color] words'), NOT JSON — otherwise its own past turns few-shot
@@ -77,7 +84,7 @@ export const keepKeyFor = (provider, key) => keepKey(provider, { key, model: nul
 // (y3k.openrouter.*: a one-click key on its way from OpenRouter, and the
 // verifier it is waiting with — src/openrouter.js — are the person's as much
 // as the key in use is.)
-const ACCOUNT_KEYS = ['y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel',
+const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel',
   // the room's model and effort, ultracode with it (own-brain.js roomPick, roomEffortPick; 6 Dec
   // 2026), and the kode model it follows until one is chosen: the next person here chooses their own
   'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode',
@@ -506,7 +513,21 @@ function unanswered(why, provider) {
 }
 
 // Rooms are separate conversations: entering/leaving one clears the window.
-export function resetHistory() { history.length = 0; }
+export function resetHistory() { history.length = 0; threadOf = null; }
+// Home: the conversation left here goes on. → the lines to put back on the
+// screen, [{ who, text }], without the cues the page wrote itself.
+export function openThread(whose) {
+  history.length = 0; threadOf = null;
+  let l = [];
+  try { l = keptThread(localStorage, whose); } catch { /* no storage here */ }
+  Array.prototype.push.apply(history, l);
+  threadOf = whose || null;
+  return l.filter((m) => !(m.role === 'user' && m.content.startsWith('(')))
+    .map((m) => ({ who: m.role === 'user' ? 'you' : 'y3k', text: m.role === 'user' ? m.content : scrubTags(m.content) }))
+    .filter((m) => m.text && !/^\((?:stayed quiet|answered with its body)\)$/.test(m.text));
+}
+// …and a new one, when they ask for it (main.js, /new)
+export function newThread() { history.length = 0; try { dropThread(localStorage); } catch { /* no storage here */ } }
 
 // WHERE A REPLY REACHED (server.mjs reachedFor, 6 Dec 2026): a page to read
 // and the way through it, and sites to open in its person's own browser
@@ -573,6 +594,7 @@ export function noteSpoken(text, { foreign = false } = {}) {
     last.content = asAssistant('calm', null, null, last.spoken);
     last.t = Date.now();
     Object.assign(last, stranger);
+    keep();
     return;
   }
   history.push({ role: 'user', content: SPOKE_CUE, t: Date.now() });
