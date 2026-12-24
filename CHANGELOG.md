@@ -13,6 +13,16 @@ top, and move "(latest)" to it.*
   bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
   "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
   kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
+- **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
+  `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
+  the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
+  there, what it keeps of itself, and, when the talk turns that way, at most five moments the line has to do with: asked
+  about a journey, it finds the journey; asked "what did she say?", it stays with whoever the talk was about. They are found
+  on the computer by the words alone, with no mind and no extra turn, in under a tenth of a second. They go only with a
+  line of the person's own, on their own Claude sign-in, on the computer that keeps the life; never on a key, live, to a
+  guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
+  rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
+  Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.

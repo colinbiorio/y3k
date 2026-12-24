@@ -61,6 +61,7 @@ import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
+import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
 // ?perf's meter starts itself as this import evaluates (before the liquid's
 // bake and the orb's build below); inert without ?perf.
@@ -1052,6 +1053,20 @@ function armDictation() { if (dictation && !voice.isListening()) voice.startList
 // the mind, not to the conversation column, not to a live room. Its words are held only while the note that says so
 // shows, for the one tap that says it was wrong, and then they are gone.
 const HEARING_SOUNDS = 'y3k.hearing.sounds';
+// The life it lived in lucid, on this computer (lived.mjs): only while this page thinks here, on the person's own sign-in
+const lived = createLived({ cmd: engineCmd, able: () => ownLive() && onOwnPlan(), agreed: () => livedAgreed(), off: livedOff,
+  before: () => recentTurns(2).map((m) => m.content).join('\n') });   // (what was said just before: a memory stays with whoever the talk is about)
+// Asked once, the first time a line would bring something back; the line waits for the answer, and goes without on a no.
+let livedVisit = null;   // "for this visit", or a sheet closed without an answer (false: not asked again now): until the page is loaded again, or the switch in Settings turns it off
+async function livedAgreed() {
+  if (livedOn() || livedVisit !== null) return livedVisit !== false || livedOn();
+  const a = await consent({ kind: 'lived', terms: 'terms-lived', title: `Let ${presenceName()} remember its life in lucid here?`,
+    note: `${LIVED_SAID} The site does not keep them.`, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  if (a === 'always') return setLived(true);
+  livedVisit = a === 'once';
+  if (a === false) { setLived(false); livedVisit = null; }
+  return a === 'once';
+}
 const hearing = createHearing({
   name: () => (room?.mode === 'view' && room.presence?.name) || presenceName(),
   face: () => (faceWanted ? perceive.snapshot().head : null),
@@ -2497,7 +2512,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   };
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)

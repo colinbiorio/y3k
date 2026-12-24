@@ -855,6 +855,7 @@ function reachRig() {
     const account = { username: 'wren' };
     const homeRun = { get working() { return d.env.homeRun; } };
     const hearing = { tell: () => null };   // (who is spoken to: address.test.mjs)
+    const lived = { for: () => null };   // (a life in lucid: lived.test.mjs)
     const browsesHere = () => d.env.browse, handsHere = () => d.env.offered;
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };

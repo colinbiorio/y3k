@@ -47,6 +47,7 @@ export function momentsOf(journal, placeName = () => '') {
       n: j.moment, place, placeName: text(placeName(place), 120), when: whenOf(j.clock), clock: Number.isFinite(j.clock) ? j.clock : null,
       thought: text(j.inner_monologue, 600), say: text(j.say, 300), answer: says ? `${who}: “${says}”` : '',
       with: says ? text(w.id, 12) : '', holds: j.holds !== false,
+      at: Number.isFinite(j.t) ? j.t * 1000 : null, asked: text(j.heard, 200),
     });
   }
   return out;
@@ -106,8 +107,50 @@ export function nextScene(scenes, { of = '', last = null, seen = [], random = Ma
   return pick(from);
 }
 
+// WHAT COMES BACK TO IT WHEN IT IS SPOKEN WITH (life.remember, 0.3.50). The presence in the room and the one living in
+// lucid are the same mind on the same sign-in, and the one in the room did not know a day the other had lived: asked
+// about someone it had taken tea with for weeks, it had never heard the name. Now a line said to it brings back what it
+// has to do with: who it knows there, what it keeps of itself (memory.md, its own words), and, when the talk turns to
+// that life, the few moments that answer. Read here, chosen here, and only those few go with the line (src/lived.mjs).
+export const BACK_MAX = 5;           // moments brought back with one line
+const SELF_MAX = 1200;               // of memory.md: lucid keeps it shorter than this itself
+const OF_LIFE = /\b(dream(s|t|ed|ing|land)?|asleep|slept|sleep(ing)?|lucid|lived?|life|living|(your|the|that|dreamed|other|own) world|been up to|been doing|in there|over there|your (days?|friends?|people|town|street|village))\b/i;
+const OF_MEMORY = /\b(remember(?! to\b)|recall|forgot(ten)?|forget|memor(y|ies)|that time|last time)\b/i;
+const EMPTY = new Set(('the and for you your was were are with that this what when where who how why did does have has had not but from about them they their there then than she her his him its our out into been just like some any all can could would should will tell say said know think really very one more get got let yes hey ' +
+  'dream dreams dreamed dreaming asleep slept sleep sleeping lucid live lived life living world remember recall memory forgot time last doing thing things try tried trying went going gone came come made make did done see saw look looked like liked want wanted').split(' '));
+const wordsOf = (s) => new Set((String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map((w) => (w.length > 4 ? w.replace(/(?<!s)s$/, '') : w)).filter((w) => w.length > 2 && !EMPTY.has(w)));
+const nameIn = (name, words) => name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && w !== 'the').some((w) => words.has(w));
+const spoken = (s) => new Set(String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+
+/** The moments a line brings back, oldest first, and the people it names. `before`: what was said just before it, which
+ *  counts for less but keeps the talk on whoever it was about. Nothing, when the talk is not of that life. */
+export function broughtBack(moments, others, { about = '', before = '', max = BACK_MAX } = {}) {
+  const now = spoken(about), then = spoken(before);
+  const known = (Array.isArray(others) ? others : []).filter((o) => o && typeof o.id === 'string' && text(o.name, 40));
+  const named = known.filter((o) => nameIn(o.name, now));
+  const people = named.length ? named : known.filter((o) => nameIn(o.name, then));
+  const life = OF_LIFE.test(about), asks = life || OF_MEMORY.test(about);
+  if (!people.length && !asks) return { people: [], moments: [], life };
+  const ids = new Set(people.map((o) => o.id));
+  const list = moments.filter((m) => m.say || m.thought);   // (those whose picture did not hold, too: the words did)
+  const have = list.map((m) => wordsOf(`${m.thought} ${m.say} ${m.answer} ${m.asked} ${m.placeName}`));
+  // (their name is counted once, below: it is in most of the moments with them)
+  const weigh = (words, share) => [...words].filter((w) => !people.some((o) => nameIn(o.name, new Set([w])))).map((w) => { let n = 0; for (const h of have) if (h.has(w)) n += 1; return [w, n ? share * Math.log(1 + list.length / n) : 0]; }).filter(([, v]) => v > 0);
+  const wanted = [...weigh(wordsOf(about), 1), ...weigh(wordsOf(before), 0.25)];
+  const scored = list.map((m, i) => {
+    let of = 0; for (const [w, v] of wanted) if (have[i].has(w)) of += v;
+    const theirs = ids.has(m.with);
+    return { m, score: of + (theirs ? 2 : 0), fits: ids.size ? theirs || people.some((o) => nameIn(o.name, have[i])) : of > 0 };
+  }).filter((x) => x.fits);
+  scored.sort((a, b) => b.score - a.score || b.m.n - a.m.n);
+  // (only what answers about as well as the best does: one word they share is not a memory of the same thing)
+  let picked = scored.filter((x) => x.score >= scored[0].score * 0.6).slice(0, max).map((x) => x.m);
+  if (!picked.length && life) picked = list.slice(-max);   // asked of its life and nothing in particular: the last of it
+  return { people: people.slice(0, 2), moments: picked.sort((a, b) => a.n - b.n), life: life && !people.length };
+}
+
 export function createDream({ dir, random = Math.random } = {}) {
-  let kept = null;            // the life as last read: { key, scenes, people }
+  let kept = null;            // the life as last read: { key, moments, scenes, people }
   let last = null, seen = [];
 
   const readJson = (name) => { try { return JSON.parse(readFileSync(join(dir(), name), 'utf8')); } catch { return null; } };
@@ -121,7 +164,7 @@ export function createDream({ dir, random = Math.random } = {}) {
     const places = readJson('places.json');
     const names = new Map((Array.isArray(places) ? places : []).map((p) => [p?.id, p?.name]));
     const moments = momentsOf(journal, (id) => names.get(id) || '');
-    kept = { key, scenes: scenesOf(moments), people: peopleOf(readJson('others.json'), moments) };
+    kept = { key, moments, scenes: scenesOf(moments), people: peopleOf(readJson('others.json'), moments) };
     last = null; seen = [];
     return kept;
   }
@@ -157,5 +200,31 @@ export function createDream({ dir, random = Math.random } = {}) {
       return pic[0] === 0xff && pic[1] === 0xd8 ? { ok: true, n, frame: pic.toString('base64') } : none;
     } catch { return none; }
   }
-  return { dream, picture };
+  /** What a line said to it brings back (broughtBack), and no more of the life than that: `quiet` when it brings back
+   *  nothing, `none` when no life has been lived here. What it keeps of itself and has still to do come only when it is
+   *  asked about its life there, not about someone or something in it. */
+  function remember({ about = '', before = '' } = {}) {
+    const life = read();
+    const last = life?.moments[life.moments.length - 1];
+    if (!last) return { ok: true, none: true };
+    const others = readJson('others.json');
+    const back = broughtBack(life.moments, others, { about: text(about, 600), before: text(before, 1200) });
+    if (!back.people.length && !back.moments.length) return { ok: true, quiet: true };
+    let self = ''; if (back.life) try { self = text(readFileSync(join(dir(), 'memory.md'), 'utf8'), SELF_MAX); } catch { /* it has kept nothing yet */ }
+    const asked = wordsOf(`${about} ${before}`);
+    const near = (notes) => (Array.isArray(notes) ? notes : []).map((n) => text(n, 200)).filter(Boolean)
+      .map((n, i) => ({ n, s: [...wordsOf(n)].filter((w) => asked.has(w)).length, i })).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 4).map((x) => x.n);
+    // whoever answered, by the name it knows them by now, not as they looked that day
+    const names = new Map((Array.isArray(others) ? others : []).map((o) => [o?.id, text(o?.name, 40)]));
+    const by = (m) => (names.get(m.with) ? m.answer.replace(/^.*?: (?=“)/, `${names.get(m.with)}: `) : m.answer);
+    const looks = (o) => { const n = text(o.name, 40), w = text(o.who, 160); return w.startsWith(n) ? w.slice(n.length).replace(/^[,\s]+/, '') : w; };
+    const day = last.clock == null ? null : Math.floor(last.clock / 1440);
+    const plans = !back.life ? [] : (Array.isArray(others) ? others : []).flatMap((o) => (Array.isArray(o?.plans) ? o.plans : []))
+      .filter((p) => Array.isArray(p) && day != null && p[0] >= day).map((p) => text(p[1], 120)).filter(Boolean).slice(0, 3);
+    return { ok: true, awake: awake(), lived: last.n, at: last.at, when: last.when, place: last.placeName, self, plans,
+      people: life.people.map((p) => p.name),
+      of: back.people.map((o) => ({ name: text(o.name, 40), who: looks(o), notes: near(o.notes) })),
+      moments: back.moments.map((m) => ({ n: m.n, place: m.placeName, when: m.when, thought: m.thought, say: m.say, answer: by(m), ...(m.asked ? { asked: m.asked } : {}) })) };
+  }
+  return { dream, picture, remember };
 }
