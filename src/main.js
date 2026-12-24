@@ -1052,6 +1052,12 @@ async function toggleMirror() {
   if (!meetWanted && !(await setMeet(true))) return null;
   setMirror(true); return true;
 }
+// "/face" and "/mirror", typed.
+async function askFace(text) {
+  if (/mirror/i.test(text)) { if (await toggleMirror()) toast('Look at the camera. /mirror again gives the body back, and /face closes the camera.', 6000); return; }
+  const was = meetWanted, on = await setMeet(!was);
+  if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000);
+}
 function setCamView(on) {
   camViewWanted = Boolean(on);
   try { localStorage.setItem('y3k.camview', camViewWanted ? '1' : '0'); } catch { /* private mode */ }
@@ -3070,8 +3076,7 @@ function sendChat() {
   // a new conversation, when they want one: the last is kept across a reload now
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
-  if (/^\/face$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); const was = meetWanted; setMeet(!was).then((on) => { if (on) toast(`${presenceName()} can see where you are now. /face again stops it.`, 5000); else if (was) toast('Face to face is off.', 3000); }); return; }
-  if (/^\/mirror$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); toggleMirror().then((on) => { if (on) toast('Look at the camera. /mirror again gives the body back, and /face closes the camera.', 6000); }); return; }
+  if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }
