@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+- **2026-12-24** (latest) — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
+  voice sounds like coming back into the microphone is remembered from one reply to the next while the microphone is open
+  (`src/cutin.mjs` `createStartle`), and where the page plays the voice itself (a voice service, or the voice kept on the
+  device) it is measured against what was playing a moment ago (`src/voice.js` `loud()`), so a word in one of its own pauses
+  stands out. In the real page with recordings as the microphone, 12 of 12 quick words were caught, within half a second,
+  and none of its own; turning the volume up can cost one pause for nothing. With the browser's own voice the page cannot know
+  what it plays, and a word is lost more often when the speakers are as loud as the person. And whether to cut in on somebody
+  is answered as the words are written (`src/mayi.mjs` `decided`): Claude Code took two seconds more to close the turn. The
+  question now says to look first at what was said before.
+- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
   whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
   to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
   while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.

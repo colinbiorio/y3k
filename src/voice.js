@@ -573,7 +573,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           }
           if (cancelled) break; // stopped while the chunk was in flight — don't schedule it
           if (ctx.state === 'suspended' && !paused) await ctx.resume();
-          if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); }
+          if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); ownWave = ctx.createAnalyser(); ownWave.fftSize = 2048; analyser.connect(ownWave); }
           const src = ctx.createBufferSource();
           src.buffer = audioBuf;
           src.connect(analyser);
@@ -624,8 +624,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       aloud: () => !paused && !cancelled && said.some((p) => p.at !== null && (p.long ? ctx.currentTime >= p.at && ctx.currentTime < p.at + p.long : p.upTo < p.text.length)),
       /** how loud it is this moment, in dB, where the page plays it itself; undefined when the browser speaks */
       loud() {
-        if (!analyser || window.speechSynthesis?.speaking) return undefined;
-        if (!ownWave) { ownWave = ctx.createAnalyser(); ownWave.fftSize = 2048; analyser.connect(ownWave); return undefined; }
+        if (!ownWave || window.speechSynthesis?.speaking) return undefined;
         ownWave.getFloatTimeDomainData(ownBuf);
         let s = 0; for (const v of ownBuf) s += v * v;
         return 20 * Math.log10(Math.max(1e-6, Math.sqrt(s / ownBuf.length)));
