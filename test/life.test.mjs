@@ -633,7 +633,7 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   assert.equal(walkBtn().hidden, true, 'awake, there is no walking there'); assert.ok(!q.some((x) => x.ms >= 6000 && x.ms <= 14000));
   assert.deepEqual([w.said, w.posts], [[], []]);
   w.view.close(); q.length = 0;
-  const y = make('0.3.51'); y.view.open(); await settle(); assert.equal(walkBtn().hidden, true, 'offered on a y3kode that cannot'); y.view.close(); q.length = 0;
+  const y = make('0.3.53'); y.view.open(); await settle(); assert.equal(walkBtn().hidden, true, 'offered on a y3kode that cannot'); y.view.close(); q.length = 0;
   // an older y3kode: never asked for what it does not know, and offered the update
   const b = make('0.3.48');
   b.view.open(); await settle();

@@ -136,7 +136,7 @@ on the person's own computer, there is a third place, **the town it lives in**
 - **What was said there** is read within 11 m, a thing at a time. Nobody's weapon is carried there and no bot comes up:
   "not here: people live in these streets".
 - **It only reads**, from y3kode on that computer. Nothing is kept, sent on, thought of or said aloud, and the life is not
-  woken. Where there is no life, or y3kode is older than 0.3.52, the map has the two places it had.
+  woken. Where there is no life, or y3kode is older than 0.3.54, the map has the two places it had.
 - **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median and 95th, with sixteen places standing. A phone was
   looked at only at a phone's size on the same Mac. Pictures are held for the nearest twenty.
 - **The people it met stand there** ([`folk.js`](src/game/folk.js), [`folk-art.js`](src/game/folk-art.js), y3kode 0.3.54),
