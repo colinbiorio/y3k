@@ -6344,6 +6344,57 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 .wc-x:hover, .wc-x:focus-visible { color: #e8ebef; background: rgba(255, 255, 255, 0.08); }
 @media (prefers-reduced-motion: reduce) { .wait-chip { animation: none; transition: none; } }
 :root[data-motion="less"] .wait-chip { animation: none; transition: none; }
+
+/* A HOLOGRAM (src/holo-player.js). One pill where the hands' card stands, while
+   it is composed and once it is ready. While it plays (body.showing) the whole
+   screen is the room and the body: everything else fades out, and its words and
+   a thin line stand at the foot. */
+.holo {
+  position: fixed; z-index: 60; left: 0; right: 0; bottom: calc(max(env(safe-area-inset-bottom, 0px) + max(0px, 73px - 0.695 * var(--hole-b)) + 80px, var(--hole-b) + 46px) + 66px);
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 20px; pointer-events: none; color: #e8ebef;
+}
+.holo[hidden], .holo [hidden] { display: none; }
+body:has(.home-run:not([hidden])) .holo:not([data-state="playing"]) { margin-bottom: 58px; }
+body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"]) { display: none; }
+.holo-pill {
+  pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 5px 6px; min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(18, 20, 26, 0.74);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); font-size: 14px; animation: pane-in 0.25s ease both;
+}
+.holo button { flex: none; min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted, #9aa3ad); font: inherit; line-height: 1; cursor: pointer; }
+.holo button:is(:hover, :focus-visible) { color: #e8ebef; background: rgba(255, 255, 255, 0.08); }
+.holo button:disabled { opacity: 0.35; cursor: default; background: none; }
+.holo .holo-go { color: #14161c; background: #e8ebef; font-size: 11px; }
+.holo .holo-go:is(:hover, :focus-visible) { color: #14161c; background: #fff; }
+.holo .holo-forget { padding: 0 10px; font-size: 13px; }
+.holo-title { min-width: 0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.holo-time { flex: none; padding-right: 6px; color: var(--muted, #9aa3ad); font-variant-numeric: tabular-nums; }
+.holo[data-state="making"] .holo-title::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 10px 0 4px; border-radius: 50%; background: #e8ebef; animation: cv-pulse 1.8s ease-in-out infinite;
+}
+.holo-line, .holo-words { display: none; }
+.holo[data-state="playing"] { bottom: max(18px, env(safe-area-inset-bottom, 0px) + 10px); }
+.holo[data-state="playing"] .holo-words {
+  display: block; margin: 0; max-width: 34em; min-height: 1.4em; text-align: center; text-wrap: balance; font-size: clamp(17px, 2.1vw, 23px); line-height: 1.4;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.6);
+}
+.holo-words.in { animation: holo-words 0.9s ease both; }
+@keyframes holo-words { from { opacity: 0; } }
+.holo[data-state="playing"] .holo-line {
+  display: block; pointer-events: auto; -webkit-appearance: none; appearance: none; width: min(560px, 100%); height: 24px; margin: 0; background: none; cursor: pointer;
+}
+.holo-line::-webkit-slider-runnable-track { height: 2px; border-radius: 2px; background: linear-gradient(to right, rgba(232, 235, 239, 0.9) calc(var(--at, 0) * 100%), rgba(255, 255, 255, 0.2) 0); }
+.holo-line::-moz-range-track { height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); }
+.holo-line::-moz-range-progress { height: 2px; border-radius: 2px; background: rgba(232, 235, 239, 0.9); }
+.holo-line::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; border-radius: 50%; background: #e8ebef; }
+.holo-line::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #e8ebef; }
+.holo[data-state="playing"] .holo-pill { padding: 0; min-height: 32px; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 0.75; }
+.holo[data-state="playing"] .holo-go { color: #e8ebef; background: none; }
+.holo[data-state="playing"] .holo-title { color: var(--muted, #9aa3ad); }
+body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.8s ease !important; }
+@media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
+:root[data-motion="less"] :is(.holo-pill, .holo-words.in) { animation: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }
 .home-run[data-tone="run"] .hr-dot { animation: cv-pulse 1.4s ease-in-out infinite; }
 .home-run[data-tone="ask"] .hr-dot { background: #ffbd2e; }

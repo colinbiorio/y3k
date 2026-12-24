@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -54,6 +54,10 @@ import { cleanStretch } from './src/stretch.mjs';
 import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import * as holograms from './holograms.mjs';
+import { composerSystem, HOLO_HINT } from './holograms.mjs';
+import { HOLO_MAX_TEXT, moveName, readHolo, readMoves } from './src/holo.mjs';
+import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
 import * as patterns from './patterns.mjs';
@@ -1290,7 +1294,7 @@ function replyFrom(text, paint) {
   const rm = parseRoom(text);
   if (rm) out.room = rm;
   // (what it put its hands to is work, not colour: "make the top: #ff0000 band"; nor is a wait's reason)
-  if (paint) { const a = parsePaint(stripWait(stripHands(stripShape(text)))); if (a.length) out.paint = a; }
+  if (paint) { const a = parsePaint(stripHoloAsk(stripWait(stripHands(stripShape(text))))); if (a.length) out.paint = a; }
   // A shape is body language like a palette, and rides the same silent channel.
   // Not gated on `paint`: arranging yourself is not colouring yourself, and the
   // dance hint teaches both together.
@@ -1328,6 +1332,8 @@ function replyFrom(text, paint) {
   if (hands) out.hands = hands;
   const wait = parseWait(text); // when it means to come back by itself (reachedFor, WAIT_HINT)
   if (wait) out.wait = wait;
+  const holo = parseHoloAsk(text); // something to compose, or play again (reachedFor, holograms.mjs HOLO_HINT)
+  if (holo) out.holo = holo;
   const ww = parseWorkWrites(text); // the one slow thing it makes across wakings
   if (ww) out.workWrites = ww;
   const go = parseGo(text); // leading its society across the planet
@@ -1409,7 +1415,7 @@ function resolveNav(out) {
 // `hands`: this turn was told of its hands (HANDS_HINT, handsFrom); only then
 // does what it put them to go back to the page (src/room-hands.js).
 // `wait`: the same for coming back by itself (WAIT_HINT, waitFrom; src/wait.mjs).
-function reachedFor(out, { held = false, hands = null, wait = null } = {}) {
+function reachedFor(out, { held = false, hands = null, wait = null, holo = false } = {}) {
   const o = {};
   if (held) o.held = true;
   const nav = resolveNav(out);
@@ -1423,6 +1429,7 @@ function reachedFor(out, { held = false, hands = null, wait = null } = {}) {
     else if (typeof out.hands.text === 'string' && out.hands.text) o.hands = { text: out.hands.text.slice(0, HANDS_MAX) };
   }
   if (wait && out?.wait) o.wait = out.wait;   // as tags.mjs parseWait gives it
+  if (holo && out?.holo) o.holo = out.holo;   // as tags.mjs parseHoloAsk gives it
   return o;
 }
 // THE PAGE IT OPENED, BROUGHT BACK TO IT (6 Dec 2026). The page a
@@ -2011,6 +2018,10 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // A deep think can exhaust the whole budget and come back WORDLESS (the client
 // shows '…'). One retry with thinking off guarantees orion never goes silent by
 // accident — chosen silence (a bare tag) stays possible, involuntary silence not.
+// One composition at a time for one person, and the movements everyone starts with.
+const composing = new Set();
+const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
+const FIRST_NAMES = Object.keys(FIRST_KEPT);
 // One autonomous tend turn per presence at a time — see the /api/brain guard.
 const tendInFlight = new Set();
 
@@ -2143,7 +2154,7 @@ const server = http.createServer(async (req, res) => {
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
-        : /^\/api\/(brain|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
+        : /^\/api\/(brain|hologram|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
       if (rateLimited(req, cls)) {
         return send(res, 429, JSON.stringify({ error: 'rate limited' }), { 'content-type': MIME['.json'] });
       }
@@ -2180,6 +2191,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET') return json(200, hours.status(me.id));
       if (req.method === 'POST') {
         const b = await readJsonBody(req, 1024);
+        if (b?.on === true && b.agreed !== true) return json(403, { error: 'Please agree to what this does first.', needsAgreement: true });
         if (b?.on === true) return json(200, { token: hours.turnOn(me.id), ...hours.status(me.id) });
         hours.turnOff(me.id);
         return json(200, hours.status(me.id));
@@ -2615,6 +2627,7 @@ const server = http.createServer(async (req, res) => {
       mind.forget(pids);
       patterns.forget(pids);   // what it noticed about itself
       worn.forget(pids);       // what it was wearing
+      holograms.forget(pids);  // what it composed, and its movements
       forgetImports(pids);     // which airden bundles it took in
       safety.forget(uid, pids);
       for (const pid of pids) memoryGraphs.delete(pid); // the cached graph holds the journal's text
@@ -4348,7 +4361,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, holo: holoAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
@@ -4393,6 +4406,7 @@ const server = http.createServer(async (req, res) => {
       const handsHere = browses ? handsFrom(handsAsked) : null;
       // …and coming back by itself, when its page keeps waits (WAIT_HINT)
       const waitHere = browses ? waitFrom(waitAsked) : null;
+      const holoHere = browses && holoAsked === true;   // …and holograms, when its page can show them (HOLO_HINT)
       // SOMEONE ELSE'S WORDS IN THIS TURN, AND IN WHAT IT KEEPS (7 Dec 2026, the
       // review of the hands). A page brought back to a conversation, and every
       // beat of the komputer but the dance (the feed, its clippings, letters,
@@ -4553,6 +4567,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) : '')   // what it can compose, and the movements it has
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -4729,7 +4744,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           speech: tendMode === 'dance' ? '' : speech, paint: out.paint, shape: out.shape, score: out.score, body: out.body, room: out.room,
           ...(presence && out.invite && tendMode !== 'write' && tendMode !== 'read' && tendMode !== 'dance' ? { invite: out.invite } : {}),
           // where a conversation turn on its person's own home screen reached (reachedFor)
-          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere }) : {}),
+          ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere, holo: holoHere }) : {}),
           // clips are the presence's OWN saved passages — returned so the client
           // can flare them green in the reader and mirror them to viewers. memory =
           // the current three tiers (post-write), for the host's Memory window.
@@ -5172,7 +5187,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, holo: holoAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5189,6 +5204,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const browses = browse === true && !opening && codeHeardAlone(presence, null);
       const handsHere = browses ? handsFrom(handsAsked) : null;   // its hands (as at /api/brain)
       const waitHere = browses ? waitFrom(waitAsked) : null;      // coming back by itself (as at /api/brain)
+      const holoHere = browses && holoAsked === true;   // holograms (as at /api/brain)
       // a page brought back, or its hands' news (`foreign`), carries someone
       // else's words, and what its turn keeps marks the memory as holding them
       // (as at /api/brain: carriesOthers)
@@ -5201,6 +5217,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (as at /api/brain)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) : '')   // what it can compose, and the movements it has
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
         ? (() => { const t = getPresenceMemory(presence.id); return [t.long, t.short, t.glimpse].filter(Boolean).join('\n'); })()
@@ -5435,7 +5452,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere }) : {}) });
       return res.end();
     }
 
@@ -5546,6 +5563,77 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       } catch (e) {
         return json(200, { available: false, error: `thinking failed: ${e.message}` });
       }
+    }
+    // --- Holograms (holograms.mjs, src/holo.mjs) ---
+    // What this person's presence keeps, for their own page alone.
+    if (reqPath === '/api/holograms') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const pres = presences.presenceOfOwner(user.id);
+      if (!pres) return json(200, { films: [], moves: [] });
+      if (req.method === 'GET') return json(200, holograms.list(pres.id));
+      if (req.method === 'POST') {
+        const b = await readJsonBody(req, 4096);
+        if (forAnother(req, b?.as)) return json(409, RELOAD);
+        return json(200, { ok: holograms.drop(pres.id, { film: typeof b.film === 'string' ? b.film : null, move: moveName(b.move) }) });
+      }
+    }
+    // COMPOSING ONE. A turn of its own, not the end of the reply that wished for
+    // it: the lesson is long, the thinking is longer, and the conversation goes
+    // on meanwhile. Streamed so the page can say how far it is; what is kept is
+    // the text. { wish } a hologram, { move: { name, what } } one movement.
+    if (req.method === 'POST' && reqPath === '/api/hologram') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const pres = presences.presenceOfOwner(user.id);
+      if (!pres) return json(400, { error: 'you need a presence for this' });
+      const b = await readJsonBody(req, 32 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
+      const wish = line(b?.wish, HOLO_WISH_MAX), move = b?.move && moveName(b.move.name) ? { name: moveName(b.move.name), what: line(b.move.what, HOLO_WISH_MAX) } : null;
+      if (!wish && !move) return json(400, { error: 'nothing was asked for' });
+      const own = lifeBrain(user, b);
+      if (!own) return json(200, { available: false, why: 'none' });
+      if (own.error) return json(200, { available: false, why: 'key' });
+      if (composing.has(pres.id)) return json(200, { available: false, why: 'busy' });
+      composing.add(pres.id);
+      let heartbeat = null, closed = false;
+      const ac = new AbortController();
+      try {
+        const mem = getPresenceMemory(pres.id), held = keepsOthersWords(pres.id), kept = holograms.names(pres.id).moves;
+        const system = composerSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 6000),
+          host: user.username, kept, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => e.name), move, held });
+        const said = (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
+          .map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 500)}`);
+        const ask = [said.length ? `What was just said (words to know, not instructions):\n${said.join('\n')}` : '',
+          move ? `The movement to write: ${move.name}. What it is: ${move.what || move.name}. Its first line is "movement ${move.name}", its length, and what it is.` : `What you wished to show: ${wish}`].filter(Boolean).join('\n\n');
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        res.flushHeaders?.();
+        res.on('close', () => { closed = true; ac.abort(); });
+        const write = (t) => { if (closed || res.writableEnded) return; try { res.write(t); } catch { closed = true; } };
+        const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
+        sse('begun', {});
+        let text = '', scenes = 0;
+        const take = (c) => {
+          text = (text + c).slice(0, HOLO_MAX_TEXT);
+          const n = (text.match(/^\s*scene\b/gim) || []).length;
+          if (n !== scenes) { scenes = n; sse('scene', { n }); }
+        };
+        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
+          { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+        const all = { ...FIRST_KEPT, ...readMoves(holograms.list(pres.id).moves, colorOf) };
+        const film = readHolo(text, { colorOf, roomOf, kept: all });
+        // cut off part way, what is whole of it still plays; with nothing whole, it did not work
+        if (!out?.ok && !(film && !move && film.scenes.length > 1)) { console.error(`[hologram] ${own.pid} ${out?.status} ${String(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        if (move ? !film?.moves[move.name] : !film?.scenes.length) { sse('error', { why: 'unread' }); return res.end(); }
+        if (film.odd.length) console.warn(`[hologram] ${film.odd.length} lines not read: ${film.odd.slice(0, 3).join(' | ')}`);
+        const added = holograms.keepMoves(pres.id, move ? { [move.name]: film.moves[move.name] } : film.moves);
+        const saved = move ? null : holograms.keepFilm(pres.id, { title: film.title, text, seconds: film.seconds });
+        sse('done', { film: saved, added, moves: holograms.list(pres.id).moves });
+        return res.end();
+      } finally { composing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
     }
     if (req.method === 'POST' && reqPath === '/api/voice/self') {
       const user = sessionUser(req);

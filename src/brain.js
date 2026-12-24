@@ -540,6 +540,14 @@ function waitOf(w) {
   if (!Number.isFinite(w.ms) || w.ms <= 0) return {};
   return { wait: { ms: w.ms, why: typeof w.why === 'string' ? w.why.slice(0, 200) : '', ...(Number.isFinite(w.asked) && w.asked > 0 ? { asked: w.asked } : {}) } };
 }
+// …and a hologram it wished for, one to play again, or a movement for its library (src/holo-player.js).
+function holoOf(h) {
+  if (!h || typeof h !== 'object') return {};
+  const line = (v) => (typeof v === 'string' && v.trim() ? v.slice(0, 600) : null), o = {};
+  if (line(h.make)) o.make = line(h.make); else if (line(h.play)) o.play = line(h.play);
+  if (/^[a-z]{2,14}$/.test(h.move?.name || '')) o.move = { name: h.move.name, what: line(h.move.what) || h.move.name };
+  return Object.keys(o).length ? { holo: o } : {};
+}
 function reachOf(p) {
   if (!p || typeof p !== 'object') return {};
   const open = Array.isArray(p.open) ? p.open.filter((u) => typeof u === 'string' && u).slice(0, 3) : [];
@@ -554,6 +562,7 @@ function reachOf(p) {
       : typeof p.hands?.text === 'string' && p.hands.text.trim() ? { hands: { text: p.hands.text.slice(0, 1200) } } : {}),
     // when it means to come back by itself (src/wait.mjs), sent only when this page keeps waits
     ...waitOf(p.wait),
+    ...holoOf(p.holo),
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without
     // their tap only what their own words decide is done there, whatever the
@@ -638,7 +647,7 @@ function localZone() {
 const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
-export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, foreign = false } = {}) {
+export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
   if (offline()) return unanswered('offline');
@@ -660,6 +669,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (foreign || holdsStranger(msgs)) body.foreign = true;   // someone else's words without a page (its hands' news, a page it read a few turns ago), whatever screen asks: what it keeps is marked (server.mjs carriesOthers)
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
+      if (browse && holo) body.holo = true;    // this page can show a hologram (HOLO_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // The limit is a timer and a controller, as in streamRequest. It was
       // AbortSignal.timeout, which Safari before 16 does not have: the call
@@ -688,7 +698,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       // this page is another account's now (claimBrowser): nothing was written
       if (reloaded(r)) return unanswered('reload');
       if (r.others === true) stranger.stranger = true;   // a live room's viewers were in its prompt (server.mjs voices)
-      if (r.available && (r.speech || r.wait?.ms || r.wait?.stop)) {   // (a wait set, or let go, in quiet is a whole reply: silentOk, below)
+      if (r.available && (r.speech || r.wait?.ms || r.wait?.stop || r.holo)) {   // (a wait set, or let go, in quiet is a whole reply: silentOk, below)
         const mood = MOODS.includes(r.mood) ? r.mood : 'calm';
         const form = FORMS.includes(r.form) ? r.form : null;
 
@@ -816,7 +826,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // buy a second call, and this used to throw and buy one anyway. And a wait
     // set, or let go, in quiet: asked for ten minutes without a word, it says none and comes
     // back then (server.mjs, whole; the page shows the wait).
-    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms || reach.wait?.stop) && gotMood;
+    const silentOk = (allowSilent || shape || anchors || reach.wait?.ms || reach.wait?.stop || reach.holo) && gotMood;
     // A wordless done is asked again as it always was: the server's comment on
     // memory says the writes ride that retry.
     if (!silentOk && (!gotMood || !speech.trim())) throw fail(null, { again: true });
@@ -856,7 +866,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // (its hands' news), and is marked as one that brought a page; the site is
 // told, so that what it keeps marks the memory (server.mjs carriesOthers).
 // wait: the wait under way, or {} when it may set one (src/wait.mjs info).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, foreign = false } = {}) {
+export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -887,6 +897,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (foreign || holdsStranger(msgs)) body.foreign = true;
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
+      if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
@@ -950,7 +961,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   // the person attached: answering that turn as words alone was the silent
   // drop above by another road. Its window is the stream's (the same eleven
   // turns and this one), so a body that fit there fits here.
-  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, foreign });
+  return respond(text, attached ? image : undefined, paint, presence, { browse, page, hands, wait, holo, foreign });
 }
 
 // --- The opening moment -------------------------------------------------------

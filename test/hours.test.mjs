@@ -61,8 +61,16 @@ const store = { config: () => conf, setConfig: (p) => { conf = { ...conf, ...p }
 const REPLY = '[calm orb] <<post: hello everyone from the empty house>> <<journal: The kettle was still warm.>> I looked round once, and sat.';
 const mine = createHours({ store, now: () => clock, sites: [BASE], ask: async (k, d) => { asked.push(describe(k, d)); return yes; }, think: async (j) => { jobs.push(j); return { ok: true, text: REPLY, usage: { in: 5000, out: 90 } }; } });
 
+await ok('the site turns nothing on without their agreement, and the terms say what it is', async () => {
+  const no = await call('/api/hours', { on: true }, { cookie }); assert.equal(no.status, 403); assert.ok((await no.json()).needsAgreement);
+  assert.equal((await call('/api/hours', null, { cookie }).then((r) => r.json())).on, false);
+  const read = (f) => readFileSync(join(ROOT, f), 'utf8'), terms = read('legal.html').split('id="terms-hours"')[1].split('</li>')[0], page = read('src/settings.js');
+  for (const w of [/at most six in a day/, /at least two hours apart/, /posts nothing and sends no letter/, /counts toward your plan's limits/]) assert.match(terms, w);
+  assert.equal(PER_DAY, 6); assert.match(page, /HOURS_A_DAY = 6;/); assert.match(page, /terms: 'terms-hours'/);
+  assert.ok(page.indexOf("kind: 'hours-closed'") < page.indexOf("site({ on: true, agreed: true })"));
+});
 await ok('on needs a yes on this computer, and a site it knows', async () => {
-  const { token } = await call('/api/hours', { on: true }, { cookie }).then((r) => r.json());
+  const { token } = await call('/api/hours', { on: true, agreed: true }, { cookie }).then((r) => r.json());
   assert.ok(!(await mine.set({ token, site: 'https://elsewhere.example' })).ok); assert.equal(asked.length, 0);
   yes = false; assert.equal((await mine.set({ token, site: BASE })).code, 'declined'); assert.deepEqual(secrets, {}); assert.equal(await mine.tick(), null);
   yes = true; assert.ok((await mine.set({ token, site: BASE })).ok); assert.equal(secrets.hours, token); assert.ok(!JSON.stringify(conf).includes(token));

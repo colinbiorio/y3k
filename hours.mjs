@@ -41,10 +41,11 @@ export function createHours({ file = join(process.env.DATA_DIR || fileURLToPath(
   const today = (r) => { const d = day(now()); if (r.day !== d) { r.day = d; r.n = 0; r.tokens = 0; } return r; };
   return {
     // on: a new key, said once. An older one stops working.
+    // (`agreed`: they said yes to what the terms say of it, legal.html#terms-hours, and when is kept)
     turnOn(uid) {
       const token = 'y3kh_' + randomBytes(32).toString('base64url');
       const old = Object.hasOwn(all, uid) ? all[uid] : {};   // (off and on again does not begin the day again)
-      all[uid] = { ...old, h: hash(token), since: now() };
+      all[uid] = { ...old, h: hash(token), agreed: now() };
       taken.delete(uid); save();
       return token;
     },

@@ -565,7 +565,7 @@ ok('spent in BOTH colour modes, and dim reaches the fragment as alpha', () => {
   assert.equal((body.match(/\nvarying float vDim;/g) || []).length, 2, 'vDim is not declared in both halves of the dots shader');
   assert.ok(/vDim=clamp\(1\.0 - cTint\.w, 0\.0, 1\.0\);/.test(body), 'dim is never written to the varying, or arrives before its form');
   assert.ok(/float alpha=edge\*\(0\.40\+0\.60\*vShade\)\*uDotFade\*vFlash\*vDim;/.test(body), 'the dot alpha ignores dim');
-  assert.ok(/alpha=max\(alpha, edge\*vRibbon\*0\.85\*vDim\);/.test(body), 'a dimmed part still glows through its ribbons');
+  assert.ok(/alpha=max\(alpha, edge\*vRibbon\*0\.85\*vDim\*\(1\.0-vGuide\.a\)\);/.test(body), 'a dimmed part still glows through its ribbons');
   // ...and the constellation web goes with it: the ladder runs in LINE_VERT too,
   // so gDim is there for the taking, and without this 'dim 9' left a lit web
   // hanging where the body had been
@@ -2110,6 +2110,8 @@ const makeChat = new Function('d', `
   let busy = false, roomGen = 0, currentMood = 'calm', voiceMode = false, replySpeaker = null, queued = [], hostAside = null, chatImageB64 = null;
   // kode from anywhere (2026-10-30): no kode paired in this stand-in, so the chat bar never asks
   const kodeHere = () => false, kodeLine = () => null, askKode = () => {};
+  // holograms (2026-12-24): none asked for in this stand-in
+  const holos = { ask() {}, stop() {}, refresh() {} };
   // as much of leaving home as these tests reach
   // (reading since 6 Dec 2026: a page the conversation opened is put away on the way out, src/reading.js;
   // talk since 7 Dec: and what the conversation was shown is forgotten with it)

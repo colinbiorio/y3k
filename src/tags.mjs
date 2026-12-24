@@ -788,7 +788,7 @@ const EXAMPLE = { color: 'color/red', form: 'form/heart', mood: 'mood/excited', 
   turn: 'turn/left', face: 'face/left', follow: 'follow/hand', at: 'at/7,5', fly: 'fly/5,3,3', circle: 'circle/3,4', bounce: 'bounce/3,4', wander: 'wander/3,4' };
 
 // A colour word to its light: a name (light/dark in front welcome), or hex.
-function colorOf(v) {
+export function colorOf(v) {
   const t = tidy(v).replace(/^#/, '');
   if (/^[0-9a-f]{6}$/.test(t) || /^[0-9a-f]{3}$/.test(t)) return '#' + t;
   const [shade, ...rest] = t.split(' ');
@@ -816,7 +816,7 @@ export function colorAnchors(hexes) {
     return { dir, rgb: [((x >> 16) & 255) / 255, ((x >> 8) & 255) / 255, (x & 255) / 255] };
   });
 }
-function roomOf(v) {
+export function roomOf(v) {
   const t = snake(v);
   const name = (e) => snake(e.name);
   const exact = ENVIRONMENTS.find((e) => e.id === t || name(e) === t);
@@ -1153,12 +1153,15 @@ export const BEAT_NAMES = Object.keys(BEATS);
 export const MAX_BEATS = 12;
 // ~name~ or ~name N~, N a single 0-9 the same way every shape argument is one
 // digit — models reason well about a 0-9 scale and badly about 0.37.
-const BEAT_RE = /^~\s*([a-z]+)(?:\s+(\d))?\s*~/i;
+//   ~do gasp~ is the other kind of mark: one of the movements it wrote for itself
+// (holo.mjs), done on the word. Which names are kept is not known here, so any
+// ~do name~ is a mark and is never said, kept or not.
+const BEAT_RE = /^~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+(\d))?)\s*~/i;
 // What a tilde could still GROW into if more text arrives. Checked only where a
 // complete mark was NOT found, which is the whole trick: tested against the end
 // of the buffer instead, it latches onto the CLOSING tilde of a finished mark
 // and swallows the rest of the sentence behind it.
-const BEAT_PARTIAL = /^~\s*[a-z]{0,8}(?:\s+\d?)?\s*$/i;
+const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,8}(?:\s+\d?)?)\s*$/i;
 // A mark is short, so a long tail is not still growing into one. The length
 // is checked first because the pattern has three runs of spaces that overlap:
 // '~' and 2,000 spaces took 10 s to test, on every chunk of a stream.
@@ -1167,8 +1170,8 @@ const beatN = (d) => (d == null ? 5 : Math.max(0, Math.min(9, +d)));
 
 // Strip beats from a finished string (history, captions, anything already whole).
 export function stripBeats(s) {
-  return String(s || '').replace(/~\s*([a-z]+)(?:\s+\d)?\s*~/gi, (m, name) =>
-    Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
+  return String(s || '').replace(/~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+\d)?)\s*~/gi, (m, move, name) =>
+    move || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
 }
 
 // A stateful splitter for the STREAM. push(chunk) returns the text that is safe
@@ -1197,10 +1200,10 @@ export function beatSplitter() {
       const rest = buf.slice(t);
       const m = BEAT_RE.exec(rest);
       if (m) {
-        const name = m[1].toLowerCase();
+        const name = (m[1] || m[2]).toLowerCase();
         i = t + m[0].length;
-        if (Object.prototype.hasOwnProperty.call(BEATS, name)) {
-          if (fired < MAX_BEATS) { fired += 1; beats.push({ beat: name, n: beatN(m[2]) }); }
+        if (m[1] || Object.prototype.hasOwnProperty.call(BEATS, name)) {
+          if (fired < MAX_BEATS) { fired += 1; beats.push(m[1] ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
           // A mark BETWEEN words leaves the space on both sides of it; eat one,
           // but only where the text already broke, so "twice~hush~and" does not
           // become one word.
@@ -1223,6 +1226,28 @@ export function beatSplitter() {
     end() { return scan(true); },
   };
 }
+
+// --- Holograms: something it performs for its person (holo.mjs, 24 Dec 2026) ---
+//   <<hologram: what it wants to show>>   it composes one, and the page plays it
+//   <<play: the lighthouse>>              one it made before, again
+//   <<movement: shrug, both sides lift and fall>>   a new one for its own library
+// Only asks: the composing is a turn of its own (/api/hologram). Never spoken,
+// and its words are kept from being read as colours, as a wait's are.
+const HOLO_BLOCKS = /<<\s*(hologram|play|movement)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+export const HOLO_WISH_MAX = 600;
+export function parseHoloAsk(s) {
+  const out = {};
+  for (const m of String(s || '').matchAll(HOLO_BLOCKS)) {
+    const kind = m[1].toLowerCase(), said = m[2].replace(/\s+/g, ' ').trim().slice(0, HOLO_WISH_MAX);
+    if (!said) continue;
+    if (kind === 'movement') {
+      const n = /^([a-z]{2,14})(?![a-z])[\s,:.-]*(.*)$/i.exec(said);
+      if (n && !out.move) out.move = { name: n[1].toLowerCase(), what: n[2] || n[1] };
+    } else if (!out.make && !out.play) out[kind === 'play' ? 'play' : 'make'] = said;
+  }
+  return Object.keys(out).length ? out : null;
+}
+export const stripHoloAsk = (s) => String(s || '').replace(HOLO_BLOCKS, '');
 
 // --- Invitations: the presence WANTS something of its person -------------------
 // <<invite: chess>> after the spoken words. The payload names a game the
@@ -1957,7 +1982,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
         // this strip is what keeps that true of the next word anyone adds.
         // (A hands block goes too: "make the top: #ff0000 band" is work for
         // its hands, not a colour for its body. So does a wait's reason.)
-        const region = stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt))))))));
+        const region = stripHoloAsk(stripWait(stripHands(stripRoom(stripBody(stripScore(stripLiquid(stripShape(post.slice(paintAt)))))))));
         const a = parsePaint(region);
         if (a.length && onPaint) onPaint(a);
         // Whatever survives once every control block is scrubbed is speech that
@@ -1969,7 +1994,7 @@ export function makeLeadStreamParser({ onMood, onForm, onScheme, onMorph, onText
       }
 
       // …and where it reached (readsIn), and what it put its hands to: the server decides whether this turn may go there
-      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post), wait: parseWait(post) };
+      return { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: parseLiquid(post), shape: parseShape(post), score: parseScore(post), body: parseBody(post), remember: parseRemember(post), memoryWrites: parseMemoryWrites(post), noticed: parseNoticed(post), journal: parseJournal(post), invite: parseInvite(post), room: parseRoom(post), ...readsIn(post), open: parseOpen(post), hands: parseHands(post), wait: parseWait(post), holo: parseHoloAsk(post) };
     },
   };
 }

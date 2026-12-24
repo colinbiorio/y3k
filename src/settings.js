@@ -10,6 +10,7 @@
 // the room is the HUMAN's side of the space, so that part is customizable.
 // All selections persist in localStorage; usage comes from the server ledger.
 
+import { consent } from './consent.js';
 import { getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
@@ -540,6 +541,7 @@ function kommandPane() {
     eg('mood/excited', 'how it feels') +
     eg('background/snowy taiga', 'where it is') +
     eg('/new', 'a new conversation; otherwise the last one goes on') +
+    eg('/holograms', 'the performances your presence has made, to play again') +
     eg('color/red,blue/form/sphere/size/8', 'all at once, in any order: size/8/color/red,blue/form/sphere is the same') +
     '<h4>The words</h4>' +
     '<div class="muted"><code>color</code> (or ' + also('color') + ') · <code>form</code> (or ' + also('form') + ') · <code>size</code> · <code>mood</code> · <code>background</code> (or ' + also('room') + ') · <code>pace</code> · <code>liquid</code> — and every body word and move below is a word too: <code>glow/5</code>, <code>turn/left</code>, <code>spin/3</code>.</div>' +
@@ -1871,6 +1873,7 @@ function kommandPane() {
     }
 
     // HOURS WITH THE TAB CLOSED (hours.mjs): what it used today is said under the switch, on or off
+    const HOURS_A_DAY = 6;   // hours.mjs PER_DAY
     const awayEl = $('away-on'), awayLine = $('away-line');
     if (awayEl) {
       const say = (s, extra = '') => {
@@ -1887,7 +1890,11 @@ function kommandPane() {
           const h = await engineCmd({ cmd: 'engine.hello' });
           if (!h?.ok) { say({ on: false }, 'This needs y3kode running on this computer.'); return; }
           if (!h.hours) { say({ on: false }, 'This needs a newer y3kode. Update it in kode, then try again.'); return; }
-          const s = await site({ on: true });
+          // what they are agreeing to, in the words of the terms, every time it is turned on
+          const yes = await consent({ kind: 'hours-closed', always: false, once: 'I agree, turn it on', terms: 'terms-hours', title: 'Let your presence have hours while y3k is closed?',
+            note: `Up to ${HOURS_A_DAY} times a day, while no page is open and this computer is awake, y3kode asks this site for a moment and your presence thinks it on your own Claude plan: about 5,000 tokens or more each, counted toward your plan's limits. The site sends what your presence remembers, and y3kode sends back what it thought. Nothing from kode goes with it. It can keep a journal line and tend its memory. It posts nothing and sends no letter. You can turn it off here at any time, and it stops at once.` });
+          if (!yes) { say(await site()); return; }
+          const s = await site({ on: true, agreed: true });
           if (!s?.token) { say({ on: false }, 'The site did not answer. Try again.'); return; }
           awayLine.textContent = 'Say yes on this computer…';
           const r = await engineCmd({ cmd: 'hours.set', token: s.token, site: location.origin });
