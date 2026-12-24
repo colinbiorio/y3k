@@ -1423,6 +1423,45 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  await ok('a page loaded over a running conversation finds it (0.3.55): the first hello is asked again with whose page it is, and Continue shows the one that is running', async () => {
+    const sent = [];
+    const TAG = 'R'.repeat(32), sid = 'reload1', cwd = '/tmp/reloaded';
+    let listed = true;
+    const tool = { id: 'claude', label: 'Claude Code', vendor: 'Anthropic', ready: true, installed: true, auth: 'ok', method: 'subscription', loginCommand: 'claude', modes: ['ask', 'auto'] };
+    const events = [{ seq: 1, t: 1, sid, type: 'session.started', provider: 'claude', cwd, mode: 'auto' }, { seq: 2, t: 2, sid, type: 'message.user', text: 'the line said before the reload' }];
+    // an engine with one running conversation of this account's: unlisted for a hello that does not say whose it is
+    window.y3kCode = { cmd: async (o) => {
+      sent.push(o);
+      if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.55', providers: [tool], recent: [{ path: cwd, name: 'reloaded', provider: 'claude', mode: 'auto' }], sessions: o.owner === TAG && listed ? [{ sid, provider: 'claude', cwd, mode: 'auto', title: null, state: 'idle', started: 1 }] : [] };
+      if (o.cmd === 'session.list') return { ok: true, sessions: [{ sid, provider: 'claude', cwd, providerSessionId: 'p1', live: true, started: 1 }] };
+      if (o.cmd === 'session.load') return { ok: true, sid, meta: {}, live: true, events };
+      if (o.cmd === 'workspace.open') return { ok: true, path: cwd, name: 'reloaded', mode: 'auto', findings: [] };
+      return { ok: true };
+    }, onEvent: () => () => {}, since: async () => [] };
+    const link = { companion: () => ({ name: 'Nova', handle: 'reloaded' }), talk: () => {}, self: async (o) => (o.bindOnly ? { bind: TAG } : null) };
+    try {
+      const cv = await viewWith('reloaded', { link });
+      cv.open();
+      await settle(60); tick();
+      const hellos = sent.filter((o) => o.cmd === 'engine.hello');
+      assert.equal(hellos[0].owner, undefined, 'the first cannot say: an older engine refuses the field');
+      assert.equal(hellos[1]?.owner, TAG, 'asked again, saying whose');
+      assert.match($('.code-root')?.textContent || document.body.textContent, /the line said before the reload/, 'the running conversation is on screen');
+      assert.ok(!sent.some((o) => o.cmd === 'session.start' || o.cmd === 'session.resume'), 'and nothing was begun beside it');
+      // missed by the hello all the same: the folders, and their one button brings the running one, not a new one
+      listed = false; sent.length = 0;
+      const cv2 = await viewWith('reloaded2', { link });
+      cv2.open();
+      await settle(60); tick();
+      $('button.ob-continue').click();
+      await settle(60); tick();
+      assert.match($('.code-root')?.textContent || document.body.textContent, /the line said before the reload/, 'Continue shows the running one');
+      assert.ok(!sent.some((o) => o.cmd === 'session.start' || o.cmd === 'session.resume'), 'and begins nothing');
+    } finally {
+      delete window.y3kCode;
+    }
+  });
+
   await ok('One Orion: a tag that comes late (a slow site) has this account\'s conversations read again with it', async () => {
     const sent = [];
     window.y3kCode = { cmd: async (o) => { sent.push(o); return { ok: true }; }, onEvent: () => () => {}, since: async () => [] };
