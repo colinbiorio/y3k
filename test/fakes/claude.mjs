@@ -184,7 +184,7 @@ let waiting = null; // { id, resolve }
 let interrupted = false;
 
 async function turn(text) {
-  turns++;
+  const mine = ++turns;
   interrupted = false;
   remember(text);
   if (process.env.FAKE_CLAUDE_SCENARIO === 'signedout') {
@@ -309,7 +309,7 @@ async function turn(text) {
   out(req);
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
   log({ kind: 'permission-answer', pid: process.pid, answer });
-  if (interrupted) return;
+  if (interrupted || mine !== turns) return;   // (stopped, and the next line perhaps begun already)
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
     const before = readFileSync(inp.file_path, 'utf8');

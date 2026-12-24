@@ -143,7 +143,7 @@ export function openLogin(bin, env, { ms = LOGIN_MS } = {}) {
 // are not loaded for the hands at all, buildArgs noFolderSetup, so this is a second hold and no longer the only one).
 // `compact` (0.3.29): { command, args } runs the hook that says what to keep when Claude Code makes room by itself
 // (COMPACT_KEEP above), for a kode conversation and a hands one alike; without it the settings are the rules alone.
-export function denyRules(configDir, { hands = null, compact = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
+export function denyRules(configDir, { hands = null, compact = null, look = null, platform = osPlatform(), home = homedir(), env = process.env, site = SITE_ORIGINS } = {}) {
   const dirs = ['.ssh', '.aws', '.gnupg', '.config/gcloud', '.kube', '.docker'].map((d) => join(home, d));
   if (configDir) dirs.push(configDir);
   const rules = [];
@@ -158,7 +158,8 @@ export function denyRules(configDir, { hands = null, compact = null, platform = 
   // (and kode's look at this conversation's own record, 0.3.53: it only reads what y3kode wrote of it)
   const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS, ...(hands ? [] : [EARLIER_TOOL_ID])];
   const keeping = keepHook(compact);
-  if (!hands) return { permissions: { deny: rules, allow }, ...(keeping ? { hooks: { PreCompact: keeping } } : {}) };
+  const looking = lookHook(look);
+  if (!hands) return { permissions: { deny: rules, allow }, ...(keeping || looking ? { hooks: { ...(keeping ? { PreCompact: keeping } : {}), ...(looking ? { SessionStart: looking } : {}) } } : {}) };
   // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
   const ask = platform === 'win32' ? [...HANDS_ASK, ...HANDS_ASK.map((r) => r.replace(/^Bash\(/, 'PowerShell('))] : [...HANDS_ASK];
   const kept = [];
@@ -557,6 +558,14 @@ export const KEEP_HOOK_TIMEOUT_S = 10;
 export const KEEP_HOOK_MIN = HANDS_HOOK_MIN;
 // the hook as a session's settings name it: { command, args } (hookCommand) → the PreCompact entry, or null
 export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
+// WHERE TO LOOK AFTERWARDS (0.3.58). Claude Code ends its summary by naming its own transcript file as the place for an
+// exact detail, so that is where a coder went, with scripts of its own, tens of thousands of tokens at a time. What a
+// SessionStart hook prints after a compaction (`compact`: automatic, or asked for) is given to the model beside that
+// summary, and this names the shorter way. Not for the hands, who do not have the tool.
+export const LOOK_BACK = `For an exact thing from before this summary (a number, an error, a command, what someone said), use the ${EARLIER_TOOL_ID} tool: a few words that stood together there bring back short passages in about a second, and a passage's mark opens it whole. It holds the same conversation as the transcript file the summary names. Reading that file yourself takes many times more of your room; keep it for what the tool does not find. Look before you guess, and before you run something again only to learn what it said.`;
+export const LOOK_HOOK_FILE = 'compact-look.mjs';
+export const LOOK_HOOK_SOURCE = `// y3kode: where to look for what a summary lost (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(LOOK_BACK)});\n`;
+export const lookHook = (run) => (run?.command ? [{ matcher: 'compact', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
 // THE LIST OF SKILLS, IN PROPORTION TO THE ROOM (0.3.51). Claude Code describes the person's skills to the model at the
 // start and again each time it makes room, in up to 1% of the context window; but it measures that against the model's
 // window (a million), not the room it was given, so 65 skills took 9,472 tokens of a room of 200,000. Given its own
@@ -1223,11 +1232,16 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // is refused before this, engine.mjs handsReady). The hook is a private file beside the settings, in a folder of
     // their own, gone with the session like the rest.
     // (and what to keep when Claude Code makes room by itself, 0.3.29: a file of its own, run as the hands' hook is)
-    let compact = null;
+    let compact = null, look = null;
     if (versionAtLeast(opts.version, KEEP_HOOK_MIN)) {
       const keepFile = tempFile(tmpDir, KEEP_HOOK_FILE, KEEP_HOOK_SOURCE);
       files.push(keepFile);
       compact = hookCommand(keepFile.path, { env });
+      if (!opts.hands) {
+        const lookFile = tempFile(tmpDir, LOOK_HOOK_FILE, LOOK_HOOK_SOURCE);
+        files.push(lookFile);
+        look = hookCommand(lookFile.path, { env });
+      }
     }
     let settings;
     if (opts.hands) {
@@ -1239,7 +1253,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         settings: join(transcriptHome(env), 'settings.json') }, compact })), { mode: 0o600 });
       settings = { path };
     } else {
-      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir, { compact })));
+      settings = tempFile(tmpDir, 'settings.json', JSON.stringify(denyRules(configDir, { compact, look })));
       files.push(settings);
     }
     // its presence's memory, as its own (engine.mjs selfBlock): a private file (0600, its own folder), named on the

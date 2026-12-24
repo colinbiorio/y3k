@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, COMPACT_ENV, SKILLS_ENV, skillChars, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, COMPACT_ENV, SKILLS_ENV, skillChars, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, lookHook, LOOK_BACK, LOOK_HOOK_SOURCE, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -136,6 +136,11 @@ await ok('what to keep when Claude Code makes room by itself: a hook for automat
   assert.equal(keepHook(null), null, 'no way to run it: no hook, and the summary is Claude Code\'s own');
   assert.equal(keepHook({}), null);
   assert.deepEqual(denyRules('/cfg', { compact: run }).hooks, { PreCompact: keepHook(run) });
+  // (0.3.58) and where to look for what it lost, said right after room is made; never to the hands, who have no such tool
+  assert.deepEqual(denyRules('/cfg', { compact: run, look: run }).hooks, { PreCompact: keepHook(run), SessionStart: lookHook(run) });
+  assert.equal(lookHook(run)[0].matcher, 'compact'); assert.equal(lookHook(null), null);
+  assert.equal(denyRules('/cfg', { hands: {}, compact: run, look: run, platform: 'darwin', home: '/Users/c', env: {} }).hooks.SessionStart, undefined);
+  assert.match(LOOK_BACK, /mcp__y3k__earlier/); assert.ok(LOOK_HOOK_SOURCE.includes(JSON.stringify(LOOK_BACK)));
   assert.equal(denyRules('/cfg').hooks, undefined, 'the rules alone, as they were');
   assert.deepEqual(denyRules('/cfg', { compact: run }).permissions, denyRules('/cfg').permissions, 'the rules themselves are not changed by it');
   // the hands' settings carry it beside their own hook
