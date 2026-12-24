@@ -5005,7 +5005,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // route's whole body is counted while the turn waits, the picture
           // in it (bodyHeld).
           // (and the orb screen's model, and its effort for a conversation turn: src/brain.js roomFields)
-          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true,
+          const o = { ...opts, signal: gone.signal, source: sourceOf(req), holds: bodyHeld(req), attached: attached === true, eyes: !!image && thereHere?.eyes === true,
             ...ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening && !tendMode }) };
           const out = tendMode
             ? await own.p.chat(null, own.model, tendMessages, image, paint, o)
@@ -5414,6 +5414,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         // whole body is counted while it waits
         opts.holds = bodyHeld(req);
         opts.attached = attached === true;
+        opts.eyes = !!image && thereHere?.eyes === true;   // what its own eyes see in the game (src/there.mjs)
         // the orb screen's model, and its effort for a conversation turn (the wordless rescue below thinks not at all)
         Object.assign(opts, ownChosen({ effort: askedEffort, ownModel: askedModel }, { talk: !opening }));
       } else if (firstAsked === true && presence && !opening && !page && !foreign && firstReplies.left(asNew(user))) {

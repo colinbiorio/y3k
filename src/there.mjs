@@ -18,6 +18,20 @@ export const WAYS = ['ahead', 'to the left', 'behind you both', 'to the right'];
 // what its own body can be told to do (game/beside.js go)
 export const WALKS = ['beside', 'close', 'ahead', 'wait', 'round', 'up', 'look'];
 
+// WITH ITS OWN EYES. Asked what it sees there, the line carries one small picture, from where its own body stands and the way
+// the person looks (game/view.js eyes): never the camera, and never of the town, whose pictures are of a life kept on that computer.
+export const EYES = '(A picture comes with this message: what your own eyes see in the open world you two are in, not the camera.)';
+export const UNEYES = '(A picture of what stands before you in the open world came with this message, but this connection carries text only, so you cannot see it.)';
+const SIGHT = /\b(see|sees|seeing|saw|look|looks|looking|view|watch|sight|describe|show|beautiful|pretty|colou?rs?|what(?:'s| is| are| kind| do| does)? (?:this|that|these|those|there|here|up ahead|over there|in front|you think)|over there|up ahead|out there|in the distance|horizon)\b/i;
+const plain = (text) => String(text || '').slice(0, 600).replace(/[’]/g, "'");
+const AT_ME = /\b(?:see|look(?:ing)? at|watch(?:ing)?|describe) me\b|\b(?:how|what) do i look\b/i;
+export const asksToSee = (text) => SIGHT.test(plain(text)) || AT_ME.test(plain(text));
+// …and which way its eyes turn for it: to a peak the line names (its place in SIGHTS), to the person, or null, where the person looks
+export function looksTo(text) {
+  const t = plain(text).toLowerCase(), i = SIGHTS.findIndex(([n]) => new RegExp('\\b' + n.toLowerCase().split(' ').find((p) => p !== 'mount') + '\\b').test(t));
+  return i >= 0 ? i : AT_ME.test(t) ? 'them' : null;
+}
+
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), whole = (n, most) => (Number.isFinite(n) ? Math.min(most, Math.max(0, Math.round(n))) : 0);
 
 /** Which way [dx, dz] lies for one who faces `yaw` (+z at 0, their left +x): an index of WAYS. */
@@ -35,6 +49,7 @@ export function thereFrom(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t) || !has(PLACES, t.place)) return null;
   const o = { place: t.place, light: has(LIGHTS, t.light) ? t.light : 'pale', body: BODIES.includes(t.body) ? t.body : 'human', doing: has(DOING, t.doing) ? t.doing : 'stand', beside: t.beside === true };
   const high = whole(t.high, 99999), bots = whole(t.bots, 12), folk = t.place === 'town' ? whole(t.folk, 4) : 0;
+  if (t.eyes === true && o.beside && t.place !== 'town') o.eyes = true;
   if (high >= 2) o.high = high; if (bots) o.bots = bots; if (folk) o.folk = folk;
   if (WALKS.includes(t.at) && t.at !== 'beside' && o.beside) o.at = t.at;
   o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
@@ -54,7 +69,7 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${t.at ? `
 - you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}
-That is all you are told of it: do not describe what is not written here as if you saw it. Speak as someone who is there, and only when it belongs to what was said.${t.beside ? `
+${t.eyes ? 'If a picture came with this message, it is what your own eyes see there at this moment, from where your body stands: not a camera, and not the room your person sits in. Speak of what is truly in it, as someone looking at it. If a person stands in it, that is the body ${hostName} has in this world, never their own face or clothes. What is neither in it nor written here, you have not seen.' : 'That is all you are told of it: do not describe what is not written here as if you saw it.'} Speak as someone who is there, and only when it belongs to what was said.${t.beside ? `
 You can move that body, silent, after your spoken words: <<walk: ahead>> (go on ahead and wait for them), <<walk: close>>, <<walk: beside>> (your usual place), <<walk: wait>> (stay where you are), <<walk: round>> (once round them), <<walk: up>> (rise off the ground for a while)${t.sees.length ? `, <<walk: look ${SIGHTS[t.sees[0].i][0]}>> (turn to one of the sights above)` : ''}. One, and only when you mean it: most replies need none. Saying you will go somewhere there without the block moves nothing.` : ''}`;
 
 /** What its answer asks of its body: { to } or { to: 'look', at: 0..3 }, or null. The first block that says something. */

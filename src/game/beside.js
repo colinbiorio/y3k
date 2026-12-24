@@ -20,7 +20,7 @@ export function createBeside() {
   let act = null;
   const HOLD = { round: 7, up: 9, look: 7 };           // s: how long each of these lasts
   b.go = (to, see = null) => { act = b.p && to !== 'beside' ? { to, t: 0, at: null, see } : null; };
-  b.at = () => act?.to || 'beside';
+  b.at = () => act?.to || 'beside'; b.sees = () => (act?.to === 'look' ? act.see : null);
   /** `body`: the person's (body.js); `floor(x, z)`: how high the ground is there; `speaking`: either of them is; `fight`;
    *  `other`: someone else who is speaking, [x, z]; `sheet`: the middle of a picture standing before them, [x, z], turned
    *  to them as the town's are: it stays on their side of it; `side`: nearer, where the picture is narrow. */

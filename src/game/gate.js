@@ -45,5 +45,6 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
   }
   return { open, close, go, which: () => which, isOpen: () => isOpen,
     // where the person is in the game, for a line said there, and what the answer asks of the body beside them (../there.mjs)
+    eyes: (to) => (isOpen && which === 'void' ? view?.eyes?.(to) || null : null),
     there: () => (isOpen && which === 'void' ? view?.there?.() || null : null), walk: (w) => { if (isOpen && which === 'void') view?.walk?.(w); } };
 }
