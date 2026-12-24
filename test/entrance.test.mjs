@@ -233,7 +233,7 @@ ok('it withdraws: after 45 seconds, on any glyph, on either button', () => {
   assert.ok(/arriveTimer = setTimeout\(hideArrive, 45000\);/.test(main), 'it no longer withdraws on its own');
   assert.ok(/const onGlyph = \(e\) => \{ if \(e\.target\?\.closest\?\.\('\.nav-btn'\)\) hideArrive\(\); \};/.test(main), 'a glyph press leaves it up');
   assert.ok(/document\.addEventListener\('click', onGlyph, true\);/.test(main) && /document\.removeEventListener\('click', onGlyph, true\);/.test(main), 'the glyph listener is not added and taken away');
-  assert.ok(/\$\('arrive-later'\)\?\.addEventListener\('click', hideArrive\);/.test(main), '"not now" does nothing');
+  assert.ok(/\$\('arrive-later'\)\?\.addEventListener\('click', \(\) => \{ if \(first\.on\) first\.skip\(\); else hideArrive\(\); \}\);/.test(main), '"not now" does nothing');
   assert.ok(/\$\('arrive-go'\)\?\.addEventListener\('click', \(\) => \{ const go = arriveGo; if \(!go\?\.stays\) hideArrive\(\); go\?\.\(\); \}\);/.test(main), 'the card stays up over where it sent you');
 });
 
