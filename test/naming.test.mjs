@@ -1,7 +1,7 @@
 // naming.test.mjs — an AI named by talking (24 Dec 2026; src/naming.mjs, tags.mjs parseName, server.mjs NAME_HINT).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askedToChoose, createNaming, saidName, nameTyped } from '../src/naming.mjs';
+import { askedToChoose, createNaming, saidName, nameTyped, nameSpoken } from '../src/naming.mjs';
 import { spelled } from '../src/wardrobe.mjs';
 import { parseName, stripName, scrubTags, parsePaint } from '../src/tags.mjs';
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -83,5 +83,10 @@ await ok('the wiring: told only on its person\'s own turn, carried back on both 
   assert.match(mn, /if \(body\.worn\?\.\(\)\.shape\?\.made === shape\.made\) body\.setShape\(had\);/, 'the body keeps a copy of a made form, so it is known by its parts');
   assert.match(read('presences.mjs'), /viewerUid != null && p\.ownerUid === viewerUid \? \{ nameSet: p\.nameSet !== false \} : \{\}/);
   assert.match(read('package.json'), / && node test\/naming\.test\.mjs(?: && |")/);
+});
+ok('before it has a mind: a line that only gives a name names it; a sentence that goes on does not', () => {
+  for (const [t, n] of [['your name is Juniper', 'Juniper'], ["I'll call you Nova!", 'Nova'], ['hi, you’re called “Ash”.', 'Ash'], ['i name you Little Bear', 'Little Bear']]) assert.equal(nameSpoken(t), n, t);
+  for (const t of ['your name is what?', 'I will call you when I get home tonight', "i'll call you nova, and tell me about the sea", 'what is your name', 'name', "I'll call you later", 'i will call you back tonight', 'your name is not important', "i'll call you a friend"]) assert.equal(nameSpoken(t), null, t);
+  assert.match(read('src/main.js'), /account && !canLive\(\) && nothingChosen\(\) && naming\.spoken\(text\)/);
 });
 console.log(`\n${passed} checks passed.`);

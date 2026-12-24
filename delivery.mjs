@@ -251,7 +251,7 @@ const DIVIDES_AFTER = new Set([')', ']', '}', '`', '"', "'"].map((c) => c.charCo
 const [SLASH, STAR, BACKSLASH, BACKTICK, DOLLAR, LBRACE, RBRACE, LBRACKET, RBRACKET, DQUOTE, SQUOTE, NL] =
   ['/', '*', '\\', '`', '$', '{', '}', '[', ']', '"', "'", '\n'].map((c) => c.charCodeAt(0));
 
-export function maskSource(src) {
+export function maskSource(src, comments = null) {   // comments: an array to be given where each one is, [from, to]
   const n = src.length;
   const out = [];
   let last = 0;
@@ -275,8 +275,8 @@ export function maskSource(src) {
     const c = src.charCodeAt(i);
     if (c === SLASH) {
       const d = src.charCodeAt(i + 1);
-      if (d === SLASH) { let e = src.indexOf('\n', i); if (e < 0) e = n; blank(i, e); i = e; continue; }
-      if (d === STAR) { let e = src.indexOf('*/', i + 2); e = e < 0 ? n : e + 2; blank(i, e); i = e; continue; }
+      if (d === SLASH) { let e = src.indexOf('\n', i); if (e < 0) e = n; comments?.push([i, e]); blank(i, e); i = e; continue; }
+      if (d === STAR) { let e = src.indexOf('*/', i + 2); e = e < 0 ? n : e + 2; comments?.push([i, e]); blank(i, e); i = e; continue; }
       if (prev === 0 || (isIdent(prev) ? KEYWORDS_BEFORE_EXPR.has(word) : !DIVIDES_AFTER.has(prev))) {
         let j = i + 1;
         let cls = false;
@@ -318,6 +318,27 @@ export function maskSource(src) {
   }
   out.push(src.slice(last));
   return out.join('');
+}
+
+// WHAT TRAVELS WITHOUT ITS COMMENTS (24 Dec 2026). This source is written to be read, and its notes were a third of the
+// code's weight and half the stylesheet's, sent to every phone: 11 seconds of black on a slow one. They stay in the
+// files and on GitHub, and in what is sent to anything that asks for the file uncompressed; only the compressed copies
+// go without. Lines keep their numbers, so an error still says where it was. A licence (/*! … or @license) always goes.
+export function light(data, ext) {
+  const src = data.toString('utf8');
+  if (ext === '.css') {
+    return Buffer.from(src.replace(/"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|url\([^)"']*\)|\/\*(?!!)[\s\S]*?\*\//g, (m, at) =>
+      (!m.startsWith('/*') || /@license|@preserve/.test(m) ? m : /\s/.test(src[at - 1] || ' ') || /\s/.test(src[at + m.length] || ' ') ? '\n'.repeat(m.split('\n').length - 1) : '/**/')));
+  }
+  const spans = []; maskSource(src, spans);
+  let out = '', last = 0;
+  for (const [a, b] of spans) {
+    const c = src.slice(a, b);
+    if (/^\/\*!|@license|@preserve|[#@] source(?:Mapping)?URL/.test(c)) continue;
+    out += src.slice(last, a).replace(/[ \t]+$/, '') + (c.startsWith('/*') ? '\n'.repeat(c.split('\n').length - 1) || ' ' : '');
+    last = b;
+  }
+  return Buffer.from(out + src.slice(last));
 }
 
 // The specifiers of a module's STATIC imports and re-exports, in order:

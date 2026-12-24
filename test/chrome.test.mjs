@@ -60,8 +60,8 @@ ok('on a phone the wordmark sits between the tree and life, never wider than the
 });
 
 ok('the conversation still measures the portal, and knows it moved', () => {
-  assert.ok(/function portalRect\(\)/.test(hist) && /function duck\(lane\)/.test(hist), 'the portal-dodge is gone rather than left inert');
-  assert.ok(/const floor = p\.top - 12;/.test(hist) && /if \(floor < lane\.top \+ 46\) continue;/.test(hist),
+  assert.ok(/function portalRect\(\)/.test(hist) && /function duck\(lane, keep = 46\)/.test(hist), 'the portal-dodge is gone rather than left inert');
+  assert.ok(/const floor = p\.top - 12;/.test(hist) && /if \(floor < lane\.top \+ keep\) continue;/.test(hist),
     'duck() no longer bails when the portal is above the lane — it would clamp the lane\'s floor to the top of the screen');
 });
 

@@ -662,6 +662,13 @@ body.cam-on #cam-popup { opacity: 1; transform: none; pointer-events: auto; }
   opacity: 1; pointer-events: none;
   transition: opacity 700ms ease;
 }
+/* a light in the black while the house is on its way: a slow phone looked at nothing at all for eleven seconds. It comes
+   after a moment, so whoever's page is quick never sees it, and it goes with the curtain. */
+#curtain::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 18px 5px rgba(255, 255, 255, 0.55), 0 0 60px 18px rgba(190, 205, 255, 0.22); opacity: 0; animation: curtain-light 2.6s ease-in-out 0.7s infinite; }
+@keyframes curtain-light { 0%, 100% { opacity: 0; transform: scale(0.7); } 50% { opacity: 0.95; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #curtain::after { animation: none; opacity: 0.7; } }
+:root[data-motion="less"] #curtain::after { animation: none; opacity: 0.7; }
 body:not(.entering) #curtain { opacity: 0; }
 body.entered #curtain { display: none; }
 
@@ -996,6 +1003,7 @@ body.panel-open #chat-history, body.gated #chat-history, body.viewing #chat-hist
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.9), 0 0 22px rgba(0, 0, 0, 0.65), 0 1px 2px #000;
   word-wrap: break-word; /* opacity is spring-driven now — a CSS transition would lag it */
   transform-origin: 50% 100%; will-change: transform, opacity; }
+#chat-history.stacked .hl { font-size: 15px; line-height: 1.4; }
 #chat-history .hl-you { color: #9aa3b0; }
 /* the lane is the attribution now — which side it is on says who said it, in
    BOTH the two-column layout and the above/below one — so the prefix comes
@@ -2297,6 +2305,8 @@ body.gated .invite-card { display: none; }
   background: rgba(20, 16, 34, 0.94); border: 1px solid var(--glass-line); color: #e8e6f0; font-size: 0.85rem;
   box-shadow: 0 10px 34px rgba(0,0,0,0.5); transition: opacity 0.3s ease, transform 0.3s ease; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* on a phone the wake card stands where a toast does: the toast goes to the top of the room, off its buttons */
+@media (max-width: 560px) { body:has(#wake:not([hidden])) #toast { bottom: auto; top: calc(var(--hole-t, 0px) + 52px); } }
 /* A toast that leads somewhere (main.js toastTo: the graphics notice opens
    Settings → Graphics) takes the pointer while it shows. Only then: every
    other toast floats over the room without catching a click. */
@@ -7047,6 +7057,8 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .cv-bar { background-attachment: fixed, fixed; box-shadow: none; }
 .code-root .cv-list > .it:is(.as, .us, .tl, .or, .pm, .qs, .pl) { box-shadow: none; text-shadow: var(--wg-ink);
   background: var(--cv-tint, linear-gradient(transparent, transparent)), var(--frost-grain, none), var(--frost-rail); background-blend-mode: normal, overlay, normal; }
+/* …and so do the cards that ask or tell under them: a question that wants a yes was unreadable over a bright body */
+.code-root .cv-notecard { background: linear-gradient(180deg, rgba(255, 158, 207, 0.09), rgba(143, 123, 255, 0.04)), var(--frost-grain, none), var(--frost-rail); background-blend-mode: normal, overlay, normal; }
 .code-root .cv-list > .it.us { --cv-tint: linear-gradient(165deg, rgba(143, 184, 255, 0.1), rgba(143, 184, 255, 0.02) 60%); }
 .code-root .cv-list > .it.or, .code-root .cv-list > .it.tl.orbcall { --cv-tint: linear-gradient(165deg, rgba(255, 158, 207, 0.13), rgba(143, 123, 255, 0.06)); }
 .code-root .cv-list > .it.tl.tk-bash { --cv-tint: linear-gradient(180deg, rgba(255, 207, 110, 0.07), transparent 70%); }

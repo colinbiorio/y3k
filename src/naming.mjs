@@ -26,6 +26,13 @@ export const askedToChoose = (said) => /\bname yourself\b|\b(?:choose|pick|decid
 // "/name Nova" -> 'Nova'; "/name" -> ''; anything else -> null
 export const nameTyped = (text) => { const m = /^\/name(?:\s+([^\n]*))?$/i.exec(String(text ?? '').trim()); return m ? (m[1] || '').trim() : null; };
 
+// a whole line that gives a name and says nothing else: "your name is Nova", "I'll call you Nova". Read by the page only
+// when there is no mind to hear it (main.js sendChat): with one, it is said to it like anything else.
+export const nameSpoken = (text) => {
+  const m = /^(?:hi[,!]? |hello[,!]? )?(?:(?:i['’]?ll|i will|i want to|i['’]?m going to|let me) (?:call|name) you|i (?:call|name) you|your (?:new )?name is|you(?:['’]re| are) (?:called|named))\s+["“]?([^\n"”?,;:]{1,40}?)["”]?[.!]*$/i.exec(String(text ?? '').trim());
+  const n = m?.[1].trim(); return n && n.split(/\s+/).length <= 3 && !/^(?:later|back|soon|again|tomorrow|tonight|today|now|then|when|if|what|whatever|on|at|in|a|an|my|not|something|anything|it|that|this)\b/i.test(n) ? n : null;
+};
+
 const TOLD = 'y3k.named.told';
 // presence(): the account's own, as the site last said it; save(name): keeps it, -> { name } or { error };
 // wear(name): the body spells it, for a breath;
@@ -64,6 +71,12 @@ export function createNaming({ presence, save, say, chip, wear = () => {}, setti
       if (n === null || !presence()) return false;
       if (n) give(n); else settings();
       return true;
+    },
+    // the same, said the way a name is given, to a presence that cannot hear yet
+    spoken(text) {
+      const n = nameSpoken(text);
+      if (!n || !presence()) return false;
+      give(n); return true;
     },
     // once in this browser, after it has answered: that it can be named at all
     tell() {

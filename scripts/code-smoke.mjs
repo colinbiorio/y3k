@@ -227,6 +227,8 @@ try {
   check('the orb is drawn at the middle of the window', Math.abs(drawnX - geo.vw / 2) < 6, JSON.stringify({ drawnX, vw: geo.vw }));
 
   // orion writes the coder a note; it waits, editable, for the first message
+  // (the ask to code as itself stands first when it has not been answered, since One Orion: not now, and the note comes)
+  await page.locator('.cv-notecard.cv-selfask button', { hasText: 'Not now' }).first().click({ timeout: 2500 }).catch(() => {});
   await page.waitForSelector('.cv-notecard:not(.writing) .cv-noteta', { timeout: 10000 });
   const noteShown = await page.inputValue('.cv-notecard .cv-noteta');
   check('orion writes Claude a note, cleaned, for you to read first', /Colin is building y3kode/.test(noteShown) && !/<<|HACKED|\[tender/.test(noteShown), noteShown);
@@ -396,6 +398,11 @@ try {
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'orb', arguments: { kommand } } }) })).json()).result;
   const moved = await orbCall('color/gold/form/heart/mood/excited');
   check('the coder moves the orb: the page did it, and said so back', !moved.isError && /^The orb moved: color\/gold\/form\/heart\/mood\/excited$/.test(moved.content[0].text), JSON.stringify(moved));
+  // a body of its own (0.3.48), an equation's slashes and quotes whole, all the way to the page's body
+  const own = await orbCall('make: math "s=2+cos(3*u)+.3*cos(v), x=s*cos(2*u), y=s*sin(2*u), z=sin(3*u)+.3*sin(v), hue=u/tau"');
+  const wears = await page.evaluate(() => window.Y3K.body.worn().made?.map((p) => p.k + ' ' + p.t).join());
+  check('the coder makes a body of its own: the page wears the equation it wrote', !own.isError && /^The orb moved: make: math$/.test(own.content[0].text) && /^math s=2\+cos\(3\*u\).*hue=u\/tau$/.test(wears || ''), JSON.stringify([own.content, wears]));
+  await page.waitForTimeout(2500); await shot('5a-made');
   const wrong = await orbCall('form/blob');
   check('words the orb does not know: the coder hears why, and what to try', wrong.isError && /no form called blob.*sphere/.test(wrong.content[0].text), JSON.stringify(wrong));
   await page.evaluate(async () => {
@@ -681,7 +688,7 @@ try {
   });
   // (the engine here is patched to name `claude`, as one before 0.3.24 does: with a LAPSED sign-in that opens an
   // ordinary prompt and asks nothing, so the page names the command that opens the sign-in, src/code/sign-in.js)
-  check('a signed-out Claude Code says how to sign in: `claude auth login`, even from an engine that names `claude`', claudeRow?.cmd === 'claude auth login' && /Sign in to Claude Code first: open Terminal, run claude auth login, approve the page that opens in your browser, then come back/.test(claudeRow.text), JSON.stringify(claudeRow));
+  check('a signed-out Claude Code says how to sign in: `claude auth login`, even from an engine that names `claude`', claudeRow?.cmd === 'claude auth login' && /Sign in to Claude Code.*[Oo]pen Terminal, run claude auth login, approve the page that opens in your browser, then come back/.test(claudeRow.text), JSON.stringify(claudeRow));
   check('…and shows no key field (only "Use an API key instead")', claudeRow?.inputs === 0 && claudeRow.useKey, JSON.stringify(claudeRow));
   const viaKeys = await page.evaluate(() => document.querySelectorAll('.cv-drawer .cv-vias .cv-keyin').length);
   check('the open models reached through OpenCode still ask for their key', viaKeys === 8, String(viaKeys));

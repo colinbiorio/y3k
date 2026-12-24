@@ -20,7 +20,7 @@ import { createHash } from 'node:crypto';
 import { brotliDecompressSync, gunzipSync, brotliCompressSync } from 'node:zlib';
 import {
   negotiate, notModified, staticImports, maskSource, resolveSpecifier, moduleEntries, injectPreloads,
-  describe, encoded, cached, settled, etagOf, tagFor, POLISH_MAX,
+  describe, encoded, cached, settled, etagOf, tagFor, POLISH_MAX, light,
 } from '../delivery.mjs';
 import { inlineScriptHashes } from '../security.mjs';
 
@@ -116,6 +116,23 @@ await ok('preload links go in the head and move no inline-script hash', () => {
   assert.ok(after.indexOf('rel="modulepreload"') < after.indexOf('<p>x</p>'), 'and right after it');
 });
 
+await ok('comments stay home: strings, templates, regexes and line numbers are as they were, and a licence travels', () => {
+  const L = (s, e = '.js') => light(Buffer.from(s), e).toString();
+  assert.equal(L('// a note\nconst a = 1; // why\n/* two\n lines */ const b = "// not one";\n'), '\nconst a = 1;\n\n const b = "// not one";\n');
+  assert.equal(L('const u = `http://x/${/* in */ 1} // kept`, r = /[/*"`]/g; // go'), 'const u = `http://x/${ 1} // kept`, r = /[/*"`]/g;'.replace('${ 1', '${  1'));
+  assert.equal(L('return/* a */x'), 'return x'); assert.equal(L('return /*\n*/ x'), 'return\n x', 'a line end in a comment ends the line');
+  assert.match(L('/*! MIT */ let a; /* @license B */'), /MIT.*@license B/);
+  assert.equal(L('a{b:url(//x/*y)} /* n\n */ .c::after{content:"/* kept */"}', '.css'), 'a{b:url(//x/*y)} \n .c::after{content:"/* kept */"}');
+  // every module and the stylesheet: nothing left to strip, as many lines, and a shader's own notes untouched
+  const css = readFileSync(join(ROOT, 'styles.css'));
+  assert.ok(light(css, '.css').length < css.length * 0.75); assert.equal(light(css, '.css').toString().split('\n').length, css.toString().split('\n').length);
+  for (const f of ['src/body.js', 'src/main.js', 'src/tags.mjs', 'src/holo.mjs', 'src/history.js']) {
+    const src = readFileSync(join(ROOT, f)), out = light(src, '.js'), left = []; maskSource(out.toString(), left);
+    assert.deepEqual(left, [], f); assert.equal(out.toString().split('\n').length, src.toString().split('\n').length, f);
+    assert.deepEqual(staticImports(out.toString()), staticImports(src.toString()), f);
+  }
+});
+
 await ok('a tag follows the content, not the clock', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'y3k-delivery-'));
   const f = join(dir, 'a.js');
@@ -187,17 +204,17 @@ try {
 
   const THREE = '/src/vendor/three@0.160.0/build/three.module.min.js';
 
-  await ok('text goes brotli or gzip, and decompresses to exactly the file', async () => {
+  await ok('text goes brotli or gzip, and decompresses to exactly the file, less our own notes', async () => {
     for (const path of ['/src/main.js', '/src/tags.mjs', '/styles.css', THREE, '/legal.html']) {
-      const disk = readFileSync(join(ROOT, path));
+      const disk = readFileSync(join(ROOT, path)), sent = /vendor|html$/.test(path) ? disk : light(disk, path.endsWith('.css') ? '.css' : '.js');
       const br = await raw(path, { 'accept-encoding': 'gzip, deflate, br' });
       assert.equal(br.headers['content-encoding'], 'br', path);
       assert.equal(Number(br.headers['content-length']), br.body.length);
       assert.ok(br.body.length < disk.length / 2.5, `${path}: ${br.body.length} of ${disk.length}`);
-      assert.deepEqual(decode(br), disk, path);
+      assert.deepEqual(decode(br), sent, path);
       const gz = await raw(path, { 'accept-encoding': 'gzip' });
       assert.equal(gz.headers['content-encoding'], 'gzip', path);
-      assert.deepEqual(decode(gz), disk, path);
+      assert.deepEqual(decode(gz), sent, path);
       const plain = await raw(path);
       assert.equal(plain.headers['content-encoding'], undefined);
       assert.deepEqual(plain.body, disk);
