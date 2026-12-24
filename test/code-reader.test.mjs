@@ -122,6 +122,8 @@ await ok('a resume being started is one session to a second ask (two coders on o
   await sleep(20);
   const pb = engine.handle({ cmd: 'session.resume', provider: 'claude', cwd: proj, providerSessionId: id });
   const [a, b] = await Promise.all([pa, pb]);
+  // the first to write its line (a busy computer takes longer than 0.4 s to start one), then time for a second
+  for (let i = 0; i < 200 && !existsSync(spawns); i++) await sleep(50);
   await sleep(400);
   const n = existsSync(spawns) ? readFileSync(spawns, 'utf8').trim().split('\n').filter(Boolean).length : 0;
   engine.shutdown();
