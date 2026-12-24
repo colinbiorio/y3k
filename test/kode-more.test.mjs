@@ -318,7 +318,7 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
 });
 
 await ok('the engine is 0.3.43 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.50');
+  assert.equal(VERSION, '0.3.54');
 });
 
 console.log('\nthe terms, and the sheets:');
@@ -346,29 +346,29 @@ await ok('each sheet has its field in the terms, saying the same: rapid billed t
 // conversation, and left alone Claude Code waits until a million-token window is nearly full.
 console.log('\nthe room (how full a conversation gets before it makes room):');
 
-await ok('a conversation is started with a room of 200,000 tokens unless the person chose another; 0 leaves it to Claude Code; one set outside y3k is left alone', async () => {
+await ok('a conversation is started with a room of 250,000 tokens unless the person chose another; 0 leaves it to Claude Code; one set outside y3k is left alone', async () => {
   // (what the fake Claude was started with, once it has written it down)
   const spawned = (name) => { const f = join(base, name + '.log'); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool')) || null : null; };
   const spawnOf = async (r, name) => { await r.until(() => spawned(name)); return spawned(name); };
   // until the person chooses
   const a = await room('room-default');
-  assert.equal((await spawnOf(a, 'room-default')).compactWindow, '200000');
-  assert.deepEqual(a.engine.hello().compact, { window: 200000, own: null, choices: [150000, 200000, 300000, 500000], default: 200000 });
+  assert.equal((await spawnOf(a, 'room-default')).compactWindow, '250000');
+  assert.deepEqual(a.engine.hello().compact, { window: 250000, own: null, choices: [200000, 250000, 300000, 500000], default: 250000 });
   // chosen in kode: refused when it is not a size Claude Code takes; kept, and said to every page, when it is
   for (const window of [50000, 99999, 1000001, 200000.5, -1]) assert.equal((await a.cmd({ cmd: 'compact.set', window })).code, 'invalid', String(window));
   assert.equal(validateCommand({ cmd: 'compact.set' }).ok, false, 'the size is said');
-  assert.equal(validateCommand({ cmd: 'compact.set', window: '300000' }).ok, false, 'as a number');
-  const set = await a.cmd({ cmd: 'compact.set', window: 300000 });
-  assert.deepEqual([set.ok, set.window, set.own], [true, 300000, null]);
-  assert.ok(a.live.some((e) => e.type === 'compact.changed' && e.window === 300000 && e.sid == null), 'said to every page, as no one conversation\'s');
-  assert.equal(JSON.parse(readFileSync(join(base, 'cfg-room-default', 'config.json'), 'utf8')).compact.window, 300000);
-  assert.equal(a.engine.hello().compact.window, 300000);
-  assert.ok((await a.cmd({ cmd: 'audit.tail', n: 30 })).entries.some((x) => x.kind === 'compact.set' && x.window === 300000));
+  assert.equal(validateCommand({ cmd: 'compact.set', window: '500000' }).ok, false, 'as a number');
+  const set = await a.cmd({ cmd: 'compact.set', window: 500000 });
+  assert.deepEqual([set.ok, set.window, set.own], [true, 500000, null]);
+  assert.ok(a.live.some((e) => e.type === 'compact.changed' && e.window === 500000 && e.sid == null), 'said to every page, as no one conversation\'s');
+  assert.equal(JSON.parse(readFileSync(join(base, 'cfg-room-default', 'config.json'), 'utf8')).compact.window, 500000);
+  assert.equal(a.engine.hello().compact.window, 500000);
+  assert.ok((await a.cmd({ cmd: 'audit.tail', n: 30 })).entries.some((x) => x.kind === 'compact.set' && x.window === 500000));
   a.done();
   // the next conversation is given what was chosen
-  createStore(join(base, 'cfg-room-chosen')).setConfig({ compact: { window: 300000 } });
+  createStore(join(base, 'cfg-room-chosen')).setConfig({ compact: { window: 150000 } });   // (offered no more, 0.3.51, and still held)
   const b = await room('room-chosen');
-  assert.equal((await spawnOf(b, 'room-chosen')).compactWindow, '300000');
+  assert.equal((await spawnOf(b, 'room-chosen')).compactWindow, '150000');
   b.done();
   // 0: left to Claude Code, which is told nothing
   createStore(join(base, 'cfg-room-whole')).setConfig({ compact: { window: 0 } });
@@ -380,8 +380,8 @@ await ok('a conversation is started with a room of 200,000 tokens unless the per
   for (const [i, bad] of [50000, -5, 1e21, '300000', null, 250000.5].entries()) {
     createStore(join(base, `cfg-room-bad${i}`)).setConfig({ compact: { window: bad } });
     const e = await room(`room-bad${i}`);
-    assert.equal(e.engine.hello().compact.window, 200000, String(bad));
-    assert.equal((await spawnOf(e, `room-bad${i}`)).compactWindow, '200000', String(bad));
+    assert.equal(e.engine.hello().compact.window, 250000, String(bad));
+    assert.equal((await spawnOf(e, `room-bad${i}`)).compactWindow, '250000', String(bad));
     e.done();
   }
   // set outside y3k (the engine's own environment): left as it is, and said so

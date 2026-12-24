@@ -16,7 +16,7 @@
 // their tap, every time (main.js handle, `said`).
 
 import { openableUrl } from './tags.mjs';
-import { versionAtLeast } from './life.js';   // the one comparison of y3kode's versions
+import { versionAtLeast } from './version.mjs';   // the one comparison of y3kode's versions
 
 export const ENGINE_OPENS = '0.3.27';   // the first y3kode that answers browser.open
 const CHIP_MS = 12000;                  // how long a chip waits for a tap before the next one shows

@@ -877,7 +877,7 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   const opts = Array.from(roomy.querySelectorAll('button.cx-roomopt'));
   assert.deepEqual(opts.map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['150k', 'false'], ['200k', 'true'], ['300k', 'false'], ['500k', 'false'], ['whole window', 'false']]);
   assert.match(roomy.textContent, /Makes room at/);
-  assert.match(roomy.textContent, /a smaller room spends your plan slower, and forgets detail sooner\. It holds from the next time a conversation starts\./);
+  assert.match(roomy.textContent, /Long, busy work spends least at 300k\. It holds from the next time a conversation starts\./);
   opts[1].click();
   assert.equal(chose, null, 'the one already chosen asks nothing');
   opts[2].click();
@@ -2718,6 +2718,33 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(document.activeElement.textContent, '500k', 'the keyboard left the option that was chosen');
       assert.equal(document.activeElement.getAttribute('aria-pressed'), 'true', 'and it shows as chosen');
       assert.equal(asked('session.send').length, 0);
+      // staying awake while there is work (y3kode 0.3.52): drawn once the engine says it can; under the switch, what
+      // holds at this moment; a press goes to the engine; one that cannot is offered no switch
+      assert.equal(el.querySelector('div.cx-awake'), null, 'an engine that has said nothing of it');
+      cv._feed({ type: 'awake.changed', able: true, on: true, held: 'wait', why: 'keep', plugged: false });
+      tick();
+      const awakeRow = () => el.querySelector('div.cx-awake');
+      assert.match(awakeRow().textContent, /^Stays awake while there is workonoffOn battery it stays awake only while a turn is running\. Plugged in, it stays awake for work that waits too\. The screen still sleeps, and a closed lid still puts the computer to sleep\.$/);
+      assert.deepEqual(Array.from(awakeRow().querySelectorAll('button.cx-roomopt')).map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['on', 'true'], ['off', 'false']]);
+      cv._feed({ type: 'awake.changed', able: true, on: true, held: 'work', why: 'turn', plugged: true });
+      tick();
+      assert.match(awakeRow().textContent, /Awake now: a turn is running\./);
+      Array.from(awakeRow().querySelectorAll('button.cx-roomopt')).find((b) => b.textContent === 'on').click();
+      await settle();
+      assert.equal(asked('awake.set').length, 0, 'the one already chosen asks nothing');
+      Array.from(awakeRow().querySelectorAll('button.cx-roomopt')).find((b) => b.textContent === 'off').click();
+      await settle();
+      assert.deepEqual(asked('awake.set').map((o) => o.on), [false]);
+      cv._feed({ type: 'awake.changed', able: true, on: false, held: null, why: null, plugged: null });
+      tick();
+      assert.match(awakeRow().textContent, /Off: this computer goes to sleep when it is idle, and the work stops with it\./);
+      assert.equal(awakeRow().querySelector('button.cx-roomopt.on').textContent, 'off');
+      cv._feed({ type: 'awake.changed', able: true, on: true, held: null, why: null, plugged: null });
+      tick();
+      assert.match(awakeRow().textContent, /Nothing to stay awake for right now\./);
+      cv._feed({ type: 'awake.changed', able: false, on: true, held: null });
+      tick();
+      assert.equal(awakeRow(), null, 'an engine that cannot hold it awake offers no switch');
       el.focus();
       // Escape closes it, and the keyboard goes back to the ring
       press(document.activeElement, 'Escape');
@@ -2725,6 +2752,12 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(ring.getAttribute('aria-expanded'), 'false');
       assert.equal(document.activeElement, ring);
       assert.equal(asked('permission.answer').length, 0, 'Escape there closed only the panel');
+      // "Compact session" says what to keep, as the page does when it asks by itself (it went bare until 24 Dec 2026)
+      press(ring, 'Enter');
+      $('div.cv-meters').dispatch('keydown', { key: 'Enter', target: ring });
+      Array.from($('div.cx-panel').querySelectorAll('button.cx-btn')).find((b) => b.textContent === 'Compact session').click();
+      await settle();
+      assert.deepEqual(asked('session.send').map((o) => o.text.slice(0, 40)), ['/compact Keep what matters to continuing']);
       cv.close();
     } finally {
       Date.now = realNow;
@@ -5331,6 +5364,22 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.equal(cv._keep()?.on, true);
       assert.equal($('button.cv-keep').getAttribute('aria-pressed'), 'true');
       assert.match($('div.cv-keepnote').textContent, /Keeping going · nothing is waiting; it chooses what to do next at/);
+      // (y3kode 0.3.52) a turn the connection cut off: it says when it tries again; and, beside whatever it waits
+      // for, that the computer would be asleep by then, when it would be
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 60e3, reason: 'net' }, paused: null, fails: 0 });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, /^Keeping going · the connection dropped; it tries again at \S+ ?\S* · switch off$/);
+      cv._feed({ type: 'awake.changed', able: true, on: true, held: 'wait', why: 'keep', plugged: false });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, / · on battery this computer sleeps when it is idle: plug it in to keep going · switch off$/);
+      cv._feed({ type: 'awake.changed', able: true, on: false, held: null, why: null, plugged: null });
+      tick();
+      assert.match($('div.cv-keepnote').textContent, / · this computer may be asleep by then: staying awake is switched off · switch off$/);
+      cv._feed({ type: 'awake.changed', able: true, on: true, held: 'wait', why: 'keep', plugged: true });
+      tick();
+      assert.doesNotMatch($('div.cv-keepnote').textContent, /asleep|battery/, 'plugged in and held: nothing to warn of');
+      cv._feed({ type: 'awake.changed', able: false, on: true, held: null });
+      tick();
       // the engine says what it waits for: the limit, then the line it sent
       cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 3600e3, reason: 'limit' }, paused: null, fails: 0 });
       tick();

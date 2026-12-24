@@ -991,7 +991,7 @@ ok('each kind has a body of its own, and every option is named in it: none does 
     const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`);
     assert.ok(figure.includes(`import { create${Name} } from './bodies/${kind.id}.js';`), 'figure.js has the ' + kind.id);
     assert.ok(new RegExp(`\\b${kind.id}: create${Name}\\b`).test(figure), 'and makes it');
-    assert.ok(src.includes(`export function create${Name}(look, { lite = false } = {})`), kind.id + ' is made from a look');
+    assert.ok(src.includes(`export function create${Name}(look, { lite = false${kind.id === "human" ? ", as = null" : ""} } = {})`), kind.id + " is made from a look");   // (`as`: a person of the town, folk.js)
     for (const c of kind.choices) {
       assert.ok(new RegExp(`\\blook\\.${c.id}\\b`).test(src), `the ${kind.id} reads its ${c.id}`);
       if (c.swatch) continue;                          // a colour is looked up in its table (kinds.js), not named
@@ -2729,7 +2729,7 @@ ok('the board key: R, and the pad\'s left on the cross; the view wires the ships
   const b = I.defaults(); assert.deepEqual(b.keys.board, ['KeyR', '']); assert.equal(b.pad.board, 14);
   assert.ok(I.ACTIONS.find((a) => a.id === 'board')?.note);
   const view = read('src/game/view.js');
-  for (const line of ['id="game-ship-list"', 'if (inp.board) boardOrLeave();', 'stepShip(K.aboard,', 'carry(K.aboard, body);', 'hands: down || K.aboard || body.light ? {}']) assert.ok(view.includes(line), 'view.js lacks ' + line);
+  for (const line of ['id="game-ship-list"', 'if (inp.board) boardOrLeave();', 'stepShip(K.aboard,', 'carry(K.aboard, body);', 'hands: down || K.aboard || body.light || K.place === \'town\' ? {}']) assert.ok(view.includes(line), 'view.js lacks ' + line);
   assert.ok(read('src/game/ships/skiff.js').includes("from '../ships.js'"), 'the skiff drawn is not the numbers\' skiff');
   assert.ok(read('src/game/ships/dart.js').includes("from '../ships.js'"), 'the dart drawn is not the numbers\' dart');
   assert.ok(read('src/game/ships/dhow.js').includes("from '../ships.js'"), 'the dhow drawn is not the numbers\' dhow');

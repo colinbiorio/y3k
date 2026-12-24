@@ -139,7 +139,7 @@ async function start() {
     handOver(next, restartArgs(argv, port));
   };
   const engine = createEngine({ store, consent: desk.ask, withdraw: desk.withdraw, onNotice: (t) => say(`  · ${t}`), door: () => (port ? `http://127.0.0.1:${port}` : null),
-    update: { site: siteOrigin(site), root: engines, restart: restartInto } });
+    update: { site: siteOrigin(site), root: engines, restart: restartInto }, awake: {} });
   const http = createHttp({
     engine, pairing, origins, desk,
     // Once a browser is connected, a stale code being tried (a second tab, an
