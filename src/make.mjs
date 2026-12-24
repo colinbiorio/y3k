@@ -154,6 +154,15 @@ export function readMade(text, colorOf, odd = null) {
   }
   return out.length ? out : null;
 }
+/** One part as only what was read of it: a word nothing understood is left out, so text meant for nobody cannot travel in it. */
+export function tidyPart(piece, colorOf) {
+  const odd = []; if (!readMade(piece, colorOf, odd)) return null;
+  const q = /["“”]([^"“”]{1,600})["“”]/.exec(piece), src = q ? piece.slice(0, q.index) + ' ' + piece.slice(q.index + q[0].length) : piece, un = new Set(odd);
+  let letters = q ? ` "${q[1]}"` : '';
+  const out = (src.toLowerCase().match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|[-+]?(?:\d+\.?\d*|\.\d+)|[a-z]+/g) || []).filter((t) => !un.has(t))
+    .map((t) => { if (letters && ['word', 'math'].includes(KIND_OF[t])) { t += letters; letters = ''; } return t; });
+  return out.join(' ');
+}
 
 // Said back in the words it was written in: what the presence reads of itself,
 // and what a kept form is kept as.

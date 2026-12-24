@@ -86,6 +86,15 @@ takePairingFromHash();
 // opens once the account is known (revealCode); the address bar is cleaned
 // now, so a reload lands on home like any other.
 let codeAsked = location.hash === '#code';
+// A SHARED HOLOGRAM'S LINK (/h/<id>, server.mjs) comes in as ?h=<id>: watched as soon as the room is seen (watchAsked),
+// with an account or without. An account's address is cleaned, so a reload lands on home;
+// a guest's keeps it, to be passed on.
+let holoAsked = /^\?h=([0-9a-f-]{36})$/.exec(location.search)?.[1] || null;
+function watchAsked() {
+  const id = holoAsked; holoAsked = null; if (!id) return;
+  if (account) try { window.history.replaceState(null, '', location.pathname); } catch { /* stays; harmless */ }
+  holos.visit(id);
+}
 // WINDOW.history, always, in this file: `history` here is the conversation
 // (createHistory, below), and the bare name made both of these a TypeError,
 // so #code and ?auth_error stayed in the address bar for every reload.
@@ -441,11 +450,13 @@ enterApp.now = function enterAppNow() {
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
     showThinking();         // and what is thinking, under the house's name
-    if (!account) greetGuest(); // a guest lands next to something alive, if anything is
+    const watching = !!holoAsked;   // they came to see one thing: nothing else is put in front of it
+    if (watching) (veil ? veil.opened : Promise.resolve()).then(watchAsked);
+    if (!account && !watching) greetGuest(); // a guest lands next to something alive, if anything is
     // …and an account whose presence has nothing to think with is offered
     // one, once its own sign-in has had a moment to answer (checkOwnBrain),
     // counted from when the room is seen
-    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
+    else if (!watching) (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
     await coded;
   })();
   veil?.until(made);
@@ -718,6 +729,11 @@ if (hasBeen()) intro.prepare();
   // a sign-in by hand that is on its way to end); and while the site has not
   // answered, the card says so and the door goes on asking.
   door.watch();
+  // a shared hologram plays for anyone: the guest's door is pressed for them, unless this browser keeps something a guest's
+  // entry would forget, or the site has not said who this is. Then the card stands, and it plays after it.
+  if (holoAsked && !keptForAccount() && (await withTimeout(asked.then(() => true), 1, false)) && !loginEl?.classList.contains('gone') && door.press()) {
+    intro.dismiss(); document.body.classList.add('entered'); done(); curtain?.remove(); enterApp(); return;
+  }
 
   // NOT REMEMBERED. The wordmark pours itself into being out of a droplet, and
   // the rest of the card surfaces behind it a beat later — late enough that the
@@ -1425,6 +1441,7 @@ const codeLink = {
 const back = createBack({ onBack: () => showHome() });
 const social = createSocial({
   onView: (v) => (v === 'orb' ? back.home() : back.away()),
+  watchHolo: (id) => { showHome(); holos.visit(id); },   // a shared one, from its card on the feed
   code: codeLink,
   // the world's play button, bound late: `tend` is built a few lines down, and
   // these closures only run on a click, long after it exists
@@ -2804,7 +2821,11 @@ const holos = createHoloPlayer({
   give: () => { busy = false; if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
-  note: (text) => toast(text, 7000),
+  note: (text) => toast(text, 7000), consent,
+  // somebody else's, shared: a guest may watch too, and it is said in this browser's own voice. Not their presence's,
+  // whose words these are not, and never through a voice service, which would be their money.
+  guestMay: () => { const b = document.body.classList; return !busy && !currentSpeak && !aloud() && b.contains('in-home') && !b.contains('in-code') && !viewing(); },
+  plainSpeaker: (onEnd) => voice.speaker({ voiceId: 'browser', onStart: () => {}, onLevel: () => {}, onEnd }),
 });
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.

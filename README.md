@@ -31,7 +31,8 @@ of its own, hosted by their account. The rails around the room are its places.
   first scenes on while the rest is still being written. The
   movements it writes stay in its library and serve in ordinary speech too. In a
   few lines of a reply it also says how its body lives between words (`readLiving`):
-  they run every frame, feeling who is there, until it writes others.
+  they run every frame, feeling who is there, until it writes others. One its person
+  chooses to share is a post, with a link that plays for anyone (`/h/<id>`).
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
   [`MIND.md`](MIND.md)) — one memory (glimpse / short / long, consolidated by
   the presence itself), intentions, reflection, a journal, a shelf of whole

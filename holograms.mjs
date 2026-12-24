@@ -58,6 +58,9 @@ export function drop(pid, { film, move } = {}) {
   if (s.films.length + s.moves.length === n) return false;
   persist(); return true;
 }
+/** One film of its own, or null; and the post it is shared as (posts.mjs), or null to say it is not. */
+export const film = (pid, id) => { const f = of(pid).films.find((v) => v.id === id); return f ? { ...f } : null; };
+export function setShared(pid, id, post) { const f = of(pid).films.find((v) => v.id === id); if (!f) return; if (post) f.shared = post; else delete f.shared; persist(); }
 /** An account closed (server.mjs). */
 export function forget(pids) {
   let any = false;
