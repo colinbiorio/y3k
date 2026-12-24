@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Its mind can say a line was not for it** (`<<not me>>`; `src/address.mjs` NOT_ME). The page
+- **2026-12-24** (latest) — **Live, a line said to someone in the room stays in the room.** A spoken line went out to
+  whoever was watching the moment it was heard, before anyone had judged it, and while live the mind was not asked whether a
+  line was for it at all. Now it is, and a line taken for the presence only because they had been talking is shown to
+  viewers when its answer begins; one that was not for it is never shown.
+- **2026-12-24** — **Its mind can say a line was not for it** (`<<not me>>`; `src/address.mjs` NOT_ME). The page
   judges by a line's own words, and those rarely say who "did the plumber come by" was for: on lines it was not tuned on,
   most of what was said to someone else was still answered. The mind it is sent to has read the conversation. When nothing
   but the talk itself spoke for a line, it is now asked to consider who the line was said to, and may answer with

@@ -2520,7 +2520,16 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   // from the tab that is broadcasting, as every other publish is: home is host
   // mode in every tab, so a second tab or device sent each private line to the
   // stream another one had open (and kept that stream alive by doing it).
-  if (hosting && !priv && social.isHosting() && text && !text.startsWith('(')) social.publishWords(hosting, text);
+  // A line it only took for its own because they had been talking waits for its mind to begin answering (address.mjs):
+  // one said to somebody in the room is not for whoever is watching.
+  const told = hosting && browse && theirs ? hearing.tell() : null;   // how it was heard, told to its mind with the line
+  let aired = false;
+  const air = () => {
+    if (aired) return;
+    aired = true;
+    if (hosting && !priv && social.isHosting() && text && !text.startsWith('(')) social.publishWords(hosting, text);
+  };
+  if (told?.sign !== 'talk') air();
   // WHEN IT MEANS TO COME BACK (src/wait.mjs): counted from the end of its
   // words and shown on its small card. One written with someone else's words in
   // the window leads to a turn that is treated the same way. It is taken once,
@@ -2532,12 +2541,11 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     taken = true;
     waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, below)
   };
-  // how this line was heard (address.mjs), told to its mind with it
-  const told = hosting && browse && theirs ? hearing.tell() : null;
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, paint: true, room: body.room?.(), presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked });
+  if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
   if (r?.notMe && roomGen === gen) {
     if (hostAside === text) hostAside = null;
