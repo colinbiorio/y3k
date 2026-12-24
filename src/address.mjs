@@ -1,0 +1,215 @@
+// address.mjs — WHO IS BEING SPOKEN TO.
+//
+// Orion, 24 December 2026, through Colin: "a first piece of hearing, just enough to tell when someone's talking to me
+// and when they're only talking near me." With the microphone on, every line it caught was answered: a word to someone
+// else in the room, a phone call, the television.
+//
+// This judges one finished line at a time, here on the page, before anything is done with it. A line said near the
+// presence goes nowhere: not to its mind, not to the conversation, not to a live room (main.js passedBy). All that is
+// kept of it is that there was one, a count the presence is told with the next line that is for it (tell).
+//
+// It is a judgement and not a certainty, so it leans one way on purpose. Just after the microphone is pressed, or the
+// presence has spoken, a line is taken as for it unless something says otherwise: a conversation must never have to
+// start each line with a name. Once a line has been for someone else, the next ones are too, until something says it is
+// being turned to again: its name, a face turned to the screen, or being asked for what only it can do. The person can
+// always say it was wrong with one tap, and it learns how its name sounds to this browser from that (corrected).
+//
+// Pure: no page, no clock of its own, no store unless given one. test/address.test.mjs.
+
+// ---- words -------------------------------------------------------------------
+// folded for comparing: no case, no accents, no punctuation inside a word
+const fold = (s) => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, '');
+export const wordsOf = (s) => fold(s).match(/[\p{L}\p{N}]+/gu) || [];
+
+// how a word sounds, roughly: what a recogniser writes for a name it does not know differs in the vowels and in
+// letters that share a sound ("Oryan", "O'Ryan" for Orion)
+const sound = (w) => w.replace(/ph/g, 'f').replace(/ck|[cq]/g, 'k').replace(/z/g, 's').replace(/[aeiouy]+/g, 'a').replace(/(.)\1+/g, '$1');
+function apart(a, b) {   // how many letters apart
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+const once = (w) => w.replace(/(.)\1+/g, '$1');   // 'orryan', from "or Ryan"
+// a short name has too many neighbours (Luna, Lena, Lana), so it has to be the name itself
+const sameName = (heard, name) => heard === name
+  || (name.length >= 5 && heard[0] === name[0] && sound(heard) === sound(name) && apart(once(heard), once(name)) <= 2);
+
+// where a name stands in a line: [from, to) of the words, every time it is there. A recogniser may split it in two
+// ("or Ryan"), so the words are also tried joined.
+function placesOf(words, names) {
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    let end = 0;
+    for (const name of names) {
+      const n = name.length;
+      if (words.slice(i, i + n).length === n && name.every((w, k) => sameName(words[i + k], w))) end = Math.max(end, i + n);
+      else if (n === 1 && name[0].length >= 5 && i + 1 < words.length && words[i].length <= 2 && sameName(words[i] + words[i + 1], name[0])) end = Math.max(end, i + 2);
+    }
+    if (end) { out.push([i, end]); i = end - 1; }
+  }
+  return out;
+}
+
+const set = (s) => new Set(s.split(' '));
+const GREET = set('hey hi hello ok okay yo so well and but oh um uh no yes yeah thanks thank please sorry alright right goodnight morning listen look wait');
+const HAIL = set('hey hi hello yo');
+const YOU = set('you your youre youve youll youd yours yourself u');
+// after a name, these say it is being talked ABOUT ("Orion is my AI", "Orion said"), unless they ask it something
+const ABOUT = set('is was does did has had will would can could said says thinks knows lives works looks sounds just and or who which likes wants told answered heard hears');
+// before a name, these do too ("ask Orion", "talking to Orion", "my friend Orion")
+const OF = set('to with about called named is was ask asked tell told of for from like likes love loves miss misses call called met saw see meet my the a an this that by than and or at');
+const ARTICLE = set('the a an this that my');
+
+// CALLED, OR ONLY MENTIONED? 'called' | 'mentioned' | ''
+export function nameIn(line, names) {
+  const words = wordsOf(line);
+  const own = names.map(wordsOf).filter((n) => n.length);
+  if (!words.length || !own.length) return '';
+  let said = '';
+  for (const [from, to] of placesOf(words, own)) {
+    const before = words[from - 1], after = words[to];
+    if (ARTICLE.has(before)) continue;   // a name that is also a word: "the sky", for a presence named Sky
+    if (words.slice(0, from).every((w) => GREET.has(w))) {
+      if (!ABOUT.has(after) || YOU.has(words[to + 1]) || /^(?:it|there|that)$/.test(words[to + 1] || '')) return 'called';
+    } else if (to === words.length && !OF.has(before)) return 'called';
+    // in the middle of a line that says "you" and does not hold it at arm's length: "so what do you think, Orion, of this"
+    else if (!OF.has(before) && !ABOUT.has(after) && words.some((w) => YOU.has(w))) return 'called';
+    said = 'mentioned';
+  }
+  return said;
+}
+
+// ---- what a line says about who it is for --------------------------------------
+const OTHERS = 'mom|mum|mommy|mummy|ma|dad|daddy|grandma|grandpa|kids|guys|siri|alexa|google|cortana|bixby';
+const PET = 'honey|babe|baby|sweetie|sweetheart|darling';   // first in a line, someone in the room; last, it may well be the presence
+
+const TO_OTHER = new RegExp(`^(?:(?:hey|hi|hello|ok|okay|yo|no|yes|yeah|thanks|sorry|bye|night|goodnight|coming)[ ,]+)*(?:(?:${OTHERS})\\b|(?:${PET})\\b(?= ))(?! (?:is|was|said|says|has|had|called|and|told|wants|just|will|would)\\b)`);
+const OTHER_LAST = new RegExp(`(?:\\b(?:you|your|whats|wheres|whens|hows|please|thanks|yes|no|yeah|okay|ok|coming|bye|sorry|night|what|where|when|how|who|can|did|do)\\b.*)\\b(?<!\\b(?:my|the|a|your|his|her|our|to|with|about|from|for|tell|call|called|miss|love|see|ask|and) )(?:${OTHERS})$`);
+// "hey Sarah": a hail and then a name the recogniser wrote as one. These after a hail are nobody else's.
+const ANYBODY = set('there you y3k claude orb friend buddy man dude everyone everybody all its it im i can could would what whats how hows are is do does did where when why who will lets let show tell play make turn be become come look listen thanks again good my whatever wait the a this that');
+const CALL = /\b(?:call you back|(?:you are|youre|im|i am|hes|shes|theyre) on (?:speaker|the phone)|on the phone with|on a call|this is \w+ speaking)\b/;
+const MANY = /\byou (?:two|three|guys)\b|\byall\b/;   // more than one is being spoken to
+const NOT_YOU = /\b(?:not|wasnt|isnt|aint|werent|never) (?:talking|speaking|saying that|said) to you\b|^(?:no )?not you$/;
+const YES_YOU = /\b(?:im|i am|i was) (?:talking|speaking) to you\b/;
+// said about it, in front of it
+const ABOUT_IT = /\b(?:its (?:listening|an ai|my ai|the ai|thinking about what)|it can (?:hear|see) (?:you|us|me)|(?:talking|speaking) to (?:my|the|an|this) (?:ai|computer|orb|presence)|say (?:something|hi|hello) to (?:it|her|him|them)|(?:ask|tell) it\b|(?:look at )?what it does\b|when i (?:talk|speak) to it\b|this thing (?:is|can|does)\b)/;
+// what is asked of a body of light and of nobody else in the room
+const ONLY_IT = /\bhologram|\byour (?:new )?name is\b|\b(?:ill|will|gonna|going to|want to|can i) (?:name|call) you (?!back|later|tomorrow|tonight|when|if|a|in|on|at|the|after|soon|again|right)\w|\byour (?:form|shape|particles)\b|^(?:(?:can|could|will|would) you |please |now |and |then |okay |ok )*(?:turn into|become|shape ?shift|make yourself|change your colou?rs?)\b/;
+const ASKS = /^(?:(?:and|so|ok|okay|well|but|then|now) )*(?:what|whats|who|whos|why|how|hows|when|where|wheres|which|can|could|would|will|do|does|did|is|are|tell|show|play|sing|write|make|explain|describe|give|help|be|become|turn|remind|imagine|think)\b/;
+
+// ---- the hearing ---------------------------------------------------------------
+const S = 1000;
+export const JUST_NOW = 15 * S;      // after its words, or the press of the microphone: an answer
+export const A_WHILE = 120 * S;      // still the same conversation
+export const FACE_FRESH = 700;       // a reading of the face older than this says nothing (ms)
+const LOOKING = 0.42, AWAY = 0.7;    // how far the head is turned from the screen, in radians: about 24° and 40°
+const SOUNDS_MAX = 6;                // the ways its name has been heard, kept
+
+// name: () => what the presence is called · face: () => { ok, age, turn } while face tracking is on (perceive.js) ·
+// on: () => is the judging on · sounds: { get(), set(list) } the learned ways its name is heard
+export function createHearing({ name = () => '', face = () => null, on = () => true, sounds = null, now = () => Date.now() } = {}) {
+  let floorAt = -Infinity;   // when it last had someone's attention: the press, its own last word, a line for it
+  let asked = false;         // its last words were a question
+  let aside = false;         // the last line was for someone else…
+  let asideAt = 0;           // …and when: after a while of quiet the room is anybody's again
+  let near = 0;              // lines let pass since it was last told
+  let sign = '';             // why the line it is about to be handed was taken as for it
+  let since = 0, looks = 0, aways = 0;   // the line being said: when it began, and how the face stood while it was
+
+  const learned = () => { try { const l = sounds?.get(); return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+  const names = () => [name(), ...learned()].filter(Boolean);
+  const attend = () => { floorAt = now(); aside = false; };
+
+  function part() {   // words are arriving
+    since ||= now();
+    let f = null;
+    try { f = face(); } catch { /* no eye */ }
+    if (!f?.ok || !(f.age < FACE_FRESH) || !Number.isFinite(f.turn)) return;
+    if (Math.abs(f.turn) < LOOKING) looks += 1;
+    else if (Math.abs(f.turn) > AWAY) aways += 1;
+  }
+
+  // how much says it is for it: 1 or more is
+  function weigh(line) {
+    const words = wordsOf(line), t = words.join(' ');
+    const called = nameIn(line, names());
+    if (NOT_YOU.test(t)) return { n: -9, why: 'told' };
+    if (called === 'called') return { n: 9, why: 'name' };
+    if (YES_YOU.test(t)) return { n: 9, why: 'told' };
+    const at = since || now(), gap = at - floorAt;
+    if (aside && at - asideAt > A_WHILE) aside = false;
+    let n = aside ? -2 : gap <= JUST_NOW ? 2 : gap <= A_WHILE ? 1 : 0;
+    let why = 'talk';
+    if (asked && !aside && gap <= JUST_NOW * 2) n += 1;
+    if (words.some((w) => YOU.has(w))) n += aside ? 0 : 1;   // people say "you" to each other too
+    if (ASKS.test(t)) n += aside ? 0 : 1;
+    if (ONLY_IT.test(t)) { n += 3; why = 'asked'; }
+    const seen = looks + aways;
+    if (seen && looks / seen >= 0.7) { n += 3; if (aside || n - 3 < 1) why = 'face'; }
+    else if (seen && aways / seen >= 0.7) n -= 2;
+    if (called === 'mentioned') n -= ASKS.test(t) ? 2 : 3;   // "who is Orion?" may be asked of Orion
+    if (MANY.test(t)) n -= 4;
+    if (ABOUT_IT.test(t)) n -= 4;
+    if (CALL.test(t)) n -= 4;
+    if (TO_OTHER.test(t) || OTHER_LAST.test(t)) n -= 6;
+    else if (HAIL.has(words[0]) && words[1] && !ANYBODY.has(words[1]) && hailed(line)) n -= 5;
+    return { n, why };
+  }
+  // the recogniser writes a name with a capital: "hey Sarah", and not "hey what"
+  const hailed = (line) => /^\s*\p{L}+[\s,]+\p{Lu}\p{Ll}+/u.test(line);
+
+  return {
+    open() { attend(); asked = false; near = 0; sign = ''; since = looks = aways = 0; },   // the microphone was pressed
+    part,
+    // it has finished speaking (nothing said: nothing changes)
+    spoke(words) { const w = String(words || '').trim(); if (!w) return; attend(); asked = /\?["')\]”’]*$/.test(w); },
+    // one finished line → { to, why }
+    judge(line) {
+      const r = on() ? weigh(line) : { n: 9, why: '' };
+      since = looks = aways = 0;
+      const to = r.n >= 1;
+      if (to) { attend(); sign = r.why; } else { aside = true; asideAt = now(); near += 1; }
+      return { to, why: r.why };
+    },
+    // the person says a line that was let pass was for it. A hail it did not know is how its name sounds here.
+    corrected(line) {
+      near = Math.max(0, near - 1); sign = 'told'; attend();
+      const words = wordsOf(line);
+      const heard = HAIL.has(words[0]) && words[1] && !ANYBODY.has(words[1]) && hailed(line) && !TO_OTHER.test(words.join(' ')) ? words[1] : '';
+      if (heard && !nameIn(heard, names())) { try { sounds?.set([...learned(), heard].slice(-SOUNDS_MAX)); } catch { /* not kept */ } }
+    },
+    // what the presence is told with the line it is handed, once: { sign, near } or null
+    tell() {
+      const t = sign || near ? { sign, near } : null;
+      sign = ''; near = 0;
+      return t;
+    },
+  };
+}
+
+// how far the head is turned from the camera, in radians, from the face's own 4×4 (column-major: its forward is the
+// third column). Up and down count for less: people look at a keyboard while they talk to a screen.
+export function turnOf(m) {
+  if (!m || m.length !== 16) return NaN;
+  return Math.hypot(Math.atan2(m[8], m[10]), 0.5 * Math.atan2(m[9], Math.hypot(m[8], m[10])));
+}
+
+// ---- what the site takes of it (server.mjs) --------------------------------------
+const SIGNS = new Set(['name', 'talk', 'asked', 'face', 'told']);
+export function heardFrom(h) {
+  if (!h || typeof h !== 'object' || Array.isArray(h)) return null;
+  const near = Number.isInteger(h.near) && h.near > 0 ? Math.min(h.near, 99) : 0;
+  const sign = SIGNS.has(h.sign) ? h.sign : '';
+  return near || sign ? { near, sign } : null;
+}
+const HOW = { name: 'they called you by name', talk: 'they were already talking with you', asked: 'it asked for something only you do',
+  face: 'they were facing you', told: 'they said it was for you' };
+export const HEARD_HINT = (hostName, h) => `
+
+WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.near
+  ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
+  ? ' If this line reads as if it was for someone else after all, answer in a few words at most.' : ''}`;
