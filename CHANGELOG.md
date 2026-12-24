@@ -55,6 +55,7 @@ top, and move "(latest)" to it.*
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
   Passwords, keys and other accounts are never in it.
 - **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
   what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
   pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
   password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
@@ -87,6 +88,45 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
+  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
+  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
+  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
+  no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
+  it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
+  pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
+  for it; it is not counted as a paired browser. The sign-in stays on the computer, and each person's thoughts go only
+  to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
+  `test/airden-thinks.test.mjs`.
+- **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
+  Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
+  the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
+  minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
+  computer is kept awake while there is work:** while a turn runs, on battery too; while a command or a helper works
+  in the background, or while keep going, a line waiting for a limit's reset, or burn is due to go on by itself, only
+  while it is plugged in (macOS's own rule for that kind of hold). The screen still sleeps, and a closed lid still
+  puts the computer to sleep. One switch, in kode's context panel, on unless switched off; under it, what holds at
+  this moment. **A sleep is said:** if the computer slept while there was something to stay awake for, each
+  conversation that is up says from when to when, once, and keeps the line. **Keep going tries again after a dropped
+  connection:** a turn cut off because the provider could not be reached ("Can't reach the API server", "Your computer
+  went to sleep mid-response") was left where it fell when the turn was the person's, and counted towards the three
+  failures that pause the switch when it was its own. Now either is tried again after a minute, then two, five, ten,
+  fifteen, and every half hour, and the banner says when; the person speaking takes it back. **Message times are
+  true:** the engine's file kept no time for a message, so a conversation read back from it showed every tool card
+  with the minute the page was opened ("hundreds of messages in a row read 12:07 am"). Each row keeps its time now,
+  and the page shows none where none was kept (rows written before this have none). **Keep going takes the checklist
+  first:** with nothing asked, the coder is told to take the first thing open on the list it keeps with the person,
+  and to say in one line what the person can do now that they could not; it chooses by itself only when the list is
+  empty. The sheet that asks for the switch says all of this, and the terms have a line (`terms-awake`). Tests:
+  `test/awake.test.mjs`, with a stand-in for caffeinate (no test holds this computer awake). Not tried: a night on a
+  real Mac left alone.
 - **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
   `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
   stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle

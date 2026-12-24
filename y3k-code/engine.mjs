@@ -5,6 +5,7 @@
 // Transports (http.mjs for the companion, the desktop's IPC host) do nothing but
 // authenticate, pass commands to `handle()` and stream `subscribe()`/`since()`.
 
+import { createEarlier } from './earlier.mjs';
 import { randomBytes, createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -35,6 +36,7 @@ import { createHours } from './hours.mjs';
 import { SITE_ORIGINS } from './http.mjs';
 import { createKeeper } from './keep.mjs';
 import { createWaker } from './wake.mjs';
+import { createAwake, sleptLine } from './awake.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
@@ -43,7 +45,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.51';   // 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.54';   // 0.3.54: AIRDEN MAY THINK HERE: 4irden.com may ask for a thought on the person's own sign-in, with their yes, and for nothing else (http.mjs THINK_ORIGINS). 0.3.53 (24 Dec 2026): THE CODER LOOKS EARLIER: `earlier` searches its own conversation's record for the exact thing a summary lost (earlier.mjs).   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -271,7 +273,7 @@ export function handsNote({ host = '' } = {}) {
 const SHELL_SHOWN = 400;   // the longest line the person is asked about whole (shell.run)
 const SHELL_DRAIN_MS = 250;   // after the shell exits, how long its output may still come (shell.run)
 
-export function createEngine({ store, consent, withdraw = null, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform(), outward: outwardWith = {} } = {}) {
+export function createEngine({ store, consent, withdraw = null, env = process.env, bins = {}, now = () => Date.now(), onNotice, door = () => null, update = null, keep = {}, wake = {}, totalMem = totalmem(), openUrl = null, lookupName = null, handsRoom = HANDS_ROOM, system = platform(), outward: outwardWith = {}, awake: awakeWith = null } = {}) {
   const bus = createBus();
   const audit = createAudit(store.auditDir);
   const sessions = new Map(); // sid → { sid, provider, cwd, adapter, coalescer, handoff, title, started, mode }
@@ -291,6 +293,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     selfOf: (sid) => !!sessions.get(sid)?.self,
     // the presence's hands (0.3.27) are given the look, a public page as a picture (look.mjs, below)
     handsOf: (sid) => !!sessions.get(sid)?.hands, look: (sid, a) => looker.shoot({ sid, ...a }),
+    // a kode conversation's own record, searched by the coder in it (0.3.53, earlier.mjs)
+    earlier: (sid, q) => earlier.search(sid, q),
     // and the push (0.3.35), their work to its GitHub repository with the person's yes (outward.mjs, below)
     push: (sid, a, o) => {
       const s = sessions.get(sid);
@@ -301,6 +305,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   const selves = new Map();   // sid → cleanSelf
   // whose each conversation is (ownerHash), from the index and every session begun since; null for one begun before
   const owners = new Map();
+  const earlier = createEarlier({ fileOf: (sid) => eventsFile(sid), meta: (sid) => ({ ownerH: owners.get(sid) || null, aside: !!sessions.get(sid)?.aside }) });
   const ownerOf = (sid) => (typeof sid === 'string' ? owners.get(sid) || null : null);
   const withOrb = (m, sid) => {
     const base = door();
@@ -480,7 +485,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       const kept = hideIn(e.type === 'message.user' ? { ...e, text: hideSaid(e.text) } : e);
       try { appendFileSync(eventsFile(s.sid), JSON.stringify(kept) + '\n', { mode: 0o600 }); } catch { /* ignore */ }
     };
-    const out = (ev) => { const seq = bus.emit({ ...ev, sid: s.sid }); persist({ ...ev, sid: s.sid, seq }); };
+    // (0.3.52) each row keeps the time it was said, the same one the page was told: read back later, a message
+    // says when it was, not when the page was opened
+    const out = (ev) => { const t = typeof ev.t === 'number' ? ev.t : Date.now(); const seq = bus.emit({ ...ev, sid: s.sid, t }); persist({ ...ev, sid: s.sid, seq, t }); };
     s.coalescer = createCoalescer(out, 25);
     s.asks = new Set();   // its cards waiting for the person's answer, by requestId (questionOpen, 0.3.36)
     return (ev) => {
@@ -502,6 +509,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (ev.type === 'notice' && ev.code === 'signed-out' && s.auth === 'subscription') sawSignedOut(s.provider);
       keeper.onEvent(s, ev);
       waker.onEvent(s, ev);   // after a limit, go on by itself (wake.mjs)
+      if (ev.type === 'session.state') awake.look();   // a turn began or ended: held, or let go, from now (awake.mjs)
       // the models the client offered this plan: kept, so a screen with no
       // session open (Settings → Brain) can list them too (models.list)
       // (0.3.27: with each one's efforts and whether it has rapid, so the orb screen's effort list follows the model
@@ -643,6 +651,33 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     send: (s, text, attachments, handoff, auto) => send(s, text, attachments, handoff, auto), hold: (s, still) => holdForKeep(s, 'wake', still), held: (sid) => goingBack.has(sid),
     // (0.3.37) one model's own limit: moved one step down, then its line, where the person said so
     setModel: stepTo, modelOf: modelChosen, ...wake });
+  // THIS COMPUTER STAYS AWAKE WHILE THERE IS WORK (awake.mjs, 0.3.52): a turn running holds it awake, on battery too;
+  // work in the background, or the engine being due to go on by itself (keep going, a line armed for a reset, burn),
+  // holds it while it is plugged in. Only where the host said so (`awake`: the y3kode a person runs; a test's engine
+  // holds nothing). The switch is the person's, on unless they turned it off (config.json `awake`).
+  const awakeNeed = () => {
+    let background = false;
+    for (const s of sessions.values()) {
+      if (s.adapter?.state === 'running') return { level: 'work', why: 'turn' };
+      if ((s.adapter?.background | 0) > 0) background = true;
+    }
+    if (background) return { level: 'wait', why: 'background' };
+    const k = keeper.status();
+    if (k.on && !k.paused && k.waiting) return { level: 'wait', why: 'keep' };
+    if (waker.waiting()) return { level: 'wait', why: 'wake' };
+    if (burn.on()) return { level: 'wait', why: 'burn' };
+    return null;
+  };
+  const awake = createAwake({ able: !!awakeWith && system === 'darwin', on: () => store.config().awake?.on !== false, need: awakeNeed, now,
+    onChange: (st) => emit({ type: 'awake.changed', ...st }),
+    // it slept though there was something to stay awake for: said in every conversation that is up, and kept there
+    onSlept: (g) => {
+      const text = sleptLine(g);
+      audit.write('awake.slept', { from: g.from, to: g.to, held: g.held || null, plugged: g.plugged ?? null });
+      const live = [...sessions.values()].filter((s) => !s.hands && s.adapter?.state !== 'ended');
+      for (const s of live) { try { s.emit({ type: 'notice', level: 'info', code: 'slept', text }); } catch { /* the next one */ } }
+      if (!live.length) notice(text, 'info', 'slept');
+    }, ...(awakeWith || {}) });
   function reviveFor(k) {
     const rows = indexRead();
     const row = rows.find((r) => r.sid === k.sid && r.providerSessionId && !r.lost && !isHands(r))
@@ -661,7 +696,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   // id), so the page can pass them on while the turn is still going
   // ('brain.partial'). Gone when the turn ends; never more than two at once.
   const partials = new Map();
-  async function think({ provider, system, prompt, model, effort, tag, image }) {
+  // each site reads only its own thoughts, whatever tag it names
+  const tagOf = (tag, ctx) => (typeof tag === 'string' && tag ? `${ctx?.think || ''}|${tag}` : null);
+  async function think({ provider, system, prompt, model, effort, tag, image }, ctx = {}) {
     const p = PROVIDERS[provider];
     if (!THINKERS.includes(provider)) return { ok: false, code: 'unsupported', error: `${p?.label || 'That tool'} cannot think for your presence yet: only Claude Code can, with no tools.` };
     if (!detected[provider]) await detectOne(provider);
@@ -671,19 +708,20 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (why) return why;
     const auth = chooseAuth(provider, { config: store.config(), secrets: store.secrets() });
     if (auth.error) return { ok: false, code: auth.code, error: auth.error };
-    if (!store.config().ownBrain?.[provider]) {
+    // (a site that may only think was given its yes, by name, when it connected: http.mjs thinkOnly)
+    if (!ctx.think && !store.config().ownBrain?.[provider]) {
       if (!askingThink.has(provider)) askingThink.set(provider, ask('brain.own', { label: p.label }).finally(() => askingThink.delete(provider)));
       if (!(await askingThink.get(provider))) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
       store.setConfig({ ownBrain: { ...(store.config().ownBrain || {}), [provider]: true } });
     }
     if (thinking >= 2) return { ok: false, code: 'busy', error: 'Your presence is already thinking twice over — try again in a moment.' };
     thinking++;
-    const keyed = typeof tag === 'string' && tag ? tag : null;
+    const keyed = tagOf(tag, ctx);
     try {
       if (keyed) partials.set(keyed, '');
       const r = await thinkWithClaude({ bin: d.bin, env: claude.claudeEnv(env, { auth: auth.method, apiKey: auth.key }), tmpDir: join(store.tmpDir, 'brain'), system, prompt, model, effort, image,
         ...(keyed ? { onPart: (t) => partials.set(keyed, t) } : {}) });
-      audit.write('brain.complete', { provider, chars: prompt.length, ok: r.ok, code: r.code || null });
+      audit.write('brain.complete', { provider, chars: prompt.length, ok: r.ok, code: r.code || null, ...(ctx.think ? { site: ctx.think } : {}) });
       if (r.code === 'signed-out' && auth.method === 'subscription') sawSignedOut(provider);
       return r;
     } finally {
@@ -1293,8 +1331,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       const ev = { type: 'session.title', title, named };
       if (s) { s.title = title; s.named = named; s.emit(ev); }
       else {
-        const seq = bus.emit({ ...ev, sid });
-        try { appendFileSync(eventsFile(sid), JSON.stringify({ ...ev, sid, seq }) + '\n', { mode: 0o600 }); } catch { /* the index has it */ }
+        const t = Date.now();
+        const seq = bus.emit({ ...ev, sid, t });
+        try { appendFileSync(eventsFile(sid), JSON.stringify({ ...ev, sid, seq, t }) + '\n', { mode: 0o600 }); } catch { /* the index has it */ }
       }
       return { ok: true, sid, title, named };
     },
@@ -1362,6 +1401,14 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       audit.write('compact.set', { window });
       emit({ type: 'compact.changed', ...compactStatus() });
       return { ok: true, ...compactStatus() };
+    },
+    // staying awake while there is work (0.3.52, awake.mjs): the person's switch, for this computer
+    'awake.set': async ({ on }) => {
+      if (!awake.status().able) return { ok: false, code: 'unable', error: 'y3kode cannot keep this computer awake.' };
+      store.setConfig({ awake: { on: on === true } });
+      audit.write('awake.set', { on: on === true });
+      awake.look();
+      return { ok: true, ...awake.status() };
     },
     'burn.status': async () => burn.status(),
     'agents.list': async () => {
@@ -1505,7 +1552,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (r && ok && Number.isFinite(t) && r.op !== 'recall') sessions.get(r.sid)?.emit({ type: 'self.kept', kind: r.op, t, text: String(text || '').slice(0, 600) });
       return { ok: !!r };
     },
-    'brain.complete': async (c) => think(c),
+    'brain.complete': async (c, ctx) => think(c, ctx),
     'computer.status': async (c) => computer.status(c),
     'computer.look': async (c) => computer.look(c),
     'computer.act': async (c, ctx) => computer.act(c, ctx),
@@ -1524,7 +1571,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     'hours.set': async (c) => hours.set(c),
     'hours.off': async () => hours.off(),
     'hours.status': async () => ({ ok: true, ...hours.status() }),
-    'brain.partial': async ({ tag }) => (partials.has(tag) ? { ok: true, text: partials.get(tag), done: false } : { ok: true, text: '', done: true }),
+    'brain.partial': async ({ tag }, ctx) => (partials.has(tagOf(tag, ctx)) ? { ok: true, text: partials.get(tagOf(tag, ctx)), done: false } : { ok: true, text: '', done: true }),
     'engine.update': async (c) => updater.run(c),
     'mcp.add': async (c) => {
       const chk = checkServer(c);
@@ -1610,6 +1657,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       // the switch (keep.mjs): on, which conversation, what it waits for
       keep: keeper.status(),
       compact: compactStatus(),
+      // whether this computer is kept awake while there is work, and what for now (0.3.52, awake.mjs)
+      awake: awake.status(),
       // how many agents a workflow runs at once on this computer (0.3.25: the ultracode sheet says it)
       workflowAgents: claude.workflowAgents(totalMem),
       // the burn switch (burn.mjs, 0.3.16): set only from kode's button
@@ -1674,6 +1723,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (login) { const l = login; login = null; killTree(l.child); }
     keeper.dispose();
     waker.dispose();
+    awake.dispose();   // (0.3.52) the computer is let go of: nothing holds it awake for an engine that is gone
     hours.dispose();
     try { looker.dispose(); } catch { /* ignore */ }   // a look under way is stopped, its browser killed
     for (const s of sessions.values()) { try { s.adapter.stop(); } catch { /* ignore */ } }
@@ -1684,6 +1734,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   emit({ type: 'engine.hello', version: VERSION, protocol: PROTOCOL });
   keeper.init();   // a switch left on goes on soon (its conversation revived if need be)
+  awake.look();    // and the computer is held awake for it from now, where it is plugged in (0.3.52)
   waker.init();    // and what was waiting for a reset when the engine went down
   detectAll().then((providers) => emit({ type: 'provider.status', providers })).catch(() => {});
 

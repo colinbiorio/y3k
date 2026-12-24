@@ -14,6 +14,12 @@
 // wrong tries, and only through the same /v1/pair door with the same Origin
 // rule — a page on any other site still cannot knock.
 //
+// A SITE THAT MAY ONLY THINK (0.3.54: airden, http.mjs THINK_ORIGINS) has a
+// token of another kind: `think`, the one origin it was given to. It opens
+// nothing but one thought at a time, only from that origin, and it is never
+// counted as a paired browser (list): a y3kode with only such a site connected
+// still offers its code to the y3k page.
+//
 // Tokens are 32 random bytes; only their sha256 is stored, so the token file is
 // useless to anyone who reads it. They expire after 30 days unused.
 
@@ -96,37 +102,51 @@ export function createPairing({ load = () => ({}), save = () => {}, now = () => 
     return 'bad';
   }
 
+  // One claim a site that only thinks makes, with no code to check: it counts
+  // with the others, so neither kind can be tried without end. False past them.
+  function claim() {
+    const t = now();
+    claims = claims.filter((c) => t - c < 60000);
+    if (claims.length >= CLAIMS_PER_MIN) return false;
+    claims.push(t);
+    return true;
+  }
+
   // After the person has confirmed (or ran --pair): burn the code, mint a token.
   function mint(meta = {}) {
-    if (meta.preapproved) pre = null; else { current = null; previous = null; }
+    if (meta.think) { /* no code was used, so none is burnt */ } else if (meta.preapproved) pre = null; else { current = null; previous = null; }
     const token = randomBytes(32).toString('base64url');
     const tokens = { ...load() };
-    tokens[sha(token)] = { origin: String(meta.origin || '').slice(0, 200), agent: String(meta.agent || '').slice(0, 200), created: now(), lastUsed: now() };
+    tokens[sha(token)] = { origin: String(meta.origin || '').slice(0, 200), agent: String(meta.agent || '').slice(0, 200), created: now(), lastUsed: now(), ...(meta.think ? { think: String(meta.think).slice(0, 200) } : {}) };
     save(tokens);
     return token;
   }
 
-  function verify(token) {
+  // `think`: the origin asking, when it is one that may only think. Each kind of token is refused where the other is due.
+  function verify(token, { think = null } = {}) {
     if (!token || typeof token !== 'string' || token.length > 100) return false;
     const tokens = load();
     const h = sha(token);
     const rec = tokens[h];
-    if (!rec) return false;
+    if (!rec || (rec.think || null) !== think) return false;
     if (now() - (rec.lastUsed || rec.created) > TOKEN_IDLE) { const t = { ...tokens }; delete t[h]; save(t); return false; }
     if (now() - (rec.lastUsed || 0) > 60000) { save({ ...tokens, [h]: { ...rec, lastUsed: now() } }); }
     return true;
   }
 
   function revokeAll() { save({}); }
-  // The browsers that can still get in (a token idle for 30 days no longer counts).
-  function list() {
+  // One token given back (a site that only thinks lets go of its own, and of nothing else).
+  function revoke(token) { const tokens = { ...load() }; delete tokens[sha(String(token))]; save(tokens); }
+  // The browsers that can still get in (a token idle for 30 days no longer counts); `think`: the sites that may only think.
+  function list({ think = false } = {}) {
     return Object.values(load())
+      .filter((r) => !!r.think === think)
       .filter((r) => now() - (r.lastUsed || r.created || 0) <= TOKEN_IDLE)
       .map(({ origin, agent, created, lastUsed }) => ({ origin, agent, created, lastUsed }));
   }
 
   return {
-    issueCode, preapprove, check, mint, verify, revokeAll, list,
+    issueCode, preapprove, check, claim, mint, verify, revoke, revokeAll, list,
     get code() { return current?.code || null; },
     get codeExpires() { return current?.expires || null; },
     get preapproved() { return !!pre && now() <= pre.expires; },
