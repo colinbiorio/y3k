@@ -55,6 +55,19 @@ top, and move "(latest)" to it.*
   for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
   own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
   with a stand-in mind. Test: `test/ask-it.test.mjs`.
+- **2026-12-24** — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
+  voice sounds like coming back into the microphone is remembered from one reply to the next while the microphone is open
+  (`src/cutin.mjs` `createStartle`), and where the page plays the voice itself (a voice service, or the voice kept on the
+  device) it is measured against what was playing a moment ago (`src/voice.js` `loud()`), so a word in one of its own pauses
+  stands out. In the real page with recordings as the microphone, 12 of 12 quick words were caught, within half a second,
+  and none of its own; turning the volume up can cost one pause for nothing. With the browser's own voice the page cannot know
+  what it plays, and a word is lost more often when the speakers are as loud as the person. And whether to cut in on somebody
+  is answered as the words are written (`src/mayi.mjs` `decided`): Claude Code took two seconds more to close the turn. The
+  question now says to look first at what was said before.
+- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
+  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
+  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
@@ -121,7 +134,6 @@ top, and move "(latest)" to it.*
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
-- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
