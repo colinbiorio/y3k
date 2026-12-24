@@ -24,7 +24,7 @@ const vec = (hex) => `vec3(${rgb(hex).toArray().map(num).join(',')})`;
 const COMMON = /* glsl */`
 precision highp float; precision highp int;
 uniform float uT, uBright, uVoice, uTap, uFogN, uCloudN, uCloudT, uFlash, uSeaY, uSwell, uOctCap;
-uniform vec3 uTop, uMid, uLow, uUnder, uSun, uSunC, uMoon, uMoonC, uFogC, uCloudC, uSeaC, uOrb, uEye;
+uniform vec2 uMist; uniform vec3 uTop, uMid, uLow, uUnder, uSun, uSunC, uMoon, uMoonC, uMistC, uFogC, uCloudC, uSeaC, uOrb, uEye;
 uniform vec2 uGo, uSunS, uMoonS; uniform float uGlare;   // glareOf(): a bright place may be brighter, since the glow leaves it alone
 uniform vec4 uLamp[4]; uniform vec3 uLampC[4];
 ${EXPR_LIB}
@@ -48,9 +48,22 @@ vec4 cloudAt(vec3 d,int oct){
   float s=max(dot(d,uSun),0.0);
   vec3 c=mix(mix(uMid,uCloudC,0.35)*0.62,uCloudC,lit)+uSunC*uSunS.y*(0.10*lit+0.45*pow(s,10.0)*(1.0-cov*0.6)); c+=uFlash*0.5;
   return vec4(c,cov*smoothstep(0.005,0.16,d.y)*0.95);}
+// Mist that lies: everything under a height, thinner and thicker as it drifts, with the light coming through it. How much
+// of the way from the eye is inside it is worked out, so it fills a valley, spills over a ridge and is a sea from above.
+vec3 misted(vec3 c,vec3 v){
+  if(uMist.x<0.01) return c; float r=length(v),y0=uEye.y,y1=y0+v.y,cross=y0>uMist.y?clamp((y0-uMist.y)/max(y0-y1,1e-3),0.0,1.0):0.0;
+  vec3 at=uEye+v*cross; float far=r*cross; vec2 q=(at.xz+uGo)*0.17+vec2(uT*0.02,uT*0.008); float z=uT*0.03;
+  float w=n3(vec3(q*0.7,z+5.0)); q+=vec2(w,1.0-w)*0.9; float f=fb(vec3(q,z),5),b=1.0-abs(2.0*fb(vec3(q*1.9+7.0,z*1.5),3)-1.0);
+  vec2 to=normalize(uSun.xz+vec2(1e-3,0.0))*0.35; float g=clamp((f-fb(vec3(q+to,z),3))*3.2+0.5,0.0,1.0);
+  float soft=1.0-smoothstep(12.0,60.0,far),top=uMist.y+(f-0.45)*3.4*soft;
+  float in0=max(top-y0,0.0),in1=max(top-y1,0.0),path=r*((in0>0.0&&in1>0.0)?1.0:max(in0,in1)/max(abs(y1-y0),1e-3)); if(path<=0.0) return c;
+  float k=1.0-exp(-min(path,60.0)*uMist.x*uMist.x*0.9*mix(0.7,0.1+2.0*f*f*2.0,soft)),s=max(dot(v/r,uSun),0.0),up=clamp(uSunS.y*smoothstep(-0.25,0.15,uSun.y)+uMoonS.y*0.5+0.35,0.0,1.0);
+  vec3 m=uMistC*mix(0.86,0.50+0.34*b+0.30*g,soft*0.9)*(0.55+0.45*up)+uSunC*uSunS.y*(pow(s,5.0)*0.22+0.10*g*soft*up);
+  m=mix(m,skyBase(normalize(vec3(v.x,0.02*r,v.z))),0.75*smoothstep(25.0,85.0,far));
+  return mix(c,m,k*0.97);}
 vec3 fogged(vec3 c,vec3 v,float extra){
   float r=length(v); vec3 d=v/max(r,1e-3); float k=1.0-exp(-pow(r*(0.006+0.075*uFogN*uFogN),1.4)); k=max(k,smoothstep(${num(FAR * 0.55)},${num(FAR)},r)); k=clamp(k+extra,0.0,1.0);
-  vec3 to=skyBase(normalize(vec3(d.x,max(d.y,0.0)*0.6,d.z))); to=mix(to,uFogC,smoothstep(0.0,0.6,uFogN)*0.75); return mix(c,to,k);}
+  vec3 to=skyBase(normalize(vec3(d.x,max(d.y,0.0)*0.6,d.z))); to=mix(to,uFogC,smoothstep(0.0,0.6,uFogN)*0.75); return mix(misted(c,v),to,k);}
 vec3 lit(vec3 base,vec3 N,vec3 P,float sh){
   float sunUp=uSunS.y*smoothstep(-0.10,0.12,uSun.y); vec3 L=sunUp>0.02?uSun:uMoon,Lc=sunUp>0.02?uSunC*sunUp:uMoonC*uMoonS.y*0.55;
   vec3 amb=mix(mix(uUnder,uLow,0.6),mix(uMid,uTop,0.35),N.y*0.5+0.5)*0.85+0.05;
@@ -87,7 +100,7 @@ void main(){
       c=mix(c,uMoonC*(0.62+0.45*fb(n*7.0,3)-0.28*seas)*(0.06+day),smoothstep(1.03,0.97,l)*clamp(uMoonS.y,0.0,1.0)*up); } }
   c=mix(c,cl.rgb,cl.a); c+=uFlash*(0.10+0.25*smoothstep(0.6,0.0,abs(d.y-0.2)));
   c=mix(c,uFogC,smoothstep(0.0,0.7,uFogN)*0.75*exp(-max(d.y,0.0)*mix(9.0,1.6,uFogN)));
-  c+=(dith(gl_FragCoord.xy)-0.5)/160.0;
+  c=misted(c,d*90.0); c+=(dith(gl_FragCoord.xy)-0.5)/160.0;
   gl_FragColor=done(c,uFade);${END}`;
 const SKY_VERT = 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
 
@@ -224,7 +237,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const group = new THREE.Group(), V = () => new THREE.Vector3();
   // Every number a place slides between, and what the one that is on wants of it.
   const u = { uT: { value: 0 }, uBright: { value: 1 }, uVoice: { value: 0 }, uTap: { value: 0 }, uFogN: { value: 0 }, uCloudN: { value: 0 }, uCloudT: { value: 0 }, uFlash: { value: 0 }, uSeaY: { value: -2 }, uSwell: { value: -1 }, uOctCap: octCap || { value: 99 },
-    uTop: { value: V() }, uMid: { value: V() }, uLow: { value: V() }, uUnder: { value: V() }, uSun: { value: bearing(0, 20) }, uSunC: { value: V() }, uMoon: { value: bearing(30, 40) }, uMoonC: { value: V() }, uFogC: { value: V() }, uCloudC: { value: V() }, uSeaC: { value: V() }, uOrb: { value: new THREE.Vector3(0.3, 0.3, 0.32) }, uEye: { value: new THREE.Vector3(0, 0, 5) },
+    uTop: { value: V() }, uMid: { value: V() }, uLow: { value: V() }, uUnder: { value: V() }, uSun: { value: bearing(0, 20) }, uSunC: { value: V() }, uMoon: { value: bearing(30, 40) }, uMoonC: { value: V() }, uFogC: { value: V() }, uMistC: { value: V() }, uMist: { value: new THREE.Vector2(0, -3) }, uCloudC: { value: V() }, uSeaC: { value: V() }, uOrb: { value: new THREE.Vector3(0.3, 0.3, 0.32) }, uEye: { value: new THREE.Vector3(0, 0, 5) },
     uGo: { value: new THREE.Vector2() }, uGlare: { value: 0 }, uSunS: { value: new THREE.Vector2(1, 0) }, uMoonS: { value: new THREE.Vector2(1, 0) }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uLampC: { value: [0, 1, 2, 3].map(V) },
     uStars: { value: 0 }, uAur: { value: new THREE.Vector2() }, uAurC: { value: V() }, uAurD: { value: V() } };
   let want = null, place = null, first = true, order = 0, tapAt = -100, level = 0, nextFlash = 0, flashAt = -100, cloudV = 0.3, amountAt = {};
@@ -287,7 +300,7 @@ export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   // thrown away has no program to ask about, which is an error on every frame after.
   function free(it) { group.remove(it.obj); const away = () => { it.obj.geometry.dispose(); it.obj.material.dispose(); }; if (it.warming) Promise.resolve(it.warming).then(away, away); else away(); }
 
-  const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
+  const goal = (p) => ({ uGlare: glareOf(p), uTop: rgb(p.sky[0]), uMid: rgb(p.sky[1]), uLow: rgb(p.sky[2]), uUnder: rgb(p.sky[3]), uSunC: rgb(p.sun?.c || '#fff0d0'), uMoonC: rgb(p.moon?.c || '#dfe6f5'), uFogC: rgb(p.fog?.c || p.sky[2]), uMistC: rgb(p.mist?.c || p.sky[2]), uMist: new THREE.Vector2(p.mist?.n || 0, p.mist?.y ?? -3), uCloudC: rgb(p.clouds?.c || '#c8ccd8'), uSeaC: rgb(p.sea?.c || '#12384a'),
     uSun: bearing(p.sun?.a ?? 0, p.sun?.h ?? -20), uMoon: bearing(p.moon?.a ?? 30, p.moon?.h ?? 40), uSunS: new THREE.Vector2(p.sun?.size || 1, p.sun ? 1 : 0), uMoonS: new THREE.Vector2(p.moon?.size || 1, p.moon ? 1 : 0),
     uFogN: p.fog?.n || 0, uCloudN: p.clouds?.n || 0, uSeaY: p.sea?.y ?? -2, uSwell: p.sea ? p.sea.swell : -1, uStars: p.stars, uAur: new THREE.Vector2(p.aurora?.n || 0, 0), uAurC: rgb(p.aurora?.c || '#6dffb8'), uAurD: rgb(p.aurora?.c2 || '#8a6dff') });
   let aim = null, lift = null, over = 0, since = 0; const ROUND = [[0, 0], [1.2, 0], [-1.2, 0], [0, -2], [0, 1.2]];

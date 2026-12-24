@@ -17,7 +17,7 @@ export const PLACE_MAX_TEXT = 9000;
 export const PLACE_MAX_THINGS = 16, PLACE_MAX_MANY = 400, PLACE_MAX_LAMPS = 4, PLACE_MAX_PAINTS = 8, PLACE_MAX_PARTS = 24;
 export const WEATHERS = ['snow', 'rain', 'embers', 'petals', 'leaves', 'dust', 'fireflies', 'bubbles', 'ash'];
 const WEATHER_COLOR = { snow: '#eef4ff', rain: '#a9bccb', embers: '#ff8a3a', petals: '#ffc4d8', leaves: '#d9793a', dust: '#d8c8a8', fireflies: '#d8ff8a', bubbles: '#bfeaf5', ash: '#9a948f' };
-const HEAD = new RegExp(`^(place|sky|sun|moon|stars|clouds|aurora|fog|land|sea|go|eye|lamp|lightning|thing|many|${WEATHERS.join('|')})\\b\\s*[:=]?\\s*(.*)$`, 'i');
+const HEAD = new RegExp(`^(place|sky|sun|moon|stars|clouds|aurora|fog|mist|land|sea|go|eye|lamp|lightning|thing|many|${WEATHERS.join('|')})\\b\\s*[:=]?\\s*(.*)$`, 'i');
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const fin = (v, d) => (Number.isFinite(+v) ? +v : d);
@@ -56,7 +56,7 @@ const after = (w, word, k = 1) => { const i = w.indexOf(word); if (i < 0) return
 
 /** Read a place. null when there is nothing of one in it. */
 export function readPlace(text, { colorOf } = {}) {
-  const p = { title: '', sky: null, sun: null, moon: null, stars: 0, clouds: null, aurora: null, paints: [], fog: null, land: null, sea: null, go: null, eye: null, weather: {}, lamps: [], lightning: 0, things: [], odd: [] };
+  const p = { title: '', sky: null, sun: null, moon: null, stars: 0, clouds: null, aurora: null, paints: [], fog: null, mist: null, land: null, sea: null, go: null, eye: null, weather: {}, lamps: [], lightning: 0, things: [], odd: [] };
   let on = null, cost = { nodes: 0, noise: 0 }, found = 0, many = 0;
   const color = (s) => long(colorOf(String(s).trim().toLowerCase()));
   for (const raw of String(text || '').slice(0, PLACE_MAX_TEXT).split(/\n|;/)) {
@@ -83,6 +83,7 @@ export function readPlace(text, { colorOf } = {}) {
         else if (kind === 'stars') p.stars = clampN(fin(b.n[0], 0.6), 0, 1);
         else if (kind === 'clouds') p.clouds = { n: clampN(fin(b.n[0], 0.5), 0, 1), c: b.c[0] || '#c8ccd8', v: clampN(fin(b.n[1], 0.3), 0, 4) };
         else if (kind === 'aurora') p.aurora = { n: clampN(fin(b.n[0], 0.6), 0, 1), c: b.c[0] || '#6dffb8', c2: b.c[1] || b.c[0] || '#8a6dff' };
+        else if (kind === 'mist') p.mist = /^(none|off|gone)$/i.test(rest) ? null : { n: clampN(fin(b.n[0], 0.5), 0, 1), y: clampN(fin(b.n[1], -1.5), -30, 40), c: b.c[0] || null };
         else if (kind === 'fog') p.fog = { n: clampN(fin(b.n[0], 0.3), 0, 1), c: b.c[0] || null };
         else if (kind === 'sea') p.sea = /^(none|off|gone)$/i.test(rest) ? null : { c: b.c[0] || '#12384a', y: clampN(fin(b.n[0], -2), -30, 20), swell: clampN(fin(b.n[1], 0.3), 0, 3) };
         else if (kind === 'land') {

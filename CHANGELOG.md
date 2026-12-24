@@ -5,7 +5,21 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Any place it wants.** Your AI makes the whole world
+- **2026-12-24** (latest) — **Its places have eyes: a picture becomes the place, and it
+  mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
+  or in a talk) and it makes the place that is in it. The picture is drawn again small
+  first, without what a camera writes into a file, such as where it was taken; it goes to
+  the mind you chose and the site does not keep it. Once any place stands, the page takes
+  a picture of it with the body left out (`src/environments.js` picture), shows that to
+  the same mind once, beside yours if you gave one, and what it writes again changes
+  around you. That is one more request for each place: Settings, Room, "It looks at what
+  it made" turns it off, and `/place undo` puts the last change back. And `mist`: low
+  cloud that fills a valley and is a sea from above, since clouds built of balls never
+  looked like cloud. Tried with real Claude Opus on five pictures. Most came nearer to
+  their picture when mended and one garden came out plainer, which is why there is an
+  undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
+  free model.
+- **2026-12-24** — **Any place it wants.** Your AI makes the whole world
   around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
   have more control over its background, less 'choose a background' and more 'create any
   scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
