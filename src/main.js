@@ -29,7 +29,8 @@ import { createVersionWatch, newVersionNote } from './ship.js';
 import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
-import { arrival } from './arrive.mjs';
+import { arrival, INVITATION } from './arrive.mjs';
+import { becomes, OFFERS } from './wardrobe.mjs';
 import { createTend, REFUSED } from './tend.js';
 import { createMusic, nowPlayingLine } from './music.js';
 import { createReader } from './reader.js';
@@ -41,7 +42,7 @@ import { initMercuryGL } from './mercury-gl.js';
 import { mountAppMercury, pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
-import { scrubTags, beatSplitter, parseKommand } from './tags.mjs';
+import { scrubTags, beatSplitter, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
 import { hasFiles, dropTarget, dropState } from './kode-drop.js';
@@ -557,6 +558,7 @@ const door = createDoor({
 });
 loginForm?.addEventListener('submit', (e) => { e.preventDefault(); submitAuth(); });
 $('login-skip')?.addEventListener('click', (e) => { // guest — no account (the door is asked first: door.js)
+  if (enterApp.asGuest) { leaveEntrance(); return; }   // asked in from inside: they go back to where they were
   if (door.press()) { enterApp(); return; }
   // answered in words instead: they open above this button, and in a short window would push it out of sight
   e.currentTarget.scrollIntoView?.({ block: 'nearest' });
@@ -564,6 +566,37 @@ $('login-skip')?.addEventListener('click', (e) => { // guest — no account (the
 // a key held down is one press: its repeats never count as the second one (Enter only, so a held Tab still moves on)
 $('login-skip')?.addEventListener('keydown', (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); });
 $('login-travel')?.addEventListener('click', () => openTravel()); // the three places, from the door too (travel.js)
+
+// THE ENTRANCE COMES BACK when a guest reaches for something that needs an
+// account: the same card, over the room they are in, saying what it is for. A
+// line that told them to reload the page was the only way to it. Signing in
+// loads the page again as theirs (enterApp); "not now" leaves the room as it was.
+function askIn(why) {
+  if (account || !loginEl || !loginForm || !enterApp.asGuest || !loginEl.classList.contains('gone')) return;
+  hideArrive(); hideWake(); stopVoiceMode(); collapseTyping();
+  setAuthMode(hasBeen() ? 'signin' : 'signup');
+  const signin = loginForm.dataset.mode === 'signin';
+  $('login-tag').textContent = (signin ? 'sign in ' : 'create an account ') + why;
+  const skip = $('login-skip'); if (skip) skip.textContent = 'not now';
+  clearTimeout(askIn.gone);
+  loginEl.style.display = '';
+  void loginEl.offsetWidth;                // so it arrives, rather than being there
+  loginEl.classList.remove('gone');
+  // out of the home as far as the page's marks go, so it is the entrance and nothing else
+  const b = document.body.classList;
+  askIn.home = b.contains('in-home'); b.add('gated'); b.remove('in-home');
+  setTimeout(() => $('login-email')?.focus({ preventScroll: true }), 60);
+}
+function leaveEntrance() {
+  if (!loginEl || loginEl.classList.contains('gone')) return;
+  loginEl.classList.add('gone');
+  document.body.classList.remove('gated');
+  if (askIn.home) document.body.classList.add('in-home');
+  askIn.gone = setTimeout(() => { loginEl.style.display = 'none'; }, 1300);
+  $('chat-input')?.blur();
+}
+loginEl?.addEventListener('keydown', (e) => { if (e.key === 'Escape' && enterApp.asGuest) { e.stopPropagation(); leaveEntrance(); } });
+window.addEventListener('y3k:ask-in', (e) => askIn(e.detail || ''));
 
 // Google / Apple: the entrance only offers a button the server can honour, so
 // nobody ever clicks into a dead end. Asked at load, and once more when the
@@ -1784,14 +1817,14 @@ $('nav-live').addEventListener('click', () => { stopVoiceMode(); collapseTyping(
 $('nav-profile').addEventListener('click', () => {
   // Your OWN profile opens first — the presence you host has its own, one tap
   // away on the switch at the top.
-  if (!account) { toast('sign in to have a profile.'); return; }
+  if (!account) { askIn('to have a profile'); return; }
   stopVoiceMode(); collapseTyping(); if (viewing()) showHome();
   social.openProfile(account.username, 'human');
 });
 // The games glyph opens the game chosen last on this visit (chess, until
 // twenty questions is: social.js lastGame); the chooser under the title has both.
 $('nav-games').addEventListener('click', () => {
-  if (!account) { toast('sign in to play with your presence.'); return; }
+  if (!account) { askIn('to play with your presence'); return; }
   stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('games');
 });
 // No gate: the world is one planet and it looks the same for everyone. A
@@ -1846,13 +1879,13 @@ async function revealCode(asked = fetch('/api/health').then((r) => r.json())) {
   setTimeout(() => { import('./code/code-view.js').catch(() => { /* the click will try again, and say so */ }); }, 1500);
 }
 function openCodeRoom() {
-  if (!account) { toast('sign in to code.'); return; }
+  if (!account) { askIn('to code'); return; }
   if (social.isHosting()) { toast('code is private — end your broadcast first.'); return; }
   stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('code');
 }
 $('nav-code')?.addEventListener('click', openCodeRoom);
 $('nav-post').addEventListener('click', () => {
-  if (!account) { toast('sign in to post — reload to see the entrance.'); return; }
+  if (!account) { askIn('to post'); return; }
   stopVoiceMode(); collapseTyping();
   if (viewing()) showHome();
   social.openCompose();
@@ -2801,6 +2834,25 @@ async function sayOutcome(done) {
   codeLink.speak(said);
 }
 
+// SAY A WORD AND THE BODY BECOMES IT (wardrobe.mjs), for as long as nothing
+// here can think: a guest's first line used to be answered with how to buy a
+// mind. A sentence still is. The third thing said brings the card that offers
+// one, once they know what it would be a mind for.
+let wordsSaid = 0;
+function sayWord(text) {
+  if (viewing() || canLive() || !nothingChosen()) return false;
+  if (!account && /^(?:please )?(?:sign|log) ?(?:in|up|me in)$|^(?:create |make )?(?:an )?account$/i.test(text.trim())) { askIn(''); return true; }
+  const b = becomes(text);
+  if (!b) return false;
+  if (arriveGo?.stays && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
+  score.cancel();
+  if (b.paint) body.paintColors(colorAnchors([b.paint])); else body.setScheme(myPresence?.scheme || 'stardust');
+  body.setShape(b.shape);
+  showCaption(b.line, 'y3k');
+  wordsSaid += 1;
+  if (wordsSaid === 3) setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2600);
+  return true;
+}
 function sendChat() {
   const text = chatInput.value.trim();
   if (!text && !chatImageB64) return;
@@ -2835,6 +2887,7 @@ function sendChat() {
   // that is not the game's (no game on, or one that answers nothing) is the
   // presence's, as everywhere else. After the kommands, as in the life.
   if (text && document.body?.classList?.contains?.('in-twenty') && social.twentyHear?.(text)) { chatInput.value = ''; clearChatImage(); collapseTyping(); showCaption(text, 'you'); return; }
+  if (text && !chatImageB64 && sayWord(text)) { chatInput.value = ''; collapseTyping(); return; }
   const img = chatImageB64;
   chatInput.value = '';
   clearChatImage();
@@ -2955,6 +3008,8 @@ const ARRIVED = 'y3k.arrived';
 let arrived = false;   // shown on this page load (the storage mark may be refused)
 let arriveTimer = 0;
 let arriveGo = null;
+// they are playing: the card stands a while longer, out of nobody's way
+function hideArriveSoon() { if (arriveGo?.stays) { clearTimeout(arriveTimer); arriveTimer = setTimeout(hideArrive, 45000); } }
 const onGlyph = (e) => { if (e.target?.closest?.('.nav-btn')) hideArrive(); };
 function hideArrive() {
   clearTimeout(arriveTimer);
@@ -2969,7 +3024,7 @@ async function greetGuest() {
   const get = (u) => fetch(u).then((r) => (r.ok ? r.json() : {})).then((j) => j || {}).catch(() => ({}));
   const { live } = await get('/api/live');
   // the feed is asked only when nobody is on air: a live room outranks a post
-  const a = arrival({ live }) || arrival({ posts: (await get('/api/feed')).posts });
+  const a = arrival({ live }) || arrival({ posts: (await get('/api/feed')).posts }) || (canLive() ? null : INVITATION);
   // nothing real to point at, or the guest has already gone somewhere (a
   // panel, someone's room) while we asked
   const b = document.body.classList;
@@ -2986,6 +3041,14 @@ async function greetGuest() {
     // the same object the live board hands to enterRoom; leaving is the same
     // too: "‹ home", top left in a room, goes through showHome to leaveViewer
     arriveGo = () => enterRoom(a.presence);
+  } else if (a.kind === 'play') {
+    // one press, one thing, and the button offers the next: it stays while they play
+    let i = 0;
+    const offer = () => { go.textContent = OFFERS[i % OFFERS.length]; };
+    offer();
+    arriveGo = () => { card.classList.add('playing'); sayWord(OFFERS[i % OFFERS.length]); i += 1; offer(); };
+    arriveGo.stays = true;
+    if (chatInput) chatInput.placeholder = 'a horse, a castle, your name…';
   } else {
     go.textContent = 'read the feed';
     arriveGo = () => { stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('feed'); };
@@ -2995,7 +3058,7 @@ async function greetGuest() {
   clearTimeout(arriveTimer);
   arriveTimer = setTimeout(hideArrive, 45000);
 }
-$('arrive-go')?.addEventListener('click', () => { const go = arriveGo; hideArrive(); go?.(); });
+$('arrive-go')?.addEventListener('click', () => { const go = arriveGo; if (!go?.stays) hideArrive(); go?.(); });
 $('arrive-later')?.addEventListener('click', hideArrive);
 
 // --- Voice: the continuous conversation toggle -----------------------------
