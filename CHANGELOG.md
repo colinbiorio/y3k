@@ -34,8 +34,15 @@ top, and move "(latest)" to it.*
   has a third exception, the person's choice; the terms have `terms-far`. A second reader went through the first
   version and found it wanting where it mattered (the digits were typed into the page; the carrier could try them
   again and again; a "paired" in the clear was believed; the hands could be reached; a frame could be dropped unseen):
-  each is mended, and has its row in `test/far.test.mjs` (30 checks over a real site on 127.0.0.1 and a real engine).
-  Not tried: a real phone on a real network; the site behind Render's proxy; many people at once.
+  each is mended. A second reading of the mended version found smaller things (the hands by their coder's own id; a
+  mode, an "always" or a setting chosen from afar that would outlast the device; y3kode's questions sent to far
+  devices), mended too. Each has its row in `test/far.test.mjs` (33 checks over a real site on 127.0.0.1 and a real
+  engine). The whole of it was run once in a real browser at a phone's width, against a real site and engine on one
+  computer: paired, connected, a line said, the coder's card answered from the phone; that look found the card drawn
+  970px wide in a 274px room, its Decline out of reach (a bubble on a narrow screen had no limit: now the
+  conversation's width). One limit is in the design and is said in the terms: the pages are served by the site, so the
+  sealing holds while the site serves the code it publishes. Not tried: a real phone on a real network; the site
+  behind Render's proxy; many people at once.
 - **2026-12-24** — **Any place it wants.** Your AI makes the whole world
   around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
   have more control over its background, less 'choose a background' and more 'create any

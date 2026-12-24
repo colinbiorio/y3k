@@ -524,8 +524,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       }
       if (ev.type === 'session.ready' && ev.providerSessionId) s.providerSessionId = ev.providerSessionId;
       // (a hands conversation's mode is its own: the folder keeps the one the person chose for kode)
-      // (0.3.56: a mode chosen from another device is not kept as the folder's own)
-      if (ev.type === 'mode.changed' && MODES.includes(ev.mode)) { s.mode = ev.mode; if (!s.hands && s.farMode !== ev.mode) rememberMode(s.cwd, ev.mode); s.farMode = null; }
+      // (0.3.56: a mode chosen from another device is not kept as the folder's own. The coder may say a change more
+      // than once, so what was chosen from afar is held until the mode is next chosen at the computer: session.setMode)
+      if (ev.type === 'mode.changed' && MODES.includes(ev.mode)) { s.mode = ev.mode; if (!s.hands && s.farMode !== ev.mode) rememberMode(s.cwd, ev.mode); }
       out(ev);
     };
   }
