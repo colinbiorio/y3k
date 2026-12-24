@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The sound can stay on your device** (`src/voice.js`, THE SOUND KEPT ON THIS DEVICE). Some
+- **2026-12-24** (latest) — **Face to face.** Colin asked whether a live form "where the ai can be reading your camera and reacting" was realistic. The reacting half is here: with /face, or the switch in Settings under Kamera, the body answers whoever is in front of the camera, at once and with no mind needed. A light in it looks back and follows them, a smile warms it to gold, and it comes nearer when they do, with a wave, a glimmer and a heartbeat of its own (`src/meet.mjs`). What `perceive.js` reads of the face becomes five more senses of the lines a body lives by (`face`, `facex`, `facey`, `smile`, `close`), so a presence can write its own answer to a smile, and is not told of one. It is off until a person turns it on, and a notice comes before the camera opens (`legal.html#terms-face`); "always" is what opens it again next time. Nothing it reads leaves the page. The camera button is still the only thing that sends pictures.
+- **2026-12-24** — **The sound can stay on your device** (`src/voice.js`, THE SOUND KEPT ON THIS DEVICE). Some
   browsers send what the microphone hears to their maker's servers to turn it into words. Settings → Voice → Hearing has a
   switch, shown where the browser can do that work itself, that asks for it on every listen, here and in Code. Turning it on
   may fetch a speech pack, once; until the browser says the pack is there, nothing has changed. If it cannot be done, the

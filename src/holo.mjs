@@ -56,11 +56,13 @@ export const WRITES = ['x', 'y', 'z', 'red', 'green', 'blue', 'hue', 'sat', 'glo
 const READS = [...WRITES, 't', 's', 'i', 'r', 'q', 'w', 'part', 'x0', 'y0', 'z0', 'seconds'];
 // What a body that is with someone can read besides (readLiving): its own voice and theirs, 0 to 1; whether it is
 // thinking; how long nobody has said anything; and a finger or a pointer of theirs, and where.
-export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet'];
+// And, when they have turned the camera on for it (meet.mjs), a face in front of it: where, its smile, how close it has come.
+export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'facex', 'facey', 'smile', 'close'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
   t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
-  voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z' };
+  voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z',
+  face: 'uFace.x', smile: 'uFace.y', close: 'uFace.z', facex: 'uFaceAt.x', facey: 'uFaceAt.y' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
@@ -359,14 +361,15 @@ export function readLiving(text, { colorOf } = {}) {
 }
 /** Is a rule's condition so, now? m: t and the senses. */
 export const isSo = (e, m) => value(e, m) > 0.5;
-/** Talk for a rehearsal: a voice in syllables, then the other's, a silence, a finger that comes and goes. */
+/** Talk for a rehearsal: a voice in syllables, then the other's, a silence, a finger that comes and goes, a face that smiles. */
 export function talk(t) {
   const beat = 0.5 + 0.5 * Math.sin(t * 28), say = t % 24, on = (a, b) => (say >= a && say < b ? 1 : 0);
-  return { voice: on(0, 9) * Math.min(1, t % 24 / 6 + 0.1) * (0.88 + 0.12 * beat), them: on(10, 17) * Math.min(1, (say - 10) / 5 + 0.1) * (0.88 + 0.12 * beat), thinking: on(17, 20), near: on(5, 14), nx: 4 * Math.sin(t), ny: 3 * Math.cos(t * 0.7), quiet: Math.max(0, say - 20) };
+  return { voice: on(0, 9) * Math.min(1, t % 24 / 6 + 0.1) * (0.88 + 0.12 * beat), them: on(10, 17) * Math.min(1, (say - 10) / 5 + 0.1) * (0.88 + 0.12 * beat), thinking: on(17, 20), near: on(5, 14), nx: 4 * Math.sin(t), ny: 3 * Math.cos(t * 0.7), quiet: Math.max(0, say - 20),
+    face: on(2, 22), facex: 5 * Math.sin(t * 0.9), facey: 3 * Math.cos(t * 1.3), smile: on(4, 20) * (0.5 + 0.5 * Math.sin(t * 2.2)), close: on(6, 18) * (0.5 - 0.5 * Math.cos(t * 1.1)) };
 }
 export function livingGlsl(was, now) {
   const fn = (n, l) => `void ${n}(${ARGS}){\n  ${l ? body(l.lines) : ''}\n}`;
-  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere;', fn('lvWas', was), fn('lvNow', now)].join('\n');
+  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere, uFace; uniform vec2 uFaceAt;', fn('lvWas', was), fn('lvNow', now)].join('\n');
 }
 
 // ---- the same arithmetic, here ---------------------------------------------
