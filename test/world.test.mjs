@@ -2207,7 +2207,7 @@ ok('the orb can be given a posture, and it cannot escape the frame', () => {
   // each of which holds its own equation's invariant in test/shapes.test.mjs.
   // \d+ and not \d: ids 10 and 11 are two digits, and the single-digit match
   // silently stopped counting at nine.
-  assert.equal((b.match(/if \(uShapeId == \d+\)/g) || []).length, 22, 'a form was lost or added without a test');   // 13 through the butterfly, + moon and knot, + the second shelf: lissajous, mobius, dini, nautilus, heart, plume, clover — each with its own test
+  assert.equal((b.match(/  if \(uShapeId == \d+\) \{ /g) || []).length, 23, 'a form was lost or added without a test');   // 13 through the butterfly, + moon and knot, + the second shelf: lissajous, mobius, dini, nautilus, heart, plume, clover — each with its own test
 
   // RADIAL, never a box: fitCamera fits a SPHERE of 1.6, so the corner of a
   // 1.55 box sits at 2.68 — 68% outside the frame. The radius grows with the
@@ -2519,7 +2519,7 @@ ok('a wordless gesture does not buy a second paid call', () => {
   // from rest and puts on the record's shape, or none, so a borrowed posture
   // cannot stay (client-audit.test.mjs runs homeContext)
   const bodySrc = readFileSync(join(ROOT, 'src/body.js'), 'utf8');
-  assert.ok(/function wearHome\(w\) \{[^}]*body\.wear\(worn, /.test(main) && /this\.setShape\(w\.shape \|\| null\);/.test(bodySrc) && /this\.setShape\(null\); this\.setScheme\(fallbackScheme/.test(bodySrc),
+  assert.ok(/function wearHome\(w\) \{[^}]*body\.wear\(worn, /.test(main) && /this\.setShape\(shapeFrom\(w\.shape, w\.made\)\);/.test(bodySrc) && /this\.setShape\(null\); this\.setScheme\(fallbackScheme/.test(bodySrc),
     'coming home no longer clears a borrowed posture');
   const tend = readFileSync(join(ROOT, 'src/tend.js'), 'utf8');
   assert.ok(/if \(r\.shape\) body\.setShape\(r\.shape\);/.test(tend), 'an autonomous beat cannot arrange itself');

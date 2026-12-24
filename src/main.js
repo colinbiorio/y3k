@@ -2525,7 +2525,7 @@ $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); sendChat(
 // parseKommand made of it ({ ok, said } or { ok: false, why }). Typed into the
 // chat (runKommand, below) or sent by the coder (codeLink.kommand).
 function applyKommand(text) {
-  const k = parseKommand(text, { shape: body.worn?.().shape });
+  const k = parseKommand(text, { shape: body.worn?.().shape, made: body.worn?.().made });
   if (!k || !k.ok) return k;
   score.cancel();
   if (k.score) { score.start(k.score, performance.now()); return k; }

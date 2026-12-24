@@ -552,6 +552,10 @@ function kommandPane() {
     list(w.rooms.map((r) => chip(r, 0))) +
     '<h4>Forms <span class="kommand-note">' + w.forms.length + ', each one equation except the drawn one; numbers after a form shape it, as in form/knot,2,3</span></h4>' +
     list(w.forms.map((f) => chip(f.name, f.digits, f.drawn ? ' ·drawn' : ''))) +
+    '<h4>Or make one <span class="kommand-note">out of parts: ' + w.parts.map(esc).join(', ') + '</span></h4>' +
+    '<div class="muted">A slash for each part, then where it is and how big: right, up, toward you, from -9 to 9, and a colour. Add <code>mirror</code> for the other side too, or <code>swing</code> to move it.</div>' +
+    eg('make/ball,0,3,0,2,gold/cone,0,1,0,0,-4,0,1,1.4,blue/cone,.6,.6,0,3,-1,0,.4,.3,blue,mirror,swing,4,4', 'a small person, waving') +
+    eg('make/word,hello,0,0,0,3,pink', 'a word') +
     '<div class="muted">Or how it holds itself: ' + w.postures.map((p) => '<code>form/' + esc(p) + '</code>').join(' ') + '. <code>form/none</code> brings it home.</div>' +
     '<h4>The body</h4>' +
     list(w.body.map((b) => chip(b, 0))) +
