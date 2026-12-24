@@ -8,7 +8,7 @@
 export const FOLK = 4;               // bodies at once, the nearest
 export const MET = 30;               // m: a person has a body within this
 export const LOST = 42;              // m: and no longer, past this
-const WALK = 1.05, BESIDE = 2.9, BEFORE = 1.1;       // m/s; m: to the side of the picture, and in front of it
+const WALK = 1.05, HURRY = 2.7, BESIDE = 2.9, BEFORE = 1.1;       // m/s, and when it is far; m: to the side of the picture, and in front of it
 
 const COLOURS = {
   black: '#1d1d22', white: '#ece8df', grey: '#7d8088', gray: '#7d8088', silver: '#c3c6cc', red: '#a8322e', crimson: '#8e2233', scarlet: '#b5302a', rust: '#a8492b', orange: '#c9702f', ochre: '#b98a3c',
@@ -21,7 +21,7 @@ const PLAIN = ['#5d6b78', '#7a6250', '#5f6d56', '#74596a', '#4f6470', '#86704e']
 // what a thing that is worn is: what is over, what is under, what hangs, what is on the feet
 const WORN = { cardigan: 'over', coat: 'long', overcoat: 'long', cloak: 'long', robe: 'long', jacket: 'over', waistcoat: 'vest', vest: 'vest', shirt: 'top', blouse: 'top', jumper: 'top', sweater: 'top', pullover: 'top', tunic: 'top',
   dress: 'dress', gown: 'dress', frock: 'dress', skirt: 'skirt', skirts: 'skirt', apron: 'apron', braces: 'braces', suspenders: 'braces', trousers: 'legs', breeches: 'legs', jeans: 'legs', boots: 'feet', shoes: 'feet', slippers: 'feet', cap: 'hat', hat: 'hat', shawl: 'scarf', scarf: 'scarf' };
-const tint = (hex, k) => '#' + [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('');
+export const tint = (hex, k) => '#' + [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('');
 
 /** A few words about how someone looks → what their body is made of (bodies/human.js `as`). */
 export function bodyOfWords(words, seed = '') {
@@ -60,24 +60,34 @@ export function bodyOfWords(words, seed = '') {
 export function createFolk() {
   const all = new Map();             // person → { id, name, as, pane, side, p, v, yaw, out }
   const f = { all, here: [], line: null };
+  // a place to stand by a picture: the first beside it that nobody has
+  f.stand = (a, pane) => {
+    a.pane = pane;
+    for (let i = 0; i < 8; i++) { a.side = i % 2 ? -1 : 1; a.row = i >> 1; if (![...all.values()].some((b) => b !== a && b.pane === pane && b.side === a.side && b.row === a.row)) break; }
+  };
   /** Time passes with a body at (x, z), in the town as it stands; `line`: what is heard there now. */
   f.step = (dt, town, x, z) => {
     for (const pane of town.panes.values()) (pane.folk || []).forEach((o, i) => {
-      if (!o?.id || (all.has(o.id) && all.get(o.id).pane === pane)) return;
-      all.set(o.id, { id: o.id, name: o.name || '', as: bodyOfWords(o.looks, o.id), pane, side: i % 2 ? -1 : 1, row: i >> 1, p: null, v: [0, 0, 0], yaw: 0, look: 0, out: false, going: false, speaks: 0 });
+      if (!o?.id) return;
+      let a = all.get(o.id);
+      if (!a) all.set(o.id, a = { id: o.id, name: o.name || '', as: bodyOfWords(o.looks, o.id), home: null, pane: null, side: 1, row: 0, p: null, v: [0, 0, 0], yaw: 0, look: 0, out: false, going: false, grounded: true, flying: false, dashT: 0, speaks: 0 });
+      if (o.home && !a.home) { a.home = pane; if (!a.pane) f.stand(a, pane); }
     });
-    const line = town.line;
+    // whoever said what is heard here, and stands somewhere else, comes: over the water, from the side they will stand on
+    const line = town.line, caller = line?.with ? all.get(line.with) : null;
+    if (caller && town.at && caller.pane !== town.at) { f.stand(caller, town.at); if (!caller.p || Math.hypot(caller.p[0] - town.at.x, caller.p[2] - town.at.z) > 26) caller.p = null, caller.from = 6; }
     for (const a of all.values()) {
+      if (!a.pane) continue;
       const q = a.pane, dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz);
       a.d = a.p ? Math.hypot(a.p[0] - x, a.p[2] - z) : d;
-      if (a.d > LOST) { a.p = null; continue; }
+      if (a.d > LOST) { a.p = null; if (a.home && a.pane !== a.home) f.stand(a, a.home); continue; }
       // where they stand: beside the picture and a little before it, on the side whoever comes sees it from
       const ux = d > 0.5 ? dx / d : 0, uz = d > 0.5 ? dz / d : 1, by = a.side * (BESIDE + 0.9 * a.row), hx = q.x + uz * by + ux * (BEFORE - 0.7 * a.row), hz = q.z - ux * by + uz * (BEFORE - 0.7 * a.row);
-      if (!a.p) { a.p = [hx, 0, hz]; a.yaw = Math.atan2(x - hx, z - hz); }
+      if (!a.p) { const w = a.side * (a.from || 0); a.from = 0; a.p = [hx + uz * w, 0, hz - ux * w]; a.yaw = Math.atan2(x - hx, z - hz); }
       // they keep to it as it turns, at a walk: only once it is well away from them, and only while nobody is close to talk to
       const gx = hx - a.p[0], gz = hz - a.p[2], g = Math.hypot(gx, gz);
-      if (a.going ? g < 0.12 : !(g > 1.6 && a.d > 2.2)) a.going = false; else a.going = true;
-      const to = a.going ? Math.min(WALK, g * 1.6 + 0.15) : 0, k = 1 - Math.exp(-5 * dt);
+      if (a.going ? g < 0.12 : !(g > 1.6 && (a.d > 2.2 || g > 5))) a.going = false; else a.going = true;
+      const to = a.going ? Math.min(g > 7 ? HURRY : WALK, g * 1.6 + 0.15) : 0, k = 1 - Math.exp(-5 * dt);
       a.v[0] += ((a.going ? gx / g : 0) * to - a.v[0]) * k; a.v[2] += ((a.going ? gz / g : 0) * to - a.v[2]) * k;
       a.p[0] += a.v[0] * dt; a.p[2] += a.v[2] * dt;
       // the body turns to where it goes, or to whoever has come; the head goes first

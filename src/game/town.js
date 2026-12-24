@@ -7,6 +7,7 @@
 //
 //  - It only reads: life.walk and life.place, from y3kode on this computer. Nothing is kept here, sent on, or thought of.
 //  - The numbers are here, with no page and no three (the suite runs them); town-art.js draws them.
+import { createFolk } from './folk.js';
 import { versionAtLeast, LIFE_WALK_ENGINE, lightNow, holdFor } from '../life.js';
 
 export const NEAR = 6;               // m: this close to a place, one has come to it
@@ -34,9 +35,9 @@ export async function townThere(cmd) {
 
 export function createTown({ cmd, light = lightNow } = {}) {
   const panes = new Map(), streets = [];
-  const t = { panes, streets, at: null, came: [], line: null };
+  const t = { panes, streets, at: null, came: [], line: null, folk: createFolk() };
   let asking = false, picturing = false, heardAt = null, i = 0, left = 0;
-  const pane = (id, name, x, z) => { const p = { id, name, x, z, pic: null, tried: false, been: false, moments: [], age: 0 }; panes.set(id, p); return p; };
+  const pane = (id, name, x, z) => { const p = { id, name, x, z, pic: null, tried: false, been: false, moments: [], folk: [], age: 0 }; panes.set(id, p); return p; };
 
   // where a way on from `from` stands: outward from where one came, turned aside until it is clear of every other place
   // and crosses no street; further out when there is no room; at last wherever there is room, though a street is crossed
@@ -51,7 +52,7 @@ export function createTown({ cmd, light = lightNow } = {}) {
   }
   // the ways on from a place, laid; `r` is y3kode's own answer (walk.mjs walk)
   function lay(here, r, from) {
-    here.been = true; here.moments = Array.isArray(r.moments) ? r.moments : [];
+    here.been = true; here.moments = Array.isArray(r.moments) ? r.moments : []; here.folk = Array.isArray(r.folk) ? r.folk : [];   // (who stands there: y3kode 0.3.53, folk.js)
     const out = from ? Math.atan2(here.x - from.x, here.z - from.z) : Math.PI;
     for (const w of Array.isArray(r.ways) ? r.ways : []) {
       if (!w?.id || w.id === here.id) continue;
@@ -94,8 +95,9 @@ export function createTown({ cmd, light = lightNow } = {}) {
     if (h !== heardAt) { heardAt = h; i = 0; left = h?.moments.length ? holdFor(h.moments[0]) / 1000 : 0; }
     else if (h && h.moments.length > 1 && (left -= dt) <= 0) { i = (i + 1) % h.moments.length; left = holdFor(h.moments[i]) / 1000; }
     t.line = h ? { place: h.name, ...(h.moments[i] || {}) } : null;
+    t.folk.step(dt, t, x, z);
   };
   /** The origin moved under the body (rings.js rebase). */
-  t.shift = (dx, dz) => { for (const p of panes.values()) { p.x -= dx; p.z -= dz; } };
+  t.shift = (dx, dz) => { for (const p of panes.values()) { p.x -= dx; p.z -= dz; } t.folk.shift(dx, dz); };
   return t;
 }

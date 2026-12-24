@@ -70,6 +70,7 @@ import { blockCells } from './island/rocks.js';
 import { engineCmd } from '../own-brain.js';
 import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
+import { createFolkArt } from './folk-art.js';
 const NO_BLOCKS = Object.freeze([]);
 import { SHAPE } from './island/lordhowe-shape.js';
 
@@ -545,7 +546,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.shipArts.clear();
       for (const art of K.arts.values()) art.dispose();
       K.arts.clear(); dropGround(); K.fight.dispose(); clearBots(K.combat); K.combat.bolts = []; K.combat.events.length = 0;
-      K.void.dispose(); K.townArt?.dispose(); K.townArt = null; hearTown(null);
+      K.void.dispose(); K.townArt?.dispose(); K.townArt = null; K.folkArt?.dispose(); K.folkArt = null; hearTown(null);
       K.void = made; K.place = name; K.world = K.worlds[name]; K.body.world = K.world;
       made.scene.add(K.figure.group, K.hearth);
       K.fight = createFightArt(made.scene, { lite: K.lite }); K.fight.setDrop((x, z, a) => K.void.drop(x, z, a)); K.fight.away(name === 'town');
@@ -583,6 +584,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (dt > 0) T.step(dt, x, z);
     for (const p of T.came.splice(0)) V.drop(p.x, p.z, 0.3);                        // the water rings where one has come to
     K.townArt.update(T, dt, x, z, LIGHTS[V.light].stars > 0);
+    // the people of it (folk.js)
+    if (!K.folkArt) K.folkArt = createFolkArt({ lite: K.lite || touch });
+    if (K.folkArt.group.parent !== V.scene) V.scene.add(K.folkArt.group);
+    for (const [fx, fz] of K.folkArt.update(T.folk, dt, LIGHTS[V.light].env)) V.drop(fx, fz, 0.08);
     hearTown(chooser?.isOpen() ? null : T.line);
   }
 
@@ -1006,6 +1011,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // the bodies' shades on the water: this one's, and the nearest bots' (four in all)
     const shades = [{ x: pos[0], z: pos[2], y: pos[1], k: figure.shade }];
     for (const b of K.combat.bots) { if (shades.length >= 4) break; if (b.mode === 'fight') shades.push({ x: b.p[0], z: b.p[2], y: b.p[1], k: 0.55 }); }
+    if (K.place === 'town') for (const a of K.town?.folk.here || []) if (shades.length < 4 && a.p) shades.push({ x: a.p[0], z: a.p[2], y: 0, k: 0.8 });
     V.update(K.clock, camera, shades);
     V.renderMirror(camera);
     K.renderer.render(V.scene, camera);

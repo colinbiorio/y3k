@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
+- **2026-12-24** (latest) — **The people it met, in bodies of their own** (y3kode 0.3.53; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
   No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.52) on the person's own computer.

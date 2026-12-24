@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createTown, townThere, crosses, APART, NEAR, PICTURES } from '../src/game/town.js';
+import { bodyOfWords, FOLK } from '../src/game/folk.js';
+import { kindOf } from '../src/game/kinds.js';
 import { cleanPlace, loadState } from '../src/game/state.js';
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed++; console.log(`  ✓ ${name}`); };
@@ -74,5 +76,27 @@ await ok('in the game: a place of the map, kept for the next visit; nothing is f
   assert.match(view, /hands: down \|\| K\.aboard \|\| body\.light \|\| K\.place === 'town' \? \{\}/); assert.match(view, /K\.fight\.away\(name === 'town'\)/);
   assert.deepEqual([...new Set([...town.matchAll(/cmd: '([a-z.]+)'/g)].map((m) => m[1]))].sort(), ['engine.hello', 'life.place', 'life.walk']);
   assert.ok(!/fetch\(|localStorage|sessionStorage|speak/.test(town + read('src/game/town-art.js')), 'the town is kept, sent or said aloud');
+});
+await ok('a few words about someone make their body; what is not said is plain', () => {
+  const a = bodyOfWords('an old woman in a soft blue cardigan, silver hair pinned loosely', 'a');
+  assert.ok(a.over && a.skirt && a.bun && a.stoop > 0 && a.tall < 1); assert.equal(a.hair, '#c6c9cf'); assert.equal(a.coat, null);
+  const b = bodyOfWords('a stout man, white shirt, braces, sleeves rolled', 'b');
+  assert.equal(b.look.build, 'heavy'); assert.equal(b.top, '#ece8df'); assert.ok(b.braces && b.rolled); assert.equal(b.skirt, null); assert.equal(b.stoop, 0);
+  const c = bodyOfWords('a woman in her forties, wild fair curls, blue coat, red boots', 'c');
+  assert.equal(c.look.hair, 'curls'); assert.equal(c.hair, '#c8a468'); assert.equal(c.coat, '#3f5f96'); assert.equal(c.feet, '#a8322e');
+  assert.ok(bodyOfWords('a lanky boy, cap too big').tall < 0.9 && bodyOfWords('a lanky boy, cap too big').hat);
+  for (const odd of ['', null, 'someone', 'the figure by the gate, coat', '<b>#{}</b>']) for (const [k, v] of Object.entries(bodyOfWords(odd, 'x'))) if (typeof v === 'string') assert.match(v, /^#[0-9a-f]{6}$/, `${odd}: ${k}`);
+  for (const w of ['bald', 'braid', 'ponytail', 'curls']) assert.ok(kindOf('human').choices[0].options.includes(bodyOfWords(w).look.hair));
+});
+await ok('the people stand by the place they were last met, face whoever comes, and the one heard comes there and speaks', async () => {
+  const m = made(), t = createTown({ cmd: async (c) => { const r = await m.cmd(c); if (c.cmd === 'life.walk') { r.folk = r.place.id === 'p1' ? [{ id: 'o1', name: 'Ann', looks: 'an old woman', home: true }, { id: 'o2', name: 'Ben', looks: 'a man' }] : r.place.id === 'p2' ? [{ id: 'o2', name: 'Ben', looks: 'a man', home: true }] : []; r.moments[0].with = 'o1'; r.moments[1].with = 'o2'; } return r; } });
+  await t.begin(); t.step(1 / 60, 0, -4); const F = t.folk, a = F.all.get('o1'), b = F.all.get('o2'), one = t.panes.get('p1');
+  assert.deepEqual(F.here.map((x) => x.id), ['o1']); assert.ok(dist({ x: a.p[0], z: a.p[2] }, one) < 4 && !b.p, 'Ben is not yet called');
+  for (let i = 0; i < 120; i++) t.step(1 / 60, 0, -4);
+  assert.ok(a.speaks > 0.9 && Math.abs(Math.sin((Math.atan2(0 - a.p[0], -4 - a.p[2]) - a.yaw))) < 0.6);
+  while (t.line.with !== 'o2') t.step(0.1, 0, -4); const at = [...b.p]; for (let i = 0; i < 400 && t.line.with === 'o2'; i++) t.step(1 / 60, 0, -4);
+  assert.equal(b.pane, one); assert.ok(dist({ x: b.p[0], z: b.p[2] }, { x: at[0], z: at[2] }) > 2, 'Ben did not walk in'); assert.ok(dist({ x: b.p[0], z: b.p[2] }, { x: a.p[0], z: a.p[2] }) > 2, 'two in one place');
+  const was = [...a.p]; t.shift(100, 5); assert.deepEqual([a.p[0], a.p[2]], [was[0] - 100, was[2] - 5]);
+  t.step(1 / 60, 900, 900); assert.equal(F.here.length, 0); assert.equal(a.p, null); assert.ok(F.here.length <= FOLK);
 });
 console.log(`\n${passed} checks passed.`);

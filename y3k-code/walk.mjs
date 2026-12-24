@@ -63,14 +63,15 @@ export function waysFrom(town, id, from = '') {
 export function folkOf(town, others) {
   const met = new Map();   // person → { place, n }
   for (const p of town.values()) for (const m of p.moments) if (m.with && !(met.get(m.with)?.n > m.n)) met.set(m.with, { place: p.id, n: m.n });
-  const at = new Map(), one = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  const at = new Map(), all = new Map(), one = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   for (const o of (Array.isArray(others) ? others : [])) {
     const last = met.get(o?.id); if (!last) continue;
-    if (!at.has(last.place)) at.set(last.place, []);
-    at.get(last.place).push({ id: o.id, name: one(o.name, NAME_MAX), looks: one(o.looks, LOOKS_MAX) || one(o.who, LOOKS_MAX), n: last.n });
+    const who = { id: o.id, name: one(o.name, NAME_MAX), looks: one(o.looks, LOOKS_MAX) || one(o.who, LOOKS_MAX), n: last.n };
+    all.set(who.id, who); if (!at.has(last.place)) at.set(last.place, []);
+    at.get(last.place).push(who);
   }
   for (const list of at.values()) list.sort((a, b) => b.n - a.n).splice(FOLK_MAX);
-  return at;
+  return { at, all };
 }
 
 export function createWalk({ dir, life }) {
@@ -96,8 +97,14 @@ export function createWalk({ dir, life }) {
     const spoke = here.filter((m) => m.say && m.answer);
     const list = (spoke.length ? spoke : here.slice(0, 2)).sort((a, b) => (of ? (b.with === of) - (a.with === of) : 0) || b.n - a.n).slice(0, HERE_MAX);
     return { ok: true, places: t.size, place: { id: p.id, name: p.name }, ways: waysFrom(t, p.id, from),
-      folk: (kept.folk.get(p.id) || []).map(({ id: who, name, looks }) => ({ id: who, name, looks })),
+      folk: standing(p.id, list),
       moments: list.map(({ n: k, when, thought, say, answer, with: who }) => ({ n: k, when, thought, say, answer, ...(who ? { with: who } : {}) })) };
+  }
+
+  // who is there: the ones last met there (`home`), and whoever else says something of what is remembered here
+  function standing(id, list) {
+    const home = kept.folk.at.get(id) || [], too = [...new Set(list.map((m) => m.with))].map((w) => kept.folk.all.get(w)).filter((o) => o && !home.includes(o));
+    return [...home.map((o) => ({ ...o, home: true })), ...too].map(({ n: _, ...o }) => o);
   }
 
   /** The picture kept of a place, by its id and nothing else; by day or by night where lucid kept that light. */

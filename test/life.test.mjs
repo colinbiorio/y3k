@@ -643,7 +643,7 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
 
 // WALK WHERE IT HAS LIVED (2026-12-24; y3k-code/walk.mjs, src/life.js).
 console.log('\na walk through where it has lived (y3k-code/walk.mjs):');
-const { createWalk, townOf, waysFrom, WAYS_MAX } = await import('../y3k-code/walk.mjs');
+const { createWalk, townOf, folkOf, waysFrom, WAYS_MAX } = await import('../y3k-code/walk.mjs');
 const PLACES = [['p1', 'the quay, tar and ropes'], ['p2', 'Ann\'s kitchen, a red table'], ['p3', 'stripes'], ['p4', 'the lighthouse'], ['p5', 'Ann\'s kitchen, at night'], ['p6', 'a gap in the wall']].map(([id, name]) => ({ id, name }));
 // a moment stands where the one before it went: quay, kitchen (Ann), stripes, lighthouse, kitchen at night (Ben), quay
 const DAYS = [line(1, { place: 'p1' }), line(2, { place: 'p2' }), line(3, { place: 'p3', ...withWho('o1', 'Ann') }), line(4, { place: 'p4', holds: false }), line(5, { place: 'p5' }), line(6, { place: 'p1', ...withWho('o2', 'Ben') }), line(7, { place: 'p1' })];
@@ -677,6 +677,9 @@ await ok('a name goes to where they were last met, a moment to where it was; som
   for (const q of [{ of: 'nobody' }, { id: '../p1' }, { n: 999 }, { id: 'p3' }, {}]) assert.equal(w.walk(q).place.id, 'p1', JSON.stringify(q));
   rmSync(dir, { recursive: true, force: true });
   assert.deepEqual(createWalk({ dir: () => dir, life: createDream({ dir: () => dir }).life }).walk({}), { ok: true, place: null }, 'a life not begun');
+  // who stands where (0.3.53): each in the place they last spoke, the newest first; no more of them than their name and looks
+  const m = (n, w) => ({ n, with: w, say: 'x', answer: 'y' }), F = folkOf(new Map([['p1', { id: 'p1', moments: [m(1, 'o1'), m(4, 'o2')] }], ['p2', { id: 'p2', moments: [m(3, 'o1')] }]]), [{ id: 'o1', name: 'Ann', who: 'a tall woman', notes: ['private'] }, { id: 'o2', looks: 'a man' }, { id: 'o9', name: 'Cy', looks: 'never met' }, null]);
+  assert.deepEqual([...F.at].map(([p, l]) => [p, l.map((o) => o.id)]), [['p2', ['o1']], ['p1', ['o2']]]); assert.deepEqual(F.all.get('o1'), { id: 'o1', name: 'Ann', looks: 'a tall woman', n: 3 }); assert.equal(folkOf(new Map(), null).all.size, 0);
 });
 await ok('there are never more ways than fit, and every place can still be come to', () => {
   const hub = []; let n = 0;

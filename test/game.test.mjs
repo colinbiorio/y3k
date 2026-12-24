@@ -991,7 +991,7 @@ ok('each kind has a body of its own, and every option is named in it: none does 
     const Name = kind.id[0].toUpperCase() + kind.id.slice(1), src = read(`src/game/bodies/${kind.id}.js`);
     assert.ok(figure.includes(`import { create${Name} } from './bodies/${kind.id}.js';`), 'figure.js has the ' + kind.id);
     assert.ok(new RegExp(`\\b${kind.id}: create${Name}\\b`).test(figure), 'and makes it');
-    assert.ok(src.includes(`export function create${Name}(look, { lite = false } = {})`), kind.id + ' is made from a look');
+    assert.ok(src.includes(`export function create${Name}(look, { lite = false${kind.id === "human" ? ", as = null" : ""} } = {})`), kind.id + " is made from a look");   // (`as`: a person of the town, folk.js)
     for (const c of kind.choices) {
       assert.ok(new RegExp(`\\blook\\.${c.id}\\b`).test(src), `the ${kind.id} reads its ${c.id}`);
       if (c.swatch) continue;                          // a colour is looked up in its table (kinds.js), not named
