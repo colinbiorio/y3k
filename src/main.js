@@ -56,6 +56,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { createHoloFlow } from './holo-flow.js';
+import { createPlaces } from './places.js';
 import { createFirst } from './first.mjs';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
@@ -1729,6 +1730,7 @@ async function loadMyPresence() {
   try { const r = await fetch('/api/me/presence').then((x) => x.json()); myPresence = r.presence || null; }
   catch { myPresence = null; }
   document.body.classList.toggle('has-presence', !!myPresence);
+  places.refresh();            // the places it has made (src/places.js)
   holos.refresh();             // what it has composed, and the movements it keeps
   // Rebind the home room to the fresh presence object so chat + tend + the mood
   // tag use the new handle/scheme after an edit (a rename would otherwise leave
@@ -2558,7 +2560,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   }
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
-  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo);
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo);
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
@@ -2880,6 +2882,14 @@ const holos = createHoloPlayer({
   guestMay: () => { const b = document.body.classList; return !busy && !currentSpeak && !aloud() && b.contains('in-home') && !b.contains('in-code') && !viewing(); },
   plainSpeaker: (onEnd) => voice.speaker({ voiceId: 'browser', onStart: () => {}, onLevel: () => {}, onEnd }),
 });
+// ITS PLACES (src/places.js): the whole world around its body, written by it, kept, and changed as they talk.
+const places = createPlaces({
+  body, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 6000), refused: reloaded, enter: (env) => applyRoom({ env }),
+  room: () => body.room?.(), here: () => !viewing(), signedIn: () => !!(account && myPresence),
+});
+// /place a harbour at dusk · /place alone: the ones there are, in Settings
+const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); if (w) places.ask(w); else settings.open('room'); };
+function wished(h) { if (h?.place) places.ask(h.place); }      // <<place: …>> in a reply
 // THE FLOW (src/holo-flow.js): its whole field, performing with no end, written while it plays. They go on talking meanwhile.
 const flow = createHoloFlow({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
@@ -3064,7 +3074,7 @@ function sendChat() {
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
-  if (/^\/flow$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); flow.start(); return; }
+  if (/^\/(?:flow$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }

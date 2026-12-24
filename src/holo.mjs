@@ -594,3 +594,6 @@ export function whereAt(holo, T) {
   const s = holo.scenes[k], t = Math.max(0, T - from), arriving = k > 0 && t < s.arrive;
   return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + lasts(holo.scenes[k - 1]) : 0, go: arriving ? t / s.arrive : 1 };
 }
+
+// The arithmetic by itself, for places (place.mjs): on the card, here, and what the card needs to know for it.
+export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB };

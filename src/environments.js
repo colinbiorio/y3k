@@ -38,6 +38,7 @@ import * as THREE from 'three';
 
 // The list itself lives in rooms.mjs, where the kommand grammar can read it.
 import { ENVIRONMENTS } from './rooms.mjs';
+import { createPlaceStage } from './place-stage.js';
 export { ENVIRONMENTS };
 // The sand plate's maths: the figure's ladder of modes and what a voice does to them.
 import { LADDER, RUNGS, modeAt, agitationOf, rungOf, idleRung, cadence, QUIET } from './plate.mjs';
@@ -1952,8 +1953,24 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     return w;
   }
 
+  // A PLACE ITS AI WROTE (place.mjs, place-stage.js; 24 Dec 2026). They all stand on one stage, so that going from one
+  // to another, or changing a few lines of one, turns the first into the second piece by piece. `own:ID` is its name
+  // here; what it is made of arrives by compose(), which may be after it was asked for (a page that has just opened).
+  const isOwn = (id) => typeof id === 'string' && id.startsWith('own:');
+  const written = new Map(); let ownWorld = null, awaited = null;
+  function own() {
+    if (!ownWorld) {
+      const stage = createPlaceStage({ octCap, warm, still: () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches });
+      stage.u.uTime = { value: 0 }; stage.u.uDusk = { value: 0 };
+      ownWorld = { id: 'own', group: stage.group, u: stage.u, drift: NO_DRIFT, spare: [], ready: null, stage };
+    }
+    return ownWorld;
+  }
+  const px = new THREE.Vector2();
+
   // The world for an id, built on first ask and warmed in the background.
   function world(id) {
+    if (isOwn(id)) return own();
     let w = worlds.get(id);
     if (!w) {
       w = build(id);
@@ -1968,6 +1985,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
   // Which world is in the scene — nothing else. A visit (set) resets what a
   // fresh arrival should find; a photograph (below) only borrows the stage.
   function place(next) {
+    if (isOwn(next) && active && active === ownWorld) { current = next; own().stage.show(written.get(next)); return; }
     if (active) scene.remove(active.group);
     current = next;
     showRoom(next === 'room');
@@ -1975,6 +1993,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     const w = world(next);
     w.u.uBright.value = bright;   // the slider may have moved while it was set aside
     scene.add(w.group);
+    if (w === ownWorld) w.stage.show(written.get(next), true);
     active = w; group = w.group; uniforms = w.u; drift = w.drift;
   }
 
@@ -2430,6 +2449,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
   // panels live in body.js); everything here is for the skies.
   function tap() {
     if (!uniforms) return;
+    if (active === ownWorld) { ownWorld.stage.tap(lastT); return; }
     uniforms.uTap.value = lastT;
     tapT = lastT;
     if (current === 'space') shootingStar();
@@ -2601,16 +2621,26 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     thumbnailsAsync,
     get current() { return current; },
     set(id) {
-      const known = ENVIRONMENTS.some((e) => e.id === id);
+      awaited = isOwn(id) && !written.has(id) ? id : null;
+      const known = ENVIRONMENTS.some((e) => e.id === id) || (isOwn(id) && written.has(id));
       const next = known ? id : 'room';
       if (next === current) return;
       while (transients.length) retire(transients.pop());
       place(next);
       // a return is a fresh arrival: no tap still echoing, the evening back
       // at its stock dusk
-      if (uniforms) { uniforms.uTap.value = -100; uniforms.uDusk.value = 0; }
+      if (uniforms && active !== ownWorld) { uniforms.uTap.value = -100; uniforms.uDusk.value = 0; }
       duskTarget = 0;
     },
+    /** What one of its own places is made of (place.mjs readPlace). The one that is on changes into it; the one waited for is entered. */
+    compose(id, made) {
+      if (!isOwn(id) || !made) return;
+      written.set(id, made);
+      if (current === id) own().stage.show(made); else if (awaited === id) api.set(id);
+    },
+    get placeMoving() { return !!ownWorld && active === ownWorld && ownWorld.stage.moving; },
+    /** The body's own light, which falls on what stands near it. */
+    glow(c) { if (ownWorld) ownWorld.stage.glow(c); },
     // The orb's own glow is the only light in the room; out here the sky carries
     // its own brightness, so the Room slider drives both.
     setBrightness(v) {
@@ -2629,6 +2659,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     tick(dt, t) {
       lastT = t;
       if (!uniforms) return;
+      if (active === ownWorld) { renderer?.getDrawingBufferSize(px); ownWorld.stage.hear(t - heard.at < 0.3 ? heard.level : 0); ownWorld.stage.tick(dt, t, camera, px.y / (2 * Math.tan(((camera?.fov || 45) * Math.PI) / 360))); return; }
       uniforms.uTime.value = t;
       // the dunes' evening eases toward wherever the last tap sent it
       if (current === 'dunes') {

@@ -41,6 +41,9 @@ of its own, hosted by their account. The rails around the room are its places.
   end. While one scene plays the next few are written, and what the person says is
   answered by the field. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
+- **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
+  world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
+  in a reply, `/place` or Settings, Room for its person. A few lines change the one it is in, as they talk.
 - **Face to face**: with `/face` the camera opens, after a notice, and the body looks back, warms to a smile and comes
   closer (`src/meet.mjs`); with `/mirror` it takes the shape of their own face. Read on the device; nothing of it is sent, and the mind is not told.
 - **The mind** (`mind.mjs`, `memory.mjs`, `memorygraph.mjs`, `src/tend.js`,
@@ -257,6 +260,7 @@ delivery.mjs           how files travel (ETags, compression, the app shell)
 security.mjs safety.mjs moderation.mjs hull.mjs
                        the content policy, the hull's sense of its own damage
 flow.mjs               what it is told while it performs with no end (/flow; src/holo-flow.js plays it)
+places.mjs             the places a presence has made, and the lesson it makes them from
 holograms.mjs          the films and movements a presence keeps, and the lesson it composes from
 own-relay.mjs          your presence on your own Claude sign-in: a turn goes to your page, then your y3kode
 openrouter.html        where OpenRouter sends the person back with a code (src/openrouter.js: the one-click key)

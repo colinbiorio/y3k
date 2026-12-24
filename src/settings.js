@@ -31,6 +31,7 @@ import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voi
 import { rankVoices, pickVoice, voiceLabel } from './voice-pick.mjs';
 import { kokoro, kokoroVoiceOf, KOKORO_VOICES, sizeLine, toWav } from './kokoro.js';
 import { ENVIRONMENTS } from './environments.js';
+import { standing, swatch } from './places.js';
 import { PROFILES, stepLine } from './gfx.js';
 import { stats as paceStats } from './pace.js';
 
@@ -758,6 +759,8 @@ function kommandPane() {
         // ----- Room (the metal room, made yours) -----
         pane('room',
           '<div class="muted">The environment your presence lives in and how it looks. Changes apply immediately and are saved in this browser.</div>' +
+          '<form id="place-form" class="place-form"><input id="place-wish" type="text" maxlength="400" autocomplete="off" placeholder="A harbour at dusk, lamps on the water" aria-label="A place for your presence to make"><button type="submit">Make a place</button></form>' +
+          '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk.</div>' +
           '<div id="env-picker" class="env-picker"></div>' +
           '<h4>Appearance</h4>' +
           '<label class="slider">Brightness <input id="room-brightness" type="range" min="0.5" max="2" step="0.05"></label>' +
@@ -1480,17 +1483,23 @@ function kommandPane() {
       picker.innerHTML = ENVIRONMENTS.map((e) =>
         `<button type="button" class="env-opt${e.id === roomCfg.env ? ' on' : ''}" data-env="${e.id}">` +
         (envShots[e.id] ? `<img class="env-shot" src="${envShots[e.id]}" alt="" draggable="false">` : '<span class="env-shot env-shot-none"></span>') +
-        `<span class="env-name">${esc(e.name)}</span></button>`).join('');
+        `<span class="env-name">${esc(e.name)}</span></button>`).join('')
+        // …and the places written by hand and by the presence itself (src/places.js)
+        + standing.all.map((p) => `<span class="env-own"><button type="button" class="env-opt${p.id === roomCfg.env ? ' on' : ''}" data-env="${esc(p.id)}"><span class="env-shot" style="background:${swatch(p.text)}"></span><span class="env-name">${esc(p.title)}</span></button>` +
+          (p.first ? '' : `<button type="button" class="env-gone" data-forget="${esc(p.id)}" title="Forget this place" aria-label="Forget ${esc(p.title)}">✕</button>`) + '</span>').join('');
       const roomOnly = $('room-only');
       if (roomOnly) roomOnly.hidden = roomCfg.env !== 'room';
     };
     paintPicker();
     // A room chosen from outside the sheet (a kommand) shows here as chosen.
     onRoomChanged = (cfg) => { roomCfg = cfg; paintPicker(); };
+    standing.changed = paintPicker;
+    $('place-form')?.addEventListener('submit', (ev) => { ev.preventDefault(); const box = $('place-wish'), w = box.value.trim(); if (!w || !standing.make) return; box.value = ''; close(); standing.make(w); });
     picker.addEventListener('click', (ev) => {
+      const gone = ev.target.closest('[data-forget]'); if (gone) { if (gone.dataset.sure) standing.forget?.(gone.dataset.forget); else { gone.dataset.sure = '1'; gone.textContent = 'forget?'; } return; }
       const btn = ev.target.closest('[data-env]');
       if (!btn) return;
-      roomCfg.env = btn.dataset.env;
+      roomCfg.env = btn.dataset.env; standing.chosen?.(roomCfg.env);
       paintPicker();
       body.setRoom?.(roomCfg);
       try { localStorage.setItem('y3k.room', JSON.stringify(roomCfg)); } catch { /* full */ }

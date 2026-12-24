@@ -1253,9 +1253,10 @@ export function beatSplitter() {
 //   <<play: the lighthouse>>              one it made before, again
 //   <<movement: shrug, both sides lift and fall>>   a new one for its own library
 //   <<living: x += .4*sin(t + y0); when quiet > 30: sigh>>   how it moves from now on (holo.mjs readLiving)
+//   <<place: a harbour at dusk>>          the whole world around it (place.mjs, places.mjs)
 // Only asks: the composing is a turn of its own (/api/hologram). Never spoken,
 // and its words are kept from being read as colours, as a wait's are.
-const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living|place)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
 export const HOLO_WISH_MAX = 600;
 export function parseHoloAsk(s) {
   const out = {};
@@ -1263,6 +1264,7 @@ export function parseHoloAsk(s) {
     const kind = m[1].toLowerCase(), said = m[2].replace(/\s+/g, ' ').trim().slice(0, HOLO_WISH_MAX);
     if (!said) continue;
     if (kind === 'living') { out.living = m[2].trim().slice(0, LIVING_MAX); continue; }   // its lines are lines
+    if (kind === 'place') { out.place ||= m[2].trim().slice(0, HOLO_WISH_MAX); continue; }     // a place to make, to go back to, or a few lines of the one it is in (place.mjs)
     if (kind === 'movement') {
       const n = /^([a-z]{2,14})(?![a-z])[\s,:.-]*(.*)$/i.exec(said);
       if (n && !out.move) out.move = { name: n[1].toLowerCase(), what: n[2] || n[1] };

@@ -2369,7 +2369,7 @@ export function createBody(container) {
   const _glow = new THREE.Color();
   let glowScale = 1; // settings → Room: how strongly the orb lights the walls
   function setRoomGlow(c) { _glow.set(c); }                        // where the light is going; the frame takes it there
-  function easeLight(k) { orbAmbient.color.lerp(_glow, k); orbLight.color.lerp(_glow, k); }
+  function easeLight(k) { orbAmbient.color.lerp(_glow, k); orbLight.color.lerp(_glow, k); envs.glow(orbLight.color); }
 
   // --- Room customization (settings → Room) ---------------------------------
   // brightness scales the panel albedo; grooves deepens/erases the milled seams;
@@ -2421,7 +2421,8 @@ export function createBody(container) {
     const dg = ENV_DUST_GLOW[env] || ENV_DUST_GLOW.room;
     uniforms.uEnvGlow.value.setRGB(dg[0], dg[1], dg[2]);
     if (env !== lastEnv) {
-      dissolve(); lastEnv = env;
+      if (!(String(env).startsWith('own:') && String(lastEnv).startsWith('own:'))) dissolve();   // one written place becomes another by itself
+      lastEnv = env;
       // lit panels belong to the machined walls — carried into another
       // environment they would hang mid-air as glowing rectangles
       while (lit.length) killTile(lit.pop());
@@ -4662,6 +4663,7 @@ export function createBody(container) {
     // turn, so the readout names the room the person is looking at and never
     // one the presence asked for and did not get.
     room() { return lastEnv; },
+    composePlace: (id, made) => envs.compose(id, made),   // a place its AI wrote (place.mjs), under the name `own:ID`
     envThumbnails: (n) => envs.thumbnails(n), // settings → Room: a photo of each world (one task; kept for compatibility)
     // The same photographs, one world a frame, cached for the page:
     // -> Promise<Array<{ id, url }>>. What the Room tab should use.

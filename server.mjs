@@ -60,6 +60,10 @@ import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from '.
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
 import { flowAsk, flowSystem } from './flow.mjs';
+import * as places from './places.mjs';
+import { PLACE_HINT, placeAsk, placeSystem } from './places.mjs';
+import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
+import { FIRST_PLACES } from './src/first-places.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
@@ -606,6 +610,8 @@ PAINT MODE IS ON — beyond the named palettes, you can also paint your field yo
 // The room on the person's screen, by its id, as the page reports it with each
 // turn (src/brain.js, src/tend.js): a name for the readout, or nothing — the
 // room lives in the browser, so the server knows it only when a page says.
+// …and the name of a place it made, or one written for anyone (src/place.mjs): `own:ID` is what a page calls it
+const placeNamed = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.title || FIRST_PLACES.find((p) => p.id === id)?.title || '' : '');
 const roomName = (id) => (typeof id === 'string' && ENVIRONMENTS.find((e) => e.id === id)?.name) || null;
 const WORN_HINT = (w, room = null) => `
 
@@ -2047,6 +2053,7 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // shows '…'). One retry with thinking off guarantees orion never goes silent by
 // accident — chosen silence (a bare tag) stays possible, involuntary silence not.
 // One composition at a time for one person, and the movements everyone starts with.
+const placing = new Set();                 // presences whose place is being written (/api/place)
 const flowing = new Map();                 // a presence → the writing of its flow that is under way (/api/flow)
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
@@ -2192,7 +2199,7 @@ const server = http.createServer(async (req, res) => {
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
-        : /^\/api\/(brain|hologram|flow|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
+        : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
       if (rateLimited(req, cls)) {
         return send(res, 429, JSON.stringify({ error: 'rate limited' }), { 'content-type': MIME['.json'] });
       }
@@ -4623,7 +4630,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
@@ -5280,7 +5287,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
       const pOpenMem = presence
@@ -5752,6 +5759,56 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         sse('done', { film: saved, added, moves: holograms.list(pres.id).moves });
         return res.end();
       } finally { composing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
+    }
+    // ITS PLACES (places.mjs, src/place.mjs). GET: what it keeps, for its own person's page. { forget }, { change: { id | first, lines } }
+    // a few lines written again, and { wish, now } one made whole, sent piece by piece as it is written.
+    if (reqPath === '/api/place') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const pres = presences.presenceOfOwner(user.id);
+      if (req.method === 'GET') return json(200, { places: pres ? places.list(pres.id) : [] });
+      if (req.method !== 'POST') return json(405, { error: 'no' });
+      if (!pres) return json(400, { error: 'you need a presence for this' });
+      const b = await readJsonBody(req, 48 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      if (typeof b?.forget === 'string') return json(200, { ok: places.drop(pres.id, b.forget) });
+      if (b?.change && typeof b.change === 'object') {
+        const lines = dataSafe(typeof b.change.lines === 'string' ? b.change.lines : '').slice(0, 900), first = FIRST_PLACES.find((p) => p.id === b.change.first);
+        const id = first ? places.keep(pres.id, { title: first.title, text: first.text }).id : b.change.id;       // one written for anyone becomes its own when it is changed
+        const place = places.change(pres.id, id, lines);
+        return place ? json(200, { place }) : json(400, { error: 'there is no such place' });
+      }
+      const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
+      const wish = line(b?.wish, HOLO_WISH_MAX); if (!wish) return json(400, { error: 'nothing was asked for' });
+      const own = lifeBrain(user, b);
+      if (!own) return json(200, { available: false, why: 'none' });
+      if (own.error) return json(200, { available: false, why: 'key' });
+      if (placing.has(pres.id)) return json(200, { available: false, why: 'busy' });
+      placing.add(pres.id);
+      let heartbeat = null, closed = false; const ac = new AbortController();
+      try {
+        const mem = getPresenceMemory(pres.id);
+        const system = placeSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 4000), host: user.username, held: keepsOthersWords(pres.id) });
+        const ask = placeAsk({ wish, now: dataSafe(typeof b.now === 'string' ? b.now : '').slice(0, PLACE_MAX_TEXT),
+          said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 400)}`) });
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        res.flushHeaders?.();
+        res.on('close', () => { closed = true; ac.abort(); });
+        const write = (t) => { if (closed || res.writableEnded) return; try { res.write(t); } catch { closed = true; } };
+        const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
+        let text = '', sent = 0;
+        const take = (c) => { text = (text + c).slice(0, PLACE_MAX_TEXT); const n = placeWhole(text); if (n > sent) { sse('part', { add: text.slice(sent, n) }); sent = n; } };
+        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
+          { system, raw: true, effort: 'medium', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+        const made = readPlace(text, { colorOf });
+        if (!out?.ok) { if (!closed) console.error(`[place] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        if (!made) { sse('error', { why: 'unread' }); return res.end(); }
+        if (made.odd.length) console.warn(`[place] ${made.odd.length} lines not read: ${made.odd.slice(0, 3).join(' | ')}`);
+        sse('done', { place: places.keep(pres.id, { title: made.title || wish.slice(0, 40), text }) });
+        return res.end();
+      } finally { placing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
     }
     // The next few scenes of a performance with no end (flow.mjs, src/holo-flow.js). Each is sent as soon as it is whole
     // and nothing is kept: when the page goes, the writing stops. One at a time; a newer ask takes the place of the last.

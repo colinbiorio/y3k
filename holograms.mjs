@@ -51,6 +51,9 @@ export function keepMoves(pid, moves) {
 }
 /** How it moves when nothing else is asked of its body (src/holo.mjs readLiving): the last it wrote. */
 export function keepLiving(pid, text) { const s = mine(pid), t = String(text || '').slice(0, LIVING_MAX); if (s.living !== t) { s.living = t; persist(); } }
+/** The places it has made (places.mjs), kept in the same file: what is copied, and forgotten, with its holograms is so with them. */
+export const placesOf = (pid) => of(pid).places || [];
+export function setPlaces(pid, list) { mine(pid).places = list; persist(); }
 export function drop(pid, { film, move } = {}) {
   if (!has(pid)) return false;
   const s = store[pid], n = s.films.length + s.moves.length;
