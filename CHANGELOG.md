@@ -13,6 +13,10 @@ top, and move "(latest)" to it.*
   it costs nothing. It only reads the life's folder; the words and pictures go to the page on that computer and no further, are
   not said aloud, and are not put in the presence's record a second time. "wake up" ends it. An older y3kode is offered the
   update.
+- **2026-12-24** — **kode's first screen, seen as a newcomer.** Installed by the site's own command and opened on
+  a laptop's window, it showed the planning card first, with "Choose a folder" under the edge and grey lines lost in the
+  body's light. Now the folder comes first, the plan is below it, and the room is darker under the words. One model's own
+  weekly limit is said as that model's, not as the whole plan's, and once.
 - **2026-12-24** — **The house waits its turn** (`src/doorstep.js`, `delivery.mjs`). "The card before the house"
   did nothing on the live site: over HTTP/2 the other 125 files shared the line with the card's four, whatever they were
   told about urgency, and the curtain still lifted near 6.5 s. Now nothing asks for them until the card has its files.

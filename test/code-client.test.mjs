@@ -2216,6 +2216,17 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.ok(!/You've hit your usage limit/.test($('div.cv-list').textContent), 'Claude Code\'s raw words said again');
       assert.match($('div.cv-list').textContent, /Not sent: your plan's limit is reached \(see above\)\./);
       assert.match($('span.mt-back').textContent, /^5-hour: back /, 'the full 5-hour window is not said as when it is back');
+      // one model's own week refused, the plan's two open: that model's limit, not the whole plan's (24 Dec 2026, seen in an
+      // installed kode), and the server's working name beside it (seven_day_overage_included) is not a third limit
+      cv._feed({ sid, type: 'turn.started' });
+      cv._feed({ sid, type: 'usage.limits', provider: 'claude', status: null, windows: [{ kind: 'five_hour', utilization: 0.1, resetsAt: soon }, { kind: 'seven_day', utilization: 0.8, resetsAt: later }, { kind: 'seven_day_model', label: 'Fable', utilization: 1, resetsAt: later }] });
+      cv._feed({ sid, type: 'usage.limits', provider: 'claude', status: 'rejected', windows: [{ kind: 'seven_day_overage_included', utilization: 1, resetsAt: later }] });
+      cv._feed({ sid, type: 'turn.ended', status: 'error', error: "You've hit your Fable limit · resets 3pm (America/New_York). Switch to another model, or manage usage credits." });
+      tick();
+      const own = $$('div.cv-limitline').at(-1).textContent;
+      assert.match(own, /^Fable's own limit is reached: the Fable limit is back /);
+      assert.ok(!/overage/.test(own) && !/overage/.test($('span.mt-back').textContent), 'the server\'s working name is shown');
+      assert.match($('div.cv-list').textContent, /Not sent: this model's limit is reached \(see above\)\./);
       // a rapid turn: the cost chip says billed
       cv._feed({ sid, type: 'session.ready', auth: 'none' });
       cv._feed({ sid, type: 'usage.cost', totalUsd: 0.31, apiEquivalent: true });
@@ -5958,7 +5969,7 @@ console.log('\ny3kode\'s front door:');
     for (const l of code('src/code/onboard.js')) assert.ok(!/y3k Code/.test(l), `onboard.js: ${l.trim()}`);
     const view = code('src/code/code-view.js').join('\n');
     for (const s of ['Not connected to y3kode on this computer.', 'Connecting to y3kode on this computer…', 'y3kode is not answering on this computer',
-      'The first time, y3kode asks you', 'y3kode remembers it for this folder.', 'y3kode starts the tool you signed into']) assert.ok(view.includes(s), s);
+      'The first time, you are asked there', 'y3kode remembers it for this folder.', 'y3kode starts the tool you signed into']) assert.ok(view.includes(s), s);
     const tr = code('src/code/transport.js').join('\n');
     assert.ok(tr.includes('Could not reach y3kode on this computer.') && tr.includes('y3kode on this computer is not answering.'));
     assert.ok(!/'[^'\n]*y3k Code[^'\n]*'/.test(tr), 'transport.js shows no "y3k Code"');
@@ -6401,7 +6412,7 @@ console.log('\ny3kode\'s front door:');
     // every screen without a session carries it: planning needs no engine
     assert.match(cv, /const withPlan = \(screen\) => \{ const card = planCard\(\);/, 'the card is not on the setup screens');
     assert.match(cv, /return withPlan\(ob\.firstRun\(/, 'the first-run screen has no planning card');
-    assert.match(cv, /planCard\(\),\s*draft\.trim\(\) \? h\('div\.cv-note'/, 'the folders screen has no planning card, or does not say a prompt is waiting');
+    assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2400}h\('div\.cv-acts', gh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
     // what is said goes to the presence as a private turn, through the link — never to the engine
     const send = cv.slice(cv.indexOf('function planSend()'), cv.indexOf('function planUse('));
     assert.match(send, /link\.talk\(text\);/, 'the plan does not talk to the presence');
