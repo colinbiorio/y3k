@@ -2169,8 +2169,8 @@ async function runReply(call, onSettled, { wake = false, unasked = false } = {})
     busy = false;
     onSettled?.(result);
     if (stale()) return;
-    hearing.spoke(result?.speech);   // what is said next is most likely an answer (address.mjs)
     waits?.said();   // (a wait set in these words is counted from here)
+    hearing.spoke(result?.speech);   // what is said next is most likely an answer (address.mjs)
     // Answer anything the visitor sent while this turn was running…
     if (flushQueued()) return;
     // …then tell what its hands came back with (tryHandsBack)…
