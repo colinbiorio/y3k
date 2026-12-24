@@ -3072,7 +3072,7 @@ function showWake() {   // → true when the card is on the screen
   const card = $('wake');
   hideArrive();
   const line = $('wake-line');
-  if (line) line.textContent = `${account ? 'Your presence has' : 'y3k has'} nothing to think with yet. Connect OpenRouter and it wakes: one click, and its free models cost nothing.`;
+  if (line) line.textContent = `${account ? 'Your presence has' : 'y3k has'} nothing to think with yet. OpenRouter wakes it: one click, and free models.`;
   card.hidden = false;
   // one message on the screen, not two: the card says what is missing and
   // offers the way (a turn's own line was left unsaid: runReply `byCard`),
