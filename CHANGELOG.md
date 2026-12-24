@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
+- **2026-12-24** (latest) — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
   `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
   stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
   one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy

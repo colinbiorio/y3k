@@ -31,7 +31,7 @@ import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
 import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
 import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
 import { playwrightCaches, SECRETISH, checkLookUrl } from '../look.mjs';
@@ -155,7 +155,8 @@ export function denyRules(configDir, { hands = null, compact = null, platform = 
   // beside the chat and touches nothing on the computer
   // the orb, and the presence's own memory tools (0.3.26): none touches this computer; each line kept goes to the
   // person's own account through their own page, shown to them with a strike
-  const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS];
+  // (and kode's look at this conversation's own record, 0.3.53: it only reads what y3kode wrote of it)
+  const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS, ...(hands ? [] : [EARLIER_TOOL_ID])];
   const keeping = keepHook(compact);
   if (!hands) return { permissions: { deny: rules, allow }, ...(keeping ? { hooks: { PreCompact: keeping } } : {}) };
   // (on Windows Claude Code may run a command as PowerShell: the same words ask there too)
@@ -1106,7 +1107,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url)) || (opts.hands && name === PUSH_TOOL_ID)) {
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (!opts.hands && name === EARLIER_TOOL_ID) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url)) || (opts.hands && name === PUSH_TOOL_ID)) {
         // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
         // (and the hands' look at a page of the site's own, 0.3.27, by a short address. A look at any other host, or
         // by an address long enough to carry something out with it, gets the card below like any other tool: no

@@ -342,7 +342,9 @@ asked of the page (`self.ask`), the first page of the account to claim it
 (`self.claim`) carries it to the site and answers (`self.done`), and a line
 kept is said to the conversation (`self.kept`) and drawn under the composer
 with a strike; what a recall finds goes to the coder alone. No page, nothing
-kept. The page asks the site for the account's tag first (`bindOnly`), and
+kept. (`earlier`, beside them and for every kode conversation, asks no page: it
+searches the conversation's own record on this computer, `earlier.mjs`.)
+The page asks the site for the account's tag first (`bindOnly`), and
 every command and its event stream carry it (`owner`): a conversation begun
 with it is listed, reached, resumed, forked and heard only with it
 (`ownerHash`, kept as a hash). The boundary this holds is the site's account,
