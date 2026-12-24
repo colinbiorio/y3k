@@ -228,7 +228,7 @@ let ownBrain = false;
 // that found it says it is the connection (respond).
 let unreached = false;
 export async function checkOwnBrain() {
-  try { ownBrain = !!(await fetch('/api/health', { cache: 'no-store' }).then((x) => x.json())).ownBrain; unreached = false; }
+  try { const h = await fetch('/api/health', { cache: 'no-store' }).then((x) => x.json()); ownBrain = !!h.ownBrain; firstLeft = Number(h.first) || 0; unreached = false; }
   catch { unreached = true; /* keeps what it knew */ }
   return ownBrain;
 }
@@ -236,6 +236,14 @@ export async function checkOwnBrain() {
 // ownDeclined): the site offers the account's own sign-in while any page of
 // theirs does, and a choice made here holds here all the same.
 const ownHere = () => ownBrain && !ownDeclined();
+// A NEW ACCOUNT'S FIRST REPLIES, on the site (first-replies.mjs; the site says how many there are, and says nothing where
+// there are none). Offered only with nothing chosen to think on, used only once they said yes on the wake card, which
+// says who answers; and never for anything but a line of theirs: canLive stays false, so nothing it does by itself asks.
+let firstLeft = 0;
+const FIRST_YES = 'y3k.first.replies';
+export const firstOffered = () => (firstLeft > 0 && !!here()?.id && !ownBrain && nothingChosen() ? firstLeft : 0);
+export const firstOn = () => { try { return !!firstOffered() && localStorage.getItem(FIRST_YES) === String(here().id); } catch { return false; } };
+export function firstYes() { try { localStorage.setItem(FIRST_YES, String(here().id)); } catch { /* nowhere to keep a yes: it is not one */ } return firstOn(); }
 export const canLive = () => !!getBrainConfig()?.key || ownHere();
 // …and whether that is the plan, not a key: what it does draws no budget.
 // Pages read for it ask the site not to charge them (tend.js, main.js: own=1).
@@ -319,15 +327,15 @@ async function ownReady() {
 // (the desktop app cannot finish the one click, openrouter.js oneClickHere:
 // there the line names the ways that work)
 const accountLine = (to) => (oneClickHere()
-  ? `${to}, connect OpenRouter in one click (its free models cost nothing), add your own API key, or choose Claude Code in Settings → Brain. The site has no AI key of its own.`
-  : `${to}, add your own API key or choose Claude Code in Settings → Brain. The site has no AI key of its own.`);
+  ? `${to}, connect OpenRouter in one click (its free models cost nothing), add your own API key, or choose Claude Code in Settings → Brain.`
+  : `${to}, add your own API key or choose Claude Code in Settings → Brain.`);
 export const NO_PROVIDER = accountLine('To talk with y3k');   // (as this page says it: noBrain() asks again each time)
 // …but that was the only line, said to everyone (2026-10-12). A guest was told
 // to choose Claude Code, which a guest is not offered (the site hands a turn
 // only to a page of the account it is for): they are told to sign in for it.
 const guestLine = (to) => (oneClickHere()
-  ? `${to}, connect OpenRouter in one click (its free models cost nothing) or add your own API key in Settings → Brain, or sign in to think on your own Claude plan. The site has no AI key of its own.`
-  : `${to}, add your own API key in Settings → Brain, or sign in to think on your own Claude plan. The site has no AI key of its own.`);
+  ? `${to}, connect OpenRouter in one click (its free models cost nothing) or add your own API key in Settings → Brain, or sign in to think on your own Claude plan.`
+  : `${to}, add your own API key in Settings → Brain, or sign in to think on your own Claude plan.`);
 export const NO_PROVIDER_GUEST = guestLine('To talk with y3k');
 // And someone who had chosen Claude Code was told to choose it. What is
 // missing there is y3kode answering, and Settings → Brain says why it is not.
@@ -375,6 +383,7 @@ export function nothingChosen() {
   return !ownChoiceFor(here(), false)?.auto;
 }
 // …and when there is one, in this browser, and it did not answer
+export const FIRST_FAILED = 'That reply did not come through, and it does not count. Try again.';
 export const PROVIDER_FAILED = 'Your AI provider in Settings → Brain did not answer. Check it there, then try again.';
 // …and when it is your own Claude plan, through y3kode, that did not answer.
 // Telling someone thinking on their own plan to add a provider sent them to
@@ -787,7 +796,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     const dec = new TextDecoder();
 
     let buf = ''; let mood = 'calm'; let form = null; let scheme = null; let anchors = null; let shape = null; let invite = null;
-    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null; let answeredBy = null; let reach = {};
+    let morph = null; let liquid = null; let score = null; let bodyBlock = null; let speed = null; let room = null; let answeredBy = null; let last = false; let reach = {};
     let gotMood = false; let gotDone = false; let errored = false; let why = null; let provider = null;
     for (;;) {
       let chunk;
@@ -817,7 +826,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
         else if (ev === 'others') onOthers?.();
 
-        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; reach = reachOf(p); }
+        else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; if (Number.isInteger(p.first)) { firstLeft = p.first; last = p.first === 0; } reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
         else if (ev === 'error') { errored = true; why = known(p.why) ? p.why : null; provider = typeof p.provider === 'string' ? p.provider : null; }
       }
@@ -847,6 +856,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
     // room: the one it chose to be in — <<room: snowy taiga>> — read on the done event like the score and the body
     // model: which model answered, on your own sign-in (server.mjs answeredBy): the name under the wordmark says it
     const reply = { model: answeredBy, mood, form, scheme, morph, liquid, speech: scrubTags(speech), paint: anchors, shape, score, body: bodyBlock, invite, speed, room };
+    if (last) reply.lastFirst = true;   // the last of a new account's first replies: the room offers a mind (main.js)
     return Object.assign(reply, reach);   // …and where it reached, when its person's home screen asked (reachOf)
   } finally {
     clearTimeout(watch);
@@ -879,7 +889,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
   const cfg = getBrainConfig();
-  const canBrain = cfg?.key || (await ownReady());
+  const own = cfg?.key || (await ownReady()), byFirst = !own && firstOn(), canBrain = own || byFirst;
   // WHAT THE PERSON ALREADY GOT (2026-10-08). A stream that failed after its
   // words were captioned and spoken, or after it took a shape, fell through to
   // respond(): a second full paid call, whose reply was captioned, broadcast
@@ -909,6 +919,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
       Object.assign(body, keyFields(), roomFields());   // the key, and the rung chosen here; the orb screen's model and effort
+      if (byFirst) body.first = true;
       // A PICTURE THE PERSON ATTACHED IS NEVER DROPPED IN SILENCE (audit,
       // 2026-10-08). The picture is made to fit before it is attached
       // (src/main.js), but the conversation rides in the same body, and a body
@@ -944,7 +955,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // A refusal with its reason (streamRequest's again === false) says why,
       // also after words went out: what the person saw was the reply stopping.
       // What was heard is kept in history first.
-      if (e?.again === false) {
+      if (e?.again === false && !(byFirst && e.why !== 'reload' && !spoke.trim())) {
         if (spoke.trim()) {
           history.push({ role: 'user', content: text, t: askedAt, ...stranger });
           history.push({ role: 'assistant', content: asAssistant(mood, null, null, scrubTags(spoke)), t: Date.now(), ...stranger });
@@ -964,6 +975,8 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         history.push({ role: 'assistant', content: asAssistant(mood, null, null, '(answered with its body)'), t: Date.now(), ...stranger });
         return { mood, form: null, scheme: null, speech: '', paint: null, seeded: true };
       }
+      // one of the first replies that did not come: said so, and not one of the ten. Nothing else here can answer it
+      if (byFirst) { await checkOwnBrain(); return firstOffered() ? { ...notice(null), speech: FIRST_FAILED, nobrain: false, why: 'unreachable' } : notice(null); }
       /* nothing reached the person: fall through to non-streaming */
     }
   }
