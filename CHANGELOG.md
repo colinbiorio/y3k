@@ -39,6 +39,7 @@ top, and move "(latest)" to it.*
   after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
   Passwords, keys and other accounts are never in it.
 - **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
   what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
   pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
   password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
