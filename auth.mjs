@@ -37,7 +37,7 @@ try {
 function persist() {
   try {
     const tmp = ACCOUNTS_FILE + '.tmp';
-    writeFileSync(tmp, JSON.stringify(accounts));
+    writeFileSync(tmp, JSON.stringify(accounts), { mode: 0o600 });   // hashes and addresses: this program's alone
     renameSync(tmp, ACCOUNTS_FILE);
   } catch (e) { console.error('[auth] could not persist accounts:', e.message); }
 }
@@ -125,6 +125,9 @@ const publicUser = (u) => ({
   // an account opened through Google or Apple has no password here, so the
   // delete box asks it for its username instead (confirmIdentity)
   hasPassword: !!(u.hash && u.salt),
+  recovery: !!u.recovery,              // a recovery code has been made (never the code)
+  // a day old, a password to forget, and nothing that would bring them back
+  noWayBack: !!(u.hash && u.salt) && !u.recovery && Date.now() - (u.createdAt || 0) > 24 * 60 * 60 * 1000,
 });
 
 // A person's PUBLIC profile — no email, no id. Safe to serve to anyone.
@@ -154,19 +157,41 @@ export function setBio(userId, bio) {
   return true;
 }
 
-// --- login brute-force throttle (per identifier) -----------------------------
-const loginFails = new Map();
-const THROTTLE_MAX = 5;
-const THROTTLE_WINDOW_MS = 15 * 60 * 1000;
-function isThrottled(id) { const e = loginFails.get(id); return !!e && e.until > Date.now() && e.count >= THROTTLE_MAX; }
-function recordFail(id) {
+// --- wrong passwords, counted ---------------------------------------------------
+// COUNTED BEFORE THE PASSWORD IS CHECKED, and given back when it was right (24 Dec 2026, the safety review). It was
+// counted after, and a check takes a moment: any number sent at once were all let through before the first was counted.
+// Counted for the ACCOUNT, however it was named: the email and the username were two budgets. And counted by who asks
+// (security.mjs sourceOf): five wrong ones from anywhere used to keep the owner out too, so anybody could shut anybody
+// out. Now those five stop the one asking; only many machines at once (TRIES_ACCOUNT) stop everyone for that account.
+const tries = new Map();             // key -> { count, until }
+const TRIES_HERE = 5;                // for one account, from one source (or for a password asked for again)
+const TRIES_ACCOUNT = 60;            // for one account, from everywhere
+const TRIES_SOURCE = 100;            // from one source, for every account: one password tried on many names
+const TRIES_WINDOW_MS = 15 * 60 * 1000;
+const TRIES_KEPT = 10000;
+// Take one try against each [key, most]. null: too many already, and nothing is counted. Otherwise a function to call
+// when the password was right.
+function takeTry(limits) {
   const now = Date.now();
-  let e = loginFails.get(id);
-  if (!e || e.until < now) e = { count: 0, until: now + THROTTLE_WINDOW_MS };
-  e.count += 1; loginFails.set(id, e);
-  if (loginFails.size > 10000) loginFails.delete(loginFails.keys().next().value); // memory guard
+  const held = limits.map(([key, most]) => { const e = tries.get(key); return { key, most, e: e && e.until > now ? e : null }; });
+  if (held.some((h) => h.e && h.e.count >= h.most)) return null;
+  for (const h of held) {
+    if (!h.e) { h.e = { count: 0, until: now + TRIES_WINDOW_MS }; tries.delete(h.key); tries.set(h.key, h.e); }
+    h.e.count += 1;
+  }
+  if (tries.size > TRIES_KEPT) {     // memory guard: what is over goes first, then the oldest
+    for (const [k, e] of tries) if (e.until <= now) tries.delete(k);
+    while (tries.size > TRIES_KEPT) tries.delete(tries.keys().next().value);
+  }
+  return () => {
+    held[0].e.count = 0;             // the first is theirs alone: right once, and their slips are forgotten
+    for (const h of held.slice(1)) h.e.count = Math.max(0, h.e.count - 1);
+  };
 }
-const clearFails = (id) => loginFails.delete(id);
+const signInLimits = (who, source) => [[`in:${who}|${source || ''}`, TRIES_HERE], [`in:${who}`, TRIES_ACCOUNT], [`from:${source || ''}`, TRIES_SOURCE]];
+const againLimits = (uid) => [[`again:${uid}`, TRIES_HERE]];
+// A new password: the wrong ones before it were about another.
+function forgetTries(uid) { for (const k of tries.keys()) if (k === `in:${uid}` || k.startsWith(`in:${uid}|`) || k === `again:${uid}`) tries.delete(k); }
 
 // --- operations --------------------------------------------------------------
 const MAX_ACCOUNTS_TOTAL = 20000; // durable-store bound (this is a v1, not a hyperscaler)
@@ -237,20 +262,77 @@ async function signup(body, source) {
   return { status: 200, user };
 }
 
-async function login(body) {
+async function login(body, source) {
   const id = String(body.identifier || body.email || '').trim().toLowerCase();
   if (!id || typeof body.password !== 'string') return { status: 400, error: 'Enter your email or username and password.' };
-  if (isThrottled(id)) return { status: 429, error: 'Too many attempts — wait a few minutes.' };
   const user = accounts.find((a) => a.emailLower === id || a.usernameLower === id);
-  if (!user) { await scrypt(body.password, 'decoy-salt'); recordFail(id); return { status: 401, error: 'No account matches those details.' }; }
+  const right = takeTry(signInLimits(user ? user.id : `?${id.slice(0, 200)}`, source));
+  if (!right) return { status: 429, error: 'Too many attempts — wait a few minutes.' };
+  if (!user) { await scrypt(body.password, 'decoy-salt'); return { status: 401, error: 'No account matches those details.' }; }
   // An account created through Google/Apple has no password to check.
   if (!user.hash || !user.salt) {
     const via = Object.keys(user.oauth || {})[0] || 'Google or Apple';
     return { status: 409, error: `That account signs in with ${via === 'google' ? 'Google' : via === 'apple' ? 'Apple' : via}.` };
   }
-  if (!(await verifyPassword(body.password, user.salt, user.hash))) { recordFail(id); return { status: 401, error: 'Incorrect password.' }; }
-  clearFails(id);
+  if (!(await verifyPassword(body.password, user.salt, user.hash))) return { status: 401, error: 'Incorrect password.' };
+  right();
   return { status: 200, user };
+}
+
+// --- a way back in (24 Dec 2026) ----------------------------------------------
+// Someone who forgot their password had lost the account, and everything their presence had become: there is no mail
+// from here, and a password could not even be changed. So: a RECOVERY CODE, made by someone signed in who gives their
+// password again, shown once, kept here only as its hash, and good for one new password. 100 bits, so it is never
+// guessed, and a plain hash of it is enough. Changing a password, either way, ends every session signed before it.
+const CODE_LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';   // no I, L, O or U: read off paper, they are other things
+const codeHash = (plain) => crypto.createHash('sha256').update(`y3k-recovery:${plain}`).digest('hex');
+/** as it was typed: any case, with or without its dashes, O for 0, I or L for 1 */
+export const plainCode = (typed) => String(typed || '').slice(0, 80).toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+const newCode = () => [...crypto.randomBytes(20)].map((b, i) => (i && i % 4 === 0 ? '-' : '') + CODE_LETTERS[b & 31]).join('');
+const NOT_THESE = 'Those details do not match. Check the code, and the email or username.';   // never which of them was wrong
+
+async function isTheirs(u, password) {   // their password, asked for again; tries are counted as a sign-in's are
+  if (!u.hash || !u.salt) return { status: 409, error: 'This account signs in with Google or Apple, and has no password here.' };
+  const right = takeTry(againLimits(u.id));
+  if (!right) return { status: 429, error: 'Too many attempts. Wait a few minutes.' };
+  if (!(await verifyPassword(String(password || ''), u.salt, u.hash))) return { status: 401, error: 'That is not your current password.' };
+  right();
+  return null;
+}
+// A recovery code made with the old password goes with it: whoever knew the one could have made the other.
+function setPassword(u, { salt, hash }) { u.salt = salt; u.hash = hash; u.sessionsFrom = Date.now(); delete u.recovery; }
+
+async function makeRecovery(uid, body) {
+  const u = accounts.find((a) => a.id === uid);
+  if (!u) return { status: 401, error: 'Sign in first.' };
+  const no = await isTheirs(u, body.password); if (no) return no;
+  const code = newCode();
+  u.recovery = { hash: codeHash(plainCode(code)), at: Date.now() };   // the one before it stops working
+  persist();
+  return { status: 200, user: u, code };
+}
+async function changePassword(uid, body) {
+  const u = accounts.find((a) => a.id === uid);
+  if (!u) return { status: 401, error: 'Sign in first.' };
+  if (!validPassword(body.next)) return { status: 400, error: 'Password must be at least 8 characters.' };
+  const no = await isTheirs(u, body.password); if (no) return no;
+  const was = u.hash, made = await hashPassword(body.next);
+  if (u.hash !== was) return { status: 409, error: 'The password was changed somewhere else just now.' };
+  setPassword(u, made); persist();
+  return { status: 200, user: u };
+}
+async function recover(body) {
+  const id = String(body.identifier || '').trim().toLowerCase(), code = plainCode(body.code);
+  if (!id || !code) return { status: 400, error: 'Enter your email or username, and your recovery code.' };
+  if (!validPassword(body.password)) return { status: 400, error: 'Password must be at least 8 characters.' };
+  // (Tries are not counted by name here: nobody guesses 100 bits, and a count would let a stranger keep the owner out.)
+  const u = accounts.find((a) => a.emailLower === id || a.usernameLower === id);
+  const held = Buffer.from(u?.recovery?.hash || codeHash('nobody'), 'hex'), given = Buffer.from(codeHash(code), 'hex');
+  if (!crypto.timingSafeEqual(held, given) || !u?.recovery) return { status: 401, error: NOT_THESE };
+  delete u.recovery;                       // spent before the slow part, so it opens one door once
+  setPassword(u, await hashPassword(body.password)); persist();
+  forgetTries(u.id);
+  return { status: 200, user: u };
 }
 
 // Bootstrap the founder account from an env password so it survives an ephemeral
@@ -325,7 +407,14 @@ export function hasAgreed(uid) {
 export async function confirmIdentity(uid, { password, username } = {}) {
   const u = accounts.find((a) => a.id === (uid && uid.id ? uid.id : uid));
   if (!u) return false;
-  if (u.hash && u.salt) return verifyPassword(String(password || ''), u.salt, u.hash);
+  if (u.hash && u.salt) {
+    // null, not false: too many wrong ones, whatever this one is. Someone at an unlocked laptop could try for ever.
+    const right = takeTry(againLimits(u.id));
+    if (!right) return null;
+    const ok = await verifyPassword(String(password || ''), u.salt, u.hash);
+    if (ok) right();
+    return ok;
+  }
   const said = String(username || '').trim().toLowerCase();
   return !!said && said === u.usernameLower;
 }
@@ -636,6 +725,7 @@ function dropPassword(u) {
   if (!u.hash) return;
   delete u.hash;
   delete u.salt;
+  delete u.recovery;             // whoever made it had the password that is going
   u.sessionsFrom = Date.now();   // sessionUser refuses older cookies
 }
 
@@ -681,12 +771,26 @@ export async function handleAuthRoute(req, res, reqPath, { json, readJsonBody, s
     try { body = await readJsonBody(req, 8 * 1024); } catch { return json(400, { error: 'bad request' }), true; }
     // The edge-appended client address (rightmost X-Forwarded-For; leftmost is
     // spoofable), an IPv6 address taken as its /64.
-    const r = reqPath.endsWith('signup') ? await signup(body, sourceOf(req)) : await login(body);
+    const r = reqPath.endsWith('signup') ? await signup(body, sourceOf(req)) : await login(body, sourceOf(req));
     if (r.error) return json(r.status, { error: r.error }), true;
     // Give a brand-new account its one AI presence immediately (idempotent).
     if (reqPath.endsWith('signup')) { try { afterSignup?.(publicUser(r.user)); } catch { /* self-heals on first home load */ } }
     res.setHeader('Set-Cookie', cookieAttrs(signSession(r.user.id), Math.floor(SESSION_TTL_MS / 1000), secure));
     return json(200, { user: publicUser(r.user) }), true;
+  }
+  // --- a way back in ---------------------------------------------------------
+  const way = req.method === 'POST' && { '/api/auth/recovery': makeRecovery, '/api/auth/password': changePassword, '/api/auth/recover': recover }[reqPath];
+  if (way) {
+    const me = way === recover ? null : sessionUser(req);
+    if (way !== recover && !me) return json(401, { error: 'Sign in first.' }), true;
+    let body;
+    try { body = await readJsonBody(req, 8 * 1024); } catch { return json(400, { error: 'bad request' }), true; }
+    const r = way === recover ? await recover(body || {}) : await way(me.id, body || {});
+    if (r.error) return json(r.status, { error: r.error }), true;
+    if (r.code) res.setHeader('Cache-Control', 'no-store');
+    // the sessions before a new password are over; this one goes on
+    if (!r.code) res.setHeader('Set-Cookie', cookieAttrs(signSession(r.user.id), Math.floor(SESSION_TTL_MS / 1000), secure));
+    return json(200, { user: publicUser(r.user), ...(r.code ? { code: r.code } : {}) }), true;
   }
   // --- which buttons the entrance may show ---------------------------------
   if (req.method === 'GET' && reqPath === '/api/auth/providers') {

@@ -55,7 +55,10 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { createHoloFlow } from './holo-flow.js';
+import { createPlaces } from './places.js';
 import { createFirst } from './first.mjs';
+import { tellOnce } from './way-back.js';
 import { createNaming } from './naming.mjs';
 import { createLeftWord } from './left.mjs';
 import { getRank } from './code/voice.js';
@@ -490,16 +493,16 @@ async function submitAuth() {
   const mode = loginForm.dataset.mode;
   const id = $('login-email').value.trim();
   const username = $('login-user').value.trim();
-  const password = $('login-pass').value;
+  const password = $('login-pass').value, code = mode === 'back' ? $('login-code').value.trim() : '';
   showLoginError('');
-  if (!id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
+  if ((mode === 'back' && !code) || !id || !password || (mode === 'signup' && !username)) { showLoginError('Fill in every field.'); return; }
   if (mode === 'signup' && !$('login-age')?.checked) { showLoginError('You must be 17 or older to join.'); return; }
   if (mode === 'signup' && !$('login-terms')?.checked) { showLoginError('Please accept the terms and privacy policy.'); return; }
   authBusy = true;
   door.sent();
   try {
-    const url = mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
-    const payload = mode === 'signin'
+    const url = mode === 'back' ? '/api/auth/recover' : mode === 'signin' ? '/api/auth/login' : '/api/auth/signup';
+    const payload = mode === 'back' ? { identifier: id, code, password } : mode === 'signin'
       ? { identifier: id, password }
       : { email: id, username, password, age17: !!$('login-age')?.checked, terms: !!$('login-terms')?.checked };
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -1804,6 +1807,7 @@ async function loadMyPresence() {
   try { const r = await fetch('/api/me/presence').then((x) => x.json()); myPresence = r.presence || null; }
   catch { myPresence = null; }
   document.body.classList.toggle('has-presence', !!myPresence);
+  places.refresh();            // the places it has made (src/places.js)
   holos.refresh();             // what it has composed, and the movements it keeps
   // Rebind the home room to the fresh presence object so chat + tend + the mood
   // tag use the new handle/scheme after an edit (a rename would otherwise leave
@@ -1871,6 +1875,7 @@ function homeContext() {
   }
   setMoodTag('calm');
   if (myPresence) setTimeout(() => { if (stillHome()) leftWord.look(); }, 1200);   // a line it left while they were away
+  if (account?.noWayBack) setTimeout(() => { if (stillHome() && !first.on && $('wake').hidden && !document.body.classList.contains('panel-open')) tellOnce(account, (line) => toastTo(line, 12000, () => settings.open('account'))); }, 14000);
 }
 
 // The home orb wears your presence's record: everything it chose, including
@@ -1956,7 +1961,7 @@ function leaveHomeHosting() {
   // queue is empty: stopping it ends its turn at once, and a turn that ended
   // with a message waiting would answer it in the room being entered.
   replySpeaker?.stop();
-  holos.stop();
+  holos.stop(); flow.stop();
   hideInvite();
 }
 
@@ -2186,6 +2191,8 @@ function showCaption(text, who) {
   const el = $('caption');
   el.innerHTML = who === 'you' ? `<span class="you">you</span>${escapeHtml(text)}` : escapeHtml(text);
   el.classList.add('show');
+  // a reply is said aloud (runReply's speaker), so a screen reader is left to listen; a line of the site's own is only drawn, so it is told
+  if (who !== 'you' && !(replySpeaker && voice.ttsSupported)) $('told').textContent = String(text || '');
   clearTimeout(captionTimer);
   // Y3K's own lines linger; live transcripts get replaced as you speak.
   if (who !== 'you') captionTimer = setTimeout(() => el.classList.remove('show'), 6000);
@@ -2681,7 +2688,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   }
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
-  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo);
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo);
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
@@ -2749,6 +2756,7 @@ $('chat-form').addEventListener('pointerdown', (e) => {
 });
 chatInput.addEventListener('input', () => autoGrow(chatInput));
 function expandTyping() {
+  chatInput.classList.remove('two');
   dismissHint(); document.body.classList.add('chat-typing'); chatEl.classList.add('open');
   // autoGrow pins an inline height while collapsed; inline beats the expanded
   // CSS (flex:1), leaving a 34px strip of text floating in a full panel
@@ -2757,7 +2765,10 @@ function expandTyping() {
 function collapseTyping() { document.body.classList.remove('chat-typing'); chatEl.classList.remove('open'); autoGrow(chatInput); }
 function autoGrow(el) {
   if (document.body.classList.contains('chat-typing')) return; // fixed tall while expanded
-  el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 34) + 'px';
+  // one line, or two whole ones (.two): a second line used to show as the lower half of the first
+  el.classList.remove('two'); el.style.height = 'auto';
+  if (el.value && el.scrollHeight > 44) el.classList.add('two');   // (its placeholder can be two lines, and is not a line of theirs)
+  el.style.height = Math.min(el.scrollHeight, 34) + 'px'; el.scrollTop = el.classList.contains('two') ? el.scrollHeight : 0;
 }
 // Tap outside the chat (while typing) collapses it; Escape does too. The
 // RAILS and their chevrons are not "outside": moving the frame around the
@@ -2993,7 +3004,7 @@ const holos = createHoloPlayer({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), name: presenceName, refused: reloaded,
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
   may: () => !busy && !currentSpeak && !aloud() && browsesHere(),
-  take: () => { busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
+  take: () => { flow.stop(); busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
   give: () => { busy = false; setTimeout(() => first.filmOver(), 900); if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
   room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
@@ -3003,7 +3014,23 @@ const holos = createHoloPlayer({
   guestMay: () => { const b = document.body.classList; return !busy && !currentSpeak && !aloud() && b.contains('in-home') && !b.contains('in-code') && !viewing(); },
   plainSpeaker: (onEnd) => voice.speaker({ voiceId: 'browser', onStart: () => {}, onLevel: () => {}, onEnd }),
 });
-setWatched(holos);                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
+// ITS PLACES (src/places.js): the whole world around its body, written by it, kept, and changed as they talk.
+const places = createPlaces({
+  body, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 6000), refused: reloaded, enter: (env) => applyRoom({ env }),
+  room: () => body.room?.(), here: () => !viewing(), signedIn: () => !!(account && myPresence),
+});
+// /place a harbour at dusk · /place alone: the ones there are, in Settings
+const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); if (w) places.ask(w); else settings.open('room'); };
+function wished(h) { if (h?.place) places.ask(h.place); }      // <<place: …>> in a reply
+// THE FLOW (src/holo-flow.js): its whole field, performing with no end, written while it plays. They go on talking meanwhile.
+const flow = createHoloFlow({
+  stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
+  here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
+  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
+    note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
+});
+setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => flow.said(t) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
 let typedAt = 0;
@@ -3179,6 +3206,7 @@ function sendChat() {
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
+  if (/^\/(?:flow$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   const k = text ? runKommand(text) : null;
   if (k) { if (k.ok) chatInput.value = ''; collapseTyping(); return; }

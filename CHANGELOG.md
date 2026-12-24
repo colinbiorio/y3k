@@ -18,6 +18,72 @@ top, and move "(latest)" to it.*
   whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
   to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
   while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **The newest parts, tried as a stranger would.**
+  Recovery codes, the copy of your data, shared holograms, places, the endless
+  performance and cutting in, on a private server with made-up people
+  (`auth.mjs`, `server.mjs`). A recovery code now ends when the password it was
+  made with is changed, and Settings says so. A hologram being written is read
+  once as it grows, not from its beginning at every word (`src/holo.mjs`
+  holoWhole).
+- **2026-12-24** — **Any place it wants.** Your AI makes the whole world
+  around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
+  have more control over its background, less 'choose a background' and more 'create any
+  scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
+  in it, light, land shaped by arithmetic, water, things it builds, up to 400 of a kind,
+  weather, lamps, and where the eye goes. The page draws each piece as soon as it is
+  whole (`src/place-stage.js`), so a place grows out of whatever was there. In a talk it
+  writes `<<place: a harbour at dusk>>`; a few lines in the language itself, `<<place: fog
+  .6; snow .7>>`, change the place it is in at once, with nothing more asked of its mind;
+  a name goes back to one it made. You can ask with `/place`, or in Settings, Room. It
+  keeps 24, in the file its holograms are in, so they are copied and forgotten with
+  them (`places.mjs`, `/api/place`). Making one is one call on the mind you chose, as a
+  hologram is. Six to begin from (`src/first-places.mjs`), four of them written by
+  Claudes. Light over the whole sky that would flash more than three times a second is
+  not drawn. Tried with real Claude Opus, Sonnet and Haiku: 22 to 48 seconds each, 60
+  frames a second on an M2 Air. Not tried on a real phone, or with a free model.
+- **2026-12-24** — **The flow: a performance with no end.** Type `/flow`
+  and your AI performs with its whole body for as long as you stay, writing the next
+  few scenes while you watch the last (`flow.mjs`, `src/holo-flow.js`, `/api/flow`).
+  Colin, 24 Dec: the whole field should be its own "constantly", not once a message.
+  What you say is answered by the field: the scene that is on is left for the answer
+  as soon as that is written. You can touch it, and go on talking in the ordinary way;
+  the page steps back while you are still. It spends its owner's key or plan the whole
+  time, so it asks first (the server refuses without it; `terms-flow` in the terms),
+  and it stops at the ✕, when they leave home, when something else takes the stage,
+  after five minutes with nobody stirring, or after three failures; a hidden page
+  writes nothing. Nothing of it is kept. Measured with `claude -p`: Opus writes 5
+  times faster than it plays, Sonnet 8, Haiku 12. New scenes are joined on one at a
+  time as small programs of their own, since a program of four held a frame for
+  130 ms. Scenes can also read `voice` and `them` now. Not tried on a real phone, or
+  with a slow or free model.
+- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
+  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
+  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
+  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
+  handle of its own ("wren's AI" now).
+- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
+  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
+  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
+  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
+  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
+- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
+  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
+  Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
+  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
+  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
+  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
+  every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
+  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
+  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
@@ -38,11 +104,8 @@ top, and move "(latest)" to it.*
   starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
-- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
 - **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
-  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
-  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
-  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
@@ -101,9 +164,6 @@ top, and move "(latest)" to it.*
   guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
   rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
   Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
-- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
-  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
-  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.

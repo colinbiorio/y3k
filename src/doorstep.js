@@ -32,19 +32,26 @@ if (sdfMercury) document.body.classList.add('merc-sdf');
 const loginForm = $('login-form'), loginErr = $('login-error');
 export function showLoginError(msg) { if (loginErr) { loginErr.textContent = msg || ''; loginErr.hidden = !msg; } }
 
-// Toggle between creating an account and signing in.
+// Creating an account, signing in, or coming back with a recovery code (mode 'back': auth.mjs recover).
 export function setAuthMode(mode) {
   if (!loginForm) return;
   loginForm.dataset.mode = mode;
-  const signin = mode === 'signin';
-  $('login-tag').textContent = 'who are you?'; // fits both — identify yourself, or become someone
+  const back = mode === 'back', signin = mode === 'signin' || back;
+  $('login-tag').textContent = back ? 'come back in' : 'who are you?'; // fits both — identify yourself, or become someone
   const email = $('login-email');
   email.type = signin ? 'text' : 'email';
   email.placeholder = signin ? 'email or username' : 'email';
   email.setAttribute('aria-label', email.placeholder);   // its name is what it asks for (test/field-names.test.mjs)
   email.autocomplete = signin ? 'username' : 'email';
-  $('login-pass').autocomplete = signin ? 'current-password' : 'new-password';
-  $('login-toggle').textContent = signin ? 'new here? create an account' : 'have an account? sign in';
+  const pass = $('login-pass');
+  pass.autocomplete = signin && !back ? 'current-password' : 'new-password';
+  pass.placeholder = back ? 'new password' : 'password';
+  pass.setAttribute('aria-label', pass.placeholder);
+  if (back) pass.value = '';
+  const code = $('login-code-field'), forgot = $('login-forgot');
+  if (code) code.hidden = !back;
+  if (forgot) forgot.hidden = mode !== 'signin';
+  $('login-toggle').textContent = back ? 'back to sign in' : signin ? 'new here? create an account' : 'have an account? sign in';
   // the age and terms are asked only of someone making a new account
   const agree = $('login-agree');
   if (agree) agree.hidden = signin;
@@ -64,6 +71,7 @@ export function markBeen() { try { localStorage.setItem(BEEN, '1'); } catch { /*
 setAuthMode(hasBeen() ? 'signin' : 'signup');
 $('login-toggle')?.addEventListener('click', () =>
   setAuthMode(loginForm.dataset.mode === 'signin' ? 'signup' : 'signin'));
+$('login-forgot')?.addEventListener('click', () => { setAuthMode('back'); $('login-code')?.focus({ preventScroll: true }); });
 
 // THE CURTAIN GOES, ONCE. The wordmark pours itself into being out of a droplet, and
 // the rest of the card surfaces behind it a beat later — late enough that the

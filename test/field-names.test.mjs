@@ -63,7 +63,7 @@ ok('a field whose placeholder changes takes its name along', () => {
       assert.match(m[4], /setAttribute\('aria-label'/, `${f}: #${id} changes what it asks for and keeps its old name`);
     }
   }
-  assert.equal(changes, 5, "the five that change (sign-in's email, a live room's line, the closing password, the API key, the voice key) were not all found");
+  assert.equal(changes, 6, "the six that change (sign-in's email, and its password, a live room's line, the closing password, the API key, the voice key) were not all found");
 });
 
 console.log(`\n${passed} checks passed.`);

@@ -160,7 +160,8 @@ await ok('chess, matches, airden, the translator, the voice it designs, its step
   const calls = SERVER.match(/lifeBrain\([^)]*\)/g).filter((c) => !c.startsWith('lifeBrain(user, { key, provider, model, own: asked } = {}'));
   // (the whole body: its key and its own: false, if the page declined the sign-in;
   // the fifth whole body is twenty questions', 2026-10-19)
-  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
+  // (24 Dec 2026: one more is the flow's, /api/flow, and one a place's, /api/place)
+  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
     'lifeBrain(user, { key: body.key, provider: body.provider, own: body.own })'].sort(), calls.join(', '));
   // the translator: whose brain is decided before the day's count is taken, so
   // a page with nothing to think with spends none of it; and its model is a
@@ -349,6 +350,10 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     holograms: route("reqPath === '/api/holograms'", "reqPath === '/api/hologram')"),
     holoShare: route("reqPath === '/api/holograms/share'", '// One that was shared, for anyone.'),
     hologram: route("reqPath === '/api/hologram')", "reqPath === '/api/voice/self'"),
+    // a performance with no end: its next few scenes (2026-12-24)
+    flow: route("reqPath === '/api/flow'", "reqPath === '/api/voice/self'"),
+    // the places it makes (2026-12-24): one written, changed or forgotten
+    place: route("reqPath === '/api/place'", "reqPath === '/api/flow'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
     // the dreamed life (2026-10-21): a moment lived in lucid becomes a line of
@@ -377,7 +382,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 22, 'a door refuses for another account that is not one of the twenty-two, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 24, 'a door refuses for another account that is not one of the twenty-four, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {

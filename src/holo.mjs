@@ -198,14 +198,15 @@ export const wordsTake = (say) => { const n = (say.match(/\S+/g) || []).length; 
 
 const clean = (raw) => raw.slice(0, 2400).replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
 /** Of a text still being written: how many scenes are begun, and where the last of them
- *  begins. What stands before that is whole, and reads the same as it will in the end. */
-export function holoWhole(text) {
-  let n = 0, cut = 0, at = 0;
+ *  begins. What stands before that is whole, and reads the same as it will in the end.
+ *  `so`: what it said last time, so a text that grows is read once and not again at every word. */
+export function holoWhole(text, so = null) {
+  let { n = 0, cut = 0, at = 0 } = so || {};
   for (let end; (end = text.indexOf('\n', at)) >= 0; at = end + 1) {
     const line = clean(text.slice(at, end));
     if (/^scene\b/i.test(line) && SCENE.test(line)) { n += 1; cut = at; }
   }
-  return { n, cut };
+  return { n, cut, at };
 }
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
@@ -373,7 +374,8 @@ export function readLiving(text, { colorOf } = {}) {
 }
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
-const HERE = ['beat', 'near', 'nx', 'ny'];
+// And a voice, its own or theirs, while they talk over it.
+const HERE = ['beat', 'near', 'nx', 'ny', 'voice', 'them'];
 /** Somebody touching a film, for its rehearsal. */
 export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1) }; };
 /** Is a rule's condition so, now? m: t and the senses. */
@@ -585,9 +587,14 @@ export function movesGlsl(moves, names) {
 // ---- where the film is -----------------------------------------------------
 /** At second T: which scene, how far into it, and the one it is still leaving. Pure, so it can be
  *  scrubbed either way and is the same for everyone who watches. */
+/** How long a scene is on: `until`, when it was left early for something newer (holo-flow.js). Its own `s` goes on as it was. */
+export const lasts = (s) => s.until ?? s.seconds;
 export function whereAt(holo, T) {
   let from = 0, k = 0;
-  while (k < holo.scenes.length - 1 && T >= from + holo.scenes[k].seconds) { from += holo.scenes[k].seconds; k += 1; }
+  while (k < holo.scenes.length - 1 && T >= from + lasts(holo.scenes[k])) { from += lasts(holo.scenes[k]); k += 1; }
   const s = holo.scenes[k], t = Math.max(0, T - from), arriving = k > 0 && t < s.arrive;
-  return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + holo.scenes[k - 1].seconds : 0, go: arriving ? t / s.arrive : 1 };
+  return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + lasts(holo.scenes[k - 1]) : 0, go: arriving ? t / s.arrive : 1 };
 }
+
+// The arithmetic by itself, for places (place.mjs): on the card, here, and what the card needs to know for it.
+export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB };

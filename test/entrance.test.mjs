@@ -185,7 +185,8 @@ ok('every row of the card rises, in the order it stands', () => {
   }
   // 13 since 18 Nov 2026: the door's line to the other two places (travel.js), the last row, rising with the catch-all
   // 14 since 22 Dec 2026: the door's own line while the site has not said who this is (door.js), above the guest's door
-  assert.equal(childCount(html, '<form id="login-form" class="login-card"'), 14, 'the entrance changed shape: check its rise and this count together');
+  // 16 since 24 Dec 2026: the recovery code's field and "forgot your password?", each shown only where it is wanted
+  assert.equal(childCount(html, '<form id="login-form" class="login-card"'), 16, 'the entrance changed shape: check its rise and this count together');
   // and they rise in order, the catch-all last
   const keys = [...delays.keys()].sort((a, b) => a - b);
   keys.forEach((k, i) => { assert.equal(k, i + 1, 'a gap in the stagger'); if (i) assert.ok(delays.get(k) > delays.get(keys[i - 1]), `row ${k} rises before row ${keys[i - 1]}`); });
