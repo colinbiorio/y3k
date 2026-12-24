@@ -225,7 +225,7 @@ await (async () => {
     const { $, camera, perceive, syncHands, voice, armListen, document } = d;
     const camOwners = new Set();
     let opening = null, camViewWanted = false, voiceMode = false, lastInterim = '', dictation = null, passedAlready = false;   // dictation: y3kode's lease on the microphone (main.js)
-    let wonderTimer = 0; const hearing = { open() {} }, cutIn = { end() {}, finished: () => false };   // (who is spoken to: address.test.mjs)
+    let wonderTimer = 0; const hearing = { open() {} }, cutIn = { end() {}, finished: () => false }, mayCut = { end() {} }, usual = { clear() {} };   // (who is spoken to: address.test.mjs)
     ${['wantCam', 'dropCam', 'applyCam'].map(fn).join('\n')}
     ${line('startVoiceMode')}
     ${line('stopVoiceMode')}

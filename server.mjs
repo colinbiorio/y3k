@@ -25,6 +25,7 @@ import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody,
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
+import { MAY_I, mayAsk, overThem } from './src/mayi.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -4344,6 +4345,24 @@ const server = http.createServer(async (req, res) => {
     }
 
     // List a BYOK key's available models — fetched live from the provider, never hardcoded.
+    // MAY IT CUT IN? (src/mayi.mjs) One small question to the person's own mind while they are still speaking to it. What
+    // they have said so far is used for this answer and kept nowhere here.
+    if (req.method === 'POST' && req.url === '/api/brain/may-i') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in first' });
+      const b = await readJsonBody(req, 32 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      const pres = typeof b?.presence === 'string' ? presences.byHandle(b.presence) : null;
+      const ask = pres && pres.ownerUid === user.id ? mayAsk(b) : null;
+      if (!ask) return json(400, { error: 'said and your own presence required' });
+      const own = lifeBrain(user, b);
+      if (!own || own.error) return json(200, { say: '' });
+      const mem = getPresenceMemory(pres.id);
+      const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+        { system: MAY_I(pres.name, user.username, [mem.long, mem.short].filter(Boolean).join('\n').slice(0, 4000)), raw: true, noThink: true, source: sourceOf(req), holds: bodyHeld(req) }).catch(() => null);
+      if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+      return json(200, { say: out?.ok ? overThem(out.text) : '' });
+    }
     // whether a model of OpenRouter's takes sound, from its public list (src/sound.mjs)
     if (req.method === 'GET' && req.url.startsWith('/api/brain/hears?')) {
       if (!sessionUser(req)) return json(401, { error: 'sign in first' });

@@ -13,7 +13,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice, hearsHere, END_SILENCE_MS } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { setWatched, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
+import { setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -62,6 +62,7 @@ import { getRank } from './code/voice.js';
 import { DEFAULT_PRESENCE_NAME } from './presence-name.mjs';
 import { createHearing } from './address.mjs';
 import { createCutIn, silenceFor } from './cutin.mjs';
+import { createMayI, breaksIn } from './mayi.mjs';
 import { measure, createUsual, howOn, setHow, HOW_SAID, clipOf, soundOn } from './sound.mjs';
 import { createLived, livedOn, livedOff, setLived, LIVED_SAID } from './lived.mjs';
 import { createScore } from './score.js';
@@ -1171,6 +1172,20 @@ const cutIn = createCutIn({
   shown: (line) => showCaption(line, 'you'),
 });
 
+// AND IT CAN CUT IN (mayi.mjs), when its own mind says that waiting would cost them. Only at home with its own person, off
+// the air, and where it can hear them go on talking while it speaks.
+const mayCut = createMayI({
+  may: (line) => voiceMode && !busy && !dictation && canCutIn() && room?.mode === 'host' && !social.isHosting() && document.body.classList.contains('in-home') && breaksIn(ownLive() && onOwnPlan()) && !/^\W*(?:hey |ok(?:ay)? )?[ck]omputer\b/i.test(line) && hearing.peek(line),
+  ask: (line) => mayI(line, room.presence.handle),
+  cut(line, words) {
+    if (!voiceMode || busy || dictation || room?.mode !== 'host' || !hearing.judge(line).to) return;
+    hearing.tell('');                       // (said of a line, and this one is not handed to a turn)
+    heardThisListen = true; lastInterim = ''; voice.stopListening({ taken: true }); voice.takeSound();
+    showCaption(line, 'you');
+    runReply(async (cb) => { brokeIn(line, words); cb.onText?.(words); return { mood: 'calm', speech: words }; }, null, { firm: true });
+  },
+});
+
 const voice = createVoice({
   onListeningChange: (on) => {
     const d = dictation;
@@ -1186,10 +1201,10 @@ const voice = createVoice({
     // Code has the microphone: the words are its, and they go nowhere else.
     if (dictation) { try { dictation.onText({ text, final }); } catch { /* ditto */ } if (final) voice.stopListening(); return; }
     showCaption(text, 'you');
-    if (!final) { lastInterim = text || lastInterim; if (text) hearing.part(); }
+    if (!final) { lastInterim = text || lastInterim; if (text) { hearing.part(); if (voiceMode) mayCut.part(text); } }
     // A finished utterance: stop the mic (never hear our own reply), then answer
     // — or queue it if a turn is already running, so it's never dropped.
-    if (final && text) { heardThisListen = true; lastInterim = ''; voice.stopListening(); spokenLine(text); }
+    if (final && text) { mayCut.end(); heardThisListen = true; lastInterim = ''; voice.stopListening(); spokenLine(text); }
   },
   keepsSound: () => voiceMode && !dictation && (hearsHow() || soundOn()),
   silenceOf: (line) => (voiceMode && !dictation ? silenceFor(line, END_SILENCE_MS, { through: canCutIn() }) : 0),
@@ -2247,7 +2262,7 @@ function browsesHere() {
 // one of orion's turns — whether the visitor prompted it (handle) or orion is
 // speaking first, unprompted (openingMoment). onSettled fires exactly once when
 // the turn has fully landed (speech done, UI back to calm).
-async function runReply(call, onSettled, { wake = false, unasked = false, asked = '' } = {}) {
+async function runReply(call, onSettled, { wake = false, unasked = false, asked = '', firm = false } = {}) {
   busy = true;
   body.setMood('thinking');
   setMoodTag('thinking');
@@ -2311,6 +2326,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     const mark = turnMark();
     overOwn = true;
     cutIn.begin({
+      firm, later: (line) => { showCaption(line, 'you'); queueMessage(line, null, false); },   // (it broke in on them: mayCut)
       saying: () => speaker.saying(),
       aloud: () => speaker.aloud(),
       nearlyDone: () => allIn && speaker.left().split(/\s+/).filter(Boolean).length <= 4,
@@ -3439,7 +3455,7 @@ function micAgreed() {
 // (While Code holds the dictation lease the microphone is its, so stopping the
 // chat's mode does not close it — see THE DICTATION LEASE above.)
 function startVoiceMode() { voiceMode = true; lastInterim = ''; hearing.open(); usual.clear(); passedAlready = false; $('chat-voice')?.setAttribute('aria-pressed', 'true'); armListen(); }
-function stopVoiceMode() { voiceMode = false; cutIn.end(); clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
+function stopVoiceMode() { voiceMode = false; cutIn.end(); mayCut.end(); clearTimeout(wonderTimer); hearing.letGo?.(); if (!dictation) { voice.stopListening(); voice.releaseMic(); } $('chat-voice')?.classList.remove('active'); $('chat-voice')?.setAttribute('aria-pressed', 'false'); }
 function armListen() {
   if (!voiceMode || busy || voice.isListening()) return;
   // somebody began to speak over its last words: that line is heard to its end first

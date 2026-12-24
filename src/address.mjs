@@ -246,6 +246,8 @@ export function createHearing({ name = () => '', face = () => null, on = () => t
       if (to) { attend(); sign = r.why; } else if (wonder) held = { line, at: now() }; else turnAway();
       return { to, why: r.why, line, wonder };
     },
+    // would what they have said so far be for it? (mayi.mjs: nothing is settled by asking)
+    peek: (line) => { if (held) return false; if (!on()) return true; const r = weigh(line); return r.n >= 1 && !r.wonder; },
     // its mind read the line and says it was for someone else (<<not me>>): wondered about, like any it was not sure of.
     // `told`: what it was handed with the line, which that turn, let go, never used.
     doubted(line, told) { near += told?.near || 0; held = { line, at: now() }; },

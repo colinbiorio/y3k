@@ -179,7 +179,7 @@ const fnOf = (name) => { const at = MAIN.search(new RegExp('\\n(async )?function
 await ok('a line let go reaches nothing: no turn, no queue, no line in the column; the microphone opens again; a tap answers it, for nine seconds', () => {
   const from = MAIN.indexOf('  onTranscript: ({ text, final }) => {'), to = MAIN.indexOf('\n  },\n', from);
   const log = []; const timers = []; let tap = null;
-  const page = new Function('d', `const sounded = () => {};
+  const page = new Function('d', `const sounded = () => {}, mayCut = { part() {}, end() {} };
     const { log, timers, hearing, voice, history, toastTo, document, $ } = d;
     let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null;
     let wonderTimer = 0; const PASSED_MS = 9000, WONDER_MS = 16000, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {}, setTimeout = (fn, ms) => timers.push([ms, fn]), clearCaption = () => {}, showCaption = (t) => log.push('caption ' + t), presenceName = () => 'Orion';
@@ -219,7 +219,7 @@ await ok('wondering, on the page: the body tilts, the microphone opens again, an
     const log = [], d = { log, tap: null, late: null, hearing: createHearing({ name: () => 'Orion' }) }; d.hearing.open();
     d.on = new Function('d', `const { log, hearing } = d; let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null, wonderTimer = 0;
       const PASSED_MS = 9000, WONDER_MS = 16000, setTimeout = (fn, ms) => { if (ms === WONDER_MS) d.late = fn; else if (ms === 300) fn(); return 1; }, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {};
-      const sounded = () => {}, clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, takeSound: () => null, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
+      const sounded = () => {}, mayCut = { part() {}, end() {} }, clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, takeSound: () => null, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
       const toastTo = (m, ms, go) => { log.push('asks'); d.tap = go; }, computerLine = () => false, handle = (t) => { busy = true; log.push('turn ' + t); }, queueMessage = () => {}, flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
       ${fnOf('wonderAt')}
       ${fnOf('passedBy')}

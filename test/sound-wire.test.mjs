@@ -49,6 +49,11 @@ await ok('which models take sound is told to someone signed in', async () => {
   const hears = async (m, c = cookie) => { const r = await fetch(`${BASE}/api/brain/hears?model=${m}`, { headers: { cookie: c } }); return r.status === 200 ? (await r.json()).hears : r.status; };
   assert.equal(await hears('lab/ears'), true); assert.equal(await hears('lab/deaf'), false); assert.equal(await hears('lab/ears', ''), 401);
 });
+await ok('may it cut in: asked of their own mind about their own presence, and WAIT is nothing', async () => {
+  const b = { said: 'right I am in the taxi and I told the driver terminal five', presence, recent: [{ role: 'user', content: 'terminal two tomorrow' }], key: 'sk-or-lab', provider: 'openrouter', model: 'lab/cuts' }, may = async (o, c = cookie) => { const r = await post('/api/brain/may-i', { ...b, ...o }, c); return r.status === 200 ? (await r.json()).say : r.status; };
+  assert.equal(await may({}), 'Terminal two, not five.'); const [c] = calls(); assert.match(JSON.stringify(c.messages), /THEM: terminal two tomorrow/); assert.equal(await may({ model: 'lab/ears' }), ''); calls();
+  assert.equal(await may({}, ''), 401); assert.equal(await may({ presence: 'nobody' }), 400); assert.equal(await may({ said: 'hi' }), 400); assert.equal(await may({ key: undefined }), ''); assert.equal(calls().length, 0);
+});
 await ok('the sound is neither kept nor logged', () => {
   const bit = clip.slice(20000, 20060); assert.ok(!logged.includes(bit));
   const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; }); for (const f of walk(DATA)) assert.ok(!readFileSync(f, 'latin1').includes(bit), f);

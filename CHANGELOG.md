@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
+- **2026-12-24** (latest) — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
+  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
+  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
   under it. Those few numbers go with the words, and its mind is told they are not a feeling and not a name. A line for someone

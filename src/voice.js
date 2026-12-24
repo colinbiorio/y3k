@@ -301,7 +301,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       const text = (finalText + interim).trim();
       if (text) wordless = 0;
       else if (here && spoke && ++wordless === 3) onNotice?.(HERE_WHY.wordless);
-      if (text) onTranscript?.({ text, final: true });
+      if (text && taken !== mine) onTranscript?.({ text, final: true });
       if (recog === mine) stopListening();
     };
     // no word for END_SILENCE_MS: the person has finished; the browser hands over what it
@@ -313,6 +313,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
 
     recog.onspeechstart = () => { spoke = true; };
     recog.onresult = (e) => {
+      if (taken === mine) return;
       if (!worded) { worded = true; heardSound = heardSound.slice(-25); }   // the sound of the line begins about here, not with the door that shut a minute ago
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -334,8 +335,11 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     recog.start();
   }
 
-  function stopListening() {
+  // taken: what it has heard of this line is in hand already (main.js mayCut), so its end hands nothing over again
+  let taken = null;
+  function stopListening({ taken: has = false } = {}) {
     if (!listening) return;
+    if (has) taken = recog;
     listening = false;
     try { recog?.stop(); } catch { /* already stopped */ }
     recog = null;

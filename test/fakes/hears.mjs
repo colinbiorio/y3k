@@ -9,7 +9,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (u.endsWith('/models')) return Response.json({ data: [model('lab/ears', 'audio'), model('lab/shy', 'audio'), model('lab/deaf', 'image')] });
   const b = JSON.parse(o.body); appendFileSync(process.env.HEARS_LOG, JSON.stringify(b) + '\n');
   if (b.model === 'lab/shy' && JSON.stringify(b.messages).includes('input_audio')) return Response.json({ error: { message: 'no endpoint takes audio' } }, { status: 404 });
-  const said = '[calm] Mm, I hear you.';
+  const said = b.model === 'lab/cuts' ? 'CUT: Terminal two, not five.' : '[calm] Mm, I hear you.';
   if (!b.stream) return Response.json({ choices: [{ message: { content: said } }], usage: { prompt_tokens: 9, completion_tokens: 5 } });
   return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: said } }] })}\n\ndata: [DONE]\n\n`, { headers: { 'content-type': 'text/event-stream' } });
 };
