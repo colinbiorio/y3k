@@ -11,6 +11,10 @@ top, and move "(latest)" to it.*
   at 7.7. A press made too early is kept, said so on the card, and made once when the buttons answer. Someone signed in,
   a site that does not answer and a shared hologram's link come in as they did, and where the rest is only a moment
   behind, the entrance is as it was.
+- **2026-12-24** — **Live, a line said to someone in the room stays in the room.** A spoken line went out to
+  whoever was watching the moment it was heard, before anyone had judged it, and while live the mind was not asked whether a
+  line was for it at all. Now it is, and a line taken for the presence only because they had been talking is shown to
+  viewers when its answer begins; one that was not for it is never shown.
 - **2026-12-24** — **Its mind can say a line was not for it** (`<<not me>>`; `src/address.mjs` NOT_ME). The page
   judges by a line's own words, and those rarely say who "did the plumber come by" was for: on lines it was not tuned on,
   most of what was said to someone else was still answered. The mind it is sent to has read the conversation. When nothing

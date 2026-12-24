@@ -4455,7 +4455,7 @@ const server = http.createServer(async (req, res) => {
       const handsHere = browses ? handsFrom(handsAsked) : null;
       // …and coming back by itself, when its page keeps waits (WAIT_HINT)
       const waitHere = browses ? waitFrom(waitAsked) : null;
-      const heardHere = browses ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs)
+      const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
       const holoHere = browses && holoAsked === true;   // …and holograms, when its page can show them (HOLO_HINT)
       const namingHere = browses && namingAsked === true;   // …and a name its person gives it (NAME_HINT)
       // SOMEONE ELSE'S WORDS IN THIS TURN, AND IN WHAT IT KEEPS (7 Dec 2026, the
@@ -4800,6 +4800,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // tag is body-language spillover, and it must never reach a voice
           speech: tendMode === 'dance' ? '' : speech, paint: out.paint, shape: out.shape, score: out.score, body: out.body, room: out.room,
           ...(presence && out.invite && tendMode !== 'write' && tendMode !== 'read' && tendMode !== 'dance' ? { invite: out.invite } : {}),
+          ...(!speech && saysNotMe(heardHere, out) ? { notMe: true } : {}),   // live too, where nothing else is reached for
           // where a conversation turn on its person's own home screen reached (reachedFor)
           ...(browses ? reachedFor(out, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}),
           // clips are the presence's OWN saved passages — returned so the client
@@ -5261,7 +5262,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const browses = browse === true && !opening && codeHeardAlone(presence, null);
       const handsHere = browses ? handsFrom(handsAsked) : null;   // its hands (as at /api/brain)
       const waitHere = browses ? waitFrom(waitAsked) : null;      // coming back by itself (as at /api/brain)
-      const heardHere = browses ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs)
+      const heardHere = browse === true && !opening && presence ? heardFrom(heardAsked) : null;   // how this line was heard (src/address.mjs), live too: who is watching is no reason to answer a line said to someone else
       const holoHere = browses && holoAsked === true;   // holograms (as at /api/brain)
       const namingHere = browses && namingAsked === true;   // a name (as at /api/brain)
       // a page brought back, or its hands' news (`foreign`), carries someone
@@ -5527,7 +5528,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
-      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}) });
+      sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(notMe() ? { notMe: true } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(firstTurn ? { first: firstReplies.left(asNew(user)) } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere, heard: speech.trim() ? null : heardHere }) : {}) });
       return res.end();
     }
 
