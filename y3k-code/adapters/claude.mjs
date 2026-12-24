@@ -28,7 +28,7 @@ import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { resolve as resolvePath, isAbsolute, join, dirname } from 'node:path';
 import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
-import { spawnChild, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
+import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
@@ -79,12 +79,32 @@ export function readAuthStatus(stdout) {
     const j = JSON.parse(stdout);
     const said = typeof j?.loggedIn === 'boolean' ? j.loggedIn : typeof j?.authenticated === 'boolean' ? j.authenticated : null;
     if (said === null) return { state: 'unknown', method: null };
-    return { state: said ? 'signed-in' : 'signed-out', method: j.authMethod || j.method || null, account: j.email || j.account || null, raw: j };
+    // when this sign-in ends, if the client says (2.1.3xx: loginExpiresAt): the page can offer to renew it before it does
+    const ends = said ? Date.parse(j.loginExpiresAt) : NaN;
+    return { state: said ? 'signed-in' : 'signed-out', method: j.authMethod || j.method || null, account: j.email || j.account || null, ...(ends > 0 ? { endsAt: ends } : {}), raw: j };
   } catch { return { state: 'unknown', method: null }; } // an older CLI without `auth status` says nothing either way
 }
 export async function authStatus(bin, env) {
   const r = await run(bin, ['auth', 'status', '--json'], { env, timeout: 15000 });
   return readAuthStatus(r.stdout);
+}
+
+// THE SIGN-IN, WITHOUT A TERMINAL (24 Dec 2026; Colin: "making the claude terminal command a one-click start instead of
+// having to open up terminal"). `claude auth login` needs none: it opens the sign-in page in the person's own browser and
+// waits on a port of this computer for their yes there. So y3kode runs it for them, and it ends when they have approved,
+// or after LOGIN_MS. The command is fixed, nothing from the page reaches it, and what it prints is kept nowhere: it
+// carries the address of this one sign-in. → { child, done: Promise<{ ok, timedOut? }> }
+export const LOGIN_MS = 10 * 60 * 1000;
+export function openLogin(bin, env, { ms = LOGIN_MS } = {}) {
+  const child = spawnChild(bin, ['auth', 'login'], { env, stdio: ['ignore', 'ignore', 'ignore'] });
+  const done = new Promise((resolve) => {
+    let timedOut = false;
+    const t = setTimeout(() => { timedOut = true; killTree(child); }, ms);
+    t.unref?.();
+    child.once('error', () => { clearTimeout(t); resolve({ ok: false }); });
+    child.once('exit', (code) => { clearTimeout(t); resolve({ ok: code === 0, ...(timedOut ? { timedOut } : {}) }); });
+  });
+  return { child, done };
 }
 
 // The folders every session is kept out of, whatever mode: keys, cloud

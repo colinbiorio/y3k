@@ -41,7 +41,8 @@ const store = createStore(join(base, 'config'));
 store.setConfig({ signIn: true });
 let answer = true;
 const asked = [];
-const env = { ...process.env, HOME, PATH: `${bin}:${process.env.PATH}`, FAKE_CLAUDE_LOG: join(base, 'claude.log'), FAKE_NPM_LOG: join(base, 'npm.log') };
+const LOGIN = join(base, 'login'), ENDS = join(base, 'ends');
+const env = { ...process.env, FAKE_CLAUDE_LOGIN: LOGIN, FAKE_CLAUDE_ENDS: ENDS, HOME, PATH: `${bin}:${process.env.PATH}`, FAKE_CLAUDE_LOG: join(base, 'claude.log'), FAKE_NPM_LOG: join(base, 'npm.log') };
 const engine = createEngine({ store, consent: async (kind, d) => { asked.push({ kind, d }); return answer; }, env, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') } });
 const events = [];
 engine.subscribe((e) => events.push(e));
@@ -110,6 +111,26 @@ await ok('every tool says, up front, whether it can start — asked of the tool,
   assert.ok(!('email' in listed.account) && !JSON.stringify(listed).includes('"raw"'), 'only whether, and how — nothing about the account');
   const login = await cmd({ cmd: 'provider.login', provider: 'gemini' });
   assert.deepEqual([login.code, login.command, login.loginCommand], ['run-in-terminal', 'gemini', 'gemini']);
+});
+
+await ok('(0.3.45) Claude\'s sign-in is opened from here, with no terminal, and what it prints goes nowhere', async () => {
+  const login = () => cmd({ cmd: 'provider.login', provider: 'claude' });
+  const none = await login();                                   // it cannot open: the command, as before
+  assert.deepEqual([none.ok, none.code, none.command], [false, 'run-in-terminal', 'claude auth login']);
+  const had = asked.length, from = events.length;
+  writeFileSync(LOGIN, 'wait');
+  assert.deepEqual(await login(), { ok: true, opened: true });
+  assert.deepEqual(await login(), { ok: true, opened: true }, 'the page closed by accident: it opens again');
+  assert.equal(asked.length, had, 'the yes is on Claude\'s page, not here too');
+  writeFileSync(ENDS, new Date(Date.now() + 2 * 86400000).toISOString());
+  assert.ok(!events.slice(from).some((e) => e.code === 'signin'), 'said before they approved');
+  writeFileSync(LOGIN, 'yes');
+  await until((e) => e.code === 'signin');
+  assert.equal(events.slice(from).filter((e) => e.code === 'signin').length, 1, 'the one let go speaks too');
+  const c = events.filter((e) => e.type === 'provider.status' && e.providers).at(-1).providers.find((p) => p.id === 'claude');
+  assert.ok(c.account.endsAt > Date.now() + 86400000, 'the page is not told when it ends');
+  assert.ok(!JSON.stringify(events).includes('one-sign-in') && !JSON.stringify(engine.audit.tail(300)).includes('one-sign-in'), 'the address of the sign-in got out');
+  rmSync(ENDS);
 });
 
 await cmd({ cmd: 'session.stop', sid: st.sid });

@@ -25,7 +25,7 @@
 // ============================================================================
 
 import { savedPairing } from './code/transport.js';
-import { LOGIN, loginCommand } from './code/sign-in.js';
+import { LOGIN, loginCommand, signInEnds } from './code/sign-in.js';
 import { PROVIDER_NAMES } from './models.js';
 
 const KEY = 'y3k.ownBrain';                // localStorage: { provider } — 'claude', or 'none' when another was chosen
@@ -350,12 +350,12 @@ export async function claudeCodeStatus({ fresh = false, cmd = engineCmd } = {}) 
   return {
     reach: canThink(h, 'claude') ? 'ok' : 'old', version: h.version || null, canUpdate: h.update === true,
     installed: p.installed ?? null, auth: p.auth || 'unknown', method: p.account?.method || p.method || null,
+    ends: signInEnds({ ...p, id: 'claude' }),   // said only near its end
     loginCommand: loginCommand({ ...p, id: 'claude' }), install: p.install || null,
   };
 }
 // The two things Settings can ask y3kode to do about it.
 export const installClaudeCode = ({ cmd = engineCmd } = {}) => cmd({ cmd: 'provider.install', provider: 'claude' });
-export const signInClaudeCode = ({ cmd = engineCmd } = {}) => cmd({ cmd: 'provider.login', provider: 'claude' });
 
 // THE NEWEST y3kode, on the person's yes (y3k-code/update.mjs). The site says
 // which version it has and mints a download token; y3kode asks on this

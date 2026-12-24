@@ -57,3 +57,28 @@ export function signInLine(p) {
   if (!login) return `Sign in to ${name} first, then come back.`;
   return `Sign in to ${name} first: run \`${login}\` in a terminal, ${afterLogin(p?.id)}, then come back.`;
 }
+
+// ONE CLICK (0.3.45, 24 Dec 2026). y3kode runs Claude Code's sign-in itself, so
+// the button opens Claude's page and nobody opens a terminal. An older y3kode,
+// or a tool whose sign-in is asked in the terminal, answers `run-in-terminal`:
+// then the command is what there is to say. → { opened, say }
+export const ONE_CLICK = new Set(['claude']);
+export async function openSignIn(cmd, p) {
+  const r = await cmd({ cmd: 'provider.login', provider: p.id });
+  if (r?.ok && r.opened) return { opened: true, say: 'Claude\'s page is open in your browser. Approve it there, and this goes on by itself.' };
+  if (r?.code === 'run-in-terminal') return { opened: false, say: `This y3kode cannot open it for you (0.3.45 and newer can). Run \`${loginCommand(p)}\` in a terminal, and ${afterLogin(p.id)}.` };
+  return { opened: false, say: r?.error || 'y3kode did not answer.' };
+}
+
+// A SIGN-IN NEAR ITS END is offered to be renewed while everything still
+// works, instead of being found out by a turn that fails. Null until the last
+// five days, or when the tool does not say.
+export const SOON_MS = 5 * 86400000;
+export function signInEnds(p, now = Date.now()) {
+  const at = p?.account?.endsAt;
+  if (p?.id !== 'claude' || p.account?.state !== 'signed-in' || p.keyChosen || !Number.isFinite(at) || at - now > SOON_MS) return null;
+  if (at <= now) return 'Your Claude sign-in on this computer has ended.';
+  const day = (t) => new Date(t).toDateString();
+  const when = day(at) === day(now) ? 'today' : day(at) === day(now + 86400000) ? 'tomorrow' : 'on ' + new Date(at).toLocaleDateString(undefined, { weekday: 'long' });
+  return `Your Claude sign-in on this computer ends ${when}.`;
+}
