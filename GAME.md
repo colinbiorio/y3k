@@ -144,7 +144,30 @@ on the person's own computer, there is a third place, **the town it lives in**
   loosely" is a bun, "sleeves rolled" bares the arms, "stooped" bends the back. What is not said is left plain. They turn to
   whoever comes, their eyes first, and whoever said what is being read lifts a hand; one who said it and stands elsewhere
   walks over. They say what they said and no more: nobody there thinks. Four bodies at once at the most, made one at a time.
-- **What it wants to become**: the person's own AI walking beside them there; and a way to leave something for the life to find when it wakes, on the person's yes and its own.
+- **What it wants to become**: a way to leave something for the life to find when it wakes, on the person's yes and its own.
+
+### It walks with you (24 December 2026)
+
+"A person's presence travels with them, as their companion" was decided on 14 November. The person's own AI could be talked
+to in the game, by the same bar as everywhere, and answered from nowhere. Now it has a body there
+([`beside.js`](src/game/beside.js), the numbers; [`beside-art.js`](src/game/beside-art.js), the drawing;
+`test/beside.test.mjs`): the fifth kind, the orb's kin, hooded, in the orb's own two colours (worn deeper where the world is
+pale, or it could not be seen).
+
+- **Where it is.** At their right and a little ahead, in the void, on the island and in the town. It walks, runs and flies
+  as they do, and stands on the sea; left 45 m behind, it is simply there again. In a fight it stands 3.4 m behind them. It is not drawn
+  aboard a ship, at the speed of light, or while the body sheet is open. In the town it stays on their side of a picture.
+- **What it feels** is what the orb feels (`body.js` `heart()`): the mood goes over slowly, its core swells with its voice.
+  It turns to the person when either of them speaks, to one of the town's people who speaks, and to the person after five
+  quiet seconds.
+- **It is light:** walls do not hold it, nothing strikes it, it carries nothing. It asks nothing of a mind and sends nothing.
+- **Together or alone** is under controls, company; together at first, and kept.
+- **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median, in the void, the town and on the island. The Mac was busy
+  with other work: on the island the slowest frames came to 33 ms and the game sometimes lowered its own sharpness, with it
+  and without it alike. It throws no shadow, which also spares the island's shadow maps. A phone was looked at only at a
+  phone's size on the same Mac.
+- **What it wants to become**: it knows where the two of you are and what stands there; it goes to look at something and
+  calls you; it takes your side in a fight.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
