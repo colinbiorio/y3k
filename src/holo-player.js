@@ -14,8 +14,8 @@
 // first among the films (the draft). Its scenes come whole, one at a time; it can be
 // played as soon as it is unlikely to run out, and the rest joins it on the stage.
 // Meanwhile any kept one can be turned to and played.
-import { readHolo, readMoves } from './holo.mjs';
-import { FIRST_MOVES } from './holo-moves.mjs';
+import { readHolo, readLiving, readMoves } from './holo.mjs';
+import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -89,12 +89,14 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
   }
   async function refresh() {
     const me = ++mine, w = who();
-    if (!w) { films = []; learn([]); if (state === 'ready') set('none'); return; }
+    if (!w) { films = []; learn([]); live(''); if (state === 'ready') set('none'); return; }
     let r = null;
     try { r = await fetch('/api/holograms').then((x) => (x.ok ? x.json() : null)); } catch { /* offline: what is here stands */ }
     if (me !== mine || w !== who() || !r) return;
-    films = [...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves);
+    films = [...(draft ? [draft] : []), ...(Array.isArray(r.films) ? r.films : [])]; at = 0; learn(r.moves); live(r.living);
   }
+  // How it lives between words: what it last wrote, or what a body does until it has written any.
+  function live(text) { stage.living(readLiving(text, { colorOf }) || readLiving(FIRST_LIVING, { colorOf })).catch((e) => console.warn('[living]', e)); }
 
   // ---- composing ----------------------------------------------------------
   // An answer the site streams: begun, scene (how many are written), done, error.
@@ -284,8 +286,9 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
 
   return {
     refresh,
-    /** What a reply asked for: { make } { play } { move }. */
+    /** What a reply asked for: { make } { play } { move } { living }. */
     ask(h) {
+      if (h.living) live(h.living);
       if (h.move) compose({ move: h.move });
       if (h.make) compose({ wish: h.make });
       else if (h.play && state !== 'playing') {

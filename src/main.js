@@ -2806,6 +2806,10 @@ const holos = createHoloPlayer({
   note: (text) => toast(text, 7000),
 });
 holos.refresh();
+// What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
+let typedAt = 0;
+chatInput.addEventListener('input', () => { typedAt = performance.now(); });
+body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing() }));
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,

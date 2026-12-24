@@ -58,7 +58,7 @@ import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
-import { HOLO_MAX_TEXT, holoWhole, moveName, readHolo, readMoves } from './src/holo.mjs';
+import { HOLO_MAX_TEXT, holoWhole, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
 import * as remote from './remote.mjs';
@@ -2035,6 +2035,14 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
 const FIRST_NAMES = Object.keys(FIRST_KEPT);
+// HOW ITS BODY GOES ON MOVING (src/holo.mjs readLiving), written in a reply: only what could be read of it is
+// kept, and goes to the page, so nothing but arithmetic and the names of movements ever comes back into a prompt.
+function livesSo(pid, holo) {
+  if (!holo?.living) return;
+  const l = readLiving(holo.living, { colorOf });
+  if (l?.odd.length) console.warn(`[living] ${l.odd.length} lines not read: ${l.odd.slice(0, 3).join(' | ')}`);
+  if (l) { holo.living = l.src; holograms.keepLiving(pid, l.src); } else delete holo.living;
+}
 // One autonomous tend turn per presence at a time — see the /api/brain guard.
 const tendInFlight = new Set();
 
@@ -4766,6 +4774,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           }
         }
         if (away) return json(200, { available: true });
+        if (holoHere) livesSo(presence.id, out.holo);
         return json(200, {
           available: true, mood: out.mood, form: out.form, scheme: out.scheme,
           ...(voices ? { others: true } : {}),   // what it answers may hold a viewer's words: the page marks it so (src/brain.js)
@@ -5484,6 +5493,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // …and where a conversation on its person's own home screen reached rides it too (reachedFor, browses)
       // …and how fast it wrote (speed.mjs turnSpeed): the page shows it beside
       // the model's name (src/speed.js), and Settings → Brain keeps the last few
+      if (holoHere) livesSo(presence.id, reached?.holo);
       const speedOut = turnSpeed(out, useModel);
       clearInterval(heartbeat);
       sse('done', { mood: finalMood, form: finalForm, scheme: finalScheme, morph: finalMorph, liquid: liquidOut, speech: speech.trim(), paint: paintOut, shape: shapeOut, score: scoreOut, body: bodyOut, room: roomOut, ...(presence && invite ? { invite } : {}), ...(speedOut ? { speed: speedOut } : {}), ...(answeredBy ? { model: answeredBy } : {}), ...(browses ? reachedFor(reached, { held, hands: handsHere, wait: waitHere, holo: holoHere, naming: namingHere }) : {}) });

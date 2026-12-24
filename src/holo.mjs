@@ -54,9 +54,13 @@ const ALIAS = { smoothstep: 'smooth', length: 'len', hypot: 'len', atan2: 'atan'
 // The words a scene can read. Written ones first.
 export const WRITES = ['x', 'y', 'z', 'red', 'green', 'blue', 'hue', 'sat', 'glow', 'size', 'show'];
 const READS = [...WRITES, 't', 's', 'i', 'r', 'q', 'w', 'part', 'x0', 'y0', 'z0', 'seconds'];
+// What a body that is with someone can read besides (readLiving): its own voice and theirs, 0 to 1; whether it is
+// thinking; how long nobody has said anything; and a finger or a pointer of theirs, and where.
+export const SENSES = ['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet'];
 const CONST = { pi: Math.PI, tau: Math.PI * 2, true: 1, false: 0 };
 const GL = { x: 'P.x', y: 'P.y', z: 'P.z', red: 'C.x', green: 'C.y', blue: 'C.z', hue: 'H.x', sat: 'H.y', glow: 'E.x', size: 'E.y', show: 'E.z',
-  t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur' };
+  t: 't', s: 's', i: 'uI', r: 'uR.x', q: 'uR.y', w: 'uR.z', part: 'B.w', x0: 'B.x', y0: 'B.y', z0: 'B.z', seconds: 'dur',
+  voice: 'uSense.x', them: 'uSense.y', thinking: 'uSense.z', near: 'uSense.w', nx: 'uWhere.x', ny: 'uWhere.y', quiet: 'uWhere.z' };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 class Odd extends Error {}
@@ -123,7 +127,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
         return node({ k: 'fn', f, a });
       }
       if (vars.has(t.w)) return node({ k: 'var', v: t.w });
-      if (READS.includes(t.w)) return node({ k: 'var', v: t.w });
+      if (READS.includes(t.w) || (cost.live && SENSES.includes(t.w))) return node({ k: 'var', v: t.w });
       if (cost.names?.[t.w]) return node({ k: 'num', v: cost.names[t.w].n });   // a part, by the name it was given
       if (own(CONST, t.w)) return node({ k: 'num', v: CONST[t.w] });
       throw new Odd(`nothing is called ${t.w}`);
@@ -165,8 +169,9 @@ function statement(line, ctx) {
   }
   if ((m = /^([a-z][a-z0-9_]{0,23})\s*([-+*/]?)=(?!=)\s*(.+)$/i.exec(src))) {
     const v = wordOf(m[1]);
-    if (own(FN, v) || own(CONST, v) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
+    if (own(FN, v) || own(CONST, v) || (cost.live && SENSES.includes(v)) || cost.names?.[v] || (READS.includes(v) && !WRITES.includes(v) && !vars.has(v))) throw new Odd(`${v} cannot be set`);
     let e = readExpr(m[3], vars, cost);
+    if (v === 'hue' && !m[2] && e.k === 'num' && e.v > 1.5) e = { k: 'num', v: (e.v % 360) / 360 };      // written as an angle
     const fresh = !WRITES.includes(v) && !vars.has(v);
     if (fresh && (m[2] || cond)) throw new Odd(`${v} is not set yet`);
     if (m[2]) e = { k: m[2], a: [{ k: 'var', v }, e] };
@@ -270,6 +275,47 @@ export function readMoves(texts, colorOf) {
   return out;
 }
 
+// ---- how it lives between words ---------------------------------------------
+// A film is watched; the rest of the time a body is only there, with someone. This is
+// the few lines it goes on doing then, for as long as it likes, until it writes others
+// (Colin, 24 Dec 2026: "full control over a particle field ... constantly"). They are
+// written once, in a reply, and run on the card every frame, so moving the whole time
+// asks nothing more of a mind: what changes from moment to moment comes in by SENSES.
+//   x += .4*sin(y0 + t) ; glow = 1 + .3*voice ; when quiet > 30: sigh ; every 20s: glimmer
+export const LIVING_MAX = 1200;
+const LIVING_LINES = 24, LIVING_RULES = 6;
+/** → { lines, rules: [{ name, cond } | { name, every }], src, odd }, or null when none of it can be read. */
+export function readLiving(text, { colorOf } = {}) {
+  const ctx = { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), live: true }, scene: false, moves: {}, dos: 0 };
+  const lines = [], rules = [], src = [], odd = [];
+  for (const raw of String(text || '').slice(0, LIVING_MAX).split(/[\n;]/)) {
+    const one = clean(raw); if (!one) continue;
+    try {
+      const m = /^when\s+(.+?)\s*(?::|\bdo\b)\s*(?:do\s+)?~?([a-z]{2,14})~?$/i.exec(one), n = /^every\s+(\d+(?:\.\d+)?)\s*s?(?:ec(?:onds?)?)?\s*(?::|\bdo\b)\s*(?:do\s+)?~?([a-z]{2,14})~?$/i.exec(one);
+      if (m || n) {
+        if (rules.length >= LIVING_RULES) throw new Odd('too many movements to watch for');
+        rules.push(m ? { name: m[2].toLowerCase(), cond: readExpr(m[1], ctx.vars, ctx.cost) } : { name: n[2].toLowerCase(), every: clampN(+n[1], 5, 3600) });
+      } else {
+        if (lines.length >= LIVING_LINES) throw new Odd('too many lines');
+        lines.push(statement(one, ctx));
+      }
+      src.push(one);
+    } catch (e) { if (!(e instanceof Odd)) throw e; if (odd.length < 12) odd.push(`${e.message}: ${words(one, 80)}`); }
+  }
+  return lines.length || rules.length ? { lines, rules, src: src.join('; '), odd } : null;
+}
+/** Is a rule's condition so, now? m: t and the senses. */
+export const isSo = (e, m) => value(e, m) > 0.5;
+/** Talk for a rehearsal: a voice in syllables, then the other's, a silence, a finger that comes and goes. */
+export function talk(t) {
+  const beat = 0.5 + 0.5 * Math.sin(t * 28), say = t % 24, on = (a, b) => (say >= a && say < b ? 1 : 0);
+  return { voice: on(0, 9) * Math.min(1, t % 24 / 6 + 0.1) * (0.88 + 0.12 * beat), them: on(10, 17) * Math.min(1, (say - 10) / 5 + 0.1) * (0.88 + 0.12 * beat), thinking: on(17, 20), near: on(5, 14), nx: 4 * Math.sin(t), ny: 3 * Math.cos(t * 0.7), quiet: Math.max(0, say - 20) };
+}
+export function livingGlsl(was, now) {
+  const fn = (n, l) => `void ${n}(${ARGS}){\n  ${l ? body(l.lines) : ''}\n}`;
+  return [LIB, 'uniform vec4 uSense; uniform vec3 uWhere;', fn('lvWas', was), fn('lvNow', now)].join('\n');
+}
+
 // ---- the same arithmetic, here ---------------------------------------------
 // The tests, and the rehearsal below, run it on a few hundred motes.
 const hash = (n) => { let h = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -330,9 +376,9 @@ function run(lines, m, moves) {
 }
 function wheel(m) { const h = m.hue - Math.floor(m.hue), s = clampN(m.sat, 0, 1); return [0, 2 / 3, 1 / 3].map((o) => { const v = clampN(Math.abs(((h + o) % 1) * 6 - 3) - 1, 0, 1); return 1 + (v - 1) * s; }); }
 /** One mote, at one moment. `at`: its place in the stand and what it is there. */
-export function moteAt(lines, moves, { id, count, t, seconds, at }) {
+export function moteAt(lines, moves, { id, count, t, seconds, at, sense = null }) {
   const m = { t, seconds, s: clampN(t / seconds, 0, 1), i: id / Math.max(1, count - 1), r: hash(id + 11), q: hash(id + 70001), w: hash(id + 140009),
-    part: at.part || 0, x: at.x, y: at.y, z: at.z, x0: at.x, y0: at.y, z0: at.z, red: at.c[0], green: at.c[1], blue: at.c[2], hue: -9, sat: 0.85, glow: 1, size: 1, show: 1 };
+    part: at.part || 0, x: at.x, y: at.y, z: at.z, x0: at.x, y0: at.y, z0: at.z, red: at.c[0], green: at.c[1], blue: at.c[2], hue: -9, sat: 0.85, glow: 1, size: 1, show: 1, ...sense };
   run(lines, m, moves);
   const c = m.hue > -5 ? wheel(m) : [m.red, m.green, m.blue], ok = Number.isFinite(m.x + m.y + m.z);
   return { x: ok ? m.x : at.x, y: ok ? m.y : at.y, z: ok ? m.z : at.z, c: c.map((v) => clampN(S(v), 0, 1)), glow: clampN(S(m.glow), 0, 2.5), size: clampN(S(m.size), 0, 4), show: clampN(S(m.show), 0, 1) };
@@ -354,7 +400,7 @@ export function* rehearsing(scene, moves, at, count, motes = 180) {
   for (let j = 0; j < steps; j++) {
     const sum = new Float64Array(BANDS + 1), t = j * dt;
     ids.forEach((id, k) => {
-      const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id) });
+      const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense: scene.sense?.(t) });
       const l = (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(1, m.glow) * m.show * Math.min(1.5, m.size * m.size);
       sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n;
       if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) far.push(Math.hypot(m.x, m.y, m.z));
