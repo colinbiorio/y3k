@@ -5674,6 +5674,9 @@ await ok('the coder moving the orb: a bead in the orb\'s colours, with why when 
   assert.ok(ok1.classList.contains('orbcall'));
   assert.match(ok1.textContent, /moved the orb/);
   assert.equal(ok1.querySelector('.orb-k').textContent, 'color/gold/form/heart');
+  const long = 'make: ' + 'ball 0 0 0 1 gold | '.repeat(20);
+  const made = renderItem({ uid: 9203, kind: 'tool', tkind: 'mcp', name: 'mcp__y3k__orb', title: 'y3k · orb', input: { kommand: long }, status: 'ok', output: { text: '' } }, noCtx).querySelector('.orb-k');
+  assert.ok(made.textContent.length < 95 && made.textContent.endsWith('…')); assert.equal(made.title || made.getAttribute('title'), long.trim(), 'the whole under the pointer');
   const no = renderItem({ uid: 9201, kind: 'tool', tkind: 'mcp', name: 'y3k_orb', input: { kommand: 'form/blob' }, status: 'error', output: { text: 'The orb did not move: there is no form called blob — try sphere' } }, noCtx);
   assert.match(no.textContent, /the orb did not move/);
   assert.equal(no.querySelector('.orb-why').textContent, 'there is no form called blob — try sphere');
