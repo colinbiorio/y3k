@@ -105,7 +105,7 @@ function standFor(scene, count, letters) {
       return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = s.pos[i * 3 + k] * s.by + s.mid[k]; o[3] = s.part[i]; }, rgb: s.rgb, grain: Math.min(1.25, Math.max(0.42, 1.75 * Math.sqrt(skin))) };
     }
   }
-  if (scene.stand === 'cloud') return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = (hash01(i + 1, k) * 2 - 1) * (k === 2 ? 5 : 9); o[3] = 0; }, rgb: null, grain: 1 };
+  if (scene.stand === 'cloud') return { put: (i, o) => { for (let k = 0; k < 3; k++) o[k] = (hash01(i + 1, k) * 2 - 1) * [14, 9, 5][k]; o[3] = 0; }, rgb: null, grain: 1 };
   return { put: (i, o) => { const y = 1 - 2 * i / (count - 1), r = Math.sqrt(Math.max(0, 1 - y * y)); o[0] = 5 * r * Math.cos(golden * i); o[1] = 5 * y; o[2] = 5 * r * Math.sin(golden * i); o[3] = 0; }, rgb: null, grain: 1 };
 }
 // A movement whose light would flash keeps its motion and loses its light.
@@ -224,6 +224,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     },
     moving: () => run.length > 0,
     knows: () => (lib ? lib.names.slice() : []),
+    /** Where the card put every mote (rig-local), for checking it against holo.mjs. */
+    read() { const g = renderer.getContext(), b = new Float32Array(WIDE * rows * 4), was = renderer.getRenderTarget(); renderer.setRenderTarget(into()); g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, WIDE, rows, g.RGBA, g.FLOAT, b); renderer.setRenderTarget(was); return b.slice(0, count * 4); },
     /** Once a frame, after the body is where it is this frame. */
     step(dt) {
       life += dt;

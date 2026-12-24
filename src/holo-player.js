@@ -21,6 +21,7 @@ const HOLD_S = 6;          // a scene waits this long at most for its last words
 export function createHoloPlayer({ stage, fields, said, may, take, give, speaker, room, enterRoom, note, refused = () => false, name = () => 'Your presence', who = () => null, doc = document }) {
   let films = [], texts = [], moves = readMoves(FIRST_MOVES, colorOf), at = 0;
   let state = 'none', busy = false, job = null, ui = null, loaded = null, wanting = 0, mine = 0;
+  let told = false;        // how to see one again, said once
   let show = null;         // { film, k, voice, talking, home, held }
 
   // ---- the pill -----------------------------------------------------------
@@ -176,6 +177,7 @@ export function createHoloPlayer({ stage, fields, said, may, take, give, speaker
     const s = show; show = null;
     if (s?.moved && s.home) enterRoom(s.home);
     give(); set('none');
+    if (!told && s && stage.time >= s.film.seconds) { told = true; note('Say /holograms to see it again.'); }
   }
   function close() {
     if (state === 'playing') { leave(); return; }

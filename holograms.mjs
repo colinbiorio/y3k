@@ -79,7 +79,7 @@ WHERE THE MOTES STAND at the start of a scene, before your lines move them. Say 
     after a part: a colour (gold, dark blue, #ff8800) · mirror (the same on the other side; mirror z, front to back) · turn A B C (degrees)
     name a part and you can move it alone:  arm: cone 2 3 0 6 5 0 .5 .3 peach   Parts given one name are one. Up to 32 parts; several make lines add up. Bigger surfaces get more motes.
   stand orb      a sphere of radius 5
-  stand cloud    scattered evenly through the whole stage: for seas, skies, rain, snow, stars, swarms, anything you shape from nothing
+  stand cloud    scattered evenly through the whole stage and on past its sides (x0 to 14 either way): for seas, skies, rain, snow, stars, swarms, anything you shape from nothing
   stand body     wherever your own body is right now (good for a first scene)
   stand same     what the scene before stood on, with its part names
 

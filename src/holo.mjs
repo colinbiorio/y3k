@@ -347,7 +347,8 @@ export function rehearse(scene, moves, at, count, motes = 180) {
   }
   far.sort((a, b) => a - b);
   const reach = far.length ? far[Math.floor(far.length * 0.92)] : 0;
-  return { fit: reach > 11 ? r2(11 / reach) : 1, still: light.some((b) => flashes(b, dt) > 3) };
+  const most = scene.stand === 'cloud' ? 15 : 11;      // a sky may run off the sides
+  return { fit: reach > most ? r2(most / reach) : 1, still: light.some((b) => flashes(b, dt) > 3) };
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
 export function flashes(light, dt) {
