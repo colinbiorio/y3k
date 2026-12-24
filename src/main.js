@@ -451,12 +451,12 @@ enterApp.now = function enterAppNow() {
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
     showThinking();         // and what is thinking, under the house's name
     const watching = !!holoAsked;   // they came to see one thing: nothing else is put in front of it
-    if (watching) (veil ? veil.opened : Promise.resolve()).then(watchAsked);
-    if (!account && !watching) greetGuest(); // a guest lands next to something alive, if anything is
+    if (watching) { arrived = true; (veil ? veil.opened : Promise.resolve()).then(watchAsked); }
+    if (!account) greetGuest(); // a guest lands next to something alive, if anything is
     // …and an account whose presence has nothing to think with is offered
     // one, once its own sign-in has had a moment to answer (checkOwnBrain),
     // counted from when the room is seen
-    else if (!watching) (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
+    else (veil ? veil.opened : Promise.resolve()).then(() => setTimeout(() => { if (!canLive() && nothingChosen()) showWake(); }, 2500));
     await coded;
   })();
   veil?.until(made);
@@ -729,10 +729,11 @@ if (hasBeen()) intro.prepare();
   // a sign-in by hand that is on its way to end); and while the site has not
   // answered, the card says so and the door goes on asking.
   door.watch();
-  // a shared hologram plays for anyone: the guest's door is pressed for them, unless this browser keeps something a guest's
-  // entry would forget, or the site has not said who this is. Then the card stands, and it plays after it.
-  if (holoAsked && !keptForAccount() && (await withTimeout(asked.then(() => true), 1, false)) && !loginEl?.classList.contains('gone') && door.press()) {
-    intro.dismiss(); document.body.classList.add('entered'); done(); curtain?.remove(); enterApp(); return;
+  // a shared hologram plays for anyone: the guest's own button is pressed for them, unless this browser keeps something a
+  // guest's entry would forget, or the site has not said who this is. Then the card stands, and it plays after it.
+  if (holoAsked && !enterApp.asGuest && !keptForAccount() && (await withTimeout(asked.then(() => true), 1, false))) {
+    $('login-skip')?.click();
+    if (enterApp.asGuest) { intro.dismiss(); document.body.classList.add('entered'); done(); curtain?.remove(); return; }
   }
 
   // NOT REMEMBERED. The wordmark pours itself into being out of a droplet, and
@@ -3085,6 +3086,7 @@ const WAKE_LATER = 'y3k.wake.later';
 function wakeCanShow() {
   if (!$('wake') || !oneClickHere()) return false;   // the desktop app cannot finish it (openrouter.js)
   try { if (sessionStorage.getItem(WAKE_LATER)) return false; } catch { /* no storage: it may */ }
+  if (document.querySelector('.holo:not([hidden])')) return false;   // in the same place: a shared hologram they came to see goes first
   const b = document.body.classList;
   return b.contains('in-home') && !b.contains('panel-open') && !b.contains('in-code') && !viewing();
 }

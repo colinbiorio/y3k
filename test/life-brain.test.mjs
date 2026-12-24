@@ -345,8 +345,9 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     // twenty questions (2026-10-19): its thinking steps, and its end, which
     // keeps the game on the shelf
     twenty: route("reqPath === '/api/twenty'", '// ===== THE WORLD'),
-    // holograms (2026-12-24): one forgotten, and one composed
+    // holograms (2026-12-24): one forgotten, one shared or taken back, and one composed
     holograms: route("reqPath === '/api/holograms'", "reqPath === '/api/hologram')"),
+    holoShare: route("reqPath === '/api/holograms/share'", '// One that was shared, for anyone.'),
     hologram: route("reqPath === '/api/hologram')", "reqPath === '/api/voice/self'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
@@ -376,7 +377,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 20, 'a door refuses for another account that is not one of the twenty, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 21, 'a door refuses for another account that is not one of the twenty-one, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
