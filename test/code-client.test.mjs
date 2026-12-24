@@ -1423,7 +1423,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
-  await ok('a page loaded over a running conversation finds it (0.3.55): the first hello is asked again with whose page it is, and Continue shows the one that is running', async () => {
+  await ok('a page loaded over a running conversation finds it (0.3.56): the first hello is asked again with whose page it is, and Continue shows the one that is running', async () => {
     const sent = [];
     const TAG = 'R'.repeat(32), sid = 'reload1', cwd = '/tmp/reloaded';
     let listed = true;
@@ -1432,7 +1432,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     // an engine with one running conversation of this account's: unlisted for a hello that does not say whose it is
     window.y3kCode = { cmd: async (o) => {
       sent.push(o);
-      if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.55', providers: [tool], recent: [{ path: cwd, name: 'reloaded', provider: 'claude', mode: 'auto' }], sessions: o.owner === TAG && listed ? [{ sid, provider: 'claude', cwd, mode: 'auto', title: null, state: 'idle', started: 1 }] : [] };
+      if (o.cmd === 'engine.hello') return { ok: true, version: '0.3.56', providers: [tool], recent: [{ path: cwd, name: 'reloaded', provider: 'claude', mode: 'auto' }], sessions: o.owner === TAG && listed ? [{ sid, provider: 'claude', cwd, mode: 'auto', title: null, state: 'idle', started: 1 }] : [] };
       if (o.cmd === 'session.list') return { ok: true, sessions: [{ sid, provider: 'claude', cwd, providerSessionId: 'p1', live: true, started: 1 }] };
       if (o.cmd === 'session.load') return { ok: true, sid, meta: {}, live: true, events };
       if (o.cmd === 'workspace.open') return { ok: true, path: cwd, name: 'reloaded', mode: 'auto', findings: [] };
@@ -2804,7 +2804,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
-  await ok('the view: a reply with nothing in it is not drawn; the model nobody chose is said before the first line (0.3.55)', async () => {
+  await ok('the view: a reply with nothing in it is not drawn; the model nobody chose is said before the first line (0.3.56)', async () => {
     bridge();
     const cv = await viewWith('quiet', {});
     const sid = 'qt1';
@@ -2831,7 +2831,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     cv.close();
   });
 
-  await ok('the view: a command the turn itself waits on is said on its card and in the working line, and not a third time beside them (0.3.55)', async () => {
+  await ok('the view: a command the turn itself waits on is said on its card and in the working line, and not a third time beside them (0.3.56)', async () => {
     bridge();
     const cv = await viewWith('beside', {});
     const sid = 'bs1', T = Date.now();

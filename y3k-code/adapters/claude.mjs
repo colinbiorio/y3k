@@ -1075,7 +1075,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     fastTurnRefused = false;
     emit({ type: 'usage.turn', inputTokens: u.input_tokens | 0, outputTokens: u.output_tokens | 0, cacheRead: u.cache_read_input_tokens | 0, cacheWrite: u.cache_creation_input_tokens | 0, costUsd: e.total_cost_usd ?? null, durationMs: e.duration_ms | 0, apiMs, model: mu ? mu[0] : model, ...(ranFast ? { fast: true } : {}) });
     if (e.total_cost_usd != null) emit({ type: 'usage.cost', totalUsd: e.total_cost_usd, apiEquivalent: true });
-    // (0.3.55: a stop is `aborted_streaming` or `aborted_tools`, heard from 2.1.332; the word was looked for alone, so
+    // (0.3.56: a stop is `aborted_streaming` or `aborted_tools`, heard from 2.1.332; the word was looked for alone, so
     // every Esc said "Something went wrong: error_during_execution", and a turn of keep going's was taken for a failure)
     const status = e.is_error ? (/^aborted(_|$)/.test(e.terminal_reason || '') || /interrupt/i.test(e.subtype || '') ? 'interrupted' : 'error') : 'success';
     const auth = !!e.is_error && AUTH_FAIL.test(String(e.result || ''));
@@ -1365,7 +1365,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
-  // THE MODEL NOBODY CHOSE (0.3.55). Its list calls the plan's own default "default", whatever the person's settings.json
+  // THE MODEL NOBODY CHOSE (0.3.56). Its list calls the plan's own default "default", whatever the person's settings.json
   // says, and the first turn's start is the first to name the real one: so the bar said Opus 5.5 until the first line
   // had gone, to Fable 5.2 with a million-token window, the dearer of the two. Its settings say it before a line is sent,
   // at no cost. The settings' own name is kept when it is that model's ("fable[1m]" says the window too).

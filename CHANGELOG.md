@@ -5,9 +5,49 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
+- **2026-12-24** (latest) — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
+  `y3k-code/adapters/claude.mjs`). A copy of kode was used for real work, and the worst of what got in the way was mended.
+  **A page reloaded over a running conversation finds it:** the first question a page asks y3kode could not say whose page
+  it was, so y3kode listed nothing, the page showed the folders, and "Continue" began a second conversation beside the one
+  at work. It is asked again with the account, and "Continue" shows the one that is running. **Esc is a stop:** Claude Code
+  names it two new ways (`aborted_streaming`, `aborted_tools`), so every stop said "Something went wrong" and counted as a
+  failure for keep going. **The right model before the first line:** with none chosen, the bar said the plan's default while
+  the first line ran on the one in the person's own Claude Code settings, which can cost more. **Less said twice:** a
+  thought with no words left an empty bubble with a time in it, and a running command was listed a third time under the
+  conversation. The approval banner says what is being asked, and the names of days are in English. Tried in a real page
+  with a real Claude: the reload, the stop, the model. Not mended: a stop in the very first seconds of a conversation, on a
+  busy computer, took 13 seconds to be heard, because Claude Code was still starting. Tests: `test/code-client.test.mjs`,
+  `test/code-claude.test.mjs`.
+- **2026-12-24** — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
   a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
   the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
+  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
+  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
+  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
+  no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
+  it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
+  pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
+  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
+  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
+  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
+  to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
+  `test/airden-thinks.test.mjs`.
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
+  map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
+  pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
+  No weapon is carried there and no bot comes up. It only reads, from y3kode (0.3.54) on the person's own computer.
+- **2026-12-24** — **Walk through the town it lives in** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/life.js`).
+  Asleep, a life's days went by like a film, and nobody but the life could go anywhere in them. Now "walk here" steps into
+  the place on the screen: what it looked like, what was said there and by whom, and the ways on. The ways are the ones the
+  life took itself, there or back; a press goes along one, and a person's name goes to where that person was last met.
+  Places whose picture never held are stepped over, and every other can be come to. By day or by night, where lucid kept both,
+  it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
+  neither woken nor changed. "let it dream" goes back.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
   `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
   what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
@@ -55,6 +95,9 @@ top, and move "(latest)" to it.*
   guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
   rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
   Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.

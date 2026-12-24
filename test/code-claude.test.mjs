@@ -243,7 +243,7 @@ await ok('starts with the person\'s own sign-in', async () => {
   assert.ok(spawn.argv.includes('--settings'), 'deny rules are passed');
 });
 
-await ok('the model nobody chose is said before the first line, from Claude Code\'s own settings; one chosen is not asked about (0.3.55)', async () => {
+await ok('the model nobody chose is said before the first line, from Claude Code\'s own settings; one chosen is not asked about (0.3.56)', async () => {
   const is = await waitFor((e) => e.type === 'model.is' && e.sid === sid);
   assert.equal(is.model, 'claude-haiku-4-5-20251001');
   assert.ok(!events.some((e) => e.type === 'model.changed' && e.sid === sid), 'nobody chose it: keep going and the wait must not hear a choice');

@@ -251,7 +251,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   async function doHello() {
     // what this page held as running when it asked (see below)
     const before = liveSessions(S).map((x) => x.sid);
-    // THE FIRST HELLO SAYS WHOSE IT IS TOO (0.3.55). A page just loaded does not know the engine's version until it is
+    // THE FIRST HELLO SAYS WHOSE IT IS TOO (0.3.56). A page just loaded does not know the engine's version until it is
     // answered, so withSelf leaves the account's tag off it (an older engine refuses a field it does not know), and the
     // engine then lists no conversation of the account's: a page reloaded over a running conversation showed the
     // folders, and their "Continue" began a new one beside it. Answered by an engine that knows the tag, it is asked again.

@@ -693,7 +693,7 @@ export function apply(S, e, { replay = false } = {}) {
       break;
 
     case 'mode.changed': s.mode = e.mode; out.meta = true; break;
-    // the model nobody chose, said before the first line (0.3.55): one chosen, or already heard, stands
+    // the model nobody chose, said before the first line (0.3.56): one chosen, or already heard, stands
     case 'model.is': if (!s.model && e.model) { s.model = e.model; out.meta = true; } break;
     case 'model.changed': s.model = e.model; out.meta = true; break;
     case 'effort.changed': s.effort = e.effort; out.meta = true; break;

@@ -35,7 +35,7 @@ export const EVENTS = [
   // meters
   'usage.turn', 'usage.context', 'usage.limits', 'usage.cost',
   // settings
-  // (model.is, 0.3.55: the model a conversation will run on when nobody chose one, as Claude Code's settings have it)
+  // (model.is, 0.3.56: the model a conversation will run on when nobody chose one, as Claude Code's settings have it)
   'mode.changed', 'model.changed', 'model.is', 'effort.changed', 'mcp.status',
   // rapid (Claude Code's fast mode) and ultracode, as the coder reports them (0.3.25)
   'fast.changed', 'ultracode.changed',
@@ -174,6 +174,8 @@ export const COMMANDS = {
   'life.do': { do: S(12), to: S(12, false), move: S(10, false), text: S(500, false), delta: N() },
   'life.dream': { of: S(12, false), first: B() },   // asleep: a scene of a day it lived (dream.mjs); of: someone it knows; first: from the last day
   'life.picture': { n: N() },
+  'life.walk': { to: S(12, false), of: S(12, false), n: N(), from: S(12, false) },   // a place it has lived in, what is remembered there, and the ways on (walk.mjs)
+  'life.place': { place: S(12), light: S(5, false) },   // …and its picture
   'life.remember': { about: S(600, false), before: S(1200, false) },   // what a line said to its presence brings back of that life (dream.mjs)
   'life.stop': {},
   // the newest version from the site, on the person's yes (update.mjs)
