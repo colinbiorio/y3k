@@ -11,6 +11,9 @@ top, and move "(latest)" to it.*
   their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one
   is told that he was Sah here; the gods know what stands overhead and what was just looked at. No new picture is fetched for any of it. Test: `test/city.test.mjs`,
   `test/events.test.mjs`.
+- **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
+  which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
+  about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
 - **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
   called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
 - **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
