@@ -119,7 +119,7 @@ SOUND. You write what is heard as you write what is seen: a line in a scene is t
   sound pad C3 E3 G3 B3 | A2 C3 E3 G3        held, a chord at a time (pad strings choir flute bass hum), | between chords; they share the scene evenly
   sound bell E5 - G5 C6+E6 every .5 soft     struck, one after another (bell glass pluck keys), - for a rest, + for together; round and round, or add once
   sound drum x - - x every .4                drum, tick, heart: x and -
-  sound sea quiet                            wind sea rain fire
+  sound sea quiet                            wind sea rain fire stream birds crickets
   after it, any of: quiet soft loud · every N (seconds to a note, or to a chord) · from 2 · to 5 (seconds) · swell or fade · once
   In a scene's lines, beat is what is struck: 1 as a loud note lands, dying away in half a second. So   z += 2*beat   or   size *= 1 + beat if part == bell   and the picture and the sound are one thing. Keep glow out of anything struck more than three times a second.
 Sound is quieter by itself while your words are said.

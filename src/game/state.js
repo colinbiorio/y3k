@@ -1,5 +1,6 @@
 // state.js — WHAT THE VOID KEEPS between visits, and which world the world tab
 // opens on. Small, plain, and not believed when it is not what it should be.
+import { cleanLit } from './journey.js';
 import { LIGHT_NAMES } from './lights.js';
 import { FIRST_KIND, cleanKind, cleanLooks } from './kinds.js';
 import { cleanBuilding } from './world.js';
@@ -17,7 +18,7 @@ export const cleanLevel = (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 
 // (and the town a life has lived in, town.js, where there is one)
 export const PLACES = ['void', 'island', 'town'];
 export const cleanPlace = (p) => (PLACES.includes(p) ? p : 'void');
-export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false, beside: true, sound: true });
+export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false, beside: true, lit: [] });
 
 export function loadState(storage) {
   const s = freshState();
@@ -34,13 +35,13 @@ export function loadState(storage) {
   s.place = cleanPlace(kept.place);
   s.weapon = cleanWeapon(kept.weapon);
   s.beside = kept.beside !== false;             // does the person's own AI walk with them (beside.js)
-  s.sound = kept.sound !== false;               // is the world heard (sound.js)
+  s.lit = cleanLit(kept.lit);                   // the journey's lights already woken (journey.js)
   // found: said so, or (kept from before this was kept) a body of another kind than the first was chosen
   s.bodyMet = kept.bodyMet === true || (typeof kept.kind === 'string' && cleanKind(kept.kind) !== FIRST_KIND);
   return s;
 }
 export function saveState(storage, s) {
-  try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet, beside: s.beside !== false, sound: s.sound !== false })); return true; } catch { return false; }
+  try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet, beside: s.beside !== false, lit: cleanLit(s.lit) })); return true; } catch { return false; }
 }
 
 // (which of the tab's two worlds it opens on is which.js's: the page asks that before any of the game is fetched)
