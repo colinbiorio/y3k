@@ -1435,8 +1435,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       }
     } else if (stand && pose < 0.002) { stand = null; pose = 0; camera.clearViewOffset(); }
     K.near = (K.near || 0) + ((posing && chooser.near() ? 1 : 0) - (K.near || 0)) * ease(5, dt);       // choosing a face, the eye comes up to it
-    const u = stand ? pose : 0, pitch0 = eye.pitch + (POSE.pitch - eye.pitch) * u;
-    const tx = pos[0], ty = pos[1] + figure.look + ((K.size ? K.size.tall / 2 + (figure.look * 1.09 - K.size.tall / 2) * K.near : figure.look) - figure.look) * u, tz = pos[2];
+    const u = stand ? pose : 0, abed = Math.min(1, (K.lain || 0) / 1.12) * (1 - u), pitch0 = eye.pitch + (POSE.pitch - eye.pitch) * u - 0.5 * abed;          // (someone lying down is looked at from over them)
+    const tx = pos[0] - Math.sin(body.yaw) * 0.8 * abed, ty = pos[1] - 0.95 * abed + figure.look + ((K.size ? K.size.tall / 2 + (figure.look * 1.09 - K.size.tall / 2) * K.near : figure.look) - figure.look) * u, tz = pos[2] - Math.cos(body.yaw) * 0.8 * abed;
     if (!eye.has) { eye.at.set(tx, ty, tz); eye.has = true; eye.d = st.zoom; }
     else if (body.light && body.light.phase !== 'gather') eye.at.set(tx, ty, tz);     // in the light the eye keeps up at once
     else { const kh = ease(16, dt), kv = ease(10, dt); eye.at.x += (tx - eye.at.x) * kh; eye.at.z += (tz - eye.at.z) * kh; eye.at.y += (ty - eye.at.y) * kv; }
