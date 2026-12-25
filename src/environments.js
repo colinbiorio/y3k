@@ -2657,7 +2657,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     },
     get placeMoving() { return !!ownWorld && active === ownWorld && ownWorld.stage.moving; },
     /** The body's own light, which falls on what stands near it. */
-    glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, houseLights(film) { if (ownWorld) ownWorld.stage.house(film); },   // the body's glow asks (body.js bloom)
+    glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, get place() { return ownWorld && active === ownWorld ? ownWorld.stage.place : null; }, houseLights(film) { if (ownWorld) ownWorld.stage.house(film); },   // the body's glow asks (body.js bloom)
     glow(c) { if (ownWorld) ownWorld.stage.glow(c); },
     // The orb's own glow is the only light in the room; out here the sky carries
     // its own brightness, so the Room slider drives both.

@@ -801,6 +801,15 @@
     </div>
   </div>
 
+  <!-- THE SHIPYARD (src/game/shipyard.js fills it): the five ships, and how each looks. Static, like the ones above. The
+       ship stands in what the sheet leaves of the room (styles.css, #game-yard). -->
+  <div id="game-yard" class="modal" hidden>
+    <div class="sheet">
+      <div class="sheet-head"><span>shipyard</span><button id="game-yard-close" class="x mercury" aria-label="Close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z" fill="currentColor"/></svg></button></div>
+      <div class="sheet-body game-body-body" id="game-yard-body"></div>
+    </div>
+  </div>
+
   <div id="settings" class="modal" hidden>
     <div class="sheet">
       <div class="sheet-head"><span>Settings</span><button id="settings-close" class="x mercury" aria-label="Close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z" fill="currentColor"/></svg></button></div>

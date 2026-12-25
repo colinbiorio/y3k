@@ -11,6 +11,7 @@ import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
 import { walkFrom } from './there.mjs';
+import { buildFrom } from './build.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
@@ -104,6 +105,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room',
   'y3k.consent.microphone',   // the open microphone (main.js micAgreed)
   'y3k.hearing.breakin',
+  'y3k.brain.ending', 'y3k.voice.ending',   // told that the voice service it speaks with is closing (voice-ends.mjs)
   'y3k.consent.sound-how', 'y3k.consent.sound-how2', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
@@ -610,6 +612,7 @@ function reachOf(p) {
     ...waitOf(p.wait),
     ...holoOf(p.holo),
     ...(walkFrom(p.walk) ? { walk: walkFrom(p.walk) } : {}),   // what it does with its body in the game (there.mjs)
+    ...(buildFrom(p.built) ? { built: buildFrom(p.built) } : {}),   // what it builds in the game (build.mjs)
     ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.slice(0, 64) } : {}),   // a name its person gave it (src/naming.mjs)
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without

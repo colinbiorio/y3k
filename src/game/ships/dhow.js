@@ -1,158 +1,108 @@
-// ships/dhow.js — THE DHOW, DRAWN (three.js), from ../ships.js's numbers: a
-// cargo ship twenty-eight metres long, a wide rounded belly plated in glazed
-// ceramic between timber ribs, its prow long and raked, its stern broad; a
-// planked deck with its cargo (crates, amphorae, a coil of rope); a raised
-// stern cabin with round windows (warm at night), and on its roof the helm:
-// a seat, two bronze levers, a ceramic dial, one pane of soft light; two masts
-// with long lateen yards and two tall sails of golden solar foil that fold up
-// along their yards while it waits and spread when someone takes the helm;
-// its stays and shrouds; under the stern a ring of plasma engines, as bright as
-// it is driven.
+// ships/dhow.js — THE DHOW, DRAWN (three.js), from ../ships.js's numbers: a cargo ship twenty-eight metres long. Made again
+// on 24 Dec 2026: a wide belly laid in heavy lapped strakes, its lower ones dark, a row of ports set deep along its side; a
+// long raked stem that ends in a blade; a planked deck with its cargo lashed down; a stern cabin of facets with its windows
+// down in their walls, and on its roof the helm; two masts with long lateen yards and tall sails of solar foil in panes,
+// that fold up along their yards while it waits; two great fins swept back from its quarters; under the stern one ring of
+// plasma with eight coils round it.
 //
-// Its frame is the ship's: its middle at the origin, +Z ahead (the prow), +X
-// its left. It is drawn turned and tipped as the numbers say.
+// Its frame is the ship's: its middle at the origin, +Z ahead (the prow), +X its left.
 import * as THREE from 'three';
-import { DHOW as S, DHOW_HULL } from '../ships.js';
-import { glowTexture } from '../fight.js';
+import { DHOW as S, DHOW_HULL, DHOW_CARGO } from '../ships.js';
 import { jetPivot, aimJets } from './jets.js';
 import { createGear } from './gear.js';
 import { GEAR } from '../ships.js';
+import { shipKit, helm, foil } from './hull.js';
+import { STUFF, part } from './forge.js';
+import { FINS } from './looks.js';
 
-const L = S.length, U0 = -L / 2;
-// the hull at u (0 the stern, 1 the prow): half its width, its sheer (the deck's edge), its depth, the prow's rake
-const { halfW, sheer, depth } = DHOW_HULL;                       // (ships.js: what a body stands on is the same hull)
-const rake = (u) => 3.2 * Math.max(0, (u - 0.7) / 0.3) ** 2;
-const pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+const { plate: PLATE, second: SECOND, trim: TRIM, frame: FRAME, lamp: LAMP, own: OWN } = STUFF;
+const L = S.length, U0 = -L / 2, { halfW, sheer, depth, deck: DECK } = DHOW_HULL;   // (ships.js: what a body stands on is the same hull)
+const rake = (u) => 3.2 * Math.max(0, (u - 0.7) / 0.3) ** 2, pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 const hullAt = (u, th, out = 0) => [(halfW(u) + out) * pw(Math.sin(th), 0.8), sheer(u) - (depth(u) + out) * Math.abs(Math.cos(th)) ** 0.8, U0 + u * L - rake(u) * Math.cos(th) ** 2];
-const uAt = (z) => (z - U0) / L;
-const DECK = DHOW_HULL.deck;
+const uAt = (z) => (z - U0) / L, WOOD = [0.24, 0.135, 0.07], DARKWOOD = [0.12, 0.065, 0.035], CLAY = [0.36, 0.16, 0.08], ROPE = [0.2, 0.15, 0.09];
 
-class Path extends THREE.Curve { constructor(fn) { super(); this.fn = fn; } getPoint(t, o = new THREE.Vector3()) { const [x, y, z] = this.fn(t); return o.set(x, y, z); } }
-const rod = (a, b, r0, r1 = r0, n = 8) => {
-  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.CylinderGeometry(r1, r0, d.length(), n);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-  g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); return g;
-};
-const SWIRL = `
-  varying vec2 vUv; uniform float uTime; uniform float uOn;
-  void main() {
-    vec2 p = vUv * 2.0 - 1.0; float r = length(p);
-    if (r > 1.0) discard;
-    float a = atan(p.y, p.x), sw = 0.5 + 0.5 * sin(a * 3.0 - r * 9.0 - uTime * (2.0 + 6.0 * uOn));
-    float core = smoothstep(0.9, 0.0, r);
-    vec3 c = mix(vec3(0.35, 0.6, 1.0) * (0.45 + 0.6 * sw), vec3(0.95, 0.98, 1.0), core * (0.5 + 0.5 * sw));
-    gl_FragColor = vec4(c * (0.35 + 1.0 * uOn) * (1.0 + 0.5 * core), 1.0);
-    #include <colorspace_fragment>
-  }`;
-const UV_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-
-// a material's colour patterned in its own object space (a few lines of GLSL into three's standard material)
-function patterned(base, glsl, key) {
-  const m = new THREE.MeshStandardMaterial(base);
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;\nfloat hh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + glsl);
-  };
-  m.customProgramCacheKey = () => key;
-  return m;
-}
-
-export function createDhowArt({ lite = false } = {}) {
-  const group = new THREE.Group(), body = new THREE.Group(), geos = [], mats = [];
-  const keep = (m) => { mats.push(m); return m; }, add = (g, m, to = body) => { geos.push(g); const mesh = new THREE.Mesh(g, m); to.add(mesh); return mesh; };
-  group.add(body); body.rotation.order = 'YXZ';
-  // the belly: glazed ceramic plates, each a little its own, between timber ribs every 1.1 m and dark seams
-  const hullMat = keep(patterned({ color: 0xffffff, roughness: 0.3, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.8 }, `
-    float rz = abs(fract(vObj.z / 1.1 + 0.5) - 0.5) * 1.1, sy = abs(fract(vObj.y / 0.6 + 0.5) - 0.5) * 0.6;
-    vec3 plate = vec3(0.9, 0.86, 0.77) * (0.9 + 0.12 * hh(floor(vec2(vObj.z / 1.1, vObj.y / 0.6))));
-    vec3 c = mix(plate * 0.72, plate, smoothstep(0.0, 0.018, sy));
-    diffuseColor.rgb = mix(vec3(0.4, 0.27, 0.16), c, smoothstep(0.07, 0.1, rz));`, 'dhow-hull'));
-  const deckMat = keep(patterned({ color: 0xffffff, roughness: 0.75, metalness: 0, side: THREE.DoubleSide }, `
-    float px = abs(fract(vObj.x / 0.22 + 0.5) - 0.5) * 0.22;
-    diffuseColor.rgb = vec3(0.56, 0.41, 0.26) * (0.85 + 0.2 * hh(vec2(floor(vObj.x / 0.22), floor(vObj.z / 3.1)))) * mix(0.6, 1.0, smoothstep(0.0, 0.012, px));`, 'dhow-deck'));
-  const timber = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.42, 0.28, 0.17), roughness: 0.7 }));
-  const ceramic = keep(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0.92, 0.89, 0.82), roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2 }));
-  const bronze = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.66, 0.44, 0.21), roughness: 0.32, metalness: 1, envMapIntensity: 0.9 }));
-  const rope = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.32, 0.27, 0.2), roughness: 0.95 }));
-  const cushion = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.12, 0.3, 0.32), roughness: 0.9 }));
-  const nu = lite ? 40 : 72, nt = lite ? 14 : 22;
-
-  // ---- the hull, its deck, its rails and its stem
-  { const P = [], I = [];
-    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nt; j++) P.push(...hullAt(i / nu, -Math.PI / 2 + (Math.PI * j) / nt));
-    for (let i = 0; i < nu; i++) for (let j = 0; j < nt; j++) { const a = i * (nt + 1) + j, b = a + nt + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); add(g, hullMat);
-    // the transom: the stern's flat face
-    const tr = []; for (let j = 0; j <= nt; j++) tr.push(new THREE.Vector2(...hullAt(0, -Math.PI / 2 + (Math.PI * j) / nt).slice(0, 2)));
-    const tg = new THREE.ShapeGeometry(new THREE.Shape(tr)); tg.translate(0, 0, U0); add(tg, hullMat); }
-  { const P = [], I = [], n = lite ? 30 : 56;
-    for (let i = 0; i <= n; i++) { const u = 0.01 + (0.97 * i) / n, w = halfW(u) * 0.985, y = DECK(u), z = U0 + u * L; P.push(-w, y, z, w, y, z); }
-    for (let i = 0; i < n; i++) { const a = 2 * i; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); add(g, deckMat); }
-  for (const sd of [-1, 1]) add(new THREE.TubeGeometry(new Path((t) => { const u = 0.01 + 0.97 * t; return [sd * halfW(u), sheer(u) + 0.08, U0 + u * L]; }), 64, 0.09, 6), timber);
-  add(new THREE.TubeGeometry(new Path((t) => { const u = 0.7 + 0.3 * t; return hullAt(u, 0, 0.04); }), 24, 0.12, 6), timber);
-  add(rod(hullAt(1, 0, 0), [0, sheer(1) + 1.4, U0 + L + 0.3], 0.14, 0.09), timber);
-  // ---- the cargo between the masts: crates, amphorae, a coil of rope
-  for (const [x, z, s] of [[-1.4, -1.8, 0.9], [-1.3, -0.7, 0.8], [1.2, -1.5, 0.85], [1.5, 0.6, 0.7]]) { const g = new THREE.BoxGeometry(s, s, s); g.translate(x, DECK(uAt(z)) + s / 2, z); add(g, timber); }
-  for (const [x, z] of [[0.2, -2.6], [-0.2, 1.2], [0.6, 1.7]]) {
-    const prof = [[0.001, 0], [0.16, 0.02], [0.3, 0.3], [0.32, 0.55], [0.2, 0.85], [0.1, 0.95], [0.12, 1.05], [0.001, 1.06]].map(([r, y]) => new THREE.Vector2(r, y));
-    const g = new THREE.LatheGeometry(prof, 16); g.translate(x, DECK(uAt(z)), z); add(g, ceramic);
-  }
-  { const g = new THREE.TorusGeometry(0.35, 0.09, 8, 24); g.rotateX(Math.PI / 2); g.translate(-0.4, DECK(uAt(5.5)) + 0.09, 5.5); add(g, rope); }
-  // ---- the stern cabin: pale walls on timber posts, round windows in bronze, its roof a deck with a rail, the helm on it
-  const cab = { x: 1.9, z0: U0 + 0.7, z1: S.seat[2] + 0.75, y0: DECK(0.05), y1: S.seat[1] - 0.2 };
-  { const walls = new THREE.BoxGeometry(2 * cab.x, cab.y1 - cab.y0, cab.z1 - cab.z0); walls.translate(0, (cab.y0 + cab.y1) / 2, (cab.z0 + cab.z1) / 2); add(walls, ceramic);
-    const roof = new THREE.BoxGeometry(2 * cab.x + 0.3, 0.16, cab.z1 - cab.z0 + 0.3); roof.translate(0, cab.y1 + 0.08, (cab.z0 + cab.z1) / 2); add(roof, deckMat);
-    for (const x of [-cab.x, cab.x]) for (const z of [cab.z0, cab.z1]) add(rod([x, cab.y0, z], [x, cab.y1, z], 0.1, 0.1, 6), timber); }
-  const windows = [];
-  const winMat = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.2, 0.22, 0.26), roughness: 0.1, metalness: 0.2, emissive: new THREE.Color(0, 0, 0) }));
-  { const wy = (cab.y0 + cab.y1) / 2 + 0.15;
-    for (const sd of [-1, 1]) for (const z of [cab.z0 + 1.1, (cab.z0 + cab.z1) / 2, cab.z1 - 1.1]) {
-      const ring = new THREE.TorusGeometry(0.3, 0.05, 8, 24); ring.rotateY(Math.PI / 2); ring.translate(sd * (cab.x + 0.01), wy, z); add(ring, bronze);
-      const gl = new THREE.CircleGeometry(0.27, 24); gl.rotateY(sd * Math.PI / 2); gl.translate(sd * (cab.x + 0.02), wy, z); windows.push(add(gl, winMat));
+export function createDhowArt({ lite = false, look = null } = {}) {
+  const K = shipKit('dhow', S, { lite, look, unit: 0.17, seed: 21, size: { grain: 5.5, seam: 0.8 }, half: [3.5, 2, 14] }), { body, mesh } = K, fin = FINS[K.look.fins], F = K.forge();
+  const us = [0, 0.05, 0.13, 0.22, 0.32, 0.42, 0.52, 0.62, 0.71, 0.79, 0.86, 0.92, 0.97, 0.998], ths = [0, 0.42, 0.78, 1.06, 1.3, Math.PI / 2];
+  // ---- the hull, in strakes lapped one over another from the keel up
+  F.both(() => {
+    const rows = us.map((u) => ths.map((t) => hullAt(u, t)));
+    F.loft(rows, (q, i, j) => {
+      const port = j === 3 && i >= 2 && i <= 8;
+      if (port) { for (const [a, b] of [[0, 0.5], [0.5, 1]]) F.window(part(q, a, b, 0, 1), { frame: 0.24, cut: 0.16, depth: 0.22, rise: 0.11 }); return; }
+      F.panels(q, { size: 2.1, rise: 0.05 + 0.028 * j, vary: 0.15, stuff: j < 2 ? SECOND : PLATE, seconds: j === 2 ? 0.25 : 0.05, gap: 0.012 });
+    }, { from: (i) => { const u = (us[i] + us[i + 1]) / 2; return [0, sheer(u) - depth(u) * 0.35, U0 + u * L - rake(u) * 0.5]; } });
+    // the ribs outside the strakes, bright; the rail, and the inside of the bulwark
+    for (const u of [0.13, 0.32, 0.52, 0.71, 0.86]) for (let k = 0; k < 6; k++) F.bar(hullAt(u, ths[Math.min(5, k)] ?? 1.57, 0.1), hullAt(u, ths[Math.min(5, k + 1)] ?? 1.57, 0.1), 0.085, 0.085, { n: 6, stuff: TRIM, ends: false });
+    for (let i = 0; i < us.length - 1; i++) {
+      const a = us[i], b = us[i + 1], p = (u, y, k = 1) => [halfW(u) * k, y, U0 + u * L];
+      F.bar(p(a, sheer(a) + 0.09), p(b, sheer(b) + 0.09), 0.12, 0.12, { n: 6, stuff: TRIM, ends: false });
+      F.quad([p(a, DECK(a), 0.95), p(b, DECK(b), 0.95), p(b, sheer(b) + 0.06, 0.985), p(a, sheer(a) + 0.06, 0.985)], SECOND);
+      // the deck in planks, along the ship
+      const wa = halfW(a) * 0.96, wb = halfW(b) * 0.96, n = lite ? 3 : 6;
+      F.tinted(WOOD, () => { for (let k = 0; k < n; k++) F.plate([[(wa * (k + 1)) / n, DECK(a) - 0.03, U0 + a * L], [(wb * (k + 1)) / n, DECK(b) - 0.03, U0 + b * L], [(wb * k) / n, DECK(b) - 0.03, U0 + b * L], [(wa * k) / n, DECK(a) - 0.03, U0 + a * L]].reverse().map((v) => v), { stuff: OWN, rise: 0.03, gap: 0.012, bevel: 0.012, wear: 0.06 }); });
     }
-    for (const x of [-0.9, 0.9]) {
-      const ring = new THREE.TorusGeometry(0.3, 0.05, 8, 24); ring.translate(x, wy, cab.z0 - 0.01); add(ring, bronze);
-      const gl = new THREE.CircleGeometry(0.27, 24); gl.rotateY(Math.PI); gl.translate(x, wy, cab.z0 - 0.02); windows.push(add(gl, winMat));
-    } }
-  for (const [a, b] of [[[-cab.x, cab.z0], [cab.x, cab.z0]], [[-cab.x, cab.z0], [-cab.x, cab.z1]], [[cab.x, cab.z0], [cab.x, cab.z1]]]) {
-    add(rod([a[0], cab.y1 + 0.9, a[1]], [b[0], cab.y1 + 0.9, b[1]], 0.04), timber);
-    for (let k = 0; k <= 4; k++) { const x = a[0] + ((b[0] - a[0]) * k) / 4, z = a[1] + ((b[1] - a[1]) * k) / 4; add(rod([x, cab.y1 + 0.16, z], [x, cab.y1 + 0.9, z], 0.025), bronze); }
-  }
-  // the helm: a seat facing forward, a console before it with two levers, a dial and a pane of light
-  const [sx, sy, sz] = S.seat;
-  { const c = new THREE.BoxGeometry(0.5, 0.1, 0.48); c.translate(sx, sy - 0.02, sz); add(c, cushion);
-    const back = new THREE.BoxGeometry(0.5, 0.55, 0.08); back.translate(0, 0.27, 0); back.rotateX(-0.25); back.translate(sx, sy + 0.02, sz - 0.26); add(back, cushion);
-    add(rod([sx, cab.y1 + 0.16, sz], [sx, sy - 0.07, sz], 0.05), bronze);
-    const con = new THREE.BoxGeometry(0.8, 0.7, 0.3); con.translate(0, cab.y1 + 0.16 + 0.35, sz + 0.75); add(con, ceramic);
-    for (const lx of [-0.22, 0.22]) { add(rod([lx, cab.y1 + 0.86, sz + 0.62], [lx * 1.1, cab.y1 + 1.2, sz + 0.5], 0.015), bronze); const k = new THREE.SphereGeometry(0.035, 10, 8); k.translate(lx * 1.1, cab.y1 + 1.22, sz + 0.49); add(k, bronze); }
-    const dial = new THREE.CylinderGeometry(0.06, 0.06, 0.02, 20); dial.rotateX(Math.PI / 2); dial.translate(-0.12, cab.y1 + 0.72, sz + 0.59); add(dial, bronze); }
-  const paneMat = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.82, 1.0) }));
-  { const g = new THREE.PlaneGeometry(0.22, 0.12); g.rotateY(Math.PI); g.translate(0.15, cab.y1 + 0.72, sz + 0.59); add(g, paneMat); }
-  // ---- the masts, their lateen yards, the stays and shrouds
-  const MAST = [{ z: 3.0, top: 16, A: [0, 5.0, 12.8], B: [0, 19.5, -7.5], C: [0, 1.7, -1.6] }, { z: -4.5, top: 11, A: [0, 3.9, 1.0], B: [0, 13.5, -12.2], C: [0, 1.9, -9.6] }];
+    // the great fins, swept back from the quarters, and a smaller one under each
+    for (let k = 0; k < (fin.twin ? 2 : 1); k++) {
+      const z = -2.5 - k * 3.6, w = halfW(uAt(z)) * 0.97, c = (fin.twin ? 3.6 : 6.4) * fin.chord, tipX = 3.1 + 4.4 * fin.len, back = 7.2 * fin.sweep, ty = 0.55 + 1.5 * fin.rise - k * 0.9;
+      F.blade({ root: [[w, 0.45 - k * 0.5, z], [Math.min(w, halfW(uAt(z - c)) * 0.97), 0.55 - k * 0.5, z - c]], tip: [[tipX, ty, z - back], [tipX - 0.1, ty, z - back - 0.7 * fin.chord]], thick: 0.5, tipThick: 0.05, side: [-0.18, 1, 0], strips: 7, rise: 0.05, inlay: 1 });
+    }
+    F.blade({ root: [[1.5, -1.15, -7], [1.2, -0.8, -10.5]], tip: [[2.9, -1.9, -11 - fin.sweep], [2.8, -1.85, -11.9 - fin.sweep]], thick: 0.24, tipThick: 0.04, side: [0.4, 1, 0], strips: 4, rise: 0.04, stuff: SECOND });
+    F.bar([1.8, -0.75, 4], [1.8, -1.05, 4], 0.32, 0.22, { n: 8, stuff: PLATE }); F.bar([1.8, -0.5, -6], [1.8, -1.05, -6], 0.32, 0.22, { n: 8, stuff: PLATE });     // what its legs hinge on
+  });
+  // the transom: machinery over the engine, plated round it
+  { const a = hullAt(0, ths[1]), b = hullAt(0, ths[3]), c = hullAt(0, ths[5]); const z = U0 - 0.02;
+    F.plate([[c[0], b[1], z], [-c[0], b[1], z], [-c[0], c[1], z], [c[0], c[1], z]], { rise: 0.08 }); F.works([[b[0], a[1], z], [-b[0], a[1], z], [-b[0], b[1], z], [b[0], b[1], z]], { many: 18, high: 0.3 }); F.quad([[a[0], hullAt(0, 0)[1], z], [-a[0], hullAt(0, 0)[1], z], [-b[0], a[1], z], [b[0], a[1], z]], SECOND); }
+  // ---- the stem: a bright keel band up the prow, and the blade it ends in
+  for (let k = 0; k < 7; k++) { const a = 0.7 + (0.298 * k) / 7, b = 0.7 + (0.298 * (k + 1)) / 7; F.bar(hullAt(a, 0, 0.1), hullAt(b, 0, 0.1), 0.15, 0.15, { n: 6, stuff: TRIM, ends: false }); }
+  F.blade({ root: [[0, 2.85, 13.9], [0, 2.9, 12.3]], tip: [[0, 5.3, 15.9], [0, 5.2, 15.5]], thick: 0.34, tipThick: 0.03, side: [1, 0, 0], strips: 4, rise: 0.04, under: PLATE });
+  // ---- the cargo, lashed down between the masts
+  const crate = (x, z, w, h, d, st) => { const y = DECK(uAt(z)); F.box([x - w / 2, y + 0.05, z - d / 2], [x + w / 2, y + h, z + d / 2], { stuff: st, plated: true, rise: 0.05, skip: 'bottom' }); for (const s of [-0.28, 0.28]) F.box([x - w / 2 - 0.07, y, z + s * d - 0.05], [x + w / 2 + 0.07, y + h + 0.08, z + s * d + 0.05], { stuff: TRIM, skip: 'bottom' }); };
+  DHOW_CARGO.forEach((c, i) => crate(...c, i % 2 ? PLATE : SECOND));
+  F.tinted(CLAY, () => { for (const [x, z] of [[0.55, -2.9], [0.2, 1.3], [0.95, 1.7], [0.5, 2.0]]) { const g = new THREE.LatheGeometry([[0.001, 0], [0.16, 0.02], [0.3, 0.3], [0.32, 0.55], [0.2, 0.85], [0.1, 0.95], [0.13, 1.05], [0.001, 1.06]].map(([r, y]) => new THREE.Vector2(r, y)), lite ? 8 : 14); g.translate(x, DECK(uAt(z)), z); F.add(g, OWN); } });
+  F.tinted(ROPE, () => { const g = new THREE.TorusGeometry(0.4, 0.11, 6, 18); g.rotateX(Math.PI / 2); g.translate(-0.5, DECK(uAt(6.2)) + 0.1, 6.2); F.add(g, OWN); });
+  // ---- the stern cabin: a faceted house, its walls leaning in, its windows down in them
+  const c = { x: 1.95, z0: U0 + 0.75, z1: S.seat[2] + 0.75, y0: DECK(0.12) - 0.25, y1: S.seat[1] - 0.2 }, cut = 0.7, lean = 0.12;
+  { const ringAt = (y, k) => { const x = c.x - lean * k, a = c.z0 + lean * k, b = c.z1 - lean * k; return [[x, y, a + cut], [x, y, b - cut], [x - cut, y, b], [-x + cut, y, b], [-x, y, b - cut], [-x, y, a + cut], [-x + cut, y, a], [x - cut, y, a]]; };
+    const lo = ringAt(c.y0, 0), mid = ringAt(c.y0 + 0.75, 0.3), hi = ringAt(c.y1, 1);
+    F.loft([lo, mid], (q) => F.panels(q, { size: 1.5, rise: 0.05, stuff: SECOND }), { closed: true });
+    F.loft([mid, hi], (q, i, j) => { const n = [3, 1, 2, 1, 3, 1, 2, 1][j]; const wide = Math.abs(q[0][1] - q[1][1]) < 0.01; for (let k = 0; k < n; k++) { const p = wide ? part(q, k / n, (k + 1) / n, 0, 1) : part(q, 0, 1, k / n, (k + 1) / n); F.window(p, { frame: n === 1 ? 0.2 : 0.3, cut: 0.3, depth: 0.24, rise: 0.06 }); } }, { closed: true });
+    // its roof: a slab with a bright edge, planked, a rail round it on posts
+    const e = 0.22, r0 = ringAt(c.y1, -1.2), r1 = ringAt(c.y1 + 0.16, -1.2); F.loft([r0, r1], (q) => F.quad(q, TRIM, [0.8, 0.8, 0.8, 0.8]), { closed: true });
+    for (let k = 1; k < 7; k++) { F.tri(r0[0], r0[k + 1], r0[k], FRAME, [0, 0, 0], [0, -1, 0]); }
+    F.tinted(WOOD, () => { const y = c.y1 + 0.15, x1 = c.x + 0.12, n = lite ? 4 : 9; for (let k = 0; k < n; k++) { const a = -x1 + (2 * x1 * k) / n, b = -x1 + (2 * x1 * (k + 1)) / n; F.plate([[a, y, c.z1 + 0.12], [b, y, c.z1 + 0.12], [b, y, c.z0 - 0.12], [a, y, c.z0 - 0.12]], { stuff: OWN, rise: 0.03, gap: 0.012, bevel: 0.012, wear: 0.06 }); } });
+    const y = c.y1 + 0.16, rail = ringAt(y + 0.85, -0.6), foot = ringAt(y, -0.6);
+    for (const [a, b] of [[4, 5], [5, 6], [6, 7], [7, 0], [0, 1]]) { F.bar(rail[a], rail[b], 0.05, 0.05, { n: 6, stuff: TRIM }); const m = Math.max(1, Math.round(Math.hypot(rail[b][0] - rail[a][0], rail[b][2] - rail[a][2]) / 0.95)); for (let k = 0; k <= m; k++) { const t = k / m, p = (R) => [R[a][0] + (R[b][0] - R[a][0]) * t, R[a][1], R[a][2] + (R[b][2] - R[a][2]) * t]; F.bar(p(foot), p(rail), 0.03, 0.025, { n: 6, stuff: FRAME, ends: false }); } }
+    for (const x of [-1, 1]) { F.bar([x * 1.3, y + 0.8, c.z0 - 0.05], [x * 1.9, y + 1.9, c.z0 - 0.5], 0.05, 0.03, { n: 6, stuff: TRIM }); F.box([x * 1.9 - 0.14, y + 1.9, c.z0 - 0.64], [x * 1.9 + 0.14, y + 2.3, c.z0 - 0.36], { stuff: LAMP }); F.bar([x * 1.9, y + 2.3, c.z0 - 0.5], [x * 1.9, y + 2.6, c.z0 - 0.5], 0.2, 0.01, { n: 6, stuff: TRIM }); } }
+  helm(K, F, S.seat, c.y1 + 0.18);
+  // ---- the masts, their yards, their stays
+  const MAST = [{ z: 3.0, top: 16, A: [0.42, 5.0, 12.8], B: [0.42, 19.5, -7.5], C: [0.6, 1.7, -1.6] }, { z: -4.5, top: 11, A: [0.4, 4.6, 1.0], B: [0.4, 14.2, -12.2], C: [0.6, 4.9, -9.6] }];
   for (const m of MAST) {
-    add(rod([0, DECK(uAt(m.z)) - 0.2, m.z], [0, m.top, m.z], 0.2, 0.11, 10), timber);
-    add(rod(m.A, m.B, 0.14, 0.07, 8), timber);
-    for (const sd of [-1, 1]) add(rod([0, m.top - 0.4, m.z], [sd * halfW(uAt(m.z)), sheer(uAt(m.z)), m.z - 0.8], 0.018, 0.018, 4), rope);
+    const y = DECK(uAt(m.z)); F.tinted(DARKWOOD, () => { F.bar([0, y - 0.2, m.z], [0, m.top, m.z], 0.24, 0.12, { n: 8, stuff: OWN }); F.bar(m.A, m.B, 0.17, 0.07, { n: 6, stuff: OWN }); });
+    F.bar([0, y, m.z], [0, y + 0.5, m.z], 0.42, 0.32, { n: 8, stuff: PLATE }); for (const t of [0.3, 0.6, 0.97]) F.bar([0, m.top * t, m.z], [0, m.top * t + 0.18, m.z], 0.27 - 0.1 * t, 0.27 - 0.1 * t, { n: 8, stuff: TRIM });
+    for (const P of [m.A, m.B]) { const d = P === m.A ? 1 : -1; F.bar(P, [P[0], P[1] + (P === m.A ? -0.35 : 0.5), P[2] + d * 0.7], 0.12, 0.01, { n: 6, stuff: TRIM }); }
+    F.tinted(ROPE, () => { for (const sd of [-1, 1]) for (const dz of [-1.1, 0.5]) F.bar([0, m.top - 0.4, m.z], [sd * halfW(uAt(m.z + dz)), sheer(uAt(m.z + dz)), m.z + dz], 0.022, 0.022, { n: 4, stuff: OWN, ends: false }); });
   }
-  add(rod([0, MAST[0].top, MAST[0].z], [0, sheer(1) + 1.3, U0 + L + 0.25], 0.02, 0.02, 4), rope);
-  add(rod([0, MAST[1].top, MAST[1].z], [0, cab.y1 + 0.9, cab.z0 + 0.3], 0.02, 0.02, 4), rope);
-  // ---- the sails: triangles of golden solar foil from each yard to a clew, bellied; they fold up along the yard
-  const foil = keep(patterned({ color: 0xffffff, roughness: 0.28, metalness: 0.85, side: THREE.DoubleSide, envMapIntensity: 1.1 }, `
-    vec2 cell = abs(fract(vec2(vObj.z, vObj.y) / 0.45 + 0.5) - 0.5) * 0.45;
-    diffuseColor.rgb = vec3(0.93, 0.72, 0.3) * mix(0.62, 1.0, smoothstep(0.0, 0.02, min(cell.x, cell.y)));`, 'dhow-foil'));
-  const N = lite ? 10 : 16, sails = MAST.map((m) => {
+  F.tinted(ROPE, () => { F.bar([0, 16, 3], [0, 5.0, 15.5], 0.022, 0.022, { n: 4, stuff: OWN, ends: false }); F.bar([0, 11, -4.5], [0, c.y1 + 1, c.z0 + 0.3], 0.022, 0.022, { n: 4, stuff: OWN, ends: false }); });
+  // ---- the engine's ring under the stern, and its coils
+  const RING = { r: 1.15, y: -0.55, z: U0 - 0.45 };
+  F.turned([[RING.r, 0.28], [RING.r + 0.2, 0.2], [RING.r + 0.26, 0], [RING.r + 0.2, -0.2], [RING.r, -0.28], [RING.r - 0.08, 0], [RING.r, 0.28]], { at: [0, RING.y, RING.z], n: 40, stuff: TRIM, edge: 0.8 });
+  for (let k = 0; k < 8; k++) { const a = ((k + 0.5) / 8) * 2 * Math.PI, w = 0.2, p = (t, z, r) => [r * Math.cos(a + t), RING.y + r * Math.sin(a + t), RING.z + z]; F.plate([p(-w, -0.24, 1.42), p(w, -0.24, 1.42), p(w, 0.22, 1.42), p(-w, 0.22, 1.42)], { stuff: k % 2 ? PLATE : FRAME, rise: 0.13, gap: 0, bevel: 0.05 }); }
+  for (const a of [0.9, 2.24, -0.7, 3.84]) F.bar([1.1 * Math.cos(a) * 0.8, Math.max(-1.3, RING.y + 1.1 * Math.sin(a)), U0 + 0.3], [1.35 * Math.cos(a), RING.y + 1.35 * Math.sin(a), RING.z + 0.1], 0.17, 0.12, { n: 6, stuff: FRAME });
+  mesh(F.geometry());
+  const jet = jetPivot(body, 0, RING.y, RING.z); K.nozzle(jet, RING.r * 0.9, { ring: true, long: 5.5 });
+  K.glow(body, [0, c.y1 + 2.2, c.z0 - 0.5], 0.01);
+  // ---- the sails: triangles of foil from each yard to a clew, bellied; they fold up along the yard
+  const N = lite ? 9 : 15, sails = MAST.map((m, w) => {
     const tri = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) tri.push([i / N, j / N]);
     const idx = [], at = (i, j) => { let k = 0; for (let a = 0; a < i; a++) k += N - a + 1; return k + j; };
     for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { idx.push(at(i, j), at(i, j + 1), at(i + 1, j)); if (j < N - i - 1) idx.push(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(tri.length * 3), 3)); g.setIndex(idx);
-    add(g, foil); return { m, g, tri };
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(tri.length * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tri.flatMap(([i, j]) => [i, j]), 2)); g.setIndex(idx);
+    const o = mesh(g, foil(K, w ? [7, 9] : [9, 13])); o.frustumCulled = false; return { m, g, tri };
   });
   const setSails = (unfold, t) => {
     for (const { m, g, tri } of sails) {
-      const mid = [0, (m.A[1] + m.B[1]) / 2 - 0.4, (m.A[2] + m.B[2]) / 2], C = m.C.map((c, k) => mid[k] + (c - mid[k]) * unfold), p = g.attributes.position;
+      const mid = [m.A[0], (m.A[1] + m.B[1]) / 2 - 0.4, (m.A[2] + m.B[2]) / 2], C = m.C.map((v, k) => mid[k] + (v - mid[k]) * unfold), p = g.attributes.position;
       tri.forEach(([i, j], n) => {
         const lc = i, lb = j, la = 1 - i - j, belly = 2.4 * unfold * la * lb * lc * 27 * 0.33 * (1 + 0.04 * Math.sin(t * 1.3 + j * 3));
         p.setXYZ(n, m.A[0] * la + m.B[0] * lb + C[0] * lc + belly, m.A[1] * la + m.B[1] * lb + C[1] * lc, m.A[2] * la + m.B[2] * lb + C[2] * lc);
@@ -160,41 +110,20 @@ export function createDhowArt({ lite = false } = {}) {
       p.needsUpdate = true; g.computeVertexNormals();
     }
   };
-  // ---- the ring of plasma engines under the stern: a bronze ring, eight pods round it, each its swirl and glow
-  const RING = { r: 1.15, y: -0.55, z: U0 - 0.2 };
-  { const ring = new THREE.TorusGeometry(RING.r, 0.08, 10, 48); ring.translate(0, RING.y, RING.z); add(ring, bronze);
-    add(rod([0, DECK(0.02) - 0.4, U0 + 0.2], [0, RING.y + RING.r, RING.z], 0.08), bronze); }
-  const swirlU = { uTime: { value: 0 }, uOn: { value: 0 } }, swirlMat = keep(new THREE.ShaderMaterial({ uniforms: swirlU, vertexShader: UV_VERT, fragmentShader: SWIRL, side: THREE.DoubleSide }));
-  // the pods stand on a ring of their own, gimballed in the bronze one (./jets.js): the eight turn together
-  const tex = glowTexture(), glows = [], R2 = RING.r * 0.84, jet = jetPivot(body, 0, RING.y, RING.z - 0.12);
-  add(new THREE.TorusGeometry(R2, 0.06, 10, 44), bronze, jet);
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * 2 * Math.PI, x = R2 * Math.cos(a), y = R2 * Math.sin(a);
-    const pod = new THREE.CylinderGeometry(0.17, 0.13, 0.55, 14, 1, true); pod.rotateX(Math.PI / 2); pod.translate(x, y, 0.02); add(pod, bronze, jet);
-    const disc = new THREE.CircleGeometry(0.13, 20); disc.rotateY(Math.PI); disc.translate(x, y, -0.26); add(disc, swirlMat, jet);
-    const gm = keep(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(0.45, 0.7, 1.0), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
-    const glow = new THREE.Sprite(gm); glow.position.set(x, y, -0.38); jet.add(glow); glows.push(glow);
-  }
-
   let open = 0.12;
   setSails(open, 0);
   // its landing gear (./gear.js): down when it is slow and low, folded away in flight
-  const gear = createGear(body, GEAR.dhow, S.keel, bronze); geos.push(...gear.geos);
+  const gear = createGear(body, GEAR.dhow, S.keel, K.hull); gear.geos.forEach(K.geo);
   return {
-    group,
+    group: K.group, body, wear: K.wear, within: K.within, look: () => K.look, triangles: F.count,
     update(s, { t = 0, dt = 0, aboard = false, night = 0 } = {}) {
-      group.position.set(s.p[0], s.p[1] + (s.bob || 0), s.p[2]);           // its bob is its own (ships.js BOB): what stands on it rides it
-      body.rotation.set(s.tilt, s.yaw, s.bank);
+      K.place(s, t, night);
       gear.update(s.gear ?? 1);
-      aimJets([jet], s.jet);                                               // its ring of engines points the way it is driven
+      aimJets([jet], s.jet);                                               // its ring points the way it is driven
       // the sails spread when someone takes the helm, and fold up along their yards when it is let be
       const want = aboard ? 1 : 0.12;
       if (Math.abs(want - open) > 0.002 || aboard) { open += (want - open) * (1 - Math.exp(-1.5 * dt)); setSails(open, t); }
-      swirlU.uTime.value = t; swirlU.uOn.value = Math.min(1, s.thrust);
-      const on = Math.min(1.4, s.thrust);
-      for (const g of glows) { g.scale.setScalar(0.5 + 0.8 * on); g.material.opacity = 0.35 + 0.5 * Math.min(1, on); }
-      winMat.emissive.setRGB(1.0, 0.72, 0.42).multiplyScalar(0.9 * night);
     },
-    dispose() { for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); tex.dispose(); },
+    dispose: K.dispose,
   };
 }

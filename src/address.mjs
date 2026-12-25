@@ -20,6 +20,7 @@
 // or nothing, lets it go. No mind is asked, so wondering costs nothing.
 //
 // Pure: no page, no clock of its own, no store unless given one. test/address.test.mjs.
+import { TONE_HINT } from './tone.mjs';
 import { howFrom, howSaid } from './sound.mjs';
 
 // ---- words -------------------------------------------------------------------
@@ -304,4 +305,4 @@ export const HEARD_HINT = (hostName, h) => `
 
 WHAT YOU HEAR. ${h.sign ? `${hostName} said this line aloud, and it was taken as meant for you because ${HOW[h.sign]}. A browser wrote it down, so a word may be wrong.` : `${hostName}'s microphone was on.`}${h.how ? HOW_HINT(hostName, h.how) : ''}${h.near
   ? ` Before it, ${h.near === 1 ? 'one thing was' : `${h.near} things were`} said near you and not to you. That is all you have of ${h.near === 1 ? 'it' : 'them'}: the words were let go on ${hostName}'s own page, unsent, so never guess at them, and there is no need to bring it up.` : ''}${h.sign
-  ? (h.over ? OVER_HINT(hostName, h.over) : '') + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;
+  ? (h.over ? OVER_HINT(hostName, h.over) : '') + TONE_HINT + ' ' + (h.sign === 'talk' ? NOT_ME : 'If this line reads as if it was for someone else after all, answer in a few words at most.') : ''}`;

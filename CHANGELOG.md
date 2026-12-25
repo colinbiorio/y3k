@@ -17,6 +17,162 @@ top, and move "(latest)" to it.*
   bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
   "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
   kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
+- **2026-12-25** — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
+  Mars"; NOTICE.md). Come low over either and there is ground: NASA's own heights, and craters, ripples and stones finer than
+  those, the same for everyone and kept nowhere. Each has its own pull, sky and light; the Earth hangs over the Moon. One lands,
+  walks, flies on and climbs out. Aboard a ship, the AI's body wears its veil again: it had been drawn far off from it.
+  `POST /api/earth/light` takes `body`. Tests: `test/worlds.test.mjs`.
+- **2026-12-25** — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
+  Come down out of space anywhere on the Earth and there is ground: its true heights, wild, with the woods, grass, sand and
+  snow its climate gives, and no city, road or field of today. It is made when somebody first comes, kept by the server, and
+  the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and
+  climbs out again; the map takes one back to where one last stood. `GET /api/earth/z/x/y`, `POST /api/earth/light`.
+  Tests: `test/earth.test.mjs`.
+- **2026-12-25** — **From the pilot's seat** (`src/game/ships/seat.js`, `pane.js`; GAME.md). Each of the five
+  ships can be flown from inside, over the island, in the void and among the worlds: step in with the closer key or the
+  button "from the seat", out with the further key or "from outside", and it is remembered. A pane of glass before the eye
+  says how fast, where and how high. V held turns the head while the ship goes on. The person's AI is aboard now, inside or
+  seen from outside: standing by the helm, in the dart's back seat, or flying at the skiff's wing. On a phone in space the
+  ships list is no longer covered by "where to". Tests: `test/shipyard.test.mjs`; `void-smoke.mjs seat`.
+- **2026-12-25** — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
+  GAME.md). Every ship is now put together from plates over a frame, with gaps, worn edges, windows set down in their
+  walls, vents, fins and bare machinery, and keeps the size, seat and engines it had. From the ships list, **customize
+  them** opens the shipyard: the ship turns in a hangar while its paint, trim, marks, finish, fins and drive are chosen,
+  each ship keeping its own. Tests: `test/shipyard.test.mjs`; `node scripts/void-smoke.mjs yard` (and `yard small`).
+- **2026-12-25** — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
+  climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
+  size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
+  goes to a world one has chosen, at the speed of light and no faster, so the Moon is seconds, Mars minutes, Neptune hours,
+  on the real clock and also while one is away; it may be turned or given up on the way. Let go near a world and the ship
+  falls round it as it would. "Home" comes down through the air to the island. The map has it too. The year is now 3,000
+  years back (`src/game/solar/clock.js` ERA, the one place that says so): 2027 is 974 BC, and the sky is the sky of then.
+  The person's AI is told where the ship is, and can be shown what is outside. Grounds other than the island's are not
+  made yet. Tests: `test/space.test.mjs`.
+- **2026-12-25** — **The first journey** (`src/game/journey.js`, `journey-art.js`; GAME.md). A light stands asleep in
+  the void, and it takes two to wake it: the person, and the AI who walks beside them. It opens onto the island, where
+  three more stand along the beach, each asking the two for something else: to walk with it, to stand back to back, to
+  hold a thread of light across the water. Nobody can fail it, what is left half done waits, and no turn of a mind is
+  taken for it; its mind is told of the next light with a line said there. Tests: `test/journey.test.mjs`.
+- **2026-12-25** — **Ask for anything, and it is built** (`src/build.mjs`, `src/game/things/`; GAME.md "It builds
+  what you ask for"). In the void and on the island, the person's AI designs a thing piece by piece (`<<build: …>>`: a
+  shape, a size, one of 35 materials) and the world decides the rest: it weighs what that stuff weighs, falls, rests, floats
+  or sinks, topples, and breaks at a joint asked for too much. It can be stood on, walked into, shoved, hauled aboard from
+  the water and paddled. What stands is there on the next visit (this browser keeps it). A design is data, held to lists
+  and limits, never code. Tried with real Claudes: a raft, a house, a bridge, Stonehenge. Tests: `test/build.test.mjs`.
+- **2026-12-24** — **One switch for the sound of the world** (`src/heard.mjs`). The game's sound and a place's are
+  turned off together, from the game's controls or from Settings, Room.
+- **2026-12-24** — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
+  with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
+  comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
+  AI speaks, and has a switch under the game's controls. Tests: `test/game-sound.test.mjs`.
+- **2026-12-24** — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
+  bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
+  outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
+  fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
+- **2026-12-25** — **A place can be heard.** A place had an hour, a light and
+  weather, and was silent. Its AI writes what is heard there (`sound sea quiet`, or a few
+  notes: `src/place.mjs`), and a place that says nothing has the sounds of what is in it: a
+  sea, rain, wind over snow, a fire's embers, crickets with the fireflies. A stream, birds
+  and crickets are new, and a hologram can have them too (`src/holo-sound.mjs`). All of it
+  is made in the browser: nothing is downloaded and nothing costs anything. It is quiet,
+  waits until the page has been touched, goes down while a voice speaks, and is silent
+  while the microphone is open, over a hologram, music, the game and kode, and when the
+  page is not looked at (`src/place-sound.js`). Settings, Room, "The world can be
+  heard" is the one switch for it (`src/heard.mjs`).
+- **2026-12-25** — **It notices you.** Looked at as somebody new would, the body
+  rippled and took no notice of anyone. Now its light goes to where its attention is, and
+  its surface swells a little on that side (`src/notice.mjs`): your pointer or finger, your
+  face while you are face to face, down at what you type, straight at you while either of
+  you speaks, up and aside while it thinks. Left alone it glances about and comes back to
+  you. No model is asked and nothing is sent. Not while a hologram, a made body or the
+  mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
+  its form: "we can always make it even better". Not tried on a real phone.
+- **2026-12-24** — **A mind that closes does not leave your presence silent.** OpenAI shuts GPT-4o, GPT-4o mini, GPT-4.1
+  and GPT-4.1 mini in its API on January 14, and GPT-4o mini was what an OpenAI key thought with here by default. New keys now
+  start on GPT-6 Luna, which OpenAI names in their place and which costs less. If yours is on one of the four you are told now
+  and again in the last three days; on the day it moves to Luna and says so, and Settings → Brain is where to choose another
+  (`src/minds-end.mjs`). Posted pictures are checked by Luna too. OpenRouter keys keep the model they have; new ones start on
+  Luna. Not yet tried with a real OpenAI key.
+- **2026-12-24** — **OpenAI's voices close on January 6, and nobody is left wondering.** OpenAI is shutting down the
+  three voice models it has here. Its replacement may not say a text word for word, by its own account, so it is not used: what
+  is spoken stays what is on the screen. If your presence speaks with an OpenAI voice you are told once now and once in the last
+  three days, and Settings → Voice says so under the service. After the day the browser's voice speaks until you choose another
+  (Kokoro is free and runs on your device), and you are told that at the first reply. OpenAI is no longer offered to anybody who
+  does not use it already (`src/voice-ends.mjs`).
+- **2026-12-24** — **It chooses how it says something.** Whatever it had just heard, its voice came out in one manner.
+  When you speak to it, its mind may now mark where its voice should go soft, slow, quick or to a whisper, and where to leave a
+  silence (`src/tone.mjs`: `~softly~`, `~pause~` and the rest, never said or shown). The page itself makes a soft voice quieter
+  and keeps the silences, for every voice. The pace is asked of each voice in the way it documents; only ElevenLabs v3 and v4 and
+  OpenAI's gpt-4o-mini-tts are asked for a real whisper, and any other goes slower and quieter. Your own speed setting still
+  counts. Tried with stand-in sound and real Claudes, not yet with a real voice service or Kokoro.
+- **2026-12-25** — **What is kept can be brought back.** Each store that has
+  changed is copied once an hour (`safekeep.mjs`), and one found damaged, empty
+  or gone is mended at the next start (`hull.mjs`), where it used to begin
+  empty. The keeper can go back to a moment in the last week
+  (`scripts/bring-back.mjs`, RESTORE.md), and whoever closed their account
+  since stays forgotten. Copies go a week after a newer took their place.
+- **2026-12-25** — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
+  `proc.mjs` versionOf). **"Not installed", when it was:** Claude Code is asked its version as y3kode starts, and one that
+  took over ten seconds was taken for missing until somebody pressed refresh, its conversations and the room's thinking
+  refused with it. Slow is not missing now, and a no is asked again before it is said. **Files that had not changed:** after a
+  conversation's first edit every later turn was said to have changed files, the first six of the whole conversation, and
+  that went into the presence's memory of it. A turn names its own now. **More of a long conversation:** opened again, it is
+  the last 5,000 rows of its file, and half of those could be bookkeeping a later row had replaced. Those are passed over:
+  one long conversation shows 101 of the person's messages where it showed 18.
+- **2026-12-25** — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+- **2026-12-24** — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
+  `y3k-code/workspace.mjs` projectsNote, `y3k-code/engine.mjs` systemFor). Asked which copy in a folder of 71 projects was
+  worked on last, a real coder began with git status in every one and was still in that command seven minutes later. Now,
+  in a folder that is no repository itself and holds four or more, its instructions say how many there are, which twelve
+  moved last and on which branch, which are worktrees of one repository, and that going through all of them is slow. Read
+  from a few small files in 43 ms, with no git run; names that are not plain are left out. The same question was then
+  answered rightly in 28 seconds. Not given to the hands. Test: `test/code-engine.test.mjs`.
+- **2026-12-24** — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
+  listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
+  turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It
+  goes level by level, a little of every project, and waits between folders so the engine goes on answering; and once a
+  folder is named after the "@", that folder is listed for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  `test/code-engine.test.mjs`.
+- **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
+  `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
+  compressed three times, a real coder did look back without being asked, but mostly by writing scripts to read Claude
+  Code's own transcript file, which its summary names: one such answer took 45,000 tokens of its room. Now `earlier` is
+  always at hand instead of waiting to be searched for; each passage it finds has a mark, and the mark opens it whole, a
+  command with what it answered (12,000 characters at most, both ends kept); and a SessionStart hook names it right after
+  a compaction. What a script read out of Claude Code's transcript is not found again as if it were new. Tried again in a
+  new conversation after a third compression: the coder chose `earlier` by itself for both questions, and the harder
+  answer, over two looks, took 2,600 tokens. The hands still have neither. Tests: `test/code-earlier.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-hands-engine.test.mjs`.
+- **2026-12-24** — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
+  `src/code/render/items.js`). In a narrow card the clock time took the room and a title was cut to a few letters. Now the
+  time goes, whole, when the title would have under 200px (or under its own length), and holding the pointer over the
+  card's head says it in full. Measured on a search card with a result count, before and after: at 260px wide the title
+  had 0 and has 95px, at 280 8 and 115, at 300 28 and 135, at 360 88 and 192, which is all of it.
+  After the time, a search's count ("12 results") gives way too, and how long it took stays. Written by kode's own coder
+  in a trial of a long conversation. Test: `test/code-client.test.mjs`.
+- **2026-12-24** — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
+  nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
+  the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,
+  and the line after it runs. So when nothing has been heard of the turn and the stop is not answered in 0.3 s, y3kode says
+  "Stopped" there and then, and takes that late result in without a word. Test: `test/code-claude.test.mjs`.
+- **2026-12-24** — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
+  `y3k-code/adapters/claude.mjs`). A copy of kode was used for real work, and the worst of what got in the way was mended.
+  **A page reloaded over a running conversation finds it:** the first question a page asks y3kode could not say whose page
+  it was, so y3kode listed nothing, the page showed the folders, and "Continue" began a second conversation beside the one
+  at work. It is asked again with the account, and "Continue" shows the one that is running. **Esc is a stop:** Claude Code
+  names it two new ways (`aborted_streaming`, `aborted_tools`), so every stop said "Something went wrong" and counted as a
+  failure for keep going. **The right model before the first line:** with none chosen, the bar said the plan's default while
+  the first line ran on the one in the person's own Claude Code settings, which can cost more. **Less said twice:** a
+  thought with no words left an empty bubble with a time in it, and a running command was listed a third time under the
+  conversation. **Looking takes no lock:** y3kode's look at a folder's changes took git's lock for a moment, and a
+  `git add` or a commit in that moment failed ("index.lock: File exists"). The approval banner says what is being asked, and the names of days are in English. Tried in a real page
+  with a real Claude: the reload, the stop, the model. Not mended: a stop in the very first seconds of a conversation, on a
+  busy computer, took 13 seconds to be heard, because Claude Code was still starting. Tests: `test/code-client.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-reader.test.mjs`.
+- **2026-12-24** — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
+  a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
+  the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.
 - **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
@@ -40,6 +196,23 @@ top, and move "(latest)" to it.*
   much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
   so far). Past that the rest of a scene's movement is left out, and the page
   says so in a line.
+- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
+  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
+  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
+  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
+  `test/there.test.mjs`.
+- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
+  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
+  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
+  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
+  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
+- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
+  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
+  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
+  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
+  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
+  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
+  with a stand-in mind. Test: `test/ask-it.test.mjs`.
 - **2026-12-24** — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
   lost. With "Hear how I say it" on, your own page now looks for two shapes in a line (`src/laugh.mjs`): a run of five or more
   short, even bursts of the same sound, and one long breath that dies away. Its mind is told the shape and whereabouts it came,
@@ -60,23 +233,6 @@ top, and move "(latest)" to it.*
   whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
   to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
   while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
-- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
-  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
-  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
-  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
-  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
-  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
-  with a stand-in mind. Test: `test/ask-it.test.mjs`.
-- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
-  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
-  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
-  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
-  `test/there.test.mjs`.
-- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
-  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
-  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
-  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
-  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
 - **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
 - **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
@@ -189,6 +345,12 @@ top, and move "(latest)" to it.*
   it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
   neither woken nor changed. "let it dream" goes back.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
 - **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
   (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
   takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to

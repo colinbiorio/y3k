@@ -7,6 +7,8 @@
 
 import { dominantHz } from './plate.mjs';   // what the sand plate hears: the voice's dominant frequency (2026-10-22)
 import { pickVoice } from './voice-pick.mjs';   // which of the device's voices is the free one (2026-11-18)
+import { endsOf, tellingOf, endingNotice, endedNotice } from './voice-ends.mjs';   // a service that is closing
+import { toneOf, paceOf } from './tone.mjs';   // how it says something
 import { kokoro, kokoroVoiceOf } from './kokoro.js';   // a free voice that lives on this device (2026-11-18)
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -27,18 +29,20 @@ export function voiceKeyHeader(provider) { const k = getVoiceKey(provider); retu
 // so a voice chosen from it, or any service's voice whose key was cleared, is
 // heard in the browser's voice instead of being asked of a service that can
 // only refuse every sentence of every reply.
-export const browserVoice = ({ voiceId, provider } = {}) => !voiceId || voiceId === 'browser' || (!kokoroVoiceOf(voiceId) && !getVoiceKey(provider));
+export const browserVoice = ({ voiceId, provider } = {}) => !voiceId || voiceId === 'browser' || (!kokoroVoiceOf(voiceId) && (!getVoiceKey(provider) || closed.has(provider)));
+const closed = new Set();     // services that said their voices are gone, in this tab: not asked again before every reply
+const TELLING = 'y3k.voice.ending';   // which telling this account has had (voice-ends.mjs)
 
 // WHY THE VOICE CHANGED (2026-10-08). Any other refused sentence went to the
 // browser's voice with a console.warn and nothing more, so someone whose own
 // ElevenLabs credits ran out heard their presence turn robotic on every reply
-// and was never told why. The route now says why, in one of five reasons
-// (voice-providers.mjs refusalOf): key, credits, voice, rate, down. Each is
+// and was never told why. The route now says why, in one of six reasons
+// (voice-providers.mjs refusalOf): key, credits, voice, rate, down, ended. Each is
 // told once per service and reason in this tab, through createVoice's
 // onNotice. 'rate' and 'down' pass by themselves, so they are told only once
 // three sentences in a row have been refused. The last refusal is kept, with
 // its time, for Settings → Voice, until a sentence speaks again.
-const REASONS = ['key', 'credits', 'voice', 'rate', 'down'];
+const REASONS = ['key', 'credits', 'voice', 'rate', 'down', 'ended'];
 // The names voice-providers.mjs gives the services, and what each account
 // spends (a test keeps both equal to the server's).
 export const VOICE_NAMES = { elevenlabs: 'ElevenLabs', openai: 'OpenAI', cartesia: 'Cartesia' };
@@ -75,7 +79,7 @@ export function noteRefusal(no) {
 // goes. Another service's stays: it is still that service's last answer.
 export function voiceSpoke(provider) {
   const p = serviceOf(provider);
-  inARow[p] = 0;
+  inARow[p] = 0; closed.delete(p);
   if (lastNo?.provider === p) noteRefusal(null);
 }
 
@@ -89,6 +93,7 @@ export function refusalNotice({ provider, reason }) {
   if (reason === 'credits') return `${name} says your account is out of ${SPENT[provider]}. ${using} until you top up or choose another in Settings → Voice.`;
   if (reason === 'voice') return `${name} could not find the voice you chose. ${using} until you choose another in Settings → Voice.`;
   if (reason === 'rate') return `${name} says too many requests are being made at once. ${using} until it accepts them again.`;
+  if (reason === 'ended' && endsOf(provider)) return endedNotice(provider, name);
   return `${name} could not speak the last three sentences. ${using} until it answers again.`;
 }
 
@@ -104,6 +109,7 @@ export function refusalLine(no) {
     : no.reason === 'credits' ? `out of ${SPENT[no.provider]}`
     : no.reason === 'voice' ? 'voice not found'
     : no.reason === 'rate' ? 'too many requests'
+    : no.reason === 'ended' ? 'its voices are closed'
     : no.upstream ? `error ${no.upstream}` : '';
   if (!what) return `Last try with ${name}, ${at}: no answer.`;
   return `Last answer from ${name}, ${at}: ${what}.`;
@@ -387,6 +393,14 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     return { stop() { off = true; clearInterval(feel); if (ears) { try { meterSrc?.disconnect(ears); } catch { /* already let go */ } } clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
   }
 
+  // A voice that is closing, told while it still speaks: once, and once more in the last days
+  function tellEnding(provider) {
+    if (!endsOf(provider)) return;
+    try {
+      const due = tellingOf(provider, localStorage.getItem(TELLING)); if (!due) return;
+      localStorage.setItem(TELLING, due); onNotice?.(endingNotice(provider, VOICE_NAMES[provider]));
+    } catch { /* a private window: Settings says it */ }
+  }
   // A failed /api/voice/tts. When the service said no, the reason is kept for
   // Settings and told once (see WHY THE VOICE CHANGED above).
   async function refused(r) {
@@ -394,6 +408,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     if (!no) return;
     const n = (inARow[no.provider] = (inARow[no.provider] || 0) + 1);
     noteRefusal(no);
+    if (no.reason === 'ended') closed.add(no.provider);
     if ((no.reason === 'rate' || no.reason === 'down') && n < 3) return;
     const k = `${no.provider}:${no.reason}`;
     if (told.has(k)) return;
@@ -503,8 +518,10 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let notified = false;     // onEnd fired once (from finish OR stop, never both)
     let ownWave = null; const ownBuf = new Float32Array(2048);   // (loud(): its own, since the meter's is a hundredth of a second)
     let paused = false;       // hold() called: it waits, in the middle of a word, for carry() or stop()
-    const kept = [];          // pushed while it waited
-    const said = [];          // { text, at, long, upTo }: every piece, in order; `at` once its sound began
+    const kept = [];          // pushed while it waited: [text, how]
+    const said = [];          // { text, at, long, upTo, tone, gap }: every piece, in order; `at` once its sound began
+    const line = [];          // the browser's pieces behind a silence
+    let hush = 0;             // the timer of that silence
     const sources = [];       // live ElevenLabs buffer nodes, so stop() can kill them
 
     const fireEnd = () => { if (notified) return; notified = true; onEnd?.(); };
@@ -533,17 +550,28 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
         fireEnd();
       }
     }
-    function pushBrowser(text) {
+    // the browser has no silence to ask for: a piece with one before it waits for the last to end, and what follows it waits too
+    let sounding = 0;
+    function pushBrowser(piece) {
       if (!('speechSynthesis' in window)) return;
-      const piece = said.find((p) => p.text === text && p.at === null);
       active += 1;
+      if (line.length || hush || (piece.gap && started)) { line.push(piece); if (!sounding) nextLine(); } else sayBrowser(piece);
+    }
+    function nextLine() {
+      if (hush || cancelled || !line.length) return;
+      const go = () => { hush = 0; if (cancelled) return; sayBrowser(line.shift()); while (line.length && !line[0].gap) sayBrowser(line.shift()); };
+      if (line[0].gap) hush = setTimeout(go, line[0].gap * 1000); else go();
+    }
+    function sayBrowser(piece) {
+      const { text } = piece, way = toneOf(piece.tone);
+      sounding += 1;
       const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.0; u.pitch = 1.0;
+      u.rate = way?.pace ?? 1.0; u.pitch = 1.0; if (way) u.volume = way.gain;
       freeVoice(u, deviceVoice);
       if (!started) { started = true; onStart?.(); }
-      const done = () => { active -= 1; if (piece && !cancelled) piece.upTo = text.length; if (!cancelled) onChunk?.(text, 'end'); maybeFinish(); };
-      u.onboundary = (e) => { if (piece && Number(e?.charIndex) >= 0) piece.upTo = e.charIndex + (e.charLength || 0); };
-      u.onstart = () => { if (piece) piece.at = 0; if (!cancelled) onChunk?.(text, 'start', 0); };
+      const done = () => { active -= 1; sounding -= 1; if (!cancelled) { piece.upTo = text.length; onChunk?.(text, 'end'); if (!sounding) nextLine(); } maybeFinish(); };
+      u.onboundary = (e) => { if (Number(e?.charIndex) >= 0) piece.upTo = e.charIndex + (e.charLength || 0); };
+      u.onstart = () => { piece.at = 0; if (!cancelled) onChunk?.(text, 'start', 0); };
       u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
     }
@@ -552,21 +580,21 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       working = true;
       while (queue.length) {
         if (cancelled) break; // stop() emptied the intent — abandon the rest
-        const text = queue.shift();
-        if (browserFallback) { pushBrowser(text); continue; }
+        const piece = queue.shift(), { text, tone } = piece, way = toneOf(tone);
+        if (browserFallback) { pushBrowser(piece); continue; }
         try {
           let audioBuf;
           if (kv) {
             const k = kokoro();
             if (!k.downloaded() && !k.ready()) throw new Error('kokoro not downloaded');   // only ever on the person's own press (settings.js)
-            const { audio, rate } = await k.say(text, kv, Number(settings?.speed) || 1);
+            const { audio, rate } = await k.say(text, kv, paceOf(settings?.speed, tone));
             if (!audio?.length) throw new Error('kokoro said nothing');
             audioBuf = ctx.createBuffer(1, audio.length, rate);
             audioBuf.copyToChannel(audio, 0);
           } else {
             const r = await fetch('/api/voice/tts', {
               method: 'POST', headers: { 'content-type': 'application/json', ...voiceKeyHeader(provider) },
-              body: JSON.stringify({ text, voiceId, settings, provider, model }),
+              body: JSON.stringify({ text, voiceId, settings, provider, model, ...(tone ? { tone } : {}) }),
             });
             if (!r.ok) { await refused(r); throw new Error('tts ' + r.status); }
             audioBuf = await ctx.decodeAudioData(await r.arrayBuffer());
@@ -576,12 +604,12 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); ownWave = ctx.createAnalyser(); ownWave.fftSize = 2048; analyser.connect(ownWave); }
           const src = ctx.createBufferSource();
           src.buffer = audioBuf;
-          src.connect(analyser);
-          const at = Math.max(ctx.currentTime + 0.02, nextStart);
+          if (way && way.gain !== 1) { const g = ctx.createGain(); g.gain.value = way.gain; src.connect(g); g.connect(analyser); } else src.connect(analyser);
+          const at = Math.max(ctx.currentTime + 0.02, nextStart + (started ? piece.gap : 0));
           src.start(at);
-          if (!kv) voiceSpoke(provider);   // the service answered with sound: the kept refusal goes
+          if (!kv) { voiceSpoke(provider); tellEnding(provider); }   // the service answered with sound: the kept refusal goes
           nextStart = at + audioBuf.duration;
-          const piece = said.find((p) => p.text === text && p.at === null); if (piece) { piece.at = at; piece.long = audioBuf.duration; }
+          piece.at = at; piece.long = audioBuf.duration;
           if (!started) { started = true; onStart?.(); }
           active += 1;
           sources.push(src);
@@ -592,7 +620,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           // first failure also switches the rest of the reply to the browser voice.
           if (!started) browserFallback = true;
           console.warn('[voice] tts chunk failed → browser voice', e);
-          pushBrowser(text);
+          pushBrowser(piece);
         }
       }
       working = false;
@@ -600,11 +628,13 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     }
 
     return {
-      push(text) {
+      /** how: { tone, gap }, its manner and the seconds of silence before it (tone.mjs) */
+      push(text, how = {}) {
         const t = (text || '').trim(); if (!t || cancelled) return;
-        if (paused) { kept.push(t); return; }
-        said.push({ text: t, at: null, long: 0, upTo: 0 });
-        if (browser) pushBrowser(t); else { queue.push(t); worker(); }
+        if (paused) { kept.push([t, how]); return; }
+        const piece = { text: t, at: null, long: 0, upTo: 0, tone: how.tone || null, gap: how.gap || 0 };
+        said.push(piece);
+        if (browser) pushBrowser(piece); else { queue.push(piece); worker(); }
       },
       // CUTTING IN (cutin.mjs): hold() stops where it is, carry() goes on from there
       hold() {
@@ -617,7 +647,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
         if (cancelled || !paused) return;
         paused = false;
         try { if (ctx.state === 'suspended') ctx.resume(); window.speechSynthesis?.resume(); } catch { /* ignore */ }
-        for (const t of kept.splice(0)) this.push(t);
+        for (const [t, how] of kept.splice(0)) this.push(t, how);
         maybeFinish();
       },
       /** its voice is sounding now */
@@ -632,7 +662,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       /** everything given to it to say, spoken yet or not: what may come back from the speakers */
       saying: () => said.map((p) => p.text).join(' '),
       /** what it has not said aloud yet, of all it was given */
-      left() { return [...said.map((p) => p.text), ...kept].join(' ').slice(this.heard().length).trim(); },
+      left() { return [...said.map((p) => p.text), ...kept.map(([t]) => t)].join(' ').slice(this.heard().length).trim(); },
       /** what has been heard of it, to the word where that can be known */
       heard() {
         const now = ctx.currentTime;
@@ -647,7 +677,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       stop() {
         if (cancelled) return;
         cancelled = true; ended = true;
-        queue.length = 0;
+        queue.length = 0; line.length = 0; clearTimeout(hush);
         for (const s of sources) { try { s.onended = null; s.stop(); } catch { /* already stopped */ } }
         sources.length = 0;
         active = 0;
