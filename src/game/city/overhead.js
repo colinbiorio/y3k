@@ -15,11 +15,11 @@ const D = Math.PI / 180, H = new Array(9), S = {};
 export const FIGURES = { orion: [83.8, -1, 11], sirius: [101.29, -16.72, 6], dipper: [184, 56, 12] };
 const WANDER = ['moon', 'venus', 'jupiter', 'saturn', 'mars', 'mercury'];
 /** Those that are up at `ms`: [{ id, way: [east, up, south], alt, near }], the figures first. */
-export function overhead(ms, least = 6) {
-  horizonMatrix(CITY.lat, CITY.lon, ms, H); const out = [], add = (id, way, near) => { const alt = Math.asin(way[1]) / D; if (alt > least) out.push({ id, way, alt, near }); };
+export function overhead(ms, least = 6, at = CITY, figures = FIGURES) {
+  horizonMatrix(at.lat, at.lon, ms, H); const out = [], add = (id, way, near) => { const alt = Math.asin(way[1]) / D; if (alt > least) out.push({ id, way, alt, near }); };
   // (the matrix's rows are east, north, up)
-  for (const [id, [ra, dec, near]] of Object.entries(FIGURES)) { const c = Math.cos(dec * D), v = [c * Math.cos(ra * D), c * Math.sin(ra * D), Math.sin(dec * D)], row = (k) => H[3 * k] * v[0] + H[3 * k + 1] * v[1] + H[3 * k + 2] * v[2]; add(id, [row(0), row(2), -row(1)], near); }
-  sky(CITY.lat, CITY.lon, ms, S, { ids: ['sun', ...WANDER] }); for (const id of WANDER) add(id, [S[id].east, S[id].up, -S[id].north], 4); return out;
+  for (const [id, [ra, dec, near]] of Object.entries(figures)) { const c = Math.cos(dec * D), v = [c * Math.cos(ra * D), c * Math.sin(ra * D), Math.sin(dec * D)], row = (k) => H[3 * k] * v[0] + H[3 * k + 1] * v[1] + H[3 * k + 2] * v[2]; add(id, [row(0), row(2), -row(1)], near); }
+  sky(at.lat, at.lon, ms, S, { ids: ['sun', ...WANDER] }); for (const id of WANDER) add(id, [S[id].east, S[id].up, -S[id].north], 4); return out;
 }
 /** the side of the sky a way points to */
 export const SIDES = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'], sideOf = (way) => SIDES[((Math.round(Math.atan2(way[0], -way[2]) / (Math.PI / 4)) % 8) + 8) % 8];
