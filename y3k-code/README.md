@@ -415,6 +415,20 @@ asked of the page on a journal line's road (`self.ask`, `self.claim`,
 items go with its memory into each conversation (`engine.mjs` selfBlock). Nothing
 of it is kept on this computer.
 
+**A line for its person (0.3.60).** Colin, 23 Dec 2026: "if you run into a
+question that you deem askable, you can send me a text, and i can respond from
+anywhere". The presence that codes here has a tool, `tell` (`orb.mjs`
+TELL_TOOL): one sentence, up to 280 characters, that its person finds among
+their notifications on the site, on whichever device they open next. It goes
+a journal line's road (`self.ask` to the page, `self.done` back); the page
+sends it only where its person has turned on "Let the coder write to you
+here", and the site refuses a key, a password or a path and takes twenty a
+day. The coder is told plainly whether it was left, and when it was not, to
+say it in the conversation instead. Claude Code is not asked about it (the
+person's switch is the permission); the presence's hands are never given it.
+The notice of a sleep now carries `from` and `to`, so the notification says
+from when to when. Nothing of it is kept on this computer.
+
 **Komputer's window says macOS may be asking (0.3.43).** The room page hears
 none of y3kode's events, so its window could not say what the app's bar says
 while a step waits on macOS's question (0.3.39-0.3.40): there the step seemed

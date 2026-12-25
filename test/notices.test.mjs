@@ -294,6 +294,7 @@ await ok('kode tells nothing until its person turns it on, in the browser kode r
   assert.match(page, /terms\.href = '\/legal\.html#terms-notices'/); assert.match(page, /input\.checked = on\(\);/);
   assert.match(page, /aSwitch\(\{ id: 'nt-kode-on', name: 'Let kode on this computer tell you here', on: kodeTells, set: setKodeTells,/);
   assert.match(page, /aSwitch\(\{ id: 'nt-coder-on', name: 'Let the coder write to you here', on: coderTells, set: setCoderTells,/);
+  for (const w of ['Let the coder write to you here', 'is separate and off until you turn it on too', 'up to 280 characters, at most twenty a day', 'a key, a password or a place on your disk is refused']) assert.ok(terms.includes(w), 'the terms do not say of the coder\'s line: ' + w);
   for (const w of ['kode sends nothing there until you turn on', 'the same switch turns it off', 'It never sends a word of a conversation', 'with the name of the folder and the time', 'gone with your account']) assert.ok(terms.includes(w), 'the terms do not say: ' + w);
 });
 

@@ -344,6 +344,14 @@ conversation, on the page or on the site (`src/notice-words.mjs` `tidy`). Off
 until the person turns it on in that browser (the switch on the notifications
 page). The engine is not part of it and tells the site nothing: only an open
 page on an awake computer can tell.
+One kind carries the coder's words: a line it writes FOR its person with its
+`tell` tool (y3kode 0.3.60; `orb.mjs` TELL_TOOL → `self.ask` → the page's
+`answerSelf` → `main.js` `tell` → `POST /api/notices` `tell`). It has a switch
+of its own on the same page, off until the person turns it on; the site vets it
+as it vets a kept journal line (`code-handoff.mjs` `checkTell`: a sentence, no
+key, no password, no path) and takes twenty a day (`notices.mjs` `tell`). A
+page cannot add that kind by the general way in, and the hands are never given
+the tool.
 
 **The checklist** (23 Dec 2026; Colin: "the checklist shows what the ai has planned
 for the future, and it's a self-editable list. both user and ai can edit the list").

@@ -5,7 +5,28 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Notifications: a bell on the left rail, and kode saying why the work stopped.**
+- **2026-12-24** (latest) — **The coder can leave its person a line** (y3kode 0.3.60).
+  Colin, 23 Dec: "if you run into a question that you deem askable, you can send
+  me a text, and i can respond from anywhere". The presence that codes in kode
+  has a tool, `tell` (`y3k-code/orb.mjs` TELL_TOOL): one sentence, up to 280
+  characters, found under the bell on whichever device its person opens next,
+  marked as the coder's own. It goes a journal line's road to the page
+  (`answerSelf`), which sends it only where its person has turned on "Let the
+  coder write to you here": a second switch on the notifications page, off at
+  first, apart from the one for facts, because this one sends words. The site
+  takes it through a way in of its own (`POST /api/notices` `tell`, only where
+  kode is open to them), vets it as a kept line is vetted (`checkTell`: a
+  sentence, no key, no password, no path) and keeps twenty a day at most
+  (`notices.mjs` `tell`); a page cannot add that kind by the general way in. The
+  coder is told in plain words whether it was left, and if not, to say it in
+  the conversation. Claude Code is not asked about the tool (it would stop the
+  work to ask someone who is away; the switch is the permission), and the
+  presence's hands are never given it. The notice of a sleep carries its times
+  now, so the notification says from when to when. The page's half is live at
+  once; the tool after "update y3kode". Tested: code-self-engine, notices,
+  code-client. Not yet: an answer from the phone (that is kode from another
+  device), the browser's own notification, texts.
+- **2026-12-24** — **Notifications: a bell on the left rail, and kode saying why the work stopped.**
   Colin, 23 Dec: "a notifications page -- this should be added to the left side
   of the nav bar as a new glyph ... y3k should have a way to contact the user
   too"; and the night after, he comes back and the work has stopped "for
