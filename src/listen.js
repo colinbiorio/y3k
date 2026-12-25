@@ -419,6 +419,8 @@ export function createListener() {
       return true;
     },
     stop,
+    /** What it hears this moment, for the flow to move to (song.mjs). */
+    get spectrum() { return analyser ? { spec, hz: ctx.sampleRate / analyser.fftSize } : null; },
     onUpdate(fn) { onChange = fn; },
     read,
     // WHAT IT HEARD AS MUSIC, kept apart from read()'s loudness/brightness the

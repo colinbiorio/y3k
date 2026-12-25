@@ -1041,7 +1041,7 @@ try {
     check('the jump button held rises 3 m', Math.abs(held - 3) < 0.08, held);
     await until((r) => r.grounded && speed(r) < 0.1, 8000);
     // a finger on the right half looks
-    const y0 = (await read()).yaw; await touch('touchStart', [[300, 400, 3]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[300 - i * 12, 400, 3]]); await sleep(20); } await touch('touchEnd', []);
+    const y0 = (await read()).yaw; await touch('touchStart', [[300, 290, 3]]); for (let i = 1; i <= 8; i++) { await touch('touchMove', [[300 - i * 12, 290, 3]]); await sleep(20); } await touch('touchEnd', []);
     await sleep(200); const y1 = (await read()).yaw; check('a finger on the right turns the eye', Math.abs(y1 - y0) > 0.2, [y0, y1]);
     out.phoneDevice = (await read()).device; out.phoneHint = await hintText();
     await page.locator('#game-controls').tap(); await page.waitForFunction(() => !document.getElementById('game-menu').hidden, null, { timeout: 5000 }); await sleep(600); await shot('03-menu'); out.framesMenu = await frames();
