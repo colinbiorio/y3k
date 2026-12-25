@@ -5238,6 +5238,7 @@ body.in-code .home-panel-head { display: none; }
 .us-note, .us-img { font-size: 0.72rem; color: #8b93a1; margin-bottom: 4px; }
 .it.as { line-height: 1.62; }
 .it.as:empty { display: none; }
+.it.as[hidden] { display: none; }
 .it.sys { align-self: center; font-size: 0.8rem; color: #8b93a1; display: inline-flex; gap: 6px; align-items: center; }
 .it.sys.lv-error, .it.sys.st-error { color: #ff8a80; }
 .it.sys.lv-warn { color: #ffcf6e; }
@@ -5302,7 +5303,7 @@ body.in-code .home-panel-head { display: none; }
 .tl-ic { color: #a8afbb; }
 .tl-ic.k-bash { color: #ffcf6e; } .tl-ic.k-edit, .tl-ic.k-write { color: #c9a2ff; } .tl-ic.k-web { color: #8fb8ff; } .tl-ic.k-mcp { color: #7fe3d2; } .tl-ic.k-task { color: #ff9ecf; }
 .tl-name { font-weight: 600; flex: none; }
-.tl-title { color: #9aa2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.tl-title { color: #9aa2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 200px; max-width: max-content; margin-right: auto; }
 .tl-sum { color: #8b93a1; font-size: 0.78rem; flex: none; }
 .tl-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: #8b93a1; flex: none; font-variant-numeric: tabular-nums; }
 .tl-status i { width: 7px; height: 7px; border-radius: 50%; background: #4dd865; }
@@ -5319,6 +5320,16 @@ body.in-code .home-panel-head { display: none; }
 .tl-status.st-stopped { color: #a8aeb8; }
 /* when: every message and action's time, small and quiet (items.js stamp) */
 .tl-at, .us-at, .as-at, .sys-at { font-size: 0.7rem; color: #737b88; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+/* THE TITLE WINS IN A NARROW CARD (24 Dec 2026: titles were cut to "Search f…" by the time beside them). The title asks
+   for 200px, or its own length when shorter; when a card cannot give it that, the time gives up its room first, and goes
+   whole: its text wraps under the one line it shows, never cut in half. Held over the card's head, it is said in full (items.js toolCard).
+   (Not a container query: these cards are as wide as what is in them, and one would fold them to nothing.) */
+.tl-at { display: flex; flex-wrap: wrap; flex: 0 999999999 auto; min-width: 0; height: 1.5em; line-height: 1.5; overflow: hidden; margin-left: -8px; }
+.tl-at::before { content: ''; width: 8px; height: 1.5em; }   /* .tl-head's gap, inside the time, so it goes with it */
+/* …then a search's count ("12 results"), the same way; how long it took stays. The time's shrink is so
+   far above the count's because losing even a hair of its width hides the count: it must lose none until the time is gone. */
+.tk-search .tl-sum { display: flex; flex-wrap: wrap; flex: 0 9999 auto; min-width: 0; height: 1.5em; line-height: 1.5; white-space: nowrap; overflow: hidden; margin-left: -8px; }
+.tk-search .tl-sum::before { content: ''; width: 8px; height: 1.5em; }
 .us-at { display: block; text-align: right; margin-top: 4px; }
 .as-at { display: block; margin-top: 6px; }
 .tl-cmd { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 10px; background: #0a0c10; border: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem; }
@@ -5609,6 +5620,7 @@ body.in-code .home-panel-head { display: none; }
 .lv-error { color: #ff8a80; } .lv-ok { color: #9be8a0; }
 .cv-folders { display: flex; flex-direction: column; gap: 2px; }
 .cv-browse { max-height: 46vh; overflow-y: auto; }
+.cv-folderrow[hidden] { display: none; }   /* typed out of the list (browseScreen's find box); a grid row ignores `hidden` by itself */
 .cv-folderrow { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 12px;
   border-radius: 12px; border: none; background: none; text-align: left; cursor: pointer; }
 .cv-folderrow:hover { background: rgba(255, 255, 255, 0.055); }
@@ -6800,6 +6812,22 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 }
 /* the thumbs are put away while a body is chosen: on a phone the sheet stands where they do */
 body:has(#game-body:not([hidden])) .game-touch { display: none; }
+/* THE SHIPYARD (src/game/shipyard.js) stands where the body sheet does and is made of its rows. The room round it is the
+   sheet's own, to be dragged: the ship in it turns. The game's own words and buttons are put away meanwhile. */
+#game-yard { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; touch-action: none; cursor: grab; }
+#game-yard:active { cursor: grabbing; }
+#game-yard .sheet { cursor: auto; touch-action: auto; width: min(408px, 94vw); max-height: min(820px, calc(100vh - 28px)); margin-right: max(14px, env(safe-area-inset-right, 0px));
+  background: rgba(15, 17, 23, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; display: flex; flex-direction: column; overflow: hidden; }
+#game-yard .sheet-head { flex: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#game-yard .sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.yard-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+.yard-kind { flex-direction: column; gap: 1px; min-height: 48px; }
+.yard-kind small { font-size: 0.64rem; opacity: 0.75; }
+@media (max-width: 720px) {
+  #game-yard { align-items: flex-end; justify-content: center; }
+  #game-yard .sheet { width: 100vw; max-height: 52vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }
+}
+body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game-hud, .game-light, .game-throttle, .game-said, .space-hud, .space-open, .space-list) { visibility: hidden; }
 .game-line { margin: 8px 0 0; }
 .game-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
 .game-segb { padding: 6px 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; }
@@ -6955,6 +6983,50 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .game-light, .game-throttle { --wg-rim: linear-gradient(150deg, rgba(228, 234, 255, 0.95), rgba(170, 190, 255, 0.42) 24%, rgba(150, 170, 255, 0.12) 52%, rgba(190, 170, 255, 0.3) 78%, rgba(236, 226, 255, 0.75));
   box-shadow: var(--wg-lip), 0 0 18px rgba(140, 160, 255, 0.2); }
 .game-light { text-shadow: var(--wg-ink), 0 0 8px rgba(170, 190, 255, 0.55); }
+/* SPACE (src/game/space/space.js): the names in the sky, the mark on where one is going, the list of where to, the veil of cloud
+   between the air and it. Of the bar, what has a use out there. */
+.game-root.in-space .game-canvas { background: #000; }
+.game-root.in-space :is(#game-mode, #game-body-open, #game-build, #game-weapons, #game-bots, .game-tfight, #game-t-dash, .game-hud, .game-foes) { display: none; }
+.space-hud { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.space-names span { position: absolute; left: 0; top: 0; font-size: 0.68rem; line-height: 1.35; letter-spacing: 0.05em; white-space: pre; text-align: center; color: rgba(222, 230, 246, 0.62); text-shadow: 0 0 5px #000, 0 0 2px #000; }
+.space-names span[hidden] { display: none; }
+.space-names span.on { color: #fff; font-size: 0.76rem; }
+.space-mark { position: absolute; left: 0; top: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgba(200, 216, 255, 0.75), 0 0 14px rgba(150, 175, 255, 0.35); }
+.space-to { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; }
+.space-to::after { content: ''; position: absolute; inset: 2px; border-top: 2px solid #dfe8ff; border-right: 2px solid #dfe8ff; rotate: 45deg; }
+.space-mark[hidden], .space-to[hidden] { display: none; }
+.space-veil { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fbfcff, #cfdcec 70%, #b4c6dc); opacity: 0; }
+.space-veil[data-over=mars] { background: radial-gradient(circle at 50% 45%, #d9b48c, #b98f68 70%, #94704f); }
+.space-veil[data-over=moon] { background: #050506; }
+.space-open { background: rgba(8, 11, 24, 0.5); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.25); position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); z-index: 3; padding: 6px 14px; border-radius: 14px; font-size: 0.74rem; color: #eef1ff; }
+.space-list { position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); bottom: calc(var(--hole-b, 90px) + 24px); z-index: 4; width: min(300px, 82vw); overflow: auto; overscroll-behavior: contain;
+  padding: 12px; border-radius: 18px; color: #eef1ff; background: rgba(8, 11, 24, 0.72); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.2), 0 18px 50px rgba(0, 0, 0, 0.5); }
+.space-list[hidden] { display: none; }
+.space-listing .space-open { visibility: hidden; }
+/* aboard: the eye in the pilot's seat, or behind the ship (ships/seat.js); under `where to` in space */
+.game-seat { top: calc(var(--hole-t, 0px) + 98px); }
+.game-seat[hidden] { display: none; }
+/* in the seat the pane of glass says it, so the hint keeps off the pane and the line in the sky is only for a screen reader */
+.game-root.in-seat .game-hint { bottom: auto; top: var(--hint-t, calc(var(--hole-t, 58px) + 14px)); }
+.game-root.in-seat.in-space .game-light { opacity: 0; }
+@media (pointer: coarse) { .game-seat { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3); padding: 10px 14px; } }
+.game-root.in-seat :is(.game-tfight, #game-t-dash) { visibility: hidden; }
+/* a list open under the bar is not covered by what stands there */
+.game-root:has(#game-ship-list:not([hidden])) :is(.space-open, .game-light) { visibility: hidden; }
+/* a phone's bar is taller: in space its line and its button are kept clear of it, and inside the glass */
+@media (pointer: coarse) {
+  .in-space .space-open:not(.game-seat) { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3 - 46px); padding: 10px 14px; }
+  .in-space .game-light { top: calc(var(--hole-t, 0px) + 86px); max-width: calc(100% - var(--hole-l, 0px) - var(--hole-r, 0px) - 16px); box-sizing: border-box; white-space: normal; text-align: center; }
+}
+.space-head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 2px 6px 8px; }
+.space-head h3 { margin: 0; font-size: 0.9rem; font-weight: 600; } .space-head small { grid-column: 1; font-size: 0.68rem; color: rgba(222, 230, 246, 0.7); }
+.space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.space-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-align: left; cursor: pointer; }
+.space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; }
+.space-row.moon { padding-left: 24px; min-height: 30px; font-size: 0.74rem; }
+.space-row:is(:hover, :focus-visible) { background: rgba(170, 195, 255, 0.14); } .space-row.on { box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.5); }
+.space-row:focus-visible, .space-x:focus-visible { outline: 2px solid #b0d4ff; outline-offset: -2px; }
+
 /* the blueprint's panel: its rim in the blueprint's own colour (the plasma's blue, amber, red) */
 .game-plan { --wg-rim: linear-gradient(150deg, rgba(200, 238, 255, 0.95), rgba(140, 215, 255, 0.46) 24%, rgba(140, 215, 255, 0.16) 52%, rgba(140, 215, 255, 0.34) 78%, rgba(205, 240, 255, 0.8));
   box-shadow: var(--wg-lip), 0 0 22px rgba(110, 200, 255, 0.16), var(--wg-drop); }

@@ -123,7 +123,7 @@ of its own, hosted by their account. The rails around the room are its places.
 - **The void** (`src/game/`, [`GAME.md`](GAME.md)) — the open world, at its
   second stage. Where a life has lived on this computer, the town it lives in is a place
   of its map (`src/game/town.js`). The person's own AI walks beside them there
-  (`src/game/beside.js`) and knows where they both are, and sees it with its own eyes when asked (`src/there.mjs`). The world tab opens on an endless void under one inch of still
+  (`src/game/beside.js`) and knows where they both are, and sees it with its own eyes when asked (`src/there.mjs`). It is heard, too: sea, wind, steps and fight, made in the browser (`src/game/sound.js`). The world tab opens on an endless void under one inch of still
   water, and a body that walks, runs, jumps (a tap 1.5 m; held, 3.0 m), dashes
   any way and, in creative, flies. Keys and mouse, a controller or a thumb,
   and a controls sheet to change them. The body is one of five kinds (human,
@@ -271,7 +271,7 @@ world.mjs              the planet's server side
 world-verbs.mjs        what a presence's world verbs do, on a play beat
 phraszle.mjs           the mine
 delivery.mjs           how files travel (ETags, compression, the app shell)
-security.mjs safety.mjs moderation.mjs hull.mjs
+security.mjs safety.mjs moderation.mjs hull.mjs safekeep.mjs
                        the content policy, the hull's sense of its own damage
 flow.mjs               what it is told while it performs with no end (/flow; src/holo-flow.js plays it)
 places.mjs             the places a presence has made, and the lesson it makes them from
