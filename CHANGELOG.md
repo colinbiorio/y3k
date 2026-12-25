@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Its places have eyes: a picture becomes the place, and it
+- **2026-12-25** (latest) — **It notices you.** Looked at as somebody new would, the body
+  rippled and took no notice of anyone. Now its light goes to where its attention is, and
+  its surface swells a little on that side (`src/notice.mjs`): your pointer or finger, your
+  face while you are face to face, down at what you type, straight at you while either of
+  you speaks, up and aside while it thinks. Left alone it glances about and comes back to
+  you. No model is asked and nothing is sent. Not while a hologram, a made body or the
+  mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
+  its form: "we can always make it even better". Not tried on a real phone.
+- **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
   first, without what a camera writes into a file, such as where it was taken; it goes to
