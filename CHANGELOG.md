@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
+- **2026-12-25** (latest) — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
+  it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
+  fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and
+  shape. Birds come down to land instead of dropping, and a herd that is kept remembers which are its young. Tests:
+  `test/living.test.mjs`.
+- **2026-12-25** — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
   `src/holo.mjs`, `/api/flow`). Several long flows were watched from end to end with a real Claude, while somebody talked to them and
   touched them. It took 17 to 21 seconds to begin, 7 to 18 to answer, and half of what it showed was loose dust, whatever it had been
   asked for ("faster! go wild" was more dust). So:

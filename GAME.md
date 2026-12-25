@@ -368,7 +368,16 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
 - **Measured** on the M2 Air, 1280 by 800: 16.7 ms a frame with nothing, with six trees, and with two trees, a meadow and
   twelve animals. The same with the phone setting; no real phone was tried. A wood shares its leaves out among its trees.
 - **Asked of real Claudes**: thirty-one living things and one boat, Opus and Haiku; every one grew, and the boat was built.
-- **Left**: animals do not hunt or meet each other; nothing is heard of them; snakes and fins are plain; a real phone.
+- **Together** (`together.js`): a few times a second each learns who of its own kind, who hunts it and what it could hunt is near.
+  From that they keep together, move on to greener ground (what they crop is bare for some minutes), start up when one does, and
+  hunt: a slow walk, a rush of six seconds, and mostly nothing. What is caught lies down as if asleep and goes back to the earth.
+- **The balance**: the last few of a kind are never caught; hunters have young only while there is enough to hunt; the hungry have
+  none; the next ones are there before the old go. Three runs of eight hours with rabbits, deer, terns and foxes: rabbits 3 to 9,
+  foxes 2 to 7. One animal alone lives its life and is gone.
+- **Voices** (`voice.js`): weight gives the pitch, the length of the throat its colour, and what it is made like the way of it: a
+  whistle, a hoot, a bark, a rasp. Its own tune comes out of its measures. Fish are silent, and so is any place without air. What
+  is sung swells and falls (`sung` in `../sound.js`); looked at as pictures, never yet judged by an ear.
+- **Left**: snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 

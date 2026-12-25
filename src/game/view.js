@@ -92,6 +92,7 @@ import { partsOf, voiceOf } from './things/voice.js';
 import { loadThings, saveThings, SITES, loadLiving, saveLiving } from './things/kept.js';
 import { createLiving } from './living/living.js';
 import { createLivingArt } from './living/living-art.js';
+import { callOf, throatOf } from './living/voice.js';
 import { siteOf as siteAt } from './space/site.mjs';
 import { MATTER } from '../build.mjs';
 const NO_BLOCKS = Object.freeze([]);
@@ -674,6 +675,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   function livingStep(dt) {
     const L = livingHere(); if (!L) return; const l = LIGHTS[K.void.light]; if (L.list.length) L.step(dt, K.body, { night: l.stars > 0 });
+    // what calls is heard, where there is air to carry it (living/voice.js)
+    let calls = 0; for (const e of L.events.splice(0)) if (e.type === 'call' && calls < 3 && K.world.things.physics.here.air > 0.05) { const V = e.L.throat === undefined ? (e.L.throat = throatOf(e.L)) : e.L.throat; if (V && Math.hypot(e.at[0] - K.body.p[0], e.at[2] - K.body.p[2]) < 70 && sound.play(`call${e.L.id}`, heardFrom(e.at, K.body.p, K.eye.yaw + Math.PI), 1, callOf(V, { why: e.why, young: e.young, lilt: Math.random() * 2 - 1 }))) calls++; }
     const V = K.void; if (K.livingArt && K.livingArt.scene !== V.scene) { K.livingArt.dispose(); K.livingArt = null; }
     if (!K.livingArt && !L.list.length) return;
     K.livingArt ||= createLivingArt(V.scene, { lite: K.lite }); K.livingArt.update(L, { dt, wind: K.world.things.physics.here.air > 0.3 ? K.world.things.physics.wind : [0, 0, 0], night: l.stars > 0 ? 1 : 0, eye: K.camera.position });

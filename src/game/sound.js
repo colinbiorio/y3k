@@ -99,11 +99,13 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
     last[name] = t;
     const pan = ctx.createStereoPanner(); pan.pan.value = where?.pan || 0; pan.connect(out);
     const to = where?.dull > 0.05 ? band('lowpass', 5200 - 4300 * where.dull, 0.4, pan) : pan; let left = parts.length;
-    for (const [wave, from, end, secs, v, after = 0, q = 1] of parts) {
+    for (const [wave, from, end, secs, v, after = 0, q = 1, sung = false] of parts) {
       const at = t + after, g = gain(0, to), stop = at + secs + 0.03; let src;
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v * loud * (where ? where.near : 1)), at + Math.min(0.008, secs / 4)); g.gain.exponentialRampToValueAtTime(0.0001, at + secs);
+      // what is struck starts at once and dies away; what is sung swells, holds and falls, and its pitch rises a little before it does
+      const top = Math.max(0.0002, v * loud * (where ? where.near : 1)); if (sung) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(top, at + secs * 0.18); g.gain.linearRampToValueAtTime(top * 0.75, at + secs * 0.6); g.gain.linearRampToValueAtTime(0, at + secs); }
+      else { g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(top, at + Math.min(0.008, secs / 4)); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); }
       if (wave === 'hiss') { const b = band('bandpass', from, q, g); b.frequency.setValueAtTime(from, at); b.frequency.exponentialRampToValueAtTime(end, at + secs); src = ctx.createBufferSource(); src.buffer = noise; src.loop = true; src.connect(b); src.start(at, Math.random() * 2.5); }
-      else { src = ctx.createOscillator(); src.type = wave; src.frequency.setValueAtTime(from, at); src.frequency.exponentialRampToValueAtTime(end, at + secs); src.connect(g); src.start(at); }
+      else { src = ctx.createOscillator(); src.type = wave; src.frequency.setValueAtTime(from, at); if (sung) src.frequency.exponentialRampToValueAtTime(Math.max(from, end) * 1.07, at + secs * 0.3); src.frequency.exponentialRampToValueAtTime(end, at + secs); src.connect(g); src.start(at); }
       src.stop(stop); alive += 1; src.onended = () => { alive -= 1; if (!--left) try { pan.disconnect(); } catch { /* gone */ } };
     }
     return true;
