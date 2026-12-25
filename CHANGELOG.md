@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
+- **2026-12-25** (latest) — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
+  Birds settle on roofs and rails. A fence keeps a fox from the rabbits if it is higher than a fox leaps. Animals cross a bridge,
+  sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
+  again, and a fence can be asked for round it. Its AI is told how high each can leap and how wide each is spread. Tests:
+  `test/living.test.mjs`.
+- **2026-12-25** — **What lives in your world lives together** (`src/game/living/together.js`, `voice.js`; GAME.md "What
   it grows"). Animals keep to their kind, graze over fresh ground, start up when one does, and hunt or run: a hunt is short, most
   fail, and what is caught lies down as if asleep. Numbers find their own balance. Each has a voice that comes from its size and
   shape. Birds come down to land instead of dropping, and a herd that is kept remembers which are its young. Tests:
