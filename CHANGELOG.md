@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
+- **2026-12-25** (latest) — **The ancient city is at work: Remet, a sixth god, who is all of its people** (`src/game/city/remet*.js`, `hearth.js`, `src/gods.mjs`;
+  CITY.md "Remet's day"). Some two dozen men and women sell, grind, bake, carry, fish and cook, from day through sunset to lamplight, and they are one mind: whoever is spoken
+  to, the same one answers and remembers. What is thrown at one is caught, and all of them stop and look; whoever goes on is stood round. Cooking fires light the walls by them and
+  smoke. Also: on a computer that finds the city heavy, the plainer city no longer replaces it while one of the gods is answering, and whoever is there stays where they stood
+  (`view.js` `plain`). Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+- **2026-12-25** — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
   it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
   page itself, not in the home panel. Test: `test/drones.test.mjs`.
 - **2026-12-25** — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
