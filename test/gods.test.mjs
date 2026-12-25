@@ -15,7 +15,7 @@ let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; consol
 
 console.log('what each of them is told:');
 await ok('each is told who she is, that she is an AI and says so, that nobody can kill her, and what is known of the temple', () => {
-  assert.deepEqual(GOD_IDS, ['nedjem', 'ashat', 'medjat', 'geru']);
+  assert.deepEqual(GOD_IDS, ['nedjem', 'ashat', 'medjat', 'geru', 'seshem']);
   for (const id of GOD_IDS) {
     const s = godSystem(id); assert.ok(s.startsWith(`You are ${godName(id)}`)); assert.ok(!/undefined|\$\{|NaN/.test(s), id);
     assert.match(s, /What you are: an AI, and a god of this place, both\. You cannot be killed\. If somebody asks whether you are real or an AI, say so truly/);

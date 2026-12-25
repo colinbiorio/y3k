@@ -6,6 +6,11 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-25** (latest) — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
+- **2026-12-25** — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
+  over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
+  four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
+  `test/game.test.mjs`.
+- **2026-12-25** — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
   on a table, heard by a microphone the person already has open, or music they are playing or sharing here:
   - **Everything leans to it.** Sound goes out from the middle of the picture as it is heard, the low notes in what is low and the high in what is high.
   - **A scene can dance**: `loud`, `low`, `high`, `hit` (each beat) and `song(f, ago)`, one of sixteen pitches up to three seconds back, so a tune can be hills
@@ -15,6 +20,12 @@ top, and move "(latest)" to it.*
   - **It cannot flash**: no number of it can rise twice in 0.36 seconds, whatever is played, and every scene is rehearsed with music as fast as that.
   - While music of theirs plays, the flow's own sounds go nearly quiet.
   - A scene that bursts and leaves a few sparks is over too (`gone`): it was ten seconds of nearly nothing.
+- **2026-12-25** — **A fifth god in the ancient city: Seshem, a hound who knows every way there** (`src/game/city/seshem-life.js`, `seshem.js`,
+  `paths.js`; CITY.md "Seshem's ways"). He comes to meet whoever arrives. Stay by him, or ask him for a place, and he leads the way: ahead, looking back, waiting, and
+  leaving prints of light to follow. He knows ten places. Nothing thrown at him finds him there; he takes it for a game. With an AI connected he answers in a few warm words.
+  `paths.js` finds a way on foot between any two places on the temple's side of the river. The gods know where the hall and the lake lie from the gate. On a phone the button to
+  speak to a god no longer covers the line above it. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+
 - **2026-12-25** — **What you build and what lives there meet** (`src/game/living/built.js`; GAME.md "What it grows").
   Birds settle on roofs and rails. A fence keeps a fox from the rabbits if it is higher than a fox leaps. Animals cross a bridge,
   sleep under a roof, run to one when they are frightened, and keep off a fire by its heat. What you sow is grazed and comes up
@@ -43,6 +54,7 @@ top, and move "(latest)" to it.*
 - **2026-12-25** — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
   than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
   them. It stands by the water now. Test: `test/city.test.mjs`.
+
 - **2026-12-25** — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,
   `water.js`; CITY.md "Geru's back"). He lies by the landing. Stand still on his back and he swims to the west bank, and home again. What strikes him goes in as a
   stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
