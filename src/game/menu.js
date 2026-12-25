@@ -33,6 +33,7 @@ export const PLACE_LINES = {
   space: 'in a ship, among the Sun, the planets and their moons, where they stood 3,000 years ago',
   earth: 'the wild ground of the Earth, lit when somebody first comes to it. to come down somewhere new, fly there from space',
   void: 'an endless still water, an inch deep: where every stage begins',
+  city: 'Karnak, in Thebes, as it stood 3,000 years ago: the river landing, the rams, the painted gate, the hall of 134 columns; and the gods who live there',
   town: 'the places your AI has lived in, standing in the water, and what was said there. walk up to one and its streets go on',
   island: `31.55° S, 159.08° E, in the Tasman Sea: a crescent ${Math.round(SHAPE.length / 100) / 10} km long, Mount Gower at its south end, a coral lagoon in its hollow`,
 };
@@ -100,7 +101,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
     const place = getPlace(), w = where(), spot = getSpot?.();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon) }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon) }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.id])}</small></button>`).join('')}</div></div>
