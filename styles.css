@@ -6471,6 +6471,7 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 .holo[hidden], .holo [hidden] { display: none; }
 body:has(.home-run:not([hidden])) .holo:not([data-state="playing"]) { margin-bottom: 58px; }
 body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"]) { display: none; }
+body.panel-open.in-void:not(.gated, .viewing) .holo[data-state="flow"]:not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
 .holo-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 5px 6px; min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(18, 20, 26, 0.74);
@@ -6521,6 +6522,8 @@ body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointe
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
+body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
+body.flowing-still.in-void :is(.game-bar, .game-hint) { opacity: 0.12; transition: opacity 0.9s ease; }      /* on a phone they stand over the show */
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
 :root[data-motion="less"] :is(.holo-pill, .holo-words.in) { animation: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }

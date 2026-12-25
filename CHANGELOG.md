@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
+- **2026-12-25** (latest) — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
+  `flow.mjs`; GAME.md "It performs in the sky"). `/flow`, "dance in the sky" or "drone show", said in the game: the body of light
+  beside them comes apart, goes up, and performs in the air ahead, 126 metres wide, as a swarm of drones does.
+  - It is the flow as it was, on the same stage and with the same mind; the mind is told it is in a sky, and over what.
+  - What it shines on takes its colour: the ground, the trees, the person. The sea under it glitters. By day it is paint, not light.
+  - It hangs in one place in the world, off to the side of a hill that is in the way, and comes along if they go far.
+  - What the light falls on cannot flash more than three times a second, however fast the show changes.
+  - It asks first, by the flow's own sheet and terms. Leaving the game, or the sheet's five still minutes, ends it.
+  Test: `test/drones.test.mjs`.
+- **2026-12-25** — **A stranger's walk, on a phone** (`src/game/view.js`, `src/game/journey.js`, `src/main.js`, `styles.css`). The whole
   way from the front door to the island's shore, by taps and thumbs alone, and what stopped a newcomer mended:
   - **The first light opens.** "Walk into it" did nothing until one had gone three metres off and come back, and the ring stands 1.7 m from it.
   - **A gold spark** at the edge of the picture says where the light is while it is out of sight. Walking straight on went past it.

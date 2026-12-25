@@ -87,6 +87,8 @@ import { createGameSound, weatherOf, shoreAt, heardFrom, MOVES } from './sound.j
 import { createJourney, WORDS as JOURNEY, litWords, LAMPS } from './journey.js';
 import { createJourneyArt } from './journey-art.js';
 import { createBesideArt } from './beside-art.js';
+import { createDronesArt } from './drones-art.js';          // SHOW
+import { LOOK_UP } from './drones.js';
 import { createThings } from './things/things.js';
 import { createThingsArt } from './things/things-art.js';
 import { partsOf, voiceOf } from './things/voice.js';
@@ -156,7 +158,7 @@ function tip(figure, at, yaw, k, roll = 0, ship = null) {
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
-    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
+    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
     kept = { body: kept.body, worlds: kept.worlds, at: kept.at, island: kept.island, combat: kept.combat, eye: kept.eye, clock: kept.clock, ms: kept.ms, learned: kept.learned, fine: kept.fine, rs: kept.rs, aboard: kept.aboard, beside: kept.beside };
   }
   if (!kept?.renderer) {
@@ -760,6 +762,21 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.besideArt.update(B, K.gladT > 0 ? { ...h, mood: 'excited' } : h, dt, LIGHTS[V.light].env, !(LIGHTS[V.light].stars > 0));
   }
 
+  // SHOW: its performance over them (drones.js), and the look up at it as it goes, unless they are looking somewhere themselves
+  function skyStep(dt, inp) {
+    const S = K.sky, V = K.void; if (!S || (!S.stage.on && !S.up)) return;
+    const G = K.world.ground, h = heart?.(), night = V.air ? V.air.state.night : LIGHTS[V.light].stars, b = K.beside, from = b?.p ? [...b.p] : [...K.body.p];
+    K.camera.getWorldDirection(AIM);
+    S.update(dt, { scene: V.scene, camera: K.camera, at: K.body.p, look: K.eye.yaw, from, high: G ? (x, z) => Math.max(0, G.height(x, z)) : undefined, sea: !!G, day: 1 - clamp(night, 0, 1), tint: h?.tints?.length ? tintsOf(h.tints)[1] : null,
+      reach: !!inp?.attack, aimed: [K.camera.position.toArray(), AIM.toArray()] });
+    if (S.up > 0.3) K.besideArt?.hide(true);          // its light is up there
+    const D = S.drones; if (Math.abs(inp?.look?.[0] || 0) + Math.abs(inp?.look?.[1] || 0) > 0.002) D.looks = 0;
+    if (D.p && D.looks > 0 && !K.aboard) { const k = ease(1.3, dt); K.eye.pitch += (LOOK_UP - K.eye.pitch) * k; K.eye.yaw += turnBy(Math.atan2(K.body.p[0] - D.p[0], K.body.p[2] - D.p[2]) - K.eye.yaw) * k; }
+  }
+  const turnBy = (d) => d - 2 * Math.PI * Math.round(d / (2 * Math.PI));
+  /** What the page hands it: { letters, senses, hears, held }. → the stage it performs on there, or null while there is none */
+  function sky(give) { if (!root || !K?.void || K.space) return null; K.sky ||= createDronesArt({ renderer: K.renderer, lite: K.lite || touch, ...give }); return K.sky.stage; }
+
   // ---- the first journey (journey.js): lights that take the two of them to wake
   function journey(dt, now) {
     const V = K.void, J = (K.journey ||= createJourney(st.lit)), B = K.beside, p = K.body.p;
@@ -1318,7 +1335,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.place === 'earth') earthStep(now);          // EARTH
     else if (K.place === 'city') cityStep(now);          // CITY
     const far = K.world.ground ? null : rebase(body.p[0], body.p[2]);
-    if (far) { K.origin = [(K.origin?.[0] || 0) + far[0], (K.origin?.[1] || 0) + far[1]]; shift(body, far[0], far[1]); V.rebase(far[0], far[1]); K.world.shift(far[0], far[1]); if (K.place === 'town') K.town?.shift(far[0], far[1]); K.beside?.shift(far[0], 0, far[1]); K.journey?.shift(far[0], far[1]); shiftCombat(K.combat, far[0], far[1]); K.fight.shift(far[0], far[1]); eye.at.x -= far[0]; eye.at.z -= far[1]; shown(body, pos); figure.update(body, 0, pos); tip(figure, pos, body.yaw, K.fallen, K.lean || 0, K.aboard); }
+    if (far) { K.origin = [(K.origin?.[0] || 0) + far[0], (K.origin?.[1] || 0) + far[1]]; shift(body, far[0], far[1]); V.rebase(far[0], far[1]); K.world.shift(far[0], far[1]); if (K.place === 'town') K.town?.shift(far[0], far[1]); K.beside?.shift(far[0], 0, far[1]); K.sky?.drones.shift(far[0], 0, far[1]); K.journey?.shift(far[0], far[1]); shiftCombat(K.combat, far[0], far[1]); K.fight.shift(far[0], far[1]); eye.at.x -= far[0]; eye.at.z -= far[1]; shown(body, pos); figure.update(body, 0, pos); tip(figure, pos, body.yaw, K.fallen, K.lean || 0, K.aboard); }
 
     // the eye. While the body sheet is open it stands back far enough for the whole body, level with its middle,
     // and the body is put in what the sheet leaves of the room
@@ -1393,6 +1410,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       } }
     town(paused ? 0 : dt);
     beside(paused ? 0 : dt);
+    skyStep(paused ? 0 : dt, inp);          // SHOW
     journey(paused ? 0 : dt, now);
     thingsDraw(paused ? 0 : dt); livingStep(paused ? 0 : dt);
     hear(now, paused, pos);
@@ -1421,9 +1439,11 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.place === 'town') for (const a of K.town?.folk.here || []) if (shades.length < 4 && a.p) shades.push({ x: a.p[0], z: a.p[2], y: 0, k: 0.8 });
     V.update(K.clock, camera, shades);
     { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); }          // SKY: what is happening overhead
+    K.sky?.light(V.scene, V.air ? V.air.state.night : LIGHTS[V.light].stars);          // SHOW
     V.renderMirror(camera);
     if (K.place === 'earth' && inSeat() && K.shipArts.get(K.aboard)) seated(V, camera, K.shipArts.get(K.aboard).group); else if (!V.held) K.renderer.render(V.scene, camera);          // CITY: the picture stays as it was until the city's programs are made
 
+    K.sky?.unlight();          // SHOW
     if (!paused && Math.hypot(body.v[0], body.v[2]) > 1) K.learned += dt;
     if (sayUntil && now > sayUntil) sayUntil = 0;
     if (beckonAt && now > beckonAt && !sayUntil && (!touch || K.learned > THUMBED)) { beckonAt = 0; if (!st.bodyMet && !chooser?.isOpen() && !menu?.isOpen()) say(BECKON, 7); }
@@ -1631,6 +1651,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.eye.has = false; still = 0;
       return { p: [...K.body.p], ground: floor };
     };
+    globalThis.Y3K.game.swarm = () => K?.sky || null;      // its performance in the sky (drones-art.js)
     showMode();
     document.body.classList.add('in-void'); canBuild();        // styles.css: what the page puts away while the void is open
     root.dataset.place = K.place;
@@ -1706,5 +1727,5 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (w && K) K.mindT = performance.now() + 9000;
     if (w && !K?.space && (w.to !== 'look' || (s && K?.place === 'island'))) K?.beside?.go(w.to, s ? [s[1], s[2]] : null);
   }
-  return { open, close, isOpen: () => !!root, there, walk, eyes, make };
+  return { open, close, isOpen: () => !!root, there, walk, eyes, make, sky, canSky: () => !!root && !K?.space };
 }
