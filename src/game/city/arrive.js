@@ -6,7 +6,7 @@
 
 // which light is wanted first at which hour (light.js; the files are light.mjs's: one for the hall and one for outside, for each)
 const WANTED = { pale: ['sky', 'pale'], dusk: ['sky', 'dusk', 'fire'], night: ['fire', 'sky'] }, LIGHT = /^light-(in|out)-(\w+)\.pack$/;
-const TURN = { 'ram.pack': 0, 'first.webp': 0.1, 'nedjem.pack': 2, 'medjat.pack': 2.1, 'king.pack': 2.2, basis: 4, 'colour-lite.ktx2': 4.1, 'relief-lite.ktx2': 5, 'colour.ktx2': 7, 'relief.ktx2': 7.1 };
+const TURN = { 'ram.pack': 0, 'first.webp': 0.1, 'nedjem.pack': 2, 'medjat.pack': 2.1, 'king.pack': 2.2, 'geru.pack': 2.3, basis: 4, 'colour-lite.ktx2': 4.1, 'relief-lite.ktx2': 5, 'colour.ktx2': 7, 'relief.ktx2': 7.1 };
 /** Where a file stands in the line: lower comes sooner. `hour`: 'pale', 'dusk' or 'night', as the sky has it; `inside`: somebody is by the hall, or in it. */
 export function turnOf(file, { hour = 'pale', inside = false } = {}) {
   const L = LIGHT.exec(file); if (L) { const k = WANTED[hour].indexOf(L[2]); return (k < 0 ? 6 : (L[1] === 'in') === inside ? 1 : 3) + 0.1 * Math.max(0, k) + (L[1] === 'in' ? 0.05 : 0); }

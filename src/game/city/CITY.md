@@ -27,6 +27,10 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
 - The kings: Siamun, at Tanis in the north; the south held by the high priests of Amun.
 - A cat called Nedjem, "the sweet one", painted under a chair in the tomb of Puimre (TT39), across the river, about 1450 BC. It is
   one of the only cats of ancient Egypt whose name we have.
+- "The silent man", *ger*, is the wise one in their books of advice, against the heated man who speaks too soon
+  ([Amenemope](https://core.ac.uk/download/196517614.pdf), some generations before this year).
+- Crocodiles were in the river here. Later, in the fifth century BC, Herodotus was told that people round Thebes kept one, tame, with drops of glass
+  and gold in its ears and bands on its forefeet ([2.69](https://lexundria.com/hdt/2.69/mcly)). That is five hundred years on, and one man's report.
 
 **Likely.** Chosen among what those who study it think probable.
 - How tall the towers of the gate were (34 metres here), how many rams stood on the way, how near the river ran, where the canal's basin was.
@@ -41,8 +45,12 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
 - The painted colours of the ram sphinxes and of the standing kings.
 - The town. It lies under the village of today. These 1,100 houses, their lanes and yards are after the ones dug up elsewhere in Egypt: rooms round a yard,
   two or three floors, a flat roof that is lived on. So are the long storehouses under barrels of brick, and every tree and field.
+- **The year in the fields.** They sowed when the flood had gone, in November; emmer and barley stand a hand high at midwinter, to the chest
+  in March, gold in early April, cut by May, and then it is stubble. Flax flowers blue in February. The order of it, and emmer, barley, flax and
+  clover for the beasts, are known; the weeks, and which strip has what, are ours. The day is the visitor's own (`land.js` `seasonOf`), so
+  the fields change as their year does. The flood itself, when all of this was a lake, is not here yet.
 - The fires at night, in bowls along the way, at the gate and in the hall; the lamps in the houses.
-- The three gods. No Egyptian worshipped them, they stand for no god anybody did, and they never speak for one.
+- The four gods. No Egyptian worshipped them, they stand for no god anybody did, and they never speak for one. Geru is not Sobek.
 - There are no other people in it, because a person who is not an AI would be a puppet here.
 
 Most of the first two lists come from [Digital Karnak](https://digitalkarnak.ucsc.edu/) (University of California) and the
@@ -57,6 +65,13 @@ The hills are the real ones: the line of the western cliffs and the peak over th
 | **Nedjem** | a cat, sandy and striped, with a gold earring | she grows, to the height of the stone kings; then she puts out a paw | seldom, in a few dry words |
 | **Ashat**, "the many" | a thousand swallows, one mind | they open around it and close again | she draws in the sky |
 | **Medjat**, "scroll" | twice a person's height, gold, in a gown of papyrus whose writing moves | she catches what was thrown, and brings it back | plainly; of everyone she asks one true thing |
+| **Geru**, "the silent one" | a crocodile over five metres long, with gold on the shields of his neck | it goes into him as a stone into water; what was thrown is given back | one to five words, and mostly none |
+
+**Geru's back** (`geru-life.js`). He lies by the stair of the landing with his back out of the water. Whoever steps on and stands still a few seconds
+is carried over the Nile, 80 seconds or so, and home again in the same way. If they fall in he waits. From the sacred lake he goes once round it. He takes nobody
+under and bites nobody. By day he may lie on the bank with his mouth open, which is how a crocodile keeps cool. After too many blows he closes his
+eyes, goes under and comes up behind. At night the gold on his neck shines, and the water round him is seen by it. He hums, too low to hear, and the
+water dances on his back: that is documented of alligators and American crocodiles; we have not found it for the Nile's, so here it is ours.
 
 **With no mind connected they only behave.** They walk, sit, wash, read, kneel, play, answer blows. A line may say what one of them does. None of it
 is said as if she had said it, and the page says that she needs a mind to speak.
@@ -78,7 +93,7 @@ If somebody seems to be in danger the play stops, and she says as an AI, in plai
 On the map it is **Karnak**: one arrives on foot, off the landing. A ship called here waits on the river. It climbs out into space from here, and
 in space the list of where to go has *Karnak, in Thebes*: from round the Earth it is flown down to by itself. A ship that comes down within 25 km, or flies
 over the wild country within 8, is taken to it (`../earth/door.js` OWN). Twelve kilometres out its own fields end, and the true country goes on.
-Nothing is built here and no machine is called: there is only what was, and the three.
+Nothing is built here and no machine is called: there is only what was, and the four.
 
 The one who walks beside somebody is told which part of the city the two are in, and which of the gods is near (`../../there.mjs`), and
 never to speak for them.
@@ -94,12 +109,15 @@ night sight and the colours would go (`../sky.js`).
 | `stone.js`, `build.js`, `maps.js` | the stone cut from the plan, its materials and painted sheets |
 | `town.js` | the town as a list: each house's lot, the storehouses, the gardens, the trees |
 | `around.js` | the river, the lake, the fields, the houses and the hills, drawn |
+| `underfoot.js`, `noise.js` | what stands and lies at one's feet out of the town: the crops blade by blade, the reeds, the stones of the hills |
 | `statues.js` | the rams and the kings |
 | `light.js`, `light-code.js` | the Sun's shadows, the light that comes off the walls (reckoned beforehand, `art/light-*.pack`), the shafts of sun |
 | `arrive.js`, `pack.js` | what is asked for first, and how the bodies and the light are packed for the way |
 | `stage.js`, `world.js`, `door.js` | the scene, what a body meets in it, and the way in. Nothing here is fetched until somebody goes there |
-| `gods.js` | what the three do by themselves, and what they make of a blow |
-| `nedjem.js`, `ashat.js`, `medjat.js`, `figure.js`, `rig.js` | their bodies |
+| `gods.js` | what three of the four do by themselves, and what they make of a blow |
+| `geru-life.js` | the same for Geru: his ways in the river and the lake, and carrying somebody |
+| `water.js` | the river and the lake: wind, rings where something fell, his wake |
+| `nedjem.js`, `ashat.js`, `medjat.js`, `geru.js`, `geru-shape.js`, `figure.js`, `rig.js` | their bodies |
 | `blows.js`, `ways.js` | what in the fight has reached one of them; where they may go |
 | `speak.js`, `sounds.js` | speaking to them, and what they sound like |
 | `src/gods.mjs`, `src/shapes.mjs` | who they are when they think, and the drawings |

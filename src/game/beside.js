@@ -54,6 +54,7 @@ export function createBeside() {
     if (by === 'round') { const a = way - Math.PI / 2 + TAU * Math.min(1, act.t / 6); tx = x + Math.sin(a) * 2; tz = z + Math.cos(a) * 2; }
     if (ward) { tx = x + ward.d[0] * 0.95; tz = z + ward.d[1] * 0.95; }
     // how high: with them in the air or on a floor above the ground, else on its own ground
+    b.floorY = floor(b.p ? b.p[0] : x, b.p ? b.p[2] : z);          // (what a robe hangs over: bodies/common.js)
     const under = floor(x, z), up = body.flying || y - under > (body.grounded ? 0.25 : 1.2), ty = up ? y : floor(b.p ? b.p[0] : tx, b.p ? b.p[2] : tz) + (by === 'up' ? 2.4 : 0);
     if (!b.p || Math.hypot(tx - b.p[0], ty - b.p[1], tz - b.p[2]) > LEFT) { b.p = [tx, up ? y : floor(tx, tz), tz]; b.v = [body.v[0], 0, body.v[2]]; b.yaw = way; return; }
     if (dt <= 0) return;

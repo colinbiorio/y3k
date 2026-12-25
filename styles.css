@@ -5935,11 +5935,26 @@ body.in-code .home-panel-head { display: none; }
 .code-root .tl-out { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.35); }
 
 /* the coder moving the orb: a bead of the orb's own colours, not a tool card */
-.code-root .it.tl.orbcall { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; align-self: flex-start; max-width: 100%;
+.code-root .it.tl.orbcall:not(.showcall) { max-width: 100%; }   /* (a picture that was not shown says why, at length: it keeps to its side of the orb, as a bubble does) */
+.code-root .it.tl.orbcall { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; align-self: flex-start;
   padding: 6px 13px 6px 10px; border-radius: 999px; font-size: 0.8rem; color: #ecdcff;
   background: linear-gradient(180deg, rgba(255, 158, 207, 0.13), rgba(143, 123, 255, 0.06)), var(--lg-2);
   --lg-rim: linear-gradient(150deg, rgba(255, 198, 230, 0.7), rgba(255, 158, 207, 0.2) 30%, rgba(143, 123, 255, 0.1) 60%, rgba(200, 180, 255, 0.45)); }
 .code-root .it.tl.orbcall.st-error { border-radius: 16px; }
+/* a picture the coder showed (y3kode 0.3.64): where it was shown, as wide as the conversation lets it and never
+   taller than most of the screen; its numbers of width and height hold its place before it has come */
+.code-root .it.picture { margin: 0; padding: 0; align-self: flex-start; display: flex; flex-direction: column; gap: 7px; background: none; border: 0; }   /* (as wide as its side of the orb, like every bubble: .cv-list > .it) */
+.code-root .pic-frame { display: block; align-self: flex-start; padding: 0; margin: 0; max-width: min(100%, 760px); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px; overflow: hidden; background: rgba(0, 0, 0, 0.28); cursor: zoom-in; line-height: 0; }
+.code-root .pic-frame:disabled { cursor: default; }
+.code-root .pic-frame:focus-visible { outline: 2px solid rgba(255, 198, 230, 0.8); outline-offset: 2px; }
+.code-root .pic-img { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; }
+.code-root .pic-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0 4px; font-size: 0.86rem; }
+.code-root .pic-said { flex: 1 1 100%; overflow-wrap: anywhere; }
+.code-root .pic-name, .code-root .pic-why { font-size: 0.74rem; overflow-wrap: anywhere; }
+/* ...opened large: over the room and inside it, as kode's own question is (.cv-scrim), and under that question */
+.code-root .cv-picbox { position: absolute; inset: 0; z-index: 66; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px 26px 34px; background: rgba(4, 5, 9, 0.94); cursor: zoom-out; }   /* (the room's own edge marks stay clear of it) */
+.code-root .cv-picbox img { max-width: 100%; max-height: calc(100% - 40px); min-height: 0; object-fit: contain; border-radius: 10px; }
+.code-root .cv-picbox-cap { color: #fff; font-size: 0.9rem; text-align: center; max-width: 80ch; }
 .orb-k { font-size: 0.78rem; color: #fff; background: rgba(0, 0, 0, 0.28); padding: 1px 7px; border-radius: 6px; overflow-wrap: anywhere; }
 .orb-why { flex-basis: 100%; font-size: 0.76rem; padding-left: 17px; }
 .code-root .it.tl.orbcall.st-running .or-dot { animation: cv-pulse 1.2s ease-in-out infinite; }

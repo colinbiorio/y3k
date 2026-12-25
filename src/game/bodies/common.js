@@ -51,7 +51,6 @@ export function carried() {
 // whatever else it does each frame, once its cloths have moved.
 export function bodyOf(rig, K, { eye, cloths = [], frame = null, grip = [0.03, -0.068, 0], hand = rig.arms?.[1]?.hand, at = null, fist = null }) {
   for (const c of cloths) rig.world.push(c.cloth);
-  const floor = WATER + 0.012;
   // the fist: where a haft passes through the right hand, in the hand's own frame (fingers -y, thumb +z, palm +x);
   // a body that holds otherwise (the octopus, in the tip of an arm) gives its own
   at ||= hand ? node(hand, grip) : node(rig.group);
@@ -69,7 +68,8 @@ export function bodyOf(rig, K, { eye, cloths = [], frame = null, grip = [0.03, -
     // one frame. Answers where a foot came down, in the world ([x, z]). `at` is where the body is drawn (body.js, shown)
     update(body, dt, at = body.p) {
       const p = rig.step(body, dt, at);
-      if (cloths.length) { const shapes = rig.shapes(); for (const c of cloths) c.cloth.step(dt, c.free ? [] : shapes, floor, c.stiff); }
+      if (cloths.length) { const shapes = rig.shapes(), floor = Math.min(WATER, body.floorY ?? WATER) + 0.012;          // (the river of the ancient city lies lower than the void's water: a skirt stood up over its wearer's head there)
+        for (const c of cloths) c.cloth.step(dt, c.free ? [] : shapes, floor, c.stiff); }
       if (frame) frame(dt, p);
       return p.falls;
     },

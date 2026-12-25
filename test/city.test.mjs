@@ -5,9 +5,10 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RIVER, SMALL, SOUTH, TOWN, columns, fires, inRock, kings, landAt, lineTo, near, partOf, rams, solveCity, toCity, toWorld, underRoof, waterAt } from '../src/game/city/plan.js';
-import { bend, hillAt, hillTable, westOf } from '../src/game/city/land.js';
+import { bend, hillAt, hillTable, seasonOf, westOf } from '../src/game/city/land.js';
 import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
+import { createBeside } from '../src/game/beside.js';
 import { CITY_AT, CODE, FIRST, LEAVE, cityEdge } from '../src/game/city/door.js';
 import { OWN, ownAt } from '../src/game/earth/door.js';
 import { CITY_PARTS, THERE_HINT, thereOf } from '../src/there.mjs';
@@ -17,6 +18,8 @@ import { SHAPES, SHAPE_NAMES, flown, readLines } from '../src/shapes.mjs';
 import { LINES, PLACE, packFigures, packLight, unpackFigures, unpackLight } from '../src/game/city/pack.js';
 import { AGAIN, FAST, LANES, createLine, sizes, turnOf } from '../src/game/city/arrive.js';
 import { COMPRESSIBLE } from '../delivery.mjs';
+import { BERTHS, createGeruLife } from '../src/game/city/geru-life.js';
+import { advance, createBody } from '../src/game/body.js';
 import { BODY } from '../src/game/world.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -81,6 +84,16 @@ ok('the one who walks beside them is told where in it they are, from lists and n
   assert.deepEqual(t.city, { at: 'way', gods: [{ id: 'medjat', way: 0, m: 4 }] }); assert.match(said, /Karnak/); assert.match(said, /Medjat, the keeper of the hall: ahead, 4 m off/); assert.match(said, /never what they say or think/); assert.match(said, /fires burning/); assert.doesNotMatch(said, /say yes|<<build/);
 });
 
+ok('the year turns in the fields: sown when the flood has gone, a hand high at midwinter, ripe in March, cut in April, and never a jump', () => {
+  const at = (m, d) => seasonOf(Date.UTC(-973, m - 1, d)), [mid, ripe, cut, sown] = [at(12, 25), at(4, 5), at(5, 10), at(11, 20)];
+  assert.ok(mid[0] > 0.25 && mid[0] < 0.5 && mid[1] === 0 && mid[2] === 0); assert.ok(ripe[1] > 0.9 && ripe[2] < 0.1); assert.equal(cut[2], 1); assert.ok(sown[0] < 0.2 && sown[1] === 0); assert.ok(at(2, 15)[3] > 0.6, 'flax flowers in February');
+  for (let d = 0, was = seasonOf(0); d < 800; d++) { const q = seasonOf(d * 86400000); q.forEach((v, i) => assert.ok(v >= 0 && v <= 1 && Math.abs(v - was[i]) < 0.2, `day ${d}: ${was} then ${q}`)); was = q; }
+});
+ok('what grows stands where the ground says it does', () => {
+  // the ground's shader and the blades' read a strip, the town and the desert's edge from the same words, so they cannot disagree
+  const stage = read('src/game/city/stage.js'), foot = read('src/game/city/underfoot.js'); assert.match(stage, /FIELD_GLSL, SEASON \} from '\.\/underfoot\.js'/);
+  for (const w of ['cityStrip( g )', 'cityTown( g, n0 )', 'cityWest( g, bk, n0 )', 'cityEast( g, bk, n0 )']) { assert.ok(stage.includes(w), `the ground does not ask ${w}`); assert.ok(foot.split('function cropMaterial')[1].includes(w), `the blades do not ask ${w}`); }
+});
 console.log('\nwhere the gods go:');
 ok('Nedjem gets from any place she likes to any other, and never through anything', () => {
   let bad = []; const go = (from, pts, r, y, who) => { let p = from; for (const q of pts) { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2)); for (let i = 1; i <= n; i++) { const a = p[0] + ((q[0] - p[0]) * i) / n, c = p[1] + ((q[1] - p[1]) * i) / n, k = meets(a, y(a, c), c, r); if (k && k !== 'step' && k !== 'quay') bad.push(`${who} at ${a.toFixed(1)}, ${c.toFixed(1)}: ${k}`); } p = q; } };
@@ -92,6 +105,41 @@ ok('Nedjem gets from any place she likes to any other, and never through anythin
 ok('Medjat is never left standing in a column, wherever in the hall she is called to', () => { for (let i = 0; i < 4000; i++) { const a = HALL.a0 + 1.4 + ((i * 0.6180339) % 1) * 50, c = (((i * 0.7548776) % 1) - 0.5) * 100, [x, z] = clearOf(a, c); assert.equal(meets(x, 0, z, 0.5), null, `${a.toFixed(2)}, ${c.toFixed(2)} gave ${x.toFixed(2)}, ${z.toFixed(2)}`); } });
 ok('Ashat is turned out of the stone before she is in it', () => {
   for (let a = SKY.a0; a < PYLON.a1; a += 2) for (let c = -SKY.c; c <= SKY.c; c += 4) for (let y = SKY.y0; y < SKY.y1; y += 3) if (inRock(a, y, c)) assert.ok(skyWall(a, y, c), `nothing keeps her out of ${a}, ${y}, ${c}`); assert.equal(skyWall(-100, 14, 0), null);
+});
+
+// Geru's life with a body that only keeps what it is told (his own needs a page): the visitor's is the game's, in the city's world
+const V3 = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { Object.assign(this, { x: a, y: b, z: c }); return this; } });
+function geru({ at = [-160, 0, 0], see = false } = {}) {
+  const S = { p: V3(), yaw: 0, size: 1, v: 0, water: 1, sunk: 0, up: 0, open: 0, slope: 0, look: V3(), blink: 0, hum: 0 }, who = { here: true, p: V3(...at), head: V3(...at), speed: 0, still: 0, yaw: 0 }, said = [], rings = []; let roll = 3;
+  const L = createGeruLife({ D: { S, update() {} }, who, seen: () => see, tell: (e) => said.push(e.of), rand: (a = 1, b) => { roll = (roll * 16807) % 2147483647; const u = roll / 2147483647; return b === undefined ? u * a : a + (b - a) * u; }, water: { drop: (...a) => rings.push(a), him() {} } });
+  const world = createCityWorld(), body = createBody(); world.raft = L.raft; body.world = world; const put = (a, y, c) => { const [x, z] = toWorld(a, c); body.p = [x, y, z]; body.was = [x, y, z]; body.v = [0, 0, 0]; body.grounded = true; }; put(...at); let t = 0;
+  const run = (secs, each = () => {}, inp = {}) => { for (const end = t + secs; t < end; t += 1 / 60) { advance(body, { move: [0, 0], yaw: 0, pitch: 0, ...inp }, 1 / 60); const [a, c] = toCity(body.p[0], body.p[2]); who.p.set(a, body.p[1], c); who.head.set(a, body.p[1] + 1.6, c); who.speed = Math.hypot(...body.v); if (each(t, a, c) === false) return t; L.update(1 / 60, t, body, null, 0); } return t; };
+  return { L, S, who, said, rings, body, put, run, world };
+}
+ok('Geru swims his ways clear of the landing, the boats and the banks', () => {
+  const boats = [[-197, -21, 8.5], [-203, 24, 10.6], [-199, 52, 7.2]], bad = [];
+  for (const [from, to] of [['stair', 'mid'], ['mid', 'stair'], ['stair', 'bank'], ['bank', 'stair'], ['bank', 'mid'], ['stair', 'far'], ['far', 'stair'], ['far', 'south'], ['south', 'far'], ['south', 'mid'], ['mid', 'south'], ['mid', 'bank'], ['lake', 'lake']]) {
+    const { L, S, run } = geru({ at: [60, 0, 0] }); L.lay(from); L.g.t = 1e9; L.to(to, from === 'lake' ? 3.9 : 5.4); const secs = run(260, () => { L.g.t = 1e9; if (L.g.mode === 'lie') return false;
+      for (const z of [2.4, 1, 0, -1.4, -2.8]) { const a = S.p.x + Math.sin(S.yaw) * z, c = S.p.z + Math.cos(S.yaw) * z; for (const [p, q, long] of boats) if (Math.abs(a - p) < 3.2 && Math.abs(c - q) < long) bad.push(`${from} to ${to}: in a boat at ${a.toFixed(1)}, ${c.toFixed(1)}`); const k = near(a, c).boxes.find((b) => a > b.x0 && a < b.x1 && c > b.z0 && c < b.z1 && S.p.y + 0.2 < b.y1 && !(from === 'lake' && b.k === 'lake')); if (k) bad.push(`${from} to ${to}: in ${k.k} at ${a.toFixed(1)}, ${c.toFixed(1)}`); }
+      if (S.water > 0.5 && landAt(S.p.x, S.p.z) > S.p.y) bad.push(`${from} to ${to}: aground`); });
+    assert.equal(L.g.mode, 'lie', `${from} to ${to} in ${Math.round(secs)} s`); assert.ok(Math.hypot(S.p.x - BERTHS[to].at[0], S.p.z - BERTHS[to].at[1]) < 0.2);
+  } assert.deepEqual([...new Set(bad)].slice(0, 6), []);
+});
+ok('whoever stands still on his back is carried over the Nile and home, and steps off on dry land', () => {
+  const G = geru({ at: [-192.75, -3.9, 10.3] }), { L, S, body, run } = G; run(1); assert.ok(L.g.on, 'stood on'); assert.ok(body.p[1] > -4.1 && body.p[1] < -3.7, `his back is out of the water: ${body.p[1]}`); assert.equal(body.swim, false);
+  let off = 0, fast = 0; let secs = run(150, () => { if (!L.g.on) off++; fast = Math.max(fast, S.v); if (S.p.x < -600 && L.g.mode === 'lie') return false; }); assert.ok(off < 3, `off his back for ${off} frames`); assert.ok(secs > 60 && secs < 130, `${secs} s over the river`); assert.ok(fast > 5); assert.deepEqual(G.said.filter((x) => x === 'carry' || x === 'west'), ['carry', 'west']);
+  // off, toward the west: through the shallows and up the bank
+  const [wx, wz] = toWorld(-1, 0), way = Math.atan2(-wx, -wz); run(9, undefined, { move: [0, 1], yaw: way }); const [a] = toCity(body.p[0], body.p[2]); assert.ok(a < -640 && body.p[1] > 0.2 && !body.swim, `on the west bank: ${a}, ${body.p[1]}`);
+  G.put(S.p.x, -3.9, S.p.z); secs = run(170, () => (S.p.x > -194 && L.g.mode === 'lie' ? false : undefined)); assert.ok(L.g.on); assert.equal(L.g.berth, 'stair'); assert.ok(G.said.includes('home')); run(9, undefined, { move: [0, 1], yaw: way + Math.PI }); assert.ok(toCity(body.p[0], body.p[2])[0] > -186 && body.p[1] > -0.4, 'up the stair');
+});
+ok('nobody is carried who has not stood still there, and nobody is taken under', () => {
+  const A = geru({ at: [-192.75, -3.9, 10.3] }); A.run(1.5); A.L.g.still = 0; for (let i = 0; i < 9; i++) { A.L.g.still = 0; A.run(1); } assert.equal(A.L.g.mode, 'lie');
+  for (let i = 0; i < 9; i++) A.L.struck({ kind: 'thread', at: [-192.7, -4, 10], dir: [0, -1, 0], power: 1, thing: {} }, A.body, { ring: {} }); A.L.does.sink(); A.run(1); assert.ok(A.S.sunk === 0 && A.L.g.on, 'with somebody on him he stays up');
+});
+ok('what strikes Geru goes into him: a ring comes back, he goes under and comes up behind', () => {
+  const G = geru({ at: [-187, -0.9, 10.5] }), R = { mode: 'out', p: [0, 0, 0] }, c = { ring: R }, hit = (kind, thing = {}) => G.L.struck({ kind, at: [-192.7, -4, 10], dir: [-1, 0, 0], power: 0.7, thing }, G.body, c); hit('ring', R); assert.equal(R.mode, 'back'); G.run(2); assert.ok(R.p[1] < -5, 'it is in the water'); G.run(2); assert.ok(R.p[1] > -4.3 && !G.L.g.ring, 'and given back'); assert.ok(G.said.includes('gave')); assert.ok(G.rings.length > 1);
+  const a = { life: 3 }; hit('arrow', a); assert.equal(a.life, 0); G.who.yaw = -Math.PI / 2; for (let i = 0; i < 4; i++) hit('whirl'); assert.equal(G.L.g.mode, 'under'); assert.equal(G.L.mark({}), null); G.run(16); assert.equal(G.L.g.mode, 'lie'); assert.equal(G.S.sunk, 0); assert.ok(G.L.mark({}).r > 0);
+  const H = geru({ at: [-181, 0.9, 7] }); H.L.struck({ kind: 'bind', at: [-192.7, -4, 10], dir: [-1, 0, 0], power: 1, thing: {} }, H.body, c); H.run(1.4); assert.ok(H.L.g.on, 'who pulls at him is pulled, on to his back');
 });
 
 console.log('\nwhat reaches them:');
@@ -107,7 +155,7 @@ ok('each thing somebody can do in the game reaches her once, and one that goes b
   assert.deepEqual(struck(fresh(), () => {}, 3, [{ type: 'slam', at: world(8, 0, 0), radius: 5 }]), ['slam']); assert.deepEqual(struck(fresh(), () => {}, 3, [{ type: 'bind-miss', at: world(0, 1.3, 0), dir: world(1, 0.05, 0) }]), ['bind']); assert.deepEqual(struck(fresh(), () => {}, 3, [{ type: 'bind-miss', at: world(0, 1.3, 0), dir: world(-1, 0, 0) }]), []);
 });
 ok('nothing in the city can take a life from them: none of them has one to take', () => {
-  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
+  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'geru', 'geru-life', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
 });
 
 console.log('\nwhat is drawn in the sky:');
@@ -117,7 +165,7 @@ ok('every drawing is lines within reach, and is flown evenly by as many as there
 });
 
 console.log('\nwhat it is made of:');
-const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
+const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat', 'geru'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
 ok('everything it fetches is here and nothing else, and is no heavier than it was made', () => {
   const size = Object.fromEntries(readdirSync(ART).filter((n) => !n.startsWith('.')).map((n) => [n, statSync(join(ART, n)).size])); assert.deepEqual(Object.keys(size).sort(), ['first.webp', ...LIGHTS, ...FIGURES, ...SHEETS].sort()); for (const [n, k] of Object.entries(size)) assert.ok(k > 5e4, `${n} is missing`);
   assert.ok(Object.values(size).reduce((a, b) => a + b, 0) < 17e6, 'the city has grown past 17 MB'); assert.ok(COMPRESSIBLE.has('.pack'), 'a pack is laid out to be squeezed on its way');
@@ -159,6 +207,13 @@ ok('what the eye is on comes first: by the hour, and by where one stands', () =>
 }
 ok('the walls come as fine as the line and the screen can take', () => {
   const S = (o) => sizes({ quick: false, lite: false, hand: false, save: false, ...o }).map(([k, t]) => k + t).join(' '), plain = 'colour-lite relief-lite'; assert.equal(S({ quick: true }), 'colour relief'); assert.equal(S({}), plain + ' colour relief'); assert.equal(S({ hand: true }), plain); assert.equal(S({ hand: true, quick: true }), 'colour relief-lite'); assert.equal(S({ lite: true, quick: true }), plain); assert.equal(S({ save: true, quick: true }), plain);
+});
+ok('its own AI stands by the river\'s water, not in the air over it: the Nile lies lower than every other water here', () => {
+  const m = read('src/game/view.js').match(/B\.step\(dt, K\.body, \{ floor: (.*?), speaking: h\.speaking/), world = createCityWorld(), floor = new Function('K', `return ${m[1]};`)({ world });
+  const [x, z] = toWorld(-300, 0), low = floor(x, z), b = createBeside(); assert.ok(low < -3, `the river lies at ${low}`);
+  for (let i = 0; i < 120; i++) b.step(1 / 60, { p: [x, low, z], v: [0, 0, 0], yaw: 0, grounded: true, flying: false }, { floor });
+  assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`); assert.equal(b.floorY, floor(b.p[0], b.p[2]), 'and its robe is told so');
+  const sea = new Function('K', `return ${m[1]};`)({ world: { ground: { floor: () => -9 } } }); assert.equal(sea(0, 0), 0, 'and by every other water, on top of it');
 });
 ok('all its code is asked for together, and nothing that is not its code', () => {
   const graph = (f, seen = new Set()) => { f = resolve(f); if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) graph(resolve(dirname(f), m[1] || m[2]), seen); return seen; };

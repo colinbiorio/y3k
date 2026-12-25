@@ -174,6 +174,7 @@ export const COMMANDS = {
   'life.do': { do: S(12), to: S(12, false), move: S(10, false), text: S(500, false), delta: N() },
   'life.dream': { of: S(12, false), first: B() },   // asleep: a scene of a day it lived (dream.mjs); of: someone it knows; first: from the last day
   'life.picture': { n: N() },
+  'picture.get': { pic: S(16) },   // a picture the coder showed (0.3.64, show.mjs), by the name the engine gave it
   'life.walk': { to: S(12, false), of: S(12, false), n: N(), from: S(12, false) },   // a place it has lived in, what is remembered there, and the ways on (walk.mjs)
   'life.place': { place: S(12), light: S(5, false) },   // …and its picture
   'life.remember': { about: S(600, false), before: S(1200, false) },   // what a line said to its presence brings back of that life (dream.mjs)
