@@ -9,6 +9,22 @@ top, and move "(latest)" to it.*
   9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
   everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
   sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
+- **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+  `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
+  real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
+  into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
+  as the thing goes up, and said. Slides are slid down, a stretched cloth bounces whoever jumps on it, and a tower may be 40 m
+  high. On the Moon and Mars a thing weighs what it would there, nothing burns, sails stand still, and on the Moon nothing is
+  heard. Its AI is told so. Tests: `test/build-else.test.mjs`.
+- **2026-12-25** — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
+  expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
+  fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.
+
+- **2026-12-25** — **It is a light in the dark when it says so.** A real
+  Claude brought the night down on a place, said it would glow enough for both of them,
+  and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
+  for its body now say that a sparse one gives little light, whatever its glow
+  (`server.mjs`).
 - **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):
