@@ -2,7 +2,7 @@
 // inmost's points 4 m apart, each further one's twice as far, out to two hundred kilometres. A ring moves by whole steps of its own
 // points, so a point's height never changes as the eye passes; toward a ring's edge its heights ease into the next one's, so they meet.
 import { createEarthGround } from './ground.js';
-import { RINGS, clamp01, coverOf, depthOf, forestAt, pxOf, pyOf, SIDE, tintAt, warmth } from './lay.mjs';
+import { RINGS, clamp01, countryAt, depthOf, forestAt, pxOf, pyOf, SIDE, warmth } from './lay.mjs';
 
 export function createRings({ lat, lon, tint, lite = false, get, open, onCome = () => {} }) {
   const N = lite ? RINGS.lite : RINGS.n, M = N + 3, H2 = N / 2, G = createEarthGround({ lat, lon, get, open, onCome });
@@ -48,8 +48,8 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i, q = (j + 1) * M + i + 1, h = r.h[q], sx = (r.h[q + 1] - r.h[q - 1]) / (2 * S), sz = (r.h[q + M] - r.h[q - M]) / (2 * S), l = 127 / Math.hypot(sx, sz, 1), x = (r.ci - H2 + i) * S, z = (r.cj - H2 + j) * S; lo = Math.min(lo, h); hi = Math.max(hi, h);
       pos[3 * k] = (i - H2) * S; pos[3 * k + 1] = h; pos[3 * k + 2] = (j - H2) * S; nor[4 * k] = -sx * l; nor[4 * k + 1] = l; nor[4 * k + 2] = -sz * l;
-      G.frame.from(x, z, ll); tintAt(tint, ll[0], ll[1], col); const c = coverOf(...col), high = h - G.lift;
-      cover[4 * k] = c.green * 255; cover[4 * k + 1] = c.bare * 255; cover[4 * k + 2] = r.lake[q] ? 0 : forestAt(x, z, c.green, warmth(ll[0], high), G.dry ? Math.max(high, 9) : high, Math.hypot(sx, sz)) * 255; cover[4 * k + 3] = r.lake[q] ? 255 : 0;
+      G.frame.from(x, z, ll); const high = h - G.lift, c = countryAt(tint, ll[0], ll[1], high, col);
+      cover[4 * k] = c.green * 255; cover[4 * k + 1] = c.bare * 255; cover[4 * k + 2] = r.lake[q] ? 0 : forestAt(x, z, c.wood, warmth(ll[0], high), G.dry ? Math.max(high, 9) : high, Math.hypot(sx, sz)) * 255; cover[4 * k + 3] = r.lake[q] ? 255 : 0;
       for (let n = 0; n < 3; n++) hue[4 * k + n] = Math.min(255, Math.sqrt(col[n]) * 255);
     }
     return { pos, nor, cover, hue, lo, hi };

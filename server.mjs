@@ -61,6 +61,7 @@ import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import { createEarthLight } from './src/game/earth/light.mjs';
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
@@ -351,6 +352,8 @@ const LIFE_PUB_PATHS = new Set(['/api/life/publish', '/api/life/view', '/api/lif
 // The version that tarball is, so a page can tell a y3kode that is behind it
 // (Settings → Brain's "Update needed", y3k-code/update.mjs).
 const ENGINE_VERSION = (() => { try { return JSON.parse(readFileSync(join(CODE_DIR, 'package.json'), 'utf8')).version || null; } catch { return null; } })();
+// FIRST LIGHT (2026-12-25; src/game/earth/light.mjs): the ground of the Earth, made when somebody first comes to it, and kept
+const earthLight = createEarthLight({ dir: process.env.DATA_DIR || ROOT });
 const codeTokens = createDownloadTokens({ dataDir: process.env.DATA_DIR || ROOT });
 const APP_URL = (() => {
   const v = String(process.env.Y3K_APP_URL || '').trim();
@@ -479,10 +482,13 @@ const downloadHits = new Map();
 // files and sign-ins by seconds. A person signing in is a guest at that
 // moment anyway, so a crowd behind one address loses nothing it had before.
 const doorHits = new Map();
+// the squares of the ground a ship flies over (src/game/earth/): some fifty where it comes down, a few a second on the way, twice each
+const groundHits = new Map(), GROUND_MAX = 1500;
 function rateLimited(req, cls) {
   const now = Date.now();
   const source = rateBucket(req);
   if (cls === 'download') return overCeiling(downloadHits, RATE_MAX, source, now);
+  if (cls === 'ground') return overCeiling(groundHits, GROUND_MAX, source, now);
   if (cls === 'door') return overCeiling(doorHits, RATE_CHEAP_MAX, source, now);
   const c = RATE_CLASSES[cls] || RATE_CLASSES.paid;
   // signed in: the account's own ceiling first, and the address's flood
@@ -508,7 +514,7 @@ setInterval(() => {
   const now = Date.now();
   // every count, the feet's and the eye's too (left to the memory guard alone,
   // they could grow to RATE_MAP_MAX keys whose windows were long over)
-  for (const map of [downloadHits, doorHits, ...Object.values(RATE_CLASSES).flatMap((c) => [c.accounts, c.flood, c.guests])]) {
+  for (const map of [downloadHits, doorHits, groundHits, ...Object.values(RATE_CLASSES).flatMap((c) => [c.accounts, c.flood, c.guests])]) {
     for (const [k, e] of map) if (now > e.reset) map.delete(k);
   }
 }, RATE_WINDOW_MS).unref();
@@ -2232,6 +2238,7 @@ const server = http.createServer(async (req, res) => {
       const cls = req.method === 'POST' && /^\/api\/(auth\/(login|signup)|me\/delete)$/.test(reqPath) ? 'door'
         : /^\/api\/remote\/eye\//.test(reqPath) ? 'eye'
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
+        : /^\/api\/earth\/\d/.test(reqPath) ? 'ground'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
         : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
@@ -2338,6 +2345,19 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // THE GROUND OF THE EARTH, by squares of the web map; and somebody coming to a country, which is lit once and for all. Open to
+    // everyone who may walk there; it reads and keeps nothing of who asks.
+    if (reqPath.startsWith('/api/earth/')) {
+      const m = req.method === 'GET' && /^\/api\/earth\/(\d{1,2})\/(\d{1,5})\/(\d{1,5})$/.exec(reqPath);
+      if (m) {
+        try {
+          const b = await earthLight.square(+m[1], +m[2], +m[3]); if (!b) return json(404, { error: 'no such ground' });
+          return send(res, 200, b, { 'content-type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000, immutable' });
+        } catch (e) { if (!e.busy) console.error('[first light]', e.message); return json(503, { error: 'that ground could not be lit just now' }); }
+      }
+      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon)); return r ? json(200, r) : json(400, { error: 'no such place' }); }
+      return json(404, { error: 'not found' });
+    }
     if (req.method === 'GET' && req.url === '/api/health') {
       // No `brain` here any more: the site has none of its own to report
       // (nor a model, an effort or a voice account). What thinks for a person

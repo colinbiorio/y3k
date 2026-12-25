@@ -99,7 +99,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
         if (side) { bool ax = abs(N0.x) > abs(N0.z); eNor = normalize(N0 + (ax ? vec3(0.0, nn.y, nn.x) : vec3(nn.x, nn.y, 0.0)) * 0.9); } else eNor = normalize(N0 + vec3(nn.x, 0.0, nn.y));
         close = 1.0 - smoothstep(500.0, 2500.0, vFar);
         // the stuff keeps its grain and takes the country's own colour: a red desert's sand is red
-        vec3 grain = alb / m; float lum = dot(vHue, vec3(0.3, 0.6, 0.1)); vec3 own = mix(m, m * (vHue / max(lum, 0.02)) * mix(1.0, clamp(lum / dot(m, vec3(0.3, 0.6, 0.1)), 0.45, 1.6), 0.6), (1.0 - w[4] * 0.5) * (1.0 - beach * 0.8) * (a == 1 || a == 2 ? 0.35 : 0.75)); alb = grain * own;
+        vec3 grain = alb / m; float lum = dot(vHue, vec3(0.3, 0.6, 0.1)); vec3 own = mix(m, m * (vHue / max(lum, 0.02)) * mix(1.0, clamp(lum / dot(m, vec3(0.3, 0.6, 0.1)), 0.45, 1.6), 0.6), (1.0 - w[4] * 0.5) * (1.0 - beach * 0.8) * (a == 1 || a == 2 ? 0.7 : 0.75)); alb = grain * own; if (a == 1 || a == 2) { float g = dot(alb, vec3(0.3, 0.6, 0.1)); alb = mix(vec3(g), alb, 0.78) * vec3(1.12, 1.0, 0.92); }
       } else { alb = EM[a]; }
       // from afar the country is the colour the picture of the Earth has it, broken by its own woods, rock and light
       vec3 afar = vHue * (0.82 + 0.5 * en(P / 170.0)) * mix(1.0, 0.72, wood * 0.8); afar = mix(afar, mix(EM[3], afar, 0.45), rock); afar = mix(afar, vec3(0.42, 0.37, 0.28), beach * 0.7);
@@ -175,8 +175,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     scene, drops, place, ground, trees, setLight, get light() { return lightName; }, get key() { return key; }, air: null,
     setIndoor(k) { if (Math.abs(k - indoor) > 1e-3) { indoor = k; dim(); } },
     drop() {}, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
-    /** is there ground under the eye yet: the ring in reach of a foot */
-    get ready() { return rings[0].on || rings.some((r) => r.on && r.k <= 3); }, get waiting() { return waiting; },
+    /** the ground worked out for an eye not here yet; has: is ring k drawn, or as near one as that height asks for */
+    look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting, squares: ground.squares(), failed: ground.failed, thin, trees: trees.read(), tris: rings.reduce((a, r) => a + (r.on ? ((r.g.index?.count || 0) + (r.sg.index?.count || 0)) / 3 : 0), 0) }),
     update(t, camera) {
       time.value = t; const p = camera.position, high = Math.max(1, p.y - ground.height(p.x, p.z)), over = Math.max(0, p.y - ground.lift), now = performance.now();

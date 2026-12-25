@@ -1,0 +1,29 @@
+// door.js: the way to the ground of the Earth, for view.js: nothing of it is fetched until somebody comes down somewhere.
+import { anchorOf, frameOf } from './lay.mjs';
+export const AIR = 9000, ENTER = 5200, MOVE_ON = 33000;      // m up where a ship leaves the air there; where one coming down is let into it; m from an anchor where the next is made ready
+/** places on the Earth that are made by hand, each by its own files: a ship that comes within `near` m of one is taken to it, and
+ *  first light leaves that ground to it. A new one is a line here (`place`: its name in state.js PLACES) */
+export const OWN = [{ place: 'island', lat: -31.55, lon: 159.08, near: 30000 }];
+export const ownAt = (lat, lon) => OWN.find((o) => Math.hypot(...frameOf(o.lat, o.lon).to(lat, lon)) < o.near)?.place || null;
+export const degrees = (lat, lon) => `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
+export function cleanSpot(s) { return s && Number.isFinite(s.lat) && Number.isFinite(s.lon) && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 ? { lat: s.lat, lon: s.lon, yaw: Number.isFinite(s.yaw) ? s.yaw : 0 } : null; }
+
+/** a country, lit: { site, ground, land, x, z, first } ; `high`: m over it the eye will be; or it throws */
+export async function lightEarth({ lat, lon, high = 0 }, { renderer, lite, light, alive = () => true, tell = () => {} }) {
+  const [{ createEarthGround }, { createLand, tintFor }] = await Promise.all([import('./ground.js'), import('./land.js')]), a = anchorOf(lat, lon), ground = createEarthGround(a), [x, z] = ground.frame.to(lat, lon);
+  const lit = fetch('/api/earth/light', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat, lon }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const tint = await tintFor(a.lat, a.lon); if (!alive()) return null;
+  let land = null;
+  try {
+    const under = ground.ready(x, z, 45000), t0 = performance.now(); land = createLand({ renderer, lite, light, ground, tint });
+    const cam = { position: { x, y: 0, z }, near: 0.1, updateProjectionMatrix() {} }; cam.position.copy = () => {}; let known = false; under.then((ok) => { known = ok; });
+    for (;;) {
+      if (!alive()) { land.dispose(); return null; }
+      cam.position.y = (known ? ground.height(x, z) : ground.lift) + Math.max(2, high); land.look(cam.position, Math.max(2, high)); const need = high > 400 ? 5 : 2;
+      if (known && high < 400) land.trees.live([x, ground.height(x, z), z], 0);
+      if (known && land.has(need) && (high >= 400 || !land.trees.read().waiting)) break; if (performance.now() - t0 > 60000) throw new Error('the ground did not come');
+      await new Promise((r) => setTimeout(r, 90));
+    }
+    return { make: (o) => createLand({ ...o, ground, tint }), site: a.site, lat: a.lat, lon: a.lon, ground, tint, land, x, z, first: (await lit)?.first === true };
+  } catch (e) { land?.dispose(); throw e; }
+}

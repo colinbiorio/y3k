@@ -65,7 +65,8 @@ export const warmth = (lat, high) => 27.5 - 0.0078 * lat * lat - 0.0062 * Math.m
 /** rgb 0..1 (linear) of the picture of the Earth -> { green, bare } 0..1 */
 export function coverOf(r, g, b) {
   const sum = r + g + b + 1e-4, bright = sum / 3, green = clamp((g * 2 - r - b) / sum * 5.5 + 0.12, 0, 1) * clamp(1.5 - bright * 5, 0, 1), dark = clamp(1 - bright / 0.09, 0, 1);
-  return { green: clamp(Math.max(green * 1.3, dark * 0.95), 0, 1), bare: clamp((r - g) / sum * 7 + bright * 2.2 - 0.15, 0, 1) * (b < r ? 1 : 0.3) };
+  const bare = clamp((r - g) / sum * 7 + bright * 2.2 - 0.15, 0, 1) * (b < r ? 1 : 0.3);
+  return { green: clamp(Math.max(green * 1.3, dark * 0.95), 0, 1) * (1 - 0.85 * ss(0.42, 0.85, bare)), bare };
 }
 
 // ---- the grain of the ground finer than the heights are known: the same for everyone, by its place in the anchor's numbers
@@ -80,6 +81,16 @@ export function tintAt(T, lat, lon, out) {
   let dl = lon - T.west; if (dl < 0) dl += 360; const u = clamp(dl * T.perLon - 0.5, 0, T.w - 1.001), v = clamp((T.north - lat) * T.perLat - 0.5, 0, T.h - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = (j * T.w + i) * 4, m = k + T.w * 4, d = T.data;
   for (let c = 0; c < 3; c++) out[c] = (lin[d[k + c]] * (1 - f) + lin[d[k + 4 + c]] * f) * (1 - g) + (lin[d[m + c]] * (1 - f) + lin[d[m + 4 + c]] * f) * g;
   return out;
+}
+/** the wide grasslands, where trees keep to a few: [south, north, west, east] */
+const GRASS = [[30, 52, -105, -93], [-39.5, -30, -66, -57], [46.5, 52.5, 28, 88], [43, 50, 105, 122], [-4, 1.5, 34, 37.5], [-30, -25.5, 25, 29.5]];
+export const grassAt = (lat, lon) => GRASS.some(([s, n, w, e]) => lat > s && lat < n && lon > w && lon < e);
+/** what the country is at a point, `high` m over the sea there: its colour into `col`, and { green, bare, wood }. The picture's own
+ *  squares are ten km wide: a mountain's snow in one is taken off the valleys under it, which are too warm for it */
+export function countryAt(T, lat, lon, high, col) {
+  tintAt(T, lat, lon, col); const warm = warmth(lat, high), white = ss(0.1, 0.3, Math.min(col[0], col[2])) * (1 - ss(0.25, 0.6, (col[0] - col[2]) / (col[0] + col[2] + 1e-3))) * ss(-2.8, 0, warm) * (1 - ss(13, 17, warm)), low = [0.052, 0.066, 0.026];
+  if (white > 0) for (let k = 0; k < 3; k++) col[k] += (low[k] - col[k]) * white;
+  const c = coverOf(...col); c.wood = c.green * (1 - 0.5 * ss(0.032, 0.085, col[1])) * (1 - 0.7 * ss(0.2, 0.7, c.bare)) * (grassAt(lat, lon) ? 0.42 : 1); return c;
 }
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** how much of a forest stands at a point: 0 none .. 1 close. `green` coverOf's; high: m over the sea; steep: rise over run */
