@@ -6955,6 +6955,33 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
 .game-light, .game-throttle { --wg-rim: linear-gradient(150deg, rgba(228, 234, 255, 0.95), rgba(170, 190, 255, 0.42) 24%, rgba(150, 170, 255, 0.12) 52%, rgba(190, 170, 255, 0.3) 78%, rgba(236, 226, 255, 0.75));
   box-shadow: var(--wg-lip), 0 0 18px rgba(140, 160, 255, 0.2); }
 .game-light { text-shadow: var(--wg-ink), 0 0 8px rgba(170, 190, 255, 0.55); }
+/* SPACE (src/game/space/space.js): the names in the sky, the mark on where one is going, the list of where to, the veil of cloud
+   between the air and it. Of the bar, what has a use out there. */
+.game-root.in-space .game-canvas { background: #000; }
+.game-root.in-space :is(#game-mode, #game-body-open, #game-build, #game-weapons, #game-bots, .game-tfight, #game-t-dash, .game-hud, .game-foes) { display: none; }
+.space-hud { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.space-names span { position: absolute; left: 0; top: 0; font-size: 0.68rem; line-height: 1.35; letter-spacing: 0.05em; white-space: pre; text-align: center; color: rgba(222, 230, 246, 0.62); text-shadow: 0 0 5px #000, 0 0 2px #000; }
+.space-names span[hidden] { display: none; }
+.space-names span.on { color: #fff; font-size: 0.76rem; }
+.space-mark { position: absolute; left: 0; top: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgba(200, 216, 255, 0.75), 0 0 14px rgba(150, 175, 255, 0.35); }
+.space-to { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; }
+.space-to::after { content: ''; position: absolute; inset: 2px; border-top: 2px solid #dfe8ff; border-right: 2px solid #dfe8ff; rotate: 45deg; }
+.space-mark[hidden], .space-to[hidden] { display: none; }
+.space-veil { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #fbfcff, #cfdcec 70%, #b4c6dc); opacity: 0; }
+.space-open { background: rgba(8, 11, 24, 0.5); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.25); position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); z-index: 3; padding: 6px 14px; border-radius: 14px; font-size: 0.74rem; color: #eef1ff; }
+.space-list { position: absolute; left: calc(var(--hole-l, 0px) + 18px); top: calc(var(--hole-t, 0px) + 60px); bottom: calc(var(--hole-b, 90px) + 24px); z-index: 4; width: min(300px, 82vw); overflow: auto; overscroll-behavior: contain;
+  padding: 12px; border-radius: 18px; color: #eef1ff; background: rgba(8, 11, 24, 0.72); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 0 0 1px rgba(180, 200, 255, 0.2), 0 18px 50px rgba(0, 0, 0, 0.5); }
+.space-list[hidden] { display: none; }
+.space-listing .space-open { visibility: hidden; }
+.space-head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 2px 6px 8px; }
+.space-head h3 { margin: 0; font-size: 0.9rem; font-weight: 600; } .space-head small { grid-column: 1; font-size: 0.68rem; color: rgba(222, 230, 246, 0.7); }
+.space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.space-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-align: left; cursor: pointer; }
+.space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; }
+.space-row.moon { padding-left: 24px; min-height: 30px; font-size: 0.74rem; }
+.space-row:is(:hover, :focus-visible) { background: rgba(170, 195, 255, 0.14); } .space-row.on { box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.5); }
+.space-row:focus-visible, .space-x:focus-visible { outline: 2px solid #b0d4ff; outline-offset: -2px; }
+
 /* the blueprint's panel: its rim in the blueprint's own colour (the plasma's blue, amber, red) */
 .game-plan { --wg-rim: linear-gradient(150deg, rgba(200, 238, 255, 0.95), rgba(140, 215, 255, 0.46) 24%, rgba(140, 215, 255, 0.16) 52%, rgba(140, 215, 255, 0.34) 78%, rgba(205, 240, 255, 0.8));
   box-shadow: var(--wg-lip), 0 0 22px rgba(110, 200, 255, 0.16), var(--wg-drop); }

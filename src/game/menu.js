@@ -28,6 +28,7 @@ export const MODE_LINES = {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' };
 export const PLACE_LINES = {
+  space: 'in a ship, among the Sun, the planets and their moons, where they stood 3,000 years ago',
   void: 'an endless still water, an inch deep: where every stage begins',
   town: 'the places your AI has lived in, standing in the water, and what was said there. walk up to one and its streets go on',
   island: `31.55° S, 159.08° E, in the Tasman Sea: a crescent ${Math.round(SHAPE.length / 100) / 10} km long, Mount Gower at its south end, a coral lagoon in its hollow`,
@@ -95,7 +96,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
     const place = getPlace(), w = where();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'space', name: 'space' }, ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.id])}</small></button>`).join('')}</div></div>

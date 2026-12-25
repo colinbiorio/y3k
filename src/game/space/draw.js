@@ -193,7 +193,7 @@ void main() {
   else { m = a.z; face = d.z > 0.0 ? 4.0 : 5.0; s = d.y; t = d.z > 0.0 ? -d.x : d.x; }
   const float N = ${CUBE.N}.0, G = ${CUBE.G}.0; vec2 at = vec2(mod(face, 3.0) * (N + 2.0 * G) + G + (s / m + 1.0) * 0.5 * N, floor(face / 3.0) * (N + 2.0 * G) + G + (1.0 - t / m) * 0.5 * N);
   vec3 e = textureLod(uMilk, at / vec2(3.0 * (N + 2.0 * G), 2.0 * (N + 2.0 * G)), 0.0).rgb;
-  c = ${CUBE.C0.toFixed(4)} * (exp(e * ${CUBE.LN.toFixed(6)}) - 1.0); float y = dot(c, vec3(0.3, 0.5, 0.2)); c *= smoothstep(45.0, 190.0, y) * 1.0 / 520.0; c = c * (0.35 + 0.9 * min(1.5, y / 420.0)) * uK;
+  c = ${CUBE.C0.toFixed(4)} * (exp(e * ${CUBE.LN.toFixed(6)}) - 1.0); float y = dot(c, vec3(0.3, 0.5, 0.2)); c *= smoothstep(62.0, 210.0, y) * 1.0 / 520.0; c = c * (0.35 + 0.9 * min(1.5, y / 420.0)) * uK;
   // in the light: a glow where the way goes, and at its rim the colours of a prism
   if (uLight > 0.0) {
     float k = dot(v, uWay), an = degrees(acos(clamp(k, -1.0, 1.0)));
