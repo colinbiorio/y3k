@@ -404,6 +404,26 @@ A street, a village, a harbour, a castle: asked for in one sentence, and put up 
 - **"Take down all the cottages"** takes down all that bear the name.
 - **Left:** a change is made to one building at a time; roads are slabs that step with the ground; no real phone tried.
 
+### Machines that do a job (25 December 2026)
+
+Gears, pulleys, a windlass, a gate on a rope, a catapult, a clock: each works from its parts, by the same physics as the rest. Nothing is played back.
+
+- **How it is said** (`src/build.mjs`, the part of BUILD_HINT that begins "A MACHINE does its work"): a part that turns may have a name
+  ("turning about z at 0 1.8 0 called drum"). A cog wheel is a piece ("oak gear ... teeth 24"). A cord goes "over" pulleys and "winds" on a drum,
+  or runs "to hand". Then a line for each thing that holds or drives: `ratchet`, `pin`, `stop`, `train A to B 60`, `escapement`.
+- **How it works** (`things/gear.js`): gears whose rims meet turn one another, and all that are joined are solved as one body of motion with one
+  shared speed; solved pair by pair, a clock's train of sixty to one never settled. A cord over pulleys (`things/rope.js`) has one length: what is
+  wound at one end is lifted at the other, and a pulley on the load halves the pull. The hand's own pull is bounded, so a small gear or a second pulley
+  is what lifts a heavy stone, as it is outside.
+- **A clock** is a weight, a drum, a train, an escapement and a pendulum. The pendulum's length keeps the time and the weight keeps the
+  pendulum going; a longer pendulum makes a slower clock. Its hands are balanced behind the dial and its bearings are finer than a gate's. It is set to the
+  sun's hour as it goes up (`T.clock`, `hourAt` in `src/there.mjs`), on the Earth only, and it is right from then on by its own swing.
+  It runs while the game does: closed and opened again, it goes on from where it stopped.
+- **What a person does** is the use key: take the bars and walk to turn them (back lets the load down), pull a pin, take a rope and walk off with it.
+- **What bit**: a named part first hung itself on whatever axle was nearest, so the frame holds it before anything else that turns does; a gate's one free
+  post was pulled over by its own rope, so the AI is told to join the two by a beam; a windlass went on past the top and tore at its cord, so a cord
+  stops a hand short of its pulley.
+
 ### A home (25 December 2026)
 
 None of this is a kind of thing the design names. A door, a seat or a dark room is found in the shape of what was built (`things/home.js`).
@@ -2627,6 +2647,11 @@ Egypt. At Karnak: she lies at the foot of the landing's stair for whoever came w
 spline, the banks, what stands there, the hours), `sky.js` the sky whose days pass and the water, `land.js` the ground, `things.js` what stands on it,
 `stage.js` all of it under way, `moored.js` the ship at Karnak, `came.js` the one thing kept (how far, and from where), on the device. It is a place of the
 game like the others (`road`), entered only by sailing; view.js's lines are marked `// ROAD`. What is known and what was guessed: `src/game/road/ROAD.md`.
+
+### Zhouyuan, 974 BC (26 December 2026, `src/game/zhou/`, `src/game/earth/cities.mjs`)
+
+The fourth ancient city, far from the other three: the walled city of the Zhou under Mount Qi in China, 34.49° N, 107.87° E. On the map it is *Zhouyuan*.
+What is known, likely and made is in [`ZHOU.md`](src/game/zhou/ZHOU.md).
 
 ### Babylon, 974 BC (25 December 2026, `src/game/babylon/`, `src/game/earth/cities.mjs`)
 

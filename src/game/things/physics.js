@@ -9,9 +9,10 @@ import { MATTER, wayOf, moved } from '../../build.mjs';
 import { along, bent, halves, lay, slimOf, swing } from './bend.js';
 import { burnt, TICK } from './fire.js';
 import { abeam, hold, sailOf, slips } from './sail.js';
-import { bears as strung, ends, lies, madeFast, fly, hold as holds, taut } from './rope.js';
+import { bears as strung, ends, lies, madeFast, fly, hold as holds, runs, taut, wound } from './rope.js';
+import { after, bite, engage, geared, mesh } from './gear.js';
 import { asked, hang, hingeOf, ready, turn } from './hinge.js';
-import { add, cross, dot, few, inv, len, mm, mul, mv, placed, qmul, qnorm, quatM, solidOf, sub, tmv, touch, tr, unit } from './hull.js';
+import { add, cross, dot, few, inv, len, mm, mul, mv, placed, qaxis, qmul, qnorm, quatM, solidOf, sub, tmv, touch, tr, unit } from './hull.js';
 
 // what a place does to things: its pull (m/s²), how heavy its air and its water are (kg/m³). Earth's, by its sea; any other place gives its own
 export const EARTH = { g: 9.81, air: 1.225, brine: 1025 };
@@ -86,7 +87,7 @@ export function assemble(pieces, turns = []) {
   // drawn a finger apart, by a hand that meant them to touch: joined as well, where nothing else joins those two parts of it
   const of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; }, met = new Set(), held = new Set();
   for (const gap of [GAP, NEAR]) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    if (list[i].loose || list[j].loose || (gap === NEAR && (team[i] === team[j] ? root(i) === root(j) : met.has(team[i] + '|' + team[j]) || (team[i] && team[j] && held.has(team[i]) && held.has(team[j]))))) continue;      // (two that hang side by side, a chime's, are not held to one another)
+    if (list[i].loose || list[j].loose || (pieces[i].cog && pieces[j].cog && team[i] !== team[j]) || (gap === NEAR && (team[i] === team[j] ? root(i) === root(j) : met.has(team[i] + '|' + team[j]) || (team[i] && team[j] && held.has(team[i]) && held.has(team[j]))))) continue;      // (two that hang side by side, a chime's, are not held to one another)
     const tied = gap === NEAR && [i, j].some((k) => MATTER[list[k].of].look === 'cloth') ? 5 : 1;      // (cloth is laced to what is beside it, with a hand's length of cord)
     let t = touch(at[i], at[j], gap * tied); if (!t) continue; if (team[i] === team[j]) of[root(i)] = root(j); else if (gap === GAP) { met.add(team[i] + '|' + team[j]).add(team[j] + '|' + team[i]); held.add(team[i]).add(team[j]); }
     if (gap === NEAR) t = touch(at[i], placed(list[j].hull, add(list[j].p, t.n, -Math.min(...t.points.map((q) => q.s))), list[j].q), GAP) || t;      // as wide as it would be, moved up to it
@@ -99,7 +100,9 @@ export function assemble(pieces, turns = []) {
   for (const w of [...meets.keys()].sort((x, y) => n[x] - n[y])) {
     const k = team.indexOf(w), wheel = w[0] === 'w', T = wheel ? null : turns[+w.slice(1) - 1]; if (!wheel && !T) continue;
     const at0 = wheel ? list[k].p : T.at, way = wheel ? unit(mv(quatM(list[k].q), [0, 1, 0])) : wayOf(T), far = (c) => { const d = sub(c, at0); return len(sub(d, mul(way, dot(d, way)))); };
-    const all = meets.get(w).filter((q) => !hung.has(team[q.on] + '|' + w)).sort((x, y) => far(x.c) - far(y.c)), by = new Set();
+    // (a part with a name, a cog wheel: one of the works of a machine, held by its frame where it touches that, whatever else it passes)
+    const works = T?.name || pieces.some((p, i) => p.cog && team[i] === w), firm = works && meets.get(w).some((q) => !team[q.on]);
+    const all = meets.get(w).filter((q) => !hung.has(team[q.on] + '|' + w) && !(firm && team[q.on])).sort((x, y) => far(x.c) - far(y.c)), by = new Set();
     // (by each separate thing that holds it: a pin between two posts lies in both)
     for (const m of all) { if (by.has(root(m.on)) || by.size > 1) continue; by.add(root(m.on)); hung.add(w + '|' + team[m.on]);
     hinges.push(hingeOf(list[m.on].uid, list[m.me].uid, [...at0], way, Math.max(0.01, Math.min(0.08, list[m.on].thin / 2, list[m.me].thin / 2)), [m.on, m.me])); }
@@ -168,13 +171,14 @@ function evenly(b, i, F, T) { (b.f[i] ||= [0, 0, 0]); (b.t[i] ||= [0, 0, 0]); b.
 /** `floor(x, z)`: how high the ground is; `sea`: how high the water stands, or null; `rub`: the ground's friction */
 export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 6000, here = EARTH } = {}) {
   const { g: G, air: AIR, brine: SEA, burns = true } = { ...EARTH, ...here };
-  const P = { bodies: [], events: [], cords: [], hand: null, hinges: [], wind: [0, 0, 0], floor, sea, rub, broke: 0, stamp: 0 }; let lookedAt = '', where = new Map(), hung = [], tied = [], flown = new Set();
+  const P = { bodies: [], events: [], cords: [], links: [], hand: null, hinges: [], wind: [0, 0, 0], floor, sea, rub, broke: 0, stamp: 0 }; let lookedAt = '', where = new Map(), hung = [], tied = [], geared0 = [], trains = [], flown = new Set();
   const find = (uid) => where.get(uid), look = () => { const k = P.stamp + ':' + P.bodies.length; if (k === lookedAt) return; lookedAt = k; where = new Map(); for (const b of P.bodies) b.parts.forEach((x, i) => where.set(x.uid, { b, i })); };
   const same = new Set(), pair = (a, b) => (a.id < b.id ? a.id * 1e7 + b.id : b.id * 1e7 + a.id);         // two that a hinge joins do not press on one another
   let kept = new Map(), left = 0, ticks = 0;
   P.add = (list, joints, p, q) => { const made = bodiesOf(list, joints, p, q); P.bodies.push(...made); P.stamp += 1; return made; };
   P.remove = (gone) => { for (const b of P.bodies) if (!gone.includes(b) && gone.some((g) => len(sub(g.p, b.p)) < g.r + b.r + 0.2)) wake(b); P.bodies = P.bodies.filter((b) => !gone.includes(b)); P.stamp += 1; const u = new Set(gone.flatMap((b) => b.parts.map((x) => x.uid))); P.hinges = P.hinges.filter((h) => !u.has(h.a) && !u.has(h.b)); P.cords = P.cords.filter((k) => !u.has(k.ua) && !u.has(k.ub)); };
   // a foot set into the ground stays as deep as it was dug, and no deeper
+  P.turned = (b, at, w, a) => { const q = qaxis(w, a), d = mv(quatM(q), sub(b.p, at)); b.q = qnorm(qmul(q, b.q)); b.p = add(at, d); put(b); };
   P.dig = (bs) => { for (const b of bs) b.parts.forEach((x, i) => { if (x.hull.ball || x.d.wheel) return; const d = b.at[i].v.map((v) => Math.max(0, P.floor(v[0], v[2]) - v[1])); x.dug = d.some((k) => k > 0.002) ? d : null; }); };
   /** a push that goes on, and does not keep awake what it cannot move */
   P.press = (b, i, x, J) => { b.v = add(b.v, J, b.im); b.w = add(b.w, mv(b.W, cross(sub(x, b.p), J))); feel(b, i, x, mul(J, 1 / STEP)); };
@@ -224,7 +228,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   const hit = (c, s, d, j) => { const a = c.a, b = c.b, J = mul(d, j); if (!a.asleep) { a.v = add(a.v, J, -a.im); a.w = sub(a.w, mv(a.W, cross(s.ra, J))); } if (b && !b.asleep) { b.v = add(b.v, J, b.im); b.w = add(b.w, mv(b.W, cross(s.rb, J))); } };
   function solve(list, h, lean) {
-    for (const k of hung) turn(k, lean); for (const k of tied) holds(k, lean);
+    for (const k of hung) turn(k, lean); for (const k of tied) holds(k, lean); for (const g of trains) mesh(g, lean); for (const l of geared0) bite(l, lean);
     // the ground gives under what rolls, and it takes a little to roll it out
     for (const c of list) if (c.roll?.ball && !c.a.asleep) { let N = 0; for (const s of c.pts) N += s.jn; const k = 1 / c.a.W[0]; let j = add(c.roll.j, c.a.w, -k); const l = len(j), m = c.roll.r * N; if (l > m) j = mul(j, m / l); c.a.w = add(c.a.w, mv(c.a.W, sub(j, c.roll.j))); c.roll.j = j; } else if (c.roll && !c.a.asleep) { const { x, r } = c.roll, W = mv(c.a.W, x); let N = 0; for (const s of c.pts) N += s.jn; const j = Math.max(-r * N, Math.min(r * N, c.roll.j - dot(c.a.w, x) / dot(x, W))), d = j - c.roll.j; c.roll.j = j; c.a.w = add(c.a.w, W, d); }
     for (const c of list) for (const s of c.pts) {
@@ -273,8 +277,10 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   function once(h) {
     blown += h;
-    tied = []; flown.clear(); if (P.cords.length) { look(); for (const k of P.cords) if (ends(k, find, k.thing === P.held ? P.hand : null)) { if (k.to === 'hand') { wake(k.A); flown.add(k.A); for (const x of k.A.parts) x.broad ??= broadOf(x); } else if (k.B && k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } tied.push(k); } }
+    tied = []; flown.clear(); if (P.cords.length) { look(); for (const k of P.cords) if ((k.runs ? runs : ends)(k, find, k.thing === P.held ? P.hand : null)) { if (k.to === 'hand' && !k.kite) { if (k.d > k.l - 0.05 || !k.runs) wake(k.A); } else if (k.to === 'hand') { wake(k.A); flown.add(k.A); for (const x of k.A.parts) x.broad ??= broadOf(x); } else if (k.B && k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } tied.push(k); } }
     hung = []; same.clear(); if (P.hinges.length) { look(); for (const k of P.hinges) if (hang(k, find)) { if (k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } if (!k.A.asleep) hung.push(k); same.add(pair(k.A, k.B)); } }
+    // (what is geared together is a work of wheels: its parts go past one another)
+    geared0 = []; if (P.links.length) { look(); const sets = new Map(); for (const l of P.links) if (geared(l, find, P.hinges)) { if (l.b) { if (l.a.asleep !== l.b.asleep) { wake(l.a); wake(l.b); } const s = sets.get(l.thing) || sets.set(l.thing, new Set()).get(l.thing); for (const b of [l.a, l.b]) { for (const o of s) if (o !== b) same.add(pair(o, b)); s.add(b); } } if (!l.a.asleep) geared0.push(l); } }
     for (const b of P.bodies) if (!b.asleep) {
       b.v[1] -= G * h; b.w = mul(b.w, 1 - 0.05 * h); b.parts.forEach((x, i) => evenly(b, i, [0, -x.m * G, 0], [0, 0, 0])); if (b.bears) for (const l of b.bears) if (l.i < b.parts.length) P.press(b, l.i, l.x, mul(l.F, h));          // the water it holds, the storm that leans on it (rain.js)
       if (P.sea !== null) water(b, h);
@@ -282,7 +288,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     }
     const sails = P.sea === null ? null : new Set(hung.filter((k) => k.A.wetness > 0 && sailOf(k, broadOf)).map((k) => k.B)); if (sails?.size) for (const k of hung) if (sails.has(k.B) && k.sail) hold(k, P.helm, AIR ? P.wind : [0, 0, 0], h);
     if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0), ...flown])) if (!b.asleep) { if (flown.has(b) && !b.wetness) { fly(b, P.wind, AIR, h, b.p[1] - P.floor(b.p[0], b.p[2]), blown); continue; } if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h, sails?.has(b)); }
-    const list = contacts(h); for (const k of hung) ready(k, h); tied = tied.filter((k) => taut(k, h));
+    const list = contacts(h); for (const g of trains) for (const b of g.at.keys()) b.train = null; for (const k of hung) ready(k, h); trains = geared0.length ? engage(geared0, h, G) : []; tied = tied.filter((k) => taut(k, h));
     for (const c of list) for (const s of c.pts) if (s.jn) hit(c, s, add(add(mul(c.n, s.jn), c.t[0], s.j1), c.t[1], s.j2), 1);
     for (let i = 0; i < ROUNDS; i++) solve(list, h, true);
     for (const b of P.bodies) if (!b.asleep) {
@@ -298,7 +304,8 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
       for (const s of c.pts) { const F = mul(add(add(mul(c.n, s.jn), c.t[0], s.j1), c.t[1], s.j2), 1 / h); if (!c.a.asleep && !eased) feel(c.a, c.ia, s.p, mul(F, -1), null, mid); if (c.b && !c.b.asleep) feel(c.b, c.ib, s.p, F, null, mid); J += s.jn; H = Math.max(H, s.hard); }
       if (H > (c.b && Math.min(c.a.m, c.b.m) < 5 ? 0.12 : 0.6) && J > 0) P.events.push({ type: 'knock', at: [...c.pts[0].p], hard: H, m: c.b ? Math.min(c.a.m, c.b.m) : c.a.m, of: [c.a.parts[c.ia].of, c.b ? c.b.parts[c.ib].of : null], x: [c.a.parts[c.ia], c.b ? c.b.parts[c.ib] : null] });
     }
-    for (const k of hung) asked(k, h, feel); for (const k of tied) strung(k, h, feel);
+    for (const k of hung) asked(k, h, feel); for (const k of tied) strung(k, h, feel); for (const k of P.cords) if (k.pts && k.B !== undefined && (k.to !== 'hand' || k.thing === P.held)) wound(k, h);
+    for (const l of geared0) after(l, G, (e) => P.events.push({ type: 'tick', at: [...e.a.p], beat: e.beat }));
     for (const [b, l] of stands) { ease(l); b.feet = l; for (const s of l) feel(b, s.i, s.p, mul(add(s.r, s.n, s.f), -1)); }
     for (const b of [...P.bodies]) if (!b.asleep) { b.n += 1; if (b.n >= 6) { if ((b.joints.length || b.slim) && !(b.set > 0)) strain(b); b.set = (b.set || 0) - 6 * h; b.f = []; b.t = []; b.n = 0; for (const x of b.parts) if (x.slim) { for (const l of [x.slim.F, x.slim.M]) for (const v of l) v[0] = v[1] = v[2] = 0; x.slim.on = []; } } }
     rest(list, h);

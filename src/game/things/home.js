@@ -58,6 +58,7 @@ export function createHome(P, { floor, named }) {
   H.drive = (dt, wake) => {
     for (const h of P.hinges) {
       if (!h.A || !h.B || !P.bodies.includes(h.B) || !P.bodies.includes(h.A)) continue;
+      if (h.roped) { if (P.held === h.B.thing) { h.go = h.grip = 0; h.want = undefined; } else { h.want ??= angleOf(h); h.go = turnOf(h.want - angleOf(h)) * 3; h.grip = KEEPS; } continue; }          // (a rope opens it)
       if (h.want === undefined) { if (h.seen || h.A.wetness > 0 || !door(h)) { h.seen = true; continue; } const a = angleOf(h); h.want = Math.abs(a) < 0.12 ? 0 : a; }          // (it hangs shut on its latch, and stands where it was left: the wind does not swing it)
       const off = turnOf(h.want - angleOf(h)), far = Math.abs(off);
       if (far > 0.02) { if (!h.B.asleep || far > 0.06) { wake(h.B); } h.go = Math.max(-2.2, Math.min(2.2, off * 3)); h.grip = HAND; } else { h.go = off * 3; h.grip = KEEPS; }
