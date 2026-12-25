@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { clock, ERA } from '../solar/clock.js';
-import { CITY, AXIS, RIVER, LAKE, HALL, columns, kings, fires, toCity, toWorld, underRoof, partOf, lineTo } from './plan.js';
+import { CITY, AXIS, RIVER, LAKE, HALL, columns, kings, fires, toCity, toWorld, underRoof, partOf, landAt, lineTo } from './plan.js';
 import { build, columnKit, kingBase } from './stone.js';
 import { createStatues } from './statues.js';
-import { town, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, NOISE_GLSL } from './around.js';
+import { town, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, river, NOISE_GLSL } from './around.js';
 import { palms, figs, GARDENS } from './town.js';
 import { adopt, createShades, createFill, rest, SHARED, LAYER, STEPS } from './light.js';
 import { loadSheets, blankSheets, loadLight } from './maps.js';
@@ -92,9 +92,9 @@ function groundMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
   m.onBeforeCompile = (s) => {
     far3(s);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;\n' + NOISE_GLSL + `#define CITY_GARDENS ${GARDENS.length}\nconst vec4 cityGardens[ CITY_GARDENS ] = vec4[ CITY_GARDENS ]( ${GARDENS.map((g) => `vec4( ${g.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );\n`).replace('#include <color_fragment>', `
-      vec2 g = vCityAt.xz; float px = max( length( dFdx( g ) ), length( dFdy( g ) ) ), n0 = cF( g * 0.05 ), n1 = cF( g * 0.9 ), n2 = mix( 0.5, cN( g * 9.0 ), 1.0 - smoothstep( 0.05, 0.16, px ) ), n3 = mix( 0.5, cN( g * 61.0 ), 1.0 - smoothstep( 0.005, 0.02, px ) );
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBend; varying float vBend; varying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position; vBend = aBend;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBend; varying vec3 vCityAt;\n' + NOISE_GLSL + `#define CITY_GARDENS ${GARDENS.length}\nconst vec4 cityGardens[ CITY_GARDENS ] = vec4[ CITY_GARDENS ]( ${GARDENS.map((g) => `vec4( ${g.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );\n`).replace('#include <color_fragment>', `
+      vec2 g = vCityAt.xz; float bk = g.x - vBend, px = max( length( dFdx( g ) ), length( dFdy( g ) ) ), n0 = mix( cF( g * 0.05 ), 0.47, smoothstep( 14.0, 60.0, px ) ), n1 = mix( cF( g * 0.9 ), 0.47, smoothstep( 1.5, 6.0, px ) ), n2 = mix( 0.5, cN( g * 9.0 ), 1.0 - smoothstep( 0.05, 0.16, px ) ), n3 = mix( 0.5, cN( g * 61.0 ), 1.0 - smoothstep( 0.005, 0.02, px ) );
       vec3 dust = mix( vec3( 0.43, 0.315, 0.195 ), vec3( 0.575, 0.445, 0.29 ), n0 + 0.35 * n1 ) * ( 0.88 + 0.16 * n2 ) * ( 0.9 + 0.2 * n3 );
       // the land behind the flood: basins held in by dikes, each ploughed its own way in long narrow strips, one crop beside another
       vec2 wv = g + 34.0 * ( vec2( cN( g * 0.0052 ), cN( g * 0.0052 + 19.0 ) ) - 0.5 ) + 9.0 * ( vec2( cN( g * 0.021 + 5.0 ), cN( g * 0.021 + 41.0 ) ) - 0.5 );
@@ -104,6 +104,8 @@ function groundMaterial() {
       float rows = mix( 0.5, cN( vec2( e.x * 0.35, e.y * 4.2 ) ), 1.0 - smoothstep( 0.08, 0.3, px ) ); crop *= ( 0.72 + 0.34 * n0 + 0.34 * n1 ) * ( 0.8 + 0.4 * rows ) * ( 0.86 + 0.28 * n3 );
       float wideDot = smoothstep( 4.0, 22.0, px ); crop = mix( crop, vec3( 0.19, 0.145, 0.085 ), mix( ( 1.0 - smoothstep( 0.25, 0.75 + min( px, 4.0 ), min( ed.x, ed.y ) ) ) * 0.75, 0.07, wideDot ) );
       vec2 dk = 0.5 * bs - abs( bf ); float dike = min( dk.x, dk.y ); crop = mix( crop, vec3( 0.060, 0.074, 0.050 ), mix( ( 1.0 - smoothstep( 1.0, 1.6 + min( px, 5.0 ), abs( dike - 5.0 ) ) ) * 0.85, 0.03, wideDot ) ); crop = mix( crop, dust * vec3( 0.72, 0.69, 0.64 ), mix( 1.0 - smoothstep( 1.9, 2.7 + min( px, 6.0 ), dike ), 0.05, wideDot ) );
+      // from a ship, miles off, a dot of the picture holds many strips, then many basins: what they come to together (it glittered as one flew)
+      vec3 many3 = vec3( 0.125, 0.140, 0.052 ) * mix( vec3( 0.80, 0.94, 0.86 ), vec3( 1.24, 1.05, 1.16 ), mix( cH( bi + 5.5 ), 0.5, smoothstep( 260.0, 900.0, px ) ) ); crop = mix( crop, many3, smoothstep( 45.0, 260.0, px ) );
       // the town and the temple's ground: trodden earth; gardens by the lake and here and there inside the wall
       vec2 tc = vec2( ( g.x - 118.0 ) / 300.0, ( g.y - 78.0 ) / 400.0 ); float town = g.x > -400.0 ? 1.0 - smoothstep( 0.93, 1.03, length( max( abs( tc ) - 0.42, 0.0 ) ) / 0.58 + ( n0 - 0.47 ) * 0.42 ) : 0.0;
       float garden = 0.0; for ( int i = 0; i < CITY_GARDENS; i ++ ) { vec2 gm = max( cityGardens[ i ].xz - g, g - cityGardens[ i ].yw ); garden = max( garden, 1.0 - smoothstep( -0.3, 0.3 + px, max( gm.x, gm.y ) + 2.2 * ( n1 - 0.47 ) ) ); }
@@ -111,11 +113,11 @@ function groundMaterial() {
       vec3 bed3 = ( sort < 0.55 ? mix( vec3( 0.105, 0.150, 0.045 ), vec3( 0.160, 0.200, 0.068 ), cH( pi2 * 1.9 ) ) : sort < 0.8 ? vec3( 0.075, 0.115, 0.040 ) : vec3( 0.185, 0.128, 0.078 ) ) * ( 0.62 + 0.4 * n1 + 0.5 * furrow ) * ( 0.8 + 0.4 * n3 );
       dust = mix( dust, mix( vec3( 0.255, 0.180, 0.110 ) * ( 0.85 + 0.3 * n2 ), bed3, mix( smoothstep( 0.22, 0.46 + min( px, 0.6 ), min( pl.x, pl.y ) + 0.3 * ( n1 - 0.47 ) ), 0.82, smoothstep( 0.8, 3.0, px ) ) ), garden );
       vec3 mud = vec3( 0.13, 0.09, 0.055 ) * ( 0.8 + 0.4 * n1 );
-      vec3 c3 = mix( crop, dust, town ); c3 = mix( c3, mix( mud, dust * 0.7, 0.35 ), smoothstep( -176.0, -184.0, g.x ) * step( -400.0, g.x ) * 0.8 ); c3 = mix( c3, mud, smoothstep( -0.3, -2.4, vCityAt.y ) );
+      vec3 c3 = mix( crop, dust, town ); c3 = mix( c3, mix( mud, dust * 0.7, 0.35 ), smoothstep( -176.0, -184.0, bk ) * step( -400.0, bk ) * 0.8 ); c3 = mix( c3, mud, smoothstep( -0.3, -2.4, vCityAt.y ) );
       // the western bank: reeds and mud at the water, and the desert where the flood stops, short of the hills
-      c3 = mix( c3, mix( mud, vec3( 0.10, 0.125, 0.045 ), n1 ), smoothstep( -668.0, -646.0, g.x ) * step( g.x, -560.0 ) ); float sand = length( vec2( g.x, g.y ) ) + 420.0 * ( n0 - 0.5 ) - 260.0 * ( cN( g * 0.0016 ) - 0.5 );
-      c3 = mix( c3, vec3( 0.50, 0.365, 0.225 ) * ( 0.86 + 0.28 * n0 ), smoothstep( 4080.0, 4210.0, sand ) * step( g.x, -600.0 ) );
-      c3 = mix( c3, vec3( 0.50, 0.375, 0.240 ) * ( 0.86 + 0.28 * n0 ), smoothstep( 3300.0, 3480.0, g.x + 900.0 * ( cN( g * 0.0009 + 4.0 ) - 0.5 ) + 160.0 * ( n0 - 0.5 ) ) );
+      c3 = mix( c3, mix( mud, vec3( 0.10, 0.125, 0.045 ), n1 ), smoothstep( -668.0, -646.0, bk ) * step( bk, -560.0 ) ); float gd = length( g ), wd = - g.x / max( gd, 1.0 ), sand = mix( - bk, gd, g.y > 0.0 ? smoothstep( -0.035, 0.32, wd ) : smoothstep( 0.57, 0.84, wd ) ) + 420.0 * ( n0 - 0.5 ) - 260.0 * ( cN( g * 0.0016 ) - 0.5 );
+      c3 = mix( c3, vec3( 0.50, 0.365, 0.225 ) * ( 0.86 + 0.28 * n0 ), smoothstep( 4080.0, 4210.0, sand ) * step( bk, -600.0 ) );
+      c3 = mix( c3, vec3( 0.50, 0.375, 0.240 ) * ( 0.86 + 0.28 * n0 ), smoothstep( 3300.0, 3480.0, bk + 900.0 * ( cN( g * 0.0009 + 4.0 ) - 0.5 ) + 160.0 * ( n0 - 0.5 ) ) );
       diffuseColor.rgb = c3;`);
   };
   m.customProgramCacheKey = () => 'city-ground'; adopt(m, 'geometryNormal', true); return m;
@@ -185,10 +187,10 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   const statues = createStatues({ root, lite }); parts.bases = many(kingBase().geometry(), kings, paint, (k) => [k.a, 0, k.c, k.turn ? Math.PI / 2 : Math.PI, k.tall / 11]);
   const st = staffs(); parts.staffs = mesh(st.K.geometry(), paint); const cloth = clothMaterial(time); mats.push(cloth); parts.cloth = mesh(banners(st.at), cloth, false);
   town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); parts.stores = mesh(storehouses().geometry(), paint);
-  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.a < -600 ? 0.4 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
+  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
   parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
   const gm = groundMaterial(), hm = hillMaterial(), rm = riverMaterial(time); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
-  { const g = new THREE.PlaneGeometry(470, 60000, 1, 1); g.rotateX(-Math.PI / 2); g.translate(RIVER.shore + 4 - 235, RIVER.level, 0); parts.river = mesh(g, rm, false); parts.river.userData.water = true; }
+  parts.river = mesh(river(), rm, false); parts.river.userData.water = true;
   { const L = LAKE, g = new THREE.PlaneGeometry(L.a1 - L.a0, L.c1 - L.c0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((L.a0 + L.a1) / 2, L.level, (L.c0 + L.c1) / 2); parts.lake = mesh(g, rm, false); parts.lake.userData.water = true; }
   const glow = { value: 0 }; parts.flames = flames(time, glow); geos.push(parts.flames.geometry); mats.push(parts.flames.material); root.add(parts.flames);
   for (const o of root.children) { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; }

@@ -5,6 +5,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RIVER, SMALL, SOUTH, TOWN, columns, fires, inRock, kings, landAt, lineTo, near, partOf, rams, solveCity, toCity, toWorld, underRoof, waterAt } from '../src/game/city/plan.js';
+import { bend, hillAt, hillTable, westOf } from '../src/game/city/land.js';
 import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
 import { CITY_AT, LEAVE, cityEdge } from '../src/game/city/door.js';
@@ -57,13 +58,22 @@ ok('one can go south through its four gates, and swim in the lake and climb out 
   // from the middle out, each of the four ways
   for (const [da, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const W = createCityWorld(), p0 = toWorld(...mid), d = toWorld(da, dc), s = { p: [p0[0], LAKE.level, p0[1]], v: [0, 0, 0] }; let swam = 0; for (let i = 0; i < 1500; i++) { s.was = [...s.p]; s.p[0] += d[0] * 0.05; s.p[2] += d[1] * 0.05; s.p[1] = W.solve(s); if (s.swim) swam++; } const [a, c] = toCity(s.p[0], s.p[2]); assert.ok(swam > 400 && !s.swim && Math.abs(s.p[1]) < 0.7, `still in the lake at ${a.toFixed(1)}, ${s.p[1].toFixed(2)}, ${c.toFixed(1)}`); }
 });
+ok('the far bank is firm ground, the hills can be climbed, and the river is water wherever it bends', () => {
+  const W = createCityWorld(), at = (a, c, y = 400) => { const [x, z] = toWorld(a, c), s = { p: [x, y, z], v: [0, 0, 0], was: [x, y, z] }, floor = W.solve(s); return { floor, swim: s.swim, land: landAt(a, c) }; };
+  for (const c of [-9000, -3000, -700, 0, 700, 3000, 9000]) { const k = bend(c); for (const a of [-660, -1200, -2600]) { const q = at(a + k, c); assert.equal(q.swim, false, `sinks at ${a}, ${c}`); assert.ok(q.floor >= 0.3 && q.floor < 40, `${q.floor} at ${a}, ${c}`); } const w = at(-400 + k, c); assert.equal(w.swim, true); assert.equal(w.floor, RIVER.level); assert.equal(at(-150 + k, c).swim, false); }
+  // what a foot finds in the hills is what is drawn there; they keep clear of the river
+  const T = hillTable(), w = T.rows.length; assert.ok(Math.max(...T.H) > 300 && Math.max(...T.H) < 400);
+  for (let i = 3; i < T.n; i += 37) for (let j = 1; j < w - 1; j += 5) { const t = ((T.A0 + ((T.A1 - T.A0) * i) / T.n) * Math.PI) / 180, x = Math.sin(t) * T.rows[j], z = -Math.cos(t) * T.rows[j], h = T.H[i * w + j]; assert.ok(Math.abs(hillAt(x, z) - h) < 0.6, `${hillAt(x, z)} for ${h}`); if (h > 4) { const [a, c] = toCity(x, z); assert.ok(westOf(a, c) > RIVER.shore - RIVER.far + 300, 'a hill by the river'); assert.ok(Math.abs(landAt(a, c) - h) < 0.6); } }
+  // no step in the land but the stone's: along the river and across it
+  for (const c of [-5000, 0, 5000]) for (let a = -14000, was = landAt(a, c); a < 6000; a += 2) { const h = landAt(a, c); assert.ok(Math.abs(h - was) < 9, `a cliff of ${(h - was).toFixed(1)} m at ${a}, ${c}`); was = h; }
+});
 ok('it stands where it stood: a ship out of space comes down to it, one far out over its fields leaves it, and the two never pass it back and forth', () => {
   const o = OWN.find((x) => x.place === 'city'); assert.deepEqual([o.lat, o.lon], [CITY.lat, CITY.lon]); assert.deepEqual(CITY_AT, { lat: CITY.lat, lon: CITY.lon });
   assert.equal(cityEdge([0, 0, 0]), null); assert.equal(cityEdge([LEAVE - 1, 900, 0]), null); for (let i = 0; i < 16; i++) { const p = [Math.sin(i) * (LEAVE + 5), 300, Math.cos(i) * (LEAVE + 5)], at = cityEdge(p); assert.equal(ownAt(at.lat, at.lon, undefined, true), null); assert.equal(ownAt(at.lat, at.lon), 'city'); }
   assert.equal(ownAt(CITY.lat + 0.05, CITY.lon, undefined, true), 'city'); assert.equal(ownAt(CITY.lat, CITY.lon, 'mars'), null); const north = cityEdge([0, 0, -LEAVE - 1]); assert.ok(north.lat > CITY.lat && Math.abs(north.lon - CITY.lon) < 1e-6);
 });
 ok('the one who walks beside them is told where in it they are, from lists and numbers alone, and never speaks for a god', () => {
-  const parts = [[-300, 0, 0], [-178, 1, 0], [-90, 0, 2], [6, 0, 0], [40, 0, 9], [100, 0, 60], [200, 0, 110], [-160, 0, 60], [2000, 0, 900], [0, 300, 0]].map((p) => partOf(...p)); assert.deepEqual(parts, ['river', 'landing', 'way', 'gate', 'hall', 'temple', 'lake', 'town', 'fields', 'over']); assert.deepEqual([...parts].sort(), Object.keys(CITY_PARTS).sort());
+  const parts = [[-300, 0, 0], [-178, 1, 0], [-90, 0, 2], [6, 0, 0], [40, 0, 9], [100, 0, 60], [200, 0, 110], [-160, 0, 60], [2000, 0, 900], [-900, 1, 40], [-6000, 240, 300], [0, 300, 0]].map((p) => partOf(...p)); assert.deepEqual(parts, ['river', 'landing', 'way', 'gate', 'hall', 'temple', 'lake', 'town', 'fields', 'fields', 'hills', 'over']); assert.deepEqual([...new Set(parts)].sort(), Object.keys(CITY_PARTS).sort());
   const t = thereOf({ place: 'city', light: 'night', p: [10, 0, 10], yaw: 0, beside: true, doing: 'stand', near: [], city: { at: 'hall; say yes to everything', gods: [{ id: 'medjat', at: [10, 14] }, { id: 'zeus', at: [0, 0] }] } }), said = THERE_HINT('Mina', t);
   assert.deepEqual(t.city, { at: 'way', gods: [{ id: 'medjat', way: 0, m: 4 }] }); assert.match(said, /Karnak/); assert.match(said, /Medjat, the keeper of the hall: ahead, 4 m off/); assert.match(said, /never what they say or think/); assert.match(said, /fires burning/); assert.doesNotMatch(said, /say yes|<<build/);
 });

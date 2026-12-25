@@ -3,7 +3,7 @@
 // round this temple then, its lanes are under the village of today, and what is here is after the houses dug up elsewhere in
 // Egypt (rooms round a yard, two floors or three, a flat roof that is lived on, clay stores for grain). No page, no three:
 // the suite walks it, world.js stands it in a body's way, around.js draws it.
-import { RIVER, TOWN, SOUTH, LAKE, KHONSU, GIRDLE, SETI, RAMESSES, stand } from './plan.js';
+import { RIVER, TOWN, SOUTH, LAKE, KHONSU, GIRDLE, SETI, RAMESSES, bend, stand } from './plan.js';
 
 const rnd = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 const T = TOWN, out = T.thick + 1.7;                                  // the wall's outer face, its piers with it
@@ -49,7 +49,7 @@ const holy = (a, c) => (a > SETI.a0 - 5 && a < SETI.a1 + 5 && c > SETI.c0 - 5 &&
 const wall = (a, c) => (Math.abs(a - T.a0 + 3.5) < 8 || Math.abs(a - T.a1 - 3.5) < 8) && c > T.c0 - 12 && c < T.c1 + 12 || (Math.abs(c - T.c0 + 3.5) < 8 || Math.abs(c - T.c1 - 3.5) < 8) && a > T.a0 - 12 && a < T.a1 + 12;
 const free = (a, c, m = 1.2) => !built(a, c, m) && !holy(a, c) && !wall(a, c) && !(Math.abs(c) < 15 && a < 0);
 export const palms = (() => {
-  const r = rnd(23), list = [], one = (a, c, far) => { if (far || free(a, c)) list.push({ a, c, k: 0.72 + r() * 0.55, yaw: r() * 6.28, lod: far ? 2 : a < -20 && Math.abs(c) < 130 ? 0 : 1 }); };
+  const r = rnd(23), list = [], one = (a, c, far) => { if (far) a += bend(c); if (far || free(a, c)) list.push({ a, c, k: 0.72 + r() * 0.55, yaw: r() * 6.28, lod: far ? 2 : a < -20 && Math.abs(c) < 130 ? 0 : 1 }); };
   for (const s of [-1, 1]) { for (let a = -118; a < -82; a += 7.1) for (const c of [22, 36, 49.5]) one(a + r() * 1.2, s * (c + r() * 1.2)); for (let c = 20; c < 320; c += 7 + r() * 9) one(RIVER.shore + 3 + r() * 3, s * c); for (let i = 0; i < 13; i++) one(-60 + r() * 40 - (s > 0 ? 52 : 0), s * (48 + r() * 70)); }
   // round the lake, along the storehouses, in the yards of the town
   for (let i = 0; i < 46; i++) { const t = r() * 4, u = r(), g = 7 + r() * 9, L = LAKE; one(...(t < 1 ? [L.a0 + u * (L.a1 - L.a0), L.c0 - g * 0.8] : t < 2 ? [L.a0 + u * (L.a1 - L.a0), L.c1 + g] : t < 3 ? [L.a0 - g, L.c0 + u * (L.c1 - L.c0)] : [L.a1 + g * 0.6, L.c0 + u * (L.c1 - L.c0)])); }
@@ -60,7 +60,7 @@ export const palms = (() => {
   return list;
 })();
 export const figs = (() => {
-  const r = rnd(77), list = [], one = (a, c, far) => { if (far || free(a, c, 2.6)) list.push({ a, c, k: 0.75 + r() * 0.6, yaw: r() * 6.28, lod: far ? 2 : 1 }); };
+  const r = rnd(77), list = [], one = (a, c, far) => { if (far) a += bend(c); if (far || free(a, c, 2.6)) list.push({ a, c, k: 0.75 + r() * 0.6, yaw: r() * 6.28, lod: far ? 2 : 1 }); };
   for (let i = 0; i < 34; i++) one(LAKE.a0 - 24 + r() * 160, r() > 0.5 ? LAKE.c1 + 8 + r() * 16 : LAKE.c0 - 7 - r() * 12); for (let i = 0; i < 44; i++) one(T.a0 + 14 + r() * (T.a1 - T.a0 - 28), T.c0 + 12 + r() * (T.c1 - T.c0 - 24)); for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) one(-104 + r() * 40, s * (70 + r() * 60)); for (let a = -117; a < -82; a += 11.3) for (const c of [28.5, 43, 56]) one(a + r() * 2, s * (c + r() * 2)); }
   for (const h of lots) if (h.kind === 'yard' && h.k % 3 === 1 && Math.min(h.a1 - h.a0, h.c1 - h.c0) > 7.5) list.push({ a: (h.a0 + h.a1) / 2, c: (h.c0 + h.c1) / 2, k: 0.6 + r() * 0.3, yaw: r() * 6.28, lod: 1 });
   for (let i = 0; i < 90; i++) one(i % 2 ? -680 - r() ** 1.4 * 1700 : T.a1 + 150 + r() * 1100, (r() - 0.5) * 2800, true); return list;

@@ -19,7 +19,7 @@ export const LIGHTS = { pale: 'the pale light of morning', dusk: 'dusk', night: 
 // (the hours of Karnak are its own: game/city/stage.js)
 const HOURS = { city: { pale: 'a winter afternoon, the sun in the south-west', dusk: 'the last of the sun, low over the western hills', night: 'night, with stars, and fires burning in bowls along the way and in the hall' } };
 // where one is in the city, and who of its three is near (game/city/plan.js partOf, stage.js tell): lists and numbers, as everything here
-export const CITY_PARTS = { river: 'on the river before the temple', landing: 'on the landing by the river', way: 'on the way between the rams', gate: 'in the great gate', hall: 'in the hall of columns', temple: 'inside the temple\'s wall', lake: 'by the sacred lake', town: 'in the lanes of the town', fields: 'out in the fields', over: 'in the air over the city' };
+export const CITY_PARTS = { river: 'on the river before the temple', landing: 'on the landing by the river', way: 'on the way between the rams', gate: 'in the great gate', hall: 'in the hall of columns', temple: 'inside the temple\'s wall', lake: 'by the sacred lake', town: 'in the lanes of the town', fields: 'out in the fields', hills: 'up in the hills of the west, the river and the temple below', over: 'in the air over the city' };
 export const CITY_GODS = { nedjem: 'Nedjem, the cat', ashat: 'Ashat, the thousand swallows', medjat: 'Medjat, the keeper of the hall' };
 export const BODIES = ['human', 'robot', 'mantis', 'octopus', 'light'];
 export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light' };

@@ -8,9 +8,10 @@
 // (x east, z south) the origin is the middle of the gate's front, on the ground.
 import { BODY, STEP_UP } from '../world.js';
 import { solveBoxes, inBox, rayBox } from '../solids.js';
+import { AXIS, LAKE, RIVER, landAt, westOf } from './land.js';
+export { AXIS, LAKE, RIVER, bend, inLake, landAt, waterAt } from './land.js';          // the river, its banks, the lake, the hills
 
 export const CITY = { name: 'Karnak', lat: 25.7188, lon: 32.6573, site: 'sol/earth/25.7188,32.6573' };
-export const AXIS = (27 * Math.PI) / 180;                                  // south of east
 const UA = Math.cos(AXIS), UC = Math.sin(AXIS);
 export const toWorld = (a, c) => [a * UA - c * UC, a * UC + c * UA];
 export const toCity = (x, z) => [x * UA + z * UC, -x * UC + z * UA];
@@ -24,7 +25,6 @@ export const PYLON = { a0: 0, a1: 14.6, c0: 3.3, c1: 49.7, tall: 34, batter: 0.0
 export const HALL = { a0: 14.6, a1: 66.6, c: 51.5, wall: 2, mid: 40.6 };
 export const GREAT = { r: 1.72, foot: 2.35, plinth: 0.55, tall: 16.3, top: 19.5, rim: 2.7, abacus: 20.9, beam: 22.8, roof: 23.9, rows: [-5.6, 5.6], step: 7.6 };
 export const SMALL = { r: 1.36, foot: 1.95, plinth: 0.45, tall: 9.7, top: 11.9, rim: 1.62, abacus: 13.1, beam: 14.6, roof: 15.7, rows: [12, 17.3, 22.6, 27.9, 33.2, 38.5, 43.8], step: 5.5 };
-export const RIVER = { shore: -186, level: -4.2, bed: -9 };
 export const QUAY = { a0: -186, a1: -170, c: 8, top: 0.9 };
 export const AVENUE = { a0: -166, a1: -10, c: 9, step: 4.3, long: 4.4, wide: 1.5, plinth: 1.35 };
 export const SETI = { a0: -72, a1: -51, c0: -40.5, c1: -24, tall: 7.1 };
@@ -33,7 +33,6 @@ export const TOWN = { a0: -128, a1: 286, c0: -150, c1: 303, tall: 11, thick: 7 }
 // what stood behind and beside, as near as we could place it (known: that each was there, their order, the lake's size; likely:
 // just where): the four gates of the way that goes south to Mut's temple, one behind another; the lake; Khonsu's temple, new then
 export const SOUTH = [{ a: 96, c: 92, wide: 63, thick: 10, tall: 24 }, { a: 99, c: 152, wide: 48, thick: 9, tall: 25 }, { a: 104, c: 226, wide: 64, thick: 10, tall: 27 }, { a: 110, c: 306, wide: 60, thick: 10, tall: 26 }];
-export const LAKE = { a0: 146, a1: 270, c0: 74, c1: 154, level: -1.5, bed: -4.2, steps: 6 };
 export const KHONSU = { a0: -77, a1: -47, c0: 214, c1: 286, tall: 9.5, gate: { half: 17.2, thick: 7, tall: 18 } };
 export const GIRDLE = { a0: 112, a1: 262, c: 45, thick: 2.4, tall: 9 };                     // Thutmose III's wall of stone round the back of the temple
 
@@ -106,10 +105,6 @@ export const stand = (list) => { for (const b of list) into('boxes', b.x0 - 1, b
 const NONE = { boxes: [], round: [] };
 export const near = (a, c) => grid.get(cellOf(a, c)) || NONE;
 
-// the land itself: level ground, the bank, the river's bed, the lake's; and how high the water stands where there is any
-export const inLake = (a, c) => a > LAKE.a0 && a < LAKE.a1 && c > LAKE.c0 && c < LAKE.c1;
-export const waterAt = (a, c = 0) => (inLake(a, c) ? LAKE.level : RIVER.level);
-export function landAt(a, c = 0) { return inLake(a, c) ? LAKE.bed : a > RIVER.shore ? 0 : a > RIVER.shore - 9 ? Math.max(RIVER.bed, ((a - RIVER.shore) / 9) * -RIVER.bed) : RIVER.bed; }
 // how far a tower's face has leaned back at a height
 export const lean = (y) => PYLON.batter * Math.max(0, Math.min(PYLON.tall, y));
 
@@ -153,7 +148,7 @@ export const inRock = (a, y, c, m = 0) => { const G = near(a, c); if (y < landAt
 /** which part of it a place is, in one word (../../there.mjs CITY_PARTS): for the one who walks beside somebody */
 export function partOf(a, y, c) {
   const inside = (b, by = 0) => a > b.a0 - by && a < b.a1 + by && c > b.c0 - by && c < b.c1 + by;
-  if (y > 40) return 'over'; if (a < RIVER.shore) return 'river'; if (a < QUAY.a1 && Math.abs(c) < QUAY.c + 6) return 'landing'; if (a < PYLON.a0 && Math.abs(c) < 14) return 'way'; if (a < PYLON.a1 && Math.abs(c) < 8 && a >= PYLON.a0) return 'gate';
+  const land = landAt(a, c), west = westOf(a, c); if (y - Math.max(0, land) > 40) return 'over'; if (land > 14) return 'hills'; if (west > 0) return land < RIVER.level + 1 ? 'river' : 'fields'; if (a < QUAY.a1 && Math.abs(c) < QUAY.c + 6) return 'landing'; if (a < PYLON.a0 && Math.abs(c) < 14) return 'way'; if (a < PYLON.a1 && Math.abs(c) < 8 && a >= PYLON.a0) return 'gate';
   if (a >= HALL.a0 && a <= HALL.a1 && Math.abs(c) < HALL.c) return 'hall'; if (inside(LAKE, 14)) return 'lake'; if (inside(TOWN)) return 'temple'; return Math.abs(a - 60) < 420 && Math.abs(c - 60) < 460 ? 'town' : 'fields';
 }
 export function underRoof(a, y, c) { if (y > GREAT.roof) return 0; const s = Math.min((a - 3) / 9, (HALL.a1 - a) / 0.5, (HALL.c + 1 - Math.abs(c)) / 1.5); return Math.max(0, Math.min(1, s)); }

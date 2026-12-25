@@ -4,6 +4,7 @@
 // stand. Houses, trees, boats and fields are made, after what such places were (town.js); the hills' place and height are known.
 import * as THREE from 'three';
 import { RIVER, QUAY, PYLON, AXIS, LAKE, toCity } from './plan.js';
+import { ROWS, STRIPS, bend, ease, hash, hillTable, n2 } from './land.js';
 import { lots, stores } from './town.js';
 import { kit } from './build.js';
 
@@ -83,21 +84,8 @@ export function staffs() {
 // over slopes of their own rubble, and the peak shaped like a pyramid that the kings' valley lies behind (el-Qurn, 6.4 km off
 // at 286 degrees, some 340 m over the plain). Coloured by what each part is: bare cliff, rubble, a gully's shade
 export function hills() {
-  const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }, n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
-  const ridge = (x, y) => { let s = 0, k = 0.5, f = 1, w = 1; for (let o = 0; o < 5; o++) { const v = 1 - Math.abs(2 * n2(x * f + o * 7.3, y * f - o * 3.1) - 1), q = v * v * w; s += q * k; w = Math.min(1, q * 1.6); k *= 0.5; f *= 2.1; } return s; };
-  const near = (az, m, w) => Math.exp(-(((az - m) / w) ** 2)), ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const QURN = [Math.sin(4.9917) * 6400, -Math.cos(4.9917) * 6400], low = [[297, 4750, 78, 330], [292, 4900, 95, 260], [285.5, 4820, 88, 240], [280, 5050, 74, 300], [303, 4700, 64, 380], [272, 5350, 90, 420], [311, 4900, 70, 420]].map(([az, R, h, w]) => { const t = (az * Math.PI) / 180; return [Math.sin(t) * R, -Math.cos(t) * R, h, w]; });
-  const high = (az, R) => {
-    const t = (az * Math.PI) / 180, x = Math.sin(t) * R, z = -Math.cos(t) * R, k = ease(205, 226, az) * ease(352, 330, az), wx = x + 420 * (n2(x / 700, z / 700) - 0.5), wz = z + 420 * (n2(x / 700 + 40, z / 700) - 0.5), g = ridge(wx / 1150, wz / 1150), f = ridge(wx / 300 + 9, wz / 300);
-    // the table's edge wanders in and out by the width of a valley; its top is higher in some places than others
-    const edge = 5350 - 420 * near(az, 305, 9) + 430 * near(az, 294, 4.5) + 300 * near(az, 264, 12) + 700 * near(az, 236, 14) + 620 * near(az, 338, 14) + 900 * (n2(az * 0.23, 4) - 0.5), d = R - edge + 760 * (g - 0.42) + 120 * (f - 0.4), T = k * (150 + 105 * near(az, 294, 12) + 70 * near(az, 280, 9) - 40 * near(az, 262, 9) + 60 * near(az, 318, 9) + 120 * (n2(wx / 1700, wz / 1700) - 0.5));
-    // rubble, a first cliff, a ledge of rubble again, the great cliff, and the table rising on behind it
-    const h = T * (0.30 * ease(-620, 60, d) + 0.17 * ease(40, 110, d) + 0.13 * ease(100, 330, d) + 0.40 * ease(310, 420, d)) + k * Math.max(0, d - 420) * 0.03 + k * 30 * (f - 0.42) * ease(-420, 120, d), p = Math.hypot(x - QURN[0], z - QURN[1]), peak = 345 * k - p * (0.40 + 0.16 * f) - 0.00006 * p * p;
-    let y = Math.max(h, peak); for (const [lx, lz, lh, lw] of low) { const q = Math.hypot(x - lx, z - lz) / lw; if (q < 1.6) y = Math.max(y, lh * (1 - q * q * 0.75) * (0.72 + 0.6 * f)); }
-    return [Math.max(-3, y), 0.35 * g + 0.65 * f];
-  };
-  const A0 = 205, A1 = 352, n = 520, rows = []; for (let R = 4250; R < 9400; R *= R < 6700 ? 1.0125 : 1.05) rows.push(R); const pos = [], col = [], idx = [], w = rows.length, H = new Float32Array((n + 1) * w), G = new Float32Array((n + 1) * w);
-  for (let i = 0; i <= n; i++) { const az = A0 + ((A1 - A0) * i) / n, t = (az * Math.PI) / 180; rows.forEach((R, j) => { const [y, g] = high(az, R); H[i * w + j] = y; G[i * w + j] = g; pos.push(Math.sin(t) * R, y, -Math.cos(t) * R); }); }
+  const { A0, A1, n, rows, H, G } = hillTable(), pos = [], col = [], idx = [], w = rows.length;
+  for (let i = 0; i <= n; i++) { const t = ((A0 + ((A1 - A0) * i) / n) * Math.PI) / 180; rows.forEach((R, j) => { pos.push(Math.sin(t) * R, H[i * w + j], -Math.cos(t) * R); }); }
   for (let i = 0; i <= n; i++) for (let j = 0; j < w; j++) {
     const at = i * w + j, y = H[at], dj = (H[i * w + Math.min(w - 1, j + 1)] - H[i * w + Math.max(0, j - 1)]) / (rows[Math.min(w - 1, j + 1)] - rows[Math.max(0, j - 1)]), di = (H[Math.min(n, i + 1) * w + j] - H[Math.max(0, i - 1) * w + j]) / ((2 * rows[j] * (A1 - A0) * Math.PI) / 180 / n), steep = ease(0.45, 1.25, Math.hypot(di, dj)), bed = 0.5 + 0.5 * Math.sin(y * 0.19 + 2.2 * n2(i * 0.05, j * 0.3)), deep = ease(0.12, 0.55, G[at]);
     const rub = [0.47, 0.325, 0.195], rock = [0.60 + 0.08 * bed, 0.435 + 0.075 * bed, 0.27 + 0.065 * bed]; for (let c = 0; c < 3; c++) col.push((rub[c] * (1 - steep) + rock[c] * steep) * (0.66 + 0.34 * deep) * (0.93 + 0.14 * hash(i, j)));
@@ -107,10 +95,16 @@ export function hills() {
 }
 // the ground, both banks and their slopes to the water, with the lake's place left open, in the city's frame
 export function ground() {
-  const g = new THREE.BufferGeometry(), p = [], S = RIVER.shore, F = S - 9, W = -640, far = 30000, y = -0.03, strips = [[far, y], [6000, y], [900, y], [LAKE.a1, y], [LAKE.a0, y], [-60, y], [S - 0.2, y], [F, RIVER.bed], [W + 14, RIVER.bed], [W, 0.4], [W - 300, 0.6], [-4200, 1], [-30000, 1]], C = [-30000, -6000, -1500, -300, -60, LAKE.c0, LAKE.c1, 300, 1500, 6000, 30000], idx = [];
-  for (const [a, h] of strips) for (const c of C) p.push(a, h, c);
-  for (let i = 0; i < strips.length - 1; i++) for (let j = 0; j < C.length - 1; j++) { if (strips[i][0] === LAKE.a1 && C[j] === LAKE.c0) continue; const a = i * C.length + j, b = a + 1, c = a + C.length, d = c + 1; idx.push(a, c, b, b, c, d); }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  const g = new THREE.BufferGeometry(), p = [], over = [], idx = [], w = ROWS.length;
+  for (const [a, h] of STRIPS) for (const c of ROWS) { const k = bend(c); p.push(a + k, h - 0.03, c); over.push(k); }
+  // (the river's bed is there only before the city: from a ship the water, miles off, fought with it for every dot of the picture)
+  for (let i = 0; i < STRIPS.length - 1; i++) for (let j = 0; j < w - 1; j++) { if ((STRIPS[i][0] === LAKE.a1 && ROWS[j] === LAKE.c0) || (STRIPS[i][1] === RIVER.bed && STRIPS[i + 1][1] === RIVER.bed && (ROWS[j] < -300 || ROWS[j] >= 300))) continue; const a = i * w + j, b = a + 1, c = a + w, d = c + 1; idx.push(a, c, b, b, c, d); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(over, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
+// the river's face, from bank to bank
+export function river() {
+  const g = new THREE.BufferGeometry(), p = [], n = [], idx = []; ROWS.forEach((c, i) => { const k = bend(c); p.push(RIVER.shore + 4 + k, RIVER.level, c, RIVER.far - 12 + k, RIVER.level, c); n.push(0, 1, 0, 0, 1, 0); if (i) { const a = i * 2 - 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
 }
 export const NOISE_GLSL = `
 float cH( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
