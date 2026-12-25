@@ -149,6 +149,21 @@ export const beatIn = (holo, k, t, T) => (silentIn(holo, k, t, T) ? 0 : Math.max
 const inSilence = (s, u) => s.inst === 'silence' && u >= s.from && u < (s.to ?? Infinity);
 /** Has it asked for silence now? A scene's own is for everything, the film's sounds too. */
 export const silentIn = (holo, k, t, T) => (holo.scenes[k]?.sounds || []).some((s) => inSilence(s, t)) || (holo.sounds || []).some((s) => inSilence(s, T));
+const WHERE_ = { wind: [2, 8], sea: [0, 6], rain: [8, 15], fire: [1, 7], stream: [6, 13], birds: [11, 15], crickets: [12, 15], drum: [0, 3], heart: [0, 2], tick: [11, 14] };
+/** All that is sounding, as sixteen numbers from low to high, for a picture of it (song.mjs levels): C2 is the lowest and C7 the highest. */
+export function levelsIn(holo, k, t, T, out = new Float32Array(16)) {
+  out.fill(0); if (silentIn(holo, k, t, T)) return out;
+  const put = (s, m, v) => { const w = WHERE_[s.inst], a = w ? w[0] : clamp(Math.round((m - 36) / 4), 0, 15), b = w ? w[1] : a; for (let i = a; i <= b; i++) out[i] = Math.max(out[i], v); };
+  const one = (s, u, seconds) => {
+    if (s.inst === 'silence' || u < s.from) return; const loud = Math.sqrt(clamp(levelAt(s, u, seconds), 0, 1));
+    if (STRUCK.includes(s.inst)) { for (const e of notesIn(s, Math.max(0, u - 1.2), u + 1e-3)) for (const m of e.notes) put(s, m, Math.min(1, loud * Math.sqrt(e.force || 1)) * Math.exp(-2.4 * (u - e.u))); return; }
+    const h = heldAt(s, u); if (!h) return;
+    if (WEATHER.includes(s.inst)) { put(s, 0, 0.42 * loud * (0.7 + 0.3 * Math.sin(u * 0.9))); return; }
+    const n = s.every ? beginsAt(s, stepOn(s, u)) : s.from, age = u - n; for (const m of h.notes) put(s, m, 0.95 * loud * Math.min(1, 0.25 + age * 3) * (0.62 + 0.38 * Math.exp(-age * 1.2)));
+  };
+  for (const s of holo.scenes[k]?.sounds || []) one(s, t, holo.scenes[k].seconds); for (const s of holo.sounds || []) one(s, T, holo.seconds || 60);
+  return out;
+}
 // The tune is the line whose notes have lengths, or else the first that is struck one note at a time.
 const melodic = (s) => s.every > 0 && s.steps.some((c) => c.length) && !['drum', 'tick', 'heart'].includes(s.inst);
 export const tuneOf = (sounds) => (sounds || []).find((s) => s.lens && melodic(s)) || (sounds || []).find((s) => STRUCK.includes(s.inst) && melodic(s)) || null;

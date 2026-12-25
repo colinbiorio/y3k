@@ -9,6 +9,20 @@ top, and move "(latest)" to it.*
   The gods of Karnak, Tyre and Babylon have heard of one another, as one hears of a place weeks away. Offer to carry word and one may give you a letter for a god elsewhere,
   on what they write on: papyrus, sewn purple cloth, a clay tablet, a chip of cedar. Hand it over in the other city and it is read and answered there. It can be opened
   on the way, and then they are told. What was brought lies on a bench in that city from then on. Letters stay on the visitor's own device. Test: `test/word.test.mjs`.
+- **2026-12-25** — **On a phone, a long answer is read from its beginning** (`src/history.js`; `test/lanes.test.mjs`). The lane above the body
+  is three to five rows tall there, and an AI writes a long answer in two seconds: its beginning had gone by before anybody could read it, and only its last rows
+  stayed. Now the first rows are what is seen, and it moves on a row at a time, at about the pace of somebody reading (16 letters a second, which is also about
+  the pace of a voice), until it rests on its end as before. A finger or a wheel on the words takes over where they stand. Beside the body, on a wide window, nothing
+  changes. Found by playing a newcomer at a phone's size with a real AI.
+- **2026-12-25** — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
+  **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
+  deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
+  often as anybody may be shown (WCAG 2.3.1), everything is slowed to its own average, so that a flicker becomes an even light. Measured on the canvas of an M2 Air: a scene made
+  to flash went from 5.5 a second to under one, at 60 frames a second. **For a device that asks for less motion** (or Motion: less, in Settings) it is a book of pictures: each scene
+  at its own moment, all but still, one dissolving into the next, with nothing crossing the screen. Before, only its eye was held. **For somebody who cannot see it**, a screen
+  reader says what each scene is as it begins: the few words the AI already wrote first, and in a hologram a line of its own (`seen:`). **For somebody who cannot hear it**,
+  "captions" writes what is seen and played, and the music is drawn over the picture in light by one mote in six: every note as long as it is held and as high as it sounds. That is
+  there with the sound off as well. Not tried with a real screen reader or on a real phone.
 - **2026-12-25** — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
   it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
   courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI
