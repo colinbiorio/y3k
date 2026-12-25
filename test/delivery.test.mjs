@@ -330,6 +330,18 @@ try {
     assert.equal(namedPage('<p>no map</p><script src="src/a.js"></script>', { '/src/a.js': 'aaaaaaaa' }), '<p>no map</p><script src="src/a.js"></script>', 'without a map nothing is renamed');
   });
 
+  await ok('in a rush a file goes out again from memory, and is the same in everything: its bytes, its headers, for each encoding', async () => {
+    const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports, p = map['/src/main.js'], plain = (h) => { const { date, etag, 'content-length': n, ...rest } = h; return rest; };
+    const first = {}; for (const enc of ['br', 'gzip', 'identity']) first[enc] = await raw(p, { 'accept-encoding': enc });
+    assert.notDeepEqual(first.br.body, first.gzip.body);
+    for (let i = 0; i < 2; i++) for (const enc of ['identity', 'gzip', 'br']) {
+      const r = await raw(p, { 'accept-encoding': enc }); assert.equal(r.status, 200); assert.deepEqual(plain(r.headers), plain(first[enc].headers), enc); assert.equal(+r.headers['content-length'], r.body.length); assert.ok(decode(r).equals(decode(first[enc])), enc);
+    }
+    assert.equal((await raw(p, { 'accept-encoding': 'br', 'if-none-match': first.br.headers.etag })).status, 304, 'whoever has it is told so'); assert.equal((await raw(p, { 'accept-encoding': 'br' }, 'HEAD')).body.length, 0);
+    for (const q of ['/server.mjs?v=00000000', '/delivery.mjs?v=' + createHash('sha256').update(readFileSync(join(ROOT, 'delivery.mjs'))).digest('hex').slice(0, 8)]) for (let i = 0; i < 2; i++) assert.equal((await raw(q)).status, 403, q + ' stays refused');
+    const icon = [await raw('/icon.webp'), await raw('/icon.webp')]; assert.ok(icon[0].body.equals(icon[1].body)); assert.deepEqual(plain(icon[0].headers), plain(icon[1].headers)); assert.ok(icon[1].body.equals(readFileSync(join(ROOT, 'icon.webp'))));
+  });
+
   await ok('the page\'s content policy hashes the importmap it goes out with', () => {
     const body = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1], hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
     assert.ok(page.headers['content-security-policy'].includes(hash), 'the enforced policy carries the page\'s own hash');

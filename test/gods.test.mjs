@@ -40,7 +40,7 @@ await ok('what she can do is what her body can do, blow for blow and word for wo
   for (; i < g.length; i++) { const ch = g[i]; if ('{([' .includes(ch)) { if (depth === 1) does[god = word.trim()] = []; depth++; word = ''; } else if ('})]'.includes(ch)) { depth--; word = ''; if (!depth) break; } else if (ch === ':' && depth === 2 && word) { does[god].push(word.trim()); word = ''; } else if (ch === ',') word = ''; else if (/[a-z ]/.test(ch) && depth <= 2) word = (word + ch).trimStart(); else if (ch !== "'" && ch !== ':') word = ''; }
   for (const id of KARNAK) assert.deepEqual(does[id]?.sort(), Object.keys(ACTS[id]).sort(), id);
   for (const k of BLOW_KINDS) assert.ok(b.includes(`'${k}'`), `blows.js never says '${k}'`);
-  const seen = /seen\(\) \{([\s\S]*?)return w;/.exec(g)[1]; assert.deepEqual([...new Set([...seen.matchAll(/push\('([a-z]+(?: them)?)'\)/g)].map((m) => m[1])), ...new Set(FOLK.map((f) => `at ${f.id.replace(/\d$/, '')}`))].sort(), Object.keys(SEEN).filter((k) => KARNAK.some((id) => SEEN[k][id])).sort());
+  const seen = /seen\(\) \{([\s\S]*?)return w;/.exec(g)[1]; assert.deepEqual([...new Set([...seen.matchAll(/push\('([a-z]+(?: them)?)'\)/g)].map((m) => m[1])), ...new Set(FOLK.map((f) => `at ${f.id.replace(/\d$/, '')}`))].sort(), Object.keys(SEEN).filter((k) => k !== 'from tyre' && KARNAK.some((id) => SEEN[k][id])).sort());
 });
 
 console.log('\nher answer, read:');
@@ -71,7 +71,7 @@ await ok('read back whole, whatever was in it, and no longer than she can be tol
   assert.equal(k.notes.length, NOTES_MAX); assert.equal(k.past.length, PAST_MAX); assert.equal(k.notes[0].length, 160); assert.equal(k.past[0].you.length, GOD_SAY_MAX);
 });
 await ok('where somebody stands has a word for everywhere', () => {
-  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.deepEqual([...seen].sort(), PLACE_IDS.filter((p) => !TYRE.includes(p)).sort());
+  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.deepEqual([...seen].sort(), PLACE_IDS.filter((p) => !TYRE.includes(p) && !['aboard', 'bank'].includes(p)).sort());
 });
 await ok('it leaves with the account', () => assert.match(read('src/brain.js'), /const ACCOUNT_KEYS = \[[\s\S]*?'y3k\.gods',[\s\S]*?\];/));
 

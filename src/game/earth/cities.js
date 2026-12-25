@@ -30,6 +30,7 @@ export async function settled(E, { renderer, lite, page = null }) {
     // its gods, as ../city/stage.js gives Karnak's to the game: lived, struck, spoken to, told of
     L.live = (dt, t, b, w) => { live(dt, t, b, w); body = b; if (!gods) return; const e = gods.update(dt, t, b, night); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, b, page.yaw?.() ?? 0, night); };
     Object.defineProperty(L, 'gods', { get: () => gods, configurable: true }); Object.defineProperty(L, 'talk', { get: () => talk, configurable: true });
+    L.onward = () => (gods?.O?.bound() ? 'road' : null); L.heads = 'karnak';          // ROAD: Oni, for Egypt
     L.speak = () => !!talk?.open(); L.talking = () => !!talk?.on(); L.busy = () => !!talk?.busy(); L.fought = (c, evs, b, aim) => { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, b, aim); };
     L.tell = (p) => (gods && far({ x: p[0], z: p[2] }) < 1500 ? { town: T.id, at: partOf(p[0] - T.x, p[1], p[2] - T.z), gods: gods.places() } : null);
     L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); };

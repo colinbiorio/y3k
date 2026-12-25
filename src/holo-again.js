@@ -9,17 +9,19 @@
 import { lasts } from './holo.mjs';
 import { createFilming, giving, kindOf } from './holo-video.mjs';
 import { roundAt, sceneAt, touchAt } from './holo-tape.mjs';
+import { lastsFor } from './holo-sound.mjs';
 
 export const VIDEO_MOST = 180, STANDS_S = 30;              // seconds a video may be: about 90 MB a minute · the card goes by itself after this
 const AHEAD = 20, STILL_MS = 3500;                          // seconds joined on before they are needed
 const clock = (s) => { const n = Math.max(0, Math.round(s)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
 
 /** shelf: { tape, of }, one for every stage of the page: the last performance there was. whose(): who is signed in now. */
-export function createAgain({ stage, sound, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, doc = document, now = () => performance.now() }) {
+export function createAgain({ stage, sound, shelf, note, here, whose = () => '', enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, talking = () => false, music = () => false, before = () => {}, canvas = () => null, eachFrame = () => {}, mate = () => null, guest = false, doc = document, now = () => performance.now() }) {
   let up = false, until = 0, ui = null, run = null, made = null, timer = 0, stir = 0, loading = 0;
   const tape = () => (shelf.tape && shelf.of === whose() ? shelf.tape : null);
 
   function draw() {
+    if (guest) return;
     if (!up || !tape()) { if (ui) ui.box.hidden = true; return; }
     if (!ui) {
       const el = (tag, cls, text) => { const n = doc.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
@@ -41,24 +43,25 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     ui.x.setAttribute('aria-label', S ? 'Stop, and save nothing' : 'Close');
   }
   const put = (k) => { if (ui) { ui.line.style.setProperty('--at', String(k)); if (!run?.drag) ui.line.value = String(Math.round(k * 1000)); else ui.time.textContent = clock(k * tape().seconds); } };
-  const stand = () => { until = now() + STANDS_S * 1000; clearInterval(timer); timer = setInterval(watch, 1000); };
+  const stand = () => { if (guest) return; until = now() + STANDS_S * 1000; clearInterval(timer); timer = setInterval(watch, 1000); };
   /** There is one to see again: the card says so for a while. */
   function offer() { if (!tape() || !here()) return; made = null; up = true; stand(); draw(); }
 
-  function press() { if (!run) { play(0); return; } if (run.saving) return; stage.play(!stage.playing); draw(); }
+  function press() { if (!run) { play(0); return; } if (run.saving) return; stage.play(!stage.playing); run.side?.pause(!stage.playing); draw(); }
   const film = (scenes) => ({ title: 'flow', flows: true, again: true, scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
   /** From t seconds in. save: and make a video of it. */
   async function play(t = 0, save = false) {
     const T = tape(); if (!T || !stage.able() || !here()) return false;
-    const mine = ++loading, i = sceneAt(T, t = Math.max(0, Math.min(T.seconds - 0.5, t))), list = run?.list || T.scenes.map(({ s }) => (sky ? { ...s, eye: null } : { ...s }));
+    const mine = ++loading, asked = now(), i = sceneAt(T, t = Math.max(0, Math.min(T.seconds - 0.5, t))), list = run?.list || T.scenes.map(({ s }) => (sky ? { ...s, eye: null } : { ...s }));
     let kept = null; try { kept = await stage.load(film(list.slice(i, i + 2)), T.moves); } catch (e) { console.warn('[again]', e); }
     if (mine !== loading || !here() || tape() !== T) { kept?.free(); return false; }
     if (!kept) { note('This device cannot draw it.'); return false; }
-    if (!run) { before(); sound.start(); }
-    const was = run; run = { T, list, kept, next: Math.min(list.length, i + 2), busy: false, t, k: -1, struck: 0, home: was ? was.home : room(), moved: !!was?.moved, round: was?.round, saving: null, saveFrom: t, drag: false };
+    if (!run) { if (!guest) before(); } sound.start();
+    const was = run; was?.side?.stop(); run = { T, list, kept, next: Math.min(list.length, i + 2), busy: false, t, k: -1, struck: 0, home: was ? was.home : room(), moved: !!was?.moved, round: was?.round, saving: null, saveFrom: t, drag: false };
     up = true; kept.open = true; stage.ghost = () => (run ? touchAt(T, run.t) : null);
-    stage.show(kept, t - T.scenes[i].at, tick); if (save) begin();
-    stir = now(); doc.body.classList.add('flowing'); clearInterval(timer); timer = setInterval(watch, 1000); draw(); pump(); return true;
+    if (T.with) mate()?.look(true);
+    stage.show(kept, t - T.scenes[i].at + (guest ? (now() - asked) / 1000 : 0), tick); if (save) begin();      // guest: the other one did not wait while this was made ready
+    stir = now(); if (!guest) doc.body.classList.add('flowing'); clearInterval(timer); if (!guest) timer = setInterval(watch, 1000); draw(); pump(); return true;
   }
   // The next ones are joined on before they are wanted, as in the flow itself (holo-flow.js pump).
   async function pump() {
@@ -77,17 +80,19 @@ export function createAgain({ stage, sound, shelf, note, here, whose = () => '',
     const r = run; if (!r || v.gone || v.leaving) return;
     const s = r.kept.holo.scenes[v.k]; if (!s) return;
     const t = Math.min(lasts(s), stage.time - stage.from); r.t = r.T.scenes[s.n].at + t;
+    const two = r.T.with; if (two && !r.side && r.t >= two.at && r.t < two.at + two.tape.seconds - 1) { r.side = mate(); r.side?.play(two.tape, r.t - two.at); }      // a duet: the other one comes when they came
     if (r.k !== s.n) { r.k = s.n; r.strikes = [...(s.strikes || [])].sort((a, b) => a - b); r.struck = r.strikes.filter((x) => x < t - 0.1).length; pump(); }
     if (r.strikes[r.struck] <= t) { r.struck += 1; strike(); }
     const w = roundAt(r.T, r.t); if (w && w !== r.round) { r.round = w; const to = w.room || (r.moved ? r.home : null); if (to && to !== room()) { r.moved = true; enterRoom(to); } around(w.around); }
-    sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t, T: r.t, playing: stage.playing, talking: !r.saving && talking(), music: !r.saving && music() });
+    // its last seconds are the ending it had written
+    if (r.T.ending && r.t >= r.T.seconds - lastsFor(r.T.ending)) { if (!r.ended) { r.ended = true; sound.finish(r.T.ending); } } else sound.at({ holo: { scenes: { [s.n]: s }, sounds: [] }, k: s.n, t, T: r.t, playing: stage.playing, talking: !r.saving && talking(), music: !r.saving && music() });
     put(r.t / r.T.seconds); const at = clock(r.saving ? r.t - r.saveFrom : r.t); if (!r.drag && ui && ui.time.textContent !== at) ui.time.textContent = at;
     if (r.saving && r.t - r.saveFrom >= VIDEO_MOST) { note('A video is three minutes at the most, so it ends here.'); stop(true); return; }
     if (s.n === r.list.length - 1 && t >= lasts(s) - 0.02) stop(true);
   }
   /** It is over, or they closed it. keep: a video that is being made is finished, and not thrown away. */
   function stop(keep = false) {
-    loading += 1; const r = run; if (!r) return; run = null; sound.stop(); stage.ghost = null; doc.body.classList.remove('flowing', 'flowing-still');
+    loading += 1; const r = run; if (!r) return; run = null; r.side?.stop(); if (r.T.with) mate()?.look(false); sound.stop(); stage.ghost = null; if (!guest) doc.body.classList.remove('flowing', 'flowing-still');
     if (stage.film === r.kept) stage.leave();
     if (r.round) around(null); if (r.moved && r.home) enterRoom(r.home);
     if (r.saving) filmed(r.saving, keep && r.t - r.saveFrom > 0.5);
