@@ -228,10 +228,27 @@ The world had been silent since it began. [`src/game/sound.js`](src/game/sound.j
   when it turns one.
 - **Made in the browser**: a few waves and one stretch of noise; nothing is downloaded. At most 24 parts at once.
 - **It gives way**: down to under a third while the person or their AI speaks; none while a sheet is open over the game,
-  the page is out of sight, or the game is closed. On and off are under the controls (M), and kept.
+  the page is out of sight, or the game is closed. On and off are under the controls (M), and it is one switch with
+  the sound of the places an AI lives in (`src/heard.mjs`; Settings, Room, "The world can be heard").
 - **Measured, not listened to**: each sound was rendered alone and its loudness, side and pitch read (the beach about
   -30 dBFS, a step's peak -18, the loudest blast -11). Nobody has yet heard it with their ears; that is for Colin.
 - Not yet: the birds; ships' engines; the voice of a place's own light; echoes indoors; tried beside an open microphone.
+
+### The first journey (25 December 2026)
+
+The world was beautiful and called nobody anywhere. Now there is somewhere to go from the first minute, and it takes both.
+
+- **Four lights** (`src/game/journey.js`, rules only; `journey-art.js` draws them). `first`, in the void, 46 m ahead of a
+  newcomer: a ring each, a thread through the light, and it opens onto the island. `strand` goes along the beach while both
+  keep by it. `watch` is guarded by two machines. `between` has one ring on the sand and one on the water, where only light
+  can stand, and holds while the person keeps the other in sight.
+- **It takes two, and asks no mind.** The one beside them goes to its place by itself (`beside.js` `stand`), so it works for a
+  body with no mind behind it. A mind is told of the next light with a line said there (`src/there.mjs` LAMPS).
+- **Nobody can fail it.** Half done comes gently back down and waits; machines left alone lie down. Someone walking alone is
+  told that this light takes two. What is awake stays awake (`state.js` `lit`), and the controls can begin it again.
+- **Heard:** each light calls softly, louder when near, and has its own note as it wakes; all four make a chord (`sound.js`).
+- **How to look:** `test/journey.test.mjs` walks it. Played through in the page on 25 December, all four, at 17 to 24 ms a frame
+  on the M2 Air. No person has played it yet.
 
 ### It builds what you ask for (25 December 2026)
 

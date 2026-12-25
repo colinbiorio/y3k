@@ -5,12 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
+- **2026-12-25** (latest) — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
   GAME.md). Every ship is now put together from plates over a frame, with gaps, worn edges, windows set down in their
   walls, vents, fins and bare machinery, and keeps the size, seat and engines it had. From the ships list, **customize
   them** opens the shipyard: the ship turns in a hangar while its paint, trim, marks, finish, fins and drive are chosen,
   each ship keeping its own. Tests: `test/shipyard.test.mjs`; `node scripts/void-smoke.mjs yard` (and `yard small`).
-- **2026-12-25** (latest) — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
+- **2026-12-25** — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
   climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
   size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
   goes to a world one has chosen, at the speed of light and no faster, so the Moon is seconds, Mars minutes, Neptune hours,
@@ -19,12 +19,19 @@ top, and move "(latest)" to it.*
   years back (`src/game/solar/clock.js` ERA, the one place that says so): 2027 is 974 BC, and the sky is the sky of then.
   The person's AI is told where the ship is, and can be shown what is outside. Grounds other than the island's are not
   made yet. Tests: `test/space.test.mjs`.
+- **2026-12-25** — **The first journey** (`src/game/journey.js`, `journey-art.js`; GAME.md). A light stands asleep in
+  the void, and it takes two to wake it: the person, and the AI who walks beside them. It opens onto the island, where
+  three more stand along the beach, each asking the two for something else: to walk with it, to stand back to back, to
+  hold a thread of light across the water. Nobody can fail it, what is left half done waits, and no turn of a mind is
+  taken for it; its mind is told of the next light with a line said there. Tests: `test/journey.test.mjs`.
 - **2026-12-25** — **Ask for anything, and it is built** (`src/build.mjs`, `src/game/things/`; GAME.md "It builds
   what you ask for"). In the void and on the island, the person's AI designs a thing piece by piece (`<<build: …>>`: a
   shape, a size, one of 35 materials) and the world decides the rest: it weighs what that stuff weighs, falls, rests, floats
   or sinks, topples, and breaks at a joint asked for too much. It can be stood on, walked into, shoved, hauled aboard from
   the water and paddled. What stands is there on the next visit (this browser keeps it). A design is data, held to lists
   and limits, never code. Tried with real Claudes: a raft, a house, a bridge, Stonehenge. Tests: `test/build.test.mjs`.
+- **2026-12-24** — **One switch for the sound of the world** (`src/heard.mjs`). The game's sound and a place's are
+  turned off together, from the game's controls or from Settings, Room.
 - **2026-12-24** — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
   with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
   comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
@@ -33,6 +40,47 @@ top, and move "(latest)" to it.*
   bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
   outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
   fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
+- **2026-12-25** — **A place can be heard.** A place had an hour, a light and
+  weather, and was silent. Its AI writes what is heard there (`sound sea quiet`, or a few
+  notes: `src/place.mjs`), and a place that says nothing has the sounds of what is in it: a
+  sea, rain, wind over snow, a fire's embers, crickets with the fireflies. A stream, birds
+  and crickets are new, and a hologram can have them too (`src/holo-sound.mjs`). All of it
+  is made in the browser: nothing is downloaded and nothing costs anything. It is quiet,
+  waits until the page has been touched, goes down while a voice speaks, and is silent
+  while the microphone is open, over a hologram, music, the game and kode, and when the
+  page is not looked at (`src/place-sound.js`). Settings, Room, "The world can be
+  heard" is the one switch for it (`src/heard.mjs`).
+- **2026-12-25** — **It notices you.** Looked at as somebody new would, the body
+  rippled and took no notice of anyone. Now its light goes to where its attention is, and
+  its surface swells a little on that side (`src/notice.mjs`): your pointer or finger, your
+  face while you are face to face, down at what you type, straight at you while either of
+  you speaks, up and aside while it thinks. Left alone it glances about and comes back to
+  you. No model is asked and nothing is sent. Not while a hologram, a made body or the
+  mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
+  its form: "we can always make it even better". Not tried on a real phone.
+- **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
+  mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
+  or in a talk) and it makes the place that is in it. The picture is drawn again small
+  first, without what a camera writes into a file, such as where it was taken; it goes to
+  the mind you chose and the site does not keep it. Once any place stands, the page takes
+  a picture of it with the body left out (`src/environments.js` picture), shows that to
+  the same mind once, beside yours if you gave one, and what it writes again changes
+  around you. That is one more request for each place: Settings, Room, "It looks at what
+  it made" turns it off, and `/place undo` puts the last change back. And `mist`: low
+  cloud that fills a valley and is a sea from above, since clouds built of balls never
+  looked like cloud. In a bright place most of its dust takes deep colour (`src/body.js`
+  uDay): against a noon sky a body of light was all but gone. And a bright place goes
+  down like a theatre's lights while a hologram plays. Tried with real Claude Opus on
+  four pictures. Most came nearer to
+  their picture when mended and one garden came out plainer, which is why there is an
+  undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
+  free model.
+- **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
+  Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
+  rehearsal rests about every millisecond of work, and one film may ask only so
+  much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
+  so far). Past that the rest of a scene's movement is left out, and the page
+  says so in a line.
 - **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
   Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
   look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
@@ -53,6 +101,26 @@ top, and move "(latest)" to it.*
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
   met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
   walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
+  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
+  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
+  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
+  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
+  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
+  with a stand-in mind. Test: `test/ask-it.test.mjs`.
+- **2026-12-24** — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
+  voice sounds like coming back into the microphone is remembered from one reply to the next while the microphone is open
+  (`src/cutin.mjs` `createStartle`), and where the page plays the voice itself (a voice service, or the voice kept on the
+  device) it is measured against what was playing a moment ago (`src/voice.js` `loud()`), so a word in one of its own pauses
+  stands out. In the real page with recordings as the microphone, 12 of 12 quick words were caught, within half a second,
+  and none of its own; turning the volume up can cost one pause for nothing. With the browser's own voice the page cannot know
+  what it plays, and a word is lost more often when the speakers are as loud as the person. And whether to cut in on somebody
+  is answered as the words are written (`src/mayi.mjs` `decided`): Claude Code took two seconds more to close the turn. The
+  question now says to look first at what was said before.
+- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
+  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
+  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
@@ -119,7 +187,6 @@ top, and move "(latest)" to it.*
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
-- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes

@@ -21,6 +21,7 @@ import { BEATS, NAMED_DIR, shapeFrom } from './tags.mjs';
 import { createSwarm, epsOf } from './pendulum.js';
 import { standOn } from './make.mjs';
 import { easeForSeconds, flashPeriod } from './score.js';
+import { createNotice } from './notice.mjs';
 import { reducedMotion } from './motion.js';
 import { askedStill } from './motion.js';
 import { createBreath } from './breath.js';
@@ -1126,6 +1127,8 @@ vec3 shapeApply(vec3 p, vec3 dir, float u, float t, float rnd, float az, float R
 
 const VERT = /* glsl */`
 
+uniform float uDay; varying float vDay;
+uniform vec3 uNotice;
 uniform float uTime,uAmp,uFreq,uSize,uRadius,uAudio,uGlitch,uPlasma,uPointK;
 // WHERE ALONG ITS OWN PATH THE FIELD IS. The noise used to be sampled at
 // z = uTime*uSpeed, and uSpeed eases on every mood and is kicked by every beat
@@ -1241,6 +1244,7 @@ void main(){
   float g=uGlitch*sin((aRand*40.0)+uTime*8.0)*step(0.7,fract(aRand*13.0+uTime*0.5));
   float disp=n*uAmp*(1.0+uAudio*1.6)+g*0.25;
   gShade = clamp(disp*1.5+0.5,0.0,1.0);   // the light, for @lit — the same number vShade gets below, needed before the ladder runs
+  disp += dot(uNotice, uNotice) > 0.0 ? length(uNotice) * exp(3.2 * (dot(dir, normalize(uNotice)) - 1.0)) : 0.0;   // it leans to what it notices (notice.mjs)
   vec3 pos=dir*(uRadius+disp);
   // THE POSTURE. Off by default and free when off — one uniform compare. The
   // mood's own displacement rides ALONG the new surface rather than being
@@ -1447,6 +1451,7 @@ void main(){
   // colour rather than white or nothing
   vSat=clamp(vSat + cTint.y, 0.0, 1.0);
   vVal=clamp(vVal * (1.0 + cTint.z * 0.9), 0.0, 1.0);
+  vDay=uDay*smoothstep(0.30,0.42,fract(aRand*31.7));   // the greater part of the dust, in a bright place
   vDim=clamp(1.0 - cTint.w, 0.0, 1.0);        // the dim move, spent in the fragment as alpha
   // THE FLASH: a smooth fall to 40% and back once a period, computed here from
   // uTime so the fragment needs no clock. It was a hard switch between 5% and
@@ -1462,6 +1467,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 
+varying float vDay;
 uniform float uDotFade,uPaint;
 // THE TRAIL'S TWO. uPre is 0 for the body and 1 for the trail pass: the trail
 // buffer accumulates with MAX, which ignores blend factors entirely, so its
@@ -1518,6 +1524,12 @@ void main(){
   // a bright sky the cloud reads as backlit translucent dust, not a black disc
   col += uEnvGlow * (0.35 + 0.75 * (1.0 - vShade));
   float alpha=edge*(0.40+0.60*vShade)*uDotFade*vFlash*vDim;
+  // IN DAYLIGHT IT IS COLOUR, NOT LIGHT (24 Dec 2026). Against a bright sky a field of near-white dots was all but gone.
+  // There most of them take deep ink of their own hue; the rest stay light, so it is seen before a dark hill too.
+  if (vDay > 0.001) {
+    float hi = max(col.r, max(col.g, col.b)); vec3 ink = mix(hsv2rgb(vec3(vHue, 0.78, 1.0)), col / max(hi, 1e-3), mix(0.35, 1.0, uPaint));   // a colour it was painted stays that colour
+    col = mix(col, ink * ink * mix(0.10, 0.42, vShade), vDay); alpha = mix(alpha, edge * mix(0.62, 0.95, vShade) * uDotFade * vFlash * vDim, vDay);
+  }
   col = mix(col, vGuide.rgb, vGuide.a) * vGuideE.x;
   alpha = mix(alpha, edge * 0.86, vGuide.a) * vGuideE.y;
   alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
@@ -1685,6 +1697,7 @@ function coreColorFor(key) {
 const LINE_VERT = /* glsl */`
 
 uniform float uAmp,uFreq,uRadius,uAudio;
+uniform vec3 uNotice;
 uniform vec3 uMotionAt;                 // the body's own noise phase (see VERT), by reference
 uniform float uOct;                     // and its octave ceiling, so the web never out-details the dots
 uniform float uMesh,uCount;             // the mesh remap, shared by reference with the body
@@ -1740,6 +1753,7 @@ void main(){
   float disp=n*uAmp*(1.0+uAudio*1.6);
   vSh=clamp(disp*1.5+0.5,0.0,1.0);
   gShade = vSh;                         // the light, for @lit — the web's disp has no glitch term, so its @lit is a hair off the dots'
+  disp += dot(uNotice, uNotice) > 0.0 ? length(uNotice) * exp(3.2 * (dot(dir, normalize(uNotice)) - 1.0)) : 0.0;
   vW=aW;
   vec3 pos=dir*(uRadius+disp);
   if (uShapeMix > 0.001) {
@@ -2819,6 +2833,8 @@ export function createBody(container) {
     uPinchB: { value: new THREE.Vector4(0, 0, 1, 0) }, uPinchBV: { value: new THREE.Vector3() },
     uOffset: { value: new THREE.Vector3(0, 0, 0) },
     uScatter: { value: new THREE.Vector3(0, 2.4, 1.35) },   // amount, halfW, halfH — see SHAPE_GLSL
+    uNotice: { value: new THREE.Vector3() },   // which way it attends, and how far it swells there (notice.mjs)
+    uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
     uPre: { value: 0 }, uInk: { value: 1 },   // the body's own pass: unchanged
     // The shape stack. uShapeTime runs off a SHARED wall clock, not uTime:
     // uTime accumulates each frame's own step per tab, so two people watching one
@@ -3126,7 +3142,7 @@ export function createBody(container) {
     uniforms: {
       ...carryUniforms(),
       uMotionAt: uniforms.uMotionAt, uOct: uniforms.uOct, uAmp: uniforms.uAmp, uFreq: uniforms.uFreq,
-      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio,
+      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio, uNotice: uniforms.uNotice,
       uCondense: uniforms.uCondense, uOffset: uniforms.uOffset, uScatter: uniforms.uScatter,
       // BY REFERENCE, every one of them: LINE_VERT keeps its own uniform map,
       // so any shape uniform left out here would silently never reach the web.
@@ -3194,7 +3210,7 @@ export function createBody(container) {
       // edges would sit on a sphere the body had already left.
       ...carryUniforms(),
       uMotionAt: uniforms.uMotionAt, uOct: uniforms.uOct, uAmp: uniforms.uAmp, uFreq: uniforms.uFreq,
-      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio,
+      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio, uNotice: uniforms.uNotice,
       uCondense: uniforms.uCondense, uOffset: uniforms.uOffset, uScatter: uniforms.uScatter,
       uShapeMix: uniforms.uShapeMix, uShapeId: uniforms.uShapeId, uShapeA: uniforms.uShapeA,
       uShapeB: uniforms.uShapeB, uShapeTime: uniforms.uShapeTime,
@@ -3246,6 +3262,21 @@ export function createBody(container) {
       out.near = 1; out.nx = _feel.x / by; out.ny = _feel.y / by;
     }
     return out;
+  }
+
+  // IT NOTICES YOU (notice.mjs). Its light goes to where its mind is and its surface swells on that side; the eyes of a
+  // body are read twenty times a second and eased every frame. Not while a film, a made thing or the mirror has the body,
+  // and not for a person who asked for stillness.
+  const notice = createNotice(), _way = new THREE.Vector3(), _turn = new THREE.Quaternion();
+  let sensed = null, sensedAt = 0;
+  function attention(dt, now) {
+    const on = !askedStill() && !standing && !stage.on && !stage.mirroring;
+    if (on && now - sensedAt > 0.05) { sensed = senses(); sensedAt = now; }
+    const g = notice(dt, sensed, on), R = uniforms.uRadius.value;
+    rig.getWorldQuaternion(_turn).invert();
+    _way.set(g.x, g.y, g.z).applyQuaternion(_turn).normalize();
+    uniforms.uNotice.value.copy(_way).multiplyScalar(on || g.care > 0.002 ? 0.11 * R * g.care * Math.min(1, Math.hypot(g.x, g.y) * 1.6) : 0);
+    core.position.set(g.x, g.y, 0).multiplyScalar(0.42 * R * Math.min(1, g.care * 1.4)).applyQuaternion(_turn);
   }
 
   // Pull the camera back so the whole sphere fits whichever FOV axis is tighter
@@ -4011,6 +4042,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
+    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving);   // a film has the house lights down
     bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
@@ -4071,6 +4103,7 @@ export function createBody(container) {
       lit[i].m.material.opacity = env * 0.85 * (0.92 + 0.08 * Math.sin(uniforms.uTime.value * 3 + lit[i].born));
     }
 
+    attention(step, performance.now() / 1000);
     if (core.visible) {
       const a = uniforms.uAudio.value;
       core.scale.setScalar((0.5 + a * 0.7) * (0.95 + 0.05 * Math.sin(uniforms.uTime.value * 1.6)) * (0.55 + 0.45 * coreNow) * (1 - 0.6 * uniforms.uShapeSoft.value));   // a form is seen by its motes: the core steps back inside one
@@ -4669,6 +4702,8 @@ export function createBody(container) {
     // The same photographs, one world a frame, cached for the page:
     // -> Promise<Array<{ id, url }>>. What the Room tab should use.
     envThumbnailsAsync: (n) => envs.thumbnailsAsync(n),
+    placeNow: () => envs.place,                  // the place that is on, as read, or null (src/place-sound.js)
+    placePicture: (w, h) => envs.picture(w, h),   // where it is, without it (src/places.js)
     // what it feels now, for a body it has elsewhere (game/beside.js): its mood, its colours, and its voice while it speaks
     heart: () => ({ mood: currentMoodName, tints: (SCHEME_BY_KEY[currentSchemeKey] || SCHEMES[0]).preview, speaking: speakingBoost > 0, level: audioLevel }),
     setMood(name) {
