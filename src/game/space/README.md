@@ -4,9 +4,19 @@ Colin, 25 December 2026: go to any star; a place does not exist until somebody g
 They named it **first light**. A place nobody has reached is *unlit*; the first arrival gives it first light; then it is *lit*. It
 holds for a star system, a planet and the ground. First to work, start to end: board, take off, fly between our own planets.
 
-**Built so far: only the Earth's two pictures** (`maps/`, made by `scripts/space/earth.py`). Nothing here is drawn or flown yet.
+**Built (25 December 2026):** boarding, leaving the air, flying among the 34 bodies of our own system, journeys at the speed of
+light, home again; from the map too. **Not built:** any ground but the island's, any other star, and the shared universe
+(`universe.mjs`): what is below about those is the design.
 
-## The design, not yet built
+- `door.js` is all that `../view.js` holds of it (its lines there are marked SPACE); the rest is fetched by the first ship to climb.
+- `sol.mjs` where everything is, `flight.mjs` the ship and its journeys, `site.mjs` the name of a place: pure, `test/space.test.mjs`.
+- `draw.js` the sky and the worlds; `space.js` the ship, the names, the list, the way home, what is kept (`y3k.space`).
+- The time is `../solar/clock.js`'s: 3,000 years back. Every sum was checked there (VSOP87, ELP2000, the fitted moons, the poles).
+- Measured on the M2 Air (1440 x 860, two pixels a point): 16.7 ms a frame, one world in seven asking for fewer pixels a while.
+- Chosen, not measured: how bright the picture is, the air's strength (AIRS), the grain and craters under what a map can hold.
+- Known: the clouds are one real day's (21 September 2026); Pluto's far side is as bare as its map; no ship stops between two worlds.
+
+## The design
 
 - **Files.** `site.mjs` (pure): cleanSite, siteOf(s) -> { g, air, brine, water, sea, name }; sites are `star/body/lat,lon`,
   `sol/earth/-31.55,159.08` is the island, `void` the void. `flight.mjs` (pure): the ship. `draw.js` (three): the sky and bodies.

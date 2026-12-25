@@ -5,7 +5,22 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
+- **2026-12-25** (latest) — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
+  climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
+  size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
+  goes to a world one has chosen, at the speed of light and no faster, so the Moon is seconds, Mars minutes, Neptune hours,
+  on the real clock and also while one is away; it may be turned or given up on the way. Let go near a world and the ship
+  falls round it as it would. "Home" comes down through the air to the island. The map has it too. The year is now 3,000
+  years back (`src/game/solar/clock.js` ERA, the one place that says so): 2027 is 974 BC, and the sky is the sky of then.
+  The person's AI is told where the ship is, and can be shown what is outside. Grounds other than the island's are not
+  made yet. Tests: `test/space.test.mjs`.
+- **2026-12-25** — **Ask for anything, and it is built** (`src/build.mjs`, `src/game/things/`; GAME.md "It builds
+  what you ask for"). In the void and on the island, the person's AI designs a thing piece by piece (`<<build: …>>`: a
+  shape, a size, one of 35 materials) and the world decides the rest: it weighs what that stuff weighs, falls, rests, floats
+  or sinks, topples, and breaks at a joint asked for too much. It can be stood on, walked into, shoved, hauled aboard from
+  the water and paddled. What stands is there on the next visit (this browser keeps it). A design is data, held to lists
+  and limits, never code. Tried with real Claudes: a raft, a house, a bridge, Stonehenge. Tests: `test/build.test.mjs`.
+- **2026-12-24** — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
   with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
   comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
   AI speaks, and has a switch under the game's controls. Tests: `test/game-sound.test.mjs`.

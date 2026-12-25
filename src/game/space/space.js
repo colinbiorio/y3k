@@ -118,7 +118,7 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     if (u >= 1) guide = null;
   }
   function keep() { sinceSave = 0; try { const f = keepFlight(F); storage?.setItem?.(SPACE_KEY, JSON.stringify({ v: 1, in: !gone, flight: f, target })); } catch { /* it is still flown */ } }
-  let gone = false, homing = false, braked = false;
+  let again = () => {}, gone = false, homing = false, braked = false;
 
   const V = new THREE.Vector3(), IQ = new THREE.Quaternion(), WHITE = new THREE.Color(1, 1, 1);
   function labels(w, h) {
@@ -140,10 +140,12 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     mark.hidden = !(T && T.on && T.px < h * 0.4); if (!mark.hidden) { const s = Math.max(26, 2 * T.px + 16); mark.style.transform = `translate(${(T.x - s / 2).toFixed(1)}px, ${(T.y - s / 2).toFixed(1)}px)`; mark.style.width = mark.style.height = `${s.toFixed(0)}px`; }
     to.hidden = !(T && !T.on); if (!to.hidden) { const a = Math.atan2(-T.dir[1], T.dir[0]), m = Math.min(w, h) * 0.3; to.style.transform = `translate(${(w / 2 + Math.cos(a) * m).toFixed(1)}px, ${(h / 2 + Math.sin(a) * m).toFixed(1)}px) rotate(${a.toFixed(3)}rad)`; }
   }
+  // what it is by: the world whose pull rules there; out between the planets, the nearest
+  const beside = (p) => { const b = sys.by[F.near]; return b === sys.star && gap(b, p) > 60 * b.r ? nearest(sys, p) : { b, high: gap(b, p) }; };
   function line() {
-    const p = at(), J = F.journey, N = nearest(sys, p);
+    const p = at(), J = F.journey, N = beside(p);
     if (J) { const a = along(J, ms); return `to ${the(sys.by[J.to].name)} · ${clockWords(a.left)} · ${farWords(a.rest)} left · ${speedWords(a.v)}`; }
-    const v = guide ? len(F.v) : F.orbit && F.idle > 1.2 ? orbitSpeed(F, sys) : len(F.v), where = N.high < 60 * N.b.r ? `${farWords(N.high)} from ${the(N.b.name)}` : `${farWords(N.high)} from ${the(N.b.name)}`;
+    const v = guide ? len(F.v) : F.orbit && F.idle > 1.2 ? orbitSpeed(F, sys) : len(F.v), where = `${farWords(N.high)} from ${the(N.b.name)}`;
     return `${where} · ${F.orbit && F.orbit.in > 0.5 ? 'going round it at ' : ''}${speedWords(v)}`;
   }
   function hint() {
@@ -197,8 +199,8 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     glow.position.copy(hull.position).addScaledVector(V.set(...aheadOf(F.q)), S.length * 1.2); glow.intensity = 1.6 * light; fill.intensity = 0.06 + 0.5 * light;
     const ek = 0.10 + 0.75 * seen + 0.25 * Math.min(1, shine.intensity) + 0.3 * light; if (Math.abs(ek - envK) > 0.02) { envK = ek; for (const x of mats) x.m.envMapIntensity = x.k * ek; }
     // ---- the picture
-    sky.draw(sys, p, camera, { dt, light, way: a ? a.way : light > 0.01 ? aheadOf(F.q) : null, t: clock });
-    renderer.clearDepth(); renderer.render(scene, camera);
+    again = (d = 0) => { sky.draw(sys, p, camera, { dt: d, light, way: a ? a.way : light > 0.01 ? aheadOf(F.q) : null, t: clock }); renderer.clearDepth(); renderer.render(scene, camera); };
+    again(dt);
     labels(w, h); veil.style.opacity = Math.max(0, 1 - clock / 1.6).toFixed(3); if (!list.hidden && clock > listAt) { listAt = clock + 5; const f = document.activeElement?.dataset?.to; draw(); if (f) list.querySelector(`[data-to="${f}"]`)?.focus({ preventScroll: true }); }
     if ((sinceSave += dt) > 4) keep();
   }
@@ -209,6 +211,6 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); root.classList.remove('space-listing');
     if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); sky.dispose(); renderer.autoClear = true;
   }
-  return { frame, dispose, hint, line, ship, choose, go, showList, camera, sh, flight: F, sys, set thr(v) { if (F.journey && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing; }, get listing() { return !list.hidden; },
-    read: () => ({ near: F.near, high: nearest(sys, at()).high, by: nearest(sys, at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
+  return { frame, again: () => again(1e-6), dispose, hint, line, ship, choose, go, showList, camera, sh, flight: F, sys, set thr(v) { if (F.journey && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing; }, get listing() { return !list.hidden; },
+    read: () => ({ near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }
