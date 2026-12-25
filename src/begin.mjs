@@ -7,7 +7,7 @@
 // Two rules hold here, on the page, whatever its reply says. What the person's own words asked for starts, and anything
 // else is only a small card with two buttons, because a reply can also be moved by a page it has read. And either way
 // what spends their plan or opens their camera goes through its own sheet first, as when it is typed.
-import { GOD_IDS, godCalled, godName } from './gods.mjs';
+import { GOD_IDS, godCalled, godName } from './god-names.mjs';
 
 export const BEGINS = ['flow', 'duet', 'face', 'mirror', 'again', 'films', 'end'];
 /** "duet nedjem" → { what: 'duet', with: 'nedjem' } · null for anything it cannot begin. */

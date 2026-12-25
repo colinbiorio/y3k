@@ -55,6 +55,10 @@ await ok('it is told what there is and what is on, by name, and the page can say
   assert.equal((read('server.mjs').match(/BEGIN_HINT\(user\.username, beginsFrom\(beginsAsked\)\)/g) || []).length, 2, 'both routes'); assert.equal((read('src/brain.js').match(/body\.begins = b/g) || []).length, 2);
   assert.doesNotMatch(read('holograms.mjs'), /they can type \/flow/);
 });
+await ok('naming the gods brings none of the city with it', async () => {
+  const g = await import('../src/gods.mjs'), n = await import('../src/god-names.mjs'); assert.deepEqual(g.GOD_IDS, n.GOD_IDS); for (const id of n.GOD_IDS) assert.equal(g.godName(id), n.godName(id));
+  for (const f of ['src/begin.mjs', 'src/duet.js', 'src/god-names.mjs']) assert.doesNotMatch(read(f), /from '[^']*(?:gods\.mjs|game\/)/, f);
+});
 await ok('the page sends each the way a typed word goes, so the same sheet asks', () => {
   const m = read('src/main.js'), at = m.indexOf('const begins = createBegins({'), s = m.slice(at, m.indexOf('\n});', at));
   assert.match(s, /flow\.start\(\)/); assert.match(s, /flow\.two\(b\.with/); assert.match(s, /askFace\('\/' \+ b\.what\)/); assert.doesNotMatch(s, /setMeet\(true\)|consent\(/);
