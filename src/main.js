@@ -3074,7 +3074,7 @@ function wished(h, picture = null) { if (h?.place) places.ask(h.place, picture);
 const flow = createHoloFlow({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
   here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
-  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
+  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), music: () => !!music.state().playing || !!music.spectrum, room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
 });
@@ -3086,6 +3086,8 @@ let typedAt = 0;
 chatInput.addEventListener('input', () => { typedAt = performance.now(); });
 body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing(), ...(meetWanted ? meeting(perceive.snapshot().head, performance.now()) : null) }));
 try { if (localStorage.getItem('y3k.meet') === '1' && remembered('face')) setMeet(true); } catch { /* private mode */ }
+// What the flow moves to (song.mjs): music they are playing or sharing here, or else the microphone while they have it open.
+body.setHears(() => (viewing() ? null : music.spectrum || voice.spectrum()));
 // A PHONE LEFT ALONE DRAWS HALF AS OFTEN (ease.js): never while either of them is speaking, or anything here is being watched.
 createEase({ gfx, busy: () => {
   const b = document.body.classList, f = body.stage.feels;

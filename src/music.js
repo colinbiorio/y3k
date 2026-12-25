@@ -201,6 +201,7 @@ export function createMusic({ onChange } = {}) {
     async listenToRoom() { await ear.listenToMic(); listening = true; earOn = 'room'; earPaused = false; emit(); },
     async listenToTab() { await ear.listenToTab(); listening = true; earOn = 'room'; earPaused = false; emit(); },
     stopListening() { ear.stop(); listening = false; earOn = ''; earPaused = false; emit(); },
+    get spectrum() { return ear.spectrum; },
     describeSound: () => describe(ear.read()),
     // What it heard as MUSIC — notes, key, the honest "chords" reading. Kept
     // separate from describeSound the same way measured sound is kept separate

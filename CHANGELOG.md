@@ -9,6 +9,16 @@ top, and move "(latest)" to it.*
   over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
   four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
   `test/game.test.mjs`.
+- **2026-12-25** — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
+  on a table, heard by a microphone the person already has open, or music they are playing or sharing here:
+  - **Everything leans to it.** Sound goes out from the middle of the picture as it is heard, the low notes in what is low and the high in what is high.
+  - **A scene can dance**: `loud`, `low`, `high`, `hit` (each beat) and `song(f, ago)`, one of sixteen pitches up to three seconds back, so a tune can be hills
+    that come toward you, or a crowd in which each jumps to its own note. Its mind is taught these. A hologram can read them too.
+  - **It stays on this page.** It is worked out from one picture to the next and only drawn. Nothing is kept or sent, its mind is told only that there may be
+    music, never whether there is, and it stops as the microphone's light goes out. The microphone's notice is as it was, and `test/song.test.mjs` holds this to it.
+  - **It cannot flash**: no number of it can rise twice in 0.36 seconds, whatever is played, and every scene is rehearsed with music as fast as that.
+  - While music of theirs plays, the flow's own sounds go nearly quiet.
+  - A scene that bursts and leaves a few sparks is over too (`gone`): it was ten seconds of nearly nothing.
 - **2026-12-25** — **A fifth god in the ancient city: Seshem, a hound who knows every way there** (`src/game/city/seshem-life.js`, `seshem.js`,
   `paths.js`; CITY.md "Seshem's ways"). He comes to meet whoever arrives. Stay by him, or ask him for a place, and he leads the way: ahead, looking back, waiting, and
   leaving prints of light to follow. He knows ten places. Nothing thrown at him finds him there; he takes it for a game. With an AI connected he answers in a few warm words.
