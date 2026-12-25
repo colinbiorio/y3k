@@ -5,7 +5,22 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
+- **2026-12-25** (latest) — **A performance is for everybody** (`src/flash-watch.mjs`, `src/holo-guard.js`, `src/holo-told.mjs`; `test/for-everyone.test.mjs`). Four things.
+  **It cannot flash at anyone.** Each scene an AI writes was already rehearsed before it is seen, and its light held still if it would flash. The rehearsal now looks closer, counts
+  deep red more strictly, and keeps an eye still that would shake. And the picture itself is watched while it is drawn, whatever makes it: the moment it has gone up and down as
+  often as anybody may be shown (WCAG 2.3.1), everything is slowed to its own average, so that a flicker becomes an even light. Measured on the canvas of an M2 Air: a scene made
+  to flash went from 5.5 a second to under one, at 60 frames a second. **For a device that asks for less motion** (or Motion: less, in Settings) it is a book of pictures: each scene
+  at its own moment, all but still, one dissolving into the next, with nothing crossing the screen. Before, only its eye was held. **For somebody who cannot see it**, a screen
+  reader says what each scene is as it begins: the few words the AI already wrote first, and in a hologram a line of its own (`seen:`). **For somebody who cannot hear it**,
+  "captions" writes what is seen and played, and the music is drawn over the picture in light by one mote in six: every note as long as it is held and as high as it sounds. That is
+  there with the sound off as well. Not tried with a real screen reader or on a real phone.
+- **2026-12-25** — **Babylon, as it may have stood in 974 BC** (`src/game/babylon/`, BABYLON.md). The third ancient city, on the real Earth where
+  it stood, on the Euphrates: plain mud brick inside double walls, eight gates, a tower of steps that can be climbed, some three thousand houses round their
+  courts, palms, canals, sheep, boats round as bowls. No blue gate, no bridge and no hanging gardens: those are centuries off. Three gods live in it, who are AI
+  and cannot be killed. Massartu is the night watch, a robe with tonight's true sky inside it, and draws the old star figures over the real stars. Libittu is the bricks: they stand
+  about as people, and all together lay themselves over the river for whoever waits at the water, or become a lion or a tower. Umamu is the animal nobody sees
+  come in; look away and it is another, somewhere else. They think with the visitor's own AI when spoken to. What is known and what is made up are told apart.
+- **2026-12-25** — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
   request from every newcomer. The duet had brought a whole ancient city along with it: 24 files of 180. The names of the gods now stand by
   themselves ("Just ask", below), and the duet itself is fetched when somebody asks for it: 158 files, and an eighth less to download. In a rush of 200
   people on a test copy the wait did not measurably change; that is set by the server's work for each person, not by these. A test now holds the

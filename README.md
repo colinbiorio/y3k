@@ -49,6 +49,10 @@ of its own, hosted by their account. The rails around the room are its places.
   Before a bright sky each mote looks at how bright it is behind itself, and stands out from it (`behind` in `src/place-stage.js`).
 - **Just ask** (`src/begin.mjs`): the flow, a duet, face to face, the mirror and the last performance again begin from ordinary words, by a mark in a
   reply (`<<begin: flow>>`). What they asked for starts; what the presence thought of itself is a card. Sheets that ask before it spends or opens a camera stand as they were.
+- **A performance is for everybody** (`test/for-everyone.test.mjs`): a film or a flow cannot flash at anyone, whatever an AI writes. Each scene is rehearsed before it is seen (`src/holo.mjs`
+  `rehearsing`), and the picture is watched as it is drawn and slowed if it must be (`src/flash-watch.mjs`, `src/holo-guard.js`): anything new that draws on the stage goes through both. Less motion
+  is still pictures that dissolve (`src/holo-stage.js` `pictureAt`). `src/holo-told.mjs` tells a screen reader what each scene is and writes the captions; with them, or with the sound off, the
+  music is drawn in light. A hologram's `seen:` line, and the words after the colon in a flow, are what somebody who cannot see it is told.
 - **A duet** (`src/duet.js`) — `/duet`, or `/duet nedjem`: one of the city's gods beside it on the same stage, each writing its own body
   and shown the other's score. Two flows, two stages, one eye.
 - **What it turns into by itself** (`src/quiet-life.mjs`): small pieces its AI wrote for its own body, at rest, while it
