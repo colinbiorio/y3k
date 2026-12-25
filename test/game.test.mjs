@@ -1272,7 +1272,7 @@ ok('while the sheet is open the body poses: the hands are not read, it is made a
   assert.ok(view.includes('K.figure = made; K.worn = worn(st); K.size = null; standT = 0;'), 'a new body is measured again');
   assert.match(view, /kind: st\.kind, look: \{ \.\.\.st\.looks\[st\.kind\] \}, posing: !!chooser\?\.isOpen\(\), facing: K\.body\.yaw, seen: seen\(\)/, 'what the smoke reads');
   const smoke = read('scripts/void-smoke.mjs');
-  assert.ok(smoke.includes('<desk|pad|phone|bodies|fine>')); assert.ok(smoke.includes('each of the 125 options put on once'));
+  assert.ok(smoke.includes('<desk|pad|phone|bodies|fine>')); assert.ok(smoke.includes('every option put on once'));
   assert.ok(smoke.includes('keeps its way out in reach, its rows scrolled to their end'));
 });
 

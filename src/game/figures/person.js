@@ -7,15 +7,15 @@ import { lively } from './life.js';
 import { tailor } from './garb.js';
 import { dress } from './wear.js';
 import { threadStuff, clothStuff, skinStuff, eyeStuff, hairStuff, lashStuff } from './stuffs.js';
-import { SKIN, DYE } from '../kinds.js';
+import { SKIN, DYE, EYES, TINT, LINEN, THREAD, OWN } from '../kinds.js';
 import { createBiped } from '../bodies/biped.js';
 import { bodyOf } from '../bodies/common.js';
 import { kit, cloth } from '../shape.js';
 
-export function createPerson({ who = {}, tone = '#c08a63', hair = '#1c1310', iris = '#4a3020', scale = 1, lite = false, bare = 1, style = 'crop', wear = 'coat', dye = '#8f4a2c', gleam = '#ffcf7a', as = null, seed = 1, brows = 1, beard = 0, freckle = 0, hat = null, eye: eyeAt = null } = {}) {
+export function createPerson({ who = {}, tone = '#c08a63', hair = '#1c1310', iris = '#4a3020', scale = 1, lite = false, bare = 1, style = 'crop', wear = 'coat', dye = '#8f4a2c', linen = null, gleam = '#ffcf7a', as = null, seed = 1, brows = 1, beard = 0, freckle = 0, hat = null, eye: eyeAt = null } = {}) {
   const shape = shapeOf(who), rig = createBiped({ scale, ...measures(shape) }), K = kit(), B = createBones(rig, shape), body = shape.body, nor = normalsOf(body), e = shape.eyes[0], k = e[3] / 0.0145;
   shape.bodyNormals = nor;
-  const thread = K.mat(threadStuff({ color: gleam, lite })), T = tailor({ rig, K, B, shape, lite, scale }), after = dress(T, wear, { rig, K, lite, dye, thread, shape, as }), seen = T.sew(); for (const f of after) f();
+  const thread = K.mat(threadStuff({ color: gleam, lite })), T = tailor({ rig, K, B, shape, lite, scale }), after = dress(T, wear, { rig, K, lite, dye, linen, thread, shape, as }), seen = T.sew(); for (const f of after) f();
   const skin = new Float32Array(4 * body.n);
   for (let v = 0; v < body.n; v++) {
     const x = Math.abs(body.pos[3 * v]), y = body.pos[3 * v + 1], z = body.pos[3 * v + 2], q = [x - e[0], y - e[1], z - e[2]].map((c) => c / k); let head = 0, fing = 0; for (let j = 0; j < 4; j++) { const n = BONES[body.bi[4 * v + j]][0]; if (/^(head|jaw|lid|under|brow)/.test(n)) head += body.bw[4 * v + j]; if (/^f\db/.test(n)) fing += body.bw[4 * v + j]; }
@@ -54,13 +54,16 @@ function hatOf(S, H) {
 }
 
 // THE HUMAN KIND (../kinds.js): its five choices, as a person. `as` is somebody of the town (../folk.js bodyOfWords), in clothes of their own.
-const HAIR = { sand: '#2c1d15', ochre: '#1e1511', sienna: '#16110e', umber: '#0f0c0b', pearl: '#54392a' }, IRIS = { sand: '#4a3020', ochre: '#3a2416', sienna: '#2e1b10', umber: '#24150d', pearl: '#54705f' };
+const HAIR = OWN.tint, IRIS = OWN.eyes, GLEAM = OWN.thread;           // what goes with a skin and with a dye (../kinds.js)
 // a build: its height, and what it does to the shape (./flesh-read.js)
 const BUILDS = { even: [1, { man: 0.1 }], slight: [0.93, { man: -0.85, wide: 0.97, limb: 0.95 }], lean: [1.05, { man: 0.35, wide: 0.95, deep: 0.93, limb: 0.9, cheek: 0.7 }], broad: [1.03, { man: 1, wide: 1.08, deep: 1.05, limb: 1.08, jaw: 0.7 }], heavy: [0.98, { man: 0.6, wide: 1.08, deep: 1.18, limb: 1.14, belly: 0.9, jaw: 0.4 }] };
-const PEOPLE = { sand: { south: 0.2, nose: 0.4 }, ochre: { south: 0.35, east: 0.15, lips: 0.2 }, sienna: { south: 0.75, lips: 0.3 }, umber: { south: 1, lips: 0.4 }, pearl: { nose: 0.2, cheek: 0.2 } }, GLEAM = { rust: '#ffcf7a', indigo: '#ffd896', moss: '#ffe08a', bone: '#ffc46a', charcoal: '#ffd28a' };
+const PEOPLE = { sand: { south: 0.2, nose: 0.4 }, ochre: { south: 0.35, east: 0.15, lips: 0.2 }, sienna: { south: 0.75, lips: 0.3 }, umber: { south: 1, lips: 0.4 }, pearl: { nose: 0.2, cheek: 0.2 }, honey: { south: 0.1, east: 0.8, nose: -0.2 }, clay: { south: 0.4, east: 0.4, nose: 0.5, cheek: 0.4 }, ebony: { south: 0.95, lips: 0.3, cheek: 0.4 } };
+// a face, over what its people and its build made of it
+const FACES = { open: { eyes: 2.2, brow: -1.2, jaw: -0.6, cheek: 0.3, smile: 1.2, lips: -0.3, nose: -0.6 }, strong: { jaw: 1.7, brow: 1.8, nose: 1.4, cheek: 0.8, smile: -0.5, lips: -0.4, eyes: -0.5 }, soft: { jaw: -1.4, cheek: -1.2, lips: 1.5, nose: -1.9, brow: -0.9, eyes: 0.9 }, fine: { cheek: 1.7, jaw: -1.5, nose: 0.2, lips: -0.6, eyes: 1.1, brow: -0.2 }, long: { nose: 2.4, cheek: 1.2, jaw: 0.6, brow: 1.0, lips: -0.6, eyes: -0.6 }, elder: { age: 1, nose: 1.4, cheek: 0.9, smile: 0.8, lips: -0.5, brow: 0.4 } };
 export const TALL = 0.955;                    // these bodies are drawn so much smaller than they were measured: as high as the human always stood
 export function personOf(look, { lite = false, as = null } = {}) {
   const [tall, form] = BUILDS[look.build] || BUILDS.even, of = SKIN[look.skin] ? look.skin : 'sand', h = as ? as.seed || 1 : 1, r = (n) => { const s = Math.sin(h * 12.9898 + n * 78.233) * 43758.5453; return s - Math.floor(s); }, own = as ? { nose: r(1) * 2.4 - 0.9, jaw: r(2) * 2 - 1, brow: r(3) * 1.6 - 0.5, cheek: r(4) * 2 - 0.8, lips: r(5) * 1.8 - 1, eyes: r(6) * 2 - 1, smile: 1.7 + 1.2 * r(9), east: 0.25 * r(10), wide: 0.97 + 0.05 * r(11) } : {};
   const who = { ...PEOPLE[of], ...form, ...own, ...(as ? { man: as.woman ? -0.9 : as.child ? 0.35 : Math.max(0.55, form.man), age: as.old ? 1 : 0.15 + 0.4 * r(7), head: as.child ? 1.1 : 1, belly: (form.belly || 0) + (as.old ? 0.25 : 0) } : {}) };
-  return createPerson({ who, tone: of === 'pearl' ? '#dfc0a8' : SKIN[of], hair: as?.hair || HAIR[of], iris: as ? ['#3d2918', '#4c6a72', '#55684a', '#2e1c12'][Math.floor(r(8) * 4)] : IRIS[of], scale: TALL * tall * (as?.tall || 1), lite, style: as?.bun ? 'bun' : as?.long ? 'long' : look.hair, wear: as ? 'town' : look.clothing, dye: DYE[look.dye] || DYE.rust, gleam: GLEAM[look.dye], as, seed: h, beard: as?.beard || 0, hat: as?.hat || null, eye: 1.45 / TALL });
+  if (!as) for (const [k, v] of Object.entries(FACES[look.face] || {})) who[k] = (who[k] ?? { brow: -0.45, cheek: 0.25, smile: 2.3, lips: -0.9 }[k] ?? 0) + v;
+  return createPerson({ who, tone: of === 'pearl' ? '#dfc0a8' : SKIN[of], hair: as?.hair || TINT[look.tint] || HAIR[of], iris: as ? ['#3d2918', '#4c6a72', '#55684a', '#2e1c12'][Math.floor(r(8) * 4)] : EYES[look.eyes] || IRIS[of], scale: TALL * tall * (as?.tall || 1), lite, style: as?.bun ? 'bun' : as?.long ? 'long' : look.hair, wear: as ? 'town' : look.clothing, dye: DYE[look.dye] || DYE.rust, gleam: THREAD[look.thread] || GLEAM[look.dye], linen: as ? null : LINEN[look.linen] || null, as, seed: h, beard: as?.beard || 0, hat: as?.hat || null, eye: 1.45 / TALL });
 }

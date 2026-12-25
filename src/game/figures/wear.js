@@ -6,12 +6,13 @@ import * as THREE from 'three';
 import { ss } from './flesh-read.js';
 import { clothStuff, shellStuff, horizonStuff, plateStuff } from './stuffs.js';
 
-const PI = Math.PI, BONE = '#e4d9c2', GOLD = '#d2a24c';
+const PI = Math.PI, GOLD = '#d2a24c';
 const shade = (c, k) => { const a = new THREE.Color(c), h = {}; a.getHSL(h); return new THREE.Color().setHSL(h.h, h.s, Math.min(0.97, Math.max(0.01, h.l * (1 + k)))); };
 const hash = (a) => { const s = Math.sin(a * 91.7) * 43758.5; return s - Math.floor(s); };
 
 // t: a tailor (./garb.js); c: { rig, lite, dye, thread (its material), at(name) }
 export function dress(t, kind, c) {
+  const BONE = c.linen || '#e4d9c2';                     // the linen next to the skin: the colour of bone, or their own
   const { rig, lite, thread, shape } = c, { legs, arms, hips, torso } = rig, at = shape.at, HIP = [0, 0.96, 0], CHEST = at('spine'), dye = c.dye, arm = at('armL'), fore = arm[1] - at('foreL')[1], wrist = arm[1] - at('handL')[1];
   const both = THREE.DoubleSide, wool = (color, o = {}) => clothStuff({ color, second: shade(color, -0.35), weave: 'wool', lite, ...o }), linen = (color = BONE, o = {}) => clothStuff({ color, second: shade(color, -0.12), weave: 'linen', lite, ...o }), hide = (color, o = {}) => clothStuff({ color, second: shade(color, -0.3), weave: 'hide', roughness: 0.62, lite, ...o });
   // where cloth is: over the chest and as far down the arm as `sleeve`; `neck` how far from the neck it begins, `v` how low it opens in front

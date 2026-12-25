@@ -16,7 +16,7 @@
 // skin whose colours open and shut in slow waves, two rows of cups down every
 // arm, an eye of gold leaf with a long level slit, a breath one can see.
 import * as THREE from 'three';
-import { HIDE } from '../kinds.js';
+import { HIDE, THREAD } from '../kinds.js';
 import { createCrawl, stepCrawl, shiftCrawl } from '../crawl.js';
 import { loft, ball, hoop, placed, kit, tube, pipe, through, on, cloth, TILE } from '../shape.js';
 import { seaStuff, slitStuff, glassStuff, plateStuff, clothStuff, threadStuff } from '../figures/stuffs.js';
@@ -77,7 +77,7 @@ export function createOctopus(look, { lite = false } = {}) {
   const group = new THREE.Group(), rig = node(group), tilt = node(rig, [0, H, 0]), body = node(tilt), mantle = node(body, [0, 0.1, 0]);
   const M = {
     skin: K.mat(seaStuff({ color: main, second, lite })), arm: K.mat(seaStuff({ color: main, second, arm: true, lite })), eye: K.mat(slitStuff({ color: look.skin === 'sand' ? '#8fb7b0' : '#d9b45a', second: look.skin === 'coral' ? '#8a2f1c' : '#7a4a1c', lid: main, lite })),
-    mark: K.mat(new THREE.MeshStandardMaterial({ color: '#000000', emissive: second, emissiveIntensity: 0.8, roughness: 0.4 })), brass: K.mat(plateStuff({ color: '#cf9f4e', metalness: 1, roughness: 0.28, crackle: 0, lite })), thread: K.mat(threadStuff({ color: '#ffcf7a', lite })),
+    mark: K.mat(new THREE.MeshStandardMaterial({ color: '#000000', emissive: second, emissiveIntensity: 0.8, roughness: 0.4 })), brass: K.mat(plateStuff({ color: '#cf9f4e', metalness: 1, roughness: 0.28, crackle: 0, lite })), thread: K.mat(threadStuff({ color: THREAD[look.thread] || THREAD.gold, lite })),
   };
   // a line of the light that runs through everything made here
   const thread = (bone, pts, r = 0.0012) => { const g = pipe(pts, { radius: () => r, seg: lite ? 4 : 6 }), P = g.attributes.position, m = P.count / pts.length, L = new Float32Array(2 * P.count); let d = 0; for (let i = 0; i < pts.length; i++) { if (i) d += Math.hypot(...pts[i].map((c, k) => c - pts[i - 1][k])); for (let j = 0; j < m; j++) L.set([d, r], 2 * (i * m + j)); } g.setAttribute('aRun', new THREE.BufferAttribute(L, 2)); return K.own(bone, g, M.thread); };

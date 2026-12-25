@@ -20,7 +20,7 @@ export { sat, ss };
 // who: { man (-1 a woman … 1 a man), south, east (0 … 1 of a people's shape), wide, deep, limb (how the build differs: 1 is
 // the even one), belly, head (1; a child's is larger), and the face's own: nose, jaw, brow, cheek, lips, eyes (-1 … 1) }
 export function shapeOf(who = {}) {
-  const w = { man: 0, south: 0, east: 0, wide: 1, deep: 1, limb: 1, belly: 0, head: 1, nose: 0, jaw: 0, brow: -0.45, cheek: 0.25, lips: 0, eyes: 0, age: 0, smile: 2.3, ...who }, k = [w.man, w.south, w.east];
+  const w = { man: 0, south: 0, east: 0, wide: 1, deep: 1, limb: 1, belly: 0, head: 1, nose: 0, jaw: 0, brow: -0.45, cheek: 0.25, lips: -0.9, eyes: 0, age: 0, smile: 2.3, ...who }, k = [w.man, w.south, w.east];
   const blend = ([a, b, c, d]) => a.map((x, i) => x + k[0] * b[i] + k[1] * c[i] + k[2] * d[i]);
   const J = F.JOINTS.map(blend), E = F.EYES.map(blend), at = (n) => J[ID[n]], Hd = at('head'), sh = at('armL');
   // the shoulders of a broad one are further apart, and all the arm goes with them

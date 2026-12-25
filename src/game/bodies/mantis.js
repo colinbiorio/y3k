@@ -12,7 +12,7 @@
 // lie over plates, an eye that finds whoever looks at it, thorns, a net of
 // veins in its wings, and under them clear ones that open when it flies.
 import * as THREE from 'three';
-import { SHELL } from '../kinds.js';
+import { SHELL, THREAD } from '../kinds.js';
 import { loft, limb, ball, hoop, placed, kit, pipe, through, panel, on, mirrored } from '../shape.js';
 import { chitinStuff, facetStuff, wingStuff, clothStuff, plateStuff, threadStuff } from '../figures/stuffs.js';
 import { skin, sheet, told, thorn } from '../figures/forms.js';
@@ -63,7 +63,7 @@ export function createMantis(look, { lite = false } = {}) {
   const thorns = (bone, mat, list, sd = 1) => { for (const [at, d, l, r, bend] of list) { const g = thorn(at, d, l, r, bend, lite ? 4 : 6); K.put(bone, mat, sd < 0 ? mirrored(g) : g); } };
 
   // the thread of light that runs through everything made here: in them it is a line round the face, down the breast and along the wings
-  const gold = K.mat(threadStuff({ color: '#ffcf7a', lite })), thread = (bone, pts, r = 0.0011) => { const g = pipe(pts, { radius: () => r, seg: lite ? 4 : 6 }), P = g.attributes.position, m = P.count / pts.length, A = new Float32Array(2 * P.count); let d = 0; for (let i = 0; i < pts.length; i++) { if (i) d += Math.hypot(...pts[i].map((c, k) => c - pts[i - 1][k])); for (let j = 0; j < m; j++) A.set([d, r * s], 2 * (i * m + j)); } g.setAttribute('aRun', new THREE.BufferAttribute(A, 2)); return K.own(bone, g, gold); };
+  const gold = K.mat(threadStuff({ color: THREAD[look.thread] || THREAD.gold, lite })), thread = (bone, pts, r = 0.0011) => { const g = pipe(pts, { radius: () => r, seg: lite ? 4 : 6 }), P = g.attributes.position, m = P.count / pts.length, A = new Float32Array(2 * P.count); let d = 0; for (let i = 0; i < pts.length; i++) { if (i) d += Math.hypot(...pts[i].map((c, k) => c - pts[i - 1][k])); for (let j = 0; j < m; j++) A.set([d, r * s], 2 * (i * m + j)); } g.setAttribute('aRun', new THREE.BufferAttribute(A, 2)); return K.own(bone, g, gold); };
   // ── the legs: a thigh that swells and thins, a shin of thorns, a foot of beads with two claws
   K.put(hips, M.shell, told(loft(wide(PELVIS, kw, kd), { seg: sg(32), sub: 5, cap: [0.8, 0.5] })));
   for (const l of legs) {
