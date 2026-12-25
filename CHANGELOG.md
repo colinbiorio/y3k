@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
+- **2026-12-25** (latest) — **The sea road, from Tyre to Karnak** (`src/game/road/`, ROAD.md). Stand still on Oni's deck in Tyre's harbour and look
+  south, or ask her for Egypt, and she sails there: under Carmel, past Dor and the long sand shore, in at a mouth of the Nile, through the papyrus,
+  by Tanis, the pyramids in their white casing, cliffs with the doors of tombs, an empty city and Abydos, up to the landing at Karnak. It takes about seven
+  minutes, and five days go by. Everything stands in its true order, on its true side of the water and at its true size; the empty stretches
+  between are left out, and the notes say what was guessed. Leave the ship and she waits; come back and she sails on. At Karnak she lies at the landing
+  for whoever came with her, and takes them home. The gods of each city are told that somebody has come from the other, and by what way.
+- **2026-12-25** — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
   island city of 974 BC in the sea where it stood, with its harbours, its tall houses, its temple of two pillars and the vats of its purple. It is no place
   apart: the country round it is the Earth the game already has, and one can come to it by the map, by ship or by swimming. Three AI gods live
   there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the

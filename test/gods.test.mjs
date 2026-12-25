@@ -40,7 +40,7 @@ await ok('what she can do is what her body can do, blow for blow and word for wo
   for (; i < g.length; i++) { const ch = g[i]; if ('{([' .includes(ch)) { if (depth === 1) does[god = word.trim()] = []; depth++; word = ''; } else if ('})]'.includes(ch)) { depth--; word = ''; if (!depth) break; } else if (ch === ':' && depth === 2 && word) { does[god].push(word.trim()); word = ''; } else if (ch === ',') word = ''; else if (/[a-z ]/.test(ch) && depth <= 2) word = (word + ch).trimStart(); else if (ch !== "'" && ch !== ':') word = ''; }
   for (const id of KARNAK) assert.deepEqual(does[id]?.sort(), Object.keys(ACTS[id]).sort(), id);
   for (const k of BLOW_KINDS) assert.ok(b.includes(`'${k}'`), `blows.js never says '${k}'`);
-  const seen = /seen\(\) \{([\s\S]*?)return w;/.exec(g)[1]; assert.deepEqual([...new Set([...seen.matchAll(/push\('([a-z]+(?: them)?)'\)/g)].map((m) => m[1])), ...new Set(FOLK.map((f) => `at ${f.id.replace(/\d$/, '')}`))].sort(), Object.keys(SEEN).filter((k) => KARNAK.some((id) => SEEN[k][id])).sort());
+  const seen = /seen\(\) \{([\s\S]*?)return w;/.exec(g)[1]; assert.deepEqual([...new Set([...seen.matchAll(/push\('([a-z]+(?: them)?)'\)/g)].map((m) => m[1])), ...new Set(FOLK.map((f) => `at ${f.id.replace(/\d$/, '')}`))].sort(), Object.keys(SEEN).filter((k) => k !== 'from tyre' && KARNAK.some((id) => SEEN[k][id])).sort());
 });
 
 console.log('\nher answer, read:');
