@@ -5,22 +5,30 @@
 import * as THREE from 'three';
 
 export const CLOUDS = /* glsl */ `
-uniform float uCloud; uniform float uCloudT; uniform float uFlash; uniform vec3 uCloudLit; uniform vec3 uCloudDark; uniform vec2 uCloudWay;
+uniform float uVeil; uniform float uCloud; uniform float uCloudT; uniform float uFlash; uniform vec3 uCloudLit; uniform vec3 uCloudDark; uniform vec2 uCloudWay;
 float ch(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float cn(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(ch(i), ch(i + vec2(1, 0)), u.x), mix(ch(i + vec2(0, 1)), ch(i + vec2(1, 1)), u.x), u.y); }
-vec3 clouded(vec3 c, vec3 d) {
-  if (uCloud < 0.005 || d.y < 0.0) return c + uCloudLit * uFlash * 0.5;
+vec4 cloudAt(vec3 d) {
   vec2 p = d.xz / (d.y + 0.14) * 1.25 + uCloudWay * uCloudT;
   float n = 0.5 * cn(p) + 0.25 * cn(p * 2.03 + 7.1) + 0.13 * cn(p * 4.1 + 3.7 + uCloudT * 0.004) + 0.07 * cn(p * 8.3) + 0.035 * cn(p * 16.9) + 0.0075;
   float a = mix(0.70, 0.02, pow(uCloud, 0.8)), k = smoothstep(a, a + mix(0.17, 0.3, uCloud), n) * mix(smoothstep(0.02, 0.2, d.y), 1.0, uCloud * uCloud);
   float thick = smoothstep(a + 0.06, a + 0.46, n + 0.12 * cn(p * 1.3 + 0.35)); thick = mix(thick, smoothstep(0.3, 0.68, 0.65 * cn(p * 0.8 + 11.0) + 0.35 * n), smoothstep(0.6, 0.95, uCloud)); vec3 g = mix(uCloudLit, uCloudDark, thick * mix(0.55, 0.9, uCloud));
   // toward the horizon all of it goes into the haze
   g = mix(g, mix(uCloudLit, uCloudDark, 0.45), exp(-d.y * 9.0) * uCloud);
-  return mix(c, g, k * 0.94) + uCloudLit * uFlash * (0.35 + 0.9 * n);
-}`;
-export const cloudUniforms = () => ({ uCloud: { value: 0 }, uCloudT: { value: 0 }, uFlash: { value: 0 }, uCloudLit: { value: new THREE.Color(1, 1, 1) }, uCloudDark: { value: new THREE.Color(0.5, 0.5, 0.5) }, uCloudWay: { value: new THREE.Vector2(0.006, 0.01) } });
+  return vec4(g + uCloudLit * uFlash * (0.35 + 0.9 * n), k * 0.94 * step(0.0, d.y));
+}
+vec3 clouded(vec3 c, vec3 d) { c += uCloudLit * uFlash * 0.5; if (uCloud < 0.005 || d.y < 0.0) return c; vec4 g = cloudAt(d); return mix(c, g.rgb, g.a); }`;
+/** the clouds by themselves, drawn over what stands in the sky (space/heavens.js) and under all else. `geo`, `u`, `vert`: the sky's own */
+export function createVeil(geo, u, { vert, toned = false, dip = null }) {
+  const m = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, fragmentShader: `varying vec3 vDir; ${dip ? `uniform float ${dip};` : ''}
+${CLOUDS}
+void main() { vec3 d = normalize(vDir); ${dip ? `d.y += ${dip};` : ''} if (uCloud < 0.005 || d.y < 0.0) discard; gl_FragColor = cloudAt(d);
+${toned ? '#include <tonemapping_fragment>\n' : ''}#include <colorspace_fragment>
+}` }), o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.renderOrder = -8.9; o.userData.world = true; u.uVeil.value = 1; return o;
+}
+export const cloudUniforms = () => ({ uVeil: { value: 0 }, uCloud: { value: 0 }, uCloudT: { value: 0 }, uFlash: { value: 0 }, uCloudLit: { value: new THREE.Color(1, 1, 1) }, uCloudDark: { value: new THREE.Color(0.5, 0.5, 0.5) }, uCloudWay: { value: new THREE.Vector2(0.006, 0.01) } });
 /** the clouds' two colours, by the light over them: `L` a named light, already under its cloud (weather.js under) */
-export function tintClouds(u, L, cloud) { const m = L.zenith.map((v, i) => (v + L.horizon[i]) / 2), g = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], s = Math.min(1, L.sunAmt / 2.4) * 0.35 * (1 - cloud * 0.8); u.uCloudLit.value.setRGB(...L.horizon.map((v, i) => (v * 0.6 + g * 0.55) * (1 - s * 0.4) + s * L.sunCol[i])); u.uCloudDark.value.setRGB(...m.map((v, i) => (v * 0.25 + g * 0.75) * [0.52, 0.56, 0.62][i])); }
+export function tintClouds(u, L, cloud, left = 1) { const m = L.zenith.map((v, i) => (v + L.horizon[i]) / 2), g = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], s = Math.min(1, L.sunAmt / 2.4) * 0.35 * (1 - cloud * 0.8); u.uCloudLit.value.setRGB(...L.horizon.map((v, i) => (v * 0.6 + g * 0.55) * (1 - s * 0.4) + s * L.sunCol[i])); u.uCloudDark.value.setRGB(...m.map((v, i) => (v * 0.25 + g * 0.75) * [0.52, 0.56, 0.62][i])); if (left < 1) { u.uCloudLit.value.multiplyScalar(left); u.uCloudDark.value.multiplyScalar(left); } }
 /** what the far land goes into: the horizon, or the cloud that has come down to it */
 export const hazed = (u, color, cloud) => color.lerp(u.uCloudLit.value.clone().lerp(u.uCloudDark.value, 0.45), cloud * cloud);
 

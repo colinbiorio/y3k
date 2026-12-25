@@ -19,6 +19,8 @@ light, home again; from the map too. **Not built:** any ground but the island's,
   the page's thread when it is 60 points wide. `ice.js`: a ring close by. `comets.mjs`: two comets' paths, and how awake they are.
 - Made, not true: from space a world's slopes are drawn up to seven times steeper than they are, or no craters would show; where a map knows nothing (`known`), what is shown there; the clouds of Venus, Uranus and Neptune, whose real ones
   move; where Encke's Comet is; that the ring's blocks stand still about the ship, which would have to go round with them.
+- `events.mjs` (pure): eclipses, meetings, showers for a place, and `ahead()`, what is next; `events-worker.js` runs it, `watch.js` keeps it for the
+  page and its AI. `heavens.js`: the true stars, planets, Moon, meteors and eclipses, hung in the painted skies. GAME.md "What happens in the sky".
 - Known: the Earth's clouds are one real day's (21 September 2026); no ship stops between two worlds.
 
 ## The design

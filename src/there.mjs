@@ -123,9 +123,36 @@ export function thereFrom(t) {
   if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
   if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
   if (t.place !== 'town' && t.place !== 'space') o.living = (Array.isArray(t.living) ? t.living.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(LIFE_HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something alive', how: b.how, m: whole(b.m, 40000), many: Math.max(1, whole(b.many, 200)), ...(b.tall > 0 ? { tall: Math.min(60, Math.round(b.tall * 100) / 100) } : {}), ...(b.many > 1 && b.wide > 0 ? { wide: Math.min(200, Math.round(b.wide * 10) / 10) } : {}), ...(b.leaps > 0 ? { leaps: Math.min(12, Math.round(b.leaps * 10) / 10) } : {}) }));
+  if (['island', 'earth', 'city'].includes(t.place)) { const l = skyFrom(t.sky); if (l.length) o.sky = l; }
   o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
   return o;
 }
+
+// THE SKY OVER THEM (game/space/events.mjs, watch.js): what is on or coming there, as numbers and names from these lists
+const SKY_BY = { moon: 'the Moon', earth: 'the Earth', mercury: 'Mercury', venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' };
+export const SKY_SHOWERS = { lyrids: 'the Lyrids', aquariids: 'the Eta Aquariids', deltas: 'the Delta Aquariids', perseids: 'the Perseids', orionids: 'the Orionids', taurids: 'the Taurids', leonids: 'the Leonids' };
+const SKY_KINDS = ['sunhid', 'moonhid', 'meet', 'shower'], bodyName = (id) => SKY_BY[id] || OUT_THERE[id]?.[0]?.split(',')[0] || OUT_THERE[id]?.name || id;
+function skyFrom(list) {
+  const num = (x, a, b) => Number.isFinite(x) && x >= a && x <= b, out = [], known = (x) => has(SKY_BY, x) || has(OUT_THERE, x);
+  for (const e of Array.isArray(list) ? list.slice(0, 6) : []) {
+    if (!e || !SKY_KINDS.includes(e.k) || !num(e.much, 0, 400) || ![e.from, e.at, e.to].every((x) => num(x, -6e4, 5e6)) || e.to < 0) continue; const o = { k: e.k, much: Math.round(e.much * 100) / 100, from: Math.round(e.from), at: Math.round(e.at), to: Math.round(e.to) };
+    if (e.k === 'shower') { if (!has(SKY_SHOWERS, e.id)) continue; o.id = e.id; } else if (e.k === 'meet') { if (!Array.isArray(e.ids) || e.ids.length !== 2 || !e.ids.every((x) => has(SKY_BY, x))) continue; o.ids = [...e.ids]; } else { if (!known(e.by)) continue; o.by = e.by; }
+    out.push(o);
+  }
+  return out;
+}
+const inTime = (m) => (m < 2 ? 'in a minute' : m < 90 ? `in ${Math.round(m)} minutes` : m < 2160 ? `in ${Math.round(m / 60)} hours` : m < 86400 ? `in ${Math.round(m / 1440)} days` : m < 1051200 ? `in ${Math.round(m / 43800)} months` : `in ${Math.round(m / 525960)} years`);
+const part = (x) => (x > 0.985 ? 'all of it' : `${Math.max(1, Math.round(x * 100))}% of it`), gap = (d) => (d < 0.15 ? 'nearly touching' : `${d.toFixed(1)} degrees apart${d < 0.6 ? ', closer than the Moon is wide' : ''}`);
+/** one event in words */
+export function skyWords(e) {
+  const on = e.from <= 0;
+  if (e.k === 'sunhid') { const m = e.to - e.from, long = m < 2 ? ', over in less than a minute or two' : m < 90 ? `, over in ${m} minutes` : ''; return `${bodyName(e.by)} ${on ? 'is going over the Sun now' : `goes over the Sun ${inTime(e.from)}`}, hiding ${part(e.much)} at its deepest${on && e.at > 1 ? `, ${inTime(e.at)}` : ''}${long}`; }
+  if (e.k === 'moonhid') return `the Moon ${on ? 'is in the Earth\'s shadow now' : `goes into the Earth's shadow ${inTime(e.from)}`}, ${e.much >= 1 ? 'all of it, and turns red' : `${Math.round(e.much * 100)}% of its width`}`;
+  if (e.k === 'meet') return `${bodyName(e.ids[0])} and ${bodyName(e.ids[1])} ${on ? 'stand close together now' : 'come close together'}, ${gap(e.much)}, best seen ${e.at <= 60 ? 'now' : inTime(e.at)}`;
+  return `${SKY_SHOWERS[e.id]}, a shower of meteors, ${on ? `${e.at > 1440 ? 'are beginning' : 'are falling'}` : `begin ${inTime(e.from)}`}${e.at > 1440 ? `, at their best ${inTime(e.at)}` : ''}, up to ${Math.round(e.much)} an hour then on a dark night`;
+}
+/** the page's own quiet line, only for what is on or an hour and a half off; else '' */
+export const skyLine = (e) => { if (e.from > 90 || (e.k === 'shower' && Math.abs(e.at) > 2880)) return ''; const w = skyWords(e); return `${w[0].toUpperCase()}${w.slice(1)} · look up`; };
 
 const far = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(1)} km`);
 export const THERE_HINT = (hostName, t) => `
@@ -144,7 +171,8 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
 - built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${(t.living || []).map((b) => `
-- alive here, grown by you: ${b.name}${b.many > 1 ? `, ${b.many} of them` : ''}${b.wide ? `, spread over ${b.wide} m` : ''}${b.tall ? `, ${b.tall} m tall now` : ''}${b.leaps ? `, leaps ${b.leaps} m high` : ''}, ${LIFE_HOWS[b.how]}, ${b.m < 40 ? `${b.m} m` : far(b.m)} off`).join('')}${t.lamp?.kind ? `
+- alive here, grown by you: ${b.name}${b.many > 1 ? `, ${b.many} of them` : ''}${b.wide ? `, spread over ${b.wide} m` : ''}${b.tall ? `, ${b.tall} m tall now` : ''}${b.leaps ? `, leaps ${b.leaps} m high` : ''}, ${LIFE_HOWS[b.how]}, ${b.m < 40 ? `${b.m} m` : far(b.m)} off`).join('')}${t.sky ? `
+- the sky over you both, worked out for that place in ${YEAR} (true, so you can tell them when to look up; speak of it when it is near or they ask):${t.sky.map((e) => ` ${skyWords(e)}.`).join('')}` : ''}${t.lamp?.kind ? `
 - a light that is asleep, ${WAYS[t.lamp.way]}, ${t.lamp.m < 40 ? t.lamp.m + ' m' : far(t.lamp.m)} off. It takes the two of you to wake it: ${LAMPS[t.lamp.kind]}.${t.lamp.held ? ' You are doing it at this moment: the thread is joined.' : ' Your body goes to its place in it by itself.'}` : ''}${t.lamp?.lit ? `
 - you two have woken ${t.lamp.lit} of the 4 such lights${t.lamp.lit === 4 ? ', which is all of them' : ''}` : ''}${t.at ? `
 - you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}

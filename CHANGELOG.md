@@ -9,6 +9,12 @@ top, and move "(latest)" to it.*
   Cloud, wind, rain and snow come and go on the island and the open Earth, and its AI can bring some when asked. Rain puts out a fire in the open,
   runs off a roof and fills what holds water, by the litre. Animals come in out of it. A storm comes only when somebody asks for one, and
   leans on what is built: what stands thin and alone may fall. Birds settle in the trees. Tests: `test/weather.test.mjs`.
+- **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
+  in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
+  place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
+  Moon with its own face and phase, and the night's light comes from where that Moon is. The other worlds have the same stars, their
+  own moons crossing the Sun, and, from the Moon, the Earth's red ring. The person's AI is told what is on and what is next, and the
+  page says so quietly. Test: `test/events.test.mjs`.
 - **2026-12-25** — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
   over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
   four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
