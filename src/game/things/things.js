@@ -4,10 +4,10 @@
 // the place it belongs to; whoever keeps it (the browser now) is handed plain data and gives plain data back.
 import { cleanBuild } from '../../build.mjs';
 import { assemble, bodyOf, createPhysics, originOf, push, speedAt, wake } from './physics.js';
-import { add, dot, mul, mv, nearest, qaxis, quatM as quatRow, ray, sub, tmv } from './hull.js';
+import { add, dot, len, mul, mv, nearest, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
 export const PERSON = 75, SHOVE = 320, PADDLE = 260;            // kg; N, with the whole body; N, with a paddle, hard
-export const MOST = 14, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
+export const MOST = 40, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
 const RAD = 0.3, TALL = 1.7, STEP_UP = 0.35, HAUL = 0.8;
 const DOWN = [0, -1, 0], r3 = (v) => Math.round(v * 1e3) / 1e3, r5 = (v) => Math.round(v * 1e5) / 1e5;
 
@@ -16,7 +16,7 @@ export function createThings({ site = 'void', floor = () => 0, sea = null, here,
   const P = createPhysics({ floor, sea, here }), T = { site, list: [], physics: P, events: P.events }; let next = 1, stood = null, shoved = null, paddle = null, dropV = 0;
   const bodies = (t) => P.bodies.filter((b) => b.thing === t.id);
   T.bodies = bodies; T.at = (id) => T.list.find((t) => t.id === id);
-  function stand(t, parts) { for (const b of parts) { b.thing = t.id; b.asleep = t.t < GROW; P.bodies.push(b); } T.list.push(t); return t; }
+  function stand(t, parts) { for (const b of parts) { b.thing = t.id; b.asleep = t.t < GROW; P.bodies.push(b); } P.lap(parts); T.list.push(t); return t; }
   const size = (list) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const x of list) for (let k = 0; k < 3; k++) { const e = x.hull.ball ? x.hull.r : 0; for (const v of x.hull.verts) { const y = x.p[k] + mv(quatRow(x.q), v)[k]; lo[k] = Math.min(lo[k], y - e); hi[k] = Math.max(hi[k], y + e); } } return { lo, hi }; };
 
   /** set a design down for a body at `p` looking `yaw`: { did: 'up', t } , or 'full', 'heavy' */
@@ -27,17 +27,27 @@ export function createThings({ site = 'void', floor = () => 0, sea = null, here,
     const f = [Math.sin(yaw), Math.cos(yaw)], away = 1.6 + hd;
     // the ground under all of it, seen from where it would stand
     const under = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); let top = -Infinity; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = i / 2 * hw, b = j / 2 * hd; top = Math.max(top, floor(x + c * a + s * b, z - s * a + c * b)); } return top; };
-    let x = p[0] + f[0] * away, z = p[2] + f[1] * away, turn = yaw + Math.PI, y = null, dry = false;
-    if (d.on === 'water') {
+    // what stands there already, looked down on from a little above the waist: a cup asked for at a table goes on the table. Only where all
+    // of it would be held, and level: a tower is not put on a raft, nor a table on a table
+    const onto = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn), from = Math.max(p[1], under(x, z, turn)) + 1.15; let top = -Infinity, low = Infinity; const by = P.bodies.filter((b) => Math.hypot(b.p[0] - x, b.p[2] - z) < b.r + Math.hypot(hw, hd)); if (!by.some((b) => Math.hypot(hw, hd) < b.r * 0.6)) return top;
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const u = i / 2 * hw * 0.98, w = j / 2 * hd * 0.98, at = [x + c * u + s * w, from, z - s * u + c * w]; let y = -Infinity; for (const b of by) for (const o of b.at) { const h = ray(o, at, DOWN, 40); if (h) y = Math.max(y, from - h.t); } top = Math.max(top, y); low = Math.min(low, y); }
+      return top - low < 0.04 ? top : -Infinity; };
+    const of = groups(list, joints), t = { id: next++, name: d.name, design: d, t: 0, bodies: of.length, kg: Math.round(list.reduce((n, b) => n + b.m, 0)), broke: 0, q0: null, dry: false };
+    const at = (x, y, z, turn) => { const q = qaxis([0, 1, 0], turn), o = sub([x, y, z], turned(q, mid)); t.q0 = q; return of.map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), o, q)); };
+    const clear = (bs) => !bs.some((b) => P.bodies.some((c) => len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
+    let up = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, a + Math.PI]; };
+    if (d.on === 'water' && sea !== null) {
       // the nearest water, ahead first, deep enough for it to swim in
-      const want = sea === null ? 0 : -Math.min(1.2, 0.22 + (hi[1] - lo[1]) * 0.35); let best = Infinity, spot = null;
-      if (sea !== null) for (let r = away; r < REACH && !spot; r += 2) for (let k = 0; k < 16; k++) { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI / 8, X = p[0] + Math.sin(a) * r, Z = p[2] + Math.cos(a) * r, c = k; if (c < best && under(X, Z, a + Math.PI) < sea + want) { best = c; spot = [X, Z, a + Math.PI]; } }
-      if (spot) { [x, z, turn] = spot; y = sea - Math.min(0.12, (hi[1] - lo[1]) / 3); } else dry = true;
+      const want = -Math.min(1.2, 0.22 + (hi[1] - lo[1]) * 0.35), y = sea - Math.min(0.12, (hi[1] - lo[1]) / 3);
+      for (let r = away; r < REACH && !up; r += 2) for (let k = 0; k < 16 && !up; k++) { const [x, z, turn] = near(r, k, 16); if (under(x, z, turn) < sea + want) { const bs = at(x, y, z, turn); if (clear(bs)) up = bs; } }
     }
-    y ??= Math.max(under(x, z, turn), sea ?? -Infinity) + 0.02;
-    const q = qaxis([0, 1, 0], turn), t = { id: next++, name: d.name, design: d, t: 0, bodies: 0, kg: Math.round(list.reduce((n, b) => n + b.m, 0)), broke: 0, q0: q, dry };
-    const o = sub([x, y, z], turned(q, mid)), of = groups(list, joints); t.bodies = of.length;
-    stand(t, of.map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), o, q)));
+    if (!up) {
+      t.dry = d.on === 'water';
+      // the nearest place that is free, ahead first
+      for (let r = away; r < away + 24 && !up; r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !up; k++) { const [x, z, turn] = near(r, k, 12), y = Math.max(under(x, z, turn), onto(x, z, turn), sea ?? -Infinity) + 0.004, bs = at(x, y, z, turn); if (clear(bs)) up = bs; }
+      if (!up) return { did: 'full' };
+    }
+    stand(t, up);
     return { did: 'up', t };
   };
   T.remove = (t) => { P.remove(bodies(t)); T.list = T.list.filter((x) => x !== t); if (stood?.b.thing === t.id) stood = null; if (paddle?.thing === t.id) paddle = null; };
@@ -76,9 +86,10 @@ export function createThings({ site = 'void', floor = () => 0, sea = null, here,
   /** time passes. `person`: the body; `hands`: { push: [x, z] the way they press, paddle: [turn, ahead], yaw } */
   T.step = (dt, person = null, hands = {}) => {
     if (dt <= 0) return;
-    for (const t of T.list) { const was = t.t; t.t += dt; if (was < GROW && t.t >= GROW) for (const b of bodies(t)) wake(b); }
+    for (const t of T.list) { const was = t.t; t.t += dt; if (was < GROW && t.t >= GROW) for (const b of bodies(t)) { wake(b); b.set = 0.5; } }      // set down gently: its joints are asked once it stands
     const g = P.here.g, on = stood, foot = on && [person.p[0], on.x[1], person.p[2]], before = on && { p: [...on.b.p], q: [...on.b.q], local: tmv(on.b.R, sub(foot, on.b.p)) };
     if (paddle && (!on || on.b !== paddle)) paddle = null;
+    const seen = P.events.length;
     P.step(dt, (h) => {
       if (on && P.bodies.includes(on.b)) { const x = add(on.b.p, mv(on.b.R, before.local)); push(on.b, on.i, x, [0, -PERSON * g * h, 0]); }
       if (paddle && hands.paddle) {
@@ -92,7 +103,7 @@ export function createThings({ site = 'void', floor = () => 0, sea = null, here,
       const b = on.b, now = add(b.p, mv(b.R, before.local)), d = sub(now, foot), a = headOf(b.q) - headOf(before.q);
       for (const q of [person.p, person.was]) if (q) { q[0] += d[0]; q[1] += d[1]; q[2] += d[2]; } person.yaw += a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); T.turned = a;
     } else T.turned = 0;
-    for (const e of P.events) if (e.type === 'parted') { const t = T.at(e.from.thing); if (t) t.broke += e.into.length - 1; }
+    for (const e of P.events.slice(seen)) if (e.type === 'parted') { const t = T.at(e.from.thing); if (t) t.broke += e.into.length - 1; }
     // gone off the edge of everything
     for (const t of [...T.list]) if (bodies(t).every((b) => b.p[1] < -400)) T.remove(t);
   };
@@ -105,8 +116,8 @@ export function createThings({ site = 'void', floor = () => 0, sea = null, here,
   /** how a thing is, in a word: for the line under the picture, and for the mind that made it */
   T.how = (t) => {
     const bs = bodies(t); if (!bs.length) return 'gone'; const main = bs.reduce((a, b) => (b.m > a.m ? b : a)), up = mv(main.R, turned([0, -t.q0[1], 0, t.q0[3]], [0, 1, 0]))[1], wet = main.wetness;
-    if (t.t < GROW) return 'new'; if (t.broke) return 'broken'; if (wet > 0.98 && main.hi < (sea ?? 0) - 0.05) return 'sunk'; if (up < 0.8) return 'fallen'; if (wet > 0.02 && main.lo > floor(main.p[0], main.p[2]) + 0.05) return 'floating';
-    return bs.length > t.bodies || bs.some((b) => Math.hypot(...b.v) > 0.5) ? 'moving' : 'standing';
+    if (t.t < GROW) return 'new'; if (t.broke && bs.some((b) => b !== main && len(sub(b.p, add(originOf(main), mv(main.R, b.came)))) > 0.12)) return 'broken'; if (wet > 0.98 && main.hi < (sea ?? 0) - 0.05) return 'sunk'; if (up < 0.8) return 'fallen'; if (wet > 0.02 && main.lo > floor(main.p[0], main.p[2]) + 0.05) return 'floating';
+    return bs.some((b) => Math.hypot(...b.v) > 0.5) ? 'moving' : 'standing';
   };
   T.tell = (p) => T.list.map((t) => { const b = bodies(t)[0]; return b ? { id: t.id, name: t.name, how: T.how(t), kg: t.kg, pieces: t.design.pieces.length, broke: t.broke, on: stood?.b.thing === t.id, load: Math.max(0, ...bodies(t).map((x) => x.load || 0)), at: [b.p[0], b.p[2]], m: Math.hypot(b.p[0] - p[0], b.p[2] - p[2]) } : null; }).filter(Boolean).sort((a, b) => a.m - b.m);
 

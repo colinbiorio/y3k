@@ -73,7 +73,9 @@ export function readBuild(text) {
     if (/^on (the )?(water|sea)\b/.test(low)) { d.on = 'water'; continue; }
     if (/^on (the )?(land|ground|sand)\b/.test(low)) { d.on = 'land'; continue; }
     if (/^(all )?loose$/.test(low)) { loose = true; continue; }
-    const of = w.map(matterOf).find(Boolean), form = w.map((x) => (own(FORMS, x) ? FORMS[x] : null)).filter(Boolean).at(-1), first = w.findIndex((x) => /^[-+.\d]/.test(x));
+    const of = w.map(matterOf).find(Boolean), first = w.findIndex((x) => /^[-+.\d]/.test(x)); let many0 = first; while (many0 >= 0 && many0 < w.length && /^[-+.\d]/.test(w[many0])) many0++;
+    // no shape said (a real Claude left it out of a snowman): how many numbers there are says it
+    const form = w.map((x) => (own(FORMS, x) ? FORMS[x] : null)).filter(Boolean).at(-1) || (of ? { 4: 'ball', 6: 'box', 7: 'pole', 8: 'pole', 9: 'box' }[many0 - first] : null);
     if (first < 0 || !form) { if (i === 0 || /^(name|a|an|the)\b/.test(low)) d.name ||= plain(line.replace(/^name\s*[:=]?\s*/i, '')).slice(0, NAME_MAX); else d.odd.push(plain(line).slice(0, 60)); continue; }
     if (!of) { d.odd.push('of what? ' + plain(line).slice(0, 50)); continue; }
     // the numbers up to the next word are its size; then what is said of it
@@ -124,4 +126,4 @@ x is to their right, y up from the ground, z toward them (the front faces them).
 - box (or slab, panel): its middle x y z, width height depth, then if it is turned, degrees about y, x, z
 - wedge (or ramp): as a box, full height at the back, nothing at the front
 - ball: its middle x y z, radius
-Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down. Build when it is wanted, say a word or two about it, and never read the design out.`;
+Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down. A thing they ask for here is built with <<build>>, never with <<make>>, which only changes your own form. Build when it is wanted, say a word or two about it, and never read the design out.`;

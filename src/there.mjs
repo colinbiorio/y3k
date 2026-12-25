@@ -10,7 +10,9 @@
 // Pure: the page builds it (thereOf), the server believes only what is on the lists (thereFrom). test/there.test.mjs.
 import { BUILD_HINT, HOWS } from './build.mjs';
 
-export const PLACES = { void: 'the void: an endless still water, a finger deep, that mirrors whatever stands on it, under an empty sky', island: 'Lord Howe Island, as it is on Earth: a beach on its lagoon, kentia palms, two mountains at its south end', town: 'the town of your own life in lucid: each place you have lived in stands in still water as a pane of light, with the streets you took between them' };
+// the year it is in the game: 3,000 years before 2027, with no year nought between (one setting, when the universe has its own date)
+export const YEAR = '974 BC';
+export const PLACES = { void: 'the void: an endless still water, a finger deep, that mirrors whatever stands on it, under an empty sky', island: `Lord Howe Island, on Earth, in ${YEAR}: nobody has ever lived here, and there are no cities; a beach on its lagoon, kentia palms, two mountains at its south end`, town: 'the town of your own life in lucid: each place you have lived in stands in still water as a pane of light, with the streets you took between them' };
 export const LIGHTS = { pale: 'the pale light of morning', dusk: 'dusk', night: 'night, with stars' };
 export const BODIES = ['human', 'robot', 'mantis', 'octopus', 'light'];
 export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light' };
