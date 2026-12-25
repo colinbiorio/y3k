@@ -58,6 +58,8 @@ export const EVENTS = [
   'wake.changed',
   // the room (0.3.28): how full a conversation gets before it makes room, as the person chose it
   'compact.changed',
+  // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
+  'awake.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];
@@ -107,6 +109,8 @@ export const COMMANDS = {
   'wake.cancel': { sid: S(64) },
   // the room (0.3.28): tokens, 100,000 or more; 0 leaves it to Claude Code
   'compact.set': { window: N(true) },
+  // staying awake while there is work (0.3.52): the person's switch, for this computer
+  'awake.set': { on: B(true) },
   'burn.set': { on: B(true) },
   'burn.status': {},
   'agents.list': {},
@@ -169,6 +173,8 @@ export const COMMANDS = {
   'life.do': { do: S(12), to: S(12, false), move: S(10, false), text: S(500, false), delta: N() },
   'life.dream': { of: S(12, false), first: B() },   // asleep: a scene of a day it lived (dream.mjs); of: someone it knows; first: from the last day
   'life.picture': { n: N() },
+  'life.walk': { to: S(12, false), of: S(12, false), n: N(), from: S(12, false) },   // a place it has lived in, what is remembered there, and the ways on (walk.mjs)
+  'life.place': { place: S(12), light: S(5, false) },   // …and its picture
   'life.remember': { about: S(600, false), before: S(1200, false) },   // what a line said to its presence brings back of that life (dream.mjs)
   'life.stop': {},
   // the newest version from the site, on the person's yes (update.mjs)

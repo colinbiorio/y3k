@@ -135,6 +135,19 @@ command-line tool and turns what it does into one stream the page can draw.
    seconds before a step is the step); a person speaking while it moves the
    model is answered, not spoken over; the whole plan's limits, and a refusal
    on the last step, still wait for the reset.
+   A dropped connection, the checklist, and staying awake (0.3.52; Colin, 24
+   Dec 2026: "the most harmful glitch is that i keep leaving my computer
+   running and i come back to see that the work has stopped"): a turn cut off
+   because the provider could not be reached, the person's or the switch's
+   own, is tried again (after a minute, two, five, ten, fifteen, then every
+   half hour) and is not counted towards the three; the person speaking takes
+   it back. With nothing asked, the coder is told to take the first thing
+   still open on the checklist it keeps with the person, and has free reign
+   only when nothing is. And while the switch is due to go on and the computer
+   is plugged in, the engine keeps it from going to sleep
+   (`y3k-code/awake.mjs`; it has its own switch, in the context panel, and a
+   turn that is running holds the computer awake on battery too). The sheet
+   that asks for the switch says each of these.
 
 ## your presence, thinking on your own sign-in
 
@@ -156,6 +169,17 @@ account has at most two jobs out, and a stream is re-checked against its
 session each time it is used. With no key, an account thinks on Claude Code by
 default only on a y3kode it paired in this browser or chose on this device. Only
 clients with a verified no-tools mode are offered (Claude Code today).
+
+**airden too, and only this (y3kode 0.3.55).** 4irden.com, Colin's other home
+for an AI, may ask the engine for the same one thought (`http.mjs`
+`THINK_ORIGINS`). It pairs by asking, and the yes on the computer names it; its
+token is of a kind of its own, good from that origin alone, and opens four
+things: a hello that says y3kode is here and can think, `brain.complete`,
+`brain.partial` for its own thoughts, and giving the token back. No session,
+folder, command or event stream, and nothing about them in what it is told.
+What one yes can come to is held here (`think-sites.mjs`), out of the site's
+reach: 200 thoughts a day, one at a time and never in the presence's place, the
+five models it offers at one effort, and the person's plan, never a key.
 
 ## the handoff between orion and the coder
 
@@ -342,7 +366,9 @@ asked of the page (`self.ask`), the first page of the account to claim it
 (`self.claim`) carries it to the site and answers (`self.done`), and a line
 kept is said to the conversation (`self.kept`) and drawn under the composer
 with a strike; what a recall finds goes to the coder alone. No page, nothing
-kept. The page asks the site for the account's tag first (`bindOnly`), and
+kept. (`earlier`, beside them and for every kode conversation, asks no page: it
+searches the conversation's own record on this computer, `earlier.mjs`.)
+The page asks the site for the account's tag first (`bindOnly`), and
 every command and its event stream carry it (`owner`): a conversation begun
 with it is listed, reached, resumed, forked and heard only with it
 (`ownerHash`, kept as a hash). The boundary this holds is the site's account,

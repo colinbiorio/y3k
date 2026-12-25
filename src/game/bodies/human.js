@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { DoubleSide } from 'three';
 import { SKIN, DYE } from '../kinds.js';
+import { tint } from '../folk.js';
 import { loft, limb, along, ball, hoop, placed, kit, pipe, panel, on, cloth, tube, stuff, shade, surfaced, TILE } from '../shape.js';
 import { createBiped } from './biped.js';
 import { bodyOf, wide, squared, sided } from './common.js';
@@ -44,6 +45,8 @@ const TORSO = squared([[-0.02, 0.144, [0.097, 0.102]], [0.06, 0.134, [0.091, 0.0
 const TAIL = [0.017, 0.026, 0.028, 0.026, 0.022, 0.017, 0.011, 0.005];
 const BRAID = Array.from({ length: 14 }, (_, i) => { const k = (i % 2 ? 0.74 : 1) * (1 - 0.3 * i / 13) * (i === 13 ? 0.45 : 1); return [0.019 * k, 0.014 * k]; });
 // limbs: [how far along, half-width, half-depth, z]
+// hair let down: broad, and lying flat
+const LOOSE = [[0.045, 0.02], [0.052, 0.022], [0.054, 0.02], [0.05, 0.018], [0.042, 0.014], [0.026, 0.008]];
 const THIGH = [[0, 0.082, 0.09], [0.25, 0.08, 0.088], [0.6, 0.066, 0.072], [0.9, 0.054, 0.058], [1, 0.05, 0.054]];
 const SHIN = [[0, 0.05, 0.056], [0.2, 0.052, 0.062, -0.008], [0.45, 0.046, 0.054, -0.006], [0.8, 0.034, 0.038], [1, 0.03, 0.034]];
 const SHAFT = [[-0.186, 0.058, 0.061, -0.004], [-0.22, 0.054, 0.058, -0.005], [-0.265, 0.058, 0.06, -0.004], [-0.31, 0.05, 0.054, -0.002], [-0.35, 0.054, 0.056], [-0.4, 0.046, 0.05], [-0.445, 0.045, 0.05]];
@@ -88,12 +91,13 @@ function eyeTexture() {
   return eyeMap;
 }
 
-export function createHuman(look, { lite = false } = {}) {
-  const [s, kw, kd, kl] = BUILDS[look.build] || BUILDS.even, kx = 0.3 + 0.7 * kw;
+// `as`: a person of the town (../folk.js bodyOfWords), in everyday clothes of their own colours; not one of the five a person chooses from
+export function createHuman(look, { lite = false, as = null } = {}) {
+  const [s0, kw, kd, kl] = BUILDS[look.build] || BUILDS.even, s = s0 * (as?.tall || 1), kx = 0.3 + 0.7 * kw;
   const rig = createBiped({ scale: s, shoulder: [0.186 * kx, 0.4, 0] });
   const { hips, torso, head, legs, arms, build: B } = rig, S = stuff(lite), K = kit(), cloths = [], strands = [], front = [0, 0, 1];
-  const skin = SKIN[look.skin] || SKIN.sand, dye = DYE[look.dye] || DYE.rust;
-  const wear = CUT[look.clothing] ? look.clothing : 'coat', [cTop, cArm, cLegs, cBoot] = CUT[wear];
+  const skin = SKIN[look.skin] || SKIN.sand, dye = as ? as.coat || as.skirt || as.top : DYE[look.dye] || DYE.rust;
+  const wear = as ? 'plain' : CUT[look.clothing] ? look.clothing : 'coat', [cTop, cArm, cLegs, cBoot] = as ? [as.top, as.coat || as.over || as.top, as.legs, as.feet] : CUT[wear];
   // skin with a soft sheen where the machine allows it (light caught in it, as skin does); the face's carries its own tints
   const skinMat = (tinted = false) => {
     const m = lite ? S.skin(skin) : surfaced(new THREE.MeshPhysicalMaterial({ color: skin, roughness: 0.58, metalness: 0, sheen: 0.4, sheenRoughness: 0.5, sheenColor: shade(skin, 0.3) }), 'skin', 0.35);
@@ -101,11 +105,12 @@ export function createHuman(look, { lite = false } = {}) {
     return m;
   };
   const M = {
-    skin: skinMat(), hair: S.plain(HAIR[look.skin] || HAIR.sand, { roughness: 0.8 }),
+    skin: skinMat(), hair: S.plain(as?.hair || HAIR[look.skin] || HAIR.sand, { roughness: 0.8 }),
     top: cTop === 'dye' ? S.wool(dye) : S.linen(cTop), legs: S.linen(cLegs), boot: S.leather(cBoot),
     belt: S.linen('#c9a877'), plate: S.ceramic('#ece6da'), bronze: S.bronze('#a9733d'),
   };
   M.sleeve = cArm === 'dye' ? M.top : cArm ? S.linen(cArm) : M.skin;
+  if (as) M.fore = as.rolled && !as.coat && !as.over ? M.skin : M.sleeve;
   const topTile = cTop === 'dye' ? TILE.wool : TILE.linen, armTile = cArm === 'dye' ? TILE.wool : cArm ? TILE.linen : TILE.skin;
   // what is made only when it is worn: the dye's wool, and the same hanging free (seen from both sides, its hem darker)
   const wool = () => (cTop === 'dye' ? M.top : S.wool(dye)), fall = () => [S.wool(dye, { side: DoubleSide }), S.wool(shade(dye, -0.22), { side: DoubleSide })];
@@ -130,7 +135,7 @@ export function createHuman(look, { lite = false } = {}) {
   let bare = null, fist = null;
   for (const a of arms) {
     K.put(a.shoulder, M.sleeve, limb(0.29, wide(UPPER, kl), { tile: armTile }));
-    K.put(a.elbow, M.sleeve, limb(0.26, wide(FORE, kl), { tile: armTile }));
+    K.put(a.elbow, M.fore || M.sleeve, limb(0.26, wide(FORE, kl), { tile: armTile }));
     const h = K.own(a.hand, sided(a.side, kin(HAND)), M.skin);                      // a hand of its own bones, relaxed (./kin.js)
     // the right one closes on what it holds: the same hand, its fingers wrapped round a haft by the same bones
     if (a.side < 0) { bare = h; fist = K.own(a.hand, sided(a.side, kin(HAND_GRIP)), M.skin); fist.visible = false; }
@@ -171,6 +176,17 @@ export function createHuman(look, { lite = false } = {}) {
     K.put(head, M.hair, placed(ball([0.023, 0.021, 0.017], 10), [0, HAIR_AT.braid[1], HAIR_AT.braid[2] + 0.004]));
     strand([0, HAIR_AT.braid[1] - 0.002, HAIR_AT.braid[2]], 0.5, 0.034, BRAID);
   } else cap();
+  if (as?.bun || as?.long) {
+    // a fuller head of hair, drawn back from the brow over the crown and the ears; pinned up behind, or let down
+    const [, ty, tz] = HAIR_AT.tail; K.put(head, M.hair, placed(ball([0.088, 0.082, 0.108], 22), [0, ty + 0.014, tz + 0.096], [-0.38, 0, 0]));
+    if (as.bun) K.put(head, M.hair, placed(ball([0.044, 0.038, 0.042], 14), [0, ty + 0.09, tz + 0.04]));
+  }
+  // hair let down: three lengths of it, over the back and behind each ear
+  if (as?.long) for (const [x, k] of [[0, 1], [0.04, 0.85], [-0.04, 0.85]]) strand([x, HAIR_AT.braid[1] + 0.03, HAIR_AT.braid[2] + (x ? 0.014 : 0)], 0.5, 0.04 * k, LOOSE);
+  if (as?.hat) {
+    const felt = S.wool(as.hat), [, hy, hz] = HAIR_AT.tail;
+    K.put(head, felt, placed(ball([0.098, 0.05, 0.115], 18), [0, hy + 0.045, hz + 0.1], [0.12, 0, 0])); K.put(head, felt, placed(ball([0.066, 0.009, 0.05], 14), [0, hy + 0.03, hz + 0.215], [0.2, 0, 0]));
+  }
 
   // ── what it wears: five things, made of these
   const at = on(body), open = (v) => 0.035 + 0.5 * v ** 1.5;
@@ -185,7 +201,7 @@ export function createHuman(look, { lite = false } = {}) {
   const buckle = () => K.put(hips, M.bronze, placed(hoop(0.019, 0.0045, [1, 1], 14), [0.012 * kw, 0.109, 0.114 * kd], [PI / 2, 0, 0]));
   // a skirt hung from the waist, `rows` long: open in front with its two edges hanging apart, or all the way round.
   // The legs are inside it, so it says which way is out (./drape.js): it lies over a lifted knee, and never under it.
-  const skirt = (rows, closed = false) => {
+  const skirt = (rows, closed = false, mats = fall) => {
     const n = closed ? 24 : 19, gap = 0.3, ring = (c) => (closed ? PI / 2 + 2 * PI * (c + 0.5) / n : PI / 2 + gap + (2 * PI - 2 * gap) * c / (n - 1));
     const away = (c) => (closed ? 0 : c < 4 ? 1 - c / 4 : c > n - 5 ? -(1 - (n - 1 - c) / 4) : 0);
     const c = cloth({
@@ -194,7 +210,7 @@ export function createHuman(look, { lite = false } = {}) {
       top: Array.from({ length: n }, (_, i) => { const th = ring(i), sn = Math.sin(th); return [0.156 * kw * Math.cos(th), 0.104, (sn >= 0 ? 0.106 : 0.11) * kd * sn]; }),
       dir: (i, r) => { const th = ring(i) + 0.7 * away(i), f = (r === 1 ? 0.42 : 0.2) + 0.08 * Math.abs(away(i)); return [Math.cos(th) * f, -1, Math.sin(th) * f]; },
     });
-    K.own(rig.group, c.geo, fall(), { cull: false }); cloths.push({ cloth: c, stiff: 0.14 });
+    K.own(rig.group, c.geo, mats(), { cull: false }); cloths.push({ cloth: c, stiff: 0.14 });
   };
   // a short length of linen hanging: from a bone, between two points on it
   let linen = null;
@@ -203,7 +219,34 @@ export function createHuman(look, { lite = false } = {}) {
     K.own(rig.group, c.geo, linen ||= S.linen('#c9a877', { side: DoubleSide }), { cull: false }); cloths.push({ cloth: c, stiff: 0.2 });
   };
 
-  if (wear === 'coat') {
+  if (as) {
+    // everyday clothes: a shirt or the top of a dress; over it a cardigan or a coat open in front, a waistcoat, braces, an
+    // apron; a skirt to the calf, or trousers
+    const over = as.coat || as.over, wool2 = over && S.wool(over), hem = (c) => () => [S.wool(c, { side: DoubleSide }), S.wool(tint(c, -0.16), { side: DoubleSide })];
+    K.put(torso, M.top, placed(loft([[0, 0.058, [0.058, 0.06]], [0.022, 0.055, [0.055, 0.058]]], { seg: 16, cap: [0, 0] }), [0, 0.452, -0.008], [0.16, 0, 0]));
+    const front = (c, y0, gap, lift) => K.put(torso, S.wool(c), panel(body, { y: [y0, 0.45], th: (v) => [PI / 2 + gap(v), 2.5 * PI - gap(v)], lift, rows: 12, cols: 26, tile: TILE.wool }));
+    // the sleeve's head, over the shoulder: cloth goes round it, where the arm meets the chest
+    for (const sd of [1, -1]) K.put(torso, M.sleeve, placed(ball([0.074 * (0.4 + 0.6 * kl), 0.05, 0.062 * (0.4 + 0.6 * kl)], 18), [sd * 0.163 * kx, 0.402, -0.002], [0, 0, -sd * 0.42]));
+    if (as.vest) front(as.vest, 0.02, (v) => 0.05 + 0.55 * Math.max(0, v - 0.45) ** 1.2, 0.007);
+    if (over) { front(over, 0.0, (v) => 0.2 + 0.32 * v, 0.011); }
+    if (as.braces) for (const sd of [1, -1]) for (const [a, b] of [[PI / 2 - sd * 0.62, PI / 2 - sd * 0.8], [1.5 * PI + sd * 0.3, 1.5 * PI + sd * 0.75]]) K.put(torso, S.leather(as.braces), panel(body, { y: [0.03, 0.45], th: (v) => { const c = a + (b - a) * v; return [c - 0.075, c + 0.075]; }, lift: 0.006, rows: 12, cols: 3, tile: TILE.linen }));
+    waist(as.skirt || as.apron ? (as.apron ? S.linen(as.apron) : S.wool(tint(as.skirt, -0.1))) : S.leather('#4a372b'), 0.07, 0.122, 0.004);
+    if (as.skirt) skirt(10, true, hem(as.skirt)); else if (as.coat) skirt(7, false, hem(as.coat));
+    if (as.apron) {
+      K.put(torso, S.linen(as.apron), panel(body, { y: [0.05, 0.35], th: [PI / 2 - 0.62, PI / 2 + 0.62], lift: 0.012, rows: 8, cols: 8, tile: TILE.linen }));
+      const c = cloth({ anchor: hips, cols: 7, rows: 7, len: 0.09, tile: TILE.linen, scale: s, top: Array.from({ length: 7 }, (_, i) => { const th = PI / 2 + 0.75 * (i / 3 - 1); return [0.178 * kw * Math.cos(th), 0.102, 0.142 * kd * Math.sin(th)]; }), dir: () => [0, -1, 0.42] });
+      K.own(rig.group, c.geo, S.linen(as.apron, { side: DoubleSide }), { cull: false }); cloths.push({ cloth: c, stiff: 0.55, free: true });
+    }
+    if (as.scarf) K.put(torso, S.wool(as.scarf), placed(hoop(0.076, 0.027, [1.16, kd], 18), [0, 0.472, -0.006]));
+    if (wool2) for (const a of arms) K.put(a.elbow, wool2, placed(hoop(0.0295 * kl, 0.007, [1, 0.92], 14), [0, -0.243, 0]));
+    // how they hold themselves: bent a little with age, their eyes kept up; the head goes to whoever has come; a hand lifts as they speak
+    rig.after = (p, b, dt) => {
+      const t = rig.said = (rig.said || 0) + dt, k = b.speaks || 0;
+      torso.rotation.x += as.stoop; head.rotation.x += -0.72 * as.stoop + 0.05 * k * Math.sin(t * 2.7); head.rotation.y += b.look || 0; head.rotation.z += 0.045 * k * Math.sin(t * 1.3);
+      const m = arms[1]; m.shoulder.rotation.x -= k * (0.42 + 0.12 * Math.sin(t * 1.9)); m.elbow.rotation.x -= k * (0.85 + 0.2 * Math.sin(t * 2.3 + 1));
+      arms[0].shoulder.rotation.x -= as.stoop * 0.5; arms[0].elbow.rotation.x -= as.stoop;
+    };
+  } else if (wear === 'coat') {
     // the coat: its opening over a shirt, the plates on the shoulders, the belt, and the skirt that hangs from it
     shirt(S.linen('#3a2c27')); edges(M.top, 0.0055);
     for (const side of [1, -1]) {

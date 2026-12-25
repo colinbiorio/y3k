@@ -31,6 +31,13 @@ export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
 export const HOLO_MAX_SECONDS = 90;
 export const HOLO_MAX_LINES = 48;        // statements in one scene or movement
+// HOW MUCH ONE FILM MAY ASK OF WHOEVER WATCHES IT (24 Dec 2026). A scene may do six movements and each may be as long as
+// a scene, so a few lines could keep another person's phone busy for minutes before the film began. Counted in pieces of
+// arithmetic a mote, times the seconds they are on. The heaviest real film so far is under 10,000.
+export const HOLO_MAX_WORK = 40000;
+const NOISE_WORK = 20;
+const weightOf = (e) => (!e ? 0 : (e.f === 'noise' ? NOISE_WORK : 1) + (e.a || []).reduce((n, x) => n + weightOf(x), 0));
+const lineWork = (l, moves) => 1 + weightOf(l.e) + weightOf(l.cond) + weightOf(l.by) + (l.op === 'do' ? moves[l.name].lines.reduce((n, x) => n + lineWork(x, moves), 0) : 0);
 const MAX_NODES = 1400, MAX_NOISE = 8, MAX_VARS = 24, MAX_DEPTH = 40, MAX_DOS = 6;
 export const MOVE_MIN = 0.4, MOVE_MAX = 8, KEPT_MOVES = 32;
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -198,22 +205,24 @@ export const wordsTake = (say) => { const n = (say.match(/\S+/g) || []).length; 
 
 const clean = (raw) => raw.slice(0, 2400).replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s+(?:#(?![0-9a-f]{3}\b|[0-9a-f]{6}\b)|\/\/).*$/i, '').trim();
 /** Of a text still being written: how many scenes are begun, and where the last of them
- *  begins. What stands before that is whole, and reads the same as it will in the end. */
-export function holoWhole(text) {
-  let n = 0, cut = 0, at = 0;
+ *  begins. What stands before that is whole, and reads the same as it will in the end.
+ *  `so`: what it said last time, so a text that grows is read once and not again at every word. */
+export function holoWhole(text, so = null) {
+  let { n = 0, cut = 0, at = 0 } = so || {};
   for (let end; (end = text.indexOf('\n', at)) >= 0; at = end + 1) {
     const line = clean(text.slice(at, end));
     if (/^scene\b/i.test(line) && SCENE.test(line)) { n += 1; cut = at; }
   }
-  return { n, cut };
+  return { n, cut, at };
 }
 /** Read a composition. Forgiving, as every block here is: a line it cannot read is stepped over and
  *  named in `odd`, a scene with nothing in it still stands. `kept`: movements already in the library.
- *  → { title, scenes, moves, odd, seconds } or null when no scene stands. */
+ *  → { title, scenes, moves, odd, seconds, eased } or null when no scene stands. `eased`: some of it was left out,
+ *  for it asked too much (HOLO_MAX_WORK). */
 export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces = null } = {}) {
   const odd = [], scenes = [], moves = {}, all = { ...kept };
   const sounds = [];                       // heard through the whole film; a scene's own are its `sounds`
-  let title = '', at = null, total = 0, last = Object.create(null);
+  let title = '', at = null, total = 0, work = 0, eased = false, last = Object.create(null);
   const lines = String(text || '').slice(0, HOLO_MAX_TEXT).split(/\r?\n/);
   const note = (why, line) => { if (odd.length < 24) odd.push(`${why}: ${words(line, 80)}`); };
   const open = (kind, seconds, say) => ({ kind, seconds, say, pieces: [], make: null, stand: null, room: null, arrive: null, lines: [], sounds: [], ctx: { colorOf, vars: new Set(), cost: { nodes: 0, noise: 0, names: Object.create(null), heard: kind === 'scene' }, scene: kind === 'scene', moves: all, dos: 0 } });
@@ -224,6 +233,9 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     const seconds = Math.min(HOLO_MAX_SECONDS - total, clampN(Math.max(o.seconds || 0, wordsTake(o.say)) || 5, 1.5, 30));
     if (seconds < 1 || scenes.length >= HOLO_MAX_SCENES) { note('there is no time left for it', 'scene ' + (o.say || '')); return; }
     total += seconds;
+    // past what one film may ask, a scene ends where it stands: a later line may read what an earlier one set, never the other way
+    let fits = 0; for (const l of o.lines) { const n = lineWork(l, all) * seconds; if (work + n > HOLO_MAX_WORK) break; work += n; fits += 1; }
+    if (fits < o.lines.length) { eased = true; note('too much for one film', `${o.lines.length - fits} lines of scene ${scenes.length + 1}`); o.lines.length = fits; }
     pieces?.push(said);
     scenes.push({ seconds: r2(seconds), say: o.say, make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
       arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, sounds: o.sounds.map((s) => settled(s, seconds)) });
@@ -280,7 +292,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
   // 'same' is the scene before it, which has to be there; and the presence's own body is its own only once
   scenes.forEach((s, i) => { if (s.stand === 'same') { const p = scenes[i - 1]; s.stand = p ? p.stand : 'orb'; s.make = p ? p.make : null; s.parts = p ? p.parts : null; } });
   if (!scenes.length && !Object.keys(moves).length) return null;
-  return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, sounds, moves, odd, seconds: r2(total) };
+  return { title: title || scenes.find((s) => s.say)?.say.slice(0, 40) || 'untitled', scenes, sounds, moves, odd, seconds: r2(total), eased };
 }
 // A line written again from what was understood of it, and never from how it was written: whatever its presence called
 // a value is v1, v2 … here. `called`: the names so far, one map to a scene or a movement.
@@ -373,7 +385,8 @@ export function readLiving(text, { colorOf } = {}) {
 }
 // What a film can read besides, when none of its own names is that word: its sound as it is struck (holo-sound.mjs), and a
 // finger or a pointer on it, and where.
-const HERE = ['beat', 'near', 'nx', 'ny'];
+// And a voice, its own or theirs, while they talk over it.
+const HERE = ['beat', 'near', 'nx', 'ny', 'voice', 'them'];
 /** Somebody touching a film, for its rehearsal. */
 export const touching = (t) => { const u = (t + 5) % 6; return { near: u < 4 ? Math.min(1, u * 3) : Math.max(0, 1 - (u - 4) * 3), nx: 5 * Math.sin(t * 1.7), ny: 4 * Math.cos(t * 1.1) }; };
 /** Is a rule's condition so, now? m: t and the senses. */
@@ -401,22 +414,21 @@ export function noise(x, y, z) {
 }
 FN.noise[1] = noise;
 const div = (a, b) => a / (Math.abs(b) < 1e-5 ? (b < 0 ? -1e-5 : 1e-5) : b);
-function value(e, m) {
-  if (e.k === 'num') return e.v;
-  if (e.k === 'var') return m[e.v];
-  const a = e.a;
-  if (e.k === 'if') return value(a[0], m) > 0.5 ? value(a[1], m) : value(a[2], m);
-  const x = value(a[0], m);
-  if (e.k === 'neg') return -x;
-  if (e.k === 'not') return x > 0.5 ? 0 : 1;
-  if (e.k === 'sq') return x * x;
-  const y = a.length > 1 ? value(a[1], m) : 0;
-  if (e.k === 'fn') return FN[e.f][1](x, y, a.length > 2 ? value(a[2], m) : 0);
+// Each piece of arithmetic is made into a function once and kept, for a rehearsal asks the same ones a hundred thousand times.
+const made = new WeakMap();
+function value(e, m) { let f = made.get(e); if (!f) made.set(e, f = asFn(e)); return f(m); }
+function asFn(e) {
+  if (e.k === 'num') { const v = e.v; return () => v; }
+  if (e.k === 'var') { const v = e.v; return (m) => m[v]; }
+  const [x, y, z] = e.a.map(asFn);
   switch (e.k) {
-    case '+': return x + y; case '-': return x - y; case '*': return x * y; case '/': return div(x, y); case '%': return FN.mod[1](x, y);
-    case '<': return +(x < y); case '>': return +(x > y); case '<=': return +(x <= y); case '>=': return +(x >= y);
-    case '==': return +(Math.abs(x - y) < 0.01); case '!=': return +(Math.abs(x - y) >= 0.01);
-    case '&&': return +(x > 0.5 && y > 0.5); default: return +(x > 0.5 || y > 0.5);
+    case 'if': return (m) => (x(m) > 0.5 ? y(m) : z(m));
+    case 'neg': return (m) => -x(m); case 'not': return (m) => (x(m) > 0.5 ? 0 : 1); case 'sq': return (m) => { const v = x(m); return v * v; };
+    case 'fn': { const f = FN[e.f][1]; return z ? (m) => f(x(m), y(m), z(m)) : y ? (m) => f(x(m), y(m)) : (m) => f(x(m)); }
+    case '+': return (m) => x(m) + y(m); case '-': return (m) => x(m) - y(m); case '*': return (m) => x(m) * y(m); case '/': return (m) => div(x(m), y(m)); case '%': return (m) => FN.mod[1](x(m), y(m));
+    case '<': return (m) => +(x(m) < y(m)); case '>': return (m) => +(x(m) > y(m)); case '<=': return (m) => +(x(m) <= y(m)); case '>=': return (m) => +(x(m) >= y(m));
+    case '==': return (m) => +(Math.abs(x(m) - y(m)) < 0.01); case '!=': return (m) => +(Math.abs(x(m) - y(m)) >= 0.01);
+    case '&&': return (m) => { const p = x(m), q = y(m); return +(p > 0.5 && q > 0.5); }; default: return (m) => { const p = x(m), q = y(m); return +(p > 0.5 || q > 0.5); };
   }
 }
 const RGB = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
@@ -466,18 +478,21 @@ export function moteAt(lines, moves, { id, count, t, seconds, at, sense = null }
 export const BANDS = 6;
 /** `at(id)`: the mote's place in the scene's stand. → { fit, still } */
 export function rehearse(...a) { const r = rehearsing(...a); for (;;) { const v = r.next(); if (v.done) return v.value; } }
-/** The same, a moment of the scene at a time, for a page that is drawing something meanwhile. */
+/** The same, a little at a time, for a page that is drawing something meanwhile. */
 export function* rehearsing(scene, moves, at, count, motes = 180) {
   const n = Math.min(motes, count), dt = 0.05, steps = Math.min(640, Math.ceil((scene.seconds + 1) / dt));
   const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []);
+  // how many motes between one rest and the next: about a millisecond of work, however heavy the scene
+  const rest = Math.max(1, Math.floor(4000 / scene.lines.reduce((w, l) => w + (l.op === 'do' && !moves[l.name] ? 1 : lineWork(l, moves)), 20)));
   for (let j = 0; j < steps; j++) {
-    const sum = new Float64Array(BANDS + 1), t = j * dt;
-    ids.forEach((id, k) => {
-      const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense: scene.sense?.(t) });
+    const sum = new Float64Array(BANDS + 1), t = j * dt, sense = scene.sense?.(t);
+    for (const [k, id] of ids.entries()) {
+      if (k && k % rest === 0) yield;
+      const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense });
       const l = (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(1, m.glow) * m.show * Math.min(1.5, m.size * m.size);
       sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n;
       if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) far.push(Math.hypot(m.x, m.y, m.z));
-    });
+    }
     light.forEach((b, k) => b.push(sum[k]));
     yield;
   }
@@ -585,9 +600,14 @@ export function movesGlsl(moves, names) {
 // ---- where the film is -----------------------------------------------------
 /** At second T: which scene, how far into it, and the one it is still leaving. Pure, so it can be
  *  scrubbed either way and is the same for everyone who watches. */
+/** How long a scene is on: `until`, when it was left early for something newer (holo-flow.js). Its own `s` goes on as it was. */
+export const lasts = (s) => s.until ?? s.seconds;
 export function whereAt(holo, T) {
   let from = 0, k = 0;
-  while (k < holo.scenes.length - 1 && T >= from + holo.scenes[k].seconds) { from += holo.scenes[k].seconds; k += 1; }
+  while (k < holo.scenes.length - 1 && T >= from + lasts(holo.scenes[k])) { from += lasts(holo.scenes[k]); k += 1; }
   const s = holo.scenes[k], t = Math.max(0, T - from), arriving = k > 0 && t < s.arrive;
-  return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + holo.scenes[k - 1].seconds : 0, go: arriving ? t / s.arrive : 1 };
+  return { k, t, from, was: arriving ? k - 1 : -1, wasT: arriving ? t + lasts(holo.scenes[k - 1]) : 0, go: arriving ? t / s.arrive : 1 };
 }
+
+// The arithmetic by itself, for places (place.mjs): on the card, here, and what the card needs to know for it.
+export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB };

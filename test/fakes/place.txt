@@ -1,0 +1,19 @@
+place The quiet harbour
+sky #1a2040 #6a4a70 #ff9a5a
+sun -25 4 #ffb070 2
+stars .3
+fog .2 #c08070
+land #3a4030 #6a7050
+  hill = noise(x*.05, z*.05)
+  height = -3 + smooth(6, 30, len(x, z))*hill*6
+  paint #8a8a80 by smooth(.4, .8, slope)
+sea #123a4a -2 .3
+thing boat 8 0 -14 size 1 on sea
+  box 0 .3 0 3 .6 1 #8a4a2a | tube .06 0 .5 0 0 3 0 white
+  turn z .05*sin(t)
+many reed 80 from 6 to 20 size .5 1 on land
+  cone 0 0 0 0 2 0 .08 .01 #7a8a50
+  x += y*.1*sin(t + i*30)
+snow .3
+eye
+  turn = 4*sin(t*.05)

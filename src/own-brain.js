@@ -27,6 +27,7 @@
 import { savedPairing } from './code/transport.js';
 import { LOGIN, loginCommand, signInEnds } from './code/sign-in.js';
 import { PROVIDER_NAMES } from './models.js';
+import { EYES, UNEYES } from './there.mjs';
 
 const KEY = 'y3k.ownBrain';                // localStorage: { provider } — 'claude', or 'none' when another was chosen
 export const CLIENTS = [['claude', 'Claude Code']];   // the clients with a verified no-tools mode (brain.mjs THINKERS)
@@ -525,7 +526,7 @@ export function startOwnBrain({ provider = 'claude', as = null, auto = () => fal
         let prompt = job.prompt, image = null;
         if (typeof job.image === 'string' && job.image) {
           if (seesHere) image = job.image;
-          else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE).replace(SCREEN_LINE, UNSCREEN_LINE);
+          else prompt = String(prompt).replace(SEEN_LINE, UNSEEN_LINE).replace(SHOWN_LINE, UNSHOWN_LINE).replace(SCREEN_LINE, UNSCREEN_LINE).replace(EYES, UNEYES);
         }
         r = await cmd({ cmd: 'brain.complete', provider: job.provider, system: job.system, prompt, tag: job.id, ...(image ? { image } : {}), ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
       } finally {

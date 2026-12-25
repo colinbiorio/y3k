@@ -160,7 +160,8 @@ await ok('chess, matches, airden, the translator, the voice it designs, its step
   const calls = SERVER.match(/lifeBrain\([^)]*\)/g).filter((c) => !c.startsWith('lifeBrain(user, { key, provider, model, own: asked } = {}'));
   // (the whole body: its key and its own: false, if the page declined the sign-in;
   // the fifth whole body is twenty questions', 2026-10-19)
-  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
+  // (24 Dec 2026: one more is the flow's, /api/flow, and one a place's, /api/place)
+  assert.deepEqual(calls.sort(), ['lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, b)', 'lifeBrain(user, { key: b.key, provider: b.provider, model: b.model, own: b.own })',
     'lifeBrain(user, { key: body.key, provider: body.provider, own: body.own })'].sort(), calls.join(', '));
   // the translator: whose brain is decided before the day's count is taken, so
   // a page with nothing to think with spends none of it; and its model is a
@@ -349,6 +350,10 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     holograms: route("reqPath === '/api/holograms'", "reqPath === '/api/hologram')"),
     holoShare: route("reqPath === '/api/holograms/share'", '// One that was shared, for anyone.'),
     hologram: route("reqPath === '/api/hologram')", "reqPath === '/api/voice/self'"),
+    // a performance with no end: its next few scenes (2026-12-24)
+    flow: route("reqPath === '/api/flow'", "reqPath === '/api/voice/self'"),
+    // the places it makes (2026-12-24): one written, changed or forgotten
+    place: route("reqPath === '/api/place'", "reqPath === '/api/flow'"),
     // a finished game becomes a clipping on the presence's shelf
     finished,
     // the dreamed life (2026-10-21): a moment lived in lucid becomes a line of
@@ -377,7 +382,7 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
   // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 21, 'a door refuses for another account that is not one of the twenty-one, or one does not');
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 24, 'a door refuses for another account that is not one of the twenty-four, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
@@ -397,7 +402,7 @@ await ok('every door that may think on the sign-in tells the relay whose machine
     // a picture goes with the turn on the sign-in (2026-11-21: it was let go here, and only noted), so the
     // whole body is counted, and the relay is told when it is one the person attached
     // (and, since 6 Dec 2026, the orb screen's model and its effort for a conversation turn: test/room-turn.test.mjs)
-    brain: [brainRoute, /const o = \{ \.\.\.opts, signal: gone\.signal, source: sourceOf\(req\), holds: bodyHeld\(req\), attached: attached === true,\n\s*\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};\n\s*const out = tendMode\n\s*\? await own\.p\.chat\(null, own\.model, tendMessages, image, paint, o\)\n\s*: await chatWithRescue\(own\.p, null, own\.model, messages, image, paint, o, waitHere, heardHere\);/],
+    brain: [brainRoute, /const o = \{ \.\.\.opts, signal: gone\.signal, source: sourceOf\(req\), holds: bodyHeld\(req\), attached: attached === true, eyes: !!image && thereHere\?\.eyes === true,\n\s*\.\.\.ownChosen\(\{ effort: askedEffort, ownModel: askedModel \}, \{ talk: !opening && !tendMode \}\) \};\n\s*const out = tendMode\n\s*\? await own\.p\.chat\(null, own\.model, tendMessages, image, paint, o\)\n\s*: await chatWithRescue\(own\.p, null, own\.model, messages, image, paint, o, waitHere, heardHere\);/],
     handoff: [handoffRoute, /\} else if \(own\) \{\n\s*out = await chatWithRescue\(own\.p, null, own\.model, messages, null, false, \{ \.\.\.opts, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
     voice: [voiceRoute, /const o = \{ system, noThink: true, raw: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \};[\s\S]*await brain\.p\.chat\(brain\.key, model, \[\{ role: 'user', content: text \}\], null, false, o\);/],
     computer: [route("reqPath === '/api/computer/step'", "reqPath === '/api/voice/self'"), /own\.p\.chat\(own\.key, own\.model, \[\{ role: 'user', content: userMsg \}\], image, false,\n\s*\{ system: sys, raw: true, effort: 'medium', screen: true, source: sourceOf\(req\), holds: bodyHeld\(req\) \}\);/],
@@ -409,7 +414,7 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   // no door lets a picture go any more: on the sign-in, as on a key, the turn carries it
   assert.equal(codeOf(SERVER).split('image = true;').length - 1, 0, 'a door turns the picture into a bare note again: the sign-in is told one came and never sees it');
   // the stream's every call on the sign-in carries those options
-  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chatStream\(useKey, useModel, messages, \(c\) => ear\.push\(c\), image, paint, ac\.signal, opts\);/);
+  assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chatStream\(useKey, useModel, messages, \(c\) => ear\.push\(c\), image, paint, ac\.signal, soundHere \? \{ \.\.\.opts, sound: soundHere \} : opts\);/);
   // (the rescue's call is caught where it is made since 7 Dec 2026: one that throws, let go or cut, did not speak)
   assert.match(streamRoute, /\(ownP \|\| BRAIN_PROVIDERS\[pid\]\)\.chat\(useKey, useModel, messages, image, paint, \{ \.\.\.opts, noThink: true, signal: ac\.signal \}\)\.catch\(thrownOut\);/);
   // and nowhere else does a turn reach the sign-in: every call on own.p, a
