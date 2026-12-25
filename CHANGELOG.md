@@ -11,6 +11,38 @@ top, and move "(latest)" to it.*
   only on legs that can carry it, flies only on wings broad enough in the air there is, gets hungry and tired, gets used to
   you, and grows old. On the Moon, Mars and the worlds of other stars nothing lives in the open; under a closed glasshouse it
   can, and its AI builds that first. Kept in your own world, in your own browser. Tests: `test/living.test.mjs`.
+- **2026-12-25** — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
+  `src/place-stage.js`, `src/holo-player.js`, `holograms.mjs`). Ten performances were asked for from a real Claude and watched
+  from end to end, as one would watch a drone show. Every one was seen from one far seat, straight on, and most of the picture
+  was empty. Seas and skies ended in square edges. Asked for a storm "here", it left for deep space, because nobody had told it
+  where it was. So:
+  - **An eye it can move.** `eye X, Y, Z at X, Y, Z`, in arithmetic of the time: close to a face, round a tower, behind a bird,
+    beside a boat (`eye by`). In a place it made, the place goes by too, and the eye is kept above its ground. With less motion
+    asked for, each scene is one still view.
+  - **The world round it, really changed.** `around rain .9 | sea #0b1a24 -2.2 2 | lightning at 3`: the sky, the sun, the sea,
+    the weather of a place, laid over the one that is on for as long as the film plays, and gone after. Over `room dark`, which
+    is new and has nothing in it but a few stars, it makes any sky there is a word for.
+  - **Ways** (`way`, `follow`, `eye along`) for what travels; `grow`; `make same`, to build on the scene before.
+  - **A light meter.** A crowd of motes close by was a white blot, and a wide sea was too faint to see. The rehearsal adds up the
+    light where it falls, and turns a scene down or up, half of the way. Small words are drawn finer, so that they can be read.
+  - **It is told where it is,** what every room looks like, and that it may stay. One made in a place of its own plays there again.
+  - The lesson says what the ten taught: fill the picture, move for a reason, make the world real, let the last scene live to
+    its end. Its example is a new film.
+  - **As far as it can fly, it can build.** Every number past twenty was quietly twenty, in `make` as in the body's own shapes: seas
+    ended in square edges, and a lamp meant for the top of a lighthouse hung in the air a street away. In a scene with an eye they
+    go to 400 (`MAKE_REACH`). While a film goes about in a place, the place stands square, by its own numbers.
+  - Under a bright sky what a film paints is colour and not light, as its body has been there since yesterday, and noon stays noon.
+  - Mended: a mote with no light in it was a black hole in the sky; a film's sound written after a movement was lost; a boat built where a tower stands had a hole the shape of the
+    tower; a word behind something lost its letters; a page closed in the middle of a film opened in the film's room.
+  The same ten wishes were written again and watched beside the first. 60 frames a second on the M2 Air, in a storm at the
+  lighthouse too. A real phone has not been tried.
+
+- **2026-12-25** — **What the first to come fixes for everyone is kept.**
+  Which ground was lit, which stars were reached, the seeds of those somebody is
+  on the way to and each star's worlds are in the hourly copies now
+  (`safekeep.mjs` LISTS, PAGES), and mended at the next start like any store.
+  The ground is not: it comes out the same again. A star whose page is there
+  counts as reached though the list went back to an older copy (`universe.mjs`).
 - **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
   seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
   coming. Tests: `test/game.test.mjs`.

@@ -192,12 +192,12 @@ export function applyBodyBlock(b) {
 // eclipse typed (tags.mjs parseRoom / parseKommand): lands exactly as picking
 // it in Settings → Room would, and stays in this browser, the same way the
 // kommand always has. Either half may be missing; nothing is set for it.
-export function applyRoom(r) {
+export function applyRoom(r, keep = true) {
   if (!r || typeof r !== 'object') return;
   const patch = {};
   if (typeof r.env === 'string' && r.env) patch.env = r.env;
   if (r.eclipse === true || r.eclipse === false) patch.eclipse = r.eclipse;
-  if (Object.keys(patch).length) settings.setRoom(patch);
+  if (Object.keys(patch).length) settings.setRoom(patch, keep);
 }
 const score = createScore((st) => {
   if (st.end) { body.setFlash(0); body.restoreMorph(); return; }
@@ -3038,7 +3038,7 @@ const holos = createHoloPlayer({
   take: () => { flow.stop(); busy = true; if (voice.isListening()) voice.stopListening(); score.cancel(); clearCaption(); chatInput.blur(); },
   give: () => { busy = false; setTimeout(() => first.filmOver(), 900); if (flushQueued() || tryHandsBack() || waits?.tryNow()) return; if (voiceMode) armListen(); },
   speaker: (onEnd) => voice.speaker({ ...settings.speakWith(settings.getActive()), onStart: () => {}, onLevel: () => {}, onEnd }),
-  room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines), strike: () => body.strike?.(),
   note: (text) => toast(text, 7000), consent,
   // somebody else's, shared: a guest may watch too, and it is said in this browser's own voice. Not their presence's,
   // whose words these are not, and never through a voice service, which would be their money.
@@ -3074,7 +3074,7 @@ function wished(h, picture = null) { if (h?.place) places.ask(h.place, picture);
 const flow = createHoloFlow({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
   here: () => browsesHere() && !viewing() && !holos.playing && !!(account && myPresence), before: () => holos.stop(),
-  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }),
+  moves: () => holos.moves, talking: () => !!currentSpeak || voice.isListening(), room: () => body.room?.(), enterRoom: (env) => applyRoom({ env }, false), around: (lines) => body.aroundIt?.(lines),
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
 });

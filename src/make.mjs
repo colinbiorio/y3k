@@ -19,6 +19,10 @@ export const MAKE_MAX_BLOCK = 1800;   // characters: a surfer on a wave is about
 export const MAKE_MAX_PARTS = 32;
 export const MAKE_MAX_POINTS = 12;    // corners of a sheet, points of a tube
 const LIMIT = 20;                     // as far as a coordinate may go
+// …and in a film that has an eye to go there with. A sea was cut to a square and a lamp hung a street away from its lighthouse,
+// because every number past twenty was quietly twenty (25 Dec 2026).
+export const MAKE_REACH = 400, MATH_REACH = 80;
+let reach = LIMIT;
 export const MAKE_LETTERS = 14;
 export const MAKE_MAX_MATHS = 6;      // surfaces written as equations (formula.mjs): each is worked out point by point
 
@@ -38,7 +42,7 @@ export const MAKE_KINDS = Object.keys(KINDS);
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const coord = (v) => Math.round(clampN(Number.isFinite(+v) ? +v : 0, -LIMIT, LIMIT) * 100) / 100;
+const coord = (v) => Math.round(clampN(Number.isFinite(+v) ? +v : 0, -reach, reach) * 100) / 100;
 const size = (v, d) => { const n = Math.abs(coord(v)); return n > 0 ? Math.max(0.03, n) : d; };
 const nine = (v) => clampN(Math.round(+v) || 0, 0, 9);
 
@@ -79,8 +83,8 @@ function part(kind, nums, o = {}) {
     // only what formula.mjs can read, and what stands somewhere; in characters that cannot close the block or the quote
     const t = String(o.t || '').replace(/["“”<>|]/g, ' ').replace(/\s+/g, ' ').trim();
     const f = t && t.length <= FORMULA_MAX ? formula(t) : null;
-    if (!f || !(f.stands ??= !!skinOf(f, LIMIT, 12))) return null;
-    p.t = t;
+    if (!f || !(reach > LIMIT ? skinOf(f, MATH_REACH, 12) : f.stands ??= !!skinOf(f, LIMIT, 12))) return null;
+    p.t = t; if (reach > LIMIT) p.far = MATH_REACH;
   }
   if (/^#[0-9a-f]{6}$/.test(o.c || '')) p.c = o.c;
   if (o.m) p.m = o.m === 'z' ? 'z' : true;
@@ -93,7 +97,8 @@ function part(kind, nums, o = {}) {
 
 // THE TRUST BOUNDARY'S HALF: whatever arrives, only this comes out. For a
 // stream's viewers, the worn record and anything read back off a disk.
-export function cleanMade(list) {
+export function cleanMade(list, far = LIMIT) { reach = far; try { return cleaned(list); } finally { reach = LIMIT; } }
+function cleaned(list) {
   if (!Array.isArray(list)) return null;
   const out = []; let maths = 0;
   for (const p of list.slice(0, MAKE_MAX_PARTS)) {
@@ -108,7 +113,8 @@ export function cleanMade(list) {
 // Read the inside of a block. `colorOf` turns a colour word into #rrggbb, or
 // null. Forgiving, as every block here is: a word it does not know is stepped
 // over, a part that does not stand is left out. `odd` collects both.
-export function readMade(text, colorOf, odd = null) {
+export function readMade(text, colorOf, odd = null, far = LIMIT) { reach = far; try { return readParts(text, colorOf, odd); } finally { reach = LIMIT; } }
+function readParts(text, colorOf, odd) {
   const out = [];
   let maths = 0;
   // parts end at a bar, a line or a semicolon, except inside the quotes of an equation, which may be written on three lines
@@ -155,8 +161,8 @@ export function readMade(text, colorOf, odd = null) {
   return out.length ? out : null;
 }
 /** One part as only what was read of it: a word nothing understood is left out, so text meant for nobody cannot travel in it. */
-export function tidyPart(piece, colorOf) {
-  const odd = []; if (!readMade(piece, colorOf, odd)) return null;
+export function tidyPart(piece, colorOf, far) {
+  const odd = []; if (!readMade(piece, colorOf, odd, far)) return null;
   const q = /["“”]([^"“”]{1,600})["“”]/.exec(piece), src = q ? piece.slice(0, q.index) + ' ' + piece.slice(q.index + q[0].length) : piece, un = new Set(odd);
   let letters = q ? ` "${q[1]}"` : '';
   const out = (src.toLowerCase().match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|[-+]?(?:\d+\.?\d*|\.\d+)|[a-z]+/g) || []).filter((t) => !un.has(t))
@@ -259,7 +265,7 @@ function solid(p, letters) {
       at: (u, v, w) => { const f = w * sum, t = T.find((x) => f <= x.end) || T[T.length - 1], q = Math.sqrt(u);
         return [[0, 1, 2].map((k) => t.a[k] * (1 - q) + t.b[k] * q * (1 - v) + t.d[k] * q * v), t.n]; } };
   } else if (p.k === 'math') {
-    const k = n[3], skin = skinOf(formula(p.t), LIMIT);
+    const k = n[3], skin = skinOf(formula(p.t), p.far || LIMIT);
     if (!skin) return null;
     s = { area: skin.area * k * k, c, at: (u, v, w) => { const [q, nn, hue] = skin.at(u, v, w); return [[c[0] + q[0] * k, c[1] + q[1] * k, c[2] + q[2] * k], nn, hue]; } };
   } else {
@@ -308,8 +314,8 @@ function bearingsOf(count, band) {
 // all written against it. So the places are sorted the same way, by height and
 // then by bearing in each band, and what was said about the top of the body is
 // said about the top of the thing.
-export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], number = null } = {}) {
-  const parts = cleanMade(list);
+export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], number = null, apart = null, within = LIMIT } = {}) {
+  const parts = cleanMade(list, within);
   if (!parts || !(count > 0)) return null;
   const S = [];
   parts.forEach((p, i) => {
@@ -345,7 +351,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   const SUN = unit([-0.35, 0.8, 0.55]);
   S.forEach((x, k) => {
     const last = k === S.length - 1, m = last ? count - at : Math.min(count - at, Math.round(floor + free * W[k] / sumW));
-    area += x.s.area;
+    area += x.s.area; x.motes = m;
     let seq = 1 + k * 977;
     for (let g = 0; g < m; g++) {
       let q = null, nn = null, hue;
@@ -357,8 +363,8 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
         [q, nn, hue] = x.s.at(u, v, w);
         // what is buried inside another part is not surface: stand elsewhere
         let buried = false;
-        for (const y of S) if (y !== x && y.s.inside && y.joint === x.joint && y.s.inside([q[0] * x.fx * y.fx, q[1], q[2] * x.fz * y.fz]) < 0.8) { buried = true; break; }
-        if (!buried) break;
+        for (const y of S) if (y !== x && !apart?.(x.i, y.i) && y.s.inside && y.joint === x.joint && y.s.inside([q[0] * x.fx * y.fx, q[1], q[2] * x.fz * y.fz]) < 0.8) { buried = true; break; }
+        if (!buried || parts[x.i].k === 'word') break;      // a letter behind something is still a letter: Rosa lost the foot of her name
       }
       const o = at * 3;
       P[o] = q[0] * x.fx; P[o + 1] = q[1]; P[o + 2] = q[2] * x.fz;
@@ -382,7 +388,7 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   const key = new Float64Array(count);
   for (let i = 0; i < count; i++) key[i] = Math.round((hi[1] - P[i * 3 + 1]) * sc * 4e6) * K + i;
   key.sort();
-  const pos = new Float32Array(count * 3), partOf = new Float32Array(count), joint = new Int16Array(count);
+  const pos = new Float32Array(count * 3), partOf = new Float32Array(count), fine = parts.some((p) => p.k === 'word') ? new Float32Array(count).fill(1) : null, joint = new Int16Array(count);
   const painted = !!tint || S.some((x) => x.rgb), rgb = painted ? new Float32Array(count * 3) : null;
   for (let b = 0; b < count; b += band) {
     const m = Math.min(band, count - b), here = new Float64Array(m);
@@ -392,6 +398,9 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
       const from = here[j] % K, to = bearings[b + j], x = S[own_[from]];
       for (let k = 0; k < 3; k++) pos[to * 3 + k] = (P[from * 3 + k] - mid[k]) * sc;
       partOf[to] = x.id; joint[to] = x.joint;
+      // a small word gets more than its share too, and motes as large as everybody else's made it a white smudge: they are as
+      // small as they stand close, so that it can be read
+      if (fine && parts[x.i].k === 'word') fine[to] = clampN(0.8 * Math.sqrt((x.s.area / x.motes) / (area / count)), 0.35, 1);
       if (rgb) { const c = tint && tint[from] >= 0 ? rainbow(tint[from]) : x.rgb || plain; for (let k = 0; k < 3; k++) rgb[to * 3 + k] = Math.min(1, c[k] * light[from]); }
     }
   }
@@ -415,5 +424,5 @@ export function standOn(list, count, { letters = null, plain = [0.86, 0.9, 1], n
   });
   // how much skin there is for the motes, against the sphere they rest on
   const skin = area * sc * sc / (4 * Math.PI);
-  return { pos, part: partOf, rgb, move, grain: clampN(1.75 * Math.sqrt(skin), 0.62, 1.2), wide, count, mid, by: far, area };
+  return { pos, part: partOf, fine, rgb, move, grain: clampN(1.75 * Math.sqrt(skin), 0.62, 1.2), wide, count, mid, by: far, area };
 }
