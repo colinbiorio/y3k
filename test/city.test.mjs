@@ -175,7 +175,7 @@ ok('its own AI stands by the river\'s water, not in the air over it: the Nile li
   const m = read('src/game/view.js').match(/B\.step\(dt, K\.body, \{ floor: (.*?), speaking: h\.speaking/), world = createCityWorld(), floor = new Function('K', `return ${m[1]};`)({ world });
   const [x, z] = toWorld(-300, 0), low = floor(x, z), b = createBeside(); assert.ok(low < -3, `the river lies at ${low}`);
   for (let i = 0; i < 120; i++) b.step(1 / 60, { p: [x, low, z], v: [0, 0, 0], yaw: 0, grounded: true, flying: false }, { floor });
-  assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`);
+  assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`); assert.equal(b.floorY, floor(b.p[0], b.p[2]), 'and its robe is told so');
   const sea = new Function('K', `return ${m[1]};`)({ world: { ground: { floor: () => -9 } } }); assert.equal(sea(0, 0), 0, 'and by every other water, on top of it');
 });
 ok('all its code is asked for together, and nothing that is not its code', () => {
