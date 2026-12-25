@@ -369,6 +369,22 @@ water wheel, a wheel a person turns.
 - What is put up is braced to bear twice its own weight at its joints where it only just bore it (`physics.js`), so that a hand laid
   on it, or a slope under it, does not bring it down later.
 
+### Water on the ground, and farms (25 December 2026)
+
+What a pump, a stream or a full tank lets go runs down over the land (`things/field.js`), and the ground drinks it as it goes.
+
+- **A ditch** (the `ditch` line of a design) leads it, from place to place or to what bears a name: "to the barley". It finds its own
+  way round what is high and what stands there, may cut 0.7 m into rising ground, and stops where it would have to run uphill.
+  Along the way little is lost; at its end the water floods the field it was dug for, and what is left runs on.
+- **The ground drinks by the litre**: about 150 square metres can be kept wet by one litre a second, and dry out in a quarter of
+  an hour without. Days are minutes here for the soil, as they are for what grows in it. Rain wets all of it.
+- **What is sown in dry land waits.** A seed whose ground is too dry for its kind does not come up until water reaches it; then it
+  grows up to 1.8 times as fast as on rain alone, each plant as the water comes to it. Left dry it hangs its head, and stands up
+  again when it drinks. It does not die of that alone. What likes it dry needs none.
+- **It goes on while nobody looks.** When a page opens again, what was doing well has grown on, a pump that ran has filled its tank
+  and its field is still wet. Nothing withers or dies behind anyone's back. It is worked out as the page opens; nothing runs meanwhile.
+- `things/field-art.js` draws the dark earth, the banks and the water. The land itself is not cut: the banks stand on it.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names

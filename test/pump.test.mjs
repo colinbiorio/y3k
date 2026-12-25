@@ -5,7 +5,6 @@ import { BUILD_HINT, cleanBuild, readBuild, writeBuild } from '../src/build.mjs'
 import { createThings } from '../src/game/things/things.js';
 import { createRain } from '../src/game/things/rain.js';
 import { table } from '../src/game/things/stream.js';
-import { createLiving } from '../src/game/living/living.js';
 let passed = 0; const ok = (name, f) => { f(); passed += 1; console.log('  ✓ ' + name); };
 const here = { g: 9.81, air: 1.225, burns: true }, floor = () => 2;
 const TANK = '\npine box 0 .13 -1.4 1 .06 1\npine box -.48 .35 -1.4 .04 .5 1 times 2 .96 0 0\npine box 0 .35 -1.88 1 .5 .04 times 2 0 0 .96';
@@ -22,7 +21,6 @@ ok('a person turns a wheel that is in reach, and it raises water and holds toget
   const o = place(WELL); o.go(4); const h = o.T.physics.hinges[0], me = { p: [h.B.p[0], 2, h.B.p[2] + 1.1], was: [h.B.p[0], 2, h.B.p[2] + 1.1], v: [0, 0, 0], yaw: 0, grounded: true }; assert.equal(o.T.takeWheel([20, 2, 20]), false); assert.ok(o.T.takeWheel(me.p)); assert.ok(o.T.cranking() && o.T.paddling());
   o.go(30, me, { paddle: [0, 1], yaw: 0 }); assert.ok(o.pump().q > 0.1, String(o.pump().q)); assert.ok(o.pump().q * 9.81 * o.pump().lift < 260); assert.equal(o.t.broke, 0); o.T.paddle(false); o.go(20, me); assert.equal(o.T.cranking(), false); assert.ok(o.pump().q < 0.05, String(o.pump().q));
 });
-ok('where a pump comes down, land too dry to grow on is wet enough', () => { const o = place(MILL), G = createLiving({ floor, sea: 0, here, ground: () => ({ is: 'soil', warm: 25, wet: 0.1 }), things: () => o.T }), b = o.t && o.T.bodies(o.t).reduce((a, c) => (c.m > a.m ? c : a)); assert.equal(G.W.ground(b.p[0], b.p[2]).wet, 0.9); assert.equal(G.W.ground(b.p[0] + 30, b.p[2]).wet, 0.1); });
 ok('a swing takes whoever sits down on it from beside it, and nobody from further off', () => { const T = createThings({ here, floor }), t = T.build(readBuild('a swing\noak post -1.5 0 -.9 -1.5 2.8 0 .12 .12 times 2 3 0 0\noak post -1.5 0 .9 -1.5 2.8 0 .12 .12 times 2 3 0 0\noak log -1.7 2.8 0 1.7 2.8 0 .07\npine box 0 .5 0 .6 .04 .3\ncord -.25 2.75 0 to -.25 .52 0 times 2 .5 0 0'), { p: [0, 2, 0], yaw: 0 }).t; for (let i = 0; i < 200; i++) T.step(1 / 60); const s = T.bodies(t).reduce((a, b) => (b.m < a.m ? b : a)); assert.equal(T.sitDown([s.p[0], 2, s.p[2] + 2.4], 0), false); assert.ok(T.sitDown([s.p[0], 2, s.p[2] + 1.4], 0)); assert.ok(T.seated() !== undefined); });
 ok('its AI is told of pumps, and the key takes the wheel', () => { assert.match(BUILD_HINT('Ann'), /What turns can raise water: a line "pump/); assert.match(readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), /T\.takeWheel\(K\.body\.p\)/); });
 console.log(`pump: ${passed} passed`);
