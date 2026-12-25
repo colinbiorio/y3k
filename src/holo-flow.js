@@ -126,7 +126,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     const r = run; if (!r) return;
     sound.away(doc.hidden);
     if (!here()) { stop(); return; }
-    if ((now() - r.stirred) / 1000 > REST_S) { stop('It came to rest: nobody had stirred for five minutes. /flow begins it again.'); return; }
+    if ((now() - r.stirred) / 1000 > REST_S) { stop('It came to rest: nobody had stirred for five minutes. Ask, and it begins again.'); return; }
     if (!guest) doc.body.classList.toggle('flowing-still', !!r.kept && now() - r.stirred > 3500);      // the page steps back until they stir
     if (r.kept && stage.film !== r.kept && !r.busy) { stop(); return; }       // something else was put on the stage
     if (doc.hidden) { r.asking?.job.abort(); return; }                          // nobody is watching: nothing is written

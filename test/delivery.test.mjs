@@ -121,7 +121,7 @@ await ok('the front door asks for no more than it needs: a room somebody walks t
   assert.ok(paths.length > 100, 'the graph was read');
   // every file here is one more request from each newcomer. Over the limit, look for what one import brought along (the duet
   // once brought a whole city: 24 files) and fetch it with import() where it is asked for, before raising the number.
-  assert.ok(paths.length <= 165, `${paths.length} files at the front door`);
+  assert.ok(paths.length <= 162, `${paths.length} files at the front door`);
   assert.deepEqual(paths.filter((p) => /^\/src\/(duet\.js|gods\.mjs|game\/(city|island|world\.js|view\.js))/.test(p)), []);
 });
 
