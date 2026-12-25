@@ -1027,14 +1027,14 @@ body.in-home #caption { opacity: 0; pointer-events: none; } /* the ring IS the c
 /* …except at the chessboard: the one conversation stays present, riding above
    the panel (z 35: over #home at 30, under the nav at 40). */
 body.panel-open.in-chess #chat { opacity: 1; pointer-events: auto; z-index: 35; }
-body.panel-open.in-chess #caption { opacity: 1; z-index: 35; }
+body.panel-open.in-chess #caption.show { opacity: 1; z-index: 35; }
 body.in-chess .chess-root { padding-bottom: 150px; } /* room for the floating pill */
 /* …and at twenty questions, the caption its lines are said in (2026-10-19)
    and the chat bar, which is how you play it (Colin, 2026-10-25: "keep the
    chat bar as the way to interact with the brain throughout the entire
    site"; the game's own box for questions is gone). */
 body.panel-open.in-twenty #chat { opacity: 1; pointer-events: auto; z-index: 35; }
-body.panel-open.in-twenty #caption { opacity: 1; z-index: 35; }
+body.panel-open.in-twenty #caption.show { opacity: 1; z-index: 35; }
 body.in-twenty .twenty-root { padding-bottom: 150px; } /* room for the chat bar and the caption */
 /* …and ground of its own: on a phone a long game's log still runs under it,
    and two lines of text on top of each other read as neither (seen in reel
@@ -3305,7 +3305,9 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
-body.panel-open.in-world #caption { opacity: 1; z-index: 45; }
+body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
+/* the void is white, and so are the words: they have ground of their own there, as at twenty questions */
+body.panel-open.in-void #caption.show { padding: 10px 18px 12px; border-radius: 18px; background: rgba(12, 14, 19, 0.72); box-shadow: 0 0 0 1px rgba(190, 198, 208, 0.18); }
 
 /* ===== Chess: the presence's seat at the board ===========================
    Same dark-metal room as everything else; the board is two close metal
