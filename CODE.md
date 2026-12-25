@@ -459,8 +459,10 @@ puts it away and stops nothing.
 - **The page asks by the engine's own name for it** (`picture.get`), never by a
   path, so a page can read nothing else on the disk this way. Only a page of
   the account the conversation belongs to is given it.
-- **The coder is handed nothing back** but whether it was shown and how big it
-  is, so it sees no more of a file than it could before.
+- **The coder is handed nothing of a file back.** Of a picture it is told its
+  size and measure. Of anything else it gets one answer, the same for a file
+  that is not there, a folder, a file it may not read and one that is no
+  picture: the tool is not a way to ask what is on a disk.
 - **Nothing leaves the computer** (line 2): the page draws it and sends it
   nowhere. The audit keeps the call as it keeps every tool's, and that a
   picture was kept, with its kind and size.

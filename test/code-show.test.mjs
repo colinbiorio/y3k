@@ -12,6 +12,7 @@
 //   Through the engine: shown from the conversation's folder, asked for by two accounts, and no path in the audit.
 import assert from 'node:assert';
 import { request } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { deflateSync } from 'node:zlib';
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -115,13 +116,32 @@ await ok('a whole path, and one from the person\'s own folder; a name that lies 
   assert.equal(show.keep({ path: 'chart.txt', cwd: work, ownerH: HA }).kind, 'png', 'a picture under another name is a picture');
   writeFileSync(join(work, 'words.png'), 'these are words, whatever the name says, and long enough');
   const no = show.keep({ path: 'words.png', cwd: work, ownerH: HA });
-  assert.equal(no.ok, false); assert.match(no.why, /^it is not a png, jpg, gif or webp picture/);
+  assert.equal(no.ok, false); assert.match(no.why, /^there is no png, jpg, gif or webp picture at that path/);
 });
 
-await ok('refused, with why: no file, a folder, one too big, a path with nothing to stand on, none at all', () => {
+await ok('refused, with why: one too big, a path with nothing to stand on, none at all; and ONE answer for whatever is not a picture, so the tool is no way to ask what is on a disk', () => {
   const n = readdirSync(kept).length;
-  assert.match(show.keep({ path: 'shots/none.png', cwd: work }).why, /^there is no file there/);
-  assert.match(show.keep({ path: 'shots', cwd: work }).why, /^that is not a file/);
+  // a file that is not there, a folder, a file that is no picture, one too large that is no picture, one that may not
+  // be read: the coder cannot tell them apart by what it is told
+  const none = show.keep({ path: 'shots/none.png', cwd: work }).why;
+  assert.match(none, /^there is no png, jpg, gif or webp picture at that path that can be read/);
+  assert.equal(show.keep({ path: 'shots', cwd: work }).why, none, 'a folder');
+  assert.equal(show.keep({ path: 'words.png', cwd: work }).why, none, 'a file that is no picture');
+  writeFileSync(join(work, 'tiny.png'), Buffer.from([0x89, 0x50]));
+  assert.equal(show.keep({ path: 'tiny.png', cwd: work }).why, none, 'one too short to be anything');
+  writeFileSync(join(work, 'long.txt'), 'w'.repeat(5000));
+  assert.equal(createShow({ dir: kept, home, picBytes: 100 }).keep({ path: 'long.txt', cwd: work }).why, none, 'how large a file is is said of a picture only');
+  // (a pipe is never opened to see what it is: the engine would wait on it for ever)
+  let piped = false;
+  try { execFileSync('mkfifo', [join(work, 'pipe.png')]); piped = true; } catch { /* no mkfifo here */ }
+  if (piped) assert.equal(show.keep({ path: 'pipe.png', cwd: work }).why, none, 'a pipe');
+  writeFileSync(join(work, 'shut.png'), DOOR);
+  chmodSync(join(work, 'shut.png'), 0o000);
+  if (process.getuid?.() !== 0) assert.equal(show.keep({ path: 'shut.png', cwd: work }).why, none, 'one that may not be read');
+  chmodSync(join(work, 'shut.png'), 0o600);
+  const shut = show.keep({ path: 'shut.png', cwd: work });
+  assert.equal(shut.ok, true, '(and it is shown once it may be)');
+  rmSync(join(kept, readdirSync(kept).find((f) => f.startsWith(shut.id))));
   assert.match(show.keep({ path: 'shots/door.png' }).why, /^give the whole path/);
   assert.match(show.keep({ path: '   ' }).why, /^give the path/);
   assert.match(show.keep({ path: 'a\u0000b.png', cwd: work }).why, /^give the path/);
@@ -298,7 +318,7 @@ try {
     }
     assert.equal((await engine.handle({ cmd: 'picture.get', pic: '0123456789abcdef', owner: A })).code, 'gone');
     const no = await post(`/mcp/${sid}`, call('show', { path: 'a.txt' }, 4), auth);
-    assert.match(no.json.result.content[0].text, /^Not shown: it is not a png, jpg, gif or webp picture/);
+    assert.match(no.json.result.content[0].text, /^Not shown: there is no png, jpg, gif or webp picture at that path/);
     assert.equal(no.json.result.isError, true);
     if (posix) assert.equal(statSync(join(base, 'config', 'pictures')).mode & 0o777, 0o700);
   });
@@ -340,7 +360,7 @@ try {
       await engine.handle({ cmd: 'session.send', sid: r.sid, text: 'show a.txt', owner: A });
       const no = await until(() => seen.find((e) => e.type === 'tool.result' && e.sid === r.sid), 'the refusal');
       assert.equal(no.status, 'error');
-      assert.match(no.output.text, /^Not shown: it is not a png, jpg, gif or webp picture/);
+      assert.match(no.output.text, /^Not shown: there is no png, jpg, gif or webp picture at that path/);
       await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: A });
     } finally { un(); }
   });

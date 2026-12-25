@@ -4,15 +4,17 @@
 // engine checks that it is one, keeps a copy of it in its own folder, and the conversation's page asks for that copy
 // by a name only the engine made (`picture.get`, engine.mjs).
 //   - Only a picture: png, jpeg, gif or webp, told by its first bytes and never by its name, PIC_BYTES at most.
-//     Nothing else on a disk can be read this way: a page never names a path, and the coder is handed nothing back
-//     but whether it was shown, so it sees no more of a file than it could before.
+//     Nothing else on a disk can be read this way: a page never names a path, and the coder is handed nothing of a
+//     file back. Of a picture it is told its size and measure. Of anything else it is given one answer, the same for
+//     a file that is not there, a folder, a file it may not read and one that is no picture: the tool is not a way
+//     to ask what is on a disk, which its coder asks with its own tools and the person's leave.
 //   - A copy, so that what was shown stays what was shown: a screenshot is written over by the next one.
 //   - Kept for the account its conversation belongs to: another account's page is refused it, by the rule the engine
 //     has for a conversation (engine.mjs handle); a conversation of no account's is for any page paired here.
 //   - Bounded: PICS_MOST of them and PICS_BYTES in all, each for PICS_MS. The oldest go first, when a new one is
 //     kept, and only files this module named itself are ever taken away.
 //   - Nothing leaves the computer: the page draws it and sends it nowhere.
-import { closeSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, join, resolve } from 'node:path';
 
@@ -62,6 +64,11 @@ export function sizeOf(b, kind = sniff(b)) {
   } catch { return null; }
 }
 
+// (the one answer for what is not a picture this can show: see the head of this file)
+const NONE = 'there is no png, jpg, gif or webp picture at that path that can be read (a picture is told by its first bytes, not by its name)';
+const tooBig = (size, most) => `it is ${mb(size)}, and a picture shown here is ${mb(most)} at most: make a smaller copy of it and show that`;
+const readInto = (fd, buf) => { let n = 0; while (n < buf.length) { const r = readSync(fd, buf, n, buf.length - n, n); if (!r) break; n += r; } return buf.subarray(0, n); };
+
 const mb = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 export const sizeSaid = mb;
 
@@ -95,22 +102,20 @@ export function createShow({ dir, home = '', now = () => Date.now(), picBytes = 
     if (!p || p.includes('\u0000')) return { ok: false, why: 'give the path of the picture file' };
     if (home && (p === '~' || p.startsWith('~/'))) p = join(home, p.slice(1));
     if (!isAbsolute(p)) { if (!cwd) return { ok: false, why: 'give the whole path of the picture file' }; p = resolve(cwd, p); }
-    let st;
-    try { st = statSync(p); } catch { return { ok: false, why: 'there is no file there that can be read' }; }
-    if (!st.isFile()) return { ok: false, why: 'that is not a file' };
-    if (st.size > picBytes) return { ok: false, why: `it is ${mb(st.size)}, and a picture shown here is ${mb(picBytes)} at most: make a smaller copy of it and show that` };
     let buf = null, fd = null;
     try {
-      fd = openSync(p, 'r');
-      const size = fstatSync(fd).size;
-      if (size > picBytes) return { ok: false, why: `it is ${mb(size)}, and a picture shown here is ${mb(picBytes)} at most: make a smaller copy of it and show that` };
-      buf = Buffer.alloc(size);
-      let n = 0;
-      while (n < size) { const r = readSync(fd, buf, n, size - n, n); if (!r) break; n += r; }
-      buf = buf.subarray(0, n);
-    } catch { return { ok: false, why: 'the file could not be read' }; } finally { if (fd != null) try { closeSync(fd); } catch { /* closed */ } }
-    const kind = sniff(buf);
-    if (!kind) return { ok: false, why: 'it is not a png, jpg, gif or webp picture (a picture is told by its first bytes, not by its name)' };
+      // (only ever a file: a pipe or a device is never opened to see, and the opening itself never waits on one)
+      if (!statSync(p).isFile()) return { ok: false, why: NONE };
+      fd = openSync(p, constants.O_RDONLY | (constants.O_NONBLOCK || 0));
+      const st = fstatSync(fd);
+      if (!st.isFile()) return { ok: false, why: NONE };
+      // its head first: how large a file is is said of a picture only
+      if (!sniff(readInto(fd, Buffer.alloc(Math.min(st.size, 32))))) return { ok: false, why: NONE };
+      if (st.size > picBytes) return { ok: false, why: tooBig(st.size, picBytes) };
+      buf = readInto(fd, Buffer.alloc(st.size));
+    } catch { return { ok: false, why: NONE }; } finally { if (fd != null) try { closeSync(fd); } catch { /* closed */ } }
+    const kind = sniff(buf);                                      // (what was read whole decides)
+    if (!kind) return { ok: false, why: NONE };
     const id = randomBytes(8).toString('hex');
     const owner = typeof ownerH === 'string' && /^[a-f0-9]{24}$/.test(ownerH) ? ownerH : '0';
     try {
