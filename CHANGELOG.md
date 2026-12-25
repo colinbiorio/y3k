@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
+- **2026-12-25** (latest) — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+  `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
+  real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
+  into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
+  as the thing goes up, and said. Slides are slid down, a stretched cloth bounces whoever jumps on it, and a tower may be 40 m
+  high. On the Moon and Mars a thing weighs what it would there, nothing burns, sails stand still, and on the Moon nothing is
+  heard. Its AI is told so. Tests: `test/build-else.test.mjs`.
+- **2026-12-25** — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
   expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
   fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.
 

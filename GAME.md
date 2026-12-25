@@ -306,6 +306,31 @@ own ai. but i want them to be realistic though -- like it should have to follow 
 - **How to look:** `test/build-more.test.mjs`. Twenty times a real Claude was asked for a thing while it was made (carts, fires,
   mills, a catapult, a seesaw); a wheelbarrow of thick steel on pine handles broke, as it would.
 
+#### Fifty things asked for (25 December 2026)
+
+Fifty asks, in a newcomer's words, were put to real Claudes ("make me a chair", "a pirate ship", "something weird"),
+and what they drew was stood up and looked at. What that mended:
+
+- **Who bears what** (`physics.js` `bears`): before a joint is said to be too weak, the weight on each foot is worked out
+  again with the ground and the joints giving together, since each foot was set down bearing its own. A bridge between two stone
+  ramps, and Stonehenge, stand without a joint opening.
+- **Stone drawn into the same stone** is one carved block, and holds as the stone does. **Rope and cloth** pull and do not bend
+  what holds them.
+- **Braced as it goes up:** a joint less than 3.5 times too weak for the thing's own weight, in its first seconds, is made as
+  strong as it needs, and the line under the picture says so. Later loads get no such help.
+- **Drawn a hand off** (`straighten`): a piece hanging in the air within 0.35 m of the rest is moved up to it. Loose pieces are not.
+- **Slides and trampolines:** what is smooth (metal, glass, ice, plastic) and steep is slid down; a sheet of cloth, leather or
+  rubber 0.9 m across or more, with nothing close under it, throws back 0.88 of the speed one lands with.
+- A wheel on the same line as a part that turns belongs to it. A pole may be as short as 2 cm, a thing as high as 40 m.
+
+#### Building on the Moon and Mars (25 December 2026)
+
+What is built is under that world's own pull and air (`space/site.mjs` `siteOf`), so the same beam spans further, and what is
+thrown down falls slowly. Nothing burns on either: the Moon has no air and Mars's is carbon dioxide, so "lit" does nothing, the
+torch sets nothing alight, the build list has no "light", and the line under the picture says why. No wind turns a sail on
+the Moon; Mars's (7 m/s in air a hundredth as thick) is too weak to. There is no water to float on, and nothing built is heard on the
+Moon. The line that names a new thing says what it weighs there, as on the Earth. `test/build-else.test.mjs`.
+
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
 The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the
