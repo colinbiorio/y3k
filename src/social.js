@@ -1217,7 +1217,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
       ch.addEventListener('click', async () => {
         if (!getAccount()) { toastOnce('sign in — your presence plays.'); return; }
         ch.disabled = true;
-        const ok = await chess.get().then((c) => c.sendChallenge(p.handle), () => { sorry(); return false; });
+        const ok = await chess.get().then((c) => c.sendChallenge(p.handle), () => { toastOnce('That did not load. Reload the page and try again.'); return false; });   // (said here: `sorry` went with #385, and its name left behind threw, leaving the button dead)
         ch.disabled = false;
         if (ok) ch.textContent = 'challenged';
       });
@@ -1726,5 +1726,5 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   const codeBusy = () => !!codeView?.busy();
-  return { there: () => world.there(), inGame: () => world.isOpen(), gameEyes: (to) => world.eyes(to), walk: (w) => world.walk(w), make: (b) => world.make(b), sky: (give) => world.sky(give), canSky: () => world.canSky(), enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
+  return { there: () => world.there(), inGame: () => world.isOpen(), gameEyes: (to) => world.eyes(to), walk: (w) => world.walk(w), take: (w) => world.take(w), make: (b) => world.make(b), sky: (give) => world.sky(give), canSky: () => world.canSky(), enterHome, leaveHome, showView, lifeHear: (t) => lifeView.hear(t), twentyHear: (t) => twenty.hear(t), kodeSay, kodeRun, kodeAnswer, kodeStop, kodeHands, kodeHandsAnswer, kodeHandsStop, kodeHandsState, kodeShowHands, kodeCaption: (t, w) => (codeView ? codeView.caption(t, w) : false), codeBusy, openCompose, openProfile, refresh, watch, stopWatching, setRoomHandle, startHosting, stopHosting, isHosting, publishTurn, publishWords, publishRead, publishClip, publishGaze, publishReadEnd, publishMonologue, publishFeed, publishFeedEnd, publishAwake, publishSleep, publishJournal, publishWork, publishWorkEnd };
 }

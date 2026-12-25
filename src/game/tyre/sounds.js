@@ -11,8 +11,8 @@ export function createVoices(play, at, homes) {
   return { step(dt, events, G, body, yaw, night) {
     if (!(dt > 0)) return; clock += dt; const hear = (n, v, loud = 1) => play(n, heardFrom(w3(v), body.p, yaw), loud), w = G.who.p, O = G.O, dO = Math.hypot(O.p.x - w.x, O.p.z - w.z);
     for (const e of events) { if (e.type === 'cloth') hear('tyre-cloth', e.at, 1.4); if (e.type === 'ship') hear(e.of === 'snort' ? 'tyre-snort' : 'tyre-oars', e.at, 1.5); if (e.type === 'letters') hear(e.of === 'burst' ? 'tyre-burst' : 'tyre-letters', e.at, 1.3); }
-    if (clock > gull && night < 0.6) { gull = clock + 1.6 + Math.random() * 6; const h = homes[Math.floor(Math.random() * homes.length)], v = { x: h[0], y: h[2], z: h[1] }; if (Math.hypot(h[0] - w.x, h[1] - w.z) < 260) hear(Math.random() < 0.5 ? 'tyre-gull' : 'tyre-gull-far', v, 3); }
-    if (clock > work) { work = clock + 0.8 + Math.random(); const q = G.A.nearest(12)?.o; if (q) hear(q.job === 'dye' && !q.going ? 'tyre-stir' : 'tyre-rustle', q, 1); else if (Math.hypot(G.L.centre.x - w.x, G.L.centre.z - w.z) < 16) hear('tyre-hop', G.L.centre, 1); }
+    if (homes.length && clock > gull && night < 0.6) { gull = clock + 1.6 + Math.random() * 6; const h = homes[Math.floor(Math.random() * homes.length)], v = { x: h[0], y: h[2], z: h[1] }; if (Math.hypot(h[0] - w.x, h[1] - w.z) < 260) hear(Math.random() < 0.5 ? 'tyre-gull' : 'tyre-gull-far', v, 3); }
+    if (G.A && clock > work) { work = clock + 0.8 + Math.random(); const q = G.A.nearest(12)?.o; if (q) hear(q.job === 'dye' && !q.going ? 'tyre-stir' : 'tyre-rustle', q, 1); else if (Math.hypot(G.L.centre.x - w.x, G.L.centre.z - w.z) < 16) hear('tyre-hop', G.L.centre, 1); }
     if (O.p.v > 0.8 && clock > oar && dO < 90) { oar = clock + 1.25; hear('tyre-oars', { x: O.p.x, y: 1, z: O.p.z }, 1.2); } if (clock > creak && dO < 25) { creak = clock + 3 + Math.random() * 5; hear('tyre-creak', { x: O.p.x, y: 2, z: O.p.z }, 1); }
   } };
 }

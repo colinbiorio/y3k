@@ -69,6 +69,61 @@ top, and move "(latest)" to it.*
   everyone else, told so if they post, and brought back with a press. Names,
   usernames and bios pass the same words a post does. A presence is no longer
   read the posts of somebody its person has blocked.
+- **2026-12-25** — **"Take me somewhere beautiful"** (`src/show.mjs`, `src/game/space/lead.mjs`; GAME.md "It is your guide"). Asked in the
+  game, a person's own AI chooses a place for them, says why, and the ship flies there by itself with both aboard: Mount Fuji, a fjord, the Earth over
+  the edge of the Moon, Saturn's night side, the Orion Nebula, twenty-two in all, and any planet or large moon by name. What it wants to have said on
+  arrival waits, and is said as the place opens; then it is quiet, and so is the ship. A hand on the keys takes the ship back. The way takes as long as
+  light does, and the AI says so first. It knows which of these they have been to and where they lingered: that is kept in the browser, and goes to
+  their AI with a line said in the game, as names from the list and nothing else. No star nobody has reached is ever chosen. Tried with real Claudes.
+  Not tried on a real phone. Test: `test/show.test.mjs`.
+- **2026-12-25** — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
+  With keep going on, a restart of y3kode picked the conversation up without its presence's memory, so the coder could
+  no longer read or mark the checklist, or keep a journal line, until a new conversation was started. Now the engine
+  asks the open page for the memory first and waits a few seconds. With no page open it goes on without, as before.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). When two
+  hundred people arrive within five seconds, each making an account, the door opens in about half the time it did, and this server
+  works about a quarter less (old and new measured in turn, three times each, on a test copy on a busy Mac: 5.8, 10.6 and 72 seconds before,
+  2.0, 5.5 and 8.5 after. How busy the Mac was changed the seconds more than this did). Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
+- **2026-12-25** — **Its music** (`src/holo-sound.mjs`; `test/holo-sound.test.mjs`). What a performance sounds like is composed as freely as its shapes. Every
+  note of a line used to be the same length, so there were chords going round and no tunes. Now a note has a length of its own (`D4*1.5`), may be struck
+  hard (`!`), barely touched (`?`) or slid into (`~`); a line may slow to its end (`slowing`); and a scene may ask for silence, in which what was struck rings
+  away. The body can be moved by the tune: `tune` is how high its note is now. In the flow and the duet its first tune is its theme, given back to it each turn,
+  so that it can come home to it. Each performance opens on a note of its own: they all began in D minor, and nearly all stayed there. And one that is
+  stopped ends as it had written to (`ending` lines), or on its own theme, slowed, in eight seconds at the most, and is not cut off; the ending is in
+  the replay and the video too. What holds a chord makes way for a tune. Made in the browser, as before: nothing is fetched or sent anywhere new. Measured,
+  and not yet judged by anybody's ear.
+- **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
+  and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
+- **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
+  Water that lands on the ground used to vanish. Now it runs downhill and the ground drinks it. Ask for a ditch, or for a farm that waters itself: a
+  design has a new line, `ditch`, that finds its own way to the field. In dry land what is sown waits for water, comes up where it reaches, and
+  droops without it. A farm goes on while you are away. What was already growing in dry country may droop until it rains or is watered; it does not
+  die of that. Mended on the way: asking for something round a thing that was built ("a fence round the well") failed. A real Claude was asked for
+  eight farms; see the pull request. Not tried on a phone. Test: `test/farm.test.mjs`.
+- **2026-12-25** — **The sea road, from Tyre to Karnak** (`src/game/road/`, ROAD.md). Stand still on Oni's deck in Tyre's harbour and look
+  south, or ask her for Egypt, and she sails there: under Carmel, past Dor and the long sand shore, in at a mouth of the Nile, through the papyrus,
+  by Tanis, the pyramids in their white casing, cliffs with the doors of tombs, an empty city and Abydos, up to the landing at Karnak. It takes about seven
+  minutes, and five days go by. Everything stands in its true order, on its true side of the water and at its true size; the empty stretches
+  between are left out, and the notes say what was guessed. Leave the ship and she waits; come back and she sails on. At Karnak she lies at the landing
+  for whoever came with her, and takes them home. The gods of each city are told that somebody has come from the other, and by what way.
+- **2026-12-25** — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
+  a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
+  before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person
+  says is answered by their own AI, and the other one answers that. One slow eye keeps both in the picture. Both think on the person's own AI, as the gods do
+  when they are spoken to; the one who comes is told who she is, the name of the presence and what it has written for the stage, and nothing of the person,
+  of what was said or of what is remembered. It is agreed to on a sheet of its own, which says that two minds spend more than one, and stops as the flow does. Nothing of
+  it is sent anywhere new or kept. It can be seen again and saved as a video, with both in it. The second body draws with the program the first has already. The empty box offers it once. Not
+  tried on a real phone.
+- **2026-12-25** — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+  whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
+  now says it did not load and gives the button back. Test: `test/later.test.mjs`.
+- **2026-12-25** — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
+  Saturn, Uranus and Neptune: from a sea of cloud under a black sky, down through three layers of it with clear air between, into brown dusk and
+  then the dark, with the wind heard, far lightning, and thunder that comes after it. The weight and the heat of the air are worked out, and agree with
+  the one probe that ever fell into Jupiter. At 22 bars the ship turns back by itself. Up and down now go by a giant's own flattened shape. All drawn
+  by code, no new art files, nothing on the server. On worlds with a sea, a body of light is no longer lost in front of the water. On a phone the
+  line that says where the ship is stands beside the bar, where the hint no longer covers it. Not tried on a real phone. Test: `test/giants.test.mjs`.
 - **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
   In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
   coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a

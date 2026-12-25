@@ -7099,7 +7099,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 /* a phone's bar is taller: in space its line and its button are kept clear of it, and inside the glass */
 @media (pointer: coarse) {
   .in-space .space-open:not(.game-seat) { top: calc(var(--hole-t, 0px) + (100% - var(--hole-t, 0px) - var(--hole-b, 0px)) * 0.3 - 46px); padding: 10px 14px; }
-  .in-space .game-light { top: calc(var(--hole-t, 0px) + 86px); max-width: calc(100% - var(--hole-l, 0px) - var(--hole-r, 0px) - 16px); box-sizing: border-box; white-space: normal; text-align: center; }
+  .in-space .game-light { top: calc(var(--hole-t, 0px) + 10px); left: auto; right: calc(var(--hole-r, 0px) + 8px); translate: none; max-width: calc(100% - var(--hole-l, 0px) - var(--hole-r, 0px) - 128px); padding: 4px 10px; font-size: 11px; line-height: 1.35; box-sizing: border-box; white-space: normal; text-align: center; }          /* beside the bar: the hint stood on it */
 }
 /* the telescope and the log (space/voyage.mjs), under the seat's button */
 .space-to-glass { top: calc(var(--hole-t, 0px) + 136px); } .space-to-book { top: calc(var(--hole-t, 0px) + 174px); }

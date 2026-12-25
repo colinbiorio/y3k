@@ -704,6 +704,12 @@ own colour while it is on, and said as Claude Code reports it, never as the wish
   The conversation's whole is said in the context panel, beside the room's
   choice that keeps it down ("So far this conversation has re-read 3M tokens
   over 2 turns."): `usage.reread`, `context-panel.js`.
+- **Its memory after a restart** (y3kode 0.3.67). The engine holds a
+  conversation's memory only while it runs. When it picks one up itself after
+  a restart (keep going, the offer to go on), it asks the account's own page
+  for it first (`self.want`, answered by `self.give`) and waits a few seconds,
+  so the coder has its journal and checklist again. Nobody answers: it goes on
+  without. `memoryFor` in `engine.mjs`, `giveSelf` in `code-view.js`.
 - **Helpers run on** a model of the person's choosing (y3kode 0.3.66), in the
   context panel under the room: Claude Code decides (as before, until they
   choose), Sonnet, Haiku, Opus, or the coder's own model. It is the model a

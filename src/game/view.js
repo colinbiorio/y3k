@@ -82,8 +82,10 @@ import { createSkyWatch } from './space/watch.js';          // SKY
 import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
+import { BEEN_KEY, SHOWS, STAY, readBeen, showFrom, shownAt, toldOf } from '../show.mjs';
 import { toSpace, CLIMB, SPACE_KEY } from './space/door.js';                 // SPACE
 import { openCity, cityWorld, cityArrival, cityLine, cityEdge, cityMooring, CITY_AT, CITY_NAME } from './city/door.js';     // CITY
+import { cameTo } from './road/came.js';                 // ROAD
 import { lightEarth, ownAt, degrees, AIR, ENTER, MOVE_ON } from './earth/door.js';                 // EARTH
 import { createBeside, tintsOf } from './beside.js';
 import { heard as worldHeard, setHeard } from '../heard.mjs';
@@ -115,7 +117,7 @@ const ISLAND_URL = 'src/game/island/lordhowe.bin';
 const skyAsked = (search) => { try { return new URLSearchParams(search || '').get('sky') === 'true'; } catch { return false; } };
 const TRUE_SKY = skyAsked(globalThis.location?.search);
 let SKY = null;                         // sky.js itself, fetched the first time the island is come to with the switch on: a page without the switch never reads it
-const FAR = { void: 20000, island: 45000, town: 20000, earth: 260000, city: 60000 };   // how far the eye sees: the island's needs Ball's Pyramid, 28 km off
+const FAR = { void: 20000, island: 45000, town: 20000, earth: 260000, city: 60000, road: 9000 };   // how far the eye sees: the island's needs Ball's Pyramid, 28 km off
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -246,6 +248,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const L = K.body.light;
     if (L) return L.phase === 'go' ? `steer where you look · 1 to 9 or ${input.device === 'pad' ? 'the stick back' : k('back')} to come out of the light` : '';
     // aboard a ship, its own short line, as long as the body is in its seat
+    if (K.aboard && K.led?.there && performance.now() - K.led.t < 45000) return '';          // (brought here by their AI: first they look)
     if (K.aboard && !touch) return input.device === 'pad' ? `left stick drives · ${padLabel(b.pad.jump) || '—'} rises · ${padLabel(b.pad.down) || '—'} sinks · ${padLabel(b.pad.sprint) || '—'} held, the throttle · ${padLabel(b.pad.board) || '—'} steps off`
       : `${k('forward')} drives · it turns where you look · ${k('jump')} rises · ${k('down')} sinks · ${k('sprint')} held, the throttle · 1 to 9 set it, 0 lightspeed · ${k('back')} brakes · ${k('board')} steps off`;
     if (K.learned > LEARNED) return '';
@@ -427,6 +430,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // one that cannot be made leaves what was.
   function plain() {
     if (K.space || placing) return;               // SPACE: it is the place under it that would be made plainer
+    if (K.place === 'road') { if (K.lite) return; K.later = !!K.void.busy?.(); if (K.later) return; K.lite = true; K.place = ''; placeTo('road', false); return; }          // ROAD: taken up again where she is
     if (K.place === 'city') { if (K.lite) return; K.later = !!K.void.busy?.(); if (K.later) return; K.at.city = { p: [...K.body.p], yaw: K.body.yaw }; K.lite = true; K.place = ''; placeTo('city', false); return; }          // CITY: it is made again, plainer, where they stand; not while one of its gods is answering them
     if (K.void.city) { K.later = !!K.void.busy?.(); if (K.later) return; }          // TYRE: not while one of its gods is answering them
     let v = null, made = null;
@@ -455,6 +459,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function buildHere(kind = null) {
     if (plan && !kind) { planEnd(); return; }                                     // the build key again puts the blueprint away
     if (K.place === 'city') { say('nothing is built here: the city stands as it stood', 3); return; }          // CITY
+    if (K.place === 'road') { say('nothing is built here: you are on your way', 3); return; }          // ROAD
     if (K.aboard || K.body.flying || !K.body.grounded || K.body.climbing) { say(K.aboard ? 'step off the ship to build' : 'stand on the ground to build'); return; }
     if (!kind) { const near = K.world.near(K.body.p); if (near) { planEnd(); said(K.world.toggle(K.body, st.building)); return; } }
     planStart(kind || st.building);
@@ -569,7 +574,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // EARTH: `at` { lat, lon, yaw } is anywhere on the Earth ('earth'; without it, where they last were there), and { ready } one lit already;
   // with { kind, thr, high } the body comes to it aboard
   // CITY: on foot, off the landing; or aboard, over the river with the temple ahead. And what its gods are spoken to and heard with (city/speak.js)
-  const cityPage = () => ({ root, storage, touch, say, focus: focusCanvas, free: () => { wire?.release(); input.clear(); }, key: () => actKey('board'), beside: () => !!K?.beside?.p, can: () => !K.aboard && !K.body.light && !chooser?.isOpen() && !menu?.isOpen(), play: (...a) => sound.play(...a), eye: () => K?.eye, yaw: () => K.eye.yaw + Math.PI });
+  const cityPage = () => ({ came: () => (K.place === 'city' ? cameTo(storage, 'karnak') : K.place === 'earth' ? cameTo(storage, 'tyre') : []), root, storage, touch, say, focus: focusCanvas, free: () => { wire?.release(); input.clear(); }, key: () => actKey('board'), beside: () => !!K?.beside?.p, can: () => !K.aboard && !K.body.light && !chooser?.isOpen() && !menu?.isOpen(), play: (...a) => sound.play(...a), eye: () => K?.eye, yaw: () => K.eye.yaw + Math.PI });
   function cityIn(to, at, tell) {
     if (at?.kind) { K.body.seated = null; const sh = K.aboard?.kind === at.kind ? K.aboard : placeShip(K.body, floorAt, at.kind), f = [Math.sin(to.yaw), Math.cos(to.yaw)]; K.world.ships = [sh]; sh.p = [...to.over]; sh.yaw = to.yaw; sh.thr = clamp(at.thr || 3, 1, 6); sh.v = [f[0] * 60, -8, f[1] * 60]; sh.gear = 0; sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = to.yaw + Math.PI; K.eye.pitch = -0.2; }
     if (tell) say(cityLine(!!K.aboard), 8); else say('', 0);      // (it said that it was coming)
@@ -606,8 +611,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (name === 'island' && TRUE_SKY && !SKY) { try { SKY = await import('./sky.js'); } catch (e) { console.error('[island] the true sky could not be fetched', e); } }
       if (!root) return;
       if (name === 'city' && !K.worlds.city) say('the city is coming…', 60);          // CITY
-      const city = name === 'city' ? { stage: await openCity({ renderer: K.renderer, lite: K.lite, light: st.light, own: TRUE_SKY, page: cityPage() }), at: await cityArrival(), world: (K.worlds.city ||= await cityWorld()) } : null;          // CITY
+      let city = name === 'city' ? { stage: await openCity({ renderer: K.renderer, lite: K.lite, light: st.light, own: TRUE_SKY, page: cityPage() }), at: await cityArrival(), world: (K.worlds.city ||= await cityWorld()) } : null;          // CITY
       if (!root) { city?.stage.dispose(); return; }          // CITY
+      if (name === 'road') { say('the sea road…', 60); const { openRoad } = await import('./road/door.js'); city = await openRoad({ renderer: K.renderer, lite: K.lite, storage, page: cityPage(), alive: () => !!root }); if (!root) { city?.stage.dispose(); return; } if (!city) return; K.worlds.road = city.world; K.at.road = null; }          // ROAD
+      else if (city) await (await import('./road/door.js')).atKarnak({ stage: city.stage, world: city.world, storage, lite: K.lite, say });          // ROAD: the ship they came by lies there
       if (city && K.space) endSpace();          // CITY
       if (E?.ground.town) { E = await (await import('./earth/cities.js')).settled(E, { renderer: K.renderer, lite: K.lite, page: cityPage() }); if (!root) { E.land.dispose(); return; } }          // TYRE: a city stands in this country
       const made = city ? city.stage : E ? E.land : name === 'island' ? createIsland({ renderer: K.renderer, lite: K.lite, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : createVoid({ renderer: K.renderer, lite: K.lite, light: st.light });
@@ -640,7 +647,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         const sh = at.ship || placeShip(K.body, floorAt, at.kind), f = [Math.sin(at.yaw), Math.cos(at.yaw)], up = at.high ?? ENTER; K.world.ships = [sh]; sh.p = [E.x, floorAt(E.x, E.z) + up, E.z]; if (at.y !== undefined) sh.p[1] = at.y;
         sh.yaw = at.yaw; sh.thr = clamp(at.thr || 0, 0, 9); if (!at.ship) { sh.v = [f[0] * 60, -20, f[1] * 60]; sh.gear = 0; } sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = at.yaw + Math.PI; if (at.pitch !== undefined) K.eye.pitch = at.pitch;
       }
-      if (city) cityIn(city.at, at, tell);          // CITY
+      if (name === 'road') say(tell ? city.stage.city.line : '', tell ? 6 : 0);          // ROAD
+      else if (city) cityIn(city.at, at, tell);          // CITY
       else if (E) { spotNow(); if (tell) say(made.city?.near(K.body.p) ? made.city.line : E.first ? `first light · ${degrees(at.lat, at.lon, at.body)} · nobody had been here` : degrees(at.lat, at.lon, at.body), 8); }
       else if (tell && name === 'town') say('where it has lived · walk up to a place and its streets go on', 6);
       else if (tell) say(name === 'island' ? `${SHAPE.name} · on the lagoon's beach, Mount Gower ahead · the map is under controls` : 'the void', name === 'island' ? 7 : 3);
@@ -688,6 +696,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const w = K.world, T = thingsHere(); if (!T) return null; const site = siteNow();
     if (!w.living) { const G = w.ground, at = K.place === 'earth' && K.earth.body, land = K.place === 'earth' && !at; w.living = createLiving({ site, floor: G ? (x, z) => G.height(x, z) : () => WATER, sea: at || !G ? null : 0, here: { ...T.physics.here, breath: !at }, bed: !G, things: () => w.things, trunks: w.trunks && ((x, z) => w.trunks(x, z) || []), seats: w.seats && ((x, z, r) => w.seats?.(x, z, r) || []),
       ground: !G ? null : at ? () => ({ is: 'soil', warm: 20, wet: 0.6 }) : land ? (x, z) => { const c = K.earth.land.country([x, 0, z]); return { is: { wood: 'soil', grass: 'soil', bare: 'soil', snow: 'snow', shore: 'shore', sea: 'sea' }[c.is], warm: c.warm ?? 18, wet: { wood: 0.85, grass: 0.6, bare: 0.12, snow: 0.5, shore: 0.6, sea: 1 }[c.is] }; } : (x, z) => ({ is: G.height(x, z) < 2.2 ? 'shore' : 'soil', warm: 21, wet: 0.75 }), kept: loadLiving(storage, site) }); if (!G && K.origin) w.living.shift(K.origin[0], K.origin[1]); }
+    if (w.living.came && !sayUntil) { const n = w.living.came; w.living.came = null; say(`while you were away ${n.slice(0, 2).join(' and ')} grew on`, 7); }
     return w.living;
   }
   function livingStep(dt) {
@@ -745,6 +754,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (e.type === 'knock' && knocks < 3) { const look = MATTER[e.of[0]].look, loud = clamp(e.hard / 5, 0.1, 1.2) * clamp(Math.cbrt(e.m / 200), 0.3, 1.3); if (loud > 0.14) { knocks += 1; heard(look === 'metal' ? 'metal' : ['stone', 'marble', 'brick', 'glass', 'clay'].includes(look) ? 'stone' : 'wood', ear(e.at), loud); } if (e.at[1] < 0.2 && K.world.wet(e.at[0], e.at[2])) K.void.drop(e.at[0], e.at[2], clamp(e.hard * 0.1, 0.1, 0.6)); }
       else if (e.type === 'broke') { heard('crack', ear(e.at), 1); if (!e.said && !sayUntil) say(e.snap ? `the ${e.of[0]} snapped · it was asked to bear ${e.load.toFixed(1)} times what it can` : `a joint of ${e.of[0]} let go · it was asked to bear ${e.load < 10 ? e.load.toFixed(1) : Math.round(e.load)} times what it can`, 5); }
       else if (e.type === 'braced') { if (!sayUntil) say(`${T.at(e.from.thing)?.name || 'it'} was weak at a joint · it is braced there`, 4); }
+      else if (e.type === 'dug') { thingsT = now + 1500; if (!sayUntil || e.stuck) say(e.stuck ? `a ditch, ${e.m} m · then the ground rises, and water does not run uphill` : `a ditch, ${e.m} m · it runs downhill all the way`, 6); }
       else if (e.type === 'hiss') heard('quench', ear(e.at), 0.8); else if (e.type === 'ash') thingsT = now + 1500;
       if (e.type === 'broke' || e.type === 'parted') thingsT = now + 1500;
     }
@@ -771,7 +781,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function fireOn(t, lit) { const T = K.world.things, did = lit ? T.kindle(t) : T.douse(t); still = 0; say(did ? (lit ? `${t.name} is lit` : `${t.name} is put out`) : lit ? (!T.physics.here.burns ? T.physics.here.air ? 'nothing burns here · the air of Mars does not feed a flame' : 'nothing burns here · there is no air to feed a flame' : T.burning(t) ? `${t.name} burns already` : T.wet(t) ? `${t.name} is too wet to catch yet` : `${t.name} has nothing that will catch`) : `${t.name} was not burning`, 4); if (did && !lit) sound.play('quench', null, 0.7); thingsT = performance.now() + 1500; }
   function grow(d) {
     const L = livingHere(), p = K.aboard ? K.aboard.p : K.body.p, r = L.grow(d, { p: [...p], yaw: K.eye.yaw + Math.PI }); still = 0; if (r.did !== 'up') { say(r.did === 'full' ? 'there is no more room for living things here · let one go first, under build' : r.said || 'that could not be grown', 5); return r; }
-    sound.play('wood', null, 0.35); say(`${r.t.name} · ${r.said || (r.noair ? 'there is no air here: it cannot live in the open · build a glasshouse for it' : r.poor ? 'it has poor ground here and may not do well' : `${r.t.list.length > 1 ? `${r.t.list.length} seeds are` : 'the seed is'} in the ground`)}${r.m > 9 ? ` · ${r.m} m off` : ''}`, 7); thingsT = performance.now() + 2500; return r;
+    sound.play('wood', null, 0.35); say(`${r.t.name} · ${r.said || (r.noair ? 'there is no air here: it cannot live in the open · build a glasshouse for it' : r.dry ? 'the ground is too dry here: it waits for rain, or for water led to it' : r.poor ? 'it has poor ground here and may not do well' : `${r.t.list.length > 1 ? `${r.t.list.length} seeds are` : 'the seed is'} in the ground`)}${r.m > 9 ? ` · ${r.m} m off` : ''}`, 7); thingsT = performance.now() + 2500; return r;
   }
   /** what its AI's answer builds here, or takes down: { build, unbuild } as ../build.mjs buildFrom gives it */
   function make(b) {
@@ -946,6 +956,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function putShip(kind) {
     if (K.aboard) { say(`you are aboard the ${K.aboard.kind}`, 3); return; }
     if (K.place === 'city') { moorShip(kind); return; }          // CITY
+    if (K.place === 'road') { say('Oni is ship enough for this road', 3); return; }          // ROAD
     // called from anywhere: on the ground, in the air, on the water or on a deck (in the air it comes to the body's height)
     const aloft = K.body.flying || !K.body.grounded;
     K.world.ships = [placeShip(K.body, floorAt, kind)];
@@ -1098,6 +1109,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function callBot(level = st.level) {
     if (K.place === 'town') { say('not here: people live in these streets', 3); return; }
     if (K.place === 'city') { say('no machines here · its gods will answer you themselves', 3); return; }          // CITY
+    if (K.place === 'road') { say('no machines here · Oni will answer you herself', 3); return; }          // ROAD
     const b = spawnBot(K.combat, K.body, K.eye.yaw, level);
     if (!b) { say('twelve is as many as the void holds at once', 3); return; }
     const w = K.combat.weapon, does = { bow: ['looses an arrow, held it draws harder', 'a volley'], bell: ['strikes the bell, held it tolls', 'a peal'], thread: ['lashes the thread, held it snares', 'a circle overhead'], torch: ['throws an ember, held it streams a flame', 'a wall of fire'] }[w] || ['casts the ring, held it spins up', 'whirls'];
@@ -1170,7 +1182,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // ---- SPACE (space/space.js): a ship that climbs out of the air flies on among the worlds; the place it left waits under it
   let leaving = null;
   // where nothing is built (the city, the town, space) the message box does not offer it (main.js asks)
-  const canBuild = () => document.body.classList.toggle('no-building', !!root && (!!K.space || K.place === 'city' || K.place === 'town'));
+  const canBuild = () => document.body.classList.toggle('no-building', !!root && (!!K.space || K.place === 'city' || K.place === 'road' || K.place === 'town'));
   async function leaveAir(asked = false) {
     if (K.space || leaving) return; leaving = true;
     try {
@@ -1179,7 +1191,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       listShips(false); listBuilds(false); listBots(false); listWeapons(false); planEnd();
       K.toSpace = true; if (K.worn !== worn(st, airless())) dress(); K.toSpace = false;
       K.void.scene.remove(K.figure.group); K.at.ground = [...K.body.p]; if (K.aboard && K.aboard.p[1] > CLIMB && K.place !== 'earth') K.aboard.p[1] = CLIMB * 0.7;
-      K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { backDown(h); }, onGround: (h) => { comeDown(h); } });
+      K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { backDown(h); }, onGround: (h) => { comeDown(h); }, onLed: ledTo });
       if (sh) { sh.thr = 0; sh.v = [0, 0, 0]; }
       root.classList.add('in-space'); canBuild(); if (!from) say('', 0); standing = ''; still = 0; showMode();
     } catch (e) { console.error('[space]', e); say('space could not be opened here', 5); if (K.aboard) K.aboard.p[1] = Math.min(K.aboard.p[1], (K.place === 'earth' ? AIR + (K.world.ground.lift || 0) : CLIMB) - 200); }
@@ -1193,16 +1205,44 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   // EARTH (earth/): down out of space anywhere but by the island; and on from one country's ground to the next
   async function comeDown(h) {
-    const own = ownAt(h.lat, h.lon, h.body); if (own) return own === 'island' ? backDown(h) : placeTo(own, true, h);          // CITY: aboard still
+    const own = ownAt(h.lat, h.lon, h.body); if (own) { if (own === 'island') return backDown(h); await placeTo(own, true, h); if (h.led && K?.place === own) ledTo(h.led); return; }          // CITY: aboard still
     // (the frame it comes to is its anchor's: over a few tens of km north is north enough)
-    await placeTo('earth', true, { lat: h.lat, lon: h.lon, body: h.body, yaw: h.yaw + Math.PI, pitch: clamp(h.pitch, -0.6, -0.12), kind: h.kind, thr: Math.min(5, h.thr || 0) });
+    const s = h.led && SHOWS[h.led.id];          // (taken there by their AI: it comes out where the place is seen, facing it)
+    await placeTo('earth', true, { lat: h.lat, lon: h.lon, body: h.body, yaw: s ? -s.to * Math.PI / 180 - Math.PI : h.yaw + Math.PI, pitch: s ? s.pitch : clamp(h.pitch, -0.6, -0.12), kind: h.kind, thr: Math.min(5, h.thr || 0), ...(s ? { high: s.high } : {}) });
+    if (s && root && K?.place === 'earth' && !K.space) ledTo(h.led);
   }
+  // ---- TAKEN SOMEWHERE by their AI (../show.mjs; the way there: space/space.js lead). K.led: where to, or where one is; what it
+  // kept to say is said when the place opens (main.js), once
+  let been = null, beenT = 0;
+  const wasAt = () => { if (!been) { try { been = readBeen(storage?.getItem?.(BEEN_KEY)); } catch { been = {}; } } return been; };
+  const placeNow = () => { if (!K || placing) return null; if (K.space) { const s = K.space.read(); return s.journey || s.cross ? null : { place: 'space', by: s.star.id === 'sol' ? s.by : '', far: s.far, phase: s.phase, sight: s.star.sight, spotIn: s.spotIn, bar: s.air?.bar || 0 }; } return { place: K.place, ...(K.place === 'earth' ? { spot: spotNow() } : {}) }; };
+  function ledTo(w) { if (!K) return; if (!w) { K.led = null; return; } K.led = { id: w.id, there: true, t: performance.now() }; const line = w.say; if (line) setTimeout(() => { if (root) window.dispatchEvent(new CustomEvent('y3k:taken', { detail: { say: line } })); }, 1200); }
+  async function take(w) {
+    const n = showFrom(w); if (!n || !root || !K) return; for (let i = 0; (placing || leaving) && i < 100; i++) await new Promise((f) => setTimeout(f, 200));          // (a place still opening is let open first)
+    if (!root || !K || placing || leaving) return; if (n.id === STAY) { K.space?.lead(n); return; } menu?.close?.();
+    if (shownAt(placeNow()).includes(n.id) && !SHOWS[n.id].by) { ledTo(n); return; }
+    if (!K.space) { say(`to ${SHOWS[n.id].name}`, 5); await leaveAir(true); } if (!root || !K?.space) return;
+    if (K.space.lead(n)) K.led = { id: n.id, there: false, t: performance.now() };
+  }
+  // where they have been, kept in this browser
+  function beenStep(now) {
+    if (now < beenT) return; const was = beenT; beenT = now + 5000; if (!was || document.hidden) return; const l = shownAt(placeNow()); if (K.led?.there && !l.includes(K.led.id) && !placing) K.led = null; if (!l.length) return;
+    const b = wasAt(); for (const id of l) b[id] = (b[id] || 0) + 5; try { storage?.setItem?.(BEEN_KEY, JSON.stringify(b)); } catch { /* for this visit */ }
+  }
+  const showTold = () => { const l = K.space?.led && !K.led ? (K.led = { id: K.space.led.id, there: false, t: performance.now() }) : K.led; return toldOf(wasAt(), l && { id: l.id, there: l.there, min: (performance.now() - l.t) / 60000 }); };
   function spotNow() { if (K.place !== 'earth' || !K.earth) return st.spot; const p = K.aboard ? K.aboard.p : K.body.p, [lat, lon] = K.earth.ground.frame.from(p[0], p[2]); return (st.spot = { lat, lon, yaw: K.body.yaw, ...(K.earth.body ? { body: K.earth.body } : {}) }); }
   let moving = null, spotT = 0, ownT = 0, edgeT = 0;
   // CITY: past its last fields the wild country goes on, as it is there (tried again after a while where the line is bad)
   function cityStep(now) {
     const sh = K.aboard, p = sh ? sh.p : K.body.p, at = placing || now < edgeT ? null : cityEdge(p); if (!at) return; edgeT = now + 20000;
     placeTo('earth', true, { ...at, yaw: sh ? sh.yaw : K.body.yaw, ...(sh ? { kind: sh.kind, thr: sh.thr, high: Math.max(80, p[1]), pitch: K.eye.pitch } : {}) });
+  }
+  // ROAD: from Tyre or Karnak onto the sea road, and off it at the other end
+  let sailing = false;
+  async function sailOn(to) {
+    if (sailing) return; sailing = true;
+    try { const D = await import('./road/door.js'); if (to === 'road') { D.setOut(storage, K.void.heads || 'karnak'); await placeTo('road'); } else { D.cameIn(storage, to); if (to === 'karnak') { K.at.city = null; await placeTo('city'); } else { const c = await import('./earth/cities.mjs'); await placeTo('earth', true, c.wayTo('tyre')); } } }
+    finally { sailing = false; }
   }
   function earthStep(now) {
     if (now > spotT) { spotT = now + 5000; spotNow(); saveT ||= now + 400; }
@@ -1225,7 +1265,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // over the sea off the lagoon, coming in toward the island whichever way it came down
     const f = [-Math.sin(h.yaw), -Math.cos(h.yaw)];
     sh.p = [MID[0] - f[0] * 7000, 2400, MID[1] - f[1] * 7000]; sh.yaw = h.yaw + Math.PI; sh.v = [f[0] * 60, -20, f[1] * 60]; sh.thr = 4; sh.gear = 0;
-    K.aboard = sh; board(sh, K.body); K.eye.yaw = h.yaw; K.eye.pitch = -0.28; say(`${SHAPE.name}, ahead · home`, 6);
+    K.aboard = sh; board(sh, K.body); K.eye.yaw = h.yaw; K.eye.pitch = -0.28; say(`${SHAPE.name}, ahead · home`, 6); if (h.led) ledTo(h.led);
   }
   function inSpace(now, dt, inp, paused, posing) {
     const s = K.space, cv = K.renderer.domElement;
@@ -1243,7 +1283,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.body.light = null; K.body.v = [0, 0, 0]; shown(K.body, pos); K.figure.update(K.body, paused ? 0 : dt, pos); K.figure.group.visible = !inSeat();
     s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused, seat: inShip(paused ? 0 : dt, s.art, s.sh.kind, { env: s.env, pale: false, camera: s.camera, say: paneOf({ line: s.line(), thr: s.thr }) }) ? { eye: eyeOf(s.sh.kind), ...head, lean: still0?.matches ? 0 : 1 } : null });          // SEAT
     if (!K.space) return;
-    gauge(paused ? null : inp); sound.step({ sea: 0, wind: 0, night: 0, all: 0 }, paused);
+    gauge(paused ? null : inp); { const h = s.hear(paused ? 0 : dt); sound.step({ sea: 0, wind: h.wind, night: 0, all: h.wind > 0.01 ? 1 : 0, roofed: true }, paused); if (h.boom > 0.03) sound.play('thunder', null, h.boom); }          // (only a giant's air is heard out here)
     if (now > lightT) { lightT = now + 120; const line = s.line(); if (line !== lightSaid) { lightSaid = line; const el = $('.game-light'); if (el) { el.textContent = line; el.hidden = !line; } } }
     if (sayUntil && now > sayUntil) sayUntil = 0;
     if (!sayUntil) { const h = hint(); if (h !== standing) { standing = h; const el = $('.game-hint'); if (el) { el.textContent = h; el.hidden = !h; seatHint(); } } } else standing = '';
@@ -1284,6 +1324,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.worn !== worn(st, airless())) dress();
     const { body, eye, camera, figure } = K, V = K.void;
     const inp = paused || posing ? IDLE : input.frame(dt);
+    beenStep(now);
     if (K.space) { inSpace(now, dt, inp, paused, posing); return; }          // SPACE: the frame is its own there
     if (!paused) {
       K.clock += dt;
@@ -1383,6 +1424,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // far from where the numbers began, they begin again under the body
     if (K.place === 'earth') earthStep(now);          // EARTH
     else if (K.place === 'city') cityStep(now);          // CITY
+    { const to = placing || K.aboard ? null : V.onward?.(); if (to) sailOn(to); }          // ROAD
     const far = K.world.ground ? null : rebase(body.p[0], body.p[2]);
     if (far) { K.origin = [(K.origin?.[0] || 0) + far[0], (K.origin?.[1] || 0) + far[1]]; shift(body, far[0], far[1]); V.rebase(far[0], far[1]); K.world.shift(far[0], far[1]); if (K.place === 'town') K.town?.shift(far[0], far[1]); K.beside?.shift(far[0], 0, far[1]); K.sky?.drones.shift(far[0], 0, far[1]); K.journey?.shift(far[0], far[1]); shiftCombat(K.combat, far[0], far[1]); K.fight.shift(far[0], far[1]); eye.at.x -= far[0]; eye.at.z -= far[1]; shown(body, pos); figure.update(body, 0, pos); tip(figure, pos, body.yaw, K.fallen, K.lean || 0, K.aboard); }
 
@@ -1674,6 +1716,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       fight: { weapon: K.combat.weapon, bow: K.combat.bow.mode, draw: Math.round(K.combat.bow.draw * 100) / 100, bell: K.combat.bell.mode,
         thread: K.combat.thread.mode, spin: Math.round(K.combat.thread.power * 100) / 100, snare: K.combat.thread.snare, torch: K.combat.torch.mode, reach: K.combat.torch.mode === 'flame' ? Math.round(K.combat.torch.reach * 10) / 10 : 0, fires: K.combat.fires.length, flared: K.combat.flared, embers: K.combat.bolts.filter((x) => x.kind === 'ember').length, power: Math.round(K.combat.bell.power * 100) / 100, tones: K.combat.tones.length, rang: K.combat.bell.rang, ring: K.combat.ring.mode, charge: Math.round(K.combat.ring.charge * 100) / 100, guard: K.combat.guard.up, hp: Math.round(K.combat.player.hp), down: K.combat.player.down > 0, broken: K.combat.broken, turned: K.combat.turned, level: st.level, bolts: K.combat.bolts.length,
         bots: K.combat.bots.map((b) => ({ id: b.id, level: b.level, hp: b.hp, max: b.max, mode: b.mode, heat: Math.round(b.heat * 100) / 100, p: b.p.map((v) => Math.round(v * 100) / 100), over: K.world.ground ? Math.round((b.p[1] - Math.max(0, K.world.ground.height(b.p[0], b.p[2]))) * 100) / 100 : b.p[1] })), ringAt: K.combat.ring.p.map((v) => Math.round(v * 100) / 100) } } : null) };
+    globalThis.Y3K.game.take = take;
+    globalThis.Y3K.game.placeTo = (n) => placeTo(n); globalThis.Y3K.game.stage = () => K?.void || null;          // ROAD: the probes'
     globalThis.Y3K.game.goTo = (at) => placeTo('earth', true, at);          // EARTH: a place come to without the flight: the probes'
     globalThis.Y3K.game.land = () => K?.void?.read?.() || null;
     globalThis.Y3K.game.heavens = () => K?.void?.heavens || null;          // what truly stands in the painted sky (space/heavens.js), and the eye turned to it: the probes'
@@ -1736,9 +1780,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // the spot whose true sky is overhead (space/watch.js), or null where there is none: the void, the town, a made world
   function skyAt() { if (K.space) return null; if (K.place === 'island') return { body: 'earth', lat: SHAPE.lat, lon: SHAPE.lon }; if (K.place === 'city') return { body: 'earth', lat: CITY_AT.lat, lon: CITY_AT.lon }; if (K.place !== 'earth') return null; const s = spotNow(), b = s?.body || K.earth?.body || 'earth'; return s && (b === 'earth' || Object.hasOwn(WORLD_GROUND, b)) ? { body: b, lat: s.lat, lon: s.lon } : null; }
   // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
-  function there() {
+  const there = () => { const t = whereNow(); if (t) t.show = showTold(); return t; };
+  function whereNow() {
     if (!root || !K || !heart) return null;
-    if (K.space) { const s = K.space.read(); return { place: 'space', light: st.light, body: st.kind, doing: s.journey ? 'light' : 'sail', near: [s.kind], space: { by: s.by, km: s.high, ...(s.journey ? { to: s.journey.to, left: s.journey.left } : {}), ...(K.space.voyage() ? { voyage: K.space.voyage() } : {}), ...(s.star.id !== 'sol' || s.cross ? { star: { ...s.star, ...(s.cross ? { to: s.cross.name, made: Math.floor(s.cross.made * 100), ...(s.cross.great ? { great: true } : {}) } : {}) } } : {}) } }; }          // SPACE
+    if (K.space) { const s = K.space.read(); return { place: 'space', light: st.light, body: st.kind, doing: s.journey ? 'light' : 'sail', near: [s.kind], space: { by: s.by, km: s.high, ...(s.air ? { air: s.air } : {}), ...(s.journey ? { to: s.journey.to, left: s.journey.left } : {}), ...(K.space.voyage() ? { voyage: K.space.voyage() } : {}), ...(s.star.id !== 'sol' || s.cross ? { star: { ...s.star, ...(s.cross ? { to: s.cross.name, made: Math.floor(s.cross.made * 100), ...(s.cross.great ? { great: true } : {}) } : {}) } } : {}) } }; }          // SPACE
     const b = K.body, p = b.p, hv = Math.hypot(b.v[0], b.v[2]), near = (x, z, m) => Math.hypot(x - p[0], z - p[2]) < m;
     return {
       place: K.place, light: st.light, body: st.kind, p: [...p], yaw: b.yaw, beside: !!K.beside?.p, at: K.beside?.at(),
@@ -1779,5 +1824,5 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (w && K) K.mindT = performance.now() + 9000;
     if (w && !K?.space && (w.to !== 'look' || (s && K?.place === 'island'))) K?.beside?.go(w.to, s ? [s[1], s[2]] : null);
   }
-  return { open, close, isOpen: () => !!root, there, walk, eyes, make, sky, canSky: () => !!root && !K?.space };
+  return { open, close, isOpen: () => !!root, there, walk, take, eyes, make, sky, canSky: () => !!root && !K?.space };
 }

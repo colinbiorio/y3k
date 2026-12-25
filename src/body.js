@@ -3294,6 +3294,27 @@ export function createBody(container) {
   // What it wrote ahead, and the movements it keeps (holo-stage.js).
   const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(), hears: () => hears(),
     letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
+  // A SECOND BODY ON THE SAME STAGE, for a duet (duet.js; 25 December 2026): the same motes and the same program, with a guide
+  // of its own. Made the first time there is one. It comes out of the middle of the stage, from nothing, and goes back to it.
+  let pair = null;
+  function second() {
+    if (pair) return pair;
+    const guide = guideUniforms(), mat = new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...guide, uKeep: { value: -1 }, uAudio: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: false, blending: THREE.NormalBlending });
+    const motes = new THREE.Points(geo, mat); motes.frustumCulled = false; motes.visible = false; rig.add(motes);
+    const it = createHoloStage({ renderer, count: COUNT, uniforms: guide, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(), hears: () => hears(),
+      letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses: () => ({ ...senses(), voice: 0 }), beside: stage });
+    const from = [0, 0, 0], to = [0, 0, 0], seen = { a: { at: [0, 0, 0], wide: 5 }, b: { at: [7, 0, 0], wide: 2 } }; let next = 0;      // seen: where the eye takes them to be, far slower (duet.js eyeOn)
+    const eased = (at, mid, k) => { for (let i = 0; i < 3; i++) at[i] += (Math.max(-14, Math.min(14, mid?.[i] || 0)) - at[i]) * k; return at; };
+    let a = null, b = null;
+    const follows = (o, g, k) => { if (!g) return; eased(o.at, g.mid, k); o.wide += (Math.min(9, g.wide || 0) - o.wide) * k; };
+    pair = { stage: it, motes, seen, step(dt) {
+      const slow = 1 - Math.exp(-dt / 1.5); if (stage.on && it.lens) { if ((next -= dt) <= 0) { next = 0.2; a = stage.glimpse(24); b = it.on ? it.glimpse(24) : null; } follows(seen.a, a, slow); follows(seen.b, b, slow); }
+      it.step(dt); motes.visible = it.on; if (!it.on) { if (pair.was) stage.other = [0, 0, 0]; pair.was = false; return; }
+      pair.was = true; it.day = stage.day;
+      const k = 1 - Math.exp(-dt / 0.5); it.other = eased(from, a?.mid, k); stage.other = eased(to, b?.mid, k);
+    } };
+    return pair;
+  }
   // WHAT IT FEELS OF WHO IS THERE (holo.mjs SENSES): its own voice and theirs from the meters this body has already,
   // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
   let attend = () => null, hears = () => null, finger = null, cameBack = -Infinity;
@@ -4210,7 +4231,7 @@ export function createBody(container) {
     offWorld.lerp(fieldTarget.off, k);
     uniforms.uOffset.value.copy(offWorld).applyQuaternion(_invRig());   // rig-local, see offWorld
     carry.step(step, paceOf(morphK[0]));   // the change asked for since the last picture, begun or carried on
-    stage.step(step); envs.seenFrom(stage.pose, camera.position.z);
+    stage.step(step); pair?.step(step); envs.seenFrom(stage.pose, camera.position.z);
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
     const back = stage.on ? envs.behind() : null; uniforms.uBehindOn.value = back ? 1 : 0; stage.day = lerp(stage.day, back ? envs.day() : 0, k); if (back) uniforms.uBehind.value = back;
@@ -4919,7 +4940,7 @@ export function createBody(container) {
     // where every mote is, for the continuity check; null until the carry is ready
     motes: () => carry.read(),
     travelling: () => carry.moving(),
-    stage, canvas: renderer.domElement, eachFrame: (fn) => { onDrawn = fn || null; },
+    stage, second, canvas: renderer.domElement, eachFrame: (fn) => { onDrawn = fn || null; },
     beatLevel() { const o = {}; for (const k of Object.keys(beatOff)) if (beatOff[k]) o[k] = +beatOff[k].toFixed(4); return o; },
     setCore(on) { coreWant = on ? 1 : 0; },
     setConstellation(on) { webWant = on ? 1 : 0; },
