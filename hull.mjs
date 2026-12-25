@@ -10,7 +10,9 @@
 //   persist. Now, before any store parses, the hull sweeps every dotfile:
 //   unparseable ones are COPIED ASIDE with a timestamp, never overwritten,
 //   and the damage is logged. Memory is never lost, only set apart — the
-//   platform's oldest rule, applied to its own body.
+//   platform's oldest rule, applied to its own body. And since 24 Dec 2026 the
+//   newest good copy of it (safekeep.mjs) is put in its place, so a store no
+//   longer begins empty; one that is empty or gone comes back the same way.
 //
 // Imported by server.mjs immediately after load-env, BEFORE any store module,
 // so the sweep runs while the corrupt bytes still exist.
@@ -18,6 +20,7 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { safekeep } from './safekeep.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.hull.json');
@@ -32,17 +35,15 @@ try {
 } catch { /* the log about damage must never itself block boot */ }
 
 let pending = null;
-function persist() {
-  if (pending) return;
-  pending = setTimeout(() => {
-    pending = null;
-    try {
-      const tmp = FILE + '.tmp';
-      writeFileSync(tmp, JSON.stringify(log));
-      renameSync(tmp, FILE);
-    } catch { /* a hull that cannot write still flies */ }
-  }, 2000);
+function writeNow() {
+  clearTimeout(pending); pending = null;
+  try {
+    const tmp = FILE + '.tmp';
+    writeFileSync(tmp, JSON.stringify(log));
+    renameSync(tmp, FILE);
+  } catch { /* a hull that cannot write still flies */ }
 }
+function persist() { pending ||= setTimeout(writeNow, 2000); }
 
 // One incident. Same (where, what) within a day increments a count instead of
 // adding a line — the log records that something keeps happening, not spam.
@@ -73,15 +74,25 @@ const STORES = [
   '.journal.json', '.mind.json', '.budgets.json', '.usage.json', '.media.json',
   '.matches.json', '.world.json', '.library.json', '.letters.json',
   '.patterns.json', '.worn.json', '.code-history.json', '.checklist.json',
-  '.hours.json', '.holograms.json', '.left.json',
+  '.hours.json', '.holograms.json', '.left.json', '.safety.json', '.life-keys.json',
+  '.imported.json', '.phraszle.json', '.phraszle-log.json', '.first-replies.json',
 ];
+const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+function mend(name, why) {
+  try {
+    const t = safekeep.putBack(name); if (t === null) return false;
+    note('store-put-back', `${name} ${why}: put back as it was at ${when(t)}`);
+    console.error(`[hull] ${name} ${why}: put back as it was at ${when(t)}.`); return true;
+  } catch (e) { note('store-put-back', `${name} ${why}, and its copy could not be put back: ${e.message}`); return false; }
+}
 export function sweepStores() {
+  for (const b of safekeep.asked()) { note('store-put-back', `${b.name}, asked for: as it was at ${when(b.t)}`); console.error(`[hull] ${b.name}, asked for: as it was at ${when(b.t)}.`); }
   for (const name of STORES) {
     const path = join(DATA_DIR, name);
     try {
-      if (!existsSync(path)) continue;
+      if (!existsSync(path)) { mend(name, 'was gone'); continue; }
       const raw = readFileSync(path, 'utf8');
-      if (!raw.trim()) continue; // empty is empty, not corrupt
+      if (!raw.trim()) { mend(name, 'was empty'); continue; } // with no copy, empty is empty
       JSON.parse(raw);
     } catch (e) {
       const aside = `${path}.corrupt-${Date.now()}`;
@@ -90,7 +101,8 @@ export function sweepStores() {
         // a clean first boot instead of re-tripping on the wreck every start
         renameSync(path, aside);
         note('store-corrupt', `${name} failed to parse (${String(e.message).slice(0, 80)}) — bytes preserved at ${aside.split('/').pop()}`);
-        console.error(`[hull] ${name} is corrupt — preserved as ${aside.split('/').pop()}; the store will start empty. NOTHING WAS DELETED.`);
+        console.error(`[hull] ${name} is corrupt — preserved as ${aside.split('/').pop()}. NOTHING WAS DELETED.`);
+        if (!mend(name, 'was corrupt')) console.error(`[hull] there is no copy of ${name}; the store will start empty.`);
       } catch (copyErr) {
         note('store-corrupt', `${name} corrupt AND could not be preserved: ${copyErr.message}`);
         console.error(`[hull] ${name} corrupt and preservation FAILED:`, copyErr.message);
@@ -99,3 +111,4 @@ export function sweepStores() {
   }
 }
 sweepStores(); // runs at import — before any store module parses its file
+if (pending) writeNow(); // what it found is written down now: a server stopped in its first seconds lost it

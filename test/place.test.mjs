@@ -60,7 +60,7 @@ await ok('it is asked for silently, and the lesson and the hint teach what works
 });
 
 await ok('the distance one has flown is not carried into the next', () => {
-  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ u\.uGo\.value\.set\(0, 0\); lift = null; \} since = 0;\n    place = p;/);
+  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ flown\.set\(0, 0\); u\.uGo\.value\.set\(0, 0\); walk\.reset\(\); lift = null; \} since = 0;[^\n]*\n    place = p;/);
 });
 
 await ok('the height of the land is known here too, so that the eye is kept out of it', () => {

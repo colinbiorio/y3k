@@ -45,9 +45,9 @@ export const CLAUDE_CODE_DEFAULT = { id: 'default', label: 'Default', desc: 'The
 // OpenAI's long-standing API models, for when neither a key nor the site's
 // catalog can say more. The catalog and a key both replace this.
 export const OPENAI_MODELS = [
+  { id: 'gpt-6-luna', label: 'GPT-6 Luna' },
   { id: 'gpt-5', label: 'GPT-5' }, { id: 'gpt-5-mini', label: 'GPT-5 mini' }, { id: 'gpt-5-nano', label: 'GPT-5 nano' },
-  { id: 'gpt-4.1', label: 'GPT-4.1' }, { id: 'gpt-4.1-mini', label: 'GPT-4.1 mini' }, { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano' },
-  { id: 'gpt-4o', label: 'GPT-4o' }, { id: 'gpt-4o-mini', label: 'GPT-4o mini' },
+  { id: 'gpt-4.1-nano', label: 'GPT-4.1 nano' },   // (4o, 4o mini, 4.1 and 4.1 mini close on 14 Jan 2027: minds-end.mjs)
   { id: 'o3', label: 'o3' }, { id: 'o4-mini', label: 'o4-mini' },
 ];
 

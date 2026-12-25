@@ -18,7 +18,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { isAbsolute, resolve as resolvePath } from 'node:path';
-import { spawnChild, stopChild, childEnv, resolveBin, run } from '../proc.mjs';
+import { spawnChild, stopChild, childEnv, resolveBin, run, versionOf } from '../proc.mjs';
 import { createRpc } from '../jsonrpc.mjs';
 import { lineDiff, countChanges, parseUnified } from '../diff.mjs';
 import { capOutput } from './base.mjs';
@@ -56,8 +56,7 @@ export const isModel = (s) => typeof s === 'string' && MODEL.test(s);
 export async function detect({ override, env } = {}) {
   const bin = resolveBin('codex', { override, env });
   if (!bin) return { installed: false };
-  const v = await run(bin, ['--version'], { env, timeout: 15000 });
-  return { installed: v.code === 0, bin, version: (v.stdout.match(/\d+\.\d+\.\d+/) || [null])[0] };
+  return versionOf(bin, { env, timeout: 15000 });
 }
 
 // Is the person signed in to Codex? `codex login status` answers on stderr —

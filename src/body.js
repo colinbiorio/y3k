@@ -2129,6 +2129,7 @@ export function createBody(container) {
   // is right immediately rather than one frame later — which mattered exactly
   // once, on a throttled tab, and was confusing enough then to fix.
   // A function declaration: hoisted, so frame() may call it from above.
+  let strolled = -1e9, aside = false;
   function aimOffset() {
     refreshGlass();
     const z = depthZ();                 // the depth first: the reach is measured at it
@@ -2193,6 +2194,11 @@ export function createBody(container) {
       fieldTarget.off.set(cx, cy, z);
     } else {
       fieldTarget.off.z = z;            // a depth with no place: the centre, nearer or farther
+      // WALKING, IT GOES BESIDE THEM (walk.mjs): a little ahead and to one side, so that they see where they are going. On a
+      // tall phone there is no side, and it goes lower. When they have stood a while it is before them again.
+      const go = depthDigit === null ? roam() : null; if (go?.going) strolled = Date.now();
+      if (go && Date.now() - strolled < 4000) { const far = z - 3.4, sx = reachX(far); aside = true; fieldTarget.off.set(win.halfW > win.halfH ? sx * 0.62 : 0, -reachY(far) * (win.halfW > win.halfH ? 0.3 : 0.55), far); }
+      else if (aside) { aside = false; fieldTarget.off.set(0, 0, z); }
     }
     fitScatter();
   }
@@ -2576,20 +2582,37 @@ export function createBody(container) {
   }
   const el = renderer.domElement;
   el.style.touchAction = 'none';
+  // IN A PLACE ITS AI WROTE, A HAND OFF THE BODY LOOKS ABOUT (walk.mjs, 25 Dec 2026), and two fingers walk. On the body it
+  // still turns the body, and everywhere else nothing has changed.
+  const fingers = new Map(); let roving = false, spread = 0, lastTap = null;
+  const roam = () => (stage.on || stage.mirroring ? null : envs.roam), LOOK = 0.16;    // degrees for each pixel
+  const apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   let downX = 0, downY = 0, downAt = 0; // for tap detection (tap = tiny move, quick release)
   el.addEventListener('pointerdown', (e) => {
     dragging = !(e.pointerType === 'touch' && stage.touchable); velX = 0; velY = 0; lastX = e.clientX; lastY = e.clientY;      // a film that answers a finger is touched by it, not turned
     downX = e.clientX; downY = e.clientY; downAt = performance.now();
     if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
+    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 2) { spread = apart(); downAt = 0; }
+    roving = dragging && !!roam() && (fingers.size === 2 || !touchDirAt(e.clientX, e.clientY));
   });
   el.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (!dragging) return;
+    if (roving) {
+      const go = roam(); if (!go) return;
+      if (fingers.size >= 2) { const s = apart(); go.step((s - spread) * 0.035); spread = s; }
+      else go.look(-(e.clientX - lastX) * LOOK, -(e.clientY - lastY) * LOOK * 0.7);
+      lastX = e.clientX; lastY = e.clientY; return;
+    }
     const dx = (e.clientX - lastX) * ROT_SPEED;
     const dy = (e.clientY - lastY) * ROT_SPEED;
     lastX = e.clientX; lastY = e.clientY; velX = dx; velY = dy; spin(dx, dy);
   });
   const endDrag = (e) => {
+    // a finger lifted: the one that stays goes on from where it is
+    if (e && fingers.delete(e.pointerId) && fingers.size) { const f = [...fingers.values()][0]; lastX = f.x; lastY = f.y; return; }
     if (!dragging) return;
+    roving = false;
     dragging = false; resumeTimer = RESUME_S; // brief grace before the idle spin resumes
     if (el.releasePointerCapture && e && e.pointerId != null) { try { el.releasePointerCapture(e.pointerId); } catch { /* ignore */ } }
     // A tap (not a drag): light up the panel it landed on.
@@ -2617,7 +2640,12 @@ export function createBody(container) {
         // off the body while a memory is open means "put it down" — one gesture
         // with one meaning, and it does NOT also light a panel underneath
         selectMemory(-1); onMemTap(-1, null);
-      } else tapPanel(e.clientX, e.clientY);
+      } else {
+        // twice on the same spot, in a place: they go there
+        const go = roam(), now = performance.now(), again = lastTap && now - lastTap.at < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 36; lastTap = again ? null : { x: e.clientX, y: e.clientY, at: now };
+        if (go && again) { const r = el.getBoundingClientRect(); _ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2); raycaster.setFromCamera(_ndc, camera); go.toward(raycaster.ray); }
+        else tapPanel(e.clientX, e.clientY);
+      }
     }
   };
   // Release on window (not just the canvas) so a pointer-up anywhere ends the drag,
@@ -3276,7 +3304,7 @@ export function createBody(container) {
     rig.getWorldQuaternion(_turn).invert();
     _way.set(g.x, g.y, g.z).applyQuaternion(_turn).normalize();
     uniforms.uNotice.value.copy(_way).multiplyScalar(on || g.care > 0.002 ? 0.11 * R * g.care * Math.min(1, Math.hypot(g.x, g.y) * 1.6) : 0);
-    core.position.set(g.x, g.y, 0).multiplyScalar(0.42 * R * Math.min(1, g.care * 1.4)).applyQuaternion(_turn);
+    core.position.set(g.x, g.y, 0).multiplyScalar(0.42 * R * Math.min(1, g.care * 1.4)).add(offWorld).applyQuaternion(_turn);   // where the body is: it stayed in the middle of the glass when the body went elsewhere
   }
 
   // Pull the camera back so the whole sphere fits whichever FOV axis is tighter
@@ -4702,6 +4730,7 @@ export function createBody(container) {
     // The same photographs, one world a frame, cached for the page:
     // -> Promise<Array<{ id, url }>>. What the Room tab should use.
     envThumbnailsAsync: (n) => envs.thumbnailsAsync(n),
+    walk: { get here() { return roam(); }, say: (line) => !!roam()?.say(line, Math.atan2(win.halfW, win.dist || 1) * 180 / Math.PI) },   // going about in it (walk.mjs)
     placeNow: () => envs.place,                  // the place that is on, as read, or null (src/place-sound.js)
     placePicture: (w, h) => envs.picture(w, h),   // where it is, without it (src/places.js)
     // what it feels now, for a body it has elsewhere (game/beside.js): its mood, its colours, and its voice while it speaks
