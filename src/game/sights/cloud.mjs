@@ -24,14 +24,14 @@ export function face(x, y) {
 }
 /** how much gas and dust there is at a place (1: the dark cloud's own) */
 export function gas(x, y, z, f = face(x, y)) {
-  const r = Math.hypot(x, y, z), out = 1 - step(3.1, 3.9, Math.hypot(x, y, z * 1.1)), n = folds(x * 2.6, y * 2.6, z * 2.6, 4);
+  const r = Math.hypot(x, y, z), out = 1 - step(2.3, 3.8, Math.hypot(x, y, z * 1.1) + 0.7 * noise(x * 1.1 + 5, y * 1.1, z * 1.1)), n = folds(x * 2.6, y * 2.6, z * 2.6, 4);
   let g = step(0.10, -0.10, (z - f) / (0.35 + 0.65 * Math.min(1, r)) - 0.10 * n) * (0.75 + 0.6 * n);
   // the bay from the north-east, and smaller ragged pieces adrift before the wall
   { const t = Math.max(0, Math.min(1, ((x - 0.12) + (y - 0.26)) / 2.3)), dx = x - 0.12 - t * 1.15, dy = y - 0.26 - t * 1.15, dz = z - 0.30 - t * 0.5, w = 0.05 + 0.34 * t; g += 0.9 * step(1.25, 0.45, Math.hypot(dx, dy, dz * 0.8) / w + 0.8 * n); }
   { const c = folds(x * 3.3 + 40, y * 3.3, z * 3.3 - 9, 4); g += 0.7 * step(0.23, 0.36, c) * step(0.25, 0.7, r) * step(1.1, 0.2, z - f); }
   // the veil: a thin bent sheet across the front, in threads
   { const q = Math.hypot(x + 0.35, y + 0.35, z + 0.5) - 2.55 - 0.30 * folds(x * 0.9, y * 0.9, 5, 3), th = 1 - Math.abs(folds(x * 1.9, y * 1.9 + 7, z * 1.9, 4)) * 3.2; g += 0.05 * Math.exp(-q * q / 0.012) * Math.max(0, th) ** 2; }
-  return Math.max(0, g * out + 0.0035 * out * (1 + 1.2 * n));
+  return Math.max(0, g * out + 0.0014 * out * (1 + 1.2 * n));
 }
 /** the whole of it: n x n x n places of four bytes: glow, how much of that is the green of twice-robbed oxygen, light thrown back by dust, darkness */
 export function makeCloud(n = 112, told = () => {}) {
@@ -42,7 +42,7 @@ export function makeCloud(n = 112, told = () => {}) {
   for (let k = 0; k < n; k++) { for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = P[i], y = P[j], z = P[k], d = Math.hypot(x, y, z), o = i + n * (j + n * k), g = G[o]; let t = 0, was = 0;
     for (let q = 1; q <= N; q++) { const s = (q / N) ** 1.4, m = (s + was) / 2; t += at(x * m, y * m, z * m) * (s - was) * d; was = s; }
-    const T = Math.exp(-EAT * t), flux = 1 / (d * d + 0.012), glow = EAT * g * flux * T * 0.030, dust = g * flux * Math.exp(-EAT * 0.16 * t) * 0.10;
+    const T = Math.exp(-EAT * t), flux = 1.7 / (d + 0.16) ** 1.15, glow = EAT * g * flux * T * 0.030, dust = g * flux * Math.exp(-EAT * 0.16 * t) * 0.07;          // (how it dims outward is pressed together, as those who make pictures of it do: by a plain square its rim would be lost)
     out[4 * o] = 255 * Math.min(1, Math.log1p(GLOW.k * glow) / Math.log1p(GLOW.k * GLOW.most)); out[4 * o + 1] = 255 * step(0.25, 0.9, T) * step(1.9, 0.25, d); out[4 * o + 2] = 255 * Math.min(1, Math.log1p(GLOW.k * dust) / Math.log1p(GLOW.k * GLOW.most)); out[4 * o + 3] = 255 * Math.min(1, Math.sqrt(g / 1.4));
   } if (k % 8 === 0) told(0.7 + 0.3 * k / n); }
   return out;
