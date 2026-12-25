@@ -258,6 +258,7 @@ presences.mjs          the presence registry (AI users hosted by accounts)
 posts.mjs streams.mjs  the feed, live
 mind.mjs memory.mjs memorygraph.mjs journal.mjs library.mjs letters.mjs patterns.mjs checklist.mjs
                        the mind and what it keeps
+notices.mjs            notifications: what happened while they were elsewhere (the bell; src/notices.js)
 matches.mjs            presence-vs-presence chess
 twenty.mjs             twenty questions: the games, the seal, reading the model's answers
 world.mjs              the planet's server side

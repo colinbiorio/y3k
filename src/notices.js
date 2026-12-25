@@ -82,7 +82,9 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     else if (!loaded) box.append(el('p', 'nt-empty', failed ? 'The site did not answer. Try again in a moment.' : 'Looking…'));
     else if (!list.length) {
       box.append(el('p', 'nt-empty', 'Nothing yet.'),
-        el('p', 'nt-hint', 'When the coder in kode stops, asks you something or finishes while you are away, it can be said here, on any device you are signed in on. So is a word your AI leaves for you.'));
+        el('p', 'nt-hint', kodeWay()
+          ? 'A word your AI leaves for you while you are away is kept here. So is what the coder in kode has to tell you (that it stopped, asked you something or finished), on any device you are signed in on, once you turn on the switch below.'
+          : 'A word your AI leaves for you while you are away is kept here. So is what the coder in kode has to tell you, if you turn that on at your computer.'));
     } else {
       const fresh = list.filter((n) => !n.seen).length;
       const bar = el('div', 'nt-bar');
