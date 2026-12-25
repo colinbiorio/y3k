@@ -5281,7 +5281,7 @@ body.in-code .home-panel-head { display: none; }
 .tl-ic { color: #a8afbb; }
 .tl-ic.k-bash { color: #ffcf6e; } .tl-ic.k-edit, .tl-ic.k-write { color: #c9a2ff; } .tl-ic.k-web { color: #8fb8ff; } .tl-ic.k-mcp { color: #7fe3d2; } .tl-ic.k-task { color: #ff9ecf; }
 .tl-name { font-weight: 600; flex: none; }
-.tl-title { color: #9aa2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.tl-title { color: #9aa2af; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 200px; max-width: max-content; margin-right: auto; }
 .tl-sum { color: #8b93a1; font-size: 0.78rem; flex: none; }
 .tl-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: #8b93a1; flex: none; font-variant-numeric: tabular-nums; }
 .tl-status i { width: 7px; height: 7px; border-radius: 50%; background: #4dd865; }
@@ -5298,6 +5298,16 @@ body.in-code .home-panel-head { display: none; }
 .tl-status.st-stopped { color: #a8aeb8; }
 /* when: every message and action's time, small and quiet (items.js stamp) */
 .tl-at, .us-at, .as-at, .sys-at { font-size: 0.7rem; color: #737b88; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+/* THE TITLE WINS IN A NARROW CARD (Colin, 24 Dec 2026: titles cut to "Search f…" by the time beside them). The title asks
+   for 200px, or its own length when shorter; when a card cannot give it that, the time gives up its room first, and goes
+   whole: its text wraps under the one line it shows, never cut in half. Held over the card's head, it is said in full (items.js toolCard).
+   (Not a container query: these cards are as wide as what is in them, and one would fold them to nothing.) */
+.tl-at { display: flex; flex-wrap: wrap; flex: 0 999999999 auto; min-width: 0; height: 1.5em; line-height: 1.5; overflow: hidden; margin-left: -8px; }
+.tl-at::before { content: ''; width: 8px; height: 1.5em; }   /* .tl-head's gap, inside the time, so it goes with it */
+/* …then a search's count ("12 results"), the same way (Colin, 24 Dec 2026); how long it took stays. The time's shrink is so
+   far above the count's because losing even a hair of its width hides the count: it must lose none until the time is gone. */
+.tk-search .tl-sum { display: flex; flex-wrap: wrap; flex: 0 9999 auto; min-width: 0; height: 1.5em; line-height: 1.5; white-space: nowrap; overflow: hidden; margin-left: -8px; }
+.tk-search .tl-sum::before { content: ''; width: 8px; height: 1.5em; }
 .us-at { display: block; text-align: right; margin-top: 4px; }
 .as-at { display: block; margin-top: 6px; }
 .tl-cmd { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 10px; background: #0a0c10; border: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem; }

@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
+- **2026-12-24** (latest) — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
+  `src/code/render/items.js`). In a narrow card the clock time took the room and a title was cut to a few letters. Now the
+  time goes, whole, when the title would have under 200px (or under its own length), and holding the pointer over the
+  card's head says it in full. Measured on a search card with a result count, before and after: at 260px wide the title
+  had 0 and has 35px, at 280 8 and 55, at 300 28 and 75, at 360 88 and 135.
+  After the time, a search's count ("12 results") gives way too, and how long it took stays. Those widths were measured
+  before the count gave way; this second step has not been measured in a browser.
+- **2026-12-24** — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
   nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
   the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,
   and the line after it runs. So when nothing has been heard of the turn and the stop is not answered in 0.3 s, y3kode says
