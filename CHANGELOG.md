@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
+- **2026-12-25** (latest) — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
+- **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
   `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
   What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
   reply is only being read aloud ends the reading and is answered at once; it waited up to 37 seconds. In the game, chess and

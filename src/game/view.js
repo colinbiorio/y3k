@@ -638,14 +638,14 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   let roarT = 0, reachSaid = null, thingsT = 0, paddles = false, afloatSaid = null;
   function thingsHere() {
     const w = K.world, site = siteNow(); if (!site || (K.place === 'island' && !w.ground)) return null;
-    if (!w.things) { const G = w.ground, at = K.place === 'earth' && K.earth.body, here = at ? { g: siteAt(site).g, air: siteAt(site).air, burns: false } : undefined; w.things = createThings({ site, here, wind: at ? HERE[at].wind : [2.6, 0, 4.2], floor: G ? (x, z) => G.height(x, z) : () => 0, sea: at ? null : G ? 0 : WATER, trunks: w.trunks && ((x, z) => K.world.trunks?.(x, z) || []), kept: loadThings(storage, site) }); if (!G && K.origin) w.things.shift(K.origin[0], K.origin[1]); }
+    if (!w.things) { const G = w.ground, at = K.place === 'earth' && K.earth.body, S = at && siteAt(site), here = at ? { g: S.g, air: S.air, burns: false } : undefined; w.things = createThings({ site, here, wind: at ? HERE[at]?.wind || S.wind : [2.6, 0, 4.2], floor: G ? (x, z) => G.height(x, z) : () => 0, sea: at && !S.water ? null : G ? 0 : WATER, trunks: w.trunks && ((x, z) => K.world.trunks?.(x, z) || []), kept: loadThings(storage, site) }); if (!G && K.origin) w.things.shift(K.origin[0], K.origin[1]); }
     return w.things;
   }
   // the wind of the worlds one can stand on (m/s), in the air that is there. Mars's air is carbon dioxide: nothing burns in it either
   const HERE = { moon: { wind: [0, 0, 0] }, mars: { wind: [3.7, 0, 6] } };
   const siteNow = () => (K.place === 'earth' ? K.earth?.site : SITES[K.place]);
   function keepThings() { thingsT = 0; for (const [place, w] of Object.entries(K?.worlds || {})) if (w.things) saveThings(storage, place === 'earth' ? K.earth.site : SITES[place], w.things.keep(), place === 'void' ? K.origin : null); }
-  const heavy = (kg) => (kg < 1000 ? `${Math.max(1, kg)} kg` : `${(kg / 1000).toFixed(kg < 10000 ? 1 : 0)} t`);
+  const heavy = (kg) => (kg < 1000 ? `${Math.max(1, Math.round(kg))} kg` : `${(kg / 1000).toFixed(kg < 10000 ? 1 : 0)} t`);
   function thingsStep(dt, inp, now) {
     const T = thingsHere(); if (!T) return; const { body, eye } = K;
     const w = wish({ ...inp, yaw: eye.yaw }), on = !K.aboard && !body.flying && !body.light;
@@ -687,7 +687,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const p = K.aboard ? K.aboard.p : K.body.p, r = T.build(b.build, { p: [...p], yaw: K.eye.yaw + Math.PI }); still = 0;
     if (r.did !== 'up') { say(r.did === 'full' || r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : 'that could not be built', 5); return r; }
     const pull = T.physics.here.g / 9.81; const m = Math.round(Math.hypot(...(([b0]) => [b0.p[0] - p[0], b0.p[2] - p[2]])(T.bodies(r.t))));
-    sound.play('wood', null, 0.7); say(`${r.t.name} · ${heavy(r.t.kg)}${pull < 0.95 ? `, as light here as ${heavy(r.t.kg * pull)} on the Earth` : ''}${m > 9 ? ` · ${m} m off` : ''}${r.t.dry ? T.physics.sea === null ? ' · there is no water here, so it stands on the ground' : ' · there is no deep water near, so it stands on the ground' : ''}`, 7); thingsT = performance.now() + 2500; return r;
+    sound.play('wood', null, 0.7); say(`${r.t.name} · ${heavy(r.t.kg)}${pull < 0.95 || pull > 1.05 ? `, as ${pull < 1 ? 'light' : 'heavy'} here as ${heavy(r.t.kg * pull)} on the Earth` : ''}${m > 9 ? ` · ${m} m off` : ''}${r.t.dry ? T.physics.sea === null ? ' · there is no water here, so it stands on the ground' : ' · there is no deep water near, so it stands on the ground' : ''}`, 7); thingsT = performance.now() + 2500; return r;
   }
 
   // ---- its own body here, beside the person's (beside.js): not aboard a ship, not at the speed of light, not while the
@@ -739,7 +739,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function hear(now, paused, pos) {
     if (now > shoreT) { shoreT = now + 400; shore = K.world.ground ? shoreAt((x, z) => K.world.wet(x, z), pos[0], pos[2]) : 0; }
     const v = K.aboard?.v || K.body.v, h = heart?.(), g = K.world.ground;
-    sound.step(weatherOf({ place: K.place === 'earth' ? (K.earth?.body ? 'void' : 'island') : K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening') }), paused);
+    sound.step(weatherOf({ place: K.place === 'earth' ? (K.earth?.body && K.world.ground.dry ? 'void' : 'island') : K.place, shore, high: pos[1] - (g ? Math.max(0, g.height(pos[0], pos[2])) : 0), speed: K.body.light || !Array.isArray(v) ? 0 : Math.hypot(...v), night: LIGHTS[K.void.light].stars >= 1, talking: !!h && (h.speaking || h.mood === 'listening') }), paused);
   }
 
   // ---- the fight. The bar's bots list: the five levels (the one last chosen marked), and a line to clear them

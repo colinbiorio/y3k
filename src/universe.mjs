@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { randomBytes, randomInt } from 'node:crypto';
 import { known, nearestTo, star } from './game/stars/star.mjs';
 import { disc, finish } from './game/stars/making.mjs';
+import { solid } from './game/stars/ground.mjs';
+import { isMade } from './game/worlds/recipe.mjs';
 import { readSystem, settle } from './game/stars/settle.mjs';
 
 const SPARES = 200, ON_THE_WAY = 600, TOGETHER = 60, GONE = 86400000;
@@ -62,5 +64,10 @@ export function createUniverse({ dir, now = () => Date.now(), seed = () => rando
   }
   /** somebody turned back: { left: the star that what had formed went to }, or null where others are still on their way there */
   function turn(id, from, ticket) { open(); const w = typeof id === 'string' ? way.get(id) : null; if (!w || w.keep || !w.who.delete(ticket)) return { left: null }; later(); return { left: w.who.size ? null : leave(id, known(from) ? from : 'sol') }; }
-  return { cross, arrive, turn, save, list: () => { open(); return { lit: [...lit.keys()], near: [...spare.keys()] }; }, get size() { return lit.size; } };
+  /** how large a world of a star that was reached is (m), if there is ground on it; or 0 */
+  async function groundOf(key) {
+    if (!isMade(key)) return 0; const [id, w] = key.split('/'); if (!known(id)) return 0; open(); if (!lit.has(id)) return 0;
+    const k = readSystem(JSON.parse(await readFile(at(id), 'utf8')), star(id)), o = k?.list.find((x) => x.id === w); return solid(o) ? o.r * 1000 : 0;
+  }
+  return { cross, arrive, turn, groundOf, save, list: () => { open(); return { lit: [...lit.keys()], near: [...spare.keys()] }; }, get size() { return lit.size; } };
 }

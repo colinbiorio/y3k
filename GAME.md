@@ -2330,7 +2330,13 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Turning back wastes nothing.** What had formed goes to the nearest star nobody has reached, so near ones are the likelier to be ready.
 - Planets that astronomers have found are there as measured. The others are made up, and are shown as what they are: worlds of this universe.
 - From there the constellations have shifted, and the Sun is one star among the rest.
-- **Not yet**: nobody can come down on these worlds, and nobody can name them (a name is words a stranger reads).
+- **One can come down on them** (`stars/ground.mjs`, `down.js`), on all but the giants. The ground is asked of the same numbers as
+  the face seen from space, so the coast one saw is the coast one lands on, and made finer by the recipe of the Moon and Mars. Each
+  has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
+  haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
+  there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+  lava does not burn, and one breathes everywhere without a suit.
 
 ## What is next
 
