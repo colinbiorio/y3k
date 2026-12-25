@@ -1761,7 +1761,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     ctx = { ...ctx, ownerH };
     // (0.3.41: computer.status about a run is asked every second or two while komputer's presence thinks, so it keeps no
     // line; the one that starts a run, and its looks, acts and stops, keep theirs)
-    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|wake\.status|picture\.get)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)) {
+    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|picture\.get|wake\.status)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)) {
       audit.write('cmd', { cmd, via: ctx.via || null, origin: ctx.origin || null, sid: args.sid || null });
     }
     try {
