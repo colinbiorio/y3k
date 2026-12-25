@@ -1467,7 +1467,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 
-uniform float uDay; varying float vDay;
+uniform float uNoon; varying float vDay;
 uniform float uDotFade,uPaint;
 // THE TRAIL'S TWO. uPre is 0 for the body and 1 for the trail pass: the trail
 // buffer accumulates with MAX, which ignores blend factors entirely, so its
@@ -1531,7 +1531,7 @@ void main(){
     col = mix(col, ink * ink * mix(0.10, 0.42, vShade), vDay); alpha = mix(alpha, edge * mix(0.62, 0.95, vShade) * uDotFade * vFlash * vDim, vDay);
   }
   // …and what a film paints is a colour there too: pale things in the sun were one white blot (25 Dec 2026, a biplane at noon)
-  float sunlit = mix(vGuideE.x, min(vGuideE.x, 1.3) * mix(0.42, 0.78, vShade), 0.9 * uDay * vGuide.a);
+  float sunlit = mix(vGuideE.x, min(vGuideE.x, 1.3) * mix(0.42, 0.78, vShade), 0.9 * uNoon * vGuide.a);
   col = mix(col, vGuide.rgb, vGuide.a) * sunlit;
   alpha = mix(alpha, edge * 0.86 * smoothstep(0.0, 0.3, vGuideE.x), vGuide.a) * vGuideE.y;      // a painted mote with no light in it is not there: it was a black hole in the sky
   alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
@@ -2864,7 +2864,7 @@ export function createBody(container) {
     uOffset: { value: new THREE.Vector3(0, 0, 0) },
     uScatter: { value: new THREE.Vector3(0, 2.4, 1.35) },   // amount, halfW, halfH — see SHAPE_GLSL
     uNotice: { value: new THREE.Vector3() },   // which way it attends, and how far it swells there (notice.mjs)
-    uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
+    uNoon: { value: 0 }, uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
     uPre: { value: 0 }, uInk: { value: 1 },   // the body's own pass: unchanged
     // The shape stack. uShapeTime runs off a SHARED wall clock, not uTime:
     // uTime accumulates each frame's own step per tab, so two people watching one
@@ -4072,7 +4072,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
-    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving, !!stage.pose);   // a film has the house lights down
+    uniforms.uNoon.value = lerp(uniforms.uNoon.value, envs.noon(), k); uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving, !!stage.pose);   // a film has the house lights down
     bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the

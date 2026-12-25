@@ -38,7 +38,7 @@ import * as THREE from 'three';
 
 // The list itself lives in rooms.mjs, where the kommand grammar can read it.
 import { ENVIRONMENTS } from './rooms.mjs';
-import { createPlaceStage } from './place-stage.js';
+import { createPlaceStage, noonOf } from './place-stage.js';
 import { DARK, DARK_PLACE } from './holo.mjs';
 import { placeRound, readPlace } from './place.mjs';
 import { colorOf } from './tags.mjs';
@@ -2667,7 +2667,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     strike() { if (ownWorld && active === ownWorld) ownWorld.stage.strike(); },
     get placeMoving() { return !!ownWorld && active === ownWorld && ownWorld.stage.moving; },
     /** The body's own light, which falls on what stands near it. */
-    glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, get place() { return ownWorld && active === ownWorld ? ownWorld.stage.place : null; }, seenFrom(pose, seat) { if (ownWorld && active === ownWorld) ownWorld.stage.seenFrom(pose, seat, camera); }, get lowAt() { return ownWorld && active === ownWorld && ownWorld.stage.place ? ownWorld.stage.lowAt : null; }, houseLights(film, set) { if (ownWorld) ownWorld.stage.house(film, set); },   // the body's glow asks (body.js bloom)
+    noon() { return ownWorld && active === ownWorld ? noonOf(ownWorld.stage.place) : 0; }, glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, get place() { return ownWorld && active === ownWorld ? ownWorld.stage.place : null; }, seenFrom(pose, seat) { if (ownWorld && active === ownWorld) ownWorld.stage.seenFrom(pose, seat, camera); }, get lowAt() { return ownWorld && active === ownWorld && ownWorld.stage.place ? ownWorld.stage.lowAt : null; }, houseLights(film, set) { if (ownWorld) ownWorld.stage.house(film, set); },   // the body's glow asks (body.js bloom)
     glow(c) { if (ownWorld) ownWorld.stage.glow(c); },
     // The orb's own glow is the only light in the room; out here the sky carries
     // its own brightness, so the Room slider drives both.

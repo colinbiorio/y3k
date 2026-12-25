@@ -240,6 +240,12 @@ export function glareOf(place) {
   return Math.max(0, Math.min(1, (most - 0.24) / 0.1));
 }
 
+/** How much of the whole sky is bright: noon and not a sunset, where what shines still shines. */
+export function noonOf(place) {
+  if (!place) return 0; const lum = (hex) => { const c = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2); return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; };
+  const v = Math.max(0, Math.min(1, (place.sky.slice(0, 3).reduce((n, c) => n + lum(c), 0) / 3 - 0.24) / 0.2)); return v * v * (3 - 2 * v);
+}
+
 export function createPlaceStage({ octCap, still = () => false, warm = null }) {
   const group = new THREE.Group(), V = () => new THREE.Vector3();
   // Every number a place slides between, and what the one that is on wants of it.
