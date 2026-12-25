@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
+- **2026-12-25** (latest) — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
+  A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
+  brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
+  the scenes, for how long each was on, what was round them, and where they touched it. No mind is asked and nothing is spent. A line goes to
+  any moment, and a video begins there and ends when they say so, or after three minutes; it is made on their device, with its sound. What a
+  microphone heard is in neither, nor what was said. It is held in the open page only, for whoever was signed in, and is sent nowhere. It works in the
+  game's sky too, and the video there has the land in it. At eight moments of a replay the motes were where they had been the first time, to
+  within a frame or two of movement, at computer and at phone size. Not tried on a real phone.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
+- **2026-12-25** — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
   going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
   drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
   their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one

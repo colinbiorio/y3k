@@ -6479,7 +6479,11 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 .holo[hidden], .holo [hidden] { display: none; }
 body:has(.home-run:not([hidden])) .holo:not([data-state="playing"]) { margin-bottom: 58px; }
 body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"]) { display: none; }
-body.panel-open.in-void:not(.gated, .viewing) .holo[data-state="flow"]:not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
+body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
+@media (max-width: 480px) {      /* there the game's own bar is a row lower: the card stands under it, in the place of the hint */
+  body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden]) { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 102px); }
+  body.in-void:has(.holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden])) .game-hint { visibility: hidden; }
+}
 .holo-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 5px 6px; min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(18, 20, 26, 0.74);
@@ -6525,11 +6529,15 @@ body.panel-open.in-void:not(.gated, .viewing) .holo[data-state="flow"]:not([hidd
 .holo[data-state="playing"] .holo-pill { padding: 0; min-height: 32px; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 0.75; }
 .holo[data-state="playing"] .holo-go { color: #e8ebef; background: none; }
 .holo[data-state="playing"] .holo-title { color: var(--muted, #9aa3ad); }
+/* A performance once more (src/holo-again.js): its card, and the line that goes to any moment of it. */
+body.showing .holo[data-state="kept"], body:has(.holo:is([data-state="making"], [data-state="ready"]):not([hidden])) .holo[data-state="kept"] { display: none; }
+.holo[data-state="again"] .holo-line { display: block; pointer-events: auto; -webkit-appearance: none; appearance: none; width: 220px; flex: 1 1 60px; min-width: 60px; height: 32px; margin: 0 8px; background: none; cursor: pointer; }
 body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.8s ease !important; }
 /* In flow (src/holo-flow.js) they may be talking, so the page is there; when they are still it steps back, and any touch brings it. */
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .game-root, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
+body.flowing-still > .holo[data-state="again"]:not(:has(:focus-visible)) { opacity: 0.12; }      /* it is only being watched, and was pressed to begin it */
 body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
 body.flowing-still.in-void :is(.game-bar, .game-hint) { opacity: 0.12; transition: opacity 0.9s ease; }      /* on a phone they stand over the show */
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }

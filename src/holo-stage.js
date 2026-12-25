@@ -200,6 +200,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // what it moves to, while a flow is on (song.mjs)
   let song = null, tune = null;
   function listen(dt) {
+    if (film?.holo.again) { shared.uSongOn.value = 0; shared.uMusic.value.set(0, 0, 0, 0); if (song) return; }      // seen again (holo-again.js): nothing that is heard now is in it, nor what was heard then
     if (!song) { song = createSong(); tune = new THREE.DataTexture(song.past, SONG_BANDS, SONG_ROWS, THREE.RedFormat, THREE.UnsignedByteType); tune.minFilter = tune.magFilter = THREE.LinearFilter; tune.wrapT = THREE.RepeatWrapping; tune.unpackAlignment = 1; shared.uSong.value = tune; }
     const s = hears(); song.feed(s?.spec || null, s?.hz || 1, dt);
     if (song.on || shared.uSongOn.value) tune.needsUpdate = true;
@@ -338,6 +339,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   // What it goes on doing while it is only there, with someone (holo.mjs readLiving).
   const TURN_S = 1.6;                       // one way of living becomes the next in this long
   let way = null, asked = 0, much = 0, stale = true, rest = 0;
+  let ghost = null;                         // while a performance is seen again: where they touched it the first time (holo-tape.mjs)
   const feel = { voice: 0, them: 0, thinking: 0, near: 0, nx: 0, ny: 0, quiet: 0, face: 0, facex: 0, facey: 0, smile: 0, close: 0 };
   const live = { uAge: { value: 0 }, uAgeWas: { value: 0 }, uGo: { value: 1 }, uMuch: { value: 0 }, uSense: { value: new THREE.Vector4() }, uWhere: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uFaceAt: { value: new THREE.Vector2() } };
   /** From now on, this (null: nothing). */
@@ -386,6 +388,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
 
   // The senses, smoothed: a voice is heard in its swells, not its syllables, so light that follows it cannot flicker.
   function sense(dt) {
+    if (ghost) { for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] = 0; const g = ghost(); if (g) Object.assign(feel, g); return {}; }
     const s = senses() || {}, k = 1 - Math.exp(-dt / 0.25), to = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
     for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] += (to(s[n]) - feel[n]) * k;
     if (s.near) { const n = feel.near < 0.12 ? 1 : 1 - Math.exp(-dt / 0.09); feel.nx += (S9(s.nx) - feel.nx) * n; feel.ny += (S9(s.ny) - feel.ny) * n; }      // a new touch begins where it is
@@ -467,7 +470,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     glimpse(n = 36) {
       if (!film) return null;
       let all = 0; const w = whereAt(film.holo, T), s = film.holo.scenes[w.k], part = film.parts.findLast((o) => o.scenes.includes(s)), i = part ? part.had.stand[part.scenes.indexOf(s)] : -1;
-      const at = i >= 0 ? part.had.seen[i].at : (plainOrb ||= { ...standFor({ stand: 'orb' }, count), colour: () => PLAIN }), o = [0, 0, 0, 0], sum = [0, 0, 0], mid = [0, 0, 0], heard = { voice: feel.voice, them: feel.them, near: 0, nx: 0, ny: 0, beat: 0, loud: song?.loud || 0, low: song?.low || 0, high: song?.high || 0, hit: song?.hit || 0 };
+      const at = i >= 0 ? part.had.seen[i].at : (plainOrb ||= { ...standFor({ stand: 'orb' }, count), colour: () => PLAIN }), o = [0, 0, 0, 0], sum = [0, 0, 0], mid = [0, 0, 0], heard = { voice: feel.voice, them: feel.them, near: 0, nx: 0, ny: 0, beat: 0, ...(film.holo.again || !song ? { loud: 0, low: 0, high: 0, hit: 0 } : { loud: song.loud, low: song.low, high: song.high, hit: song.hit }) };
       for (let k = 0; k < n; k++) { const id = Math.floor((k + 0.5) * count / n); at.put(id, o); const m = moteAt(s.lines, {}, { id, count, t: w.t, seconds: s.seconds, at: { x: o[0], y: o[1], z: o[2], part: o[3], c: at.colour(id) }, sense: heard }), l = Math.min(1.5, m.glow) * m.show * Math.min(1.5, m.size); m.c.forEach((v, j) => { sum[j] += v * l / n; }); all += l; mid[0] += m.x * l; mid[1] += m.y * l; mid[2] += m.z * l; }
       if (all > 0) sum.mid = mid.map((v) => v / all);
       return sum;
@@ -476,6 +479,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get song() { return song; },
     /** They have just spoken: whatever is on answers with a ring of light, at once. much: how strongly. */
     hear(much = 1) { shared.uHeard.value.set(0, much, held() ? 0 : 0.9 * much); },
+    /** fn → { near, nx, ny } or null, in the place of every sense there is; null: they are felt as they come. */
+    set ghost(fn) { ghost = fn; },
     hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
     leave() { if (film) leaving = true; },
     /** Where the film that is on is seen from, or null while that is only the seat. */

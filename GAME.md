@@ -154,6 +154,7 @@ up, and performs in the air ahead: 24,000 of them (13,000 on a small device), 12
 
 - **It is the flow** (`src/holo-flow.js`, `flow.mjs`), with the same mind, sheet and terms, and its own stage (`src/holo-stage.js`)
   run on the game's renderer: the game's picture reads where each mote is. The mind is told the place and the light, in the game's own words.
+- **Once more.** When it is over it can be played again up there, or saved as a video with the land in it (`src/holo-again.js`).
 - **It adds no lamp.** A light put into the scene makes every material be built again. The sky's own fill light is tinted for the
   picture and put back after it, so the ground, the trees and the person take its colour. The sea has a second draw of the same motes,
   glittering at the water line.

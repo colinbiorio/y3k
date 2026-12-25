@@ -18,7 +18,7 @@ import { DARK, readHolo, readLiving, readMoves } from './holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { withFace } from './meet.mjs';
 import { createHoloSound } from './holo-sound.mjs';
-import { createFilming, fileName, kindOf } from './holo-video.mjs';
+import { createFilming, giving, kindOf } from './holo-video.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -302,15 +302,14 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     if (!whole) { v.cancel(); sound.take(false); note('Stopped, so no video was saved.'); return; }
     const got = await v.done(); sound.take(false);
     if (!got) { note('The video could not be made this time.'); return; }
-    const name_ = fileName(s.film.title, got.kind), file = typeof File === 'function' ? new File([got.blob], name_, { type: got.blob.type }) : null;
-    const down = () => { const a = doc.createElement('a'), url = URL.createObjectURL(got.blob); a.href = url; a.download = name_; doc.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+    const g = giving(got, s.film.title, doc);
     // a phone saves to its photos through its own share sheet, which opens only from a press: the film comes back with one
-    if (matchMedia('(pointer: coarse)').matches) {
-      made = { id: s.id, async hand() { if (file && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: s.film.title }); return; } catch (e) { if (e?.name === 'AbortError') return; } } down(); } };
+    if (g.held) {
+      made = { id: s.id, hand: g.hand };
       const i = films.findIndex((f) => f.id === s.id); if (i >= 0 && (state === 'none' || state === 'ready')) { at = i; ready({ shelf: true }); }
       note('Your video is ready. Press “keep it” to save it or send it.'); return;
     }
-    down(); note(`Saved to your downloads: ${name_}`);
+    g.down(); note(`Saved to your downloads: ${g.name}`);
   }
   function leave() { if (!show) return; show.leaving = true; hush(); sound.stop(); ui.words.textContent = ''; ui.words.classList.remove('in'); stage.leave(); doc.body.classList.remove('showing'); }
   // HOW IT WAS WATCHED, for whoever made it: told with their next line (brain.js setWatched, holograms.mjs watchedLine).
