@@ -71,6 +71,7 @@ export function createWorld() {
     ships: [],                          // the ships put here (ships.js), flown or let be
     ground: null,                       // the island's ground (island/ground.js), or none: the void's still water
     trunks: null,                       // the palms' trunks near a point (island/life.js), or none
+    living: null,                       // what has been grown here (living/living.js), or nothing
     things: null,                       // what has been built here, piece by piece (things/things.js), or nothing
     blocks: null,                       // the rocks in a body's way near a point (island/rocks.js blockCells), or none
     // Where a building of a kind would go (in front of the body, or `at` { x, z, yaw }: a blueprint's place), and whether
@@ -137,7 +138,7 @@ export function createWorld() {
       }
     },
     // the origin moved under the body (rings.js, rebase): the same places in new numbers
-    shift(dx, dz) { for (const b of w.buildings) { b.x -= dx; b.z -= dz; } for (const s of w.ships) { s.p[0] -= dx; s.p[2] -= dz; } w.things?.shift(dx, dz); },
+    shift(dx, dz) { for (const b of w.buildings) { b.x -= dx; b.z -= dz; } for (const s of w.ships) { s.p[0] -= dx; s.p[2] -= dz; } w.things?.shift(dx, dz); w.living?.shift(dx, dz); },
     standing: () => w.buildings.filter((b) => b.down < 0),
     // a body's step against everything standing (body.js calls it): pushed out of walls, its head kept under
     // ceilings, a ladder found (s.climb). Answers the floor under it.
@@ -191,6 +192,7 @@ export function createWorld() {
       }
       // what has been built here: walked into, stood on, hauled up onto out of the water
       if (w.things) { const r = w.things.solve(s, floor); floor = Math.max(floor, r.floor); ceiling = Math.min(ceiling, r.ceiling); }
+      w.living?.solve(s);          // round the trunks of what has been grown here
       s.on = on;
       s.climb = climb;
       if (s.p[1] + BODY.tall > ceiling) { s.p[1] = Math.max(floor, ceiling - BODY.tall); if (s.v[1] > 0) s.v[1] = 0; s.rising = false; }
