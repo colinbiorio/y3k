@@ -2627,7 +2627,8 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 
 Coming to a star before anybody else used to end like any other arrival, with a line of words. Now it is a moment of its own.
 
-- **The dark.** The ship comes to rest in the shadow of the first world, which is a black round in the stars. The one line said is that
+- **The dark.** The ship comes to rest in the shadow of a world, a black round in the stars: the one a ship comes to anyway, or, where the
+  others would be lost behind it or in the star's own glare, one with a better sky (`seatOf`). The one line said is that
   nobody has ever been here.
 - **The light goes from world to world**, the near ones first, in their true order and each where it truly stands. Each comes up as a point,
   brighter for a moment, with its name and one soft note: the slower its year, the deeper. The line at the top counts them.
@@ -2638,7 +2639,8 @@ Coming to a star before anybody else used to end like any other arrival, with a 
   under a shining star. The star itself is never put out.
 - The server still keeps the day and never the person. Which stars a browser was the first to light is kept in that browser only
   (`y3k.lit`), and the list says "lit by you". Their AI is told, for a quarter of an hour, that the two of them are the first.
-- It is all numbers the picture is drawn by: no new art, no new picture passes, sixty frames a second on the laptop it was made on.
+- It is all numbers the picture is drawn by: no new art, no new picture passes, sixty frames a second on the laptop it was made on,
+  with now and then one late one.
 
 ### The great sights (25 December 2026, `src/game/sights/`)
 
