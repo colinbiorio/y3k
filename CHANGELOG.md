@@ -10,6 +10,13 @@ top, and move "(latest)" to it.*
   its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
   Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
   handle of its own ("wren's AI" now).
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
+  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
+  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.
