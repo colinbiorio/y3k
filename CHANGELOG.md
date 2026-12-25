@@ -25,6 +25,34 @@ top, and move "(latest)" to it.*
   whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
   to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
   while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
+  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
+  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
+  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
+  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
+  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
+  with a stand-in mind. Test: `test/ask-it.test.mjs`.
+- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
+  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
+  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
+  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
+  `test/there.test.mjs`.
+- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
+  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
+  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
+  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
+  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
+- **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
+  Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
+  rehearsal rests about every millisecond of work, and one film may ask only so
+  much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
+  so far). Past that the rest of a scene's movement is left out, and the page
+  says so in a line.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
@@ -91,6 +119,18 @@ top, and move "(latest)" to it.*
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
+  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
+  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
+  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
+  no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
+  it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
+  pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
+  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
+  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
+  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
+  to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
+  `test/airden-thinks.test.mjs`.
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
@@ -111,8 +151,6 @@ top, and move "(latest)" to it.*
   starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
-- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
-- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
@@ -125,12 +163,12 @@ top, and move "(latest)" to it.*
   it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
   neither woken nor changed. "let it dream" goes back.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
-  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
-  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
-  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
-  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
-  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
-  second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
+  (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
+  takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to
+  `cloud/<anything>` and it is tried. It is given no key, can only read, and deploys nothing. The machines are ARM: on other
+  processors one of SOLAR.md's measurements differs in its last digit. What is macOS's own is still tried on a Mac.
+
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
