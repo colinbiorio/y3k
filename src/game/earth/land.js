@@ -65,9 +65,9 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
 
   // ---- the ground's own look
   const mean = MEAN.map((m) => `vec3(${m.map((x) => x.toFixed(4)).join(', ')})`), FINE = [3.75, 2, 2.5, 1.5, 2, 2], WIDE = [30, 16, 20, 12, 16, 16];
-  const landMat = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.35 }); mats.push(landMat);
-  landMat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U);
+  // (one for each ring, as each has numbers of its own; they share one program)
+  const landMat = (own) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.35 }); mats.push(m); m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aCover; attribute vec4 aHue; uniform vec2 uMid; uniform vec3 uEye; varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; vP = vec3(position.x + uMid.x, position.y, position.z + uMid.y); vN = normalize(normal); vCover = aCover; vHue = aHue.rgb * aHue.rgb; vY = position.y;
@@ -113,7 +113,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= eAo; reflectedLight.indirectSpecular *= eAo;')
       .replace('#include <opaque_fragment>', `if (vCover.a > 0.5) { vec3 view = normalize(vec3(uEyeW - vec3(vP.x, vY, vP.z) - uShift)); outgoingLight = waterCol(view, vP.xz, px, 6.0, vec3(0.05), 0.35); }
       #include <opaque_fragment>`).replace('void main() {', 'uniform vec3 uEyeW, uShift;\nvoid main() {');
-  };
+  }; return m; };
   const PER = () => ({ uMid: { value: new THREE.Vector2() }, uCut: { value: 0 }, uEyeW: { value: new THREE.Vector3() }, uShift: { value: new THREE.Vector3() } });
   // ---- the sea: the same points at the water's level, each knowing how deep it is there
   const seaMat = (own) => { const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), transparent: true, depthWrite: true, fog: true,
@@ -136,12 +136,10 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       }` }); Object.assign(m.uniforms, U, own); mats.push(m); return m; };
 
   const rings = Array.from({ length: RINGS.count }, (_, k) => {
-    const own = PER(), g = new THREE.BufferGeometry(), sg = new THREE.BufferGeometry(), land = new THREE.Mesh(g, landMat), sea = new THREE.Mesh(sg, seaMat(own)); own.uCut.value = k >= 3 ? 1 : 0;
+    const own = PER(), g = new THREE.BufferGeometry(), sg = new THREE.BufferGeometry(), land = new THREE.Mesh(g, landMat(own)), sea = new THREE.Mesh(sg, seaMat(own)); own.uCut.value = k >= 3 ? 1 : 0;
     land.receiveShadow = k < 3; land.visible = sea.visible = false; land.renderOrder = RINGS.count - k; sea.renderOrder = 20 + RINGS.count - k; land.frustumCulled = sea.frustumCulled = true;
-    land.onBeforeRender = (r, s, c, geo, m) => { const u = r.properties.get(m).uniforms; if (u?.uMid) { u.uMid.value = own.uMid.value; u.uCut.value = own.uCut.value; u.uEyeW.value = own.uEyeW.value; u.uShift.value = own.uShift.value; m.uniformsNeedUpdate = true; } };
     scene.add(land, sea); return { k, own, g, sg, land, sea, x: 0, z: 0 };
   });
-  const landCompile = landMat.onBeforeCompile; landMat.onBeforeCompile = (s) => { landCompile(s); Object.assign(s.uniforms, PER()); s.vertexShader = s.vertexShader; };
   const mod = (v) => ((v % TILE) + TILE) % TILE;
   function put(r) {
     const o = rings[r.k]; if (!r.on) { o.land.visible = o.sea.visible = false; o.on = false; return; }
@@ -181,7 +179,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting, squares: ground.squares(), failed: ground.failed, thin, trees: trees.read(), tris: rings.reduce((a, r) => a + (r.on ? ((r.g.index?.count || 0) + (r.sg.index?.count || 0)) / 3 : 0), 0) }),
     update(t, camera) {
-      time.value = t; const p = camera.position, high = Math.max(1, p.y - ground.height(p.x, p.z)), over = Math.max(0, p.y - ground.lift), now = performance.now();
+      time.value = t; const p = camera.position, high = Math.max(1, p.y - (ground.dry ? ground.height(p.x, p.z) : Math.max(0, ground.height(p.x, p.z)))), over = Math.max(0, p.y - ground.lift), now = performance.now();
       if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
       const k = Math.exp(-over / 8200); if (Math.abs(k - thin) > 0.01) { thin = k; dim(); } scene.fog.density = L.fog * 0.62 * (0.12 + 0.88 * Math.exp(-over / 5200)); U.uDip.value = Math.sqrt(2 * over / RE);
       // what is near is never cut, and what is far does not fight: the nearest the eye draws goes out with its height

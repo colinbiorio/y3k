@@ -56,7 +56,8 @@ export function unpackRaw(u, step) {
 
 // ---- lands under the sea's level with no sea in them: [south, north, west, east]
 export const DRY = [[29.5, 33.5, 35.2, 35.8], [36, 48, 46.2, 56], [40, 45, 57, 61.5], [42, 43.4, 88, 90.5], [35.6, 37, -117.3, -116.4], [32.4, 34, -116.5, -115], [12.8, 15, 39.8, 41.2], [28.4, 30.6, 26, 29.5], [51.4, 53.4, 4.2, 6.2], [-30, -27, 136, 138.6], [33.6, 35, 6.5, 9], [42.9, 43.9, 50.5, 52.5]];
-export const dryAt = (lat, lon) => DRY.some(([s, n, w, e]) => lat > s && lat < n && lon > w && lon < e);
+// (asked of an anchor, whose country reaches a little past it)
+export const dryAt = (lat, lon) => DRY.some(([s, n, w, e]) => lat > s - 0.05 && lat < n + 0.05 && lon > w - 0.05 && lon < e + 0.05);
 /** the ground of a dry basin is raised in its numbers, so that the sea, at nought, lies under all of it */
 export const LIFT = 600;
 
@@ -101,4 +102,6 @@ export function forestAt(x, z, green, warm, high, steep) {
 
 // ---- the rings of ground round the eye: ring k is N cells across, each 4 x 2^k m; a ring's middle is cut out for the one inside it
 export const RINGS = { n: 192, lite: 112, count: 10, first: 4, move: 8, blend: 14 };
-export const depthOf = (k) => (k < 3 ? 14 : 16 - k);
+/** the web map swells toward the poles: a square there is of less ground, and as much is known from a shallower one */
+export const swell = (lat) => Math.max(0, Math.floor(Math.log2(1 / Math.max(0.02, Math.cos(lat * D))) + 0.35));
+export const depthOf = (k, lat = 0) => Math.max(2, (k < 3 ? DEEPEST : 16 - k) - swell(lat));

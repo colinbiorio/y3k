@@ -3,7 +3,7 @@
 //
 // height(x, z): the finest grid, 4 m apart, cut in the same two triangles it is drawn as; each corner is the survey's height there
 // (a smooth reading of the deepest square come so far), and the grain of the ground under it.
-import { DEEPEST, HEAD, LIFT, SIDE, clamp01, dryAt, frameOf, noise, pxOf, pyOf, unpackRaw, warmth } from './lay.mjs';
+import { depthOf, HEAD, LIFT, SIDE, clamp01, dryAt, frameOf, noise, pxOf, pyOf, unpackRaw, warmth } from './lay.mjs';
 import { STEEP, SWIM } from '../island/ground.js';
 import { levelled } from '../plinth.js';
 
@@ -11,7 +11,7 @@ export const FINE = 4;
 const inflate = async (u) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 
 export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`), open = inflate, onCome = () => {} }) {
-  const F = frameOf(lat, lon), dry = dryAt(lat, lon), lift = dry ? LIFT : 0, squares = new Map(), asked = new Map(), ll = [0, 0]; let failed = 0, version = 0;
+  const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), lift = dry ? LIFT : 0, squares = new Map(), asked = new Map(), ll = [0, 0]; let failed = 0, version = 0;
   const id = (z, x, y) => z * 1e10 + x * 1e5 + y;
   // a square, or null (it is asked for, and onCome says when it is there)
   function square(z, x, y, ask = true) {
@@ -60,7 +60,7 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
   }
   // the finest corners, kept (a foot asks for the same few again and again)
   const memo = new Map(); let memoV = -1;
-  const fine = (i, j) => { if (memoV !== version || memo.size > 60000) { memo.clear(); memoV = version; } const k = i * 1048576 + j; let h = memo.get(k); if (h === undefined) { h = corner(i * FINE, j * FINE, FINE, DEEPEST)[0]; memo.set(k, h); } return h; };
+  const fine = (i, j) => { if (memoV !== version || memo.size > 60000) { memo.clear(); memoV = version; } const k = i * 1048576 + j; let h = memo.get(k); if (h === undefined) { h = corner(i * FINE, j * FINE, FINE, deep)[0]; memo.set(k, h); } return h; };
   const g = {
     frame: F, lift, dry, flats: [], corner, square, lost, earth: true,
     get version() { return version; }, get failed() { return failed; }, waiting: () => asked.size, squares: () => squares.size,
@@ -72,7 +72,7 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
     slope(x, z, e = 0.5) { return [(g.height(x + e, z) - g.height(x - e, z)) / (2 * e), (g.height(x, z + e) - g.height(x, z - e)) / (2 * e)]; },
     depth(x, z) { return Math.max(0, -g.height(x, z)); },
     floor(x, z) { const h = g.height(x, z); return h < -SWIM ? -SWIM : h; },
-    lakeAt(x, z) { F.from(x, z, ll); survey(ll[0], ll[1], DEEPEST); return !!out[1]; },
+    lakeAt(x, z) { F.from(x, z, ll); survey(ll[0], ll[1], deep); return !!out[1]; },
     warm(x, z) { return warmth(F.from(x, z, ll)[0], g.height(x, z) - lift); },
     wall(p, rad = 0.3, reach = 0.22) {
       const top = p[1] + 1.2; let best = null;
@@ -87,7 +87,7 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
     /** everything under a point has come, down to the deepest: it may be stood on */
     async ready(x, z, ms = 25000) {
       F.from(x, z, ll); const [la, lo] = ll, end = Date.now() + ms;
-      for (;;) { let miss = 0; for (const d of [DEEPEST, DEEPEST - 2, DEEPEST - 4]) { const X = pxOf(d, lo) - 0.5, Y = pyOf(d, la) - 0.5; for (const a of [-60, 60]) for (const b of [-60, 60]) if (!square(d, Math.floor((X + a) / SIDE), Math.floor((Y + b) / SIDE))) miss++; } if (!miss) return true; if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 60)); }
+      for (;;) { let miss = 0; for (const d of [deep, deep - 2, deep - 4]) { const X = pxOf(d, lo) - 0.5, Y = pyOf(d, la) - 0.5; for (const a of [-60, 60]) for (const b of [-60, 60]) if (!square(d, Math.floor((X + a) / SIDE), Math.floor((Y + b) / SIDE))) miss++; } if (!miss) return true; if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 60)); }
     },
   };
   return g;

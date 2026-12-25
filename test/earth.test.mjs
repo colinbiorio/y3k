@@ -24,6 +24,7 @@ await ok('a place on the Earth is the same numbers for everyone: its anchor, and
     const [x2, z2] = F.to(b[0], b[1]); assert.ok(Math.hypot(x2 - x, z2 - z) < 1e-3); assert.match(a.site, /^sol\/earth\/-?[\d.]+,-?[\d.]+$/); assert.deepEqual(L.anchorOf(a.lat, a.lon).site, a.site, 'an anchor is its own');
   }
   const [x, z] = L.frameOf(40, 10).to(41, 10); assert.ok(Math.abs(x) < 1e-6 && z < -111000 && z > -111400, 'north is -z'); assert.ok(L.frameOf(40, 10).to(40, 11)[0] > 85000, 'east is +x');
+  assert.deepEqual([0, 46, 60, 77.6, 89.5].map((v) => L.depthOf(0, v)), [14, 14, 13, 12, 9], 'shallower squares by the poles, of about the same ground');
 });
 await ok('a square goes there and back: heights to its step, still water kept, a spike of the survey taken out', async () => {
   const hill = (i, j) => 900 + 300 * Math.sin(i / 40) * Math.cos(j / 33), lake = (i, j) => (Math.hypot(i - 128, j - 128) < 60 ? 640 : hill(i, j)), b = await makeSquare(png((i, j) => (i === 20 && j === 20 ? -9000 : lake(i, j))), 13, 2900), q = opened(b);
@@ -41,7 +42,7 @@ try {
   await ok('the ground: the same height for the foot and the eye, smooth, lifted where the land lies under the sea', async () => {
     const get = async (key) => { const [z, x, y] = key.split('/').map(Number), k = 256 * 2 ** z, b = await makeSquare(png((i, j) => 500 + 200 * Math.sin((x * 256 + i) / k * 9000) + 100 * Math.cos((y * 256 + j) / k * 7000)), z, y); return { ok: true, status: 200, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; }, open = (b) => new Uint8Array(inflateRawSync(b));
     const G = createEarthGround({ lat: 46, lon: 7.92, get, open }); assert.equal(await G.ready(300, -200, 90000), true); let last = G.height(300, -200); for (let i = 1; i < 200; i++) { const h = G.height(300 + i * 0.25, -200); assert.ok(Math.abs(h - last) < 1, `a step at ${i}: ${last} to ${h}`); last = h; }
-    assert.ok(Math.abs(G.floor(310, -200) - G.height(310, -200)) < 1e-9); assert.equal(G.lift, 0); assert.equal(createEarthGround({ lat: 31.5, lon: 35.42, get, open }).lift, L.LIFT);
+    assert.ok(Math.abs(G.floor(310, -200) - G.height(310, -200)) < 1e-9); assert.equal(G.lift, 0); assert.equal(createEarthGround({ ...L.anchorOf(31.45, 35.42), get, open }).lift, L.LIFT, 'the Dead Sea lies dry of the ocean'); assert.equal(L.dryAt(...Object.values(L.anchorOf(31.6, 34.5)).slice(0, 2)), false, 'the coast by it does not');
   });
 } finally { rmSync(dir, { recursive: true, force: true }); }
 await ok('the country by its colour: forest, sand, and a warm valley under the picture\'s snow', () => {

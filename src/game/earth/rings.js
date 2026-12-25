@@ -6,7 +6,7 @@ import { RINGS, clamp01, countryAt, depthOf, forestAt, pxOf, pyOf, SIDE, warmth 
 
 export function createRings({ lat, lon, tint, lite = false, get, open, onCome = () => {} }) {
   const N = lite ? RINGS.lite : RINGS.n, M = N + 3, H2 = N / 2, G = createEarthGround({ lat, lon, get, open, onCome });
-  const rings = Array.from({ length: RINGS.count }, (_, k) => ({ k, S: RINGS.first * 2 ** k, depth: depthOf(k), ci: NaN, cj: NaN, on: false, h: new Float32Array(M * M), got: new Float32Array(M * M).fill(NaN), lake: new Uint8Array(M * M), hole: '' })), ll = [0, 0], col = [0, 0, 0];
+  const rings = Array.from({ length: RINGS.count }, (_, k) => ({ k, S: RINGS.first * 2 ** k, depth: depthOf(k, G.frame.lat), ci: NaN, cj: NaN, on: false, h: new Float32Array(M * M), got: new Float32Array(M * M).fill(NaN), lake: new Uint8Array(M * M), hole: '' })), ll = [0, 0], col = [0, 0, 0];
   // the squares a ring needs, asked for; how many have not come
   function ask(r, ci, cj) {
     const e = (H2 + 2) * r.S, x0 = ci * r.S, z0 = cj * r.S; let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
