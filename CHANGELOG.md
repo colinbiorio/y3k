@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
+- **2026-12-25** (latest) — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). Two hundred
+  people arriving within five seconds, each making an account, waited some 19 seconds for the door on a test copy, and now wait
+  about 2. Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
+  passwords. A file asked for by the name of what is in it now goes out again from memory before anything else about the
+  request is looked at; what the disk said of any other file holds for a minute on the live server; and small pictures and
+  typefaces are kept in memory beside the compressed files, under the same cap of 32 MB. What is refused is still refused.
+- **2026-12-25** — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
   a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
   before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person
   says is answered by their own AI, and the other one answers that. One slow eye keeps both in the picture. Both think on the person's own AI, as the gods do
