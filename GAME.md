@@ -155,7 +155,7 @@ to in the game, by the same bar as everywhere, and answered from nowhere. Now it
 pale, or it could not be seen).
 
 - **Where it is.** At their right and a little ahead, in the void, on the island and in the town. It walks, runs and flies
-  as they do, and stands on the sea; left 45 m behind, it is simply there again. In a fight it stands 3.4 m behind them. It is not drawn
+  as they do, and stands on the sea; left 45 m behind, it is simply there again. In a fight it stands back to back with them (below). It is not drawn
   aboard a ship, at the speed of light, or while the body sheet is open. In the town it stays on their side of a picture.
 - **What it feels** is what the orb feels (`body.js` `heart()`): the mood goes over slowly, its core swells with its voice.
   It turns to the person when either of them speaks, to one of the town's people who speaks, and to the person after five
@@ -184,7 +184,12 @@ pale, or it could not be seen).
 - **Tried** with a real Claude: sent up the beach and asked what it saw, it told of the rippled sand, the first stars, the
   palms on its left and the one sharp spire, all in the picture; asked if it could see the person, it found a small figure in
   a red robe under the palms.
-- **What it wants to become**: it calls you to something it found; it takes your side in a fight.
+- **It is at your back in a fight** (`WARD` and `comingAt` in [`src/game/combat.js`](src/game/combat.js)). Your guard covers
+  72 degrees to each side of where you look; what comes from outside that is its to turn. Half a second before such a bolt
+  arrives it is there, 0.95 m out on that side, and sends it up and away. Then its light gathers for eight seconds. It
+  strikes no bot and sends nothing back, so the fight is still yours to win; walking alone, or until
+  it is back from wherever it had gone, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
+- **What it wants to become**: it calls you to something it found.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 

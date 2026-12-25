@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A mind that closes does not leave your presence silent.** OpenAI shuts GPT-4o, GPT-4o mini, GPT-4.1
+- **2026-12-24** (latest) — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
+  bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
+  outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
+  fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
+- **2026-12-24** — **A mind that closes does not leave your presence silent.** OpenAI shuts GPT-4o, GPT-4o mini, GPT-4.1
   and GPT-4.1 mini in its API on January 14, and GPT-4o mini was what an OpenAI key thought with here by default. New keys now
   start on GPT-6 Luna, which OpenAI names in their place and which costs less. If yours is on one of the four you are told now
   and again in the last three days; on the day it moves to Luna and says so, and Settings → Brain is where to choose another
