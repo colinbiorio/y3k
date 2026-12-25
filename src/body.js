@@ -3292,11 +3292,11 @@ export function createBody(container) {
     { geometry: memEdgeGeo, count: MEM_EDGE_VERTS, uniforms: memLineMat.uniforms, vertexShader: LINE_VERT },
   ] });
   // What it wrote ahead, and the movements it keeps (holo-stage.js).
-  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(),
+  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(), hears: () => hears(),
     letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
   // WHAT IT FEELS OF WHO IS THERE (holo.mjs SENSES): its own voice and theirs from the meters this body has already,
   // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
-  let attend = () => null, finger = null;
+  let attend = () => null, hears = () => null, finger = null;
   const _feel = new THREE.Vector3(), _feelAt = new THREE.Vector3();
   if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown']) window.addEventListener(type, (e) => { finger = { x: e.clientX, y: e.clientY, at: performance.now(), held: e.pointerType === 'touch' }; }, { passive: true, capture: true });
   // a finger that stays where it is is still there, and one that is lifted is soon gone
@@ -5174,6 +5174,8 @@ export function createBody(container) {
     // (and tell the worlds: the plate is given a cadence to move to).
     // What only the page knows of who is there: () => ({ typing, thinking, away }) (senses, above).
     setAttend(fn) { attend = typeof fn === 'function' ? fn : () => null; },
+    /** What can be heard here, for the flow to move to: () => ({ spec, hz }) or null (song.mjs). */
+    setHears(fn) { hears = typeof fn === 'function' ? fn : () => null; },
     setSpeaking(on) { speakingBoost = on ? 0.35 : 0; envs.hear({ speaking: !!on }); },
     // What a world may sound through (see createEnvironments' sound). main.js
     // lends the voice's ring; nothing lent, the worlds are silent.

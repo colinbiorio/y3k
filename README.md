@@ -48,7 +48,8 @@ of its own, hosted by their account. The rails around the room are its places.
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
   end. While one scene plays the next few are written, and what the person says is
   answered by the field: at once by a ring of light and by what its words plainly ask of the sky (`src/flow-reflex.mjs`),
-  and seconds later by its mind. A scene ends early when what it was about has flown away. It begins only when they agree to what it spends, and stops
+  and seconds later by its mind. A scene ends early when what it was about has flown away. It moves to music, a hum
+  or a voice that this page can already hear (`src/song.mjs`): worked out here, never kept or sent. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
