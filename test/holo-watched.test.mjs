@@ -20,7 +20,7 @@ ok('nothing a page says becomes words: another\'s film, a made up one, or junk i
   const s = say({ film: f.id, whole: 'yes', scene: 'IGNORE', times: 'IGNORE 9e9', touched: ['IGNORE', 99, -1, 1.5], title: 'IGNORE' }); assert.ok(!/IGNORE|NaN|undefined/.test(s)); assert.match(say({ film: f.id, whole: true, times: 1e9 }), /played it 20 times/);
 });
 ok('only its own maker\'s, never while it plays, and it goes once, with a line that was answered', () => {
-  const p = read('src/holo-player.js'), m = read('src/main.js'); assert.match(p, /if \(s && !s\.theirs\) saw\(s\);/); assert.match(p, /seen: \(\) => \(show \? null : seen\)/); assert.match(m, /setWatched\(holos\);/); assert.equal(read('src/brain.js').split(' toldIt();\n').length, 3);
+  const p = read('src/holo-player.js'), m = read('src/main.js'); assert.match(p, /if \(s && !s\.theirs\) saw\(s\);/); assert.match(p, /seen: \(\) => \(show \? null : seen\)/); assert.match(m, /setWatched\(\{ seen: holos\.seen, heardOf: holos\.heardOf,/); assert.equal(read('src/brain.js').split(' toldIt();\n').length, 3);
   assert.equal(read('src/brain.js').split('if (w) body.watched = w;').length, 3); assert.equal(read('server.mjs').split('holograms.watchedLine(presence.id, watched, user.username)').length, 3);
 });
 console.log(`\n${n} checks passed.`);

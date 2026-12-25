@@ -62,6 +62,7 @@ import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from '
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
+import { flowAsk, flowSystem } from './flow.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
 import { FIRST_MOVES } from './src/holo-moves.mjs';
 import { cleanMade } from './src/make.mjs';
@@ -2074,6 +2075,7 @@ const BRAIN_PING_MS = Number(process.env.BRAIN_PING_MS) || 15000;
 // shows '…'). One retry with thinking off guarantees orion never goes silent by
 // accident — chosen silence (a bare tag) stays possible, involuntary silence not.
 // One composition at a time for one person, and the movements everyone starts with.
+const flowing = new Map();                 // a presence → the writing of its flow that is under way (/api/flow)
 const composing = new Set();
 const FIRST_KEPT = readMoves(FIRST_MOVES, colorOf);
 const FIRST_NAMES = Object.keys(FIRST_KEPT);
@@ -2219,7 +2221,7 @@ const server = http.createServer(async (req, res) => {
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
-        : /^\/api\/(brain|hologram|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
+        : /^\/api\/(brain|hologram|flow|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
       if (rateLimited(req, cls)) {
         return send(res, 429, JSON.stringify({ error: 'rate limited' }), { 'content-type': MIME['.json'] });
       }
@@ -5845,6 +5847,50 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         sse('done', { film: saved, added, moves: holograms.list(pres.id).moves });
         return res.end();
       } finally { composing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
+    }
+    // The next few scenes of a performance with no end (flow.mjs, src/holo-flow.js). Each is sent as soon as it is whole
+    // and nothing is kept: when the page goes, the writing stops. One at a time; a newer ask takes the place of the last.
+    if (req.method === 'POST' && reqPath === '/api/flow') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      const pres = presences.presenceOfOwner(user.id);
+      if (!pres) return json(400, { error: 'you need a presence for this' });
+      const b = await readJsonBody(req, 48 * 1024);
+      if (forAnother(req, b?.as)) return json(409, RELOAD);
+      if (b?.agreed !== true) return json(400, { error: 'it spends the whole time it is on, so it is agreed to first' });
+      const own = lifeBrain(user, b);
+      if (!own) return json(200, { available: false, why: 'none' });
+      if (own.error) return json(200, { available: false, why: 'key' });
+      flowing.get(pres.id)?.abort();
+      const ac = new AbortController(); flowing.set(pres.id, ac);
+      let heartbeat = null, closed = false;
+      try {
+        const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
+        const mem = getPresenceMemory(pres.id);
+        const system = flowSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 3000),
+          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => e.name), held: keepsOthersWords(pres.id) });
+        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), touched: b.touched === true, brief: b.brief === true, host: user.username,
+          been: (Array.isArray(b.been) ? b.been : []).filter((w) => typeof w === 'string' && /^[a-z][a-z0-9_]{2,15}$/.test(w)).slice(-24),
+          said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+        res.flushHeaders?.();
+        res.on('close', () => { closed = true; ac.abort(); });
+        const write = (t) => { if (closed || res.writableEnded) return; try { res.write(t); } catch { closed = true; } };
+        const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
+        let text = '', scenes = 0, sent = 0;
+        const take = (c) => {
+          text = (text + c).slice(0, HOLO_MAX_TEXT);
+          const { n, cut } = holoWhole(text);
+          if (n !== scenes) { scenes = n; if (cut > sent) sse('scene', { add: text.slice(sent, cut) }); sent = cut; }
+        };
+        const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], take, null, false, ac.signal,
+          { system, raw: true, noThink: true, effort: 'low', source: sourceOf(req), holds: bodyHeld(req) }).catch(thrownOut);
+        if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
+        if (!out?.ok) { if (!closed && !ac.signal.aborted) console.error(`[flow] ${own.pid} ${out?.status} ${hideKeys(out?.detail || '').slice(0, 200)}`); sse('error', upstreamRefused(own.pid, out || {})); return res.end(); }
+        sse('scene', { add: text.slice(sent) }); sse('done', {});
+        return res.end();
+      } finally { if (flowing.get(pres.id) === ac) flowing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
     }
     if (req.method === 'POST' && reqPath === '/api/voice/self') {
       const user = sessionUser(req);

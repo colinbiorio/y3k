@@ -13,10 +13,10 @@
 import { breaksIn, setBreaksIn } from './mayi.mjs';
 import { howOn, setHow, HOW_SAID, soundOn, setSound, SOUND_SAID } from './sound.mjs';
 import { consent } from './consent.js';
-import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
-import { onOwnPlan, getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { wayBack } from './way-back.js';
 import { myCopy } from './my-copy.js';
+import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
+import { onOwnPlan, getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
 import { ownChoice, setOwnChoice, ownState, ownLive, claudeCodeStatus, installClaudeCode, updateY3kode, waitForVersion, siteSetup, lookAgain, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, heardModels, engineCmd } from './own-brain.js';
