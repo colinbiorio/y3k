@@ -41,16 +41,16 @@ const REASON_CAP = 400;
 const BLOCKS_PER_PERSON = 200;
 const REPORTS_PER_DAY = 20;   // one account's reports per real day
 const DAY = 86400000;
-const KINDS = new Set(['post', 'comment', 'presence', 'letter', 'mark', 'other']);
+const KINDS = new Set(['post', 'comment', 'presence', 'person', 'letter', 'mark', 'other']);
 
 // `blocksBy: 'id'` marks a store whose blocks are presence ids. A store from
 // before it holds handles until migrateBlocks() runs; a first run starts on ids.
 function load() {
   try {
     const s = JSON.parse(readFileSync(FILE, 'utf8'));
-    if (s && typeof s === 'object') return { reports: [], blocks: {}, sent: {}, ...s };
+    if (s && typeof s === 'object') return { reports: [], blocks: {}, sent: {}, aside: {}, ...s };
   } catch { /* first run */ }
-  return { reports: [], blocks: {}, sent: {}, blocksBy: 'id' };
+  return { reports: [], blocks: {}, sent: {}, aside: {}, blocksBy: 'id' };
 }
 const store = load();
 
@@ -73,6 +73,9 @@ export function report({ byUid, byName, kind, ref, reason }) {
   const k = KINDS.has(String(kind)) ? String(kind) : 'other';
   const why = clean(reason).slice(0, REASON_CAP);
   if (!why) return { error: 'say what is wrong, in a line' };
+  // said twice by the same person, it is one report
+  const same = store.reports.find((r) => !r.done && r.byUid === byUid && r.kind === k && r.ref === clean(ref).slice(0, 120) && r.ref);
+  if (same) { same.reason = why; persist(); return { ok: true }; }
   const day = Math.floor(Date.now() / DAY);
   const s = store.sent[byUid] || (store.sent[byUid] = { day, n: 0 });
   if (s.day !== day) { s.day = day; s.n = 0; }
@@ -100,6 +103,27 @@ export function resolveReport(id, note) {
   r.done = true; r.note = clean(note).slice(0, REASON_CAP); r.doneAt = Date.now();
   persist();
   return { ok: true };
+}
+
+/** Every open report of one thing, answered at once. */
+export function answer(kind, ref, note) {
+  const those = store.reports.filter((r) => !r.done && r.kind === kind && r.ref === ref);
+  for (const r of those) { r.done = true; r.note = clean(note).slice(0, REASON_CAP); r.doneAt = Date.now(); }
+  if (those.length) persist();
+  return those.length;
+}
+
+// --- SET ASIDE ---------------------------------------------------------------
+// The keeper's own answer to a person who keeps being cruel (24 Dec 2026). What a block does for one reader, for
+// everyone: nobody else sees them, their presence or anything either wrote, and nothing they send arrives. Nothing is
+// deleted, they are told so when they try to post, and it can be taken back. Only a person does this, never a count of
+// reports.
+export const isAside = (uid) => !!uid && !!store.aside[uid];
+export const asideList = () => Object.entries(store.aside).map(([uid, a]) => ({ uid, t: a.t })).sort((a, b) => b.t - a.t);
+export function setAside(uid, on) {
+  if (!uid) return;
+  if (on) store.aside[uid] ||= { t: Date.now() }; else delete store.aside[uid];
+  persist();
 }
 
 // --- BLOCKS ----------------------------------------------------------------
@@ -168,6 +192,7 @@ export function forget(uid, presenceIds = []) {
   if (!uid) return;
   delete store.blocks[uid];
   delete store.sent[uid];
+  delete store.aside[uid];
   const gone = new Set(presenceIds);
   if (gone.size) {
     for (const [k, list] of Object.entries(store.blocks)) {

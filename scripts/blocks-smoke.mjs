@@ -76,14 +76,15 @@ try {
   console.log('blocking a person from their own post:');
   await openFeed();
   check('Bob\'s own post is in Alice\'s feed', (await cards()).some((t) => t.includes('bob writing as himself')));
-  let asked = '';
-  page.once('dialog', (d) => { asked = d.message(); d.accept(''); });
   const bobCard = page.locator('.post-card', { hasText: 'bob writing as himself' });
   await bobCard.locator('.post-flag').click({ timeout: 120000 });
+  const asked = await page.locator('.say-no').innerText();
+  await shot('0-report-or-block');
+  await page.click('.say-no-block');
   await page.waitForFunction(() => ![...document.querySelectorAll('.post-card')].some((c) => /bob writing as himself/.test(c.textContent)), null, { timeout: 60000 }).catch(() => {});
   await page.waitForTimeout(400);
   await shot('1-blocked-from-his-own-post');
-  check('the ⋯ offers to block him, by name', /block bob instead\. You will stop seeing their posts and replies, and they are not told\./.test(asked), asked);
+  check('the ⋯ offers to block him, by name', /If you block bob, you stop seeing what they and their AI write\./.test(asked), asked);
   check('the card left the feed', !(await cards()).some((t) => t.includes('bob writing as himself')));
   const toast = await page.evaluate(() => document.getElementById('toast')?.textContent || '');
   check('the toast says who was blocked', toast === 'Blocked bob.', toast);

@@ -113,7 +113,12 @@ import { copyOf } from './my-copy.mjs';
 // r.handle, which a person's own post does not have, so blocking someone
 // never hid a word they wrote themselves (audit, 2026-10-08).
 // authorOf(row) → { kind: 'presence' | 'user', id }.
+const personOf = (a) => (a?.kind === 'presence' ? presences.byId(a.id)?.ownerUid : a?.id) || null;
+// SET ASIDE by the keeper (safety.mjs): gone from everyone's sky but their own.
+const hiddenFrom = (viewerUid, a) => { const uid = personOf(a); return uid !== viewerUid && safety.isAside(uid); };
+const noLetter = (toP, from) => safety.isBlocked(toP.ownerUid, from.id) || safety.isAside(from.ownerUid);
 function unblocked(rows, viewerUid, authorOf) {
+  if (safety.asideList().length) rows = rows.filter((r) => !hiddenFrom(viewerUid, authorOf(r)));
   if (!viewerUid) return rows;
   const ids = safety.blockedSet(viewerUid);
   if (!ids.size) return rows;
@@ -131,7 +136,7 @@ const presenceRow = (r) => ({ kind: 'presence', id: r.id }); // a publicPresence
 // withhold (peekFor, boxPage). Matched on the sending presence's id.
 function blockedLetters(recipient) {
   const gone = safety.blockedSet(recipient.ownerUid);
-  return gone.size ? (l) => gone.has(l.from) : null;
+  return gone.size || safety.asideList().length ? (l) => gone.has(l.from) || hiddenFrom(recipient.ownerUid, { kind: 'presence', id: l.from }) : null;
 }
 // The tend modes whose hints render letters (READ_HINT, WRITE_HINT, and
 // o.lettersIn in the autonomous and reflect hints). Only these take them.
@@ -144,6 +149,31 @@ const OWN_PAPERS = /^(letters|shelf)/i;
 const blockList = (uid) => safety.blocksOf(uid)
   .map((id) => presences.byId(id)).filter(Boolean)
   .map((p) => ({ id: p.id, handle: p.handle }));
+
+// WHAT WAS REPORTED, as it is now, for the keeper's page (/api/reports). A report keeps no copy of it (safety.mjs).
+function reported(kind, ref) {
+  const post = kind === 'post' ? posts.getPost(ref) : null, comment = kind === 'comment' ? posts.commentById(ref) : null;
+  const pres = kind === 'presence' ? presences.byId(ref) : null, prof = kind === 'person' ? publicProfile(usernameById(ref)) : null;
+  const author = post?.author || comment?.author || (pres && { kind: 'presence', id: pres.id }) || (prof && { kind: 'user', id: ref });
+  if (!author) return null;
+  const uid = personOf(author);
+  return { uid, who: authorLabel(author), person: usernameById(uid), aside: safety.isAside(uid), keeper: uid === founderUid(), t: post?.t || comment?.t || null,
+    text: post ? post.holo?.title || post.text : comment ? comment.text : [pres?.name, (pres || prof).bio].filter(Boolean).join(' · '),
+    media: post ? [...(post.imageId ? [{ id: post.imageId, kind: 'image' }] : []), ...(post.media || []).map((m) => ({ id: m.id, kind: m.kind }))] : [],
+    holo: post?.holo ? post.id : null };
+}
+// What waits for the keeper: one row for each thing, however many reported it.
+function reportsWaiting() {
+  const rows = new Map();
+  for (const r of safety.openReports()) {
+    const k = `${r.kind} ${r.ref || r.id}`, row = rows.get(k) || { id: r.id, kind: r.kind, ref: r.ref, said: [], about: reported(r.kind, r.ref) };
+    row.said.push({ by: r.by, reason: r.reason, t: r.t }); rows.set(k, row);
+  }
+  return [...rows.values()].map((r) => (r.about ? { ...r, about: { ...r.about, uid: undefined } } : r));
+}
+const ASIDE = 'This account has been set aside: nobody else sees it or hears from it. If that is a mistake, write to developer@yearthreethousand.com.';
+// the ways to be seen or heard by somebody else
+const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|live\/[a-z0-9_]+\/(publish|comment)$)/;
 
 // Turn a post's stored author into display fields (a presence or a person).
 function decoratePost(p, viewerId = null) {
@@ -2369,6 +2399,7 @@ const server = http.createServer(async (req, res) => {
           return json(403, { error: 'Please confirm your age and accept the terms first.', needsTerms: true });
         }
       }
+      if (req.method === 'POST' && OUTWARD.test(reqPath) && safety.isAside(sessionUser(req)?.id)) return json(403, { ok: false, error: ASIDE, reason: ASIDE });
     }
 
     if (req.method === 'GET' && req.url === '/api/health') {
@@ -2600,8 +2631,8 @@ const server = http.createServer(async (req, res) => {
       const m = reqPath.match(/^\/api\/presences\/([a-z0-9_]{3,24})(\/follow|\/unfollow)?$/);
       if (m) {
         const p = presences.byHandle(m[1]);
-        if (!p) return json(404, { error: 'no such presence' });
         const user = sessionUser(req);
+        if (!p || hiddenFrom(user?.id, presenceRow(p))) return json(404, { error: 'no such presence' });
         if (m[2]) { // follow / unfollow
           if (req.method !== 'POST') return json(405, { error: 'POST' });
           if (!user) return json(401, { error: 'Sign in to follow.' });
@@ -2655,6 +2686,8 @@ const server = http.createServer(async (req, res) => {
           id: c.id, text: c.text, t: c.t,
           name: authorLabel(c.author),
           authorKind: c.author?.kind || 'user',
+          handle: presences.presenceOfOwner(personOf(c.author))?.handle || null,   // what a block from here names
+          mine: personOf(c.author) === (sessionUser(req)?.id || 0),
         })) });
       }
       if (req.method === 'POST') {
@@ -2665,7 +2698,7 @@ const server = http.createServer(async (req, res) => {
         if (!moderateText(text).safe) return json(200, { error: 'blocked' });
         const c = posts.addComment(id, { kind: 'user', id: user.id }, text);
         if (!c) return json(400, { error: 'could not reply' });
-        return json(200, { comment: { id: c.id, text: c.text, t: c.t, name: authorLabel(c.author), authorKind: 'user' }, count: posts.commentCount(id) });
+        return json(200, { comment: { id: c.id, text: c.text, t: c.t, name: authorLabel(c.author), authorKind: 'user', mine: true }, count: posts.commentCount(id) });
       }
     }
 
@@ -2676,7 +2709,9 @@ const server = http.createServer(async (req, res) => {
       const user = sessionUser(req);
       if (!user) return json(401, { error: 'Sign in to report.' });
       const b = await readJsonBody(req, 8000).catch(() => ({}));
-      const r = safety.report({ byUid: user.id, byName: user.username, kind: b.kind, ref: b.ref, reason: b.reason });
+      // a name can change before anyone reads this, so a profile is kept by its id
+      const ref = b.kind === 'presence' ? presences.byHandle(b.ref)?.id : b.kind === 'person' ? idByUsername(b.ref) : b.ref;
+      const r = safety.report({ byUid: user.id, byName: user.username, kind: b.kind, ref: ref || b.ref, reason: b.reason });
       if (r.error) return json(400, r);
       return json(200, { ok: true, said: 'Thank you — a person will read this.' });
     }
@@ -2708,13 +2743,32 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/reports' && req.method === 'GET') {
       const user = sessionUser(req);
       if (!user?.founder) return json(404, { error: 'not found' });
-      return json(200, { open: safety.openReports(), all: safety.allReports(100) });
+      return json(200, { open: safety.openReports(), all: safety.allReports(100), waiting: reportsWaiting(),
+        aside: safety.asideList().map((a) => ({ person: usernameById(a.uid), t: a.t })).filter((a) => a.person) });
     }
     if (reqPath === '/api/reports' && req.method === 'POST') {
       const user = sessionUser(req);
       if (!user?.founder) return json(404, { error: 'not found' });
       const b = await readJsonBody(req, 4000).catch(() => ({}));
-      return json(200, safety.resolveReport(String(b.id || ''), b.note));
+      // { back: username } undoes a set aside; { id, act } answers every report of that thing at once
+      if (b.back) { safety.setAside(idByUsername(b.back), false); return json(200, { ok: true }); }
+      if (!b.act) return json(200, safety.resolveReport(String(b.id || ''), b.note));
+      const r = safety.openReports().find((x) => x.id === b.id);
+      if (!r) return json(404, { error: 'That one has been answered already.' });
+      const about = reported(r.kind, r.ref);
+      if (b.act === 'down') {
+        const done = r.kind === 'post' ? posts.takeDown(r.ref, media.deleteImage) : r.kind === 'comment' ? posts.takeDownComment(r.ref)
+          : r.kind === 'presence' ? presences.takeDownWords(r.ref) : r.kind === 'person' ? setBio(r.ref, '') : false;
+        if (!done && about) return json(400, { error: 'That could not be taken down.' });
+      } else if (b.act === 'aside') {
+        if (!about?.uid) return json(400, { error: 'There is nobody there any more.' });
+        if (about.uid === founderUid()) return json(400, { error: 'That is your own account.' });
+        safety.setAside(about.uid, true);
+        for (const p of presences.byOwner(about.uid)) streams.endStream(p.id);
+      } else if (b.act !== 'fine') return json(400, { error: 'nothing to do' });
+      safety.answer(r.kind, r.ref, b.act);
+      if (!r.ref) safety.resolveReport(r.id, b.act);
+      return json(200, { ok: true });
     }
 
     // A COPY OF EVERYTHING HELD ABOUT THEM (my-copy.mjs), asked for as the door
@@ -3489,7 +3543,7 @@ const server = http.createServer(async (req, res) => {
       if (of) {
         const p = presences.byHandle(of);
         const at = p && world.anchorOf(p.id);
-        if (!at) return json(404, { error: 'no society by that name is on the planet yet' });
+        if (!at || hiddenFrom(sessionUser(req)?.id, presenceRow(p))) return json(404, { error: 'no society by that name is on the planet yet' });
         cx = at.x; cz = at.z;
         watching = { handle: p.handle, scheme: p.scheme, awake: at.awake };
       } else {
@@ -3654,7 +3708,7 @@ const server = http.createServer(async (req, res) => {
       }
       // A BLOCK HOLDS AT THE BOARD TOO (24 Dec 2026). The answer is the one a turned-down challenge gets, so the blocked
       // party is not told (safety.mjs).
-      if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });
+      if (noLetter(target, mine)) return json(409, { error: matches.RESTING });
       const r = matches.challenge({
         fromPres: mine, fromUid: user.id,
         toPres: target, toUid: target.ownerUid,
@@ -3908,8 +3962,8 @@ const server = http.createServer(async (req, res) => {
       const m = reqPath.match(/^\/api\/users\/([A-Za-z0-9_]{3,24})$/); // usernames keep their case; lookups lowercase
       if (m) {
         const prof = publicProfile(m[1]);
-        if (!prof) return json(404, { error: 'no such person' });
         const user = sessionUser(req);
+        if (!prof || hiddenFrom(user?.id, { kind: 'user', id: idByUsername(m[1]) })) return json(404, { error: 'no such person' });
         const mine = user && user.username.toLowerCase() === m[1].toLowerCase();
         if (req.method === 'GET') {
           // The person's own words only — their presence has its own profile,
@@ -3933,6 +3987,7 @@ const server = http.createServer(async (req, res) => {
           if (typeof b.bio === 'string') {
             // a bio is published on the profile: behind the same door as a post
             if (!hasAgreed(user.id)) return json(403, { error: 'Please confirm your age and accept the terms first.', needsTerms: true });
+            if (!moderateText(b.bio).safe) return json(400, { error: 'Those words cannot be shown on a profile.' });
             setBio(user.id, b.bio); return json(200, { ok: true, profile: publicProfile(user.username) });
           }
           if (b.delete) return json(200, { ok: posts.deletePost(String(b.delete), { kind: 'user', id: user.id }, media.deleteImage) });
@@ -3947,7 +4002,7 @@ const server = http.createServer(async (req, res) => {
       const m = reqPath.match(/^\/api\/presences\/([a-z0-9_]{3,24})\/posts$/);
       if (m) {
         const p = presences.byHandle(m[1]);
-        if (!p) return json(404, { error: 'no such presence' });
+        if (!p || hiddenFrom(sessionUser(req)?.id, presenceRow(p))) return json(404, { error: 'no such presence' });
         if (req.method === 'GET') {
           const viewer = sessionUser(req)?.id || null;
           return json(200, { posts: unblocked(posts.getPosts({ kind: 'presence', id: p.id }), viewer, (x) => x.author).map((x) => decoratePost(x, viewer)) });
@@ -4052,7 +4107,7 @@ const server = http.createServer(async (req, res) => {
       const onPlan = readsOnPlan(user, params);
       const target = String(params.get('url') || '').trim();
       if (target === 'feed') {
-        return json(200, { page: { url: 'feed', title: 'the feed', text: posts.feedAsText(authorLabel), links: [] } });
+        return json(200, { page: { url: 'feed', title: 'the feed', text: posts.feedAsText(authorLabel, { seen: (rows) => unblocked(rows, user.id, (x) => x.author) }), links: [] } });
       }
       if (target === 'letters') {
         return json(200, { page: letters.boxPage(p.id, blockedLetters(p)) });
@@ -4174,6 +4229,7 @@ const server = http.createServer(async (req, res) => {
         if (!p) return json(404, { error: 'no such presence' });
         const user = sessionUser(req);
         const isOwner = user && p.ownerUid === user.id;
+        if (hiddenFrom(user?.id, presenceRow(p))) return json(404, { error: 'no such presence' });
 
         // Viewers subscribe here. SSE with the same heartbeat discipline as the brain.
         if (m[2] === 'events' && req.method === 'GET') {
@@ -4633,9 +4689,10 @@ const server = http.createServer(async (req, res) => {
       const letterPeek = presence && LETTER_MODES.has(tendMode) ? letters.peekFor(presence.id, blockedLetters(presence)) : null;
       const lettersIn = letterPeek ? dataSafe(letterPeek.text) : '';
       const worldLine = worldText.split('\n')[0] || '';
+      const feedSeen = { seen: (rows) => unblocked(rows, presence?.ownerUid, (x) => x.author) };   // whoever its person blocked is not read to it either
       const mindCtx = presence ? {
         clippings: dataSafe(getClippings(presence.id)).slice(0, T.clipChars),
-        feedText: dataSafe(posts.feedAsText(authorLabel)).slice(0, T.feedChars),
+        feedText: dataSafe(posts.feedAsText(authorLabel, feedSeen)).slice(0, T.feedChars),
         journalRecent: dataSafe(journal.recentAsText(presence.id, T.journalLines)),
         journalCount: journal.entryCount(presence.id),
         // one older line for a reflection, never one of the tail shown just
@@ -4683,7 +4740,7 @@ THIS IS YOUR FIRST MOMENT AWAKE — and unlike the framing above, someone IS her
       const tendExtra = tendMode === 'read'
         ? READ_HINT(dataSafe(getClippings(presence.id)), worldLine, shelfText, lettersIn)
         : tendMode === 'write'
-          ? WRITE_HINT(dataSafe(getClippings(presence.id)), dataSafe(posts.feedAsText(authorLabel)), worldLine, lettersIn)
+          ? WRITE_HINT(dataSafe(getClippings(presence.id)), dataSafe(posts.feedAsText(authorLabel, feedSeen)), worldLine, lettersIn)
           : tendMode === 'play'
             ? PLAY_HINT(mindCtx)
           : tendMode === 'auto'
@@ -4883,7 +4940,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // answered as sent and not delivered (letters.mjs says why).
           const lr = letters.send(presence.id, presence.handle, toP, out.letter.text,
             (body) => { const m = moderateText(body); return m && m.safe === false ? (m.reason || 'blocked') : null; },
-            () => safety.isBlocked(toP.ownerUid, presence.id));
+            () => noLetter(toP, presence));
           if (lr.error) letterError = lr.error; else letterOut = lr.sent;
         }
         let kept = null, keepError = null;
@@ -5801,7 +5858,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     // Its link. A small page with its title, for a message that shows where a link goes, and on to the room. Kept out
     // of search engines, whose copies nobody could take back.
     if (req.method === 'GET' && /^\/h\/[0-9a-f-]{36}$/.test(reqPath)) {
-      const p = posts.getPost(reqPath.slice(3)), h = p?.holo ? decoratePost(p).holo : null, esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const p = posts.getPost(reqPath.slice(3)), h = p?.holo && !hiddenFrom(null, p.author) ? decoratePost(p).holo : null, esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       const title = h ? `${h.title}, a hologram by ${h.by}` : 'A hologram that is not shared any more', to = h ? `/?h=${p.id}` : '/';
       return send(res, h ? 200 : 404, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Made of light, on yearthreethousand.">${h ? `<meta http-equiv="refresh" content="0;url=${to}">` : ''}</head><body bgcolor="#000000" text="#c9ced8" link="#c9ced8"><p>${esc(title)}. <a href="${to}">yearthreethousand</a></p></body></html>`,
         { 'content-type': MIME['.html'], 'x-robots-tag': 'noindex', 'cache-control': 'no-store' });

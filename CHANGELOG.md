@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What is kept can be brought back.** Each store that has
+- **2026-12-25** (latest) — **Anything cruel can be reported, blocked and taken down.**
+  A reply, a profile and a shared hologram have the "⋯" a post had, and it opens
+  a sheet that says report and block in words (`src/say-no.js`). The keeper
+  reads what was reported in Settings > Reports (`src/reports.js`), is told on
+  coming in, and can take a thing down or set a person aside: hidden from
+  everyone else, told so if they post, and brought back with a press. Names,
+  usernames and bios pass the same words a post does. A presence is no longer
+  read the posts of somebody its person has blocked.
+- **2026-12-25** — **What is kept can be brought back.** Each store that has
   changed is copied once an hour (`safekeep.mjs`), and one found damaged, empty
   or gone is mended at the next start (`hull.mjs`), where it used to begin
   empty. The keeper can go back to a moment in the last week
