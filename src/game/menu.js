@@ -46,7 +46,7 @@ export function cellText(b, action, slot) {
   return keyLabel(b.keys[action][slot]) || '—';
 }
 
-export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, onClose = () => {} } = {}) {
+export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getSound = null, setSound = () => {}, onClose = () => {} } = {}) {
   const sheet = doc?.getElementById?.('game-menu'), bodyEl = doc?.getElementById?.('game-menu-body'), x = doc?.getElementById?.('game-menu-close');
   if (!sheet || !bodyEl) return { open() {}, close() {}, isOpen: () => false, off() {} };
   const offs = [];
@@ -130,6 +130,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     return `
       <div class="sec"><h3>mode</h3>${seg('mode', MODES, mode, 'Mode')}<p class="muted game-line">${esc(MODE_LINES[mode])}</p></div>
       ${getBeside ? `<div class="sec"><h3>company</h3>${seg('beside', ['together', 'alone'], getBeside() ? 'together' : 'alone', 'Company')}<p class="muted game-line">${getBeside() ? 'your AI walks beside you, in a body of light. talk to it as you do anywhere here.' : 'you walk alone. your AI still hears you when you talk to it.'}</p></div>` : ''}
+      ${getSound ? `<div class="sec"><h3>sound</h3>${seg('sound', ['on', 'off'], getSound() ? 'on' : 'off', 'Sound')}<p class="muted game-line">${getSound() ? 'the sea, the wind, your steps, and where a shot comes from. it goes low while either of you speaks.' : 'the world is silent.'}</p></div>` : ''}
       <div class="sec"><h3>controls</h3>
         <p class="muted game-line">press a box, then the key, mouse button or controller button you want there. backspace empties it; esc leaves it as it was.</p>
         <div class="game-legend" aria-hidden="true"><span></span><span>key</span><span>or</span><span>controller</span></div>
@@ -162,6 +163,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     if (t.dataset.place) { const p = t.dataset.place; close(); setPlace(p); return; }
     if (t.dataset.mode) { setMode(t.dataset.mode); listening = null; render(); bodyEl.querySelector(`[data-mode="${getMode()}"]`)?.focus?.(); return; }
     if (t.dataset.beside) { setBeside(t.dataset.beside === 'together'); listening = null; render(); bodyEl.querySelector('[data-beside].on')?.focus?.(); return; }
+    if (t.dataset.sound) { setSound(t.dataset.sound === 'on'); listening = null; render(); bodyEl.querySelector('[data-sound].on')?.focus?.(); return; }
     if (t.dataset.light) { setLight(t.dataset.light); listening = null; render(); bodyEl.querySelector(`[data-light="${getLight()}"]`)?.focus?.(); return; }
     if (t.id === 'game-defaults') { const d = defaults(); input.setBindings(d); saveBindings(storage, d); listening = null; render(); bodyEl.querySelector('#game-defaults')?.focus?.(); return; }
     if (t.dataset.act) {

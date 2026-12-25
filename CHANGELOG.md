@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A place can be heard.** A place had an hour, a light and
+- **2026-12-24** (latest) — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
+  with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
+  comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
+  AI speaks, and has a switch under the game's controls. Tests: `test/game-sound.test.mjs`.
+- **2026-12-25** — **A place can be heard.** A place had an hour, a light and
   weather, and was silent. Its AI writes what is heard there (`sound sea quiet`, or a few
   notes: `src/place.mjs`), and a place that says nothing has the sounds of what is in it: a
   sea, rain, wind over snow, a fire's embers, crickets with the fireflies. A stream, birds

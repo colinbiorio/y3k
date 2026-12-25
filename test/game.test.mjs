@@ -1296,10 +1296,10 @@ ok('a first visitor is pointed to the body button: it beckons, and a line says w
 
 ok('what the void keeps between visits, and junk is not believed', () => {
   const st = store();
-  assert.deepEqual(S.loadState(st), { mode: 'survival', light: 'pale', zoom: 5.5, kind: 'human', looks: K.cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false, beside: true });
+  assert.deepEqual(S.loadState(st), { mode: 'survival', light: 'pale', zoom: 5.5, kind: 'human', looks: K.cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false, beside: true, sound: true });
   const looks = K.cleanLooks(null); looks.octopus.skin = 'ink'; looks.human.hair = 'braid';
   S.saveState(st, { mode: 'creative', light: 'night', zoom: 7.123456, kind: 'octopus', looks, building: 'house', level: 3, place: 'island', weapon: 'bow' });
-  assert.deepEqual(S.loadState(st), { mode: 'creative', light: 'night', zoom: 7.12, kind: 'octopus', looks, building: 'house', level: 3, place: 'island', weapon: 'bow', bodyMet: true, beside: true });
+  assert.deepEqual(S.loadState(st), { mode: 'creative', light: 'night', zoom: 7.12, kind: 'octopus', looks, building: 'house', level: 3, place: 'island', weapon: 'bow', bodyMet: true, beside: true, sound: true });
   assert.equal(S.loadState(store({ [S.STATE_KEY]: '{"weapon":"blade"}' })).weapon, 'ring', 'a weapon that is not one of the five is the ring');
   assert.equal(S.loadState(store({ [S.STATE_KEY]: '{"weapon":"torch"}' })).weapon, 'torch', 'the torch, made, is kept');
   assert.equal(S.loadState(store({ [S.STATE_KEY]: '{"place":"mars"}' })).place, 'void', 'a place not on the map is the void');
