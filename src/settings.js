@@ -82,8 +82,8 @@ function pickDefaultModel(prov, models, free) {
   if (prov === 'anthropic') return ids.find((id) => id.includes('opus-4-8')) || ids.find((id) => id.includes('sonnet-4-6')) || ids[0];
   // OpenRouter ids are vendor-qualified, so match the qualified id — a bare
   // /gpt-4o-mini/ test would also hit 'azure/gpt-4o-mini' and friends.
-  if (prov === 'openrouter') return ids.find((id) => id === 'openai/gpt-4o-mini') || ids.find((id) => /claude.*sonnet/.test(id)) || ids[0];
-  return ids.find((id) => /gpt-4o-mini/.test(id)) || ids.find((id) => /gpt-4o/.test(id)) || ids[0];
+  if (prov === 'openrouter') return ids.find((id) => id === 'openai/gpt-6-luna') || ids.find((id) => id === 'openai/gpt-4o-mini') || ids.find((id) => /claude.*sonnet/.test(id)) || ids[0];
+  return ids.find((id) => id === 'gpt-6-luna') || ids.find((id) => /gpt-4o-mini/.test(id)) || ids.find((id) => /gpt-4o/.test(id)) || ids[0];
 }
 // WHAT A FREE MODEL ALLOWS, said where the model is chosen (2026-10-26):
 // OpenRouter's free models answer a number of requests a day (50, or 1,000
