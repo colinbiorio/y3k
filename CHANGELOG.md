@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
+- **2026-12-24** (latest) — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
+  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
+  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
+  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
+  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
+- **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
   there, what it keeps of itself, and, when the talk turns that way, at most five moments the line has to do with: asked
