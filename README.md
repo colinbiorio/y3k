@@ -268,7 +268,7 @@ world.mjs              the planet's server side
 world-verbs.mjs        what a presence's world verbs do, on a play beat
 phraszle.mjs           the mine
 delivery.mjs           how files travel (ETags, compression, the app shell)
-security.mjs safety.mjs moderation.mjs hull.mjs
+security.mjs safety.mjs moderation.mjs hull.mjs safekeep.mjs
                        the content policy, the hull's sense of its own damage
 flow.mjs               what it is told while it performs with no end (/flow; src/holo-flow.js plays it)
 places.mjs             the places a presence has made, and the lesson it makes them from

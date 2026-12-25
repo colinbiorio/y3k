@@ -18,7 +18,7 @@ export function createBesideArt(scene, { lite = false } = {}) {
         scene.add(fig.group);
       }
       fig.group.visible = true;
-      fig.feel(moodOf(heart.mood), heart.speaking ? 0.25 + heart.level : 0, dt);
+      fig.feel(at.warding?.() ? 'excited' : moodOf(heart.mood), at.warding?.() ? 1.2 : heart.speaking ? 0.25 + heart.level : 0, dt);
       fig.update(at, dt, at.p);
     },
     hide: (on) => { if (fig) fig.group.visible = !on; },

@@ -342,7 +342,7 @@ await ok('the free judge sees pictures, follows an instruction, and is the serve
   assert.match(route, /let v = await moderateImage\(judge, b\.key, judge\.defaultModel\(\), img\);/);
   assert.match(route, /pid === 'openrouter' && upstreamWhy\(\{ ok: false, status: v\.status, detail: v\.detail \}\) === 'credit'\) \{\s*const free = await freeJudgeModel\(\);\s*if \(free\) v = await moderateImage\(judge, b\.key, free, img\);/);
   assert.match(route, /=== 'daily'\) \{\s*v = \{ safe: false, reason: "today's free OpenRouter requests are used up, so it could not be checked" \};/);
-  assert.equal((route.match(/moderateImage\(/g) || []).length, 2, 'a screening that does not go through screen()');
+  assert.equal((route.match(/moderateImage\(/g) || []).length, 3, 'a screening that does not go through screen()');
   assert.match(route, /const verdict = await screen\(frame\);/);
   assert.match(route, /const verdict = await screen\(item\.data\);/);
   assert.ok(!/detail/.test(route.slice(route.indexOf('const verdict = await screen(frame);'))), 'the judge\'s own words reach the page');

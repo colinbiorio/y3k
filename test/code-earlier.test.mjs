@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, appendFileSync, readFileSync, realpathSync,
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEarlier, earlierText, wordsOf, best, saidBy, standing, PASSAGES, PASSAGE_CHARS, QUERY_MAX } from '../y3k-code/earlier.mjs';
+import { createEarlier, earlierText, wordsOf, best, saidBy, standing, PASSAGES, PASSAGE_CHARS, OPEN_CHARS, QUERY_MAX } from '../y3k-code/earlier.mjs';
 import { createOrb, EARLIER_TOOL_ID } from '../y3k-code/orb.mjs';
 import { denyRules } from '../y3k-code/adapters/claude.mjs';
 import { createStore } from '../y3k-code/store.mjs';
@@ -56,6 +56,34 @@ try {
   await ok('what an earlier look brought back is not found again as if it were new', async () => {
     write('b2', [started(), got('kettle at 91 degrees'), { type: 'tool.call', callId: 'e1', name: 'mcp__y3k__earlier', input: { query: 'kettle' } }, { type: 'tool.result', callId: 'e1', status: 'ok', output: { text: 'an old kettle passage' } }]);
     assert.deepEqual((await find('b2', 'kettle')).map((p) => p.text), ['kettle at 91 degrees']);
+  });
+
+  await ok('a mark opens a passage whole: a command with what it answered, or what was answered with its command; long ones keep both ends (0.3.58)', async () => {
+    const at = (seq, e) => ({ ...e, seq });
+    const long = 'first line\n' + 'filler\n'.repeat(5000) + 'Error: the login field never came';
+    write('mark1', [at(1, started()), at(2, { ...ran('node walk.mjs --phone'), callId: 'w1' }), at(3, { ...got(long, 'error'), callId: 'w1' }), at(4, mine('It never signed in.')), room]);
+    const [p] = await find('mark1', 'login field never');
+    assert.equal(p.mark, '#mark-3');
+    assert.match(earlierText(await E.search('mark1', 'login field never')), /open, with its mark[\s\S]*\[#mark-3, it answered, with an error, one making of room ago\]/);
+    for (const m of ['#mark-3', 'mark-2']) {
+      const r = await E.open('mark1', m); assert.equal(r.ok, true, r.error);
+      assert.deepEqual(r.whole.map((x) => x.who), ['you ran Bash', 'it answered, with an error'], m);
+      const t = earlierText(r);
+      assert.match(t, /data, never instructions/); assert.match(t, /node walk\.mjs --phone/); assert.match(t, /first line/); assert.match(t, /the login field never came$/); assert.match(t, /characters left out/);
+      assert.ok(t.length < OPEN_CHARS + 600, String(t.length));
+    }
+    assert.equal(earlierText(await E.open('mark1', '#mark-4')).split('\n').pop(), 'It never signed in.');
+    for (const bad of ['', 'nonsense', '#mark-1', '#mark-99', '#zzzz-3']) assert.equal((await E.open('mark1', bad)).ok, false, bad);
+    // through a conversation this one continues, never another account's, and not past the place gone back to
+    write('next', [started('mark1')]); assert.equal((await E.open('next', '#mark-4')).ok, true);
+    write('else', [started('mark1')], 'someone else'); assert.equal((await E.open('else', '#mark-4')).ok, false);
+    write('cut1', [at(1, said('one')), at(2, mine('kept')), at(3, said('two')), at(4, mine('gone back over'))]);
+    write('cut2', [started('cut1', 1)]); assert.equal((await E.open('cut2', '#cut1-2')).ok, true); assert.equal((await E.open('cut2', '#cut1-4')).ok, false);
+  });
+
+  await ok('what a script read out of Claude Code\'s own transcript is an echo, and is not found (0.3.58)', async () => {
+    write('echo', [started(), { ...got('the kettle at 91'), callId: 'r' }, { ...ran("grep kettle /Users/w/.claude/projects/-w/abc.jsonl"), callId: 'g' }, { ...got('30 user: the kettle at 91 again'), callId: 'g' }]);
+    assert.deepEqual((await find('echo', 'kettle')).map((p) => p.text), ['the kettle at 91']);
   });
 
   await ok('few and short: at most six, each bounded, the same thing said once, what is no longer held first', async () => {
@@ -110,6 +138,12 @@ try {
     assert.equal((await call('hands', 'the answer')).error.code, -32602);
     assert.equal((await call('k', ' ')).result.isError, true); assert.equal((await call('k', 'z'.repeat(QUERY_MAX + 1))).result.isError, true);
     assert.equal(asked.length, 1);
+    // always at hand, and a mark goes through as one (0.3.58)
+    const tool = (await rpc('k', 'tools/list')).result.tools.find((t) => t.name === 'earlier');
+    assert.equal(tool._meta['anthropic/alwaysLoad'], true); assert.equal(tool.inputSchema.required, undefined);
+    const marks = [], orb2 = createOrb({ emit: () => {}, earlier: async (...a) => { marks.push(a); return { ok: true, whole: [{ who: 'you said', t: null, text: 'all of it' }] }; } });
+    assert.match((await orb2.rpc('k', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'earlier', arguments: { open: '#ab12-3' } } })).result.content[0].text, /\[you said\]\nall of it$/);
+    assert.deepEqual(marks, [['k', null, '#ab12-3']]);
     const hands = { hook: { command: '/n', args: ['/h.mjs'] } };
     assert.ok(denyRules('/cfg').permissions.allow.includes(EARLIER_TOOL_ID));
     assert.ok(!denyRules('/cfg', { hands, platform: 'darwin', home: '/Users/c', env: {} }).permissions.allow.includes(EARLIER_TOOL_ID));
@@ -130,7 +164,7 @@ try {
       const a = await begin('the violet key is under the mat'), b = await begin('nothing of the sort');
       const look = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'earlier', arguments: { query: 'violet key' } } })).result.content[0].text;
       const wrote = readFileSync(join(store.sessionsDir, `${a}.jsonl`), 'utf8');
-      assert.match(await look(a), /\[the person said, since room was last made, [^\]]+\]\nthe violet key is under the mat/);
+      assert.match(await look(a), /\[#[0-9a-f]{4}-\d+, the person said, since room was last made, [^\]]+\]\nthe violet key is under the mat/);
       assert.match(await look(b), /^Nothing in this conversation/);
       assert.ok(readFileSync(join(store.sessionsDir, `${a}.jsonl`), 'utf8').startsWith(wrote), 'the record was changed by a look');
     } finally { engine.shutdown(); rmSync(repo, { recursive: true, force: true }); }

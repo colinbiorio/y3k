@@ -50,7 +50,7 @@ export function thereFrom(t) {
   const o = { place: t.place, light: has(LIGHTS, t.light) ? t.light : 'pale', body: BODIES.includes(t.body) ? t.body : 'human', doing: has(DOING, t.doing) ? t.doing : 'stand', beside: t.beside === true };
   const high = whole(t.high, 99999), bots = whole(t.bots, 12), folk = t.place === 'town' ? whole(t.folk, 4) : 0;
   if (t.eyes === true && o.beside && t.place !== 'town') o.eyes = true;
-  if (high >= 2) o.high = high; if (bots) o.bots = bots; if (folk) o.folk = folk;
+  if (high >= 2) o.high = high; if (bots) { o.bots = bots; if (o.beside && whole(t.turned, 99)) o.turned = whole(t.turned, 99); } if (folk) o.folk = folk;
   if (WALKS.includes(t.at) && t.at !== 'beside' && o.beside) o.at = t.at;
   o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
   o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
@@ -66,7 +66,7 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${hostName}: in ${t.body === 'octopus' ? 'an octopus' : 'a ' + t.body}'s body, ${DOING[t.doing]}${t.high ? `, ${t.high} m up` : ''}${t.near.length ? `
 - standing near: ${t.near.join(', ')}` : ''}${t.folk ? `
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
-- ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}` : ''}${t.sees.map((s) => `
+- ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${t.at ? `
 - you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}
 ${t.eyes ? 'If a picture came with this message, it is what your own eyes see there at this moment, from where your body stands: not a camera, and not the room your person sits in. Speak of what is truly in it, as someone looking at it. If a person stands in it, that is the body ${hostName} has in this world, never their own face or clothes. What is neither in it nor written here, you have not seen.' : 'That is all you are told of it: do not describe what is not written here as if you saw it.'} Speak as someone who is there, and only when it belongs to what was said.${t.beside ? `
