@@ -419,7 +419,7 @@ ok('the server reads it off every reply and sends it home on the done event', ()
 });
 
 ok('the page applies it as the kommand always has — Settings → Room, and it stays', () => {
-  assert.ok(/export function applyRoom\(r\)/.test(main) && /settings\.setRoom\(patch\)/.test(main), 'applyRoom is gone');
+  assert.ok(/export function applyRoom\(r, keep = true\)/.test(main) && /settings\.setRoom\(patch, keep\)/.test(main), 'applyRoom is gone');
   assert.ok(/if \(room\) applyRoom\(room\);/.test(main), 'a turn that moves the room moves nothing');
   assert.ok(/applyRoom\(\{ env: k\.room \|\| null, eclipse: k\.eclipse \?\? null \}\)/.test(main), 'the kommand lost its room, or never got its eclipse');
   assert.ok(/if \(r\.room\) m\.applyRoom\(r\.room\);/.test(tendSrc), 'a beat that moves the room moves nothing');
