@@ -13,7 +13,7 @@ export const LINES = Object.freeze({
   thing: "Your presence has a body, and no mind yet, so it can't talk. Say a thing, and it becomes it.",
   guest: "There is a body here, and no mind yet, so it can't talk. Say a thing, or your name, and it becomes it.",
   name: 'It can have a name already. Type one.',
-  film: 'This was written ahead of time, to show what the body can do. With a mind, it makes its own.',
+  film: 'A film of what the body can do, written ahead of time. With a mind, it makes its own.',
 });
 export const THINGS_FIRST = 2;                 // how many things it becomes before the next step is offered
 export const LOOK_MS = 4500, NAMED_MS = 7500;  // long enough to see the thing, and the name written in its points
