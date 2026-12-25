@@ -59,6 +59,23 @@ export function tidy(kind, facts) {
   return out;
 }
 
+// --- shown as this device's own notifications ---------------------------------------------------------------------------
+// Colin, 23 Dec 2026: "y3k should have a way to contact the user too". Under the bell they see it when they look at
+// y3k; this is for when they are looking at something else on the same device: the browser's own notification, where
+// it has them and they said yes (a third switch, kept as the others are; the browser asks them itself first).
+export const SHOWS = 'y3k.notices.show';
+export const showsHere = (store = globalThis.localStorage) => { try { return store?.getItem(SHOWS) === 'on'; } catch { return false; } };
+export const setShowsHere = (on, store = globalThis.localStorage) => { try { if (on) store?.setItem(SHOWS, 'on'); else store?.removeItem(SHOWS); return true; } catch { return false; } };
+export const SHOWN_T = 'y3k.notices.shownT';   // the moment of the newest one this browser has shown, or has had under its bell
+export const SHOW_MOST = 3, SHOW_FRESH_MS = 10 * 60 * 1000;
+// Which of them to show now: not seen, newer than what this browser had last, and not old news (a page opened after a
+// day away does not ring for yesterday). → { ones (oldest first, a few at most), more (how many besides), upTo }
+export function toShow(list, since = 0, now = Date.now()) {
+  const all = (Array.isArray(list) ? list : []).filter((n) => n && Number.isFinite(n.t));
+  const fresh = all.filter((n) => !n.seen && n.t > since && now - n.t <= SHOW_FRESH_MS).sort((a, b) => a.t - b.t);
+  return { ones: fresh.slice(-SHOW_MOST), more: Math.max(0, fresh.length - SHOW_MOST), upTo: Math.max(Number(since) || 0, ...all.map((n) => n.t)) };
+}
+
 // --- how one is said ------------------------------------------------------------------------------------------------
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

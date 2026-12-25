@@ -8,7 +8,7 @@
 // look, once a minute or after kode's page posted, used to mark everything seen: their phone then showed nothing
 // new). The bell looks once a minute while the page is shown, and when it is shown again.
 // Nothing here is spoken, and no mind is asked: the words were made from facts.
-import { sayOf, fromOf, inKode, clock, kodeTells, setKodeTells } from './notice-words.mjs';
+import { sayOf, fromOf, inKode, clock, kodeTells, setKodeTells, showsHere, setShowsHere, toShow, SHOWN_T } from './notice-words.mjs';
 import { ago } from './when.mjs';
 import { reloaded } from './brain.js';
 
@@ -17,8 +17,8 @@ export const LOOK_MS = 60_000;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 // getAccount(): who is signed in, or null · kodeWay(): the way to kode from this device (a function), or null where
-// there is none · onCount(n): the bell's number
-export function createNoticesView({ getAccount, kodeWay = () => null, onCount = () => {}, now = Date.now } = {}) {
+// there is none · onCount(n): the bell's number · openPage(): show this page (a notification of the device's was pressed)
+export function createNoticesView({ getAccount, kodeWay = () => null, onCount = () => {}, openPage = () => {}, now = Date.now } = {}) {
   let grid = null, list = [], unread = 0, loaded = false, failed = false, timer = 0, watching = false, asking = null, marking = false;
 
   // one call to the door: a read, or a change (`body`). → what it answered, or null (signed out, offline, another's page)
@@ -34,8 +34,29 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
       if (!d || !Array.isArray(d.notices) || getAccount?.()?.id !== a.id) return null;
       list = d.notices; unread = Math.max(0, Number(d.unread) || 0); loaded = true; failed = false;
       onCount(unread);
+      ring();
       return d;
     } catch { return null; }
+  }
+
+  // THE DEVICE'S OWN NOTIFICATION (the browser's), where they turned that on and the browser lets this page: what is
+  // new since this browser last had anything, while they are not looking at this page. What it has had is written down
+  // either way, so nothing rings later for what was under the bell in front of them.
+  function ring() {
+    const N = globalThis.Notification;
+    let since = 0;
+    try { since = Number(localStorage.getItem(SHOWN_T)) || 0; } catch { /* a page that keeps nothing */ }
+    const { ones, more, upTo } = toShow(list, since, now());
+    if (upTo > since) { try { localStorage.setItem(SHOWN_T, String(upTo)); } catch { /* none kept */ } }
+    if (!ones.length || !N || !showsHere() || N.permission !== 'granted') return;
+    if (document.visibilityState !== 'hidden' && document.hasFocus()) return;   // they are looking at y3k: the bell is enough
+    try {
+      for (const n of ones) {
+        const b = new N(fromOf(n), { body: sayOf(n, now()), tag: 'y3k-' + n.id });
+        b.onclick = () => { try { window.focus(); } catch { /* not ours to raise */ } openPage(); b.close?.(); };
+      }
+      if (more) new N('yearthreethousand', { body: `${more} more under the bell.`, tag: 'y3k-more' });
+    } catch { /* a browser that shows them only through an installed app: nothing is shown from a page */ }
   }
 
   function row(n) {
@@ -76,6 +97,36 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
     return row;
   }
 
+  // THE THIRD SWITCH, wherever the browser has notifications of its own: off until they turn it on, and the browser
+  // asks them itself then. Turned on, one is shown at once, so they see what it will look like (or that it cannot).
+  function showSwitch() {
+    const N = globalThis.Notification;
+    const row = el('label', 'tog nt-kode');
+    const text = el('span', 'tog-text');
+    const desc = el('span', 'tog-desc', 'When something new arrives while you are looking at something else, your browser shows it as a notification of its own, with its words. Your browser asks you first, and it works while a page of yearthreethousand is open. ');
+    const terms = el('a', 'nt-terms', 'The terms say the same.'); terms.href = '/legal.html#terms-notices'; terms.target = '_blank'; terms.rel = 'noopener';
+    const said = el('span', 'nt-said');
+    desc.append(terms, said);
+    text.append(el('span', 'tog-name', 'Show them on this device'), desc);
+    const input = el('input', 'tog-input'); input.type = 'checkbox'; input.setAttribute('role', 'switch'); input.id = 'nt-show-on';
+    input.checked = showsHere() && N.permission === 'granted';
+    input.addEventListener('change', async () => {
+      said.textContent = '';
+      if (!input.checked) { setShowsHere(false); return; }
+      let p = 'denied';
+      try { p = await N.requestPermission(); } catch { /* a browser that will not ask */ }
+      let can = p === 'granted';
+      if (can) { try { new N('yearthreethousand', { body: 'What is new under the bell will be shown like this.', tag: 'y3k-hello' }); } catch { can = false; } }
+      if (can) { try { localStorage.setItem(SHOWN_T, String(now())); } catch { /* none kept */ } }   // (nothing rings for what was already there)
+      setShowsHere(can); input.checked = can;
+      if (!can) said.textContent = p === 'granted' ? ' This browser shows notifications only through an installed app, so nothing can be shown from this page.' : ' This browser has notifications turned off for this site: allow them in its settings, then turn this on again.';
+    });
+    const sw = el('span', 'tog-sw'); sw.setAttribute('aria-hidden', 'true');
+    row.htmlFor = 'nt-show-on';
+    row.append(text, input, sw);
+    return row;
+  }
+
   function draw() {
     if (!grid) return;
     const box = el('section', 'nt-page');
@@ -99,6 +150,7 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
       box.append(bar, ul);
     }
     if (getAccount?.()?.id && loaded && kodeWay()) box.append(kodeSwitch());
+    if (getAccount?.()?.id && loaded && globalThis.Notification) box.append(showSwitch());
     grid.replaceChildren(box);
   }
 
@@ -124,7 +176,8 @@ export function createNoticesView({ getAccount, kodeWay = () => null, onCount = 
 
   // the bell's own look: the count only, unless the page is open (then it is the page's)
   const look = () => (grid ? refresh(false) : ask(null));
-  const shown = () => { if (document.visibilityState !== 'hidden') look(); };
+  // (out of sight it looks only where they asked for the device's own notifications: that is when one is of use)
+  const shown = () => { if (document.visibilityState !== 'hidden' || showsHere()) look(); };
   // Begin looking (once): now, each minute while the page is shown, and when it is shown again.
   function watch() {
     if (watching) { look(); return; }

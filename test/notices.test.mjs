@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const DIR = mkdtempSync(join(tmpdir(), 'y3k-notices-'));
 process.env.DATA_DIR = DIR;   // (the site's own store is made when the file is read: it must not look at a real one)
 const { createNotices, KEEP, LASTS, A_DAY, SAME_MS } = await import('../notices.mjs');
-const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX, KODE_TELLS, kodeTells, setKodeTells } = await import('../src/notice-words.mjs');
+const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX, KODE_TELLS, kodeTells, setKodeTells, SHOWS, showsHere, setShowsHere, SHOWN_T, toShow, SHOW_MOST, SHOW_FRESH_MS } = await import('../src/notice-words.mjs');
 const { createAway, sharedTouch, ASK_MS, SETTLE_MS, IDLE_MS, CHECK_MS, AGAIN_MS, TRIES, TOUCH_KEY } = await import('../src/code/away.mjs');
 
 const ROOT = new URL('../', import.meta.url);
@@ -129,6 +129,34 @@ await ok('bounded: the newest hundred, a month, and so many a day from a page', 
   s.add('u-gone', 'kode.ask', { where: 'old' }); now += LASTS - 10; s.add('u-moss', 'kode.ask', { where: 'kept' }); now += 20;
   assert.ok(readFileSync(FILE, 'utf8').includes('u-gone')); assert.ok(s.sweep() >= 1); assert.equal(s.sweep(), 0);
   const disk = readFileSync(FILE, 'utf8'); assert.ok(!disk.includes('u-gone') && disk.includes('"where":"kept"'));
+});
+
+// --- shown as the device's own -------------------------------------------------------------------------------------------
+await ok('the device\'s own notification: what is new since this browser last had anything, a few at most, never old news', () => {
+  const n = (t, o = {}) => ({ id: 'i' + t, t: T0 + t, kind: 'kode.ask', ...o });
+  const list = [n(5000), n(4000, { seen: true }), n(3000), n(-SHOW_FRESH_MS - 1)];   // newest first, as the door gives them
+  assert.deepEqual(toShow(list, 0, T0 + 6000), { ones: [n(3000), n(5000)], more: 0, upTo: T0 + 5000 });
+  assert.deepEqual(toShow(list, T0 + 3000, T0 + 6000).ones, [n(5000)]);
+  assert.deepEqual(toShow(list, T0 + 5000, T0 + 6000), { ones: [], more: 0, upTo: T0 + 5000 });
+  const r = toShow([6, 5, 4, 3, 2, 1].map((k) => n(k * 1000)), 0, T0 + 7000);
+  assert.deepEqual([r.ones.map((x) => x.t - T0), r.more, r.upTo - T0], [[4000, 5000, 6000], 3, 6000]); assert.equal(r.ones.length, SHOW_MOST);
+  for (const bad of [null, undefined, 'x', [null, { t: 'no' }]]) assert.deepEqual(toShow(bad, 7, T0), { ones: [], more: 0, upTo: 7 });
+  // its switch is a third yes, kept as the others are and apart from them
+  const kept = new Map(), store = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  assert.equal(showsHere(store), false); setKodeTells(true, store); assert.equal(showsHere(store), false);
+  setShowsHere(true, store); assert.equal(kept.get(SHOWS), 'on'); assert.equal(showsHere(store), true); setShowsHere(false, store); assert.equal(showsHere(store), false);
+  assert.equal(new Set([SHOWS, SHOWN_T, KODE_TELLS]).size, 3);
+  // the page rings only with their yes and the browser's, only while they are not looking at it, and writes down what it
+  // has had either way; out of sight it looks only where they asked for this
+  const bell = read('src/notices.js'), at = bell.indexOf('function ring()'), ring = bell.slice(at, bell.indexOf('function row(n)'));
+  const o = ['const { ones, more, upTo } = toShow(list, since, now());', 'localStorage.setItem(SHOWN_T, String(upTo))', "if (!ones.length || !N || !showsHere() || N.permission !== 'granted') return;",
+    "if (document.visibilityState !== 'hidden' && document.hasFocus()) return;", 'new N(fromOf(n), { body: sayOf(n, now()), tag:'].map((x) => ring.indexOf(x));
+  assert.ok(at > 0 && o.every((v, i) => v > 0 && (!i || v > o[i - 1])), 'what ring() asks, in order: ' + o);
+  assert.match(bell, /const shown = \(\) => \{ if \(document\.visibilityState !== 'hidden' \|\| showsHere\(\)\) look\(\); \};/);
+  assert.match(bell, /try \{ p = await N\.requestPermission\(\); \}/); assert.match(bell, /setShowsHere\(can\); input\.checked = can;/);
+  assert.match(read('src/brain.js'), /'y3k\.notices\.show', 'y3k\.notices\.shownT',/);
+  const terms = /<li id="terms-notices">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
+  for (const w of ['Show them on this device', 'your browser asks you first', 'with its words, while a page of this site is open']) assert.ok(terms.includes(w), 'the terms do not say: ' + w);
 });
 
 // --- how it is said --------------------------------------------------------------------------------------------------

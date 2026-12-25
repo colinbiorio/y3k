@@ -68,7 +68,7 @@ const ACCOUNT_STATE = {
   // the "always" for the hands the room reaches for (room-hands.js, 6 Dec 2026): the next person is asked for themselves
   'y3k.consent.hands-room': 'always',
   // kode telling the site while they are away, and the coder writing to them (src/notice-words.mjs): the account's yes
-  'y3k.notices.kode': 'on', 'y3k.notices.coder': 'on', 'y3k.kode.touched': '1798156334054',
+  'y3k.notices.kode': 'on', 'y3k.notices.coder': 'on', 'y3k.kode.touched': '1798156334054', 'y3k.notices.show': 'on', 'y3k.notices.shownT': '1798156334054',
   'y3k.consent.lived': 'always', 'y3k.lived': 'off',   // days it lived in lucid, sent with a line (lived.mjs)
   'y3k.hours': 'on', 'y3k.hours.turn': '3', 'y3k.hours.lease': '{}',
   'y3k.voicekey': 'el-a', 'y3k.voicekey.openai': 'sk-voice-a', 'y3k.voicekey.cartesia': 'c-a',
@@ -271,7 +271,7 @@ await ok('every name the client keeps a key or the hours under is one sign-out f
   // (and the room's hands, asked on the first reach: src/main.js, through room-hands.js)
   assert.match(read('src/main.js'), /consent\(\{ kind: 'hands-room',/);
   assert.match(read('src/consent.js'), /const KEY = \(kind\) => `y3k\.consent\.\$\{kind\}`;/);
-  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room', 'y3k.notices.kode', 'y3k.notices.coder', 'y3k.kode.touched', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
+  for (const k of ['y3k.brain', 'y3k.brainPick', 'y3k.brainModels', 'y3k.ownBrain', 'y3k.ownModel', 'y3k.roomModel', 'y3k.liveModel', 'y3k.roomEffort', 'y3k.roomUltracode', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room', 'y3k.notices.kode', 'y3k.notices.coder', 'y3k.kode.touched', 'y3k.notices.show', 'y3k.notices.shownT', 'y3k.hours', 'y3k.hours.turn', 'y3k.hours.lease', 'y3k.lichess', 'y3k.lichess.bot', 'y3k.lichess.pkce']) {
     assert.ok(list.includes(`'${k}'`), k + ' is not forgotten on sign-out');
   }
   assert.ok(list.includes('KEYS_KEY'), 'the kept keys are not forgotten on sign-out');
