@@ -30,8 +30,11 @@ function one(q, L, dt, T, person, hour, all) {
   if (q.dying > (L.noair ? 5 : 1)) { q.mode = 'lie'; q.v *= 1 - Math.min(1, dt * 3); q.alt = Math.max(0, q.alt - dt * 3); q.down = Math.min(1, q.down + dt * 0.8); q.head += (0.9 - q.head) * dt; settle(q, W, N, k, dt); return; }
   // (its fire: the bigger, the longer a meal lasts it)
   q.fed = clamp(q.fed - dt / (110 * L.laws.kg ** 0.25 + 30) * (q.v > N.walk * 1.5 ? 2 : 1) * (q.alt > 0.3 ? 2 : 1), 0, 1); q.left -= dt;
-  const dx = person ? q.p[0] - person.p[0] : 99, dz = person ? q.p[2] - person.p[2] : 99, near = Math.hypot(dx, dz), wary = { shy: 7, calm: 1.6, bold: 0 }[d.temper] + (person && Math.hypot(person.v?.[0] || 0, person.v?.[2] || 0) > 4 ? 4 : 0) * (d.temper === 'bold' ? 0 : 1);
-  if (near < wary && q.mode !== 'flee' && N.laws !== undefined) { q.mode = 'flee'; q.left = 2.5 + R() * 2; q.to = null; if (N.flies) { q.mode = 'fly'; q.left = 9 + R() * 8; q.to = null; } }
+  const dx = person ? q.p[0] - person.p[0] : 99, dz = person ? q.p[2] - person.p[2] : 99, near = Math.hypot(dx, dz), fast = person ? Math.hypot(person.v?.[0] || 0, person.v?.[2] || 0) : 0;
+  // it gets used to somebody who keeps still near it, and forgets that at once when they run at it
+  q.used = near > 14 ? Math.max(0, (q.used || 0) - dt / 300) : Math.max(0, Math.min(1, (q.used || 0) + (fast > 3 ? -dt * 0.6 : fast < 1.6 ? dt / 45 : 0)));
+  const wary = { shy: 7, calm: 1.6, bold: 0 }[d.temper] * (1 - 0.8 * q.used) + (fast > 4 ? 4 : 0) * (d.temper === 'bold' ? 0 : 1);
+  if (near < wary && q.mode !== 'flee' && N.laws !== undefined) { q.mode = 'flee'; q.left = 2.5 + R() * 2; q.to = null; if (N.flies && T.W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6) { q.mode = 'fly'; q.left = 9 + R() * 8; q.to = null; } }
   if (q.left <= 0 || (q.to && Math.hypot(q.to[0] - q.p[0], q.to[2] - q.p[2]) < Math.max(0.25, N.long * 0.4) && q.mode === 'go')) next(q, L, T, person, near, hour, R);
   let want = 0, face = null; const run = N.run * spry * Math.sqrt(k), walk = N.walk * spry * Math.sqrt(k);
   if (q.mode === 'go' && q.to) { want = walk * (q.hurry ? 2 : 1); face = Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]); }
@@ -58,8 +61,12 @@ function one(q, L, dt, T, person, hour, all) {
 /** the length of a stride at a speed: longer as it goes faster, by the pull (Alexander) */
 export const strideOf = (N, v, k, g) => { const h = Math.max(0.02, (N.leg || N.girth * 1.5) * k); return 2.3 * h * Math.max(0.12, (v * v) / (g * h)) ** 0.3; };
 function settle(q, W, N, k, dt) { const y0 = W.floor(q.p[0], q.p[2]), sea = W.sea, y = N.swims && sea !== null && y0 < sea ? Math.max(y0 + N.girth * k - N.low * k, sea - Math.max(0.12, Math.min(1.2, (sea - y0) * 0.45)) - N.girth * k) : sea !== null && !N.swims && y0 < sea - 0.4 ? sea - 0.4 : y0, to = y + q.alt; q.p[1] += q.alt > 0.05 ? to - q.p[1] : (to - q.p[1]) * Math.min(1, dt * 12); }
-function goes(x, z, q, W, N, T) { const y = W.floor(x, z), wet = W.sea !== null && y < W.sea - 0.05; if (N.swims && !N.legs) return wet && y < W.sea - N.girth * 1.6; if (wet && !N.swims && y < W.sea - Math.max(0.08, N.leg * 0.5)) return false; if (Math.abs(y - W.floor(q.p[0], q.p[2])) > Math.max(0.12, Math.hypot(x - q.p[0], z - q.p[2]) * 1.6)) return false; return W.free(x, z) || !W.free(q.p[0], q.p[2]); }
-function spotBy(q, T, N, R, far) { for (let i = 0; i < 12; i++) { const a = R() * TAU, r = (0.25 + 0.75 * R()) * far, x = q.home[0] + Math.cos(a) * r, z = q.home[1] + Math.sin(a) * r; if (goes(x, z, { p: [x, 0, z] }, T.W, N, T)) return [x, 0, z]; } return [q.home[0], 0, q.home[1]]; }
+function goes(x, z, q, W, N, T) { const y = W.floor(x, z), wet = W.sea !== null && y < W.sea - 0.05; if (N.swims && !N.legs) return wet && y < W.sea - N.girth * 1.6; if (wet && !N.swims && y < W.sea - Math.max(0.08, N.leg * 0.5)) return false; if (Math.abs(y - W.floor(q.p[0], q.p[2])) > Math.max(0.12, Math.hypot(x - q.p[0], z - q.p[2]) * 1.6)) return false;
+  const pad = Math.min(1.5, Math.max(0.06, N.girth * 1.3)), up = Math.max(0.05, Math.min(0.6, (N.leg || N.girth) * 0.8)), room = W.room(x, y + up, z, pad);
+  if (room < pad && room <= W.room(q.p[0], W.floor(q.p[0], q.p[2]) + up, q.p[2], pad)) return false;          // its own width off a wall, but it may always back away from one
+  return W.free(x, z) || !W.free(q.p[0], q.p[2]);
+}
+function spotBy(q, T, N, R, far) { for (let i = 0; i < 12; i++) { const a = R() * TAU, r = (0.25 + 0.75 * R()) * far * (1 - i / 13), x = q.home[0] + Math.cos(a) * r, z = q.home[1] + Math.sin(a) * r; if (goes(x, z, { p: [x, 0, z] }, T.W, N, T) && (!q.p || N.flies || T.W.seen(q.p, [x, 0, z], N.leg || N.girth))) return [x, 0, z]; } return [q.home[0], 0, q.home[1]]; }
 /** what it does next, by what it lacks most */
 function next(q, L, T, person, near, hour, R) {
   const N = L.nature, d = L.d, go = (to, left = 14, hurry = false) => { q.mode = 'go'; q.to = to; q.left = left; q.hurry = hurry; }; q.meal = null; q.hurry = false;
@@ -73,12 +80,12 @@ function next(q, L, T, person, near, hour, R) {
     const g = T.W.ground(q.p[0], q.p[2]).is; if (g !== 'lava' && !(T.bed && d.eats !== 'insects') && (g !== 'shore' || d.eats !== 'plants') && R() < 0.75) { q.mode = 'eat'; q.left = 5 + R() * 7; return; }
   }
   if (person && d.temper === 'bold' && near > 2.5 && near < 25 && R() < 0.6) { const u = (near - 1.3 - N.long * 0.5) / near; return go([q.p[0] + (person.p[0] - q.p[0]) * u, 0, q.p[2] + (person.p[2] - q.p[2]) * u], 10); }
-  const r = R(); if (N.flies && r < 0.4) { q.mode = 'fly'; q.left = 10 + R() * 16; q.to = null; return; } if (r < 0.7) return go(spotBy(q, T, N, R, 9), 14); q.mode = r < 0.92 ? 'look' : 'lie'; q.left = 3 + R() * 5;
+  const r = R(), up = N.flies && T.W.roof(q.p[0], q.p[1] + N.girth, q.p[2]) > 6; if (up && r < 0.4) { q.mode = 'fly'; q.left = 10 + R() * 16; q.to = null; return; } if (r < 0.7) return go(spotBy(q, T, N, R, 9), 14); q.mode = r < 0.92 ? 'look' : 'lie'; q.left = 3 + R() * 5;
 }
 export function howBeast(L) { const q = L.list[0], N = L.nature; if (!q) return 'dead'; if (L.noair) return 'noair'; if (q.dying) return 'dead'; if (N.legs && !N.laws.stands && !N.flies) return 'lying'; if (q.alt > 0.2) return 'flying'; if (N.swims && !N.legs) return 'swimming'; if (q.mode === 'eat') return 'eating'; if (q.mode === 'flee') return 'fleeing'; if (q.mode === 'sleep') return 'asleep'; if (q.mode === 'lie') return 'resting'; if (q.fed < 0.12) return 'hungry'; if (L.t < GROWS * 0.8) return 'young'; if (L.t > lifeOf(L.d.years) * 0.8) return 'old'; return q.mode === 'look' ? 'looking' : 'wandering'; }
 /** they come to life near (x, z): { list } or null where they could not be */
 export function bring(L, W, T, p, yaw, R) {
-  const N = L.nature, free = (x, z) => goes(x, z, { p: [x, 0, z] }, W, N, T) && W.free(x, z), airless = W.air < 0.3; let at = null;
-  for (let r = 1.4 + Math.min(6, N.long); r < (N.swims ? 90 : 26) && !at; r += N.swims ? 3 : 0.9) for (let k = 0; k < 14 && !at; k++) { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * TAU / 14, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r; if (free(x, z) && (!airless || W.shut(x, W.floor(x, z) + 0.3, z))) at = [x, z]; }
+  const N = L.nature, free = (x, z) => goes(x, z, { p: [x, 0, z] }, W, N, T) && W.free(x, z), airless = W.air < 0.3; let at = airless ? W.indoors(p, free) : null;
+  for (let r = 1.4 + Math.min(6, N.long); r < (N.swims ? 1200 : 26) && !at; r += N.swims ? 3 + r * 0.05 : 0.9) for (let k = 0; k < 14 && !at; k++) { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * TAU / 14, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r; if (free(x, z) && (!airless || W.shut(x, W.floor(x, z) + 0.3, z))) at = [x, z]; }
   if (!at && airless) for (let r = 0.8; r < 9 && !at; r += 0.8) { const x = p[0] + Math.sin(yaw) * r, z = p[2] + Math.cos(yaw) * r; if (free(x, z)) at = [x, z]; } if (!at) return null; L.list = []; for (let i = 0; i < L.d.many; i++) { const a = R() * TAU, r = i ? Math.min(3, 0.4 + N.long * 1.4) * (0.5 + R()) : 0; let x = at[0] + Math.cos(a) * r, z = at[1] + Math.sin(a) * r; if (!free(x, z)) [x, z] = at; const q = born([x, W.floor(x, z), z], L, R); if (!i) q.yaw = Math.atan2(p[0] - x, p[2] - z); L.list.push(q); settle(q, W, N, big(L, q), 1); } return at;
 }

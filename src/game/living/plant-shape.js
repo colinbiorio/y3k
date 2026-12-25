@@ -10,7 +10,7 @@ export const KINDS = { solid: 0, oval: 1, needle: 2, round: 3, heart: 4, blade: 
 export const MOST = { leaves: 2600, lite: 900 };
 
 /** { solid, leaf }: each { pos, nor, col, born (when, 0..1), b1, k1 (where its bough grew from, when), b2 (where it hangs from), uv, sway, idx } */
-export function plantShape(d, { seed = 1, lite = false } = {}) {
+export function plantShape(d, { seed = 1, lite = false, share = 1 } = {}) {
   const R = seeded(seed), H = d.stem.tall, r0 = d.stem.r, solid = sheet(), leaf = sheet(), bark = linear(d.stem.color), glow = d.glow ? 1 : 0;
   const fleshy = !d.leaves && !d.cap && r0 > H * 0.02, tips = [], twigs = [], alongs = [], T = d.stem.many;
   // ---- the stems
@@ -25,9 +25,9 @@ export function plantShape(d, { seed = 1, lite = false } = {}) {
   const onStem = (st, t) => { const f = clamp(t, 0, 0.9999) * (st.pts.length - 1), i = Math.floor(f); return st.pts[i].map((v, k) => mix(v, st.pts[i + 1][k], f - i)); };
   // ---- the boughs, a turn of the golden angle between one and the next; and twigs on what is long enough to bear them
   const B = d.branches; if (B) {
-    const n = lite ? Math.min(B.n, 36) : B.n; let turn = R() * TAU;
+    const all = Math.min(90, B.n * Math.min(T, 8)), n = lite ? Math.min(all, 36) : all; let turn = R() * TAU;
     for (let i = 0; i < n; i++) {
-      const u = n > 1 ? i / (n - 1) : 0.6, st = stems[i % stems.length], t = mix(B.from, 0.97, u), from = onStem(st, t); turn += 2.39996 + (R() - 0.5) * 0.5;
+      const u = n > 1 ? Math.min(1, Math.floor(i / stems.length) / Math.max(1, Math.ceil(n / stems.length) - 1)) : 0.6, st = stems[i % stems.length], t = mix(B.from, 0.97, u), from = onStem(st, t); turn += 2.39996 + (R() - 0.5) * 0.5;
       const shape = { round: Math.sqrt(Math.max(0.12, 1 - (2 * u - 0.75) ** 2 / 1.7)), cone: 1.02 - 0.92 * u, spread: 0.5 + 0.52 * Math.sin(Math.PI * Math.min(1, u * 0.82 + 0.1)), column: 0.75 - 0.3 * u, weeping: 0.55 + 0.5 * Math.sin(Math.PI * Math.min(1, u + 0.15)) }[B.crown];
       const long = B.long * shape * (0.8 + 0.35 * R()), rise = ({ round: B.up + 25 * u, cone: B.up - 8 * (1 - u), spread: B.up + 42 * u * u, column: 72, weeping: B.up + 10 }[B.crown] + (R() - 0.5) * 16) * Math.PI / 180, bend = { weeping: -1.7, round: 0.25, cone: 0.12, spread: -0.12, column: 0.35 }[B.crown];
       const lift = fleshy ? 0.12 : rise; let way = [Math.cos(turn) * Math.cos(lift), Math.sin(lift), Math.sin(turn) * Math.cos(lift)], x = [...from]; const segs = lite ? 4 : 6, pts = [[...x]]; for (let k = 0; k < segs; k++) { x = add(x, way, long / segs); pts.push([...x]); way = unit([way[0] + (R() - 0.5) * 0.3, way[1] + (fleshy ? (k < 1 ? 0 : 1.3) : bend / segs) + (R() - 0.5) * 0.16, way[2] + (R() - 0.5) * 0.3]); }
@@ -40,10 +40,10 @@ export function plantShape(d, { seed = 1, lite = false } = {}) {
   }
   // ---- the leaves
   const L = d.leaves; if (L) {
-    const c = linear(L.color), most = lite ? MOST.lite : MOST.leaves, homes = B ? (twigs.length ? [...twigs, ...alongs] : alongs) : alongs, wood = homes.reduce((n, a) => n + length(a.pts), 0);
-    let want = L.n || (B ? Math.round(wood / Math.max(0.004, L.long * 0.28)) : L.shape === 'frond' ? 14 : L.shape === 'blade' ? Math.max(5, T * 4) : clamp(Math.round(H / Math.max(0.01, L.long * 0.45)), 4, 60)); if (d.many > 20) want = Math.min(want, 60);
+    const c = linear(L.color), most = Math.round((lite ? MOST.lite : MOST.leaves) * share), homes = B ? (twigs.length ? [...twigs, ...alongs] : alongs) : alongs, wood = homes.reduce((n, a) => n + length(a.pts), 0);
+    let want = L.n || (B ? Math.round(wood / Math.max(0.003, L.long * (T > 1 ? 0.42 : 0.15))) : L.shape === 'frond' ? 14 : L.shape === 'blade' ? Math.max(5, T * 4) : clamp(Math.round(H / Math.max(0.01, L.long * 0.45)), 4, 60)); if (d.many > 20) want = Math.min(want, 60);
     // a tree has more leaves than can be drawn one by one: past that, each card is a spray of them, as big as it must be to carry as much leaf
-    const kind0 = KINDS[L.shape], few = Math.min(want, most, d.many > 6 ? Math.max(8, Math.round(9000 / d.many)) : most), spray = B && want > few && L.long < 0.3 && L.shape !== 'frond', k = spray ? Math.sqrt(want / few) : 1, long = spray ? clamp(L.long * Math.max(4.4, k * 1.9), Math.max(L.long * 4.4, B.long * (L.shape === 'needle' ? 0.16 : 0.1)), Math.max(0.3, B.long * 0.42)) : L.long * (want > few ? Math.min(1.6, Math.sqrt(want / few)) : 1), wide = spray ? long * (L.shape === 'needle' ? 0.6 : 0.95) : L.wide * long / L.long, kind = spray ? (L.shape === 'needle' ? KINDS.needles : KINDS.spray) : kind0;
+    const kind0 = KINDS[L.shape], few = Math.min(want, most, d.many > 6 ? Math.max(8, Math.round(9000 / d.many)) : most), spray = B && want > few && L.long < 0.3 && L.shape !== 'frond', k = spray ? Math.sqrt(want / few) : 1, long = spray ? clamp(L.long * Math.max(4.8, k * 1.5), Math.max(L.long * 4.8, B.long * (L.shape === 'needle' ? 0.16 : 0.1)), Math.max(0.3, B.long * 0.42)) : L.long * (want > few ? Math.min(1.6, Math.sqrt(want / few)) : 1), wide = spray ? long * (L.shape === 'needle' ? 0.6 : 0.95) : L.wide * long / L.long, kind = spray ? (L.shape === 'needle' ? KINDS.needles : KINDS.spray) : kind0;
     const crown = B ? centre(tips) : null, hang = B?.crown === 'weeping' ? -0.8 : 0;
     for (let i = 0; i < few; i++) {
       let x, dir, at, base;

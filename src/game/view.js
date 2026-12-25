@@ -715,13 +715,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.space) { say('nothing is built out here yet · come down to the ground first', 4); return null; }          // SPACE
     const T = thingsHere(); if (!T) { say('nothing can be built here', 3); return null; }
     if (b.unbuild) { const t = T.named(b.unbuild); if (t) { T.remove(t); say(`${t.name}, taken down`, 3); } else { const a = livingHere()?.named(b.unbuild); if (a) { livingHere().remove(a); say(`${a.name}, gone back to the earth`, 3); } } }
-    if (b.grow) return grow(b.grow);
     for (const k of ['kindle', 'douse']) if (b[k]) { const t = T.named(b[k]); if (t) fireOn(t, k === 'kindle'); }
-    if (!b.build) { keepThings(); return null; }
+    if (!b.build) { if (b.grow) return grow(b.grow); keepThings(); return null; }
     const p = K.aboard ? K.aboard.p : K.body.p, r = T.build(b.build, { p: [...p], yaw: K.eye.yaw + Math.PI }); still = 0;
     if (r.did !== 'up') { say(r.did === 'full' || r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : 'that could not be built', 5); return r; }
     const pull = T.physics.here.g / 9.81; const m = Math.round(Math.hypot(...(([b0]) => [b0.p[0] - p[0], b0.p[2] - p[2]])(T.bodies(r.t))));
-    sound.play('wood', null, 0.7); say(`${r.t.name} · ${heavy(r.t.kg)}${pull < 0.95 ? `, as light here as ${heavy(r.t.kg * pull)} on the Earth` : ''}${m > 9 ? ` · ${m} m off` : ''}${r.t.dry ? T.physics.sea === null ? ' · there is no water here, so it stands on the ground' : ' · there is no deep water near, so it stands on the ground' : ''}${r.t.noWater ? (T.physics.here.burns ? ' · there is no higher ground near to lead water from' : ' · there is no water here to lead to it') : ''}`, 7); thingsT = performance.now() + 2500; return r;
+    sound.play('wood', null, 0.7); say(`${r.t.name} · ${heavy(r.t.kg)}${pull < 0.95 ? `, as light here as ${heavy(r.t.kg * pull)} on the Earth` : ''}${m > 9 ? ` · ${m} m off` : ''}${r.t.dry ? T.physics.sea === null ? ' · there is no water here, so it stands on the ground' : ' · there is no deep water near, so it stands on the ground' : ''}${r.t.noWater ? (T.physics.here.burns ? ' · there is no higher ground near to lead water from' : ' · there is no water here to lead to it') : ''}`, 7); thingsT = performance.now() + 2500; if (b.grow) grow(b.grow); return r;          // (and what lives in it, once it stands: a glasshouse)
   }
 
   // ---- its own body here, beside the person's (beside.js): not aboard a ship, not at the speed of light, not while the

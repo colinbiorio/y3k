@@ -26,9 +26,13 @@ function stuff(leafy, lite) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: leafy ? 0.62 : 0.86, metalness: 0, side: leafy ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uLT: time, uLW: wind, uLN: night, uGlow: m.userData.glow });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aL; attribute vec2 aT; uniform float uLT; uniform vec3 uLW; varying vec4 vL; varying float vGl; varying vec3 vLp;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aL; attribute vec2 aT; uniform float uLT; uniform vec3 uLW;\n#ifdef MIXED\nattribute vec3 aPet;\n#endif\nvarying vec4 vL; varying float vGl; varying vec3 vLp;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vL = aL; vGl = aT.y; vLp = position;
+#ifdef MIXED
+if (aL.z > 9.5) vColor.rgb = aPet;
+#endif
+
       { vec3 at = vec3(0.0); 
       #ifdef USE_INSTANCING
         at = instanceMatrix[3].xyz; float sc = length(instanceMatrix[0].xyz);
@@ -60,10 +64,11 @@ const DRY = new THREE.Color(0.32, 0.19, 0.08), WHITE = new THREE.Color(1, 1, 1),
 export function createLivingArt(scene, { lite = false } = {}) {
   const all = new Map(), group = new THREE.Group(); scene.add(group); const beasts = createBeastArt(group, { lite, night });
   function made(L) {
-    const s = plantShape(L.d, { seed: L.id * 13 + 5, lite: lite || L.d.many > 12 }), o = { s, g: -1, meshes: [], L, slow: 0 };
+    let woods = 0; for (const o of all.values()) if (o.L?.d.branches && o.L.d.stem.tall > 2) woods++;         // a wood shares out its leaves
+    const s = plantShape(L.d, { seed: L.id * 13 + 5, lite: lite || L.d.many > 12, share: Math.max(0.35, Math.min(1, 4 / (1 + woods))) }), o = { s, g: -1, meshes: [], L, slow: 0 };
     for (const [k, part] of [['solid', s.solid], ['leaf', s.leaf]]) {
       if (!part.n) continue; const G = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array(part.pos.length), 3).setUsage(THREE.DynamicDrawUsage); G.setAttribute('position', at); G.setAttribute('normal', new THREE.BufferAttribute(part.nor, 3)); G.setAttribute('color', new THREE.BufferAttribute(part.col, 3)); G.setAttribute('aL', new THREE.BufferAttribute(part.uv, 4)); G.setAttribute('aT', new THREE.BufferAttribute(part.t, 2)); G.setIndex(new THREE.BufferAttribute(part.n > 65535 ? part.idx : new Uint16Array(part.idx), 1));
-      const m = stuff(k === 'leaf', lite); if (L.d.glow) m.userData.glow.value.set(L.d.glow); const I = new THREE.InstancedMesh(G, m, L.d.many); I.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.d.many * 3).fill(1), 3); I.count = 0; I.frustumCulled = true; group.add(I); o.meshes.push({ I, part, at, leaf: k === 'leaf' });
+      const m = stuff(k === 'leaf', lite); if (L.d.glow) m.userData.glow.value.set(L.d.glow); const I = new THREE.InstancedMesh(G, m, L.d.many); I.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.d.many * 3).fill(1), 3); if (k === 'leaf' && L.d.flowers?.mix) { const cs = [L.d.flowers.color, ...L.d.flowers.mix].map((c) => new THREE.Color(c)), a = new Float32Array(L.d.many * 3); for (let i = 0; i < L.d.many; i++) cs[i % cs.length].toArray(a, i * 3); G.setAttribute('aPet', new THREE.InstancedBufferAttribute(a, 3)); m.defines = { ...(m.defines || {}), MIXED: '' }; } I.count = 0; I.frustumCulled = true; group.add(I); o.meshes.push({ I, part, at, leaf: k === 'leaf' });
     }
     return o;
   }

@@ -16,7 +16,7 @@
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = (v) => Math.round(v * 1000) / 1000, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const plain = (s) => String(s || '').replace(/[<>\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
-export const GROW_MAX_TEXT = 4000, NAME_MAX = 48, MOST_PLANTS = 160, MOST_BEASTS = 8, MAX_PARTS = 40, MAX_YEARS = 5000;
+export const GROW_MAX_TEXT = 4000, NAME_MAX = 48, MOST_PLANTS = 300, MOST_BEASTS = 8, MAX_PARTS = 40, MAX_YEARS = 5000;
 export const LEAVES = ['oval', 'needle', 'round', 'heart', 'blade', 'frond', 'lobed'];
 export const CROWNS = ['round', 'cone', 'spread', 'column', 'weeping'];
 export const LIKES = ['cold', 'hot', 'dry', 'sand', 'salt', 'rock', 'shade', 'water'];
@@ -32,11 +32,13 @@ export function cleanPlant(d) {
   const s = d.stem || {}, tall = num(+s.tall, 0.01, 60, 0.4), o = { stem: { tall, r: num(+s.r, 0.0005, 3, r3(Math.max(0.0008, tall * 0.012))), color: hex(s.color, '#6a7f3a'), bend: num(+s.bend, 0, 1, 0.15), many: many(+s.many, 24) } };
   if (d.branches) { const b = d.branches; o.branches = { n: many(+b.n, 70), from: num(+b.from, 0, 0.95, 0.3), long: num(+b.long, 0.01, 20, r3(tall * 0.25)), up: num(+b.up, -80, 88, 35), crown: CROWNS.includes(b.crown) ? b.crown : 'round' }; }
   if (d.leaves) { const l = d.leaves, long = num(+l.long, 0.002, 6, 0.05); o.leaves = { long, wide: num(+l.wide, 0.0008, 3, r3(long * 0.6)), color: hex(l.color, '#5f8a3a'), shape: LEAVES.includes(l.shape) ? l.shape : 'oval', ...(l.n > 0 ? { n: many(+l.n, 3000) } : {}) }; }
-  if (d.flowers) { const f = d.flowers; o.flowers = { n: many(+f.n, 3000), size: num(+f.size, 0.002, 1.2, 0.04), color: hex(f.color, '#f4f0e6'), heart: hex(f.heart, '#e5b93a'), petals: Math.round(num(+f.petals, 3, 34, 6)), cup: num(+f.cup, 0, 1, 0.3) }; }
+  if (d.flowers) { const f = d.flowers; o.flowers = { n: many(+f.n, 3000), size: num(+f.size, 0.002, 1.2, 0.04), color: hex(f.color, '#f4f0e6'), heart: hex(f.heart, '#e5b93a'), petals: Math.round(num(+f.petals, 3, 34, 6)), cup: num(+f.cup, 0, 1, 0.3) }; const mix = (Array.isArray(f.mix) ? f.mix : []).map((c) => hex(c, null)).filter(Boolean).slice(0, 5); if (mix.length) o.flowers.mix = mix; }
   if (d.fruit) { const f = d.fruit; o.fruit = { n: many(+f.n, 120), size: num(+f.size, 0.002, 0.6, 0.03), color: hex(f.color, '#b3362a') }; }
   if (d.cap) { const c = d.cap; o.cap = { r: num(+c.r, 0.003, 4, r3(tall * 0.4)), high: num(+c.high, 0.002, 3, r3(tall * 0.25)), color: hex(c.color, '#b5553a'), dots: hex(c.dots, null) }; if (!o.cap.dots) delete o.cap.dots; }
   const likes = [...new Set((Array.isArray(d.likes) ? d.likes : []).filter((x) => LIKES.includes(x)))]; if (likes.length) o.likes = likes;
   o.many = many(+d.many, MOST_PLANTS); o.over = num(+d.over, 0.05, 20, r3(Math.min(20, Math.sqrt(o.many) * Math.max(0.12, tall * 0.35)))); o.years = num(+d.years, 0.05, MAX_YEARS, tall > 2 ? 80 : 2);
+  // a field is as close as such plants stand, however wide it was said to be
+  const room = Math.max(clamp(tall * 0.7, 0.07, 9), o.branches ? o.branches.long : 0, o.cap ? o.cap.r * 2 : 0); o.over = r3(Math.min(o.over, Math.max(0.05, Math.sqrt(o.many) * room * 0.62)));
   if (hex(d.glow, null)) o.glow = hex(d.glow, null);
   return o;
 }
@@ -77,6 +79,7 @@ export function readLive(text) {
     else if (k === 'branches' && n.length) d.branches = { n: lead[0], from: after('from'), long: after('long'), up: after('up'), crown: says(CROWNS) };
     else if (k === 'leaves' && n.length) d.leaves = { long: lead[0], wide: lead[1], color: cs[0], shape: says(LEAVES) || (key === 'fronds' ? 'frond' : key === 'needles' ? 'needle' : key === 'blades' ? 'blade' : null), n: after('times') };
     else if (k === 'flowers' && n.length) d.flowers = { n: lead[0], size: lead[1], color: cs[0], heart: cs[1], petals: after('petals'), cup: after('cup') };
+    else if (k === 'mixed' && d.flowers) d.flowers.mix = cs;
     else if (k === 'fruit' && n.length) d.fruit = { n: lead[0], size: lead[1], color: cs[0] };
     else if (k === 'cap' && n.length) d.cap = { r: lead[0], high: lead[1], color: cs[0], dots: cs[1] };
     else if (k === 'likes') d.likes = w.slice(1);
@@ -117,6 +120,12 @@ export function bodyLaws(d, g = 9.81, air = 1.225) {
   }
   return { kg, legs: legs.length, needs, thin, wing };
 }
+/** wings drawn a little too small for it grow as broad as they must, up to twice as broad; past that it stays on the ground */
+export function winged(d, g = 9.81, air = 1.225) {
+  if (!d.parts.some((p) => p.is === 'wing') || air < 0.05) return d; let k = 1, o = d;
+  while (!bodyLaws(o, g, air).wing.lifts) { k += 0.1; if (k > 2) return d; o = { ...d, parts: d.parts.map((p) => (p.is === 'wing' ? { ...p, n: [...p.n.slice(0, 3), ...[3, 4, 5].map((i) => r3(p.n[i - 3] + (p.n[i] - p.n[i - 3]) * k)), r3(p.n[6] * k)] } : p)) }; }
+  return o;
+}
 /** how fast it goes: at a walk and at a run, by the length of its legs and the pull (Froude) */
 export const paces = (leg, g = 9.81) => ({ walk: 0.45 * Math.sqrt(Math.max(0.02, leg) * g), run: Math.min(16, 1.7 * Math.sqrt(Math.max(0.02, leg) * g)) });
 /** seconds a life of so many years takes here: a year's flower lives through most of an hour, an oak through a day of being there */
@@ -136,7 +145,7 @@ branches 34 from .25 long 2.6 up 40 round
 leaves .06 .045 #6f9440 oval
 lives 90
 >>
-A plant's lines: "stem" height, radius at its foot, colour, then "bend 0..1" and "times N" if it has many from one root; "branches" how many, "from" what part of its height (0..1), "long" the longest, "up" degrees above level, its crown (${CROWNS.join(', ')}); "leaves" length, width, colour, shape (${LEAVES.join(', ')}), "times N" for how many: without branches they sit along the stem, and fronds at its top; "flowers" how many, size across, colour, colour of the heart, "petals N", "cup 0..1" (0 flat open, 1 closed like a tulip); "fruit" how many, size, colour; "cap" radius, height, colour, colour of its spots, for a mushroom; "likes" ${LIKES.join(', ')}: only what it truly is made for; "many 40 over 3" sows forty within 3 metres; "glow #colour" shines in the dark; "lives" years. Its roots need soil, it needs light, water and warmth, and a stem too thin for its height grows thicker.
+A plant's lines: "stem" height, radius at its foot, colour, then "bend 0..1" and "times N" if it has many from one root; "branches" how many, "from" what part of its height (0..1), "long" the longest, "up" degrees above level, its crown (${CROWNS.join(', ')}); "leaves" length, width, colour, shape (${LEAVES.join(', ')}), "times N" for how many: without branches they sit along the stem, and fronds at its top; "flowers" how many, size across, colour, colour of the heart, "petals N", "cup 0..1" (0 flat open, 1 closed like a tulip), and a line "mixed #c2453a #e8b93c #7a5fc0" for a field of several colours; "fruit" how many, size, colour; "cap" radius, height, colour, colour of its spots, for a mushroom; "likes" ${LIKES.join(', ')}: only what it truly is made for; "many 200 over 3" sows two hundred within 3 metres (a meadow wants many); "glow #colour" shines in the dark; "lives" years. Its roots need soil, it needs light, water and warmth, and a stem too thin for its height grows thicker.
 <<grow: a red fox
 animal
 body 0 .36 -.18 0 .37 .16 .062 .072 #b5602c
@@ -152,5 +161,5 @@ eats meat
 temper shy
 lives 5
 >>
-An animal stands on y 0 with its head toward z+, toward them. Draw one side (x more than 0) and the other is made the same. "body", "neck", "head", "tail": from x y z to x y z, radius there, radius there, colour; give two or three bodies for chest, belly and hips, and two or three tails in a row for a long one, each beginning where the last ended. "leg" (or "arm", which does not reach the ground): hip, knee, foot, each x y z, then its radius at the top and at the foot. "wing": from the shoulder x y z to the tip x y z, spread out sideways, then how wide it is front to back. "fin" and "ear" the same, small; "horn" and "beak": from, to, radius; "eye": x y z, radius, colour. "skin" ${SKINS.join(', ')}, with ${MARKS.join(', ')} in a second colour; "eats" ${FOODS.join(', ')}; "temper" ${TEMPERS.join(', ')}; "swims", "hops"; "glow #colour"; "lives" years; "many" up to ${MOST_BEASTS}. Its weight comes from its size: legs too thin for it grow thicker, and wings lift it only if they are broad enough for what it weighs and there is air. No legs: it slithers, or swims.${world ? ` ${world} Nothing lives in the open here: first <<build>> a closed glasshouse for it (glass boxes on every side and a glass roof, touching), in a reply of its own, and grow it after that.` : ''} At most ${MAX_PARTS} parts. <<unbuild: its name>> takes it away again. One <<grow>> in a reply, in its place of a <<build>>. When they ask here for something alive, grow it, never build it of wood.`;
+An animal stands on y 0 with its head toward z+, toward them. Draw one side (x more than 0) and the other is made the same. "body", "neck", "head", "tail": from x y z to x y z, radius there, radius there, colour; give two or three bodies for chest, belly and hips, and two or three tails in a row for a long one, each beginning where the last ended. "leg" (or "arm", which does not reach the ground): hip, knee, foot, each x y z, then its radius at the top and at the foot. "wing": from the shoulder x y z to the tip x y z, spread out sideways, then how wide it is front to back. "fin" and "ear" the same, small; "horn" and "beak": from, to, radius; "eye": x y z, radius, colour. "skin" ${SKINS.join(', ')}, with ${MARKS.join(', ')} in a second colour; "eats" ${FOODS.join(', ')}; "temper" ${TEMPERS.join(', ')}; "swims", "hops"; "glow #colour"; "lives" years; "many" up to ${MOST_BEASTS}. Its weight comes from its size: legs too thin for it grow thicker, and wings lift it only if they are broad enough for what it weighs and there is air. No legs: it slithers, or swims.${world ? ` ${world} Nothing lives in the open here: first <<build>> a closed glasshouse, big enough for it (thin glass boxes on every side and a glass roof, touching, no floor), and after that block, in the same reply, <<grow>> it: it is planted inside.` : ''} At most ${MAX_PARTS} parts. <<unbuild: its name>> takes it away again. One <<grow>> in a reply. When they ask here for something alive, grow it, never build it of wood.`;
 export const parseLive = (s) => { const m = /<<\s?grow\b\s?[:=]?([^<>]{3,})>>/i.exec(String(s || '')); return m ? readLive(m[1]) : null; };

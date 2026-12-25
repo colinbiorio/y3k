@@ -12,11 +12,13 @@ const cone = (a, b, ra, rb, bone, color) => { const d = sub(b, a); return { a, b
 export function beastBones(d, thin = 1) {
   const bones = [], cones = [], legs = [], wings = [], eyes = [], fins = []; const sides = (p) => (Math.abs(p.n[0]) > 0.004 || (/leg|arm|wing/.test(p.is) && Math.abs(p.n[3]) > 0.004) ? [1, -1] : [1]), flip = (v, s) => [v[0] * s, v[1], v[2]];
   const nearest = (x, own = TRUNK) => { let best = 0, bd = Infinity; for (const c of cones) if (own.includes(bones[c.bone].is)) { const q = Math.abs(far(c, ...x)) + (far(c, ...x) < 0 ? 0 : 0.0); if (q < bd - 1e-6 || (far(c, ...x) < 0 && bd > 0)) { bd = far(c, ...x) < 0 ? 0 : q; best = c.bone; } } return best; };
+  // what was drawn a little off the body is set on it: how far, and which way
+  const seat = (x, own = TRUNK) => { let best = null; for (const c of cones) if (own.includes(bones[c.bone].is)) { const q = far(c, ...x); if (!best || q < best.q) best = { q, c }; } if (!best || best.q <= 0) return [0, 0, 0]; const c = best.c, t = clamp(((x[0] - c.a[0]) * c.d[0] + (x[1] - c.a[1]) * c.d[1] + (x[2] - c.a[2]) * c.d[2]) / c.l2, 0, 1), to = sub(add(c.a, c.d, t), x); return unit(to).map((v) => v * (best.q + (c.ra + (c.rb - c.ra) * t) * 0.25)); };
   const parts = [...d.parts].sort((a, b) => rank(a) - rank(b));
   // the middle one of its bodies carries the rest
   const bodies = parts.filter((p) => p.is === 'body'), legsZ = parts.filter((p) => p.is === 'leg'), mid = legsZ.length ? legsZ.reduce((n, p) => n + p.n[2], 0) / legsZ.length : bodies.reduce((n, p) => n + (p.n[2] + p.n[5]) / 2, 0) / bodies.length; bodies.sort((a, b) => Math.abs((a.n[2] + a.n[5]) / 2 - mid) - Math.abs((b.n[2] + b.n[5]) / 2 - mid));
   for (const p of [...bodies, ...parts.filter((q) => q.is !== 'body')]) for (const s of sides(p)) {
-    const n = [...p.n], a = flip(n.slice(0, 3), s), col = linear(p.color);
+    let n = [...p.n]; if (p.is !== 'body' && cones.length) { const own = p.is === 'horn' ? ['head', 'neck', 'body', 'tail', 'horn'] : TRUNK, o = seat(flip(n.slice(0, 3), s), own), m = flip(o, s), hold = /leg|arm|neck|head|tail/.test(p.is) ? 3 : p.is === 'eye' ? (len(o) > n[3] * 0.4 ? 3 : 0) : 6; n = n.map((v, i) => (i < hold ? v + m[i % 3] : v)); } const a = flip(n.slice(0, 3), s), col = linear(p.color);
     if (p.is === 'eye') { eyes.push({ x: a, r: n[3], color: col, bone: nearest(a, ['head', 'neck', 'body']) }); continue; }
     const b = flip(n.slice(3, 6), s);
     if (p.is === 'leg' || p.is === 'arm') {

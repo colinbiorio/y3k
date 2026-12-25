@@ -1,7 +1,7 @@
 // living.js — WHAT LIVES IN A PLACE (../../live.mjs): the plants somebody's AI has sown here and the creatures it has brought to
 // life, each by its own laws (plant.js, beast.js), with the ground, the light, the water and the air of the place. Plain data in,
 // plain data out; living-art.js draws it.
-import { cleanLive } from '../../live.mjs';
+import { cleanLive, winged } from '../../live.mjs';
 import { ray } from '../things/hull.js';
 import { big, born, bring, howBeast, live, natureOf } from './beast.js';
 import { seeded } from './plant-shape.js';
@@ -21,13 +21,23 @@ export function createLiving({ site = 'void', floor = () => 0, sea = null, here 
   function soil(x, z) { if (bed) return { is: 'soil', warm: 20, wet: 0.8 }; const y = floor(x, z); if (sea !== null && y < sea - 0.03) return { is: 'sea', warm: 18, wet: 1, ...(ground?.(x, z) || {}), is: 'sea', deep: sea - y }; const o = { is: 'soil', warm: 20, wet: 0.7, ...(ground?.(x, z) || {}) }; if (o.is === 'soil' && steep(x, z) > 0.95) o.is = 'rock'; return o; }
   // what a line from a point meets of what is built: 0 where something solid stops it, less than 1 through glass
   function through(p, way, far = 40) { let k = 1; for (const b of bodies()) { const dx = b.p[0] - p[0], dy = b.p[1] - p[1], dz = b.p[2] - p[2], t = dx * way[0] + dy * way[1] + dz * way[2]; if (t < -b.r || dx * dx + dy * dy + dz * dz - t * t > b.r * b.r) continue; for (let i = 0; i < b.at.length; i++) if (ray(b.at[i], p, way, far)) { k *= CLEAR[b.parts[i].of] ?? 0; if (!k) return 0; } } return k; }
-  const met = (p, way, far = 40) => { let d = Infinity; for (const b of bodies()) for (const o of b.at) { const h = ray(o, p, way, far); if (h && h.t < d) d = h.t; } return d; };
+  const met = (p, way, far = 40) => { let d = Infinity; for (const b of bodies()) { const dx = b.p[0] - p[0], dy = b.p[1] - p[1], dz = b.p[2] - p[2], t = dx * way[0] + dy * way[1] + dz * way[2]; if (t < -b.r || t > far + b.r || dx * dx + dy * dy + dz * dz - t * t > b.r * b.r * 1.1) continue; for (const o of b.at) { const h = ray(o, p, way, far); if (h && h.t < d) d = h.t; } } return d; };
   const W = T.W = {
     floor, sea, g, air, ground: soil,
     // the crowns of the trees over it take their share too
     sky(x, y, z, me = null) { let n = 0; for (const w of UPS) n += through([x, y, z], w); n /= UPS.length; for (const L of T.list) if (L.kind === 'plant' && L !== me && L.d.branches && L.wilt < 0.7) { const h = L.d.stem.tall * grown(L), r = L.d.branches.long * grown(L); if (h > 1) for (const p of L.list) if (p.y + h * p.size * 0.7 > y && Math.hypot(p.x - x, p.z - z) < r * p.size * 0.8) n *= 0.6; } if (trunks) { let near = 0; for (const t of trunks(x, z)) if (Math.hypot(t.x - x, t.z - z) < 3) near++; n *= 0.88 ** Math.min(4, near); } return n; },
     roof: (x, y, z) => met([x, y, z], [0, 1, 0]),
     shut: (x, y, z) => bodies().length > 0 && [...UPS, ...ROUND].every((w) => met([x, y, z], w, 60) < 60),
+    // the spot with air nearest the middle of a closed house, the nearest house first: where there is no air outside, life begins indoors
+    indoors(p, ok = () => true, far = 40) {
+      const near = bodies().map((b) => ({ b, m: Math.hypot(b.p[0] - p[0], b.p[2] - p[2]) })).filter((o) => o.m < far + o.b.r).sort((a, b) => a.m - b.m).slice(0, 12);
+      for (const { b } of near) { const n = Math.min(7, Math.ceil(b.r / 0.45)), spots = []; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) spots.push([i * 0.45, j * 0.45]); spots.sort((a, c) => Math.hypot(...a) - Math.hypot(...c)); for (const [i, j] of spots) { const x = b.p[0] + i, z = b.p[2] + j; if (W.shut(x, floor(x, z) + 0.3, z) && W.free(x, z) && ok(x, z)) return [x, z]; } }
+      return null;
+    },
+    // how much room there is about a point, up to `far`: what walks keeps its own width off a wall
+    room(x, y, z, far) { let d = far; for (let i = 0; i < 8; i++) d = Math.min(d, met([x, y, z], [Math.cos(i * TAU / 8), 0, Math.sin(i * TAU / 8)], far)); return d; },
+    // whether nothing built stands between two places on the ground
+    seen(a, b, h) { const up = Math.max(0.05, Math.min(0.6, h * 0.8)), p = [a[0], floor(a[0], a[2]) + up, a[2]], d = [b[0] - a[0], floor(b[0], b[2]) + up - p[1], b[2] - a[2]], l = Math.hypot(...d) || 1; return met(p, d.map((v) => v / l), l) >= l; },
     free: (x, z) => !bodies().some((b) => b.at.some((o) => o.lo < floor(x, z) + 0.05 && Math.hypot(o.p[0] - x, o.p[2] - z) < o.r + 0.05 && ray(o, [x, floor(x, z) + 0.02 - 0.6, z], [0, 1, 0], 0.7))) && !(trunks && trunks(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < (t.r || 0.3) + 0.25)),
   };
 
@@ -39,7 +49,7 @@ export function createLiving({ site = 'void', floor = () => 0, sea = null, here 
   function plant(d, p, yaw) {
     // ahead of them first, clear of them by as much as it will be wide; then wherever near is the best for it
     const wide = Math.max(d.many > 1 ? d.over : 0, d.branches ? d.branches.long * 0.5 : 0, d.leaves && !d.branches ? d.leaves.long * 0.35 : 0), away = 1.4 + Math.min(9, wide + (d.stem.tall > 3 ? 2 : 0)); let best = null;
-    const airless = air < 0.3;
+    const airless = air < 0.3, room = airless ? W.indoors(p, (x, z) => !T.list.some((L) => L.kind === 'plant' && L.list.some((q) => Math.hypot(q.x - x, q.z - z) < 0.35))) || W.indoors(p) : null; if (room) best = { x: room[0], z: room[1], y: floor(...room), s: 1 };
     for (let r = airless ? 0 : away; r < away + (bed ? 6 : REACH) && !(best && best.s > 0.85); r += airless ? 0.8 : 2) for (let k = 0; k < (r === away || r === 0 ? 1 : 14); k++) {
       const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * TAU / 14, x = p[0] + Math.sin(a) * r, z = p[2] + Math.cos(a) * r; if (!W.free(x, z) || Math.hypot(x - p[0], z - p[2]) < 0.6) continue; const y = floor(x, z); let s = suits(d, soil(x, z)) * (0.3 + 0.7 * Math.min(1, W.sky(x, y + 0.2, z) * 1.6)) * (steep(x, z) > 0.7 ? 0.7 : 1); if (airless) s = W.shut(x, y + 0.3, z) ? 1 : 0.01;
       s -= r * 0.004; if (d.stem.tall > 1 && T.list.some((L) => L.kind === 'plant' && L.list.some((q) => Math.hypot(q.x - x, q.z - z) < Math.min(3, (d.stem.tall + L.d.stem.tall) * 0.12)))) s *= 0.3; if (!best || s > best.s) best = { x, z, y, s };
@@ -51,7 +61,7 @@ export function createLiving({ site = 'void', floor = () => 0, sea = null, here 
   }
   function made(d, t = 0) { const nature = natureOf(d, W); return { id: next++, kind: 'animal', name: d.name, d, t, nature, laws: nature.laws, long: nature.long, adult: 160, list: [] }; }
   function beast(d, p, yaw) {
-    const L = made(d), N = L.nature, at = bring(L, W, T, p, yaw, seeded(L.id * 19 + 2)); if (!at) return { did: 'nowhere', said: N.swims ? 'there is no water near that is deep enough for it' : 'there is no room for it here' };
+    const L = made(winged(d, g, air)), N = L.nature, at = bring(L, W, T, p, yaw, seeded(L.id * 19 + 2)); if (!at) return { did: 'nowhere', said: N.swims ? 'there is no water near that is deep enough for it' : 'there is no room for it here' };
     L.noair = air < 0.3 && !W.shut(at[0], floor(...at) + 0.3, at[1]); T.list.push(L); const wings = d.parts.some((q) => q.is === 'wing');
     return { did: 'up', t: L, m: Math.round(Math.hypot(at[0] - p[0], at[1] - p[2])), noair: L.noair, said: L.noair ? null : N.legs && !N.laws.stands ? 'its legs could never carry it: it lies where it is' : wings && !N.flies ? (air < 0.05 ? 'there is no air here for its wings' : 'its wings are too small for what it weighs: it stays on the ground') : L.list.length > 1 ? `${L.list.length} of them, young still` : 'it is young still' };
   }
