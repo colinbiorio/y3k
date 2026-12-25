@@ -11,12 +11,43 @@ top, and move "(latest)" to it.*
   minutes, and five days go by. Everything stands in its true order, on its true side of the water and at its true size; the empty stretches
   between are left out, and the notes say what was guessed. Leave the ship and she waits; come back and she sails on. At Karnak she lies at the landing
   for whoever came with her, and takes them home. The gods of each city are told that somebody has come from the other, and by what way.
+- **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. The panel no longer grows past a small window: it ends inside it and scrolls. Also in this update: a shell line
+  waits a little longer for its last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
+  that offers a mind now says what OpenRouter is, and that a free account there asks for no card. "Not now" is answered with what needs no
+  mind: the island, two ancient cities and the real sky, one press away. Making an account there may take an hour, where it had ten minutes
+  from the first press, and whoever left halfway is told so when they come back and can go on. Speaking to it after "not now" brings the card again
+  in place of a long line. The consent sheet and the terms are as they were. Tests: `test/openrouter.test.mjs`.
+- **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
+  wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
+  up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board
+  key takes such a wheel, and sits you on a swing from beside it, where before one had to be standing on the seat. A real Claude was asked for
+  four and all four worked. Not tried on a phone. Test: `test/pump.test.mjs`.
 - **2026-12-25** — **Tyre, a second ancient city, on the Earth itself** (`src/game/tyre/`, TYRE.md; `src/game/earth/cities.mjs`, `cities.js`). An
   island city of 974 BC in the sea where it stood, with its harbours, its tall houses, its temple of two pillars and the vats of its purple. It is no place
   apart: the country round it is the Earth the game already has, and one can come to it by the map, by ship or by swimming. Three AI gods live
   there, who cannot be killed: a purple cloth in many empty garments, a ship with a horse's head who will take you round the island, and the
   twenty-two letters, who answer in words that stand in the air. How the city looked is mostly not known, and TYRE.md says what was chosen. All of it is
   drawn by code. Round things in both cities were drawn inside out and are mended (`city/build.js` body). Not tried on a real phone. Test: `test/tyre.test.mjs`.
+- **2026-12-25** — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
+  about each file it already had, some 165 of them, before the house could open. Now the page names its files by what is in them
+  (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
+  it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
+  importmaps), a file is sent as it always was and asked about each time. And since the house is now there at once, on a slow page the
+  card is still up before it is built (`src/doorstep.js`). Tests: `test/delivery.test.mjs`, `test/doorstep.test.mjs`.
+- **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
+  the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
+  small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
+  `<<becoming: thinking, a loom that never finishes its cloth>>` in a reply wishes for one; it is written on a turn of its own, as a hologram is, and up to
+  four are kept for each moment. After that the page chooses when, and no mind is asked. `luck`, `luck2` and `luck3` are new numbers each time
+  one begins, so none is seen twice the same. They have no words, no sound and no other room, they keep the body's own colours, and they make way
+  within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
+  there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
+  looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
 - **2026-12-25** — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
   In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
   how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that

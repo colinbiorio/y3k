@@ -1,6 +1,7 @@
 // hinge.js — WHAT TURNS (../../build.mjs: a wheel, or a part "turning about" a line). Two bodies share one place and one line:
 // they may turn about it, and nothing else. It is solved with the touches (physics.js), the same way: pushes, one after
-// another, from the last step's answer. The bearing drags a little, so what spins comes to rest.
+// another, from the last step's answer. The bearing drags a little, so what spins comes to rest;
+// and what it drives (a pump, stream.js) drags as much as its work asks, `load` in N·m.
 import { add, cross, dot, inv, mul, mv, sub, unit } from './hull.js';
 
 const SOFT = 0.2, DRY = 0.05;                                   // how much of an error is mended a step; a wooden bearing's drag, greased
@@ -20,14 +21,14 @@ export function ready(h, dt) {
   h.K = inv(K); h.off = mul(sub(add(B.p, rb), add(A.p, ra)), SOFT / dt);
   const t1 = unit(cross(x, Math.abs(x[0]) < 0.6 ? [1, 0, 0] : [0, 0, 1])), t2 = cross(x, t1), e = cross(x, y); h.t = [t1, t2]; h.lean = [dot(e, t1) * SOFT / dt, dot(e, t2) * SOFT / dt];
   h.k = h.t.map((t) => 1 / (dot(t, mv(A.W, t)) + dot(t, mv(B.W, t)))); h.kx = 1 / (dot(x, mv(A.W, x)) + dot(x, mv(B.W, x))); h.spin = 0;
-  give(h, h.P); twist(h, add(mul(t1, h.T[0]), t2, h.T[1]));
+  h.dt = dt; give(h, h.P); twist(h, add(mul(t1, h.T[0]), t2, h.T[1]));
 }
 function give({ A, B, ra, rb }, J) { A.v = add(A.v, J, -A.im); A.w = sub(A.w, mv(A.W, cross(ra, J))); B.v = add(B.v, J, B.im); B.w = add(B.w, mv(B.W, cross(rb, J))); }
 function twist({ A, B }, J) { A.w = sub(A.w, mv(A.W, J)); B.w = add(B.w, mv(B.W, J)); }
 export function turn(h, mend) {
   const { A, B } = h; let w = sub(B.w, A.w);
   for (let i = 0; i < 2; i++) { const j = -(dot(w, h.t[i]) + (mend ? h.lean[i] : 0)) * h.k[i]; h.T[i] += j; twist(h, mul(h.t[i], j)); w = sub(B.w, A.w); }
-  const most = DRY * h.r * Math.hypot(...h.P), j = Math.max(-most, Math.min(most, h.spin - dot(w, h.x) * h.kx)) - h.spin; h.spin += j; twist(h, mul(h.x, j));
+  const most = DRY * h.r * Math.hypot(...h.P) + (h.load || 0) * h.dt, j = Math.max(-most, Math.min(most, h.spin - dot(w, h.x) * h.kx)) - h.spin; h.spin += j; twist(h, mul(h.x, j));
   let v = sub(add(B.v, cross(B.w, h.rb)), add(A.v, cross(A.w, h.ra))); if (mend) v = add(v, h.off);
   const J = mul(mv(h.K, v), -1); h.P = add(h.P, J); give(h, J);
 }

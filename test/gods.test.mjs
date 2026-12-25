@@ -71,7 +71,7 @@ await ok('read back whole, whatever was in it, and no longer than she can be tol
   assert.equal(k.notes.length, NOTES_MAX); assert.equal(k.past.length, PAST_MAX); assert.equal(k.notes[0].length, 160); assert.equal(k.past[0].you.length, GOD_SAY_MAX);
 });
 await ok('where somebody stands has a word for everywhere', () => {
-  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.deepEqual([...seen].sort(), PLACE_IDS.filter((p) => !TYRE.includes(p)).sort());
+  const seen = new Set(); for (let a = -700; a < 280; a += 7) for (let c = -90; c <= 90; c += 9) for (const y of [0, 12, 40]) { const p = placeOf(a, y, c); assert.ok(PLACE_IDS.includes(p), p); seen.add(p); } assert.deepEqual([...seen].sort(), PLACE_IDS.filter((p) => !TYRE.includes(p) && !['aboard', 'bank'].includes(p)).sort());
 });
 await ok('it leaves with the account', () => assert.match(read('src/brain.js'), /const ACCOUNT_KEYS = \[[\s\S]*?'y3k\.gods',[\s\S]*?\];/));
 

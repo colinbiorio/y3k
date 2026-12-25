@@ -371,7 +371,8 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     }); };
     judge(); if (b.load > 0.7 && b.feet?.length > 3 && len(b.v) < 0.1 && len(b.w) < 0.1 && bears(b, f, u, n)) { u = b.K(f); judge(); }
     // a joint a little too weak for the thing's own weight is seen as it is put up, and braced
-    if (bad >= 0 && worst < 3.5 && P.fresh?.(b)) { for (const j of b.joints) if (j.load > 0.8) { const k = j.load / 0.65; j.A0 = (j.A0 || j.A) * k; j.A *= k; } b.K = null; P.events.push({ type: 'braced', from: b }); bad = -1; }
+    // (and one that only just bears it is made to bear twice as much, as a builder would: or a hand laid on it later brings it down)
+    if (worst < 3.5 && b.load > 0.6 && P.fresh?.(b)) { for (const j of b.joints) if (j.load > 0.6) { const k = j.load / 0.5; j.A0 = (j.A0 || j.A) * k; j.A *= k; } b.K = null; if (bad >= 0) P.events.push({ type: 'braced', from: b }); bad = -1; }
     if (bad >= 0) part(b, bad); else if (b.slim) flex(b, n, a, al, w, (k) => load(u, k));
   }
   // HOW ITS PIECES BEND, and whether one snaps (bend.js): what was on each, what its joints ask of it, less what it takes to move it

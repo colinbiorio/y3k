@@ -684,6 +684,13 @@ own colour while it is on, and said as Claude Code reports it, never as the wish
   The conversation's whole is said in the context panel, beside the room's
   choice that keeps it down ("So far this conversation has re-read 3M tokens
   over 2 turns."): `usage.reread`, `context-panel.js`.
+- **Helpers run on** a model of the person's choosing (y3kode 0.3.66), in the
+  context panel under the room: Claude Code decides (as before, until they
+  choose), Sonnet, Haiku, Opus, or the coder's own model. It is the model a
+  helper runs on when its brief names none (`CLAUDE_CODE_SUBAGENT_MODEL`); a
+  brief that names one keeps it. It holds from the next conversation started;
+  one set outside y3k is shown and left alone. `helpers.set`,
+  `helpers.changed`, `context-panel.js`.
 - **Effort** was already here (the toolbar's "thinking:" and `/thinking`). The
   other tools: Codex has its own fast and ultrafast tiers (app-server
   `serviceTier`), not wired yet because Codex could not be tested here. Gemini CLI

@@ -11,9 +11,9 @@ import { FN, WRITES, RGB, WAY } from './holo.mjs';
 export const ACROSS = 256;                 // steps in a row of the picture; each scene begins a row of its own
 const REGISTERS = 96, LONGEST = 200;
 export const AT = Object.fromEntries(['x', 'y', 'z', 'red', 'green', 'blue', 'hue', 'sat', 'glow', 'size', 'show', 'inked', 't', 's', 'seconds', 'i', 'r', 'q', 'w', 'x0', 'y0', 'z0', 'part',
-  'beat', 'voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'loud', 'low', 'high', 'hit', 'face', 'smile', 'close', 'facex', 'facey'].map((n, k) => [n, k]));
+  'beat', 'voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'loud', 'low', 'high', 'hit', 'face', 'smile', 'close', 'facex', 'facey', 'mood', 'hour', 'back'].map((n, k) => [n, k]));
 AT.nz = AT.quiet;                          // the same place in uWhere: a film reads the one, a way of living the other
-const FREE = 40;
+const FREE = 43;
 export const OPS = ['end', 'mov', '+', '-', '*', '/', '%', 'neg', 'not', 'sq', '<', '>', '<=', '>=', '==', '!=', '&&', '||', 'if', 'sin', 'cos', 'tan', 'atan', 'abs', 'sign', 'floor', 'fract', 'sqrt', 'exp', 'pow', 'min', 'max', 'mod', 'mix', 'clamp', 'step', 'smooth', 'len', 'noise', 'song', 'skip', 'turnx', 'turny', 'turnz', 'grow', 'follow', 'color', 'enter', 'leave', 'mad'];
 const OP = Object.fromEntries(OPS.map((n, k) => [n, k]));
 
