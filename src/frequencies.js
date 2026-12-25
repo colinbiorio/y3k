@@ -144,7 +144,7 @@ export function createFrequencies({ toast } = {}) {
           <button type="button" class="login-alt" role="tab" aria-selected="false" data-tab="pyramid">the pyramid</button>
           <button type="button" class="login-alt" role="tab" aria-selected="false" data-tab="sandbox">the sandbox</button>
         </div>
-        <span class="muted shaft-lex">real physics is the invariant · <a href="https://github.com/colinbiorio/y3k/blob/main/FREQUENCIES.md" target="_blank" rel="noopener">the dossier</a></span>
+        <span class="muted shaft-lex">real physics is the invariant · <a href="https://github.com/colinbiorio/yearthreethousand/blob/main/FREQUENCIES.md" target="_blank" rel="noopener">the dossier</a></span>
       </header>
       <div class="freq-stage" data-tool="look">
         <div class="freq-hud freq-tl"><div class="freq-kick" data-hud="kick"></div><div class="freq-line" data-hud="line"></div></div>
