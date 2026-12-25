@@ -466,7 +466,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const allow = (en) => (e) => { if (e.type === 'permission.request') en.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow', owner: 'account-a-tag-0001' }); };
     const names = async (en, id) => (await en.orb.rpc(id, rpc('tools/list'))).result.tools.map((t) => t.name);
     const spawned = () => rowsOf(LOGB).filter((x) => x.kind === 'spawn');
-    const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show'];
+    const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell', 'earlier', 'show'];
     const first = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks });
     const seen = [];
     first.subscribe((e) => { seen.push(e); allow(first)(e); });
