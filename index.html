@@ -84,6 +84,7 @@
       <p class="login-error" id="login-error" role="alert" hidden></p>
       <label class="login-field"><input id="login-email" aria-label="email" type="email" placeholder="email" autocomplete="email" spellcheck="false" autocapitalize="none" /></label>
       <label class="login-field" id="login-user-field"><input id="login-user" aria-label="username" type="text" placeholder="username" autocomplete="username" spellcheck="false" autocapitalize="none" maxlength="24" /></label>
+      <label class="login-field" id="login-code-field" hidden><input id="login-code" aria-label="recovery code" type="text" placeholder="recovery code" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="60" /></label>
       <label class="login-field"><input id="login-pass" aria-label="password" type="password" placeholder="password" autocomplete="new-password" /></label>
       <!-- ASKED, NOT ASSUMED. This place carries other people's writing and a
            mind that answers in its own words: it is rated 17+, and the age is
@@ -106,6 +107,7 @@
         </button>
       </div>
       <button type="button" id="login-toggle" class="login-alt">have an account? sign in</button>
+      <button type="button" id="login-forgot" class="login-alt" hidden>forgot your password?</button>
       <!-- THE DOOR'S LINE (src/door.js, 22 Dec 2026): what the door has to say.
            While the site has not answered whether someone is signed in here;
            before a guest's entry that would forget what this browser keeps
@@ -421,7 +423,7 @@
   <div id="golive-modal" class="modal">
     <div class="sheet golive-sheet">
       <div class="golive-q">Are you sure you want to go live?</div>
-      <div class="golive-sub">Everyone will be able to watch your presence — its words, its reading, its whole moment.</div>
+      <div class="golive-sub">Everyone will be able to watch your presence — its words and yours, its thoughts, the web pages it reads. Its memory, letters and shelf are not shown, but it still thinks with them, and it could let something slip.</div>
       <div class="golive-actions">
         <button type="button" id="golive-cancel" class="login-alt">not yet</button>
         <button type="button" id="golive-go" class="create-go">go live</button>

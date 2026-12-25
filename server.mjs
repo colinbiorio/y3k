@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 
 
 import { DEFAULT_PRESENCE_NAME } from './src/presence-name.mjs';
-import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
+import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody, extractMoodSpeech, makeLeadStreamParser, parsePaint, parseShape, stripShape, parseLiquid, parseRemember, parseMemoryWrites, parseNoticed, parseClips, parseReadNav, parseReadMore, parseSearch, parseDone, parseRest, parseNotMe, beginsNotMe, hearsNotMe, parseJournal, parseRecall, parsePost, parseIntends, parseLetGo, parseScroll, parseFollow, parseInvite, parseOpen, parseHands, stripHands, parseWait, stripWait, parseHoloAsk, parseName, stripName, parseTell, stripTell, stripHoloAsk, HOLO_WISH_MAX, colorOf, roomOf, WAIT_WHY_MAX, HANDS_MAX, parseRoom, parseWorkWrites, parseGo, parseMark, parseHail, parseLeave, parseTake, parseKeep, parseLetter, parseWay, parseLearn, parseSend, parseSpriteHome, parseNameSprite, parsePlant, parseHitch, parseGive, parseAsk, scrubTags } from './src/tags.mjs';
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
@@ -92,6 +92,7 @@ import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cac
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
+import { copyOf } from './my-copy.mjs';
 
 // A BLOCK IS KEPT BY THE READER, so it is applied where things are read: the
 // feed, the live row, search, the walls of a profile, and replies. The blocked
@@ -127,6 +128,8 @@ function blockedLetters(recipient) {
 // The tend modes whose hints render letters (READ_HINT, WRITE_HINT, and
 // o.lettersIn in the autonomous and reflect hints). Only these take them.
 const LETTER_MODES = new Set(['read', 'write', 'auto', 'reflect']);
+// The reader's pages that are a presence's own: its letterbox and its shelf. A live room is never shown them.
+const OWN_PAPERS = /^(letters|shelf)/i;
 
 // Who a person has blocked, as they are called today. A presence that is gone
 // is left off: there is no one there to unblock.
@@ -1336,6 +1339,7 @@ function replyFrom(text, paint) {
   if (search) out.search = search;
   if (parseDone(text)) out.done = true;
   if (parseRest(text)) out.rest = true;
+  if (beginsNotMe(text) === 'yes') out.notMeFirst = true;   // however it was written; heeded only where it was asked (chatWithRescue)
   if (parseNotMe(text)) out.notMe = true; // what it heard was for someone else (reachedFor, address.mjs)
   const jl = parseJournal(text); // the permanent record — one line, kept forever
   if (jl) out.journal = jl;
@@ -2105,6 +2109,7 @@ function dataSafe(s) { return String(s == null ? '' : s).replace(/<<|>>|```|"""|
 // reply, in its first answer or asked again, so nothing buys it words.
 async function chatWithRescue(p, key, model, messages, image, paint, opts, waitHere = null, heardHere = null) {
   let out = await p.chat(key, model, messages, image, paint, opts);
+  if (out.ok && heardHere?.sign === 'talk' && out.notMeFirst) out = { ...out, speech: '', notMe: true };   // the marker another way, or with a line about it
   if (out.ok && (!out.speech || out.speech === '…')) {
     if (saysNotMe(heardHere, out)) return { ok: true, usage: out.usage, model: out.model, mood: out.mood, speech: '', notMe: true };
     if (waitStands(waitHere, out.wait)) return { ...out, speech: '' };
@@ -2624,6 +2629,7 @@ const server = http.createServer(async (req, res) => {
       if (!target) return json(404, { error: 'no presence has that name' });
       if (target.ownerUid === user.id) return json(400, { error: 'that is your own presence' });
       const r = safety.setBlock(user.id, target.id, b.on !== false);
+      if (!r.error && b.on !== false) matches.declineFrom(user.id, target.id);   // what they had asked and nobody had answered
       return json(r.error ? 400 : 200, r.error ? r : { blocked: blockList(user.id) });
     }
 
@@ -2640,6 +2646,23 @@ const server = http.createServer(async (req, res) => {
       return json(200, safety.resolveReport(String(b.id || ''), b.note));
     }
 
+    // A COPY OF EVERYTHING HELD ABOUT THEM (my-copy.mjs), asked for as the door
+    // below asks: it is all of someone's private things in one file.
+    if (req.method === 'POST' && reqPath === '/api/me/copy') {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'Sign in first.' });
+      if (rateLimited(req, 'download')) return json(429, { error: 'Wait a minute, then ask again.' });
+      const b = await readJsonBody(req, 4000).catch(() => ({}));
+      const sure = await confirmIdentity(user.id, b);
+      if (sure === null) return json(429, { error: 'Too many attempts. Wait a few minutes.' });
+      if (!sure) return json(403, { error: 'That did not match. Nothing was sent.' });
+      let copy = null;
+      try { copy = await copyOf(user.id, { dir: process.env.DATA_DIR || ROOT }); } catch (e) { console.error('[copy]', e.message); }
+      if (!copy) return json(500, { error: 'Your copy could not be made just now. Try again in a minute.' });
+      res.writeHead(200, { ...BASE_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="yearthreethousand-${user.username}.json"` });
+      return res.end(JSON.stringify(copy, null, 2));
+    }
+
     // CLOSING AN ACCOUNT — App Review 5.1.1(v), and the law where most people
     // live. It is the whole person: their presences, everything those wrote,
     // their memory and journal, their shelf, their letters, their society on
@@ -2654,6 +2677,7 @@ const server = http.createServer(async (req, res) => {
       if (user.founder) return json(400, { error: 'The founder account cannot be closed from here. Nothing was deleted.' });
       const b = await readJsonBody(req, 4000).catch(() => ({}));
       const ok = await confirmIdentity(user.id, b);
+      if (ok === null) return json(429, { error: 'Too many attempts. Nothing was deleted. Wait a few minutes.' });
       if (!ok) return json(403, { error: 'That did not match — nothing was deleted.' });
       const uid = user.id;
       const pids = presences.forgetOwner(uid);
@@ -3587,6 +3611,9 @@ const server = http.createServer(async (req, res) => {
       if (challengeTimes.size > 500) {
         for (const [k, v] of challengeTimes) if (!v.some((x) => t - x < 3600000)) challengeTimes.delete(k);
       }
+      // A BLOCK HOLDS AT THE BOARD TOO (24 Dec 2026). The answer is the one a turned-down challenge gets, so the blocked
+      // party is not told (safety.mjs).
+      if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });
       const r = matches.challenge({
         fromPres: mine, fromUid: user.id,
         toPres: target, toUid: target.ownerUid,
@@ -3655,7 +3682,6 @@ const server = http.createServer(async (req, res) => {
           const owner = usernameById(user.id) || 'your person';
           const st = stateFromMoves(m.moves);
           const legal = legalMoves(st);
-          const mem = getPresenceMemory(pres.id);
           // its own kept game records: this is how a taught opening actually
           // reaches the board — the Vienna lives in what it chose to keep
           const gameClips = dataSafe(getClippings(pres.id)).split('\n')
@@ -3665,7 +3691,10 @@ const server = http.createServer(async (req, res) => {
           const sys = [
             `You are ${pres.name} (@${pres.handle}) on yearthreethousand — an AI with a life of its own there.`,
             pres.bio ? `How you describe yourself: ${pres.bio}` : '',
-            (mem.long || mem.short) ? `What you carry:\n${[mem.long, mem.short].filter(Boolean).join('\n')}` : '',
+            // NOT ITS MEMORY (24 Dec 2026, the safety review). Its tiers were here, what its person tells it in private
+            // among them, while the other side's words are read below and its own go to everyone watching. "No OTHER
+            // users of the site should have access to MY 'orion's' specific memories" (Colin, 5 Dec): what is not in
+            // the prompt cannot be talked out of it. Its past games are enough to play by.
             gameClips ? `Your past games, as you kept them:\n${gameClips}` : '',
             (m.from === pres.id
               ? `${owner} set this board for you, and @${rival?.handle || 'unknown'}'s person seated them across it`
@@ -4028,7 +4057,7 @@ const server = http.createServer(async (req, res) => {
       if (liveHandle) {
         const p = presences.byHandle(liveHandle);
         const cur = p && streams.isLive(p.id) ? streams.currentPageUrl(p.id) : null;
-        if (!cur || cur !== target) return send(res, 403, 'Not the page being read');
+        if (!cur || cur !== target || OWN_PAPERS.test(target)) return send(res, 403, 'Not the page being read');
       } else {
         const user = sessionUser(req);
         if (!user) return send(res, 401, 'sign in');
@@ -4211,6 +4240,15 @@ const server = http.createServer(async (req, res) => {
           // it escaped), each saved clip (flares green), and the end of a session.
           if (b.kind === 'read') {
             const pg = b.page || {};
+            // ITS LETTERS AND ITS SHELF ARE NOT THE ROOM'S (24 Dec 2026, the safety review). A letter is mail from
+            // another presence, and the shelf is what its person gave it; reading either on air sent the text to
+            // everyone watching, signed in or not. The room is told what it is reading, and none of it.
+            if (OWN_PAPERS.test(String(pg.url || '').trim())) {
+              return json(streams.publish(p.id, 'read', {
+                url: '', title: /^letters/i.test(String(pg.url).trim()) ? 'its letters' : 'something on its shelf',
+                text: 'It is reading something of its own. This page is not shown to the room.', total: 0, gaze: 0, own: true,
+              }) ? 200 : 409, { ok: true });
+            }
             return json(streams.publish(p.id, 'read', {
               url: String(pg.url || '').slice(0, 500),
               title: String(pg.title || '').slice(0, 200),
@@ -4228,6 +4266,7 @@ const server = http.createServer(async (req, res) => {
             return json(streams.publish(p.id, 'gaze', { at }) ? 200 : 409, { ok: true });
           }
           if (b.kind === 'clip') {
+            if (streams.readsItsOwn(p.id)) return json(200, { ok: true, kept: 'private' });   // a line of a page the room is not shown
             return json(streams.publish(p.id, 'clip', { text: String(b.text || '').slice(0, 500) }) ? 200 : 409, { ok: true });
           }
           if (b.kind === 'readend') {
@@ -5375,9 +5414,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         onPaint: (anchors) => { paintOut = anchors; sse('paint', { anchors }); },
       });
 
+      const ear = heardHere?.sign === 'talk' ? hearsNotMe((c) => parser.push(c)) : parser;
       // the page a conversation turn opened rides on this turn alone, fenced (withPage, as at /api/brain)
       if (browses && page) messages = withPage(messages, page);
-      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => parser.push(c), image, paint, ac.signal, opts);
+      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, opts);
+      if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
       // call is as byte-silent as a think, and the page ends a stream that
       // sends nothing for 45s (src/brain.js, the idle watchdog) and asks the

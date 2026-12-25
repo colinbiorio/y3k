@@ -15,6 +15,42 @@ top, and move "(latest)" to it.*
   guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
   rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
   Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
+- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
+  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
+  Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
+  pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
+  password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
+  **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
+  has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
+  **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
+  then another; the connection's own answer is what is judged now (`fetchproxy.mjs` `publicLookup`). **The disk:** one
+  account may keep 100 MB, not all of it. **The terms** name every service a browser or this server goes to, say what a live
+  room sees and what can slip, and lose a voice meter that has not existed since October. y3kode's own doors were read too:
+  nothing to change.
+- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
+  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
+  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
+  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
+  every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
+  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
+  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
+  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
+  handle of its own ("wren's AI" now).
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
+  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
+  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.
