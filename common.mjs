@@ -16,10 +16,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { moderateName } from './moderation.mjs';
 
-export const LIMITS = { name: 48, bytes: 16 * 1024, day: 40, person: 200, spot: 40, mineAtSpot: 12, spotSize: 40, far: 2000, rows: 200, all: 6 * 1024 * 1024 };
+export const LIMITS = { name: 48, bytes: 16 * 1024, day: 40, person: 200, spot: 40, mineAtSpot: 12, spotSize: 40, mine: 400 * 1024, tries: 12, far: 800, rows: 80, all: 6 * 1024 * 1024 };
 const DAY = 86400e3, SITE = /^[a-z0-9][a-z0-9/.,_-]{0,79}$/;
 export const plainName = (s) => [...String(s ?? '').replace(/[<>"“”`\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, LIMITS.name).join('');
-const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** `kinds`: { thing: (raw) => what is kept of it, or null }. `now` and `file` are for the tests. */
 export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)), '.common.json'), now = Date.now, kinds = {}, limits = LIMITS } = {}) {
@@ -30,6 +30,8 @@ export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath
   const save = () => { writeFileSync(file + '.tmp', JSON.stringify(s), { mode: 0o600 }); renameSync(file + '.tmp', file); };
   const drop = (gone) => { const n = s.rows.length; s.rows = s.rows.filter((r) => { if (!gone(r)) return true; held -= sizeOf(r); return false; }); if (s.rows.length !== n) save(); return n - s.rows.length; };
   const no = (error) => ({ error });
+  // Reading what somebody built takes the server a quarter of a second at worst, so the cheap questions come first and one person may only ask so often.
+  const asked = new Map(), often = (uid) => { const t = now(), l = (asked.get(uid) || []).filter((x) => t - x < 60e3); if (l.length >= limits.tries) return true; asked.delete(uid); asked.set(uid, [...l, t]); if (asked.size > 5000) asked.delete(asked.keys().next().value); return false; };
   return {
     kinds,
     /** Leave one. `clear`: [{ at, r }], ground that is kept free there: an arrival, a gate, a door. → { row } or { error } */
@@ -42,17 +44,20 @@ export function createCommon({ file = join(process.env.DATA_DIR || fileURLToPath
       const called = plainName(name), ok = moderateName(called);
       if (!called) return no('It needs a name.');
       if (!ok.safe) return no('That name cannot be shown to others. Choose another.');
-      let kept = null; try { kept = kinds[kind](data); } catch { /* it could not be read */ }
-      if (kept == null) return no('That cannot be left here.');
-      const t = now(), day = Math.floor(t / DAY), row = { id: crypto.randomUUID(), uid, kind, site, at: at.map((v) => Math.round(v * 1000) / 1000), name: called, data: kept, t }, size = sizeOf(row);
-      if (size > limits.bytes) return no('That is too large to leave here.');
+      const t = now(), day = Math.floor(t / DAY);     // only the day is kept, and only the day is told
       if (clear.some((c) => flat(c.at, at) < c.r)) return no('This ground is kept clear for people arriving. Try a little further off.');
-      const mine = s.rows.filter((r) => r.uid === uid), spot = s.rows.filter((r) => r.site === site && flat(r.at, at) < limits.spotSize);
+      const mine = s.rows.filter((r) => r.uid === uid), spot = s.rows.filter((r) => r.site === site && off(r.at, at) < limits.spotSize);
       if (mine.length >= limits.person) return no('You have left as much as one person can. Take something away first.');
       if (spot.filter((r) => r.uid === uid).length >= limits.mineAtSpot) return no('You have left a lot just here. Try a little further off.');
       if (spot.length >= limits.spot) return no('This spot is full. Try a little further off.');
       const sent = Object.hasOwn(s.sent, uid) && s.sent[uid].day === day ? s.sent[uid].n : 0;
       if (sent >= limits.day) return no('That is as much as one day holds. More tomorrow.');
+      if (often(uid)) return no('That is a lot at once. Try again in a minute.');
+      let kept = null; try { kept = kinds[kind](data); } catch { /* it could not be read */ }
+      if (kept == null) return no('That cannot be left here.');
+      const row = { id: crypto.randomUUID(), uid, kind, site, at: at.map((v) => Math.round(v * 1000) / 1000), name: called, data: kept, t: day * DAY }, size = sizeOf(row);
+      if (size > limits.bytes) return no('That is too large to leave here.');
+      if (mine.reduce((n, r) => n + sizeOf(r), size) > limits.mine) return no('You have left as much as one person can. Take something away first.');
       if (held + size > limits.all) return no('There is no room for more just now.');
       for (const [k, v] of Object.entries(s.sent)) if (v.day !== day) delete s.sent[k];
       s.sent[uid] = { day, n: sent + 1 };   // taking one away does not give the day back

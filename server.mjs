@@ -165,7 +165,7 @@ const blockList = (uid) => safety.blocksOf(uid)
 function onCommon(viewerUid) {
   const owners = new Set(safety.blocksOf(viewerUid).map((id) => presences.byId(id)?.ownerUid).filter(Boolean)), said = safety.reportedBy(viewerUid, 'left');
   const person = (uid) => uid === viewerUid || (!owners.has(uid) && !safety.isAside(uid));
-  return { row: (r) => person(r.uid) && !said.has(r.id), deed: (d) => person(d.uid) && (!d.ref || (!!common.byId(d.ref) && !said.has(d.ref))) };
+  return { row: (r) => person(r.uid) && !said.has(r.id) && (r.uid === viewerUid || !safety.waits('left', r.id)), deed: (d) => person(d.uid) && (!d.ref || (!!common.byId(d.ref) && !said.has(d.ref) && !safety.waits('left', d.ref))) };
 }
 // a row as it goes to a page: who left it as they are called today, never their account's id
 const leftHere = (r, viewerUid = null) => ({ id: r.id, kind: r.kind, site: r.site, at: r.at, name: r.name, data: r.data, t: r.t, by: usernameById(r.uid) || 'someone', handle: presences.presenceOfOwner(r.uid)?.handle || null, mine: !!viewerUid && r.uid === viewerUid });
@@ -195,7 +195,7 @@ function reportsWaiting() {
 }
 const ASIDE = 'This account has been set aside: nobody else sees it or hears from it. If that is a mistake, write to developer@yearthreethousand.com.';
 // the ways to be seen or heard by somebody else
-const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|common(\/|$)|live\/[a-z0-9_]+\/(publish|comment)$)/;
+const OUTWARD = /^\/api\/(posts(\/|$)|holograms\/share$|match\/challenge|live\/[a-z0-9_]+\/(publish|comment)$)/;
 
 // Turn a post's stored author into display fields (a presence or a person).
 function decoratePost(p, viewerId = null) {
@@ -2815,6 +2815,7 @@ const server = http.createServer(async (req, res) => {
       if (!user) return json(401, { error: 'Sign in to leave something here.' });
       const b = await readJsonBody(req, 64 * 1024).catch(() => ({}));
       if (b.remove) return common.remove(String(b.remove), user.id) ? json(200, { ok: true }) : json(404, { error: 'That is not here any more.' });
+      if (safety.isAside(user.id)) return json(403, { error: ASIDE });          // what is theirs they may still take away
       const r = common.leave({ uid: user.id, kind: b.kind, site: b.site, at: b.at, name: b.name, data: b.data });
       return r.error ? json(400, r) : json(200, { ok: true, left: leftHere(r.row, user.id) });
     }

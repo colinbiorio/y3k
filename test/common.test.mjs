@@ -27,8 +27,8 @@ try {
     for (const t of ['spice and hospice', 'Scunthorpe', 'a b c d e', 'fire retardant', 'raccoon', '3 of 5 at 10:45', 'x y z', 'pay $5 @ noon', '']) assert.equal(moderateText(t).safe, true, t);
   });
   await check('a name is held to more: no wish of death, nothing that reaches a person elsewhere', () => {
-    for (const t of ['kys', 'kill yourself', 'Hitler', 'fuck you', 'snapchat me', 'come to evil.com', 'call 910 555 0123', 'me@x.org', 'https://a']) assert.equal(moderateName(t).safe, false, t);
-    for (const t of ['a log raft', "Ann's lighthouse", 'Tower No. 4', 'Karnak', 'the year 975 BC', 'грот', '灯台', 'a.b']) assert.equal(moderateName(t).safe, true, t);
+    for (const t of ['kys', 'kill yourself', 'Hitler', 'fuck you', 'snapchat me', 'come to evil.com', 'call 910 555 0123', 'me@x.org', 'https://a', 'evil dot com', 'heil', '1488', '\u5350', 'Y3K staff', 'official notice from yearthreethousand', 'Claude support']) assert.equal(moderateName(t).safe, false, t);
+    for (const t of ['a log raft', "Ann's lighthouse", 'Tower No. 4', 'Karnak', 'the year 975 BC', 'грот', '灯台', 'a.b', 'the red dot', 'a lamp for y3k', 'Official tea house', 'Year 1487', 'Claude and me']) assert.equal(moderateName(t).safe, true, t);
   });
   await check('nothing can be left until a kind is opened, and nothing its reader refuses', () => {
     const it = { uid: 'a', kind: 'thing', site: SITE, at: [0, 0, 0], name: 'raft', data: { x: 1 } };
@@ -49,6 +49,11 @@ try {
     assert.ok(c.remove(row.id, 'a')); assert.match(put('a', 700).error, /one day/, 'taking away gave the day back');
     t += 86400e3; for (const x of [700, 800, 900]) assert.ok(put('a', x).row); assert.match(put('a', 1000).error, /one person/);
     const small = createCommon({ file: file('c3'), kinds, limits: { ...LIMITS, all: 200 } }); assert.ok(small.leave({ uid: 'a', kind: 'thing', site: SITE, at: [0, 0, 0], name: 'p', data: { x: 1 } }).row); assert.match(small.leave({ uid: 'b', kind: 'thing', site: SITE, at: [99, 0, 0], name: 'p', data: { x: 1 } }).error, /no room/);
+  });
+  await check('what is slow to read is asked for seldom, high above a spot does not fill it, and only the day is known', () => {
+    let t = 1.8e12 + 5e6, reads = 0; const c = createCommon({ file: file('c5'), now: () => t, kinds: { thing: (d) => { reads += 1; return d.bad ? null : d; } }, limits: { ...LIMITS, mineAtSpot: 1, spot: 1, mine: 700 } });
+    const put = (at, data = { x: 1 }, uid = 'a') => c.leave({ uid, kind: 'thing', site: SITE, at, name: 'post', data }); for (let i = 0; i < 50; i++) put([0, 0, 0], { bad: 1 }); assert.equal(reads, LIMITS.tries); assert.match(put([0, 0, 0]).error, /in a minute/); assert.ok(put([0, 9000, 0], { x: 1 }, 'b').row, 'one person is not held back by another');
+    t += 61e3; const { row } = put([0, 0, 0]); assert.equal(row.t % 86400e3, 0); assert.ok(put([90, 0, 0], { x: 'y'.repeat(200) }).row); assert.match(put([180, 0, 0], { x: 'y'.repeat(200) }).error, /one person/);
   });
   await check('only its maker takes it away, the keeper can, and closing stops the new and leaves the old', () => {
     const c = createCommon({ file: file('c4'), kinds }), put = (uid, x) => c.leave({ uid, kind: 'thing', site: SITE, at: [x, 0, 0], name: 'post', data: { x } });
@@ -119,6 +124,11 @@ try {
     await post('/api/blocks', { handle: 'mal', on: true }, who.bea); assert.deepEqual(await seen(who.bea), ['a kind bench']); assert.equal((await seen(who.ann)).length, 2);
     await post('/api/report', { kind: 'left', ref: rid(2), reason: 'again' }, who.bea); assert.equal((await post('/api/reports', { id: (await queue())[0].id, act: 'aside' }, who.keeper)).status, 200);
     assert.deepEqual([await seen(), (await seen(who.mal)).length], [['a kind bench'], 2]); assert.equal((await post('/api/common', { kind: 'thing' }, who.mal)).status, 403);
+  });
+  await check('set aside, a person can still take back what is theirs; reported by three, a thing waits for the keeper', async () => {
+    assert.equal((await post('/api/common', { remove: rid(2) }, who.mal)).status, 200); assert.ok(!(await seen(who.mal)).includes('a second'));
+    for (const [i, u] of ['bea', 'cyd', 'dee'].entries()) { who[u] ||= (await post('/api/auth/signup', { email: `${u}@example.com`, username: u, password: 'a-long-password-1', age17: true, terms: true })).set; assert.deepEqual(await seen(), ['a kind bench'], `after ${i}`); assert.equal((await post('/api/report', { kind: 'left', ref: rid(3), reason: 'x' }, who[u])).status, 200); }
+    assert.deepEqual([await seen(), await seen(who.ann)], [[], ['a kind bench']]); const [r] = await queue(); assert.equal((await post('/api/reports', { id: r.id, act: 'fine' }, who.keeper)).status, 200); assert.deepEqual(await seen(), ['a kind bench']);
   });
   await check('only its maker takes it away', async () => { assert.equal((await post('/api/common', { remove: rid(3) }, who.bea)).status, 404); assert.equal((await post('/api/common', { remove: rid(3) }, who.ann)).status, 200); assert.deepEqual(await seen(), []); });
   await check('only the keeper closes it, and it says so', async () => {
