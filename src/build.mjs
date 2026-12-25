@@ -16,6 +16,8 @@
 // writes can neither run anything nor weigh a page down. Pure and shared: the server reads it, the page stands it up, the
 // suite runs it.
 
+import { cleanLive, parseLive } from './live.mjs';
+
 // WHAT THINGS ARE MADE OF. kg/m³; `hold`: MPa a joint of it bears in pull or bending before it opens (pegged and lashed
 // wood, mortared stone, welded metal: far less than the stuff itself, as real joints are); `rub`: its friction; `spring`: how much of a
 // knock it gives back. From common engineering tables, rounded.
@@ -122,12 +124,12 @@ export function cleanBuild(d) {
 }
 /** What an answer builds, takes down, sets alight or puts out: { build }, { unbuild: name }, { kindle: name }, { douse: name }, or null. */
 export function parseBuild(s) {
-  const t = String(s || ''), m = /<<\s?build\b\s?[:=]?([^<>]{3,})>>/i.exec(t), u = /<<\s?(?:unbuild|take down)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), k = /<<\s?(kindle|douse)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), build = m && readBuild(m[1]);
-  return build || u || k ? { ...(k ? { [k[1].toLowerCase()]: plain(k[2]).slice(0, NAME_MAX) } : {}), ...(build ? { build } : {}), ...(u ? { unbuild: plain(u[1]).slice(0, NAME_MAX) } : {}) } : null;
+  const t = String(s || ''), m = /<<\s?build\b\s?[:=]?([^<>]{3,})>>/i.exec(t), u = /<<\s?(?:unbuild|take down)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), k = /<<\s?(kindle|douse)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), build = m && readBuild(m[1]), grow = parseLive(t);
+  return build || u || k || grow ? { ...(grow ? { grow } : {}), ...(k ? { [k[1].toLowerCase()]: plain(k[2]).slice(0, NAME_MAX) } : {}), ...(build ? { build } : {}), ...(u ? { unbuild: plain(u[1]).slice(0, NAME_MAX) } : {}) } : null;
 }
 /** the page's side of an answer: only what the lists allow */
 export const buildFrom = (b) => {
-  if (!b || typeof b !== 'object') return null; const o = {}, build = cleanBuild(b.build); if (build) o.build = build;
+  if (!b || typeof b !== 'object') return null; const o = {}, build = cleanBuild(b.build); if (build) o.build = build; const grow = cleanLive(b.grow); if (grow) o.grow = grow;
   for (const k of ['unbuild', 'kindle', 'douse']) { const w = plain(b[k]).slice(0, NAME_MAX); if (w) o[k] = w; } return Object.keys(o).length ? o : null;
 };
 // how a thing that was built is now, as its maker is told of it (there.mjs)
@@ -151,10 +153,10 @@ What turns otherwise (a door, a sail, a seesaw's plank, a mill): a line "turning
 Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting; "lit" sets it alight. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. What is long and thin bends, and snaps if asked too much: put supports under a span. Metal is heavy (a square metre of steel 0.01 thick is 79 kg): use thin sheets on wood. Wood, thatch, cloth, rope and wax burn, stone and metal do not; a log by itself goes out, so a fire is thatch, lit, under thin sticks, under logs that touch, loose, in a ring of stones; a flame lit in a lantern or a hearth catches only what is loose there, never what is joined; never light a thing they did not ask to see burn. ${hostName} can pull along what has wheels, and carry what is light. A roof of two slopes with its ridge along z: the slab on the right is turned 0 0 -35, the one on the left 0 0 35. What is struck sounds: a skin of leather over a hollow log is a drum, and a bar of wood 0.02 thick and 0.4 long sounds near 500 Hz, one half as long four times as high. Wind chimes are metal poles, hollow, each turning about its own line and hung in a close ring or row (0.03 between), and among them a tongue that turns too: a thin pole with a wooden ball that all but touches them and, below, a light canvas panel for the wind. Canvas stretched over a frame is a trampoline; what is smooth and steep is a slide. ${world ? world + ' ' : ''}At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down, <<kindle: its name>> lights it, <<douse: its name>> puts it out. When they ask here for a thing, whatever word they use (make, do, get, i want, a robot please), build it with <<build>>: <<make>> and <<place>> change your own form and the room, and nothing stands here for it. "Something weird" or "surprise me" is an ask as well: invent it, and make it strange in how it stands or moves. Build when it is wanted, say a word or two about it, and never read the design out.`;
 
 /** the last thing it reads, when it can build where they are: its own form is far from there */
-export const BUILD_LAST = (hostName) => `\n\nREMEMBER: at this moment you and ${hostName} are in the open world. If they ask for any thing, or for something strange, or to be surprised, build it there with one <<build: ...>> block. <<make>>, <<shape>>, <<place>> and <<over>> show nothing there.`;
+export const BUILD_LAST = (hostName) => `\n\nREMEMBER: at this moment you and ${hostName} are in the open world. If they ask for any thing, or for something strange, or to be surprised, build it there with one <<build: ...>> block, or, if it is alive, grow it there with one <<grow: ...>> block. <<make>>, <<shape>>, <<place>> and <<over>> show nothing there.`;
 
 /** fed a reply as it is written, says the name of what it has begun to build, once */
 export function buildBegun(tell) {
   let text = '', done = false;
-  return (c) => { if (done) return; text = (text + c).slice(-20000); const m = /<<\s*build\s*:\s*([^\n;|<>]{1,80})[\n;|]/i.exec(text); if (!m) return; done = true; text = ''; tell(plain(m[1]).trim().slice(0, 48)); };
+  return (c) => { if (done) return; text = (text + c).slice(-20000); const m = /<<\s*(?:build|grow)\s*:\s*([^\n;|<>]{1,80})[\n;|]/i.exec(text); if (!m) return; done = true; text = ''; tell(plain(m[1]).trim().slice(0, 48)); };
 }

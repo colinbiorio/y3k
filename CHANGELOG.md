@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
+- **2026-12-25** (latest) — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
+  A tree, a field of flowers, a fox, a whale, a creature nobody has seen: its AI writes the measures, and it lives by rules.
+  A plant starts from a seed and grows by its soil, light, water and warmth; an animal weighs what its size makes it, stands
+  only on legs that can carry it, flies only on wings broad enough in the air there is, gets hungry and tired, gets used to
+  you, and grows old. On the Moon, Mars and the worlds of other stars nothing lives in the open; under a closed glasshouse it
+  can, and its AI builds that first. Kept in your own world, in your own browser. Tests: `test/living.test.mjs`.
+- **2026-12-25** — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
   `src/place-stage.js`, `src/holo-player.js`, `holograms.mjs`). Ten performances were asked for from a real Claude and watched
   from end to end, as one would watch a drone show. Every one was seen from one far seat, straight on, and most of the picture
   was empty. Seas and skies ended in square edges. Asked for a storm "here", it left for deep space, because nobody had told it
