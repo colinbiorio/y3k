@@ -14,6 +14,7 @@
 // button) wanted there. While a box is listening the key is taken before
 // anything else on the page can hear it, so the Escape that leaves a box as
 // it was does not also close the sheet.
+import { degrees } from './earth/door.js';
 import { LAMPS } from './journey.js';
 import { ACTIONS, defaults, bindKey, bindPad, keyLabel, padLabel, saveBindings, readPad } from './input.js';
 import { LIGHT_NAMES } from './lights.js';
@@ -30,6 +31,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' };
 export const PLACE_LINES = {
   space: 'in a ship, among the Sun, the planets and their moons, where they stood 3,000 years ago',
+  earth: 'the wild ground of the Earth, lit when somebody first comes to it. to come down somewhere new, fly there from space',
   void: 'an endless still water, an inch deep: where every stage begins',
   town: 'the places your AI has lived in, standing in the water, and what was said there. walk up to one and its streets go on',
   island: `31.55° S, 159.08° E, in the Tasman Sea: a crescent ${Math.round(SHAPE.length / 100) / 10} km long, Mount Gower at its south end, a coral lagoon in its hollow`,
@@ -40,6 +42,7 @@ export function runOf(labels) {
   if (labels.length > 2 && labels.every((l, i) => l.length === 1 && (!i || l.charCodeAt(0) === labels[i - 1].charCodeAt(0) + 1))) return `${labels[0]} to ${labels.at(-1)}`;
   return labels.join(' ');
 }
+export const EARTH_NOTE = 'The heights of the Earth are from the Terrain Tiles by Mapzen on AWS: SRTM, 3DEP and GMTED2010 courtesy of the U.S. Geological Survey, ETOPO1 of NOAA, ArcticDEM, EU-DEM (Copernicus), and the surveys of Australia, Austria, Canada, Mexico, New Zealand, Norway and the United Kingdom. All of it: NOTICE.md in the source.';
 export const ISLAND_NOTE = `Its land and peaks are from elevation data (the AWS Terrain Tiles; here SRTM, about 30 m apart), which trims the summits (Gower reads ${SHAPE.peaks[0].h} m; it is 875) and blurs the shore outward (${SHAPE.landKm2} km² of land; the island's own is 14.55). The lagoon's floor and its reef are shaped by rule, and Ball's Pyramid is modelled from its size: the data misses it. What lives there: kentia palms in its forests; the woodhen, found nowhere else, curious on the forest floor; sooty terns over the sea and the land; red-tailed tropicbirds along Gower's and Lidgbird's cliffs; green turtles in the lagoon. Still to come: the Lord Howe stick insect, by night.`;
 
 // what a box says, and what it says to someone who cannot see it
@@ -48,7 +51,7 @@ export function cellText(b, action, slot) {
   return keyLabel(b.keys[action][slot]) || '—';
 }
 
-export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onClose = () => {} } = {}) {
+export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', getSpot = null, setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onClose = () => {} } = {}) {
   const sheet = doc?.getElementById?.('game-menu'), bodyEl = doc?.getElementById?.('game-menu-body'), x = doc?.getElementById?.('game-menu-close');
   if (!sheet || !bodyEl) return { open() {}, close() {}, isOpen: () => false, off() {} };
   const offs = [];
@@ -96,14 +99,14 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   }
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
-    const place = getPlace(), w = where();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'space', name: 'space' }, ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const place = getPlace(), w = where(), spot = getSpot?.();
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body) }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.id])}</small></button>`).join('')}</div></div>
       ${getLit ? `<div class="sec"><h3>the lights</h3><p class="muted game-line">${getLit() ? `${getLit()} of ${LAMPS.length} awake. ${getLit() < LAMPS.length ? 'the next one is waiting for the two of you.' : 'you two woke them all.'}` : 'a light stands far off in the void. it takes two to wake it: you, and your AI beside you.'}</p>${getLit() ? '<div class="game-seg"><button type="button" class="game-segb" id="game-lit-again">let them sleep, and begin again</button></div>' : ''}</div>` : ''}
       <div class="sec"><h3>${esc(SHAPE.name)}</h3><div class="game-map">${mapSvg(SHAPE, place === 'island' && w ? { at: [w.p[0], w.p[2]], facing: w.yaw } : {})}</div>
-        <p class="muted game-line">${esc(ISLAND_NOTE)}</p></div>`;
+        <p class="muted game-line">${esc(ISLAND_NOTE)}</p>${spot && !spot.body ? `<p class="muted game-line">${esc(EARTH_NOTE)}</p>` : ''}</div>`;
   }
   // a control's glyph: the drawing, poured in unimat once the sheet is open (pour, below)
   const glyph = (id) => `<span class="game-glyph" data-glyph="${esc(id)}">${glyphSvg(id)}</span>`;

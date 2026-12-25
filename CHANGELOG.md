@@ -9,6 +9,29 @@ top, and move "(latest)" to it.*
   stop pressed while Claude Code is still starting timed out once in the cloud. Each waiting line had a timer of its own, and
   on a busy machine the second line could overtake the first, which a real Claude Code cannot do. They wait in one queue
   now. y3kode did as it should, and is unchanged.
+- **2026-12-25** — **The links follow the repository to its new name** (`src/download-glyph.js`, `src/frequencies.js`,
+  `desktop/README.md`, the desktop workflow's notes). It is `colinbiorio/yearthreethousand` now. GitHub forwards the old
+  address, for as long as nothing new is made under it. The old name in the tests is only an example.
+
+- **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
+  `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
+  stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
+  one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy
+  work spends least at 300k; it used to say that a smaller room always spends less, which its own steps, replayed, do not
+  bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
+  "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
+  kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
+- **2026-12-25** — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
+  Mars"; NOTICE.md). Come low over either and there is ground: NASA's own heights, and craters, ripples and stones finer than
+  those, the same for everyone and kept nowhere. Each has its own pull, sky and light; the Earth hangs over the Moon. One lands,
+  walks, flies on and climbs out. Aboard a ship, the AI's body wears its veil again: it had been drawn far off from it.
+  `POST /api/earth/light` takes `body`. Tests: `test/worlds.test.mjs`.
+- **2026-12-25** — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
+  Come down out of space anywhere on the Earth and there is ground: its true heights, wild, with the woods, grass, sand and
+  snow its climate gives, and no city, road or field of today. It is made when somebody first comes, kept by the server, and
+  the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and
+  climbs out again; the map takes one back to where one last stood. `GET /api/earth/z/x/y`, `POST /api/earth/light`.
+  Tests: `test/earth.test.mjs`.
 - **2026-12-25** — **From the pilot's seat** (`src/game/ships/seat.js`, `pane.js`; GAME.md). Each of the five
   ships can be flown from inside, over the island, in the void and among the worlds: step in with the closer key or the
   button "from the seat", out with the further key or "from outside", and it is remembered. A pane of glass before the eye
@@ -227,9 +250,7 @@ top, and move "(latest)" to it.*
   once as it grows, not from its beginning at every word (`src/holo.mjs`
   holoWhole).
 - **2026-12-24** — **Any place it wants.** Your AI makes the whole world
-  around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
-  have more control over its background, less 'choose a background' and more 'create any
-  scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
+  around its body, and is not left to pick a background. It writes a place in short lines (`src/place.mjs`): a sky and what is
   in it, light, land shaped by arithmetic, water, things it builds, up to 400 of a kind,
   weather, lamps, and where the eye goes. The page draws each piece as soon as it is
   whole (`src/place-stage.js`), so a place grows out of whatever was there. In a talk it
@@ -245,7 +266,7 @@ top, and move "(latest)" to it.*
 - **2026-12-24** — **The flow: a performance with no end.** Type `/flow`
   and your AI performs with its whole body for as long as you stay, writing the next
   few scenes while you watch the last (`flow.mjs`, `src/holo-flow.js`, `/api/flow`).
-  Colin, 24 Dec: the whole field should be its own "constantly", not once a message.
+  The whole field is its own the whole time, not once a message.
   What you say is answered by the field: the scene that is on is left for the answer
   as soon as that is written. You can touch it, and go on talking in the ordinary way;
   the page steps back while you are still. It spends its owner's key or plan the whole
@@ -286,9 +307,8 @@ top, and move "(latest)" to it.*
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
-  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
-  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
-  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
+  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). 4irden.com needed a key where this site takes the plan a
+  person already has. y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
   no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
   it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
   pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
@@ -342,9 +362,8 @@ top, and move "(latest)" to it.*
   processors one of SOLAR.md's measurements differs in its last digit. What is macOS's own is still tried on a Mac.
 
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
-  Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
-  the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
-  minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
+  Work left running stopped soon after its person walked away. A Mac's own log said why: plugged in, it put itself to
+  sleep after ten minutes, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
   computer is kept awake while there is work:** while a turn runs, on battery too; while a command or a helper works
   in the background, or while keep going, a line waiting for a limit's reset, or burn is due to go on by itself, only
   while it is plugged in (macOS's own rule for that kind of hold). The screen still sleeps, and a closed lid still
@@ -363,14 +382,6 @@ top, and move "(latest)" to it.*
   empty. The sheet that asks for the switch says all of this, and the terms have a line (`terms-awake`). Tests:
   `test/awake.test.mjs`, with a stand-in for caffeinate (no test holds this computer awake). Not tried: a night on a
   real Mac left alone.
-- **2026-12-24** — **A long conversation in kode makes room half as often** (y3kode 0.3.51; `y3k-code/engine.mjs`,
-  `y3k-code/adapters/claude.mjs`, `src/code/code-view.js`). One conversation had made room 398 times. Over 101 of its
-  stretches, each began again with 111,000 tokens already in a room that is full at 167,000, went eight steps in the middle
-  one, then waited 3.6 minutes. The room is now 250,000 unless the person chose another, and the panel says that long, busy
-  work spends least at 300k; it used to say that a smaller room always spends less, which its own steps, replayed, do not
-  bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
-  "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
-  kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
 - **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
