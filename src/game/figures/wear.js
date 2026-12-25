@@ -102,11 +102,12 @@ export function dress(t, kind, c) {
     // everyday clothes, in colours of their own: a shirt or the top of a dress; a waistcoat, a cardigan, a coat; braces, an
     // apron; a skirt to the calf, or trousers; shoes. Cut by the same hand: pleated linen, soft wool, a rolled hem
     const as = c.as, over = as.coat || as.over, long = as.rolled && !over ? fore - 0.02 : wrist - 0.028;
-    t.wear({ mat: linen(as.top, { uneven: 1.3 }), edge: top({ neck: 0.076, sleeve: long, low: 1.0 }), off: (q) => 0.001 + 0.006 * (q.arm > 0.5 ? 1 : ss(1.04, 1.12, q.y)) + 0.007 * ss(0.04, 0.18, q.d) * (q.arm > 0.5 ? 1 : 0) + (q.arm > 0.5 ? folds(q) : 0), soft: 9, trim: { r: 0.0032 } });
+    const shirt = t.wear({ mat: linen(as.top, { uneven: 1.3 }), edge: top({ neck: 0.076, sleeve: long, low: 1.0 }), off: (q) => 0.001 + 0.006 * (q.arm > 0.5 ? 1 : ss(1.04, 1.12, q.y)) + 0.007 * ss(0.04, 0.18, q.d) * (q.arm > 0.5 ? 1 : 0) + (q.arm > 0.5 ? folds(q) : 0), soft: 9, trim: { r: 0.0032 } });
     if (!as.skirt) trousers(as.legs, { loose: 0.014, low: 0.085 }); else t.wear({ mat: linen(shade(as.legs, 0.1)), edge: (q) => (q.leg < 0.5 ? -0.05 : Math.min(0.62 - q.y, q.y - 0.06)), off: 0.003, soft: 2 });
     boot(as.feet, as.skirt ? 0.125 : 0.15);
     if (as.vest) t.wear({ mat: wool(as.vest), edge: top({ neck: 0.082, low: 1.02, open: (y) => 0.004 + 0.42 * Math.max(0, y - 1.27) }), off: 0.012, soft: 7, trim: { r: 0.003 } });
-    if (as.braces) t.wear({ mat: hide(as.braces), solid: false, edge: (q) => (q.arm > 0.42 ? -0.05 : Math.min(0.0135 - Math.abs(q.ax - 0.082 - 0.02 * Math.cos(q.a)), q.y - 1.06)), off: 0.0105, soft: 7, trim: { r: 0.0016 } });
+    // (a strap is narrower than the cloth's own corners are apart, so it is laid on the shirt, not cut from it)
+    if (as.braces) after.push(() => { for (const s of [1, -1]) t.cord([t.onto([[0.098 * s, 1.05, 0.14], [0.098 * s, 1.2, 0.15], [0.096 * s, 1.34, 0.13], [0.1 * s, 1.44, 0.07], [0.104 * s, 1.5, 0], [0.096 * s, 1.43, -0.08], [0.07 * s, 1.25, -0.13], [0.06 * s, 1.075, -0.1]], { surfaces: [{ m: t.T, pos: shirt.pos, nor: shirt.nor, e: shirt.e }], lift: t.lite ? 0.0135 : 0.0085, step: 0.018 })], hide(as.braces), { r: 0.0145, flat: 0.2, seg: 8 }); });
     const wide = as.coat ? 0.018 : 0.015; if (over) t.wear({ mat: wool(over), edge: top({ neck: 0.07, sleeve: wrist - 0.012, low: as.coat ? 1.05 : 0.93, open: (y) => 0.028 + 0.03 * ss(1.0, 1.25, y) + 0.10 * Math.max(0, y - 1.28) }), off: (q) => wide + 0.006 * ss(0.03, 0.16, q.d) * (q.arm > 0.5 ? 1 : 0) + 1.4 * (q.arm > 0.5 ? folds(q) : 0) + 0.004 * ss(1.05, 0.95, q.y), soft: 8, trim: { r: 0.0045 } });
     limbs(); if (!over || as.skirt) belt(as.skirt ? shade(as.skirt, -0.35) : '#4a372b', 0.014);
     if (as.skirt) skirt({ mat: linen(as.skirt, { side: both, band: 0.006, bandColor: shade(as.skirt, -0.35), pleat: 0.5 }), rows: 9, len: 0.088, y: 1.068, out: 0.013, count: 17, gather: 0.013, pleat: 110, flare: 0.13 });

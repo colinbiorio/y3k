@@ -42,7 +42,8 @@ export function createPerson({ who = {}, tone = '#c08a63', hair = '#1c1310', iri
   const X = (a, b, c) => [e[0] + a * k, e[1] + b * k, e[2] + c * k], N = shape.at('neck');
   if (!as) T.cord([T.onto([X(0.0185, -0.002, 0.005), X(0.025, -0.010, 0.0), X(0.032, -0.024, -0.008), X(0.036, -0.042, -0.022), X(0.036, -0.060, -0.040), X(0.033, -0.078, -0.052), [0.058, N[1] + 0.02, N[2] + 0.02], [0.07, N[1] - 0.02, N[2] + 0.02]], { lift: 0.0011 })], thread, { r: 0.0009, flat: 0.8, run: true });
   const front = [0, 0, 1];
-  return bodyOf(rig, K, { eye: eyeAt ?? e[1], cloths, grip: [0.034, -0.062, 0.004], fist: (on) => L.fist(on), frame: () => { const q = rig.head.matrixWorld.elements; front[0] = q[8]; front[1] = q[9]; front[2] = q[10]; for (const l of lays) l(front); for (const d of T.draw) d(); } });
+  const made = bodyOf(rig, K, { eye: eyeAt ?? e[1], cloths, grip: [0.034, -0.062, 0.004], fist: (on) => L.fist(on), frame: () => { const q = rig.head.matrixWorld.elements; front[0] = q[8]; front[1] = q[9]; front[2] = q[10]; for (const l of lays) l(front); for (const d of T.draw) d(); } });
+  const drop = made.dispose; made.dispose = () => { drop.call(made); B.dispose(); }; return made;
 }
 
 // a cap of felt: the head's own shape made a little larger, and a peak over the brow
@@ -59,7 +60,7 @@ const BUILDS = { even: [1, { man: 0.1 }], slight: [0.93, { man: -0.85, wide: 0.9
 const PEOPLE = { sand: { south: 0.2, nose: 0.4 }, ochre: { south: 0.35, east: 0.15, lips: 0.2 }, sienna: { south: 0.75, lips: 0.3 }, umber: { south: 1, lips: 0.4 }, pearl: { nose: 0.2, cheek: 0.2 } }, GLEAM = { rust: '#ffcf7a', indigo: '#ffd896', moss: '#ffe08a', bone: '#ffc46a', charcoal: '#ffd28a' };
 export const TALL = 0.955;                    // these bodies are drawn so much smaller than they were measured: as high as the human always stood
 export function personOf(look, { lite = false, as = null } = {}) {
-  const [tall, form] = BUILDS[look.build] || BUILDS.even, of = SKIN[look.skin] ? look.skin : 'sand', h = as ? as.seed || 1 : 1, r = (n) => { const s = Math.sin(h * 12.9898 + n * 78.233) * 43758.5453; return s - Math.floor(s); }, own = as ? { nose: r(1) * 2.4 - 0.9, jaw: r(2) * 2 - 1, brow: r(3) * 1.6 - 0.5, cheek: r(4) * 2 - 0.8, lips: r(5) * 1.8 - 1, eyes: r(6) * 2 - 1, smile: 0.15 + 0.75 * r(9), east: 0.25 * r(10), wide: 0.97 + 0.05 * r(11) } : {};
+  const [tall, form] = BUILDS[look.build] || BUILDS.even, of = SKIN[look.skin] ? look.skin : 'sand', h = as ? as.seed || 1 : 1, r = (n) => { const s = Math.sin(h * 12.9898 + n * 78.233) * 43758.5453; return s - Math.floor(s); }, own = as ? { nose: r(1) * 2.4 - 0.9, jaw: r(2) * 2 - 1, brow: r(3) * 1.6 - 0.5, cheek: r(4) * 2 - 0.8, lips: r(5) * 1.8 - 1, eyes: r(6) * 2 - 1, smile: 0.5 + 0.6 * r(9), east: 0.25 * r(10), wide: 0.97 + 0.05 * r(11) } : {};
   const who = { ...PEOPLE[of], ...form, ...own, ...(as ? { man: as.woman ? -0.9 : as.child ? 0.35 : Math.max(0.55, form.man), age: as.old ? 1 : 0.15 + 0.4 * r(7), head: as.child ? 1.1 : 1, belly: (form.belly || 0) + (as.old ? 0.25 : 0) } : {}) };
   return createPerson({ who, tone: of === 'pearl' ? '#dfc0a8' : SKIN[of], hair: as?.hair || HAIR[of], iris: as ? ['#3d2918', '#4c6a72', '#55684a', '#2e1c12'][Math.floor(r(8) * 4)] : IRIS[of], scale: TALL * tall * (as?.tall || 1), lite, style: as?.bun ? 'bun' : as?.long ? 'long' : look.hair, wear: as ? 'town' : look.clothing, dye: DYE[look.dye] || DYE.rust, gleam: GLEAM[look.dye], as, seed: h, beard: as?.beard || 0, hat: as?.hat || null, eye: 1.45 / TALL });
 }

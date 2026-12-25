@@ -38,6 +38,13 @@ export function skinStuff({ tone, lip, brow, hair, eyes, brows = 1, age = 0, bea
       vec3 q = vec3( abs( fgP.x ) - uEye.x, fgP.y - uEye.y, fgP.z - uEye.z ); float front = smoothstep( -0.05, -0.02, q.z ), k = uEye.w;
       c = mix( c, uLip * ( 0.9 + 0.2 * n2 ), smoothstep( 0.0, 1.0, vSkin.y ) * front * 0.85 );
       float mouth = ( 1.0 - fgShut ) * smoothstep( 0.3, 0.9, vSkin.y ); c *= 1.0 - 0.55 * mouth;
+      // years: the fold from the nose to the corner of the mouth, what gathers under an eye, lines over the brow and at the temple, spots
+      float yr = smoothstep( 0.4, 1.0, uFace.y ) * front; if ( yr > 0.0 ) { vec2 e = q.xy / k, a0 = vec2( -0.0135, -0.031 ), d0 = vec2( 0.0135, -0.031 ); float t0 = clamp( dot( e - a0, d0 ) / dot( d0, d0 ), 0.0, 1.0 ), wob = 0.0012 * ( n2 - 0.5 );
+        float dn = abs( length( e - a0 - d0 * t0 - vec2( 0.0035 * sin( t0 * 3.14 ), 0.0 ) ) + wob ), fold = ( 1.0 - smoothstep( 0.0, 0.0034, dn ) ) * ( 1.0 - 0.6 * t0 );
+        float bag = ( 1.0 - smoothstep( 0.0, 0.0022, abs( length( e * vec2( 0.8, 1.0 ) - vec2( 0.0, 0.002 ) ) - 0.0165 + wob ) ) ) * smoothstep( -0.006, -0.012, e.y ) * ( 1.0 - smoothstep( 0.010, 0.018, abs( e.x ) ) );
+        float fy = ( e.y - 0.044 - 0.0035 * cos( fgP.x * 70.0 ) + wob * 1.6 ) / 0.0078, fore = ( 1.0 - smoothstep( 0.0, 0.17, abs( fract( fy ) - 0.5 ) ) ) * step( 0.0, fy ) * step( fy, 3.0 ) * ( 1.0 - smoothstep( 0.022, 0.044, abs( fgP.x ) / k ) );
+        float cw = atan( e.y, e.x - 0.010 ), crow = ( 1.0 - smoothstep( 0.0, 0.16, abs( fract( cw * 3.2 + 0.5 ) - 0.5 ) ) ) * smoothstep( 0.0175, 0.021, e.x ) * ( 1.0 - smoothstep( 0.026, 0.034, e.x ) ) * ( 1.0 - smoothstep( 0.5, 0.8, abs( cw ) ) );
+        c *= mix( vec3( 1.0 ), vec3( 0.70, 0.55, 0.50 ), yr * clamp( fold * 0.75 + bag * 0.5 + fore * 0.42 + crow * 0.45, 0.0, 1.0 ) ); c *= 1.0 - yr * 0.09 * smoothstep( 0.76, 0.95, fgN( fgP * 190.0 ) ); }
       // the brows: hair by hair along an arc
       float bx = q.x / k, arc = 0.0205 + 0.0052 * ( 1.0 - pow( ( bx - 0.006 ) / 0.021, 2.0 ) ) - 0.004 * smoothstep( 0.004, 0.025, bx ), by = q.y / k - arc, wd = mix( 0.0042, 0.0016, smoothstep( -0.012, 0.027, bx ) ), b = ( 1.0 - smoothstep( wd * 0.45, wd * 1.25, abs( by ) ) ) * smoothstep( -0.0225, -0.0165, bx ) * ( 1.0 - smoothstep( 0.021, 0.0285, bx ) );
       float hairs = fgN( vec3( bx * 2600.0 + by * 2300.0, by * 420.0 - bx * 260.0, 1.0 ) ); c = mix( c, uBrow, uFace.x * front * b * mix( 0.74, 0.35 + 0.6 * smoothstep( 0.25, 0.6, hairs ), fgFine * 0.6 ) );
@@ -72,7 +79,7 @@ export function clothStuff({ color, second = null, weave = 'linen', pleat = 0, b
   const m = made(std(lite, { color, roughness, metalness: 0, side, alphaTest: edge ? 0.5 : 0 }, hide ? null : { sheen: wool ? 0.55 : 0.2, sheenRoughness: wool ? 0.5 : 0.35, sheenColor: lin(color).lerp(lin('#ffffff'), 0.35) }), 'cloth', U, {
     vp: 'attribute vec4 aCloth; attribute float aEdge; varying vec4 vCloth; varying float vEdge;', vm: 'vCloth = aCloth; vEdge = aEdge;',
     fp: 'varying vec4 vCloth; varying float vEdge; uniform vec3 uSecond; uniform vec3 uBand; uniform vec4 uCloth; uniform float uKind;',
-    color: `float fgShut = vCloth.z; if ( vEdge < 0.0 ) discard; vec2 fgC = vCloth.xy; vec3 fgC3 = vec3( fgC, uKind * 7.0 ); float fgW = length( fwidth( fgC ) ), fgFine = 1.0 - smoothstep( 0.00012, 0.00065, fgW ), fgPw = fwidth( vCloth.w ), fgSee = uCloth.x * ( 1.0 - smoothstep( 0.22, 0.7, fgPw ) );
+    color: `float fgShut = vCloth.z; if ( vEdge < 0.0 ) discard; vec2 fgC = vCloth.xy; vec3 fgC3 = vec3( fgC, uKind * 7.0 ); float fgW = length( fwidth( fgC ) ), fgFine = 1.0 - smoothstep( 0.00012, 0.00065, fgW ), fgPw = fwidth( vCloth.w ), fgSee = uCloth.x * ( 1.0 - smoothstep( 0.12, 0.36, fgPw ) );
     float fgPl = 0.5 - 0.5 * cos( 6.2831853 * ( vCloth.w + 0.22 * fgN( vec3( floor( vCloth.w ) * 3.1, fgC.y * 5.0, 2.0 ) ) ) ); float fgBand = uCloth.y > 0.0 ? smoothstep( uCloth.y + 0.0006, uCloth.y - 0.0006, abs( vEdge - uCloth.y * 2.2 ) ) : 0.0;
     vec2 fgT = uKind < 0.5 ? fgC * 1500.0 : vec2( fgC.x + fgC.y * 0.7, fgC.y ) * 620.0; float fgWv = uKind > 1.5 ? fgN( vec3( fgC * 260.0, 4.0 ) ) : ( 0.5 + 0.5 * sin( fgT.x * 3.14159 ) * sin( fgT.y * 3.14159 ) );
     { float slub = fgN( vec3( fgC.x * 26.0, fgC.y * 420.0, 3.0 ) ) * 0.5 + fgN( vec3( fgC.x * 420.0, fgC.y * 22.0, 8.0 ) ) * 0.5, big = fgN( vec3( fgC * 9.0, 5.0 ) ); vec3 c = diffuseColor.rgb;
