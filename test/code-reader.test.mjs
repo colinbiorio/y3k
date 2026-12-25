@@ -4,7 +4,7 @@
 // on the code (shell.run's own check is in code-engine.test.mjs). Each check here failed before its fix.
 import assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, realpathSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +42,19 @@ await ok('git status reads a rename\'s old path as its own field (an old name st
     const st = await gitStatus(repo);
     assert.deepEqual(st.files, [{ path: to, index: 'R', work: '.' }], `${from} -> ${to}`);
   }
+});
+
+await ok('looking at a folder\'s changes writes nothing in it, so a `git add` in that moment is not refused (0.3.56)', async () => {
+  const repo = fresh('lock');
+  g(repo, 'init', '-q'); writeFileSync(join(repo, 'a.txt'), 'a\n'); g(repo, 'add', '.'); g(repo, 'commit', '-qm', 'one');
+  // the file's time moved and its words did not: what a plain `git status` takes the lock to write down
+  utimesSync(join(repo, 'a.txt'), 1e9, 1e9);
+  const index = () => readFileSync(join(repo, '.git', 'index')).toString('hex');
+  const before = index();
+  assert.deepEqual((await gitStatus(repo)).files, []);
+  assert.equal(index(), before, 'the look wrote to the repository');
+  g(repo, 'status');
+  assert.notEqual(index(), before, 'and a plain status would have');
 });
 
 await ok('a folder refusal holds however the path is spelled, and a folder that holds home is refused', async () => {
@@ -109,6 +122,8 @@ await ok('a resume being started is one session to a second ask (two coders on o
   await sleep(20);
   const pb = engine.handle({ cmd: 'session.resume', provider: 'claude', cwd: proj, providerSessionId: id });
   const [a, b] = await Promise.all([pa, pb]);
+  // the first to write its line (a busy computer takes longer than 0.4 s to start one), then time for a second
+  for (let i = 0; i < 200 && !existsSync(spawns); i++) await sleep(50);
   await sleep(400);
   const n = existsSync(spawns) ? readFileSync(spawns, 'utf8').trim().split('\n').filter(Boolean).length : 0;
   engine.shutdown();
