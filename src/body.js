@@ -1126,6 +1126,7 @@ vec3 shapeApply(vec3 p, vec3 dir, float u, float t, float rnd, float az, float R
 
 const VERT = /* glsl */`
 
+uniform float uDay; varying float vDay;
 uniform float uTime,uAmp,uFreq,uSize,uRadius,uAudio,uGlitch,uPlasma,uPointK;
 // WHERE ALONG ITS OWN PATH THE FIELD IS. The noise used to be sampled at
 // z = uTime*uSpeed, and uSpeed eases on every mood and is kicked by every beat
@@ -1447,6 +1448,7 @@ void main(){
   // colour rather than white or nothing
   vSat=clamp(vSat + cTint.y, 0.0, 1.0);
   vVal=clamp(vVal * (1.0 + cTint.z * 0.9), 0.0, 1.0);
+  vDay=uDay*smoothstep(0.30,0.42,fract(aRand*31.7));   // the greater part of the dust, in a bright place
   vDim=clamp(1.0 - cTint.w, 0.0, 1.0);        // the dim move, spent in the fragment as alpha
   // THE FLASH: a smooth fall to 40% and back once a period, computed here from
   // uTime so the fragment needs no clock. It was a hard switch between 5% and
@@ -1462,6 +1464,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 
+varying float vDay;
 uniform float uDotFade,uPaint;
 // THE TRAIL'S TWO. uPre is 0 for the body and 1 for the trail pass: the trail
 // buffer accumulates with MAX, which ignores blend factors entirely, so its
@@ -1518,6 +1521,12 @@ void main(){
   // a bright sky the cloud reads as backlit translucent dust, not a black disc
   col += uEnvGlow * (0.35 + 0.75 * (1.0 - vShade));
   float alpha=edge*(0.40+0.60*vShade)*uDotFade*vFlash*vDim;
+  // IN DAYLIGHT IT IS COLOUR, NOT LIGHT (24 Dec 2026). Against a bright sky a field of near-white dots was all but gone.
+  // There most of them take deep ink of their own hue; the rest stay light, so it is seen before a dark hill too.
+  if (vDay > 0.001) {
+    float hi = max(col.r, max(col.g, col.b)); vec3 ink = mix(hsv2rgb(vec3(vHue, 0.78, 1.0)), col / max(hi, 1e-3), mix(0.35, 1.0, uPaint));   // a colour it was painted stays that colour
+    col = mix(col, ink * ink * mix(0.10, 0.42, vShade), vDay); alpha = mix(alpha, edge * mix(0.62, 0.95, vShade) * uDotFade * vFlash * vDim, vDay);
+  }
   col = mix(col, vGuide.rgb, vGuide.a) * vGuideE.x;
   alpha = mix(alpha, edge * 0.86, vGuide.a) * vGuideE.y;
   alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
@@ -2369,7 +2378,7 @@ export function createBody(container) {
   const _glow = new THREE.Color();
   let glowScale = 1; // settings → Room: how strongly the orb lights the walls
   function setRoomGlow(c) { _glow.set(c); }                        // where the light is going; the frame takes it there
-  function easeLight(k) { orbAmbient.color.lerp(_glow, k); orbLight.color.lerp(_glow, k); }
+  function easeLight(k) { orbAmbient.color.lerp(_glow, k); orbLight.color.lerp(_glow, k); envs.glow(orbLight.color); }
 
   // --- Room customization (settings → Room) ---------------------------------
   // brightness scales the panel albedo; grooves deepens/erases the milled seams;
@@ -2421,7 +2430,8 @@ export function createBody(container) {
     const dg = ENV_DUST_GLOW[env] || ENV_DUST_GLOW.room;
     uniforms.uEnvGlow.value.setRGB(dg[0], dg[1], dg[2]);
     if (env !== lastEnv) {
-      dissolve(); lastEnv = env;
+      if (!(String(env).startsWith('own:') && String(lastEnv).startsWith('own:'))) dissolve();   // one written place becomes another by itself
+      lastEnv = env;
       // lit panels belong to the machined walls — carried into another
       // environment they would hang mid-air as glowing rectangles
       while (lit.length) killTile(lit.pop());
@@ -2818,6 +2828,7 @@ export function createBody(container) {
     uPinchB: { value: new THREE.Vector4(0, 0, 1, 0) }, uPinchBV: { value: new THREE.Vector3() },
     uOffset: { value: new THREE.Vector3(0, 0, 0) },
     uScatter: { value: new THREE.Vector3(0, 2.4, 1.35) },   // amount, halfW, halfH — see SHAPE_GLSL
+    uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
     uPre: { value: 0 }, uInk: { value: 1 },   // the body's own pass: unchanged
     // The shape stack. uShapeTime runs off a SHARED wall clock, not uTime:
     // uTime accumulates each frame's own step per tab, so two people watching one
@@ -4010,6 +4021,8 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
+    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving);   // a film has the house lights down
+    bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
     // carry's programs are still being built, and on a machine that cannot draw into a texture.)
@@ -4662,10 +4675,14 @@ export function createBody(container) {
     // turn, so the readout names the room the person is looking at and never
     // one the presence asked for and did not get.
     room() { return lastEnv; },
+    composePlace: (id, made) => envs.compose(id, made),   // a place its AI wrote (place.mjs), under the name `own:ID`
     envThumbnails: (n) => envs.thumbnails(n), // settings → Room: a photo of each world (one task; kept for compatibility)
     // The same photographs, one world a frame, cached for the page:
     // -> Promise<Array<{ id, url }>>. What the Room tab should use.
     envThumbnailsAsync: (n) => envs.thumbnailsAsync(n),
+    placePicture: (w, h) => envs.picture(w, h),   // where it is, without it (src/places.js)
+    // what it feels now, for a body it has elsewhere (game/beside.js): its mood, its colours, and its voice while it speaks
+    heart: () => ({ mood: currentMoodName, tints: (SCHEME_BY_KEY[currentSchemeKey] || SCHEMES[0]).preview, speaking: speakingBoost > 0, level: audioLevel }),
     setMood(name) {
       currentMoodName = MOODS[name] ? name : 'calm';
       target = fullTarget(currentMoodName, currentSchemeKey);

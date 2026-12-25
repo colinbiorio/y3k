@@ -1876,6 +1876,10 @@ body.merc-sdf .sec, body.merc-sdf .sheet-head {
 .env-shot { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 9px; display: block;
   background: #0b0d11; }
 .env-shot-none { background: linear-gradient(150deg, #23272e, #0d0f13); }
+.env-own { position: relative; display: grid; }
+.env-gone { position: absolute; top: 12px; right: 12px; min-width: 28px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; background: rgba(10, 11, 14, 0.6); color: #e8ebef; font: inherit; font-size: 12px; cursor: pointer; }
+.place-form { display: flex; gap: 8px; margin: 0 0 8px; }
+.place-form .field { flex: 1; min-width: 0; }
 .env-name { font-size: 0.86rem; letter-spacing: 0.01em; padding-bottom: 2px; }
 
 /* THE READER'S VIEWPORT — the presence's eyes, not the watcher's. The frame is
@@ -6490,6 +6494,10 @@ body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"
 .holo[data-state="playing"] .holo-go { color: #e8ebef; background: none; }
 .holo[data-state="playing"] .holo-title { color: var(--muted, #9aa3ad); }
 body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.8s ease !important; }
+/* In flow (src/holo-flow.js) they may be talking, so the page is there; when they are still it steps back, and any touch brings it. */
+body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
+body.flowing-still > *:not(#stage, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
+body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
 :root[data-motion="less"] :is(.holo-pill, .holo-words.in) { animation: none; }
 .home-run .hr-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #4dd865; }

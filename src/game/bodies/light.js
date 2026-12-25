@@ -86,11 +86,12 @@ function spark() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function createLight(look, { lite = false } = {}) {
+// `live`: its mood can change (../beside.js: it is somebody's own, walking with them); `tints`: colours of its own
+export function createLight(look, { lite = false, live = false, tints = null } = {}) {
   const S = stuff(lite), K = kit(), felt = capsules(1), held = carried(), cloths = [], mine = [];
-  const [inner, second] = AURA[look.colour] || AURA.stardust, mood = MOODS[look.mood] || MOODS.calm, veil = look.veil, wake = look.wake;
+  const [inner, second] = tints || AURA[look.colour] || AURA.stardust, of = MOODS[look.mood] || MOODS.calm, mood = { ...of, bob: [...of.bob], head: [...of.head] }, veil = look.veil, wake = look.wake;
   const group = new THREE.Group(), rig = node(group), tilt = node(rig, [0, HIP, 0]), form = node(tilt), head = node(form, [0, NECK, 0]);
-  const M = { body: lumen(inner, second), veil: lumen(inner, second, { base: 0.16, power: 1.6, prism: 0.22, lines: 1 }), core: S.glow(shade(inner, 0.6)), bright: S.glow(second), air: aura(second, 0.42, 1.8) };
+  const M = { body: lumen(inner, second, live ? { base: 0.34, power: 1.25 } : {}), veil: lumen(inner, second, { base: live ? 0.22 : 0.16, power: 1.6, prism: 0.22, lines: 1 }), core: S.glow(shade(inner, 0.6)), bright: S.glow(second), air: aura(second, 0.42, 1.8) };
   const lit = [M.body, M.veil], c0 = new THREE.Color(inner), c1 = new THREE.Color(second);
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -164,7 +165,7 @@ export function createLight(look, { lite = false } = {}) {
     K.put(head, M.air, placed(new THREE.CircleGeometry(0.17, 32), [0, 0.11, -0.072]));
   }
   // thinking: three motes go round its head
-  const orbit = mood.motes ? node(form, [0, NECK + 0.14, 0]) : null;
+  const orbit = mood.motes || live ? node(form, [0, NECK + 0.14, 0]) : null;
   if (orbit) for (let i = 0; i < 3; i++) { const a = i * TAU / 3; K.put(orbit, M.bright, placed(ball([0.012, 0.012, 0.012], 8), [0.16 * Math.cos(a), 0.03 * Math.sin(2 * a + 1), 0.16 * Math.sin(a)])); }
 
   // ── what it leaves where it has been. All of it is in the world's numbers, and goes with the origin.
@@ -234,7 +235,7 @@ export function createLight(look, { lite = false } = {}) {
   function carry(fl, fall, lf) {
     const out = (veil === 'wings' ? Math.max(mood.out, 0.95) : mood.out) + 0.45 * fall, back = 0.5 * fl * Math.cos(out);
     for (const a of arms) {
-      const hand = mood.hand && a.sd > 0 ? 1 : 0;                      // listening: one hand a little raised
+      const hand = a.sd > 0 ? +mood.hand || 0 : 0;                      // listening: one hand a little raised
       a.sh.rotation.set(mood.fwd - 0.3 * hand + back, 0, a.sd * out);
       a.el.rotation.set(-(mood.bend + 1.15 * hand) * (1 - 0.5 * fl), 0, -a.sd * mood.inw);
     }
@@ -246,8 +247,17 @@ export function createLight(look, { lite = false } = {}) {
     }
     head.rotation.set(mood.head[0] - 0.55 * lf, 0, mood.head[1]);
   }
+  // what it feels, changing (`live`): each number goes over to the new mood's; `voice` is how loud it speaks
+  let voice = 0, feels = '';
+  function feel(name, level, dt) {
+    const to = MOODS[name] || MOODS.calm, k = 1 - Math.exp(-2.6 * dt);
+    voice += (Math.min(1, Math.max(0, level || 0)) - voice) * (1 - Math.exp(-14 * dt));
+    for (const n of ['pulse', 'gain', 'out', 'fwd', 'bend', 'inw', 'warm', 'hand']) mood[n] = (+mood[n] || 0) + ((+to[n] || 0) - (+mood[n] || 0)) * k;
+    for (const n of ['bob', 'head']) for (const i of [0, 1]) mood[n][i] += (to[n][i] - mood[n][i]) * k;
+    if (feels !== name) { feels = name; mood.band = to.band; mood.spin = to.spin; if (orbit) orbit.visible = !!to.motes; }
+  }
   const pose = { falls: [], speed: 0, state: 'ground' }, tq = new THREE.Quaternion();
-  let lean = 0, bank = 0, dip = 0, flow = 0, was = null, beat = 0, gone = 0, fw = 1, sw = 0;
+  let lean = 0, bank = 0, dip = 0, flow = 0, was = null, beat = 0, sway = 0, gone = 0, fw = 1, sw = 0;
   const self = {
     group, scale: 1, shade: 0.3, world: held.world, capsule: felt.capsule, shapes: felt.shapes,
     // a landing: it dips, and comes back up
@@ -256,7 +266,7 @@ export function createLight(look, { lite = false } = {}) {
     // `falls`: where the water should ring under it ([x, z]), which is nowhere unless rings are its wake.
     step(b, dt, at) {
       held.moved(at, dt);
-      t += dt; beat += dt * TAU * mood.pulse;
+      t += dt; beat += dt * TAU * mood.pulse; sway += dt * TAU * mood.bob[1];
       const st = stateOf(b), hv = Math.hypot(b.v[0], b.v[2]), k = (r) => 1 - Math.exp(-r * dt), cs = Math.cos(b.yaw), sn = Math.sin(b.yaw);
       if (hv > 0.05) { fw = (b.v[0] * sn + b.v[2] * cs) / hv; sw = (b.v[0] * cs - b.v[2] * sn) / hv; }
       dip *= Math.exp(-8 * dt);
@@ -266,14 +276,14 @@ export function createLight(look, { lite = false } = {}) {
       was = b.yaw;
       const pulse = Math.sin(beat), fall = st === 'air' ? sat(-b.v[1] / 7) : 0;
       rig.position.set(at[0], at[1], at[2]); rig.rotation.y = b.yaw;
-      tilt.position.y = HIP - dip + mood.bob[0] * Math.sin(TAU * mood.bob[1] * t) * (1 - 0.6 * flow);
+      tilt.position.y = HIP - dip + mood.bob[0] * Math.sin(sway) * (1 - 0.6 * flow);
       tilt.rotation.set(lean * fw, 0, -bank - lean * sw);                 // it leans the way it goes, whichever way it faces
       carry(flow, fall, lean * Math.max(0, fw));
-      core.scale.setScalar(1 + 0.1 * pulse); if (turns) core.rotation.y = (mood.spin || 1.1) * t;
+      core.scale.setScalar(1 + 0.1 * pulse + 0.7 * voice); if (turns) core.rotation.y = (mood.spin || 1.1) * t;
       if (orbit) orbit.rotation.y = 1.6 * t;
-      const gain = mood.gain * (1 + 0.07 * pulse), sweep = mood.band ? (0.4 * t) % 1.6 : -1;
+      const gain = mood.gain * (1 + 0.07 * pulse) + 0.5 * voice, sweep = mood.band ? (0.4 * t) % 1.6 : -1;
       for (const m of lit) { m.uniforms.gain.value = gain; m.uniforms.sweep.value = sweep; m.uniforms.foot.value = at[1]; }
-      if (mood.warm) M.body.uniforms.inner.value.copy(c0).lerp(c1, mood.warm * (0.5 + 0.5 * pulse));
+      if (mood.warm > 0.01 || live) M.body.uniforms.inner.value.copy(c0).lerp(c1, (mood.warm || 0) * (0.5 + 0.5 * pulse));
       rig.updateMatrixWorld(true);
 
       if (motes) motes(dt, hv);
@@ -289,6 +299,7 @@ export function createLight(look, { lite = false } = {}) {
   K.build();
   if (wake === 'echo') echo = echoes();
   const fig = bodyOf(self, K, { eye: 1.56, cloths, hand: arms[1].el, grip: [0, -(FORE + 0.045), 0.006] });          // held at the forearm's end, where its light gathers
+  fig.feel = feel; if (live && orbit) orbit.visible = !!mood.motes;
   const end = fig.dispose;
   fig.dispose = () => { end(); for (const x of mine) x.dispose(); };
   return fig;

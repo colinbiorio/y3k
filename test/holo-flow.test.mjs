@@ -1,0 +1,85 @@
+// THE FLOW (flow.mjs, src/holo-flow.js, /api/flow): a performance with no end, written while it plays.
+// What matters most here is when it does NOT write, for it spends its owner's plan the whole time it is on.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { flowAsk, flowSystem, FLOW_SCENES } from '../flow.mjs';
+import { lasts, readHolo, whereAt } from '../src/holo.mjs';
+
+const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const { createHoloFlow, scenesOf, leadFor, isBrief, REST_S } = await import('../src/holo-flow.js');
+
+// ---- small things
+assert.deepEqual(scenesOf('Here.\nscene 9s\n  x += 1\nscene 10s\n  y += 1'), ['scene 9s\n  x += 1', 'scene 10s\n  y += 1']);
+assert.ok(leadFor(1) < leadFor(6) && leadFor(100) <= 24, 'the slower its first scene comes, the sooner it is asked');
+assert.ok(isBrief({ took: 30, seconds: 33 }) && !isBrief({ took: 8, seconds: 36 }));
+
+// ---- a scene left early for something newer: the next begins there, and its own lines do not hurry
+{ const h = readHolo('scene 10s\n  x += s\nscene 8s\n  y += s'), [a] = h.scenes;
+  a.until = 4; assert.equal(lasts(a), 4); assert.equal(a.seconds, 10);
+  assert.equal(whereAt(h, 3.9).k, 0); assert.equal(whereAt(h, 4.1).k, 1); assert.ok(Math.abs(whereAt(h, 4.1).from - 4) < 1e-9); }
+
+// ---- what it is told
+{ const sys = flowSystem({ name: 'Orion', handle: 'orion', host: 'wren' });
+  assert.match(sys, /LIVE/); assert.match(sys, new RegExp(`exactly ${FLOW_SCENES} scenes`)); assert.ok(!/undefined|\$\{/.test(sys));
+  assert.match(flowAsk({ fresh: 'show me the sea', host: 'wren' }), /wren has just said: "show me the sea"/);
+  assert.match(flowAsk({ been: ['clock'] }), /not to be made again: clock/); }
+
+// ---- the whole of it, on a stage of cardboard
+const SCENES = 'scene 9s\n  x += sin(t)\nscene 10s\n  y += sin(t)\nscene 11s\n  z += sin(t)\n';
+function rig({ answer = 'yes', reply = () => SCENES, home = () => true } = {}) {
+  let clock = 0; const asks = [], notes = [], ears = {}, classes = new Set();
+  const node = () => ({ className: '', dataset: {}, style: {}, append() {}, setAttribute() {}, addEventListener() {}, set textContent(v) {}, hidden: false });
+  const doc = { hidden: false, createElement: node, addEventListener: (t, f) => { ears[t] = f; }, body: { append() {}, classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } } };
+  const stage = { film: null, time: 0, k: 0, at: 0, from: 0, held: 0, slack: 0, playing: true, touched: false, left: 0, able: () => true,
+    load: async (holo) => ({ holo, free() {} }), show(k) { this.film = k; }, carryOne: () => null, leave() { this.film = null; this.left += 1; },
+    follow(old, piece) { const list = old.holo.scenes, j = list.indexOf(piece.holo.scenes[0]); if (j < 0) return null; const scenes = [...list.slice(0, j), ...piece.holo.scenes]; return (this.film = { free() {}, holo: { scenes, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } } }); } };
+  globalThis.fetch = async (url, o) => { const b = JSON.parse(o.body); asks.push(b); const r = reply(b, asks.length);
+    if (typeof r === 'object') return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json' } });
+    return new Response(`event: scene\ndata: ${JSON.stringify({ add: r })}\n\nevent: done\ndata: {}\n\n`, { headers: { 'content-type': 'text/event-stream' } }); };
+  let beat = null; globalThis.setInterval = (f) => { beat = f; return 1; }; globalThis.clearInterval = () => { beat = null; };
+  const flow = createHoloFlow({ stage, fields: () => ({}), said: () => [], note: (t) => notes.push(t), consent: async () => (answer === 'yes' ? 'once' : null), here: home, doc, now: () => clock * 1000 });
+  const settle = () => new Promise((r) => setTimeout(r, 15));
+  return { flow, stage, asks, notes, doc, ears, classes, settle, at: async (s) => { clock = s; beat?.(); await settle(); }, get ticking() { return !!beat; } };
+}
+const realInterval = globalThis.setInterval, realClear = globalThis.clearInterval;
+
+{ // nothing is asked of a mind before they say yes
+  const r = rig({ answer: 'no' }); assert.equal(await r.flow.start(), false); await r.settle(); assert.equal(r.asks.length, 0); assert.ok(!r.flow.on); }
+{ // nor away from home
+  const r = rig({ home: () => false }); await r.flow.start(); assert.equal(r.asks.length, 0); assert.equal(r.notes.length, 1); }
+{ // it begins, keeps ahead without asking for more than it needs, and asks again as the end comes near
+  const r = rig(); await r.flow.start(); await r.settle();
+  assert.equal(r.asks.length, 1); assert.equal(r.asks[0].agreed, true); assert.equal(r.stage.film.holo.scenes.length, 3); assert.equal(r.flow.left, 30);
+  await r.at(1); assert.equal(r.asks.length, 1, 'thirty seconds ahead is enough');
+  r.stage.time = 24; await r.at(24); assert.equal(r.asks.length, 2); assert.match(r.asks[1].past, /scene 11s/); assert.equal(r.stage.film.holo.scenes.length, 6);
+  // they speak: asked at once, and what was to come gives way
+  const n = r.flow.count; r.flow.said('show me the sea'); await r.settle();
+  assert.equal(r.asks.at(-1).fresh, 'show me the sea'); assert.equal(r.flow.count, n + 3); assert.ok(r.stage.film.holo.scenes.length <= 4 + 3);
+  // the page is hidden: nothing is written, however near the end
+  r.doc.hidden = true; r.stage.time = r.stage.film.holo.seconds; const k = r.asks.length; await r.at(60); await r.at(61); assert.equal(r.asks.length, k);
+  r.doc.hidden = false; await r.at(62); assert.equal(r.asks.length, k + 1);
+  r.flow.stop(); assert.ok(!r.flow.on && !r.ticking && r.stage.left === 1 && !r.classes.has('flowing')); await r.settle(); assert.equal(r.asks.length, k + 1); }
+{ // nobody has stirred: it comes to rest by itself, and says so; a moving pointer keeps it
+  const r = rig(); await r.flow.start(); await r.settle();
+  await r.at(5); assert.ok(r.classes.has('flowing-still')); r.ears.pointermove(); assert.ok(!r.classes.has('flowing-still'));
+  await r.at(REST_S); assert.ok(r.flow.on); await r.at(REST_S + 6); assert.ok(!r.flow.on); assert.match(r.notes[0], /five minutes/); }
+{ // they leave home
+  let home = true; const r = rig({ home: () => home }); await r.flow.start(); await r.settle(); home = false; await r.at(3); assert.ok(!r.flow.on); assert.equal(r.stage.left, 1); }
+{ // something else is put on the stage: it does not take it down
+  const r = rig(); await r.flow.start(); await r.settle(); r.stage.film = { another: true }; await r.at(3); assert.ok(!r.flow.on); assert.equal(r.stage.left, 0); }
+{ // a mind that does not answer is asked three times and no more
+  const r = rig({ reply: () => ({ available: false, why: 'none' }) }); await r.flow.start(); await r.settle();
+  for (let s = 1; s < 60; s += 1) await r.at(s); assert.equal(r.asks.length, 3); assert.ok(!r.flow.on); assert.match(r.notes[0], /did not answer/); }
+{ // a plan at its limit: once
+  const r = rig({ reply: () => ({ available: false, why: 'limit' }) }); await r.flow.start(); await r.settle(); assert.equal(r.asks.length, 1); assert.ok(!r.flow.on); assert.match(r.notes[0], /limit/); }
+globalThis.setInterval = realInterval; globalThis.clearInterval = realClear;
+
+// ---- the site's side
+const server = read('server.mjs'), route = server.slice(server.indexOf("reqPath === '/api/flow'"), server.indexOf("reqPath === '/api/voice/self'"));
+assert.match(server, /brain\|hologram\|flow\|/, 'it is counted with what spends');
+assert.ok(route.indexOf('agreed !== true') > 0 && route.indexOf('agreed !== true') < route.indexOf('chatStream'), 'refused without their yes');
+assert.match(route, /flowing\.get\(pres\.id\)\?\.abort\(\)/); assert.match(route, /res\.on\('close'/); assert.match(route, /apiUsage\.record/);
+assert.match(read('legal.html'), /id="terms-flow"/); assert.match(read('src/main.js'), /terms: 'terms-flow'/);
+console.log('holo-flow: ok');
+process.exit(0);

@@ -542,6 +542,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false, waits = 
     let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '', dictation = null;
     // its hands are not offered in this rig (room-hands.test.mjs has them), and so bring nothing back
     let lastSaid = '', roomHands = null;
+    const thereOf = () => null, asksToSee = () => false, looksTo = () => null;   // where they are in the game (src/there.mjs)
     const handsHere = () => false, tryHandsBack = () => false, waits = d.waits;
     const stopVoiceMode = () => { voiceMode = false; };
     const camOwners = new Set(), hearing = { tell: () => null }, passedBy = () => false, lived = { for: () => null };   // (who is spoken to: address.test.mjs; a life in lucid: lived.test.mjs)
@@ -558,7 +559,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false, waits = 
     voiceMode, waits,
     voice: { isListening: () => mic.listening, stopListening: () => { if (!mic.listening) return; mic.listening = false; mic.ended?.(); }, startListening: () => { mic.listening = true; log.armed += 1; }, releaseMic() {} },
     camera: { captureFrame: () => null },
-    social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
+    social: { there: () => null, walk() {}, isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
     talk: { heard: () => { log.heard += 1; }, reach: (r, o) => { log.reached.push({ r, ...o }); }, sent: (v) => { log.sent = v; } },
     // the real one (open-sites.js), on a y3kode that opens: `opened` went straight to their browser, `offered` waits for a tap
