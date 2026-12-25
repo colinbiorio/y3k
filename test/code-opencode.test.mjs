@@ -7,6 +7,7 @@
 // `opencode serve` (test/fakes/opencode.mjs), and the rules the adapter fixes
 // before OpenCode ever starts. The real binary is exercised by
 // scripts/code-real-opencode.mjs (a stand-in model, no provider called).
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -109,7 +110,7 @@ console.log('\na subagent, in a session of its own:');
   await until((e) => e.type === 'session.ready');
   assert.equal(a.send({ text: 'look around' }).ok, true);
   const ask = await until((e) => e.type === 'permission.request');
-  const log = () => readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const log = () => rowsOf(LOG);
 
   await ok('its command asks on a card, and the person\'s answer reaches OpenCode', async () => {
     assert.deepEqual([ask.requestId, ask.kind, ask.preview.command, ask.callId], ['per_child1', 'bash', 'ls', 'call_ls']);

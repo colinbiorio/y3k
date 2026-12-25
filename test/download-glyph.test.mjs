@@ -21,7 +21,7 @@ let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-const FOLDER = 'https://github.com/colinbiorio/y3k/releases/latest/download';
+const FOLDER = 'https://github.com/colinbiorio/yearthreethousand/releases/latest/download';
 const MAC_ARM = { os: 'mac', arch: 'arm64', sure: true };
 
 console.log('\nwhere a press goes (downloadTarget):');
@@ -42,7 +42,7 @@ await ok('else the page the site says the app is on', () => {
   assert.equal(downloadTarget({ appUrl: 'https://example.com/app', builds: appBuilds(FOLDER) }, { os: 'ios', arch: null }), 'https://example.com/app');
 });
 await ok('else the newest release, whatever else is missing', () => {
-  assert.equal(RELEASES, 'https://github.com/colinbiorio/y3k/releases/latest');
+  assert.equal(RELEASES, 'https://github.com/colinbiorio/yearthreethousand/releases/latest');
   for (const [s, p] of [[null, null], [undefined, MAC_ARM], [{}, MAC_ARM], [{ builds: appBuilds('') , appUrl: null }, MAC_ARM],
     [{ builds: appBuilds(FOLDER) }, null], [{ builds: appBuilds(FOLDER) }, { os: 'android', arch: null }], [{ builds: 'nonsense', appUrl: 7 }, MAC_ARM]]) {
     assert.equal(downloadTarget(s, p), RELEASES, JSON.stringify([s, p]));

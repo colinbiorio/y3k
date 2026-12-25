@@ -32,6 +32,7 @@ import { enabled as computerEnabled, setEnabled as setComputerEnabled, onSwitche
 import { glassSelectAll } from './glass-select.js';
 import { getControls, setControl } from './controls.js';
 import { animate, reducedMotion } from './motion.js';
+import { endsOf, endsLine, hasEnded } from './voice-ends.mjs';
 import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voiceSpoke, lastRefusal, watchRefusal, refusalLine, canHearHere, hearsHere, setHearsHere } from './voice.js';
 import { rankVoices, pickVoice, voiceLabel } from './voice-pick.mjs';
 import { kokoro, kokoroVoiceOf, KOKORO_VOICES, sizeLine, toWav } from './kokoro.js';
@@ -82,8 +83,8 @@ function pickDefaultModel(prov, models, free) {
   if (prov === 'anthropic') return ids.find((id) => id.includes('opus-4-8')) || ids.find((id) => id.includes('sonnet-4-6')) || ids[0];
   // OpenRouter ids are vendor-qualified, so match the qualified id — a bare
   // /gpt-4o-mini/ test would also hit 'azure/gpt-4o-mini' and friends.
-  if (prov === 'openrouter') return ids.find((id) => id === 'openai/gpt-4o-mini') || ids.find((id) => /claude.*sonnet/.test(id)) || ids[0];
-  return ids.find((id) => /gpt-4o-mini/.test(id)) || ids.find((id) => /gpt-4o/.test(id)) || ids[0];
+  if (prov === 'openrouter') return ids.find((id) => id === 'openai/gpt-6-luna') || ids.find((id) => id === 'openai/gpt-4o-mini') || ids.find((id) => /claude.*sonnet/.test(id)) || ids[0];
+  return ids.find((id) => id === 'gpt-6-luna') || ids.find((id) => /gpt-4o-mini/.test(id)) || ids.find((id) => /gpt-4o/.test(id)) || ids[0];
 }
 // WHAT A FREE MODEL ALLOWS, said where the model is chosen (2026-10-26):
 // OpenRouter's free models answer a number of requests a day (50, or 1,000
@@ -725,8 +726,10 @@ function kommandPane() {
           '<h4>Its voice</h4>' +
           '<div class="muted">The voice your presence speaks with. Choose a service and paste its API key, which is stored in this browser only and removed when you sign out. Without a key, the browser\'s built-in voice is used, or Kokoro, a free voice that runs on this device.</div>' +
           '<div class="row"><span>Service</span><select id="voice-provider">' +
-            Object.entries(VOICE_SERVICES).map(([id, v]) => '<option value="' + id + '">' + v.name + '</option>').join('') +
+            // one that is closing is not offered to anybody new
+            Object.entries(VOICE_SERVICES).filter(([id]) => !endsOf(id) || browsing === id || getVoiceKey(id)).map(([id, v]) => '<option value="' + id + '">' + v.name + (endsOf(id) ? (hasEnded(id) ? ' (closed)' : ` (until ${endsOf(id).day})`) : '') + '</option>').join('') +
           '</select></div>' +
+          '<div id="voice-ends" class="muted" role="status" hidden></div>' +
           '<label class="field"><input id="voice-key" aria-label="ElevenLabs API key" type="password" placeholder="ElevenLabs API key" autocomplete="off" spellcheck="false" /></label>' +
           '<div class="row" id="voice-model-row" hidden><span>Model</span><select id="voice-model"></select></div>' +
           '<div id="voice-status" class="muted"></div>' +
@@ -776,7 +779,7 @@ function kommandPane() {
           '<div class="muted">The environment your presence lives in and how it looks. Changes apply immediately and are saved in this browser.</div>' +
           '<form id="place-form" class="place-form"><label class="field"><input id="place-wish" type="text" maxlength="400" autocomplete="off" placeholder="A harbour at dusk, lamps on the water" aria-label="A place for your presence to make"></label><button type="submit">Make a place</button></form>' +
           '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk, or from a picture you give it there.</div>' +
-          tog('place-heard', 'The world can be heard', 'The sea, rain, wind, a fire or birds, quietly, when they are in the place you are in. A place is silent while your microphone is open.') +
+          tog('place-heard', 'The world can be heard', 'The sea, rain, wind, a fire or birds, quietly, when they are in the place you are in, and the open world in games. A place is silent while your microphone is open.') +
           tog('place-looks', 'It looks at what it made', 'Once a place stands, a picture of it goes to your presence\u2019s mind, and it mends what did not come out. One more request for each place it makes.') +
           '<div id="env-picker" class="env-picker"></div>' +
           '<h4>Appearance</h4>' +
@@ -2356,6 +2359,7 @@ function kommandPane() {
       const svc = VOICE_SERVICES[p];
       const seq = ++listSeq;
       const list = $('voice-list');
+      const ends = $('voice-ends'); if (ends) { ends.textContent = endsLine(p, svc.name); ends.hidden = !ends.textContent; }
       $('design-sec').hidden = p !== 'elevenlabs';
       let data = { available: false, voices: [] };
       try { data = await fetch('/api/voice/list?provider=' + p, { headers: voiceKeyHeader(p) }).then((r) => r.json()); } catch { data = { available: false, voices: [], error: 'unreachable' }; }

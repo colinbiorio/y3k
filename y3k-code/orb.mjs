@@ -170,8 +170,9 @@ export const SELF_TOOL_IDS = [...SELF_TOOLS, LIST_TOOL].map((t) => `mcp__${ORB_S
 export const EARLIER_TOOL = {
   name: 'earlier',
   title: 'Look earlier in this conversation',
-  description: 'Search this conversation\'s own full record, from before the room was last made too: what the person said, what you said, what you ran and what it answered. A summary keeps the plan and loses the exact thing, so when you need a number a check gave, why something failed, a path, a line or a command you had, look here before you run or read it all again. Give a few words that would have stood together there, names and numbers best. It answers with up to six short passages.',
-  inputSchema: { type: 'object', properties: { query: { type: 'string', maxLength: QUERY_MAX, description: 'A few words that were there, such as a file name and the error.' } }, required: ['query'], additionalProperties: false },
+  description: 'Search this conversation\'s own full record, from before the room was last made too: what the person said, what you said, what you ran and what it answered. A summary keeps the plan and loses the exact thing, so when you need a number a check gave, why something failed, a path, a line or a command you had, look here before you run or read it all again. Give a few words that would have stood together there, names and numbers best. It answers with up to six short passages, each with a mark; give a mark as `open` to read that one whole. It is this conversation\'s transcript, already sorted: about a second, and far less of your room than reading the transcript file.',
+  inputSchema: { type: 'object', properties: { query: { type: 'string', maxLength: QUERY_MAX, description: 'A few words that were there, such as a file name and the error.' }, open: { type: 'string', maxLength: 20, description: 'The mark of a passage found, such as #ab12-345, to read it whole. Alone, without a query.' } }, additionalProperties: false },
+  _meta: { 'anthropic/alwaysLoad': true },   // (0.3.58: Claude Code holds a server's tools back until each is searched for)
   annotations: { title: 'Look earlier in this conversation', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 export const EARLIER_TOOL_ID = `mcp__${ORB_SERVER}__earlier`;
@@ -439,7 +440,11 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
         if (p.name === PUSH_TOOL.name && pushes(sid)) return result(id, await pushCall(sid, id, p.arguments, ctx));
         if (p.name === EARLIER_TOOL.name && recalls(sid)) {
-          const q = p.arguments?.query;
+          const q = p.arguments?.query, mark = p.arguments?.open;
+          if (typeof mark === 'string' && mark.trim()) {
+            let w; try { w = await earlier(sid, null, mark); } catch { w = { ok: false, error: 'The record could not be read just now.' }; }
+            return result(id, { content: [{ type: 'text', text: earlierText(w) }], isError: !w.ok });
+          }
           if (typeof q !== 'string' || !q.trim() || q.length > QUERY_MAX) return result(id, { content: [{ type: 'text', text: `Say what to look for, in under ${QUERY_MAX} characters.` }], isError: true });
           let r; try { r = await earlier(sid, q); } catch { r = { ok: false, error: 'The record could not be read just now.' }; }
           return result(id, { content: [{ type: 'text', text: earlierText(r) }], isError: !r.ok });

@@ -6,6 +6,7 @@
 // when the limit resets, as an automatic line, picking the conversation up first if it has ended.
 // The real engine, with the fake Claude Code (test/fakes/claude.mjs: its second turn is refused by the plan, the reset
 // an HOUR away) and a clock of the test's own for the waker: nothing here waits for a reset in real time.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +33,7 @@ const repo = join(base, 'repo');
 mkdirSync(repo);
 const LOG = join(base, 'fake.log');
 const env = { ...process.env, FAKE_CLAUDE_LOG: LOG, CLAUDE_CONFIG_DIR: join(base, 'claude-home'), FAKE_CLAUDE_LIMIT_TURNS: '1', FAKE_CLAUDE_LIMIT_RESET_MS: String(HOUR) };
-const logged = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const logged = () => rowsOf(LOG);
 const watchdog = setTimeout(() => { console.error('watchdog'); process.exit(3); }, 150000);
 
 // THE TEST'S OWN CLOCK for the waker: time moves only when the test says, and what is due then runs

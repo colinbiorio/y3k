@@ -42,8 +42,10 @@ export function whenOf(at, now = Date.now()) {
   const today = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
   return today ? clock : `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === n.getFullYear() ? '' : ` ${d.getFullYear()}`}, ${clock}`;
 }
-export const stamp = (it, cls = 'it-at') => (it && Number.isFinite(it.at) && it.at > 0
-  ? h('time.' + cls, { datetime: new Date(it.at).toISOString(), title: new Date(it.at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' }) }, whenOf(it.at))
+const hasAt = (it) => !!it && Number.isFinite(it.at) && it.at > 0;
+const wholeWhen = (at) => new Date(at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' });
+export const stamp = (it, cls = 'it-at') => (hasAt(it)
+  ? h('time.' + cls, { datetime: new Date(it.at).toISOString(), title: wholeWhen(it.at) }, whenOf(it.at))
   : null);
 
 // How long: whole seconds while it runs (a clock that ticks), tenths once done.
@@ -211,7 +213,8 @@ function toolCard(it, ctx) {
   const done = it.status === 'ok' || it.status === 'error';
   const openDefault = ((it.tkind === 'edit' || it.tkind === 'write') && (done || it.status === 'running'))
     || it.tkind === 'task' || (it.tkind === 'bash' && it.status !== 'ok' && it.status !== 'waiting') || it.status === 'error';
-  const head = h('span.tl-head',
+  // (the time is held on the whole head too: in a narrow card it gives its room to the title, styles.css .tl-at)
+  const head = h('span.tl-head', hasAt(it) ? { title: wholeWhen(it.at) } : null,
     icon(KIND_ICON[it.tkind] || 'dot', 'tl-ic k-' + it.tkind),
     h('span.tl-name', it.tkind === 'mcp' ? it.name.replace(/^mcp__/, '').replace(/__/, ' · ') : it.name),
     h('span.tl-title', it.title && it.title !== it.name ? it.title : ''),
@@ -435,6 +438,9 @@ function patchAssistant(it, el, ctx) {
     prev = v.el;
   }
   for (const [i, v] of V.blocks) if (!seen.has(i)) { v.el.remove(); V.blocks.delete(i); }
+  // a reply that says nothing (thinking kept to itself, before a tool) is not drawn: it stood as an empty bubble with a
+  // time in it, one between every two tools
+  el.hidden = !V.blocks.size;
   if (it.done && it.parentUid == null && !V.pass) {
     const said = it.blocks.filter((b) => b.kind === 'text').map((b) => b.text).join('\n\n').trim();
     const p = passButton(ctx, 'orion', ctx.companionName, said);

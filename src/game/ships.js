@@ -70,6 +70,8 @@ export const DHOW_HULL = {
   depth: (u) => 2.6 * Math.pow(Math.sin(Math.PI * (0.05 + 0.9 * u)), 0.5),
 };
 DHOW_HULL.deck = (u) => DHOW_HULL.sheer(u) - 0.18;
+// its crates, as they are drawn and as they are solid: [x, z, wide, high, long]; none where a body steps off the helm
+export const DHOW_CARGO = [[-1.55, -1.6, 1.5, 1.1, 2.2], [1.6, 0.4, 1.4, 0.95, 1.3], [1.75, 2.7, 1.1, 0.8, 1.2], [-1.5, 0.9, 1.0, 0.7, 1.0]];
 export const DHOW = {
   length: 28, beam: 7,
   keel: 1.8, hover: 3.0,
@@ -401,11 +403,12 @@ export function shipBoxes(kind) {
       ...[1, -1].flatMap((sd) => [box(sd > 0 ? 0.5 : -1.7, sd > 0 ? 1.7 : -0.5, -0.04, 0.16, -3.8, -1.55), box(sd > 0 ? 1.7 : -2.95, sd > 0 ? 2.95 : -1.7, 0, 0.18, -4.15, -2.9)])];
   } else if (kind === 'dhow') {
     // its belly in slices along it, each as wide as the hull there and topped by the deck; the stern cabin, whose roof
-    // holds the helm; the two masts
+    // holds the helm; the two masts; its crates
     const H = DHOW_HULL, L = DHOW.length, U0 = -L / 2;
     B = [...slices(40, U0, U0 + L, (u, a, b) => sym(H.halfW(u) * 0.97, H.sheer(u) - H.depth(u), H.deck(u), a, b)),
       sym(2.05, H.deck(0.05), DHOW.seat[1] - 0.04, U0 + 0.55, DHOW.seat[2] + 0.9),
-      sym(0.22, 0, 16, 2.78, 3.22), sym(0.22, 0, 11, -4.72, -4.28)];
+      sym(0.22, 0, 16, 2.78, 3.22), sym(0.22, 0, 11, -4.72, -4.28),
+      ...DHOW_CARGO.map(([x, z, w, h, d]) => { const y = H.deck((z - U0) / L); return box(x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2); })];
   } else if (kind === 'ark') {
     // its spine (a walk along its crest, wider below), the floor of its dome on the prow, its ring all round (a ring is the
     // same turned, so it is solid standing still), its four engines in a cross
