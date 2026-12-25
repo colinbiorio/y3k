@@ -9,6 +9,7 @@ light, home again; from the map too. **Not built:** any ground but the island's,
 (`universe.mjs`): what is below about those is the design.
 
 - `door.js` is all that `../view.js` holds of it (its lines there are marked SPACE); the rest is fetched by the first ship to climb.
+- `voyage.mjs` what a way truly passes and when, the telescope's numbers, the log; `ashore.mjs` a line on the site when the ship is in: pure, `test/voyage.test.mjs`.
 - `sol.mjs` where everything is, `flight.mjs` the ship and its journeys, `site.mjs` the name of a place: pure, `test/space.test.mjs`.
 - To another star: `../stars/` (its README). `space.js` then holds another star's system in `sys`, and `X` while it crosses.
 - `draw.js` the sky and the worlds; `space.js` the ship, the names, the list, the way home, what is kept (`y3k.space`).

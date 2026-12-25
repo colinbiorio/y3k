@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
+- **2026-12-25** (latest) — **The voyage: what a flight of hours is like** (`src/game/space/voyage.mjs`, `ashore.mjs`; GAME.md "The voyage"). A
+  journey between worlds takes as long as light does, four hours to Neptune, and nothing happened on it. Now the ship has a telescope (F, or
+  its button): Jupiter's bands, Saturn's rings, the Sun's spots, the moons beside them, each as it was when its light set out, and said to be
+  behind another world when it is. It has a log (G) of what the way truly passes and when, reckoned from the real orbits: the paths of the
+  planets, the nearest worlds, half way, the minute the place ahead stops being a star. Each is said as it comes. Whoever was away is told
+  what was passed without them, and when the ship arrives while they are elsewhere on the site a line says so. With the site closed nothing is
+  sent. The person's AI is told all of it. Far worlds are drawn more finely, reckoned from the line to their middle. Not tried on a real
+  phone. Test: `test/voyage.test.mjs`.
+- **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
   its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
   night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
   stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
