@@ -45,7 +45,7 @@ export const EVENTS = [
   'orb.move',
   // its own memory, for the one who codes (orb.mjs, 0.3.26): the page keeps or recalls and answers self.done; a line
   // kept is said to the conversation
-  'self.ask', 'self.kept',
+  'self.ask', 'self.kept', 'self.want',   // (self.want, 0.3.67: the engine asks the page for the memory before it picks a conversation up itself)
   // the orb's hands on this computer (computer.mjs): shown before each action; (0.3.40) each shown step's end, and
   // while an empty keystroke may be waiting on macOS's question (for the y3k app's window over the screen)
   'computer.action', 'computer.stopped', 'computer.acted', 'computer.asking',
@@ -149,6 +149,7 @@ export const COMMANDS = {
   'audit.tail': { n: N() },
   'orb.done': { move: S(20), ok: B(true), said: S(400, false), why: S(600, false) },
   'self.claim': { ask: S(20), sid: S(64), page: S(40, false) },
+  'self.give': { ask: S(20), self: O(), none: B() },
   'self.done': { ask: S(20), sid: S(64), page: S(40, false), ok: B(true), t: N(), text: S(4000, false),   // (the whole checklist, 0.3.44; a journal line is 600)
     why: S(300, false), lines: A(), fallback: B(), again: B() },   // (again, 0.3.62: one that waited, and the site was not reached)
   // your presence thinking on your own sign-in (brain.mjs)

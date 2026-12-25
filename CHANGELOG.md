@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). When two
+- **2026-12-25** (latest) — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
+  With keep going on, a restart of y3kode picked the conversation up without its presence's memory, so the coder could
+  no longer read or mark the checklist, or keep a journal line, until a new conversation was started. Now the engine
+  asks the open page for the memory first and waits a few seconds. With no page open it goes on without, as before.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). When two
   hundred people arrive within five seconds, each making an account, the door opens in about half the time it did, and this server
   works about a quarter less (old and new measured in turn, three times each, on a test copy on a busy Mac: 5.8, 10.6 and 72 seconds before,
   2.0, 5.5 and 8.5 after. How busy the Mac was changed the seconds more than this did). Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
