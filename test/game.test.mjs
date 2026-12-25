@@ -1292,6 +1292,9 @@ ok('the body sheet is a sheet like the others, but does not cover what it is abo
   assert.ok(css.includes('#game-body .sheet { width: 100vw; max-height: 56vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }'));
   assert.ok(css.includes('.game-bar { gap: 4px 2px; padding-left: 6px; padding-right: 6px; }'));
   assert.ok(css.includes('body:has(#game-body:not([hidden])) .game-touch { display: none; }'));
+  // the thumb's buttons: at the right edge, jump lowest, the ring's four two by two over it, and none of them over whoever stands in the middle
+  assert.ok(css.includes('.game-touch { display: grid; grid-template-columns: auto auto; justify-items: end;') && css.includes('.game-touch > #game-t-jump { order: 3; grid-column: 2; }') && css.includes('display: grid; grid-template-columns: 46px 46px; gap: 8px; }'));
+  assert.ok(css.includes('@media (max-width: 520px) { body.panel-open .game-bar { padding: 4px 5px; } }'), 'no empty strip for an arrow that is not there');
 });
 
 ok('while the sheet is open the body poses: the hands are not read, it is made again as it is chosen, and the game goes on when it closes', () => {

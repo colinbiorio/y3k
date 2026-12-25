@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A fifth god in the ancient city: Seshem, a hound who knows every way there** (`src/game/city/seshem-life.js`, `seshem.js`,
+- **2026-12-25** (latest) — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
+  over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
+  four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
+  `test/game.test.mjs`.
+- **2026-12-25** — **A fifth god in the ancient city: Seshem, a hound who knows every way there** (`src/game/city/seshem-life.js`, `seshem.js`,
   `paths.js`; CITY.md "Seshem's ways"). He comes to meet whoever arrives. Stay by him, or ask him for a place, and he leads the way: ahead, looking back, waiting, and
   leaving prints of light to follow. He knows ten places. Nothing thrown at him finds him there; he takes it for a game. With an AI connected he answers in a few warm words.
   `paths.js` finds a way on foot between any two places on the temple's side of the river. The gods know where the hall and the lake lie from the gate. On a phone the button to
