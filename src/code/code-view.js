@@ -763,7 +763,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     let st = needsYou(S) ? 'waiting' : liveSessions(S).some((x) => x.state === 'running') ? 'running' : 'idle';
     if (e.type === 'turn.ended') {
       const x = S.sessions.get(e.sid);
-      if (e.status === 'success' && x?.changedThisTurn) st = 'done';
+      if (e.status === 'success' && x?.turnFiles?.size) st = 'done';
       else if (e.status === 'error') st = 'error';
     }
     if (st === lastReact || (st === 'idle' && lastReact === 'done')) return;
@@ -3562,7 +3562,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
-    // one line for its person, left among their notifications (0.3.60; main.js `tell`): sent only where they have
+    // one line for its person, left among their notifications (0.3.62; main.js `tell`): sent only where they have
     // turned that on in this browser, with the folder's name; never for the hands, who speak in the room
     if (e.op === 'tell') {
       const of = S.sessions.get(e.sid);

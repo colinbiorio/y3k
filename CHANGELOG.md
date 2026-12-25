@@ -5,7 +5,7 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The coder can leave its person a line** (y3kode 0.3.60).
+- **2026-12-25** (latest) — **The coder can leave its person a line** (y3kode 0.3.62).
   Colin, 23 Dec: "if you run into a question that you deem askable, you can send
   me a text, and i can respond from anywhere". The presence that codes in kode
   has a tool, `tell` (`y3k-code/orb.mjs` TELL_TOOL): one sentence, up to 280
@@ -146,12 +146,32 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
+- **2026-12-25** — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
+  `proc.mjs` versionOf). **"Not installed", when it was:** Claude Code is asked its version as y3kode starts, and one that
+  took over ten seconds was taken for missing until somebody pressed refresh, its conversations and the room's thinking
+  refused with it. Slow is not missing now, and a no is asked again before it is said. **Files that had not changed:** after a
+  conversation's first edit every later turn was said to have changed files, the first six of the whole conversation, and
+  that went into the presence's memory of it. A turn names its own now. **More of a long conversation:** opened again, it is
+  the last 5,000 rows of its file, and half of those could be bookkeeping a later row had replaced. Those are passed over:
+  one long conversation shows 101 of the person's messages where it showed 18.
+- **2026-12-25** — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+  a second try three times in one night, and a second try costs a landing its whole run. A test reads a stand-in's log while
+  the stand-in is still writing it, and sometimes got half a line. Eighteen test files read only the lines that have ended
+  now. That file's two minutes are for each check, not for all of it, and `outward` waits 30 s for its card, not 8. What a
+  test asks for is the same; nothing in y3kode changed.
+- **2026-12-24** — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
+  `y3k-code/workspace.mjs` projectsNote, `y3k-code/engine.mjs` systemFor). Asked which copy in a folder of 71 projects was
+  worked on last, a real coder began with git status in every one and was still in that command seven minutes later. Now,
+  in a folder that is no repository itself and holds four or more, its instructions say how many there are, which twelve
+  moved last and on which branch, which are worktrees of one repository, and that going through all of them is slow. Read
+  from a few small files in 43 ms, with no git run; names that are not plain are left out. The same question was then
+  answered rightly in 28 seconds. Not given to the hands. Test: `test/code-engine.test.mjs`.
 - **2026-12-24** — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
   listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
   turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
-  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It goes level by level, a little of every project, and
-  waits between folders so the engine goes on answering; and once a folder is named after the "@", that folder is listed
-  for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It
+  goes level by level, a little of every project, and waits between folders so the engine goes on answering; and once a
+  folder is named after the "@", that folder is listed for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
   `test/code-engine.test.mjs`.
 - **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
   `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
@@ -211,6 +231,12 @@ top, and move "(latest)" to it.*
   all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
   most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
   second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
+  (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
+  takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to
+  `cloud/<anything>` and it is tried. It is given no key, can only read, and deploys nothing. The machines are ARM: on other
+  processors one of SOLAR.md's measurements differs in its last digit. What is macOS's own is still tried on a Mac.
+
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten

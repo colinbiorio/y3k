@@ -61,6 +61,7 @@
 // open the way src/own-brain.js does, and answers each job the way y3kode
 // would. A second, tiny server, with an old RATE_GLOBAL_MAX of three still
 // set, shows that nothing counts everyone together any more.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
@@ -595,8 +596,8 @@ await sleep(1500);
 await stop(server);
 server = await bootSite(port, ENV, FAKES);
 const S = site(BASE);
-const calls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const lines = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const calls = () => rowsOf(LOG);
+const lines = (f) => rowsOf(f);
 
 try {
   const login = await S.post('/api/auth/login', { identifier: 'colinbiorio@gmail.com', password: PASSWORD });

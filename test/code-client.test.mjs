@@ -1234,16 +1234,30 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
 
   // THE CODING HISTORY (Colin, 18 Nov): a turn as one short entry for the presence's memory, asked once in kode
   await ok('the coding history: a turn is one short entry, the folder and files by name, the coder\'s first words back, plain; none without a turn', () => {
-    const s = { cwd: '/Users/someone/code/y3k', changedThisTurn: true, files: ['/Users/someone/code/y3k/src/game/combat.js', 'src/game/fight.js', 'src/game/combat.js'], items: [
+    const s = { cwd: '/Users/someone/code/y3k', turnFiles: new Set(['/Users/someone/code/y3k/src/game/combat.js', 'src/game/fight.js', 'src/game/combat.js']), items: [
       { kind: 'user', text: 'ok, now **add the bell** weapon' },
       { kind: 'assistant', blocks: [{ kind: 'text', text: 'The **bell** is live: a tap strikes it, and held it tolls further and stuns. I also fixed the `wall` check.\n\n```js\nconst x = 1;\n```\nThe tests pass.' }] },
     ] };
     const t = turnToRemember(s, 'success');
     assert.deepEqual({ ...t, did: undefined }, { project: 'y3k', ask: 'ok, now add the bell weapon', did: undefined, files: ['combat.js', 'fight.js'], outcome: 'done' });
     assert.match(t.did, /^The bell is live: a tap strikes it, and held it tolls further and stuns\./); assert.ok(t.did.length <= 280 && !/\*|`/.test(t.did), t.did);
-    assert.equal(turnToRemember({ ...s, changedThisTurn: false }).files.length, 0, 'no files when the turn changed none');
+    assert.equal(turnToRemember({ ...s, turnFiles: new Set() }).files.length, 0, 'no files when the turn changed none');
     assert.equal(turnToRemember(s, 'interrupted').outcome, 'stopped'); assert.equal(turnToRemember(s, 'error').outcome, 'failed');
     assert.equal(turnToRemember({ items: [] }), null); assert.equal(turnToRemember(null), null);
+  });
+
+  await ok('a turn names the files it changed, not the conversation\'s: none for a turn that only answered, an older y3kode\'s repeated list included', () => {
+    const X = createState(), sid = 'tf', go = (e) => apply(X, { sid, ...e }), x = () => X.sessions.get(sid);
+    const edit = (callId, path) => { go({ type: 'tool.call', callId, name: 'Edit', kind: 'edit', input: {} }); go({ type: 'tool.result', callId, status: 'ok', diff: [{ path, hunks: [], added: 1, removed: 0 }] }); };
+    const named = () => turnToRemember(x(), 'success')?.files;
+    go({ type: 'session.started', provider: 'claude', cwd: '/w', mode: 'ask' });
+    go({ type: 'message.user', text: 'one' }); go({ type: 'turn.started' }); edit('c1', '/w/a.js'); go({ type: 'files.changed', paths: ['/w/a.js'] });
+    assert.deepEqual(named(), ['a.js']); go({ type: 'turn.ended', status: 'success' });
+    go({ type: 'message.user', text: 'why?' }); go({ type: 'turn.started' }); go({ type: 'files.changed', paths: ['/w/a.js'] });
+    assert.deepEqual(named(), [], 'it only answered'); go({ type: 'turn.ended', status: 'success' });
+    go({ type: 'message.user', text: 'two' }); go({ type: 'turn.started' }); go({ type: 'files.changed', paths: ['/w/a.js', '/w/b.js'] });
+    assert.deepEqual(named(), ['b.js'], 'only what is new'); edit('c2', '/w/a.js');
+    assert.deepEqual(named().sort(), ['a.js', 'b.js'], 'edited again, by its own diff');
   });
 
   await ok('the view: after a turn kode asks once whether the presence may remember what is done here; yes sends the turn\'s line and shows it, with a way to forget it; then each turn without asking; no sends nothing', async () => {
@@ -1401,7 +1415,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual([none.ok, none.why, none.text], [false, 'no such number is open there (an ended one can only be put back, with undo)', '#1 the header, in red (theirs)\n#2 run the tests']);
       siteDown = true;
       assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
-      // a line the coder leaves its person (0.3.60): by the page's own road, with the folder's name and no time of
+      // a line the coder leaves its person (0.3.62): by the page's own road, with the folder's name and no time of
       // its own (nothing is kept in the journal); why it was not sent is said to the coder in plain words
       const told = async (id, text) => { cv._feed({ type: 'self.ask', sid, id, op: 'tell', text }); await settle(20); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
       const left = await told('t1', 'The release is ready. Shall I land it?');

@@ -11,6 +11,7 @@
 //   Claude Code: the memory in its system prompt, through a private file named on the command line (never the text in
 //   argv), rewritten when the memory changes, gone with the session; the first line carries nothing more. A newer
 //   memory rides the next line once, marked again. A revival keeps what the conversation held.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { request } from 'node:http';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSync, rmSync, readdirSync, chmodSync } from 'node:fs';
@@ -73,7 +74,7 @@ await ok('a line kept: asked of the page, answered by it, only for the session t
   assert.match(r.result.content[0].text, /^Kept in your journal\. The person can see it and strike it for a day\.$/);
 });
 
-await ok('a line left for its person (0.3.60): asked of the page, said plainly either way, and never for the hands', async () => {
+await ok('a line left for its person (0.3.62): asked of the page, said plainly either way, and never for the hands', async () => {
   const seen = [];
   const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true, handsOf: (sid) => sid === 'hands', selfAnswerMs: 60 });
   const names = async (sid) => (await orb.rpc(sid, rpc('tools/list'))).result.tools.map((t) => t.name);
@@ -259,7 +260,7 @@ const pairing = createPairing({ load: store.tokens, save: store.setTokens });
 const http = createHttp({ engine, pairing });
 port = await http.listen(0);
 const watchdog = setTimeout(() => { console.error('watchdog'); process.exit(3); }, 90000);
-const logged = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const logged = () => rowsOf(LOG);
 const until = async (fn, what) => { for (let i = 0; i < 200; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); } throw new Error('never: ' + what); };
 const spawnOf = (n) => until(() => logged().filter((x) => x.kind === 'spawn')[n], `spawn ${n}`);
 // what the nth fake Claude was sent (its records run from its spawn to the next one: these sessions run one at a time)
@@ -398,7 +399,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const store2 = createStore(join(base, 'config-old'));
     store2.setConfig({ signIn: true });
     const old = createEngine({ store: store2, consent: fixedConsent(true), env: { ...process.env, FAKE_CLAUDE_LOG: LOG2, CLAUDE_CONFIG_DIR: join(base, 'claude-home-old') }, bins: { claude: OLD }, openUrl: async () => ({ ok: true }) });
-    const log2 = () => (existsSync(LOG2) ? readFileSync(LOG2, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const log2 = () => rowsOf(LOG2);
     const sent = (needle) => log2().filter((x) => x.kind === 'in' && x.msg?.type === 'user')
       .map((x) => { const c = x.msg.message?.content; return typeof c === 'string' ? c : (c || []).filter((b) => b.type === 'text').map((b) => b.text).join(''); })
       .find((t) => t.includes(needle));

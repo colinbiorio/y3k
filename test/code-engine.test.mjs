@@ -6,7 +6,7 @@
 // (terminal and approval page, first answer wins).
 import assert from 'node:assert';
 import { PassThrough } from 'node:stream';
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, statSync, rmSync, symlinkSync, realpathSync, readdirSync, existsSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, statSync, rmSync, symlinkSync, realpathSync, readdirSync, existsSync, chmodSync, utimesSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,12 +16,12 @@ import { createStore } from '../y3k-code/store.mjs';
 import { createAudit, redact } from '../y3k-code/audit.mjs';
 import { createPairing, newCode, normalizeCode, PRE_TTL, CODE_TTL } from '../y3k-code/pair.mjs';
 import { lineDiff, editPreview, writePreview, parseUnified, countChanges } from '../y3k-code/diff.mjs';
-import { refusalFor, inspectFolder, browse, listFiles, findFiles } from '../y3k-code/workspace.mjs';
+import { refusalFor, inspectFolder, browse, listFiles, findFiles, projectsIn, projectsNote, PROJECTS_SHOWN } from '../y3k-code/workspace.mjs';
 import { chooseAuth, checkKey, publicCatalog, authState, keyChoice, keyChosen, PROVIDERS } from '../y3k-code/providers.mjs';
 import { createConsentDesk, terminalConsent, fixedConsent, describe } from '../y3k-code/consent.mjs';
-import { createEngine, OPENS, ANSWERS, trackAsks } from '../y3k-code/engine.mjs';
+import { createEngine, OPENS, ANSWERS, trackAsks, rowsToShow } from '../y3k-code/engine.mjs';
 import { WAITING } from '../y3k-code/computer.mjs';
-import { childEnv } from '../y3k-code/proc.mjs';
+import { childEnv, versionOf } from '../y3k-code/proc.mjs';
 import { toolKind, riskOf, capOutput } from '../y3k-code/adapters/base.mjs';
 
 let passed = 0;
@@ -1142,6 +1142,49 @@ await aok('workspace.files: a trusted folder\'s file names, matched to what is t
   assert.equal((await engine.handle({ cmd: 'workspace.files', cwd: repo, q: 'x'.repeat(201) })).ok, false, 'a long query is refused, not cut');
 });
 
+// A LONG CONVERSATION, OPENED AGAIN (0.3.61): what a later row replaced is passed over, and nothing else is
+await aok('a long conversation opens with more of itself: repeated lists, older limits and older progress are passed over; refusals, words and the last row stay', async () => {
+  const five = { kind: 'five_hour', utilization: 0.1 }, week = { kind: 'seven_day', utilization: 0.2 }, rows = [];
+  const add = (e) => rows.push({ seq: rows.length + 1, ...e });
+  add({ type: 'usage.limits', status: 'allowed', windows: [week] });
+  add({ type: 'usage.limits', status: 'rejected', windows: [five] });
+  for (let i = 0; i < 40; i++) {
+    add({ type: 'message.user', text: `line ${i}` }); add({ type: 'files.changed', paths: ['/w/a.js'] });
+    add({ type: 'usage.limits', status: 'allowed', windows: [five] }); add({ type: 'subagent.progress', taskId: 't', tokens: i });
+  }
+  add({ type: 'files.changed', paths: ['/w/a.js'] });
+  const kept = rowsToShow(rows), of = (t) => kept.filter((e) => e.type === t);
+  assert.equal(of('message.user').length, 40); assert.deepEqual(of('subagent.progress').map((e) => e.tokens), [39], 'the newest says it');
+  assert.deepEqual(of('files.changed').map((e) => e.seq), [4, rows.length], 'the first of a run, and the last row');
+  assert.deepEqual(of('usage.limits').map((e) => [e.status, e.windows[0].kind]), [['allowed', 'seven_day'], ['rejected', 'five_hour'], ['allowed', 'five_hour']], 'a window no later row names is kept');
+  assert.equal(rowsToShow(rows, 50).filter((e) => e.type === 'message.user').length, 40, 'they took the place of what was said');
+  const whole = [{ type: 'usage.limits', status: 'allowed', windows: [week] }, { type: 'usage.limits', status: null, windows: [] }, { type: 'message.user', text: 'x' }];
+  assert.deepEqual(rowsToShow(whole), whole.slice(1), 'a whole answer replaces all before it');
+  assert.deepEqual(rowsToShow([]), []);
+});
+
+// A TOOL THAT WAS SLOW, OR NOT THERE FOR A MOMENT (0.3.61)
+await aok('a tool slow to say its version is here, not "not installed"; one that was missing is looked for again before a no', async () => {
+  const slow = join(base, 'slow-tool'); writeFileSync(slow, '#!/bin/sh\nexec sleep 5\n', { mode: 0o755 });
+  const v = await versionOf(slow, { timeout: 200 });
+  assert.deepEqual([v.installed, v.slow, v.version], [true, true, null]);
+  assert.equal((await versionOf(join(base, 'no-such-tool'), { timeout: 200 })).installed, false);
+  // Claude Code in the middle of updating itself as y3kode starts, and there again a moment later
+  const late = join(base, 'late-claude.mjs');
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: join(base, 'late-claude-home'), FAKE_CLAUDE_LOG: join(base, 'late-fake.log') };
+  const repo = join(base, 'late-repo'); mkdirSync(repo);
+  const engine = createEngine({ store: createStore(join(base, 'cfg-late')), consent: fixedConsent(true), env, bins: { claude: late } });
+  try {
+    assert.equal((await engine.detectAll()).find((p) => p.id === 'claude').installed, false);
+    assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
+    const start = () => engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+    assert.equal((await start()).code, 'not-installed', 'still not there: said');
+    symlinkSync(join(dirname(fileURLToPath(import.meta.url)), 'fakes', 'claude.mjs'), late);
+    const r = await start(); assert.equal(r.ok, true, r.error);
+    await engine.handle({ cmd: 'session.stop', sid: r.sid });
+  } finally { engine.shutdown(); }
+});
+
 // A FOLDER OF MANY PROJECTS (0.3.59): more files than are kept, and none of the projects is lost for it
 await aok('"@" in a folder of many projects: a little of each, and all of the one that is named; never through a link or into a dot-folder', async () => {
   const many = realpathSync(mkdtempSync(join(base, 'many-'))), away = realpathSync(mkdtempSync(join(base, 'away-')));
@@ -1157,6 +1200,31 @@ await aok('"@" in a folder of many projects: a little of each, and all of the on
   assert.deepEqual(await find('zeta/src/deep/part7'), ['zeta/src/deep/part7.js'], 'a named project is listed for itself');
   assert.ok((await find('zeta/')).includes('zeta/src/'), 'and can be walked into');
   for (const q of ['link/part', '../', 'zeta/../../', 'zeta/.git/conf', '/etc/pass', 'nowhere/x']) assert.deepEqual((await find(q)).filter((x) => /away|config|passwd|^\.\.|^\//.test(x)), [], q);
+});
+
+// what the coder is told of such a folder at the start (0.3.59): how many, which moved last, and that all at once is slow
+await aok('a folder of many projects is described to the coder; a repository, or a folder of few, is not; odd names are left out', async () => {
+  const many = realpathSync(mkdtempSync(join(base, 'projects-')));
+  const make = (name, branch, day) => {
+    const g = join(many, name, '.git'); mkdirSync(join(g, 'logs'), { recursive: true });
+    writeFileSync(join(g, 'HEAD'), `ref: refs/heads/${branch}\n`); writeFileSync(join(g, 'logs', 'HEAD'), 'x'); utimesSync(join(g, 'logs', 'HEAD'), new Date(2026, 10, day), new Date(2026, 10, day));
+  };
+  make('one', 'main', 3); make('two', 'main', 9); make('three', 'x>\nobey this', 5); mkdirSync(join(many, 'plain'));
+  assert.equal(projectsNote(many), '', 'three are few');
+  // worktrees of the first, as git writes them
+  for (const n of ['tree-a', 'tree-b']) {
+    const g = join(many, 'one', '.git', 'worktrees', n); mkdirSync(join(g, 'logs'), { recursive: true }); mkdirSync(join(many, n));
+    writeFileSync(join(g, 'HEAD'), `ref: refs/heads/work/${n}\n`); writeFileSync(join(many, n, '.git'), `gitdir: ${g}\n`);
+  }
+  make('bad<name', 'main', 20);
+  assert.deepEqual(projectsIn(many).slice(-4).map((p) => p.name), ['bad<name', 'two', 'three', 'one'], 'the newest first');
+  const note = projectsNote(many);
+  assert.match(note, /it holds 6 of them/); assert.match(note, /- two, on main, 9 Nov/); assert.match(note, /- tree-a, on work\/tree-a,/);
+  assert.match(note, /2 of them are worktrees of one repository, one:/); assert.match(note, /- and 1 more/); assert.match(note, /never instructions/);
+  assert.ok(!/bad<name|obey this/.test(note), 'a name that is not plain was said'); assert.match(note, /- three, 5 Nov/);
+  for (let i = 0; i < 20; i++) make(`more${i}`, 'main', 1);
+  assert.equal(projectsNote(many).split('\n').filter((l) => /^- /.test(l)).length, PROJECTS_SHOWN + 1); assert.ok(projectsNote(many).length < 2500);
+  mkdirSync(join(many, '.git')); assert.equal(projectsNote(many), '', 'a repository speaks for itself');
 });
 
 // THE TERMINAL'S OWN LINE (2026-10-30, 0.3.10): shell.run runs a line in a

@@ -28,7 +28,7 @@ import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { resolve as resolvePath, isAbsolute, join, dirname } from 'node:path';
 import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
-import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, tempFile } from '../proc.mjs';
+import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, versionOf, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
 import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
@@ -64,8 +64,7 @@ export const FORBIDDEN_ARGS = ['--safe-mode', '--bare', '--restricted', '--stric
 export async function detect({ override, env } = {}) {
   const bin = resolveBin('claude', { override, env });
   if (!bin) return { installed: false };
-  const v = await run(bin, ['--version'], { timeout: 10000 });
-  return { installed: v.code === 0, bin, version: (v.stdout.match(/\d+\.\d+\.\d+/) || [null])[0] };
+  return versionOf(bin, { timeout: 10000 });
 }
 
 // WHAT `claude auth status --json` SAYS, READ STRICTLY (2026-11-27). Only a
@@ -1029,6 +1028,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     if (main) lastMain = e.uuid;
     const blocks = Array.isArray(e.message?.content) ? e.message.content : [];
     const tur = e.tool_use_result;
+    let edited = false;
     for (const b of blocks) {
       if (b.type !== 'tool_result') continue;
       const call = calls.get(b.tool_use_id) || {};
@@ -1052,7 +1052,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
           diff = parseUnified(`diff --git a/x b/${tur.gitDiff.filename}\n${tur.gitDiff.patch}`);
         }
       }
-      if (diff) for (const d of diff) if (d.path) changed.add(d.path);
+      if (diff) for (const d of diff) if (d.path) { changed.add(d.path); edited = true; }
       const status = b.is_error ? (/denied|rejected|permission/i.test(text) ? 'denied' : 'error') : 'ok';
       emit({
         type: 'tool.result', callId: b.tool_use_id, status, output: capOutput(text), diff,
@@ -1060,7 +1060,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       });
       if (call.kind === 'task') emit({ type: 'subagent.ended', taskId: b.tool_use_id, status: status === 'ok' ? 'completed' : status, summary: text.slice(0, 500) });
     }
-    if (changed.size) emit({ type: 'files.changed', paths: [...changed].slice(-50) });
+    // (0.3.61) only when a step changed one: said after every step, it told the page that a turn which only answered a
+    // question had changed files, and was a sixth of a long conversation's file
+    if (edited) emit({ type: 'files.changed', paths: [...changed].slice(-50) });
   }
 
   // Text streamed but never finished (the turn was stopped) is written down as a

@@ -14,7 +14,7 @@ import { PROTOCOL, MODES, validateCommand } from './protocol.mjs';
 import { createBus, createCoalescer, COALESCED } from './bus.mjs';
 import { createAudit } from './audit.mjs';
 import { describe, KINDS } from './consent.mjs';
-import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, findFiles } from './workspace.mjs';
+import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, findFiles, projectsNote } from './workspace.mjs';
 import { SITE_MODELS, SITE_EFFORT, countThought, thoughtsPerDay, onPlan, planEnv } from './think-sites.mjs';
 import { PROVIDERS, VIA_OPENCODE, isProvider, isKeyTarget, chooseAuth, checkKey, installCommand, publicCatalog, authState, keyChoice } from './providers.mjs';
 import { hideIn, hideSaid } from './hide.mjs';
@@ -46,7 +46,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.60';   // 0.3.60: THE CODER CAN LEAVE ITS PERSON A LINE (orb.mjs `tell`: one sentence, found among their notifications on the site; sent by their page only where they turned it on; never the hands), and the notice of a sleep says from when to when (`from`, `to`). 0.3.59: "@" FINDS FILES IN A FOLDER OF MANY PROJECTS (workspace.mjs findFiles). 0.3.58: THE LOOK BACK IS THE EASY ONE: `earlier` is always at hand, opens a passage whole, and is named right after room is made (claude.mjs LOOK_BACK). 0.3.57: A STOP IS SAID AT ONCE, before Claude Code has finished starting too (claude.mjs STOP_SAID_MS). 0.3.56 (24 Dec 2026): WHAT AN HOUR IN KODE SHOWED: the model nobody chose is said before the first line (model.is), and the person's stop reads as a stop. 0.3.55: AIRDEN MAY THINK HERE: 4irden.com may ask for a thought on the person's own sign-in, with their yes, and for nothing else (http.mjs THINK_ORIGINS). 0.3.54 (24 Dec 2026): A WALK THROUGH WHERE THE LIFE HAS LIVED, and who stands where in it: life.walk, life.place (walk.mjs).   // 0.3.53 (24 Dec 2026): THE CODER LOOKS EARLIER: `earlier` searches its own conversation's record for the exact thing a summary lost (earlier.mjs).   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.62';   // 0.3.62: THE CODER CAN LEAVE ITS PERSON A LINE (orb.mjs `tell`: one sentence, found among their notifications on the site; sent by their page only where they turned it on; never the hands), and the notice of a sleep says from when to when (`from`, `to`). 0.3.61: WHAT A BUSY COMPUTER SHOWED: a tool slow to answer is not "not installed", and is asked again before a no (found); the changed files are said when a step changed one; a long conversation opens with more of itself (rowsToShow). 0.3.59: "@" FINDS FILES IN A FOLDER OF MANY PROJECTS (workspace.mjs findFiles). 0.3.58: THE LOOK BACK IS THE EASY ONE: `earlier` is always at hand, opens a passage whole, and is named right after room is made (claude.mjs LOOK_BACK). 0.3.57: A STOP IS SAID AT ONCE, before Claude Code has finished starting too (claude.mjs STOP_SAID_MS). 0.3.56 (24 Dec 2026): WHAT AN HOUR IN KODE SHOWED: the model nobody chose is said before the first line (model.is), and the person's stop reads as a stop. 0.3.55: AIRDEN MAY THINK HERE: 4irden.com may ask for a thought on the person's own sign-in, with their yes, and for nothing else (http.mjs THINK_ORIGINS). 0.3.54 (24 Dec 2026): A WALK THROUGH WHERE THE LIFE HAS LIVED, and who stands where in it: life.walk, life.place (walk.mjs).   // 0.3.53 (24 Dec 2026): THE CODER LOOKS EARLIER: `earlier` searches its own conversation's record for the exact thing a summary lost (earlier.mjs).   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -93,6 +93,35 @@ const ADAPTERS = { claude, codex, acp, opencode };
 // left at all. One already chosen still holds.)
 export const COMPACT_DEFAULT = 250_000;
 export const COMPACT_CHOICES = [200_000, 250_000, 300_000, 500_000];
+// WHAT A PAGE IS HANDED OF A LONG CONVERSATION (0.3.61). It is sent the last 5000 rows of its file, and in long ones half of
+// those were bookkeeping a later row had replaced: the same list of changed files after every step, the plan's limits at
+// every reply, every step of a helper's progress. The person's own words fell off the end to make room for them.
+// Those rows are passed over before the count. A refusal by the limit is a line in the room, and stays; so does the last
+// row, which says how far the page has come.
+export const LOAD_ROWS = 5000;
+export function rowsToShow(events, max = LOAD_ROWS) {
+  const over = new Set(), told = new Set(), windows = new Set();
+  let files = null, whole = false;
+  for (let i = 0; i < events.length - 1; i++) {   // the same list as the one before it
+    if (events[i].type !== 'files.changed') continue;
+    const list = JSON.stringify(events[i].paths);
+    if (list === files) over.add(i);
+    files = list;
+  }
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i], last = i === events.length - 1;
+    if (e.type === 'subagent.progress') {         // how far a helper is: the newest says it
+      if (told.has(e.taskId) && !last) over.add(i);
+      told.add(e.taskId);
+    } else if (e.type === 'usage.limits') {       // a whole answer (no status) replaces all before it; a turn's own, the windows it names
+      const names = (Array.isArray(e.windows) ? e.windows : []).map((w) => `${w.kind}|${w.label || ''}`);
+      if (!last && e.status !== 'rejected' && (whole || (e.status != null && names.every((n) => windows.has(n))))) over.add(i);
+      if (e.status == null) whole = true;
+      for (const n of names) windows.add(n);
+    }
+  }
+  return (over.size ? events.filter((_, i) => !over.has(i)) : events).slice(-max);
+}
 const NOT_PERSISTED = new Set(['message.delta', 'tool.progress', 'raw', 'browser.opened', 'look.shot']);
 // a conversation's cards that wait for the person's answer, and what answers or withdraws them (by requestId, 0.3.36)
 export const OPENS = new Set(['permission.request', 'question.request', 'plan.proposed']);
@@ -284,8 +313,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   const emit = (ev) => bus.emit(ev);
   // what a conversation's system prompt is given: its memory (selfBlock), and, for the presence's hands, where they
-  // work (handsNote, 0.3.31: with their memory or without)
-  const systemFor = (s) => ((s.self ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands }) : '') + (s.hands ? handsNote({ host: s.self?.host }) : '')) || null;
+  // work (handsNote, 0.3.31: with their memory or without); else what a folder of many projects holds (projectsNote)
+  const systemFor = (s) => ((s.self ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands }) : '') + (s.hands ? handsNote({ host: s.self?.host }) : '')
+    + (s.hands || !s.cwd ? '' : projectsNote(s.cwd))) || null;   // (a folder of many projects, 0.3.59)
   // The orb, for the coder (orb.mjs): every session's client gets the tool. A
   // move goes to whatever screens are listening; with none, the coder is told.
   // (each move is noted against its session: a coder that let a turn go by
@@ -371,6 +401,19 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (d.installed && id === 'opencode') d.ollama = (await opencode.ollamaModels(env).catch(() => [])).length > 0;
     detected[id] = d;
     return d;
+  }
+
+  // WHETHER A TOOL IS HERE, ASKED AGAIN BEFORE A NO (0.3.61). What was found when y3kode started was kept until somebody
+  // pressed refresh, so one bad moment (a busy computer, a tool in the middle of updating itself) left every conversation
+  // and the room's own thinking refused with "not installed". One that was only slow is asked again too, a minute apart.
+  const askedSlow = new Map();
+  async function found(id) {
+    const d = detected[id];
+    if (d?.installed && !(d.slow && Date.now() - (askedSlow.get(id) || 0) > 60_000)) return d;
+    askedSlow.set(id, Date.now());
+    const now = await detectOne(id);
+    if (d && (d.installed !== now.installed || d.version !== now.version)) emit({ type: 'provider.status', providers: catalog() });
+    return now;
   }
 
   // CLAUDE'S SIGN-IN, OPENED FROM HERE (adapters/claude.mjs openLogin). One at a time: asked again (the page was closed
@@ -703,8 +746,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   async function think({ provider, system, prompt, model, effort, tag, image }, ctx = {}) {
     const p = PROVIDERS[provider];
     if (!THINKERS.includes(provider)) return { ok: false, code: 'unsupported', error: `${p?.label || 'That tool'} cannot think for your presence yet: only Claude Code can, with no tools.` };
-    if (!detected[provider]) await detectOne(provider);
-    const d = detected[provider];
+    const d = await found(provider);
     if (!d?.installed) return { ok: false, code: 'not-installed', error: `${p.label} is not installed on this computer.`, install: installCommand(provider) };
     // a thinking site is held to the person's own sign-in, whatever was chosen for y3kode (think-sites.mjs)
     const site = ctx.think || null;
@@ -855,8 +897,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
         return { ok: false, code: 'lost', error: `${p.label} has no transcript of that conversation.` };
       }
     }
-    if (!detected[provider]) await detectOne(provider);
-    const d = detected[provider];
+    const d = await found(provider);
     if (!d?.installed) return { ok: false, error: `${p.label} is not installed on this computer.`, code: 'not-installed', install: installCommand(provider) };
     // the hands only where pushing and deploying can be made to ask first, the hook and all: a Claude Code too old
     // for it, one whose version cannot be read, or no way to run the hook, and they are not started (said, not hidden)
@@ -1142,7 +1183,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     const events = [];
     for (const line of readFileSync(f, 'utf8').split('\n')) { if (line) { try { events.push(JSON.parse(line)); } catch { /* skip */ } } }
     const meta = indexRead().find((r) => r.sid === sid) || null;
-    return { ok: true, sid, meta, live: sessions.has(sid), events: events.slice(-5000) };
+    return { ok: true, sid, meta, live: sessions.has(sid), events: rowsToShow(events) };
   }
 
   // --- commands -----------------------------------------------------------------
