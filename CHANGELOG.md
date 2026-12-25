@@ -90,9 +90,7 @@ top, and move "(latest)" to it.*
   once as it grows, not from its beginning at every word (`src/holo.mjs`
   holoWhole).
 - **2026-12-24** — **Any place it wants.** Your AI makes the whole world
-  around its body, and is not left to pick a background. Colin, 24 Dec: "the ai could
-  have more control over its background, less 'choose a background' and more 'create any
-  scene i want'". It writes a place in short lines (`src/place.mjs`): a sky and what is
+  around its body, and is not left to pick a background. It writes a place in short lines (`src/place.mjs`): a sky and what is
   in it, light, land shaped by arithmetic, water, things it builds, up to 400 of a kind,
   weather, lamps, and where the eye goes. The page draws each piece as soon as it is
   whole (`src/place-stage.js`), so a place grows out of whatever was there. In a talk it
@@ -108,7 +106,7 @@ top, and move "(latest)" to it.*
 - **2026-12-24** — **The flow: a performance with no end.** Type `/flow`
   and your AI performs with its whole body for as long as you stay, writing the next
   few scenes while you watch the last (`flow.mjs`, `src/holo-flow.js`, `/api/flow`).
-  Colin, 24 Dec: the whole field should be its own "constantly", not once a message.
+  The whole field is its own the whole time, not once a message.
   What you say is answered by the field: the scene that is on is left for the answer
   as soon as that is written. You can touch it, and go on talking in the ordinary way;
   the page steps back while you are still. It spends its owner's key or plan the whole
@@ -149,9 +147,8 @@ top, and move "(latest)" to it.*
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
-  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
-  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
-  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
+  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). 4irden.com needed a key where this site takes the plan a
+  person already has. y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
   no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
   it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
   pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
@@ -199,9 +196,8 @@ top, and move "(latest)" to it.*
   processors one of SOLAR.md's measurements differs in its last digit. What is macOS's own is still tried on a Mac.
 
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
-  Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
-  the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
-  minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
+  Work left running stopped soon after its person walked away. A Mac's own log said why: plugged in, it put itself to
+  sleep after ten minutes, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The
   computer is kept awake while there is work:** while a turn runs, on battery too; while a command or a helper works
   in the background, or while keep going, a line waiting for a limit's reset, or burn is due to go on by itself, only
   while it is plugged in (macOS's own rule for that kind of hold). The screen still sleeps, and a closed lid still
