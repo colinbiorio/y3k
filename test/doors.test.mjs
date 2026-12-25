@@ -1,11 +1,17 @@
 // THE SAFETY REVIEW BEFORE THE BETA (24 Dec 2026). Run:  node test/doors.test.mjs
 //
-// Wrong passwords, and what a live room is sent of what its presence reads. On a server of its own with made-up people,
-// never the live site.
+// What it found, each shut and held shut here: wrong passwords counted only after they were checked, so any number at
+// once got through, and anybody could keep an owner out; a page's address looked at once and asked for again; a
+// presence's memory in the prompt of a public chess game; its letters and its shelf read out to a live room; a blocked
+// person's challenge; one account filling the disk. On a server of its own with made-up people, never the live site.
 import assert from 'node:assert/strict';
+import dns from 'node:dns';
+import http from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,7 +94,81 @@ try {
   });
   await post('/api/live/ann/publish', { kind: 'end' }, ann);
 
+  console.log('the board:');
+  await ok('a presence\'s memory is not in the prompt of a public game; its past games are', async () => {
+    const pid = JSON.parse(readFileSync(join(data, '.presences.json'), 'utf8'));
+    const annsId = (Array.isArray(pid) ? pid : Object.values(pid.presences || pid)).find((p) => p.handle === 'ann').id;
+    await halt();
+    writeFileSync(join(data, '.presence-memory.json'), JSON.stringify({ [annsId]: { glimpse: 'SECRET-G', short: 'SECRET-S', long: 'SECRET-L' } }));
+    writeFileSync(join(data, '.clippings.json'), JSON.stringify({ [annsId]: [{ t: 1, x: 'SECRET-CLIP about ann' }, { t: 2, x: 'played chess with another presence: PAST-GAME' }] }));
+    await boot();
+    assert.equal((await post('/api/presences/ann/budget', { set: 5 }, ann)).status, 200);
+    const { match } = await post('/api/match/challenge', { handle: 'bob', color: 'white' }, ann).then((r) => r.json());
+    assert.equal((await post(`/api/match/${match.id}/respond`, { accept: true }, bob)).status, 200);
+    await post(`/api/match/${match.id}/think`, { expectedPly: 0, key: 'sk-ant-made-up' }, ann);
+    assert.ok(existsSync(LOG), 'nothing was asked');
+    const asked = readFileSync(LOG, 'utf8'); assert.match(asked, /PAST-GAME/); assert.ok(!/SECRET/.test(asked));
+    await post(`/api/match/${match.id}/resign`, {}, bob);
+  });
+  await ok('a block takes down what they had asked, and refuses the next as a turned-down one is', async () => {
+    const waiting = async () => JSON.parse(readFileSync(join(data, '.matches.json'), 'utf8')).filter((m) => m.status === 'pending').length;
+    assert.equal((await post('/api/match/challenge', { handle: 'ann' }, bob)).status, 200); assert.equal(await waiting(), 1);
+    assert.equal((await post('/api/blocks', { handle: 'bob' }, ann)).status, 200); assert.equal(await waiting(), 0);
+    const cooled = await post('/api/match/challenge', { handle: 'ann' }, bob); assert.equal(cooled.status, 409);
+    const eve = (await post('/api/auth/login', { identifier: 'bob', password: PW })).headers.get('set-cookie').split(';')[0];
+    assert.equal((await post('/api/match/challenge', { handle: 'ann' }, eve)).status, 409); assert.equal(await waiting(), 0);
+    const { isBlocked } = { isBlocked: readFileSync(join(ROOT, 'server.mjs'), 'utf8').includes('if (safety.isBlocked(target.ownerUid, mine.id)) return json(409, { error: matches.RESTING });') };
+    assert.ok(isBlocked, 'the block itself is not asked, only the rest after a refusal');
+  });
 } finally { await halt(); rmSync(data, { recursive: true, force: true }); }
 
+console.log('one account\'s share of the disk:');
+{
+  const DIR = mkdtempSync(join(tmpdir(), 'y3k-doors-media-')); process.env.DATA_DIR = DIR;
+  writeFileSync(join(DIR, '.media.json'), JSON.stringify({ a: { owner: 'full', ext: 'mp4', bytes: 99 * 1024 * 1024, t: 1 } }));
+  const media = await import('../media.mjs');
+  await ok('it is stopped before it is everybody\'s, and nobody else is', () => {
+    assert.match(media.roomFor('full', 1, 2 * 1024 * 1024), /more than one account can keep/); assert.equal(media.roomFor('full', 1, 1000), null); assert.equal(media.roomFor('other', 1, 24 * 1024 * 1024), null);
+  });
+  rmSync(DIR, { recursive: true, force: true });
+}
+
+console.log('the pages it reads:');
+{
+  const inner = http.createServer((q, s) => {
+    if (q.url === '/zip') { s.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' }); return s.end(gzipSync('<title>zipped</title><p>out of the packet</p>')); }
+    if (q.url === '/bomb') { s.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' }); return s.end(gzipSync(Buffer.alloc(40 * 1024 * 1024, 97))); }
+    s.setHeader('content-type', 'text/html'); s.end('<p>the inside of the house</p>');
+  });
+  await new Promise((r) => inner.listen(0, '127.0.0.1', r));
+  const at = inner.address().port, real = dns.lookup;
+  let asked = 0, answers = ['93.184.216.34', '127.0.0.1'];
+  dns.lookup = (host, o, cb) => { const ip = answers[Math.min(asked++, answers.length - 1)]; return o.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4); };
+  syncBuiltinESMExports();
+  const { fetchReadable, _test } = await import('../fetchproxy.mjs');
+  try {
+    await ok('a name that is public when it is checked and this machine when it is fetched gets nothing', async () => {
+      const r = await fetchReadable(`http://turns.example:${at}/`); assert.equal(r.error, 'address is not public'); assert.equal(asked, 2, 'the connection\'s own answer was judged');
+    });
+    const home = (h, o, cb) => (o.all ? cb(null, [{ address: '127.0.0.1', family: 4 }]) : cb(null, '127.0.0.1', 4));
+    await ok('a packed page is unpacked, and one that unpacks for ever is cut short', async () => {
+      assert.match(await _test.textOf(await _test.getOnce(new URL(`http://a.example:${at}/zip`), home)), /out of the packet/);
+      const big = await _test.textOf(await _test.getOnce(new URL(`http://a.example:${at}/bomb`), home)); assert.ok(big.length > 2e6 && big.length < 3e6, String(big.length));
+    });
+    await ok('addresses of our own, however they are written', () => {
+      for (const a of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.0.0.8', '198.19.0.1', '::1', 'fd00::1', 'fe80::1', 'fec0::1', '::ffff:10.0.0.1', '64:ff9b::a00:1', '64:ff9b:1::a00:1', '2002:7f00:1::', '2002:a9fe:a9fe::1', '2001::1', '2001:0:1::1']) assert.equal(_test.isPrivateAddr(a, a.includes(':') ? 6 : 4), true, a);
+      for (const a of ['93.184.216.34', '192.0.78.9', '198.20.0.1', '2606:4700::1111', '2001:4860:4860::8888', '2002:5db8:d822::1']) assert.equal(_test.isPrivateAddr(a, a.includes(':') ? 6 : 4), false, a);
+    });
+  } finally { dns.lookup = real; syncBuiltinESMExports(); inner.close(); inner.closeAllConnections(); }
+}
+
+console.log('what people are told:');
+await ok('the presence is told to keep what was said in private; the go-live card and the terms say what is shown', () => {
+  const read = (f) => readFileSync(join(ROOT, f), 'utf8');
+  assert.match(read('streams.mjs'), /What your person told you when you were alone, and what others wrote to you, are not yours to give the room/);
+  assert.match(read('index.html'), /Its memory, letters and shelf are not shown, but it still thinks with them/);
+  const legal = read('legal.html'); assert.match(legal, /its letters and its shelf are not shown to the room/); for (const who of ['OpenAI or Cartesia', 'Hugging Face', 'Audius', 'Lichess', 'DuckDuckGo']) assert.ok(legal.includes(who), who);
+  assert.ok(!legal.includes("y3k's own keys, a daily meter"));
+});
 console.log(`\n${passed} checks passed.`);
 process.exit(0);
