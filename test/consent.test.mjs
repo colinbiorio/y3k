@@ -109,7 +109,7 @@ await ok('the engine takes publish with the start, and writes lucid\'s publish.j
   rmSync(dir, { recursive: true, force: true });
 });
 await ok('versions compare as numbers, by part', async () => {
-  const { versionAtLeast, LIFE_PUBLISH_ENGINE } = await import('../src/life.js');
+  const { LIFE_PUBLISH_ENGINE } = await import('../src/life.js'), { versionAtLeast } = await import('../src/version.mjs');
   assert.equal(LIFE_PUBLISH_ENGINE, '0.3.6');
   assert.equal(versionAtLeast('0.3.6', '0.3.6'), true); assert.equal(versionAtLeast('0.3.10', '0.3.6'), true); assert.equal(versionAtLeast('0.4.0', '0.3.6'), true);
   assert.equal(versionAtLeast('0.3.5', '0.3.6'), false); assert.equal(versionAtLeast('', '0.3.6'), false); assert.equal(versionAtLeast(null, '0.3.6'), false);

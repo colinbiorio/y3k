@@ -6,15 +6,21 @@
 // internal addresses. Every hop is validated: http(s) only, the hostname is
 // DNS-resolved and EVERY address checked against private/loopback/link-local/
 // metadata ranges, redirects are followed manually with the same checks per
-// hop, and responses are text-only with hard size/time caps. Residual risk
-// (DNS answers changing between our check and the fetch's own lookup) is
-// accepted for v1 and noted here honestly.
+// hop, and responses are text-only with hard size/time caps. The address
+// connected to is one that was checked: a name that answers a public address
+// when it is looked at and this machine's own a moment later gets nothing
+// (publicLookup, 24 Dec 2026; until then the fetch asked again for itself).
 //
 // The page comes back as readable TEXT plus a bounded list of links, so the
 // model can read and choose where to go next — it never sees raw HTML.
 
 import { searchTerms } from './src/tags.mjs';
-import { lookup } from 'node:dns/promises';
+import { lookup as dnsLookup } from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
+import zlib from 'node:zlib';
+
+const lookup = (host, opts) => new Promise((yes, no) => dnsLookup(host, opts, (e, addrs) => (e ? no(e) : yes(addrs))));
 
 const MAX_BYTES = 2 * 1024 * 1024;  // 2MB body cap
 const TIMEOUT_MS = 15_000;
@@ -30,6 +36,8 @@ function isPrivateV4(ip) {
     || (p[0] === 169 && p[1] === 254)                     // link-local + cloud metadata
     || (p[0] === 172 && p[1] >= 16 && p[1] <= 31)
     || (p[0] === 192 && p[1] === 168)
+    || (p[0] === 192 && p[1] === 0 && p[2] === 0)         // protocol assignments
+    || (p[0] === 198 && (p[1] === 18 || p[1] === 19))     // benchmarking, used inside some networks
     || p[0] >= 224;                                       // multicast/reserved
 }
 function isPrivateAddr(addr, family) {
@@ -37,7 +45,8 @@ function isPrivateAddr(addr, family) {
   if (family === 4 || /^\d+\.\d+\.\d+\.\d+$/.test(a)) return isPrivateV4(a);
   if (a === '::' || a === '::1') return true;
   if (/^f[cd]/.test(a)) return true;   // fc00::/7 unique-local
-  if (/^fe[89ab]/.test(a)) return true; // fe80::/10 link-local
+  if (/^fe[89a-f]/.test(a)) return true; // fe80::/10 link-local, fec0::/10 the old site-local
+  if (/^64:ff9b:1:/.test(a) || /^2001:(0{1,4})?:/.test(a)) return true; // a network's own NAT64; Teredo
   if (/^ff/.test(a)) return true;       // ff00::/8 multicast
   // Any IPv6 that EMBEDS an IPv4 — v4-mapped (::ffff:a.b.c.d), v4-compatible
   // (::a.b.c.d), or NAT64 (64:ff9b::a.b.c.d, and the hex tail forms) — is only
@@ -51,6 +60,8 @@ function isPrivateAddr(addr, family) {
 // Extract an embedded IPv4 from an IPv6 address string, in either dotted or
 // hex-tail form, for the ::/96, ::ffff:/96, and 64:ff9b::/96 prefixes.
 function embeddedV4(a) {
+  const six = a.match(/^2002:([0-9a-f]{1,4}):([0-9a-f]{0,4})/);   // 6to4 carries its IPv4 next to the prefix
+  if (six) { const hi = parseInt(six[1], 16), lo = parseInt(six[2] || '0', 16); return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`; }
   const dotted = a.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
   if (dotted && /^(::ffff:|::|64:ff9b::)/.test(a)) return dotted[1];
   const hexTail = a.match(/^(?:::ffff:|::|64:ff9b::)(?:0:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
@@ -272,6 +283,34 @@ function extractReadable(html, baseUrl, offset = 0) {
   };
 }
 
+// The lookup the connection itself makes: every answer judged again, and the connection goes to one of these.
+function publicLookup(host, opts, cb) {
+  dnsLookup(host, { ...opts, all: true, verbatim: true }, (e, addrs) => {
+    if (e) return cb(e);
+    if (!addrs.length || addrs.some((x) => isPrivateAddr(x.address, x.family))) return cb(new Error('address is not public'));
+    return opts.all ? cb(null, addrs) : cb(null, addrs[0].address, addrs[0].family);
+  });
+}
+const UNZIP = { gzip: zlib.createGunzip, 'x-gzip': zlib.createGunzip, deflate: zlib.createInflate, br: zlib.createBrotliDecompress };
+// One GET, no redirect followed. A connection of its own (agent: false): a shared one could have been opened by other
+// code, to an address nobody here judged. Returns { status, headers, body }; body is a stream, unpacked.
+function getOnce(u, find = publicLookup) {
+  return new Promise((yes, no) => {
+    const q = (u.protocol === 'https:' ? https : http).request(u, {
+      agent: false, lookup: find, signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { 'user-agent': 'orion-reader/1.0 (+https://yearthreethousand.com)', accept: 'text/html,text/plain,application/xhtml+xml', 'accept-encoding': 'gzip, deflate, br' },
+    }, (res) => {
+      const how = UNZIP[String(res.headers['content-encoding'] || '').trim().toLowerCase()];
+      let body = res;
+      if (how) { body = how(); res.on('error', (e) => body.destroy(e)); body.on('close', () => res.destroy()); res.pipe(body); }
+      body.on('error', () => {});   // one that comes after the reading stopped is nobody's
+      yes({ status: res.statusCode, headers: res.headers, body, drop: () => { body.destroy(); res.destroy(); } });
+    });
+    q.on('error', no);
+    q.end();
+  });
+}
+
 // The shared safe fetch: SSRF-checked per hop, size/time capped, text-only.
 // Returns { url, html } or { error }.
 async function fetchPage(rawUrl) {
@@ -279,13 +318,10 @@ async function fetchPage(rawUrl) {
   const first = u.href;
   let r = null;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    r = await fetch(u, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { 'user-agent': 'orion-reader/1.0 (+https://yearthreethousand.com)', accept: 'text/html,text/plain,application/xhtml+xml' },
-    });
+    r = await getOnce(u);
     if (r.status >= 300 && r.status < 400) {
-      const loc = r.headers.get('location');
+      const loc = r.headers.location;
+      r.drop();
       if (!loc || hop === MAX_REDIRECTS) return { error: 'too many redirects' };
       const next = new URL(loc, u).href;
       if (offSearch(first, next)) return { error: 'the search tried to send the reading to another site' };
@@ -294,22 +330,24 @@ async function fetchPage(rawUrl) {
     }
     break;
   }
-  if (!r.ok) return { error: `the page answered ${r.status}` };
-  const ctype = (r.headers.get('content-type') || '').toLowerCase();
-  if (!/text\/|xhtml|xml/.test(ctype)) return { error: 'not a text page' };
-  // Stream with a hard byte cap — a huge page truncates instead of exhausting memory.
-  const reader = r.body.getReader();
+  if (r.status < 200 || r.status > 299) { r.drop(); return { error: `the page answered ${r.status}` }; }
+  const ctype = String(r.headers['content-type'] || '').toLowerCase();
+  if (!/text\/|xhtml|xml/.test(ctype)) { r.drop(); return { error: 'not a text page' }; }
+  return { url: u.href, html: await textOf(r) };
+}
+
+// Its text, with a hard byte cap (counted unpacked): a huge page truncates instead of exhausting memory.
+async function textOf(r) {
   const dec = new TextDecoder();
   let html = '';
   let bytes = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    bytes += value.length;
-    html += dec.decode(value, { stream: true });
-    if (bytes > MAX_BYTES) { reader.cancel().catch(() => {}); break; }
+  for await (const chunk of r.body) {
+    bytes += chunk.length;
+    html += dec.decode(chunk, { stream: true });
+    if (bytes > MAX_BYTES) break;   // leaving the loop closes the stream
   }
-  return { url: u.href, html };
+  r.drop();
+  return html;
 }
 
 // Fetch one page safely. Returns { url, title, text, links, more, nextOffset }
@@ -371,5 +409,6 @@ export async function fetchRenderable(rawUrl) {
   }
 }
 
-// For test/redos.test.mjs: the two passes over a page, without the network.
-export const _test = { extractReadable, sanitizeHtml };
+// For test/redos.test.mjs: the two passes over a page, without the network. For test/doors.test.mjs: one request, and
+// what counts as an address of our own.
+export const _test = { extractReadable, sanitizeHtml, getOnce, textOf, isPrivateAddr };
