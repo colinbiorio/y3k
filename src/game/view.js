@@ -1255,9 +1255,28 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       folk: K.place === 'town' ? (K.town?.folk.here || []).filter((a) => a.p && near(a.p[0], a.p[2], 14)).length : 0,
     };
   }
+  // WHAT IT SEES THERE (../there.mjs EYES): one small picture from its own head, the way the person looks, or toward
+  // the peak or the person their line named (looksTo), or what it was looking at already. The town is not seen this way: its pictures are of a life kept on this computer. The eye of the
+  // person has its picture back in the same breath, so nothing flickers.
+  function eyes(to = null, wide = 640) {
+    const B = K?.beside, V = K?.void; if (!root || !B?.p || !V || K.place === 'town' || !K.besideArt) return null;
+    const cam = new THREE.PerspectiveCamera(62, K.camera.aspect, 0.1, K.camera.far), own = K.besideArt, cv = K.renderer.domElement, them = to === 'them', named = K.place === 'island' && SIGHTS[to] ? [SIGHTS[to][1], SIGHTS[to][2]] : null, see = them ? [K.body.p[0], K.body.p[2]] : named || B.sees(), hid = K.figure.group.visible;
+    cam.layers.mask = K.camera.layers.mask;
+    cam.position.set(B.p[0], B.p[1] + own.look(), B.p[2]);
+    const away = them ? Math.max(0.6, Math.hypot(B.p[0] - see[0], B.p[2] - see[1])) : 0;
+    cam.rotation.set(them ? clamp(Math.atan2(K.body.p[1] + 1.1 - cam.position.y, away), -1, 1) : see ? 0.04 : clamp(K.eye.pitch * 0.5, -0.35, 0.3), see ? Math.atan2(B.p[0] - see[0], B.p[2] - see[1]) : K.eye.yaw, 0, 'YXZ');
+    cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const draw = (c) => { V.renderMirror(c); K.renderer.render(V.scene, c); };
+    const pic = document.createElement('canvas'); pic.width = Math.round(Math.min(wide, wide * cam.aspect)); pic.height = Math.round(pic.width / cam.aspect);
+    try {
+      own.hide(true); K.figure.group.visible = true; draw(cam);
+      pic.getContext('2d').drawImage(cv, 0, 0, pic.width, pic.height);
+      return pic.toDataURL('image/jpeg', 0.8).split(',')[1] || null;
+    } catch (e) { console.warn('[void] its eyes could not see', e); return null; } finally { own.hide(false); K.figure.group.visible = hid; draw(K.camera); }
+  }
   function walk(w) {
     const s = w?.to === 'look' ? SIGHTS[w.at] : null;
     if (w && (w.to !== 'look' || (s && K?.place === 'island'))) K?.beside?.go(w.to, s ? [s[1], s[2]] : null);
   }
-  return { open, close, isOpen: () => !!root, there, walk };
+  return { open, close, isOpen: () => !!root, there, walk, eyes };
 }

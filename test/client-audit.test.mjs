@@ -1460,7 +1460,7 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // strangerInWindow since 7 Dec: each turn asks whether its window holds a
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, thereOf = () => null, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false, lived = { for: () => null };
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, thereOf = () => null, asksToSee = () => false, looksTo = () => null, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false, lived = { for: () => null };
   // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
   // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js;
   // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)

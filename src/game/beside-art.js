@@ -21,6 +21,7 @@ export function createBesideArt(scene, { lite = false } = {}) {
       fig.feel(moodOf(heart.mood), heart.speaking ? 0.25 + heart.level : 0, dt);
       fig.update(at, dt, at.p);
     },
+    hide: (on) => { if (fig) fig.group.visible = !on; },
     look: () => fig?.look ?? 1.56,
     read: () => (fig ? { shown: fig.group.visible } : null),
     dispose: drop,

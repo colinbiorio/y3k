@@ -175,7 +175,16 @@ pale, or it could not be seen).
   `wait`, `round`, `up`, `look Mount Gower`, `beside`. A fight, or 32 m between you, brings it back.
 - **Tried** with a real Claude through the real page: "go on ahead, see what is there and wait for me" and it went; "which
   mountain is that?" and it named both and turned to one. Once it spoke of dunes nobody had told it of.
-- **What it wants to become**: it sees the picture itself; it calls you to something it found; it takes your side in a fight.
+- **It sees with its own eyes** (`eyes` in [`src/game/view.js`](src/game/view.js)). A line that asks what it sees
+  (`asksToSee`) carries one picture, 640 wide at most, from its own head: the way the person looks, toward a peak the line
+  names, or at the person ("can you see me from there?"; `looksTo`). It is drawn and the person's own view put back in the
+  same breath. Not in the town, whose pictures are of a life kept on that computer; not on a turn nobody spoke; and a
+  picture the person gave, or the camera they opened, comes first. A spoken line that brings such a picture goes without its
+  sound. A mind that cannot see pictures answers from the words alone.
+- **Tried** with a real Claude: sent up the beach and asked what it saw, it told of the rippled sand, the first stars, the
+  palms on its left and the one sharp spire, all in the picture; asked if it could see the person, it found a small figure in
+  a red robe under the palms.
+- **What it wants to become**: it calls you to something it found; it takes your side in a fight.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
