@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+- **2026-12-24** (latest) — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
