@@ -6240,7 +6240,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     const headers = {
       // The app shell's content policy, enforced (security.mjs): the browser
       // refuses anything it does not list, and reports it.
-      ...(ext === '.html' ? { 'content-security-policy': shell ? (shell.csp ||= appShellCsp(inlineScriptHashes(data.toString('utf8')), { dev: CSP_DEV })) : appShellCsp(inlineScriptHashes(data.toString('utf8')), { dev: CSP_DEV }) } : {}),
+      ...(ext === '.html' ? { 'content-security-policy': appShellCsp(inlineScriptHashes(data.toString('utf8')), { dev: CSP_DEV }) } : {}),
       'content-type': MIME[ext] || 'application/octet-stream',
       'Cache-Control': cache,
       'Last-Modified': lastMod,
