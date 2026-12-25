@@ -5,6 +5,7 @@
 // (Two imports, and neither has any of its own: the rooms' names, so a kommand
 // can say background/snowy taiga without this file loading a renderer, and the
 // parts a made form is described in.)
+import { isChange } from './place.mjs';
 import { ENVIRONMENTS } from './rooms.mjs';
 import { LIVING_MAX } from './holo.mjs';
 import { parseWalk } from './there.mjs';
@@ -1265,7 +1266,10 @@ export function parseHoloAsk(s) {
     const kind = m[1].toLowerCase(), said = m[2].replace(/\s+/g, ' ').trim().slice(0, HOLO_WISH_MAX);
     if (!said) continue;
     if (kind === 'living') { out.living = m[2].trim().slice(0, LIVING_MAX); continue; }   // its lines are lines
-    if (kind === 'place') { out.place ||= m[2].trim().slice(0, HOLO_WISH_MAX); continue; }     // a place to make, to go back to, or a few lines of the one it is in (place.mjs)
+    if (kind === 'place') {
+      // two marks in one reply, a walk and a change of light (a real Claude, 25 Dec), are the lines of one
+      const now = m[2].trim().slice(0, HOLO_WISH_MAX), lines = (t) => /^walk\b/i.test(t) || isChange(t); if (!out.place) out.place = now; else if (lines(out.place) && lines(now)) out.place = `${out.place}\n${now}`.slice(0, 2 * HOLO_WISH_MAX); continue;
+    }     // a place to make, to go back to, or a few lines of the one it is in (place.mjs)
     if (kind === 'movement') {
       const n = /^([a-z]{2,14})(?![a-z])[\s,:.-]*(.*)$/i.exec(said);
       if (n && !out.move) out.move = { name: n[1].toLowerCase(), what: n[2] || n[1] };

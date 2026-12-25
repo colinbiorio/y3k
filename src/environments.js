@@ -2633,7 +2633,10 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
 
   const api = {
     list: ENVIRONMENTS,
-    picture,
+    // its AI looks at a place as it was written to be seen, wherever they have walked to since
+    picture: (w, h) => (ownWorld && active === ownWorld ? ownWorld.stage.asWritten(camera, () => picture(w, h)) : picture(w, h)),
+    /** Going about in one of its own places (walk.mjs, place-stage.js roam), or null anywhere else. */
+    get roam() { return ownWorld && active === ownWorld && ownWorld.stage.place ? ownWorld.stage.roam : null; },
     thumbnails,
     thumbnailsAsync,
     get current() { return current; },
