@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
+- **2026-12-24** (latest) — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
+  lost. With "Hear how I say it" on, your own page now looks for two shapes in a line (`src/laugh.mjs`): a run of five or more
+  short, even bursts of the same sound, and one long breath that dies away. Its mind is told the shape and whereabouts it came,
+  never that you laughed or how you feel. Because this is new, whoever had said yes is asked again. Tried on two people's
+  recorded laughs and on sighs made by hand; a chuckle of two or three bursts is too short for it, singing in even bursts can
+  pass for a laugh, and a laugh or a sigh with no words beside it still goes unheard. The sound of a line now begins up to four
+  seconds before its first words, not two and a half.
+- **2026-12-24** — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
   voice sounds like coming back into the microphone is remembered from one reply to the next while the microphone is open
   (`src/cutin.mjs` `createStartle`), and where the page plays the voice itself (a voice service, or the voice kept on the
   device) it is measured against what was playing a moment ago (`src/voice.js` `loud()`), so a word in one of its own pauses

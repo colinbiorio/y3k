@@ -314,7 +314,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     recog.onspeechstart = () => { spoke = true; };
     recog.onresult = (e) => {
       if (taken === mine) return;
-      if (!worded) { worded = true; heardSound = heardSound.slice(-25); }   // the sound of the line begins about here, not with the door that shut a minute ago
+      if (!worded) { worded = true; heardSound = heardSound.slice(-40); }   // the sound of the line begins about here, or with the laugh before it, and not with the door that shut a minute ago
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
