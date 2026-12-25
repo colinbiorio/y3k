@@ -1,6 +1,6 @@
 // talk.js — HOW THE GODS OF BABYLON ARE SPOKEN OF, for ../city/speak.js: what is said about them when nobody thinks for them, or beside what
 // they say. Never their words.
-import { partOf } from './plan.js';
+import { groundAt, partOf, xz } from './plan.js';
 
 const A = { lion: 'a lion', panther: 'a panther', wolf: 'a wolf', deer: 'a deer', badger: 'a badger' };
 export const ABOUT = {
@@ -19,3 +19,5 @@ export const talkOf = ({ gods, at }) => ({ about: ABOUT, did: DID, hint: HINT, t
 const SIDES = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** tonight's sky, for ../../gods.mjs: [{ id, alt, side }] */
 export const skyOf = (gods) => gods.sky().filter((o) => o.alt > 8).map((o) => ({ id: o.id, alt: Math.round(o.alt), side: SIDES[((Math.round(Math.atan2(o.way[0], -o.way[2]) / (Math.PI / 4)) % 8) + 8) % 8] }));
+/** where letters brought from other cities lie (../city/shelf.js): by the court where the scribes sit */
+export const SHELF = (() => { const [x, z] = xz(126, 190); return [x, groundAt(126, 190), z, 0]; })();
