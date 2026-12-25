@@ -365,8 +365,13 @@ the orb the coder has `journal`, `noticed` and `recall` (`orb.mjs`): each is
 asked of the page (`self.ask`), the first page of the account to claim it
 (`self.claim`) carries it to the site and answers (`self.done`), and a line
 kept is said to the conversation (`self.kept`) and drawn under the composer
-with a strike; what a recall finds goes to the coder alone. No page, nothing
-kept. (`earlier`, beside them and for every kode conversation, asks no page: it
+with a strike; what a recall finds goes to the coder alone. With no page to
+answer, a line or a change to the list waits on the computer (0.3.62, `orb.mjs`
+`later`, kept in `waiting.json`) for the first page of the same account that
+does: sent then as a `self.ask` marked `late`, oldest first and one at a time,
+claimed and answered only by naming its conversation; a page that cannot reach
+the site answers `again` and it goes on waiting. A recall never waits, nor a
+conversation of no account. (`earlier`, beside them and for every kode conversation, asks no page: it
 searches the conversation's own record on this computer, `earlier.mjs`.)
 The page asks the site for the account's tag first (`bindOnly`), and
 every command and its event stream carry it (`owner`): a conversation begun

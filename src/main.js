@@ -1435,7 +1435,7 @@ const codeLink = {
         : await fetch('/api/code/list?as=' + encodeURIComponent(account.id), { cache: 'no-store' });
       const d = await r.json().catch(() => ({}));
       if (reloaded(d)) return null;   // this page is another account's now
-      return { ...d, ok: r.ok && d.ok !== false };
+      return { ...d, ok: r.ok && d.ok !== false, ...(r.status >= 500 ? { unreached: true } : {}) };
     } catch { return null; }
   },
   async keep(kind, text) {
@@ -1444,9 +1444,9 @@ const codeLink = {
       const r = await fetch('/api/code/keep', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, presence: myPresence.handle, kind, text }) });
       const d = await r.json().catch(() => ({}));
       if (reloaded(d)) return { ok: false, why: 'this page is for another account now' };
-      if (!r.ok) return { ok: false, why: d.error || 'it did not reach the site' };
+      if (!r.ok) return { ok: false, why: d.error || 'it did not reach the site', ...(r.status >= 500 ? { unreached: true } : {}) };
       return d.kept ? { ok: true, t: d.kept.t, text: d.kept.text } : { ok: true, t: null, why: d.why || null };
-    } catch { return { ok: false, why: 'the site could not be reached' }; }
+    } catch { return { ok: false, why: 'the site could not be reached', unreached: true }; }
   },
   async strike(kind, t) {
     if (!myPresence || !account) return { ok: false };
