@@ -3435,7 +3435,7 @@ ok('the weapons: all five listed and made; the next is the next; choosing the bo
 
 ok('the fight is wired to the page: stepped after the body, drawn, moved with the origin, called from the bar and the key', () => {
   const view = read('src/game/view.js');
-  for (const line of ['stepCombat(C, dt, {', 'K.fight.update(K.combat', 'shiftCombat(K.combat, far[0], far[1])', 'id="game-bot-list"', 'if (inp.spawn) callBot();', 'tip(figure, pos, body.yaw, K.fallen, K.lean, K.aboard)', 'class="game-hud"']) assert.ok(view.includes(line), 'view.js lacks ' + line);
+  for (const line of ['stepCombat(C, dt, {', 'K.fight.update(K.combat', 'shiftCombat(K.combat, far[0], far[1])', 'id="game-bot-list"', 'if (inp.spawn) callBot();', 'tip(figure, pos, body.yaw, Math.max(K.fallen, K.lain), K.lean, K.aboard)', 'class="game-hud"']) assert.ok(view.includes(line), 'view.js lacks ' + line);
   assert.ok(read('src/game/fight.js').includes("from './combat.js'"), "the ring drawn is not the numbers' ring");
 });
 
