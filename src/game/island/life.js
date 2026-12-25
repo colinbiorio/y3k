@@ -69,6 +69,8 @@ export function palmsNear(ground, x, z, r = PALM.near) {
 }
 // the trunks a body at (x, z) could touch (the cells round it)
 export function trunksNear(ground, x, z) { return palmsNear(ground, x, z, 2.5); }
+// where a bird could sit in the palms round (x, z): the heart of each crown, on its leaning trunk (plants.js), and how far out it may sit
+export function seatsNear(ground, x, z, r) { return palmsNear(ground, x, z, r).map((p) => { const a = p.lean * Math.cos(p.turn), c = p.lean * Math.sin(p.turn), up = Math.max(ground.height(p.x, p.z), p.y); return { x: p.x - p.h * Math.sin(c), y: up + p.h * Math.cos(a) * Math.cos(c) + 0.14, z: p.z + p.h * Math.cos(c) * Math.sin(a), r: 0.14, id: p.id }; }); }
 // every palm whose cell lies in the rectangle [x0, x1) by [z0, z1) (the far forest is planted a tile at a time): the same
 // palms, by the same rule, as palmsNear finds
 export function palmsIn(ground, x0, z0, x1, z1) {
