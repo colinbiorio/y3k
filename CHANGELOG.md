@@ -7,6 +7,12 @@ top, and move "(latest)" to it.*
 
 - **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
   town and space the message box no longer says "build a swing…".
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
 - **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
   `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
   What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
@@ -14,12 +20,6 @@ top, and move "(latest)" to it.*
   twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
   something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
   says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
-- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
-  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
-  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
-  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
-  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
-  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
 - **2026-12-25** — **An ancient city, and three gods who cannot be killed** (`src/game/city/`, `src/gods.mjs`,
   `src/shapes.mjs`; GAME.md "Karnak, in Thebes, 974 BC"; `src/game/city/CITY.md`). Karnak is a place on the game's map, as it
   stood in the year the game's sky shows: the landing on the Nile, the way of rams, the painted gate, the hall of 134 columns,
