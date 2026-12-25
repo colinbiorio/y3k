@@ -43,7 +43,7 @@ export function createSol() {
     for (let k = 0; k < 3; k += 1) { F[3 * k] = m[3 * k]; F[3 * k + 1] = m[3 * k + 2]; F[3 * k + 2] = -m[3 * k + 1]; }
     return F;
   }
-  return { id: 'sol', name: 'our solar system', star: by.sun, list, by, update, turn, sunSeen: (p, not = null) => { let s = 1; for (const b of list) if (b.id !== 'sun' && b !== not) s = Math.min(s, sunSeen(p, b, 0)); return s; } };
+  return { id: 'sol', name: 'our solar system', place: [0, 0, 0], star: by.sun, list, by, update, turn, sunSeen: (p, not = null) => { let s = 1; for (const b of list) if (b.id !== 'sun' && b !== not) s = Math.min(s, sunSeen(p, b, 0)); return s; } };
 }
 /** the share of the Sun (at the origin) in sight from `p`, past a body: 0 in its shadow */
 export function sunSeen(p, b, soft = 0, sunR = 695700) {
