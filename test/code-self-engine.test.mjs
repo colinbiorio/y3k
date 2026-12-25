@@ -467,7 +467,12 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const names = async (en, id) => (await en.orb.rpc(id, rpc('tools/list'))).result.tools.map((t) => t.name);
     const spawned = () => rowsOf(LOGB).filter((x) => x.kind === 'spawn');
     const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell', 'earlier', 'show'];
-    const first = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks });
+    const made = [];
+    const up = (en) => { made.push(en); return en; };
+    // (a busy computer: a pick-up is a restart's wait, an ask and a coder's start)
+    const wait = async (fn, what) => { for (let i = 0; i < 600; i++) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); } throw new Error('never: ' + what); };
+    try {
+    const first = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks }));
     const seen = [];
     first.subscribe((e) => { seen.push(e); allow(first)(e); });
     assert.equal((await first.handle({ cmd: 'workspace.open', path: repo })).ok, true);
@@ -476,17 +481,17 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.equal(st.ok, true, st.error);
     await first.handle({ cmd: 'session.send', sid: st.sid, text: 'hello', owner: A });
     // (its first turn whole: the coder has started and has a conversation of its own to be picked up by)
-    await until(() => spawned().length === 1 && readIndex(createStore(dir)).find((x) => x.sid === st.sid)?.providerSessionId, 'the coder started, with a conversation of its own to be picked up by');
+    await wait(() => spawned().length === 1 && readIndex(createStore(dir)).find((x) => x.sid === st.sid)?.providerSessionId, 'the coder started, with a conversation of its own to be picked up by');
     assert.deepEqual(await names(first, st.sid), WITH);
     await first.handle({ cmd: 'session.stop', sid: st.sid, owner: A });
-    await until(() => seen.some((e) => (e.type === 'session.ended' || (e.type === 'session.state' && e.state === 'ended')) && e.sid === st.sid), 'it ended');
+    await wait(() => seen.some((e) => (e.type === 'session.ended' || (e.type === 'session.state' && e.state === 'ended')) && e.sid === st.sid), 'it ended');
     assert.equal((await first.handle({ cmd: 'keep.set', on: true, sid: st.sid, owner: A })).ok, true);
     first.shutdown();
     await new Promise((r) => setTimeout(r, 300));
     const before = spawned().length;
 
     // the next engine: another account's page answers first and is refused; the account's own is taken
-    const next = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 4000 });
+    const next = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 4000 }));
     const live = [], answers = [];
     let toolsBack = null;
     next.subscribe(async (e) => {
@@ -501,12 +506,12 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       answers.push(await next.handle({ cmd: 'self.give', ask: e.id, self: SELF('v2bbbbbb', 'I came back after the restart.'), owner: A }));
       answers.push(await next.handle({ cmd: 'self.give', ask: e.id, self: SELF('v3cccccc', 'Too late.'), owner: A }));
     });
-    const back = await until(() => live.find((e) => e.type === 'session.started' && e.prior === st.sid), 'picked up');
-    await until(() => answers.length === 5, 'the answers');
+    const back = await wait(() => live.find((e) => e.type === 'session.started' && e.prior === st.sid), 'picked up');
+    await wait(() => answers.length === 5, 'the answers');
     assert.deepEqual(answers.slice(1).map((r) => r.ok), [false, false, true, false], 'another account, no memory, the one taken, one too many');
     assert.deepEqual(await toolsBack, WITH, 'the memory\'s tools are the coder\'s again');
     // (the stand-in coder ends with its turn and its private file goes with it: the engine's own row says which memory it carries)
-    const again = await until(() => spawned().slice(before)[0], 'the coder picked up');
+    const again = await wait(() => spawned().slice(before)[0], 'the coder picked up');
     assert.ok(again.argv.includes('--append-system-prompt-file'), 'with its memory in a private file');
     assert.equal(readIndex(createStore(dir)).find((x) => x.sid === back.sid)?.selfV, 'v2bbbbbb', 'the account\'s own answer, not another\'s nor a late one');
     const tail = await next.handle({ cmd: 'audit.tail', n: 200, owner: A });
@@ -516,21 +521,42 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.match(audit, /self\.back/);
     assert.ok(!/I came back after the restart|Somebody else entirely/.test(audit), 'the memory is never in the audit');
     await next.handle({ cmd: 'session.stop', sid: back.sid, owner: A });
-    await until(() => !next.hello().sessions.some((x) => x.sid === back.sid), 'it ended again');
+    await wait(() => !next.hello().sessions.some((x) => x.sid === back.sid), 'it ended again');
     const on2 = await next.handle({ cmd: 'keep.set', on: true, sid: back.sid, owner: A });
     assert.equal(on2.ok, true, on2.error);
     next.shutdown();
     await new Promise((r) => setTimeout(r, 300));
 
     // and with nobody to answer (no page, or one where it is switched off): it goes on without, as before
-    const alone = createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 700 });
+    const alone = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 700 }));
     const lone = [];
     let toolsLone = null;
     alone.subscribe((e) => { lone.push(e); allow(alone)(e); if (e.type === 'session.started' && e.prior === back.sid) { toolsLone = names(alone, e.sid); alone.handle({ cmd: 'keep.set', on: false, owner: A }); } if (e.type === 'self.want' && !lone.said) { lone.said = true; alone.handle({ cmd: 'self.give', ask: e.id, none: true, owner: A }); } });
-    const b2 = await until(() => lone.find((e) => e.type === 'session.started' && e.prior === back.sid), 'picked up without');
+    const b2 = await wait(() => lone.find((e) => e.type === 'session.started' && e.prior === back.sid), 'picked up without');
     assert.deepEqual(await toolsLone, ['orb', 'earlier', 'show']);
     await alone.handle({ cmd: 'session.stop', sid: b2.sid, owner: A });
+    await wait(() => !alone.hello().sessions.some((x) => x.sid === b2.sid), 'the one without it ended');
+
+    // (0.3.68) and that one, picked up without it, gets it back at the next restart: its own row names no memory,
+    // the one it continues did
+    assert.ok(!readIndex(createStore(dir)).find((x) => x.sid === b2.sid)?.selfV, 'its own row names none');
+    const on3 = await alone.handle({ cmd: 'keep.set', on: true, sid: b2.sid, owner: A });
+    assert.equal(on3.ok, true, on3.error);
     alone.shutdown();
+    await new Promise((r) => setTimeout(r, 300));
+    const later = up(createEngine({ store: createStore(dir), consent: fixedConsent(true), env: envB, bins: { claude: FAKE }, openUrl: async () => ({ ok: true }), keep: clocks, selfWantMs: 4000 }));
+    const late = [];
+    let toolsLate = null;
+    later.subscribe((e) => {
+      late.push(e); allow(later)(e);
+      if (e.type === 'self.want' && !late.said) { late.said = true; later.handle({ cmd: 'self.give', ask: e.id, self: SELF('v4dddddd', 'Back, after a while without.'), owner: A }); }
+      if (e.type === 'session.started' && e.prior === b2.sid) { toolsLate = names(later, e.sid); later.handle({ cmd: 'keep.set', on: false, owner: A }); }
+    });
+    const b3 = await wait(() => late.find((e) => e.type === 'session.started' && e.prior === b2.sid), 'picked up, with it again');
+    assert.deepEqual(await toolsLate, WITH, 'the one that had lost it has its tools again');
+    assert.equal(readIndex(createStore(dir)).find((x) => x.sid === b3.sid)?.selfV, 'v4dddddd');
+    await later.handle({ cmd: 'session.stop', sid: b3.sid, owner: A });
+    } finally { for (const en of made) { try { en.shutdown(); } catch { /* down already */ } } await new Promise((r) => setTimeout(r, 300)); }
   });
 
   await ok('a page is sent only its own account\'s conversations\' events', async () => {
