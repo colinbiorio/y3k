@@ -2,6 +2,7 @@
 // for space) and takes it back when the ship comes down over the island: `frame` is a whole frame, its picture included. The
 // numbers are flight.mjs's, the places sol.mjs's, the picture draw.js's; here is the ship, the eye behind it, the names in the
 // sky, the list of where to go, the way there and back, and what is kept for the next visit.
+import { reshapes } from '../ships/looks.js';
 import * as THREE from 'three';
 import { when, yearWords } from '../solar/clock.js';
 import { KIND, cleanShip } from '../ships.js';
@@ -33,7 +34,7 @@ export function eyeBack(G, q) { const f = turned(q, [0, 0, -1]); return { yaw: M
 /** what was kept, or null */
 export function keptSpace(storage) { try { const k = JSON.parse(storage?.getItem?.(SPACE_KEY) || 'null'); return k && typeof k === 'object' ? k : null; } catch { return null; } }
 
-export function createSpace({ renderer, root, storage, arts, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {} }) {
+export function createSpace({ renderer, root, storage, arts, look = () => null, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {} }) {
   const sys = createSol(), kept = keptSpace(storage); let ms = when(); sys.update(ms);
   const earth = sys.by.earth, G0 = () => groundWay(sys.turn(earth), HOME_AT.lat, HOME_AT.lon);
   let F = null;
@@ -57,9 +58,11 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
   let art = null, mats = [], envK = -1; const sh = { kind: F.kind, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, spin: 0, bank: 0, tilt: 0, thrust: 0, t: 0, bob: 0, thr: 0, light: null, jet: [0, 0, -1], lift: 0, gear: 0 };
   function ship(kind) {
     if (art) { hull.remove(art.group); art.dispose(); }
-    F.kind = sh.kind = cleanShip(kind); art = arts[sh.kind]({ lite }); hull.add(art.group); mats = []; envK = -1;
+    F.kind = sh.kind = cleanShip(kind); art = arts[sh.kind]({ lite, look: look(sh.kind) }); hull.add(art.group); mats = []; envK = -1;
     art.group.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.envMapIntensity !== undefined && !mats.some((x) => x.m === m)) mats.push({ m, k: m.envMapIntensity }); });
   }
+  // a new look from the shipyard: put on at once (other fins: it is made again)
+  const wear = (kind, l) => { if (kind !== sh.kind) return; if (reshapes(art.look(), l)) ship(kind); else art.wear(l); };
   ship(F.kind); if (figure) hull.add(figure.group);
 
   // ---- the names in the sky, the target's mark, the list
@@ -215,6 +218,6 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); root.classList.remove('space-listing');
     if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); sky.dispose(); renderer.autoClear = true;
   }
-  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, choose, go, showList, camera, sh, flight: F, sys, set thr(v) { if (F.journey && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
+  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, choose, go, showList, camera, sh, flight: F, sys, set thr(v) { if (F.journey && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
     read: () => ({ near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }

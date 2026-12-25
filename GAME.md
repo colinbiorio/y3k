@@ -191,6 +191,30 @@ pale, or it could not be seen).
   it is back from wherever it had gone, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
 - **What it wants to become**: it calls you to something it found.
 
+### The five ships made again, and the shipyard (25 December 2026)
+
+Colin, with a picture of a low faceted ship under a grey sky:
+
+> let's upgrade those 5 ships we've got so far, and also add a customization menu -- that'd be fun
+
+The picture was for "a level of detail to strive for", not a design to follow. What it has is real depth, so the ships
+are made that way.
+
+- **The kit** (`src/game/ships/forge.js`): a surface is cut into quads, and each becomes a plate over a dark frame (its
+  own gap, thickness, bevel, worn edge), a window set down in its wall, a louvred vent, bare machinery or a fin. How much
+  sky each corner sees is worked out once, as the ship is made. One material (`hull.js`) paints a whole hull from what
+  each corner says it is, so a hull is one drawing, and a new paint is a few numbers.
+- **The ships** (`skiff.js`, `dart.js`, `dhow.js`, `ark.js`, `carrier.js`) keep every number they had in `ships.js`:
+  size, seat, engines, gear, what of them is solid. Each takes `{ lite, look }` and answers `{ group, wear(look),
+  look(), update(s, ...), dispose() }`. About 12,000 triangles for the skiff, 75,000 for the carrier; half when `lite`.
+- **How one looks** (`looks.js`, pure): paint, trim, marks, finish, fins, drive. Only `fins` makes a ship again
+  (`reshapes`). Kept for each ship on the device, under `y3k.game.ships`.
+- **The shipyard** (`shipyard.js`, `#game-yard`): the ships list's last button. The game waits, and its own renderer
+  draws the hangar (`hangar.js`) in what the sheet leaves of the room; a drag turns the ship, the wheel or two fingers
+  bring it nearer.
+- `node scripts/void-smoke.mjs yard gpu` looks at all of it (`yard small gpu` at a phone's size). Not tried on a real
+  phone.
+
 ### It is heard (24 December 2026)
 
 The world had been silent since it began. [`src/game/sound.js`](src/game/sound.js), `test/game-sound.test.mjs`.

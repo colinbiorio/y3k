@@ -11,6 +11,11 @@ top, and move "(latest)" to it.*
   the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and
   climbs out again; the map takes one back to where one last stood. `GET /api/earth/z/x/y`, `POST /api/earth/light`.
   Tests: `test/earth.test.mjs`.
+- **2026-12-25** — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
+  GAME.md). Every ship is now put together from plates over a frame, with gaps, worn edges, windows set down in their
+  walls, vents, fins and bare machinery, and keeps the size, seat and engines it had. From the ships list, **customize
+  them** opens the shipyard: the ship turns in a hangar while its paint, trim, marks, finish, fins and drive are chosen,
+  each ship keeping its own. Tests: `test/shipyard.test.mjs`; `node scripts/void-smoke.mjs yard` (and `yard small`).
 - **2026-12-25** — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
   climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
   size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
