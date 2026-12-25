@@ -55,6 +55,12 @@ top, and move "(latest)" to it.*
   the middle of a turn is told. Seen means opened or touched: a notifications
   page left open marks nothing. The switch is the account's yes and leaves the
   browser with it on sign-out.
+  **And the device's own notification** (a third switch, "Show them on this
+  device", wherever the browser has them): what is new while they are looking at
+  something else is shown by the browser, with its words; the browser asks them
+  first, one is shown at once so they see it works, and nothing rings for what
+  was already under the bell (`toShow`, `ring`). It works while a page of the
+  site is open; a phone's browser shows none from a page.
   Not yet: the coder's own words to its person, a notification outside the page
   (the browser's, a phone's), texts. Tested: `test/notices.test.mjs`; seen in a
   real browser, wide and at phone size (`.scratch/notices/notices-look.mjs`).

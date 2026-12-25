@@ -164,7 +164,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
     dot.textContent = n > 9 ? '9+' : String(n); dot.hidden = !n;
     b.setAttribute('aria-label', n ? `notifications, ${n} new` : 'notifications');
   };
-  const notices = later(async () => (await import('./notices.js')).createNoticesView({ getAccount, onCount: bell,
+  const notices = later(async () => (await import('./notices.js')).createNoticesView({ getAccount, onCount: bell, openPage: () => showView('notices'),
     kodeWay: () => { const c = $('nav-code'); return c && !c.hidden ? () => showView('code') : null; } }), { sorry });
   // (main.js asks for a look with this event: once someone is signed in, and when kode's page has just told the site
   // something. An event and not a method of what this returns: that one long line is everybody's to change.)
