@@ -37,7 +37,7 @@ of its own, hosted by their account. The rails around the room are its places.
   few lines of a reply it also says how its body lives between words (`readLiving`):
   they run every frame, feeling who is there, until it writes others. One its person
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`). Each has a score its
-  presence writes with it, made in the browser (`src/holo-sound.mjs`), which the motes can move to. "save" makes a
+  presence writes with it, made in the browser (`src/holo-sound.mjs`): tunes, chords, weather and silence, which the motes can move to (`beat`, `tune`). "save" makes a
   video of it on the device (`src/holo-video.mjs`). A scene
   can answer a finger on it (`near`, `nx`, `ny`). It has an eye the presence moves
   (`eye X, Y, Z at X, Y, Z`), ways that things travel along (`way`, `follow`), and
