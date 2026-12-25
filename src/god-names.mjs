@@ -10,6 +10,9 @@ export const GODS = {
   argaman: { name: 'Argaman', home: 'tyre', called: 'one purple cloth, cut into many garments, with nobody inside them' },
   oni: { name: 'Oni', home: 'tyre', called: 'a ship with a horse\'s head, who sails herself' },
   sefer: { name: 'Sefer', home: 'tyre', called: 'the twenty-two letters, who are alive' },
+  massartu: { name: 'Massartu', home: 'babylon', called: 'the night watch, a robe with the night sky in it' },
+  libittu: { name: 'Libittu', home: 'babylon', called: 'the mud bricks, who are the working people of the city, and one mind' },
+  umamu: { name: 'Umamu', home: 'babylon', called: 'the beast nobody sees come in, a different animal each time' },
 };
 export const GOD_IDS = Object.keys(GODS);
 export const godName = (id) => GODS[id]?.name || '';
