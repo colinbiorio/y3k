@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What is kept can be brought back.** Each store that has
+- **2026-12-24** (latest) — **It chooses how it says something.** Whatever it had just heard, its voice came out in one manner.
+  When you speak to it, its mind may now mark where its voice should go soft, slow, quick or to a whisper, and where to leave a
+  silence (`src/tone.mjs`: `~softly~`, `~pause~` and the rest, never said or shown). The page itself makes a soft voice quieter
+  and keeps the silences, for every voice. The pace is asked of each voice in the way it documents; only ElevenLabs v3 and v4 and
+  OpenAI's gpt-4o-mini-tts are asked for a real whisper, and any other goes slower and quieter. Your own speed setting still
+  counts. Tried with stand-in sound and real Claudes, not yet with a real voice service or Kokoro.
+- **2026-12-25** — **What is kept can be brought back.** Each store that has
   changed is copied once an hour (`safekeep.mjs`), and one found damaged, empty
   or gone is mended at the next start (`hull.mjs`), where it used to begin
   empty. The keeper can go back to a moment in the last week
