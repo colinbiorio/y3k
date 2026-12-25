@@ -13,6 +13,12 @@ top, and move "(latest)" to it.*
   - The walking line goes once they have walked, and a first machine is met with words a phone's buttons make sense of.
   - "Another way" to give their AI a mind opens on the other ways. Two stray marks no longer show around the first card.
   Tests: `test/journey.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
+  in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
+  place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
+  Moon with its own face and phase, and the night's light comes from where that Moon is. The other worlds have the same stars, their
+  own moons crossing the Sun, and, from the Moon, the Earth's red ring. The person's AI is told what is on and what is next, and the
+  page says so quietly. Test: `test/events.test.mjs`.
 - **2026-12-25** — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
   over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
   four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
