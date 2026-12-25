@@ -110,6 +110,7 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   'y3k.brain.ending', 'y3k.voice.ending',   // told that the voice service it speaks with is closing (voice-ends.mjs)
   'y3k.consent.sound-how', 'y3k.consent.sound-how2', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.gods',   // what the gods of the ancient city remember of them (game/city/speak.js)
+  'y3k.gods.post',   // the letters they carry between the cities, and those they have brought (game/city/post.mjs)
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';

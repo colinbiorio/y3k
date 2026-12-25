@@ -264,18 +264,25 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
   // WHAT THE FLOW MOVES TO (25 December 2026, song.mjs): the spectrum of what the microphone hears, for as long as the person has it open
   // and its light is on, and not a moment longer. It is looked at and let go: nothing of it leaves this page.
   let tune = null, tuneBuf = null, tuneOf = null;
+  // …and the last twentieth of a second of it, for a hum to be followed (drawn.mjs): the same light, the same moment, let go the same way
+  let shape = null, shapeBuf = null, shapeOf = null;
+  function moment() {
+    if (!rafId || !meterSrc) return null;
+    if (shapeOf !== meterSrc) { shapeOf = meterSrc; shape = getCtx().createAnalyser(); shape.fftSize = 2048; shapeBuf = new Float32Array(2048); meterSrc.connect(shape); }
+    shape.getFloatTimeDomainData(shapeBuf); return { data: shapeBuf, rate: getCtx().sampleRate };
+  }
   function spectrum() {
     if (!rafId || !meterSrc) return null;
     if (tuneOf !== meterSrc) { tuneOf = meterSrc; tune = getCtx().createAnalyser(); tune.fftSize = 1024; tune.smoothingTimeConstant = 0; tuneBuf = new Uint8Array(tune.frequencyBinCount); meterSrc.connect(tune); }
     tune.getByteFrequencyData(tuneBuf);
-    return { spec: tuneBuf, hz: getCtx().sampleRate / tune.fftSize };
+    return { spec: tuneBuf, hz: getCtx().sampleRate / tune.fftSize, wave: moment };
   }
   function stopMeter() { cancelAnimationFrame(rafId); rafId = 0; onLevel?.(0); } // keeps the stream alive
   function releaseMic() {
     letGo += 1;
     stopMeter();
     try { meterSrc?.disconnect(); meterAnalyser?.disconnect(); } catch { /* ignore */ }
-    meterSrc = null; meterAnalyser = null; tune = null; tuneOf = null; if (ear) ear.port.onmessage = null; ear = null; heardSound = [];
+    meterSrc = null; meterAnalyser = null; tune = null; tuneOf = null; shape = null; shapeOf = null; if (ear) ear.port.onmessage = null; ear = null; heardSound = [];
     micStream?.getTracks().forEach((t) => t.stop());
     micStream = null;
   }

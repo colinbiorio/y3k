@@ -12,12 +12,13 @@
 //   a movement   a push on whatever the body is wearing: no form to go back to,
 //                because it never left it
 import * as THREE from 'three';
-import { HOLO_MAX_SCENES, SEAT, eyeAt, LIB, SONG_LIB, WHERE, holoGlsl, isSo, goes, livingGlsl, moteAt, movesGlsl, lasts, whereAt } from './holo.mjs';
+import { HOLO_MAX_SCENES, SEAT, eyeAt, LIB, ROAD_LIB, ROAD_N, SONG_LIB, WHERE, holoGlsl, isSo, goes, livingGlsl, moteAt, movesGlsl, lasts, whereAt } from './holo.mjs';
 import { ACROSS, codeOf, codeOfMove, pictureOf, readerGlsl } from './holo-code.mjs';
 import { PLAIN, STAGE, WIDE, inked, standFor, standIn, workOut } from './holo-work.mjs';
 export { STAGE, standFor };
 import { beatIn, levelsIn, tuneIn } from './holo-sound.mjs';
 import { BANDS as SONG_BANDS, ROWS as SONG_ROWS, createSong } from './song.mjs';
+import { createDrawing, createHum } from './drawn.mjs';
 import { createHoloGuard } from './holo-guard.js';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
 
@@ -54,14 +55,14 @@ const RANDOMS = 'vec3 uR = vec3(hHash(uint(gl_VertexID + 11)), hHash(uint(gl_Ver
 
 const NOTHING = [0, 0, 0, 0], pick = (names) => names.map((n) => [n, WHERE[n]]);
 // what each kind of program can read; the words are holo.mjs's own
-const FILM_READS = pick(['beat', 'voice', 'them', 'near', 'nx', 'ny', 'nz', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz', 'tune']), LIFE_READS = pick(['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'smile', 'close', 'facex', 'facey', 'mood', 'hour', 'back']);
+const FILM_READS = pick(['beat', 'voice', 'them', 'near', 'nx', 'ny', 'nz', 'loud', 'low', 'high', 'hit', 'ox', 'oy', 'oz', 'tune', 'drawn']), LIFE_READS = pick(['voice', 'them', 'thinking', 'near', 'nx', 'ny', 'quiet', 'face', 'smile', 'close', 'facex', 'facey', 'mood', 'hour', 'back']);
 /** own: its scenes as words of its own (what needs more than the reader has, holo-code.mjs); otherwise it is the same program for every film. */
 const filmVert = (own, holo, moves, from) => HEAD + /* glsl */`
 uniform sampler2D uStandP, uStandC; uniform float uPlain;      // uPlain: what was given no colour keeps the body's own (quiet-life.mjs)
 uniform float uRows, uDur[${HOLO_MAX_SCENES}], uFit[${HOLO_MAX_SCENES}], uStill[${HOLO_MAX_SCENES}], uGrain[${HOLO_MAX_SCENES}], uSparse[${HOLO_MAX_SCENES}], uMeter[${HOLO_MAX_SCENES}];
 uniform int uStand[${HOLO_MAX_SCENES}];
-uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife, uDaylight; uniform vec2 uBeat, uTune; uniform vec4 uSense; uniform vec3 uWhere, uOther; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat, uCalm, uScore; uniform vec3 uHeard;     // what it hears itself play, in this scene and in the one it is leaving
-${own ? holoGlsl(holo, moves, from) : readerGlsl(LIB + SONG_LIB, FILM_READS, true) + `
+uniform int uK, uWas; uniform float uT, uWasT, uGo, uLife, uDaylight; uniform vec2 uBeat, uTune; uniform vec4 uSense; uniform vec3 uWhere, uOther; uniform mat3 uEyeQ[2]; uniform vec4 uEye[2]; uniform float uSeat, uCalm, uScore; uniform vec3 uHeard; uniform mat3 uHand; uniform vec2 uSwarm;     // what it hears itself play, in this scene and in the one it is leaving
+${own ? holoGlsl(holo, moves, from) : readerGlsl(LIB + SONG_LIB + ROAD_LIB, FILM_READS, true) + `
 uniform int uCodeAt[${HOLO_MAX_SCENES}];
 #define hScene(k, t, s, dur, uI, uR, B, P, C, H, E, K) hDo(uCodeAt[k], t, s, dur, uI, uR, B, P, C, H, E, K)`}
 void mote(int j, int k, float t, vec3 uR, float uI, out vec4 p, out vec4 c, out vec4 e){
@@ -93,7 +94,7 @@ void main(){
   // to make a program ready as the program is long, and said twice it was twice as long
   vec4 p, c, e, q, d, f; int turns = uWas >= 0 ? 2 : 1;
   for (int j = 0; j < turns; j++) {
-    vec4 a, b, g; gBeat = j == 0 ? uBeat.x : uBeat.y; gTune = j == 0 ? uTune.x : uTune.y; mote(j, j == 0 ? uK : uWas, j == 0 ? uT : uWasT, uR, uI, a, b, g);
+    vec4 a, b, g; gEye = j; gBeat = j == 0 ? uBeat.x : uBeat.y; gTune = j == 0 ? uTune.x : uTune.y; mote(j, j == 0 ? uK : uWas, j == 0 ? uT : uWasT, uR, uI, a, b, g);
     if (j == 0) { p = a; c = b; e = g; } else { q = a; d = b; f = g; }
   }
   if (uWas >= 0 && uCalm > 0.5) {      // a dissolve (pictureAt): nothing travels
@@ -131,6 +132,15 @@ void main(){
       c = vec4(hWheel(vec2(0.02 + 0.72 * f, 0.62)), 1.0); e = vec4(0.6 + 1.2 * v, smoothstep(0.06, 0.3, v) * (1.0 - 0.75 * ago / 3.0), 0.0, 0.0);
     }
     e.y *= l; if (uCalm > 0.5 && uScore > 0.5) { e.x *= 0.75; e.y *= fract(uR.z * 311.0) < 0.4 ? 1.0 - 0.7 * uR.y : 0.0; }
+  }
+  // A line drawn in the air (drawn.mjs): up to three motes in ten leave whatever they are and fly to it while it is being drawn, and
+  // stream along it. For less motion they go out, and come on in the line.
+  float mine = fract(uR.y * 173.0 + uR.z * 31.0);
+  if (uSwarm.x > 0.0 && mine < uSwarm.y && !(uScore > 0.0 && uR.z < 0.16)) {
+    float g = clamp(uSwarm.x * 1.6 - 0.6 * uR.x, 0.0, 1.0) * clamp((uSwarm.y - mine) / 0.03, 0.0, 1.0), u = fract(uR.x * 617.0 + uR.z * 41.0 + (1.0 - uCalm) * uLife * 0.03), a = fract(uR.y * 911.0) * 6.2831853; g = g * g * (3.0 - 2.0 * g);
+    vec3 to = uHand * vec3(hDrawn(u) + 0.3 * uR.z * vec2(cos(a), sin(a)), 0.25 * sin(uLife * 1.7 + a)); vec4 light = vec4(hWheel(vec2(0.52 + 0.4 * u, 0.55)), 1.0), shine = vec4(0.8 + 0.5 * sin(uLife * 1.3 + 40.0 * uR.y), smoothstep(0.0, 0.015, u) * smoothstep(1.0, 0.985, u), 0.0, 0.0);
+    if (uCalm > 0.5) { if (g > 0.5) { p = vec4(to, 1.2); c = light; e = shine; } e.y *= abs(2.0 * g - 1.0); }
+    else { vec3 way = to - p.xyz; p.xyz += way * g + vec3(-way.y, way.x, 0.35 * length(way)) * 0.5 * g * (1.0 - g); p.w = mix(p.w, 1.2, g); c = mix(c, light, g); e = mix(e, shine, g); }
   }
   vP = vec4(uOut * p.xyz * ${STAGE.toFixed(6)}, p.w); vC = c; vE = e;
   ${PLACE}
@@ -224,7 +234,17 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   const into = () => (target ||= new THREE.WebGLMultipleRenderTargets(WIDE, rows, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }));
   const shared = { uBody: { value: null }, uPlain: { value: 0 }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) },
-    uSong: { value: null }, uSongAt: { value: 0 }, uSongOn: { value: 0 }, uMusic: { value: new THREE.Vector4() }, uOther: { value: new THREE.Vector3() }, uCalm: { value: 0 }, uScore: { value: 0 } };
+    uSong: { value: null }, uSongAt: { value: 0 }, uSongOn: { value: 0 }, uMusic: { value: new THREE.Vector4() }, uOther: { value: new THREE.Vector3() }, uCalm: { value: 0 }, uScore: { value: 0 },
+    uRoad: { value: null }, uDrawn: { value: 0 }, uGlass: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uHand: { value: new THREE.Matrix3() }, uSwarm: { value: new THREE.Vector2() } };
+  // what they draw in the air, by hand or by humming (drawn.mjs): on a flow, while it is performed or seen again
+  const line = createDrawing(), hum = createHum(), road = shared.uRoad.value = new THREE.DataTexture(line.data, ROAD_N, 1, THREE.RGBAFormat, THREE.FloatType); road.minFilter = road.magFilter = THREE.NearestFilter; road.needsUpdate = true;
+  let penAt = null, calmly = {}; const g4 = new THREE.Matrix4();
+  function trace(dt) {
+    const flows = !!film?.holo.flows && !leaving; line.pen(flows ? penAt : null);
+    if (flows && !film.holo.again) { const tune = hum.feed(hears()?.wave || null, dt); if (tune) line.sing(tune); } else hum.feed(null, dt);
+    if (!line.is && !line.road && !line.swarm) { shared.uDrawn.value = 0; shared.uSwarm.value.set(0, 0); return; }
+    line.step(dt); road.needsUpdate = true; const e = (v) => v * v * (3 - 2 * v); shared.uDrawn.value = e(line.road); shared.uSwarm.value.set(line.swarm, 0.3 * Math.min(1, Math.max(0.12, line.long / 14)));
+  }
   // what it moves to, while a flow is on (song.mjs)
   let song = null, tune = null, seenMusic = false; const levels = new Float32Array(SONG_BANDS);      // seenMusic: its own music is in the picture, for somebody who does not hear it (holo-told.mjs)
   function listen(dt) {
@@ -344,6 +364,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     const real = [u.uT.value, u.uWasT.value], at = [real[0], real[1]]; let go = w.go; shared.uCalm.value = uniforms.uGuideStill.value = calm ? 1 : 0;
     if (calm) {
       const now = pictureAt(on.seconds, real[0]); u.uT.value = now.t; at[0] = now.mid;
+      if (calmly.on !== on || calmly.i !== now.i) calmly = { on, i: now.i, road: line.road > 0.5 ? 1 : 0 }; shared.uDrawn.value = calmly.road;      // what goes along a line is there in the next picture, and does not sweep across to it
       if (was) { const l = pictureAt(was.seconds, real[1]); u.uWasT.value = l.t; at[1] = l.mid; }
       else if (now.i && now.into < DISSOLVE_S) { const l = pictureAt(on.seconds, real[0] - now.into - 1e-3); was = on; past = here; u.uWas.value = here; u.uWasT.value = l.t; at[1] = l.mid; u.uGo.value = go = now.into / DISSOLVE_S; }
     }
@@ -361,6 +382,12 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     at3.set(feel.nx, feel.ny, 0).applyQuaternion(q.copy(rig.quaternion).multiply(front).invert());
     if (eye) { const k = eye.dist / far, [a, b, c] = eye.q, { x, y, z } = at3; at3.set(...eye.to.map((v, n) => v + k * (a[n] * x + b[n] * y + c[n] * z))); }
     u.uSense.value.set(feel.voice, feel.them, 0, feel.near); u.uWhere.value.copy(at3);
+    // and what they drew, where they drew it: on the glass, and so wherever that is in the scene
+    q.copy(rig.quaternion).multiply(front).invert(); shared.uHand.value.setFromMatrix4(m4.makeRotationFromQuaternion(q));
+    [eye, left].forEach((e, j) => {
+      const g = shared.uGlass.value[j]; if (!e) { const f = 1 / (u.uFit.value[Math.max(0, j ? past : here)] || 1); g.copy(m4).scale(at3.set(f, f, f)); return; }
+      const s = e.dist / far, [a, b, c] = e.q; g.multiplyMatrices(g4.set(s * a[0], s * b[0], s * c[0], e.to[0], s * a[1], s * b[1], s * c[1], e.to[1], s * a[2], s * b[2], s * c[2], e.to[2], 0, 0, 0, 1), m4);
+    });
     u.uDaylight.value = day; u.uLife.value = life;
     return { ...w, k: w.k, here, past, p };
   }
@@ -433,9 +460,10 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
 
   // The senses, smoothed: a voice is heard in its swells, not its syllables, so light that follows it cannot flicker.
   function sense(dt) {
-    if (ghost) { for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] = 0; const g = ghost(); if (g) Object.assign(feel, g); return {}; }
+    penAt = null; if (ghost) { for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] = 0; const g = ghost(); if (g) { feel.near = g.near; feel.nx = g.nx; feel.ny = g.ny; if (g.pen) penAt = [g.nx, g.ny]; } return {}; }
     const s = senses() || {}, k = 1 - Math.exp(-dt / 0.25), to = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
     for (const n of ['voice', 'them', 'thinking', 'near', 'face', 'smile', 'close']) feel[n] += (to(s[n]) - feel[n]) * k;
+    if (s.near && s.pen) penAt = [s.nx, s.ny];
     if (s.near) { const n = feel.near < 0.12 ? 1 : 1 - Math.exp(-dt / 0.09); feel.nx += (S9(s.nx) - feel.nx) * n; feel.ny += (S9(s.ny) - feel.ny) * n; }      // a new touch begins where it is
     if (s.face) { feel.facex += (S9(s.facex) - feel.facex) * k; feel.facey += (S9(s.facey) - feel.facey) * k; }
     live.uFace.value.set(feel.face, feel.smile, feel.close); live.uFaceAt.value.set(feel.facex, feel.facey);
@@ -471,12 +499,12 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** How far the body has become their face: 0 to 1. */
     get mirrored() { return shown; }, get mirroring() { return seen; },
     /** How it lives now, as it was written; and what it feels of who is there. */
-    get way() { return way && !way.ending ? way.l.src : null; }, get feels() { return { ...feel, much }; },
+    get way() { return way && !way.ending ? way.l.src : null; }, get feels() { return { ...feel, much, pen: penAt }; },
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
       if (film && film !== kept) film.free();
       film = kept; later = null; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
-      seenMusic = false; if (beside?.on) front.copy(beside.front); else front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
+      line.clear(); seenMusic = false; if (beside?.on) front.copy(beside.front); else front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
     },
     /** The film that is on has more written: the longer one goes on from where it is. kept.open: more is still
      *  to come, so its last scene goes on moving at its end instead of the film being over. */
@@ -511,7 +539,9 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     play(on) { playing = !!on; }, seek(s) { if (film) { guard_?.again(); T = Math.max(0, Math.min(film.holo.seconds, s)); lag = { k: -1, s: 0 }; slack = 0; if (leaving) leaving = false; } },
     /** Keep the scene that is on from ending. held: how long it has been kept. */
     /** Is one on it now, and does it answer? (All a page is told of what the body feels: the rest can be a face.) */
-    get touched() { return this.touchable && feel.near > 0.6; },
+    get touched() { return (this.touchable && feel.near > 0.6) || (this.draws && !!penAt); },
+    /** Is it drawn on? A flow that is being performed is (drawn.mjs). */
+    get draws() { return !!film?.holo.flows && !film.holo.again && !leaving; }, get line() { return line; },
     /** Does the scene that is on answer a finger? */
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
     /** The light of it, from a few of its motes, [r, g, b], each 0 to about 1, `mid`, where the middle of that light is, and `wide`, how far it is spread from there. For a world it stands in (game/drones-art.js). */
@@ -577,7 +607,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
           else T = Math.min(film.holo.seconds, T + dt);
         }
         over = Math.max(0, Math.min(1, over + (leaving ? -dt * (film.holo.quiet ? 1.8 : 1) : dt) / LEAVE_S));
-        const w = place(film); shared.uPlain.value = film.holo.quiet ? 1 : 0;
+        trace(dt); const w = place(film); shared.uPlain.value = film.holo.quiet ? 1 : 0;
         // the hand that turns the body turns the film; the turning it had when the film began is taken out
         shared.uOut.value.setFromMatrix4(m4.makeRotationFromQuaternion(front));
         shared.uIn.value.setFromMatrix4(m4.makeRotationFromQuaternion(q.copy(front).invert()));
