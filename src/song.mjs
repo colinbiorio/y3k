@@ -39,12 +39,14 @@ export function createSong() {
     /** Where now is in `past`, in rows. */
     get at() { return head + clock * RATE; },
     /** spec: bytes, a bin each · hz: how wide a bin is · or null, when nothing is listening. */
-    feed(spec, hz, dt) {
+    /** levels: instead, how much there is in each band, 0 to 1, of music that is written and not heard (holo-sound.mjs levelsIn). */
+    feed(spec, hz, dt, levels = null) {
       dt = clamp(dt, 0, 0.1); since += dt;
       let most = 0, new_ = 0;
       for (let b = 0; b < BANDS; b++) {
         let v = 0;
-        if (spec) {
+        if (levels) v = levels[b];
+        else if (spec) {
           const from = Math.floor(LOW * (HIGH / LOW) ** (b / BANDS) / hz), to = Math.max(from + 1, Math.ceil(LOW * (HIGH / LOW) ** ((b + 1) / BANDS) / hz));
           for (let i = from; i < to && i < spec.length; i++) v = Math.max(v, spec[i] / 255);
           // what is always there (a fan, a street) is no part of it: the floor sinks at once and rises over many seconds
@@ -53,12 +55,12 @@ export function createSong() {
         raw[b] = v; most = Math.max(most, v); new_ += Math.max(0, v - was[b]) * (b < 5 ? 2 : 1); was[b] = v;
       }
       // a quiet song fills the picture as a loud one does, but the hush of a room is not made into one
-      peak = Math.max(most, peak * Math.exp(-dt / 12)); const gain = 1 / Math.max(0.22, peak);
+      peak = Math.max(most, peak * Math.exp(-dt / 12)); const gain = levels ? 1 : 1 / Math.max(0.22, peak);
       let sum = 0, lo = 0, hi = 0;
       for (let b = 0; b < BANDS; b++) { const v = clamp(raw[b] * gain) ** 2; bands[b] = swells[b](v, dt); sum += v; if (b < 5) lo = Math.max(lo, v); if (b > 9) hi = Math.max(hi, v); }
-      me.loud = sLoud(spec ? clamp(0.6 * clamp(most * gain) ** 2 + 1.1 * sum / BANDS) : 0, dt); me.low = sLow(lo, dt); me.high = sHigh(hi, dt);
+      me.loud = sLoud(spec || levels ? clamp(0.6 * clamp(most * gain) ** 2 + 1.1 * sum / BANDS) : 0, dt); me.low = sLow(lo, dt); me.high = sHigh(hi, dt);
       me.hit *= Math.exp(-dt / 0.2); if (me.hit < 0.004) me.hit = 0;
-      if (spec && since >= GAP && new_ * gain > 0.9 && new_ > 2.2 * flux) { me.hit = 1; since = 0; }
+      if ((spec || levels) && since >= GAP && new_ * gain > 0.9 && new_ > 2.2 * flux) { me.hit = 1; since = 0; }
       flux += (new_ - flux) * (1 - Math.exp(-dt / 0.35));
       here = most * gain > GONE ? 0 : here + dt; on += ((here < 1.2 ? 1 : 0) - on) * (1 - Math.exp(-dt / 0.5)); if (on < 0.004) on = 0;
       for (clock += dt; clock >= 1 / RATE; clock -= 1 / RATE) { head = (head + 1) % ROWS; for (let b = 0; b < BANDS; b++) past[head * BANDS + b] = Math.round(255 * bands[b]); }

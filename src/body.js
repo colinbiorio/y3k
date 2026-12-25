@@ -1190,7 +1190,7 @@ varying vec3 vPaintCol;
 // small pass has already worked out where every mote goes, and this reads it.
 // 1 is a hologram, places in the room; 2 is a movement, a push on whatever the
 // body is. uGuide is how much of the body has gone over to it.
-uniform float uGuide;
+uniform float uGuide, uGuideStill;      // uGuideStill: for less motion, nothing flies over to it: each mote goes out where it is and comes on where it is to be
 uniform int uGuideMode;
 uniform highp sampler2D uGuideP, uGuideC, uGuideE;
 varying vec4 vGuide;                   // the colour it was given, and how much of it
@@ -1325,7 +1325,8 @@ void main(){
     if (uGuideMode == 2) { pos += gP.xyz; vGuideE = ge.xy; }
     else {
       gW = clamp(uGuide * 1.5 - aRand * 0.5, 0.0, 1.0); gW = gW * gW * gW * (gW * (gW * 6.0 - 15.0) + 10.0);
-      vGuide.a *= gW; vGuideE = mix(vec2(1.0, aRank > uKeep ? 0.0 : 1.0), ge.xy, gW);
+      float lit = 1.0; if (uGuideStill > 0.5) { lit = abs(2.0 * gW - 1.0); gW = step(0.5, gW); }
+      vGuide.a *= gW; vGuideE = mix(vec2(1.0, aRank > uKeep ? 0.0 : 1.0), ge.xy, gW); vGuideE.y *= lit;
     }
   }
 #endif
