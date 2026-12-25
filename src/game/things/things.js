@@ -159,9 +159,17 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.afloat = () => (stood && stood.b.wetness > 0.02 ? stood.b : null);
   let lost = 0;
   T.paddling = () => !!paddle;
+  // where one sits on it: midway between its cords, facing across them, whichever way is nearer to how they looked
+  function sitOn(s, yaw) {
+    const b = s.b, xs = P.cords.filter((k) => k.A === b || k.B === b).map((k) => (k.A === b ? sub(k.a, b.came) : sub(k.b, b.came))), y = tmv(b.R, sub(s.x, b.p))[1], far = xs.length > 1 ? xs.reduce((m, x) => (len(sub(x, xs[0])) > len(sub(m, xs[0])) ? x : m), xs[0]) : null, mid = far ? mul(add(xs[0], far), 0.5) : [0, 0, 0];
+    let face = null; if (far && Math.hypot(far[0] - xs[0][0], far[2] - xs[0][2]) > 0.15) { const l = Math.hypot(far[0] - xs[0][0], far[2] - xs[0][2]), n = [(far[2] - xs[0][2]) / l, 0, -(far[0] - xs[0][0]) / l], w = mv(b.R, n); face = w[0] * Math.sin(yaw) + w[2] * Math.cos(yaw) < 0 ? mul(n, -1) : n; }
+    return { ...s, local: [mid[0], y, mid[2]], face };
+  }
+  /** they sit on a swing: which way it has them face (or null for as they like); undefined when they do not */
+  T.seated = () => { if (!seat) return undefined; if (!seat.face) return null; const w = mv(seat.b.R, seat.face); return Math.atan2(w[0], w[2]); };
   /** they stand on something that hangs by cords and is lighter than what it hangs from: a swing's seat */
   T.swing = () => seat ? seat.b : (stood && P.cords.some((k) => k.B && (k.A === stood.b ? k.B : k.B === stood.b ? k.A : stood.b).m > stood.b.m) ? stood.b : null);
-  T.paddle = (on, yaw = 0) => { if (seat && !on) flung = [...speedAt(seat.b, seat.b.p)]; seat = null; paddle = on ? T.afloat() || T.swing() : null; if (paddle && !T.afloat()) seat = { ...stood, local: tmv(paddle.R, sub(stood.x, paddle.p)) }; P.helm = null; if (paddle && P.hinges.some((k) => k.A === paddle && k.sail)) { const d = mv(paddle.R, hullOf(paddle).ahead); P.helm = { b: paddle, sign: d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw) < 0 ? -1 : 1, ease: false }; } return !!paddle; };
+  T.paddle = (on, yaw = 0) => { if (seat && !on) flung = [...speedAt(seat.b, seat.b.p)]; seat = null; paddle = on ? T.afloat() || T.swing() : null; if (paddle && !T.afloat()) seat = sitOn(stood, yaw); P.helm = null; if (paddle && P.hinges.some((k) => k.A === paddle && k.sail)) { const d = mv(paddle.R, hullOf(paddle).ahead); P.helm = { b: paddle, sign: d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw) < 0 ? -1 : 1, ease: false }; } return !!paddle; };
   T.hasSail = () => { const b = T.afloat(); return !!b && P.hinges.some((k) => k.A === b && k.sail); };
   /** at the helm of what has a sail: how fast it goes (m/s), how far round the wind is (0 behind, 180 ahead), whether it drives; or null */
   T.sailing = () => { const m = P.helm; if (!m || m.b !== paddle) return null; const k = P.hinges.find((q) => q.A === m.b && q.sail); return k ? { v: Math.hypot(m.b.v[0], m.b.v[2]), off: off(m.b, m.sign, P.wind), drive: k.drive || 0, wind: Math.hypot(P.wind[0], P.wind[2]), loose: m.ease } : null; };

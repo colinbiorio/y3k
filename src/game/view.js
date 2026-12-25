@@ -728,6 +728,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const w = wish({ ...inp, yaw: eye.yaw }), on = !K.aboard && !body.flying && !body.light;
     if (paddles && (!T.paddling() || inp.jumpPressed || !on)) { T.paddle(false); paddles = false; }
     T.step(dt, on ? body : null, on ? { push: [w[0], w[2]], paddle: paddles ? inp.move : null, yaw: eye.yaw + Math.PI } : {});
+    const sat = on ? T.seated() : undefined; if (sat !== undefined) { body.seated = 'swing'; if (sat !== null) body.yaw = sat; } else if (body.seated === 'swing') body.seated = null;
     if (on && T.turned) eye.yaw += T.turned;
     const ear = (at) => heardFrom(at, body.p, eye.yaw + Math.PI); heard = (...a) => { if (T.physics.here.air) sound.play(...a); }; let knocks = 0;      // (no air, no sound)
     // what the hand comes down on is struck, and sounds as it would (things/voice.js)
