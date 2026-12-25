@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { PAINTS, TRIMS, FINISHES, DRIVES, MARKS, cleanLook } from './looks.js';
 import { glowTexture } from '../fight.js';
-import { createForge, dice, STUFF } from './forge.js';
+import { createForge, dice, part, STUFF } from './forge.js';
 
 // ---- the grain of a worn surface, made once, 256 x 256 and seamless: large cloudy wear, streaks, scratches, fine speckle
 let GRAIN = null;
@@ -58,8 +58,8 @@ float hullRough = 0.5, hullMetal = 0.0, hullSky = vSurf.z; vec3 hullGlow = vec3(
     c = mix(c, uPaint[2], mark); metal = mix(metal, 0.8, mark); rough = mix(rough, 0.38, mark);
     c *= 0.84 + 0.3 * own; c *= 0.9 + 0.2 * far.r;                        // each plate its own, and weathered in clouds
     // the fine seams: smaller plates let into each one, gone before they are too small to see
-    vec2 g = uv / uSize.y + own * 5.0; float row = floor(g.y); g.x = g.x * 0.62 + 0.5 * mod(row, 2.0) + hullHash(vec2(row, own)) * 0.4;
-    vec2 e = abs(fract(g) - 0.5), fw = fwidth(g); float px = max(fw.x, fw.y), seam = max(smoothstep(0.5 - 0.012 - fw.x, 0.5, e.x), smoothstep(0.5 - 0.016 - fw.y, 0.5, e.y)) * (1.0 - smoothstep(0.08, 0.3, px));
+    vec2 g = uv / uSize.y + own * 5.0, fw = fwidth(g) * vec2(0.62, 1.0); float row = floor(g.y); g.x = g.x * 0.62 + 0.5 * mod(row, 2.0) + hullHash(vec2(row, own)) * 0.4;
+    vec2 e = abs(fract(g) - 0.5); float px = max(fw.x, fw.y), seam = max(smoothstep(0.5 - 0.012 - fw.x, 0.5, e.x), smoothstep(0.5 - 0.016 - fw.y, 0.5, e.y)) * (1.0 - smoothstep(0.08, 0.3, px));
     float bit = hullHash(floor(g) + own * 31.0); c *= 1.0 + 0.13 * (bit - 0.5) * (1.0 - smoothstep(0.1, 0.5, px)); rough += 0.16 * (bit - 0.5);
     c *= 1.0 - 0.5 * seam; hullTilt += (near.ra - 0.5) * 0.035;
     rough += (near.a - 0.5) * 0.1 + (far.g - 0.5) * 0.18 * grime;
@@ -202,11 +202,13 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
 const LEATHER = [0.13, 0.062, 0.036], CLOTH = [0.035, 0.12, 0.13];
 export function helm(K, F, at, floor, { ahead = 0.78, console: con = true, cloth = CLOTH, stick = true } = {}) {
   const [x, y, z] = at, own = (c, fn) => F.tinted(c, fn), O = STUFF.own, T = STUFF.trim;
-  own(cloth, () => {
-    F.box([x - 0.23, y - 0.08, z - 0.22], [x + 0.23, y + 0.02, z + 0.24], { stuff: O });
-    const b = (s) => { const p = (dx, h, d) => [x + dx * s, y + 0.02 + h * Math.cos(0.26) - d * Math.sin(0.26) * 0, z - 0.2 - h * Math.sin(0.26) + d]; F.quad([p(-0.23, 0, 0.0), p(0.23, 0, 0.0), p(0.2, 0.62, 0), p(-0.2, 0.62, 0)], O); F.quad([p(0.23, 0, -0.09), p(-0.23, 0, -0.09), p(-0.2, 0.62, -0.09), p(0.2, 0.62, -0.09)], O); for (const sd of [-1, 1]) { const q = [p(sd * 0.23, 0, 0), p(sd * 0.23, 0, -0.09), p(sd * 0.2, 0.62, -0.09), p(sd * 0.2, 0.62, 0)]; F.quad(sd > 0 ? q : q.reverse(), O); } F.quad([p(-0.2, 0.62, 0), p(0.2, 0.62, 0), p(0.2, 0.62, -0.09), p(-0.2, 0.62, -0.09)], O); };
-    b(1);
-  });
+  // a pan and a back, each a shell of metal with three soft pads in it, the back leaning and narrower toward the head
+  const soft = (q) => own(cloth, () => { for (let k = 0; k < 3; k++) F.plate(part(q, 0.05, 0.95, k / 3 + 0.015, (k + 1) / 3 - 0.015), { gap: 0, rise: 0.045, bevel: 0.022, wear: 0.03, stuff: O, base: false }); });
+  const back = (dx, h, d) => [x + dx * (1 - 0.35 * Math.max(0, h - 0.3)), y + h * 0.965 + d * 0.26, z - 0.2 - h * 0.26 + d], pan = [[x - 0.23, y - 0.03, z + 0.26], [x + 0.23, y - 0.03, z + 0.26], [x + 0.22, y - 0.05, z - 0.2], [x - 0.22, y - 0.05, z - 0.2]];
+  F.box([x - 0.23, y - 0.1, z - 0.22], [x + 0.23, y - 0.05, z + 0.26], { stuff: STUFF.frame }); soft(pan);
+  const fr = [back(-0.22, 0, -0.03), back(0.22, 0, -0.03), back(0.22, 0.64, -0.03), back(-0.22, 0.64, -0.03)], bk = [back(0.22, 0, -0.08), back(-0.22, 0, -0.08), back(-0.22, 0.64, -0.08), back(0.22, 0.64, -0.08)];
+  F.quad(fr, STUFF.frame); soft(fr); F.plate(bk, { stuff: STUFF.plate, rise: 0.012, gap: 0.004 });
+  F.quad([fr[1], bk[0], bk[3], fr[2]], T, [1, 1, 1, 1]); F.quad([bk[1], fr[0], fr[3], bk[2]], T, [1, 1, 1, 1]); F.quad([fr[3], fr[2], bk[3], bk[2]], T, [1, 1, 1, 1]);
   F.box([x - 0.27, y - 0.1, z - 0.26], [x - 0.23, y + 0.05, z + 0.26], { stuff: T }); F.box([x + 0.23, y - 0.1, z - 0.26], [x + 0.27, y + 0.05, z + 0.26], { stuff: T });
   if (floor < y - 0.12) F.bar([x, floor, z], [x, y - 0.08, z], 0.07, 0.05, { n: 6, stuff: STUFF.frame });
   if (con) {
@@ -219,3 +221,25 @@ export function helm(K, F, at, floor, { ahead = 0.78, console: con = true, cloth
   if (stick) for (const sd of [-1, 1]) { F.bar([x + sd * 0.24, y + 0.02, z + 0.42], [x + sd * 0.25, y + 0.3, z + 0.34], 0.014, 0.012, { n: 6, stuff: T }); F.bar([x + sd * 0.25, y + 0.28, z + 0.345], [x + sd * 0.25, y + 0.38, z + 0.32], 0.026, 0.022, { n: 8, stuff: STUFF.frame }); }
 }
 export { LEATHER, CLOTH };
+
+// SAILS OF SOLAR FOIL: panes of thin metal in a frame, `cells` across and up (by the sail's own uv), each pane lying a hair
+// its own way, so the light runs over the sail in pieces; in the ship's own trim, as bright from behind as from before
+export function foil(K, cells) {
+  const m = K.keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.9, side: THREE.DoubleSide, envMapIntensity: 1.15 }));
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uPaint: K.U.uPaint, uCells: { value: new THREE.Vector2(...cells) }, uGrain: K.U.uGrain });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vSail;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSail = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vSail; uniform vec3 uPaint[4]; uniform vec2 uCells; uniform sampler2D uGrain; vec2 foilTilt = vec2(0.0); float foilRib = 0.0;
+      float foilHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 g = vSail * uCells, id = floor(g), e = abs(fract(g) - 0.5), fw = fwidth(g); float far = 1.0 - smoothstep(0.2, 0.6, max(fw.x, fw.y));
+        foilRib = max(smoothstep(0.47 - fw.x, 0.47, e.x), smoothstep(0.45 - fw.y, 0.45, e.y)) * mix(0.35, 1.0, far); float a = foilHash(id), b = foilHash(id + 9.0), w = texture2D(uGrain, vSail * 2.0).r;
+        foilTilt = (vec2(a, b) - 0.5) * 0.16 * far; vec2 s = abs(fract(g * vec2(1.0, 6.0)) - 0.5); float line = smoothstep(0.42, 0.5, s.y) * far * (1.0 - smoothstep(0.3, 0.7, fw.y * 6.0));
+        diffuseColor.rgb = mix(uPaint[2] * (0.82 + 0.3 * a) * (0.85 + 0.3 * w) * (1.0 - 0.25 * line), vec3(0.05, 0.05, 0.055), foilRib); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.27, 0.55, foilRib);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + vec3(foilTilt, 0.0));');
+  };
+  m.customProgramCacheKey = () => 'ship-foil-1';
+  return m;
+}

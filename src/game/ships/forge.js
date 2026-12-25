@@ -58,7 +58,7 @@ export function createForge({ lite = false, seed = 7, unit: U = 0.1 } = {}) {
     tinted(c, fn) { const was = tint; tint = c; fn(); tint = was; },
 
     // A PLATE over the frame: the frame shows in the gap round it; its sides, its bevel and its face, worn toward the edge
-    plate(q, { gap = U * 0.12, rise = U * 0.35, bevel = U * 0.16, wear = U * 0.6, stuff = PLATE, cut = 0, base = true } = {}) {
+    plate(q, { gap = U * 0.075, rise = U * 0.35, bevel = U * 0.16, wear = U * 0.6, stuff = PLATE, cut = 0, base = true } = {}) {
       const n = normalOf(q); own = rnd();
       if (base) quad(q, FRAME, [0, 0, 0, 0], n);
       const c = !!cut, a0 = inset(q, n, gap, cut, 0, c), a1 = inset(q, n, gap, cut, Math.max(0, rise - bevel), c), a2 = inset(q, n, gap + bevel, cut, rise, c);
@@ -68,9 +68,9 @@ export function createForge({ lite = false, seed = 7, unit: U = 0.1 } = {}) {
       else { const a3 = inset(q, n, gap + bevel + wear, cut, rise, c); ring(a2, a3, stuff, 1, 0); cap(a3, stuff, 0, n); }
     },
     // A WINDOW: a plate with a hole in it, a bright lip, walls going down, and the glass at the bottom
-    window(q, { gap = U * 0.12, rise = U * 0.35, bevel = U * 0.14, frame = U * 1.1, depth = U * 0.9, cut = U * 0.9, stuff = PLATE, lip = TRIM, base = true, glass = GLASS } = {}) {
+    window(q, { gap = U * 0.075, rise = U * 0.35, bevel = U * 0.14, frame = U * 1.1, depth = U * 0.9, cut = U * 0.9, stuff = PLATE, lip = TRIM, base = true, glass = GLASS } = {}) {
       const n = normalOf(q); own = rnd();
-      if (base) quad(q, FRAME, [0, 0, 0, 0], n);
+      if (base) ring(q, inset(q, n, gap + bevel, 0, 0, false), FRAME);                // (only round it: what is under it is the hole)
       const a0 = inset(q, n, gap, 0, 0, true), a1 = inset(q, n, gap, 0, rise - bevel, true), a2 = inset(q, n, gap + bevel, 0, rise, true);
       if (!lite) ring(a0, a1, stuff, 0.15, 0.6);
       ring(lite ? a0 : a1, a2, stuff, 0.9, 1);
@@ -78,10 +78,10 @@ export function createForge({ lite = false, seed = 7, unit: U = 0.1 } = {}) {
       ring(a2, w0, stuff, 0.8, 0.5); ring(w0, w1, lip, 1, 0.8); ring(w1, w2, FRAME, 0.4, 0); cap(w2, glass, 0, n);
     },
     // A VENT: a recess with slats across it (along s if `along`)
-    vent(q, { gap = U * 0.12, rise = U * 0.35, bevel = U * 0.14, frame = U * 0.5, depth = U * 0.8, slats = 5, along = false, stuff = PLATE, slat = FRAME } = {}) {
+    vent(q, { gap = U * 0.075, rise = U * 0.35, bevel = U * 0.14, frame = U * 0.5, depth = U * 0.8, slats = 5, along = false, stuff = PLATE, slat = SECOND } = {}) {
       const n = normalOf(q); own = rnd();
       const a0 = inset(q, n, gap, 0, 0, false), a2 = inset(q, n, gap + bevel, 0, rise, false), w0 = inset(q, n, gap + frame, 0, rise, false), w1 = inset(q, n, gap + frame, 0, rise - depth, false);
-      quad(q, FRAME, [0, 0, 0, 0], n); ring(a0, a2, stuff, 0.6, 1); ring(a2, w0, stuff, 1, 0.4); ring(w0, w1, FRAME, 0.4, 0); cap(w1, FRAME, 0, n);
+      ring(q, inset(q, n, gap + bevel, 0, 0, false), FRAME); ring(a0, a2, stuff, 0.6, 1); ring(a2, w0, stuff, 1, 0.4); ring(w0, w1, FRAME, 0.4, 0); cap(w1, FRAME, 0, n);
       const f = along ? [w1[0], w1[3], w1[2], w1[1]] : w1, up = (p, h) => [p[0] + n[0] * h, p[1] + n[1] * h, p[2] + n[2] * h], k = lite ? Math.ceil(slats / 2) : slats;
       for (let i = 0; i < k; i++) {
         const t0 = (i + 0.12) / k, t1 = (i + 0.86) / k, l = on(f, 0, t0), r = on(f, 1, t0), l2 = up(on(f, 0, t1), depth * 0.85), r2 = up(on(f, 1, t1), depth * 0.85);
@@ -98,7 +98,7 @@ export function createForge({ lite = false, seed = 7, unit: U = 0.1 } = {}) {
       }
     },
     // A SURFACE CUT INTO PLATES of unequal sizes, as a shipwright would: halved the long way until each is near `size`
-    panels(q, { size = U * 6, stuff = PLATE, rise = U * 0.35, vary = 0.35, seconds = 0, bare = 0, cut = 0, each = null, gap = U * 0.12 } = {}) {
+    panels(q, { size = U * 6, stuff = PLATE, rise = U * 0.35, vary = 0.35, seconds = 0, bare = 0, cut = 0, each = null, gap = U * 0.075 } = {}) {
       const cutUp = (p) => {
         const ls = (len(sub3(p[1], p[0])) + len(sub3(p[2], p[3]))) / 2, lt = (len(sub3(p[3], p[0])) + len(sub3(p[2], p[1]))) / 2, big = Math.max(ls, lt);
         if (big > size * (lite ? 1.7 : 1.15)) { const k = 0.38 + 0.24 * rnd(); if (ls >= lt) { cutUp(part(p, 0, k, 0, 1)); cutUp(part(p, k, 1, 0, 1)); } else { cutUp(part(p, 0, 1, 0, k)); cutUp(part(p, 0, 1, k, 1)); } return; }
@@ -230,6 +230,6 @@ function seeSky(P, N, S, strength, lite) {
       }
       s = all > 0 ? seen / all : 1; known.set(key, s);
     }
-    S[v + 2] = 1 - strength * (1 - s);
+    S[v + 2] = Math.max(0.3, 1 - strength * (1 - s));
   }
 }
