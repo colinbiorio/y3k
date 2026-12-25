@@ -8,23 +8,23 @@ const D = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const round = (v) => Math.round(v * 1000) / 1000 + 0;
 
 /** the anchor of a point: { lat, lon, site } */
-export function anchorOf(lat, lon) {
-  const la = clamp(Math.round(lat / CELL) * CELL, -89.5, 89.5), n = Math.max(6, Math.round(360 / CELL * Math.cos(la * D))), step = 360 / n;
+export function anchorOf(lat, lon, body = 'earth', cell = CELL) {
+  const la = clamp(Math.round(lat / cell) * cell, cell - 90, 90 - cell), n = Math.max(6, Math.round(360 / cell * Math.cos(la * D))), step = 360 / n;
   let lo = Math.round((((lon + 540) % 360) - 180) / step) * step; if (lo >= 180 - 1e-9) lo -= 360;
-  return { lat: round(la), lon: round(lo), site: `sol/earth/${round(la)},${round(lo)}` };
+  return { lat: round(la), lon: round(lo), site: `sol/${body}/${round(la)},${round(lo)}` };
 }
 /** a frame about (lat0, lon0): to(lat, lon) -> [x, z]; from(x, z) -> [lat, lon] */
-export function frameOf(lat0, lon0) {
+export function frameOf(lat0, lon0, R = RE) {
   const s0 = Math.sin(lat0 * D), c0 = Math.cos(lat0 * D);
   return {
     lat: lat0, lon: lon0,
     to(lat, lon) {
-      const s = Math.sin(lat * D), c = Math.cos(lat * D), dl = (lon - lon0) * D, cd = Math.cos(dl), e = c * Math.sin(dl), n = c0 * s - s0 * c * cd, m = Math.hypot(e, n), a = Math.atan2(m, s0 * s + c0 * c * cd), k = m < 1e-12 ? RE : RE * a / m;
+      const s = Math.sin(lat * D), c = Math.cos(lat * D), dl = (lon - lon0) * D, cd = Math.cos(dl), e = c * Math.sin(dl), n = c0 * s - s0 * c * cd, m = Math.hypot(e, n), a = Math.atan2(m, s0 * s + c0 * c * cd), k = m < 1e-12 ? R : R * a / m;
       return [e * k, -n * k];
     },
     from(x, z, out = [0, 0]) {
       const d = Math.sqrt(x * x + z * z); if (d < 1e-6) { out[0] = lat0; out[1] = lon0; return out; }
-      const a = d / RE, sa = Math.sin(a), ca = Math.cos(a), e = x / d, n = -z / d, s = clamp(ca * s0 + sa * c0 * n, -1, 1);
+      const a = d / R, sa = Math.sin(a), ca = Math.cos(a), e = x / d, n = -z / d, s = clamp(ca * s0 + sa * c0 * n, -1, 1);
       out[0] = Math.asin(s) / D; const l = lon0 + Math.atan2(e * sa, c0 * ca - s0 * sa * n) / D; out[1] = l > 180 ? l - 360 : l < -180 ? l + 360 : l; return out;
     },
   };

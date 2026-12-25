@@ -3,6 +3,8 @@
 // numbers are flight.mjs's, the places sol.mjs's, the picture draw.js's; here is the ship, the eye behind it, the names in the
 // sky, the list of where to go, the way there and back, and what is kept for the next visit.
 import { reshapes } from '../ships/looks.js';
+import { groundWay } from './way.mjs';
+import { landable } from '../worlds/recipe.mjs';
 import * as THREE from 'three';
 import { when, yearWords } from '../solar/clock.js';
 import { KIND, cleanShip } from '../ships.js';
@@ -18,11 +20,7 @@ const HOME_AT = readSite(ISLAND), FOV = 55, clamp = (x, a, b) => Math.min(b, Mat
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const the = (n) => (/^(Sun|Moon|Earth)$/i.test(n) ? `the ${n}` : n);
 
-/** a point of a body's ground (degrees), as a way from its middle; `east` and `north` there. frame: sol.turn's three columns */
-export function groundWay(F, lat, lon) {
-  const a = lat * Math.PI / 180, o = lon * Math.PI / 180, w = (v) => [0, 1, 2].map((i) => F[i] * v[0] + F[3 + i] * v[1] + F[6 + i] * v[2]);
-  return { up: w([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]), east: w([-Math.sin(o), Math.cos(o), 0]), north: w([-Math.sin(a) * Math.cos(o), -Math.sin(a) * Math.sin(o), Math.cos(a)]) };
-}
+export { groundWay };
 /** the eye's turn out there for one that looked `yaw`, `pitch` over the island (its map: x east, z south) */
 export function eyeFrom(G, yaw, pitch) {
   const c = Math.cos(pitch), e = -Math.sin(yaw) * c, u = Math.sin(pitch), n = Math.cos(yaw) * c;
@@ -38,7 +36,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const sys = createSol(), kept = keptSpace(storage); let ms = when(); sys.update(ms);
   const earth = sys.by.earth, G0 = () => groundWay(sys.turn(earth), HOME_AT.lat, HOME_AT.lon);
   let F = null;
-  if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(earth), from.lat, from.lon); F = createFlight({ near: 'earth', rel: G.up.map((x) => x * (earth.r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
+  if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(sys.by[from.body || 'earth']), from.lat, from.lon); F = createFlight({ near: from.body || 'earth', rel: G.up.map((x) => x * (sys.by[from.body || 'earth'].r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
   else F = cleanFlight(kept?.flight, sys);
   // asked for from the map, for the first time: beside the Earth, in the light, the Moon somewhere behind it
   if (!F) { const s = unit(earth.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: 'earth', rel: w.map((x) => x * earth.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
@@ -72,6 +70,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const open = document.createElement('button'); open.type = 'button'; open.className = 'space-open login-alt'; open.textContent = 'where to';
   root.append(hud, open, list);
   const names = hud.querySelector('.space-names'), mark = hud.querySelector('.space-mark'), to = hud.querySelector('.space-to'), veil = hud.querySelector('.space-veil'), pool = [];
+  const haze = () => { veil.dataset.over = landable(F.near) ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
+  haze();
   const at = () => whereIs(F, sys), gap = (b, p = at()) => Math.max(0, len(sub(b.at, p)) - b.r);
   function draw() {
     const p = at(), row = (b, moon) => { const d = gap(b, p); return `<button type="button" class="space-row${moon ? ' moon' : ''}${b.id === target ? ' on' : ''}" data-to="${b.id}"><b>${esc(b.name)}</b><small>${farWords(d)} · ${timeWords(d / C)}</small></button>`; };
@@ -119,6 +119,11 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     const way = sub(F.rel, was); if (len(way) > 1e-6) { const f = unit(add(unit(way), dir, u < 0.8 ? -0.12 : 0)); F.eye = slerp(F.eye, looking(f, dir), ease(1.7, dt)); F.q = slerp(F.q, shipFor(F.eye), ease(2.2, dt)); }
     F.push += (0.8 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt); F.v = way.map((x) => x / Math.max(dt, 1e-3));
     if (u >= 1) guide = null;
+  }
+  // the ground under it is lit as it comes, and it is let down there
+  function downOn(b) {
+    haze();
+    const f = sys.turn(b), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind, ...(b === earth ? {} : { body: b.id }) });
   }
   function keep() { sinceSave = 0; try { const f = keepFlight(F); storage?.setItem?.(SPACE_KEY, JSON.stringify({ v: 1, in: !gone, flight: f, target })); } catch { /* it is still flown */ } }
   let again = () => {}, gone = false, homing = false, braked = false;
@@ -188,7 +193,10 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
       const high = len(F.rel) - earth.r, G = G0(), off = Math.acos(clamp(dot(unit(F.rel), G.up), -1, 1)); if (high > 22) armed = true;
       if (armed && high < HOME && off < HOME_WIDE) { const e = eyeBack(G, F.eye); gone = homing = true; keep(); veil.style.opacity = 1; onHome({ ...e, thr: F.thr, kind: F.kind }); return; }
       // …or down anywhere else on the Earth (../earth/): where nobody has been, the ground is lit as the ship comes to it
-      if (armed && high < HOME && !guide && !coming) { const f = sys.turn(earth), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind }); }
+      if (armed && high < HOME && !guide && !coming) downOn(earth);
+    } else if (landable(F.near) && !F.journey) {          // …or on another world whose ground is known (../worlds/)
+      const b = sys.by[F.near], high = len(F.rel) - b.r; if (high > 22) armed = true;
+      if (armed && high < HOME && !coming) downOn(b);
     } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.solid ? `${the(b.name)} · its ground is unlit: nobody has come down on it yet` : `${the(b.name)} has no ground to come down on`, 6); }
     // ---- the eye, behind the ship
     zoom = Math.max(z || 0, S.view); const aspect = w / h, wantFov = FOV + 8 * F.thr / 9 + 16 * light; fov += (wantFov - fov) * ease(4, dt); camera.fov = fov; camera.aspect = aspect; camera.near = Math.max(0.1, zoom * 0.02); camera.far = 4000 + zoom * 10; camera.updateProjectionMatrix();
@@ -217,7 +225,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   // while it is taken home the eye may still look about a little
   const stepLook = (i) => { if (i.look?.[0] || i.look?.[1]) F.eye = qmul(F.eye, qmul(qaxis([0, 1, 0], i.look[0]), qaxis([1, 0, 0], i.look[1]))); };
   /** the ground would not come: it flies on, from higher up */
-  function back() { gone = homing = false; coming = 0; F.rel = unit(F.rel).map((x) => x * (earth.r + 60)); F.v = [0, 0, 0]; F.thr = 0; armed = true; }
+  function back() { gone = homing = false; coming = 0; F.rel = unit(F.rel).map((x) => x * (sys.by[F.near].r + 60)); F.v = [0, 0, 0]; F.thr = 0; armed = true; }
   /** left behind. forget: false where the page is closed while it flies (it is there again next time) */
   function dispose({ stay = false } = {}) {
     gone = !stay; keep(); gone = true; list.removeEventListener('click', onList); list.removeEventListener('keydown', onKey); open.removeEventListener('click', onOpen); hud.remove(); list.remove(); open.remove(); root.classList.remove('space-listing');

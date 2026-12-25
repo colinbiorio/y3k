@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
+- **2026-12-25** (latest) — **First light on the Moon and Mars** (`src/game/worlds/`; GAME.md "First light on the Moon and
+  Mars"; NOTICE.md). Come low over either and there is ground: NASA's own heights, and craters, ripples and stones finer than
+  those, the same for everyone and kept nowhere. Each has its own pull, sky and light; the Earth hangs over the Moon. One lands,
+  walks, flies on and climbs out. Aboard a ship, the AI's body wears its veil again: it had been drawn far off from it.
+  `POST /api/earth/light` takes `body`. Tests: `test/worlds.test.mjs`.
+- **2026-12-25** — **First light on the Earth** (`src/game/earth/`; GAME.md "First light on the Earth"; NOTICE.md).
   Come down out of space anywhere on the Earth and there is ground: its true heights, wild, with the woods, grass, sand and
   snow its climate gives, and no city, road or field of today. It is made when somebody first comes, kept by the server, and
   the same for everyone after; nothing is kept of who came. One flies on from country to country, lands, walks, builds, and

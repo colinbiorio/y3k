@@ -2246,8 +2246,23 @@ true land and heights, no city, road or field of today, in the same year as the 
   asked of the picture of the Earth, the warmth and the slope: sand, grass, forest floor, rock, snow; spruce, broad trees,
   palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
-- **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather, and the
-  ground of other worlds is unlit.
+- **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
+
+### First light on the Moon and Mars (25 December 2026, `src/game/worlds/`)
+
+The same for the two worlds whose heights are known all over. A ship that comes low over either is let down to its ground, walks,
+flies on, and climbs out again; the map takes one back to where one last stood.
+
+- **A survey and a recipe, and nothing kept** (`recipe.mjs`): the large shape is NASA's own heights (NOTICE.md), eight points a
+  degree, one file a world, fetched only by who goes there. What is finer is made by numbers from the place itself: craters down
+  to a couple of metres, fresh and worn, ripples on Mars, stones. Two people at one spot have the same crater at their feet, and the
+  server keeps only the day a country was first lit.
+- **Drawn by the Earth's own rings** (`earth/rings.js`, given another ground), over each world's own curve: the Moon falls away a
+  few kilometres off. `land.js` has the sky: black over the Moon, with the true Sun, stars by day, and the Earth hung where it is
+  and lit as it is; dust over Mars, blue about a low Sun. A night there is drawn lighter than it would be, so one can walk in it.
+- **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
+- **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
+  ground (Mercury, Venus, the large moons) are unlit.
 
 ## What is next
 
