@@ -3496,8 +3496,25 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   // The coder keeps a line or recalls (its own tools, y3k-code/orb.mjs): every page of the account hears the ask, the
   // first to claim it answers, so a line is kept once.
+  // (`late`, y3kode 0.3.62: one that waited on the computer because no y3k window answered when the coder asked. It is
+  // kept now as it would have been then, and their person is told in a line. Where the site cannot be reached with it,
+  // it goes on waiting (`again`); where the site refuses it, it is let go and that is said too. A page where its
+  // memory is off says nothing, as for any other ask: it waits for one where it is on, a week at most.)
+  let lateN = 0, lateNo = 0, lateT = 0;
+  function lateSaid(ok = true) {
+    if (ok) lateN += 1; else lateNo += 1;
+    clearTimeout(lateT);
+    lateT = setTimeout(() => {
+      const n = lateN, no = lateNo, name = companion()?.name || 'Your AI';
+      lateN = 0; lateNo = 0;
+      const things = (k) => (k === 1 ? 'one thing' : `${k} things`);
+      toast(n ? `${name} did ${things(n)} while y3k was out of reach (its journal, the checklist): ${n === 1 ? 'it is' : 'they are'} in now${no ? `; ${things(no)} more could not be done` : ''}`
+        : `${name} asked for ${things(no)} while y3k was out of reach that could not be done now`);
+    }, 1500);
+  }
   async function answerSelf(e) {
-    if (!selfOn() || !['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
+    if (!['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
+    if (!selfOn()) return;
     const c = await cmd({ cmd: 'self.claim', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID });
     if (!c?.ok) return;
     const done = (r) => cmd({ cmd: 'self.done', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID, ...r }).catch(() => {});
@@ -3511,14 +3528,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       let op = null;
       try { op = JSON.parse(e.text); } catch { /* not one */ }
       const r = op && link.list ? await link.list(op.do === 'show' ? null : op, 'ai') : null;
+      if (e.late === true && op && link.list && (!r || r.unreached)) return done({ ok: false, again: true, why: 'the site did not answer' });
       if (r?.list) { planned?.take(r.list); selfData = null; }
+      if (e.late === true) lateSaid(!!r?.ok);
       // one looked at by its number is said whole; a change is said with the number it is about
       const one = op?.do === 'show' && op.n ? itemText(r?.list, op.n) || `There is no #${op.n}.` : r?.ok && r.item ? `${LIST_SAID[op.do] || 'Changed'}: #${r.item.n} ${r.item.text}` : '';
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
     const r = await link.keep(e.op, e.text);
+    if (e.late === true && r.unreached) return done({ ok: false, again: true, why: 'the site could not be reached' });
     selfData = null;   // the memory moved: the next carry reads it again
+    if (e.late === true && (r.t || !r.ok)) lateSaid(!!r.ok);
     return done(r.ok ? { ok: true, ...(r.t ? { t: r.t, text: String(r.text || '').slice(0, 600) } : {}) } : { ok: false, why: String(r.why || 'it was not kept').slice(0, 300) });
   }
   // Asked once for this presence, the first time a conversation is open with an engine that can.

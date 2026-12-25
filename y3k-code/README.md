@@ -171,6 +171,17 @@ passages. It reads only the conversation that asks, for the same account, up to
 the place you went back to if you did, and writes nothing. What it finds goes
 to the coder, and so to its provider, as it did the first time.
 
+With no y3k window open, the coder's other tools had nowhere to send what it
+wrote, and it was dropped. So what could not be sent waits (0.3.62): a journal
+line, a thing noticed and a change to the checklist are kept here
+(`waiting.json`: whose conversation, which tool, its words, when; forty at
+most, a week each) and go to the first page of the same account that answers,
+oldest first and one at a time. A window that is open and takes nothing counts
+as none. The coder is told that it waits, and reads the checklist from the copy
+that came with its memory. y3kode sends nothing to the site itself: the page
+carries each, as it always has, and says in a line what came in. A conversation
+of no account does not wait, and a recall is never kept for later.
+
 **Updating it.** When the site has a newer y3kode, *Update y3kode* in
 Settings → Brain asks you first, here and in the approval window. On a yes it
 fetches that version from the site it was started for, checks it is y3kode at
