@@ -5948,6 +5948,14 @@ body.in-code .home-panel-head { display: none; }
 .code-root .pic-frame:disabled { cursor: default; }
 .code-root .pic-frame:focus-visible { outline: 2px solid rgba(255, 198, 230, 0.8); outline-offset: 2px; }
 .code-root .pic-img { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; }
+/* The person's own pictures, in their own words (y3kode 0.3.65): small, at their side, and a press opens one large.
+   Each place has its width and its shape from the page (render/items.js picPlace), from what the engine read of the
+   picture, so it is there before the picture comes and nothing jumps; the picture fills it. */
+.code-root .us-pics { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 6px 0 4px; }
+.code-root .us-pic { position: relative; flex: 0 1 auto; align-self: auto; max-width: 100%; border-radius: 10px; }
+.code-root .us-pic .pic-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+.code-root .us-pic .pic-img:not([src]) { visibility: hidden; }
+.code-root .us-lost { margin: 2px 0 4px; }
 .code-root .pic-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0 4px; font-size: 0.86rem; }
 .code-root .pic-said { flex: 1 1 100%; overflow-wrap: anywhere; }
 .code-root .pic-name, .code-root .pic-why { font-size: 0.74rem; overflow-wrap: anywhere; }
