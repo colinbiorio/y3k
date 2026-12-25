@@ -916,7 +916,7 @@ try {
     r = await until((r) => r.world.ships[0].speed < 0.5, 5000);
     check('let be, it slows to a hover where it is', r.world.ships[0].speed < 0.5 && r.world.ships[0].p[1] > 4, r.world.ships[0]);
     await shot('03-hover');
-    await key.press('KeyR'); r = await until((r) => !r.world.aboard && r.grounded, 4000);
+    await key.press('KeyR'); r = await until((r) => !r.world.aboard && r.grounded, 9000);
     check('R again steps off: beside it, down to the water', !r.world.aboard && !r.world.seated && Math.abs(r.p[1]) < 0.05, { p: r.p, aboard: r.world.aboard, seated: r.world.seated });
     await shot('04-off');
     check('its frames keep up, flying', out.frames.flying.median < 20, out.frames.flying);

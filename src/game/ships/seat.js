@@ -9,7 +9,7 @@ export const SEATS = {
   skiff: { eye: [0, 0.74, 0.02], pane: [0, -0.18, 0.6, 0.35], mate: { p: [1.95, -0.35, 3.3], yaw: -0.12, how: 'flying' } },        // one seat: it flies at the wing
   dart: { eye: [0, 0.74, 0.05], pane: [0, -0.21, 0.72, 0.42], mate: { p: KIND.dart.rear, yaw: 0, how: 'seated' } },              // the seat behind; before the eye, its light on the pane
   dhow: { eye: [-0.95, 1.3, -1.2], pane: [0, -0.27, 0.92, 0.54], mate: { p: [0.12, -0.02, 0.65], from: 'seat', yaw: -0.2, how: 'standing' } },      // standing at the helm's right, clear of the sail
-  ark: { eye: [0, 0.98, 0.1], pane: [0, -0.27, 0.92, 0.54], mate: { p: [0.82, -0.45, 1.9], from: 'seat', yaw: -0.25, how: 'standing' } },
+  ark: { eye: [0, 0.98, 0.1], pane: [0, -0.27, 0.92, 0.54], mate: { p: [1.35, -0.45, 2.4], from: 'seat', yaw: -0.25, how: 'standing' } },
   carrier: { eye: [0, 1.5, 0.1], pane: [0, -0.27, 0.92, 0.54], mate: { p: [1.4, -0.55, 2.55], from: 'seat', yaw: -0.2, how: 'standing' } },
 };
 const add = (a, b) => a.map((x, i) => x + b[i]);
