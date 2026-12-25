@@ -1344,7 +1344,8 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       writeNote: async () => { calls.push(['note']); return { note: 'a note' }; },
     };
     try {
-      const cv = await viewWith('oneorion', { link });
+      const toasts = [];
+      const cv = await viewWith('oneorion', { link, toast: (m) => toasts.push(m) });
       cv.open();
       await settle(20);
       assert.deepEqual(calls[0], ['self', { bindOnly: true }], 'whose page this is was asked first, and none of the memory');
@@ -1415,6 +1416,32 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       siteDown = true;
       assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
       siteDown = false;
+      // one that waited for a window (y3kode 0.3.62, `late`): kept as any other, and their person is told in a line.
+      // Where the site cannot be reached with it, it is answered `again` (it goes on waiting) and nothing is said;
+      // what the site refuses is let go, and that is said.
+      const fed = async (id, op, text) => { cv._feed({ type: 'self.ask', sid, id, op, text, late: true }); await settle(20); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
+      const keeps = calls.filter((c) => c[0] === 'keep').length;
+      const l1 = await fed('w1', 'journal', 'Written with y3k closed.');
+      assert.deepEqual([l1.ok, l1.t, l1.again, calls.filter((c) => c[0] === 'keep').length], [true, 77, undefined, keeps + 1]);
+      assert.ok(sent.some((o) => o.cmd === 'self.claim' && o.ask === 'w1' && o.sid === sid), 'claimed first, by naming its conversation');
+      const l2 = await fed('w2', 'checklist', JSON.stringify({ do: 'add', text: 'asked while away' }));
+      assert.deepEqual([l2.ok, texts().at(-1)], [true, 'asked while away'], 'and the open drawer shows it');
+      const l3 = await fed('w3', 'checklist', JSON.stringify({ do: 'done', n: 9 }));
+      assert.deepEqual([l3.ok, l3.again], [false, undefined], 'refused by the site: let go');
+      siteDown = true;
+      const l4 = await fed('w4', 'checklist', JSON.stringify({ do: 'done', n: 1 }));
+      assert.deepEqual([l4.ok, l4.again], [false, true], 'the site did not answer: it goes on waiting');
+      siteDown = false;
+      const keepWas = link.keep;
+      link.keep = async () => ({ ok: false, why: 'the site could not be reached', unreached: true });
+      const l5 = await fed('w5', 'journal', 'Not reached.');
+      assert.deepEqual([l5.ok, l5.again], [false, true]);
+      link.keep = keepWas;
+      claimOk = false;
+      assert.equal(await fed('w6', 'journal', 'Another page took it.'), undefined, 'not claimed here: nothing kept, nothing answered');
+      claimOk = true;
+      await new Promise((r) => setTimeout(r, 1650));   // (said once, a moment after the last of them)
+      assert.deepEqual(toasts.filter((m) => /out of reach/.test(m)), ['Nova did 2 things while y3k was out of reach (its journal, the checklist): they are in now; one thing more could not be done']);
       // a key pressed in the list is the list's: Enter there is no yes to a card that waits, Shift+Tab no other mode
       cv._feed({ sid, type: 'permission.request', requestId: 'pr1', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
       tick(); await settle(); tick();

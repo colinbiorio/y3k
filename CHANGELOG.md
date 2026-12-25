@@ -5,13 +5,75 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+- **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
+  town and space the message box no longer says "build a swing…".
+- **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
+  `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
+  what it lands on: water wheels and mills go round. A drum, a xylophone, a bell sound by their size and stuff, with no note written
+  down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
+  its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
+  world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
+- **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
+  `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
+  What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
+  reply is only being read aloud ends the reading and is answered at once; it waited up to 37 seconds. In the game, chess and
+  twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
+  something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
+  says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
+- **2026-12-25** — **An ancient city, and three gods who cannot be killed** (`src/game/city/`, `src/gods.mjs`,
+  `src/shapes.mjs`; GAME.md "Karnak, in Thebes, 974 BC"; `src/game/city/CITY.md`). Karnak is a place on the game's map, as it
+  stood in the year the game's sky shows: the landing on the Nile, the way of rams, the painted gate, the hall of 134 columns,
+  the lake, four gates going south, a brick town round it, fields, and the true line of the hills; by day, dusk and night. A ship
+  comes down to it from space, and leaves it for the wild country past its fields. Three gods live there: Nedjem, a cat; Ashat, a thousand
+  swallows of one mind; Medjat, who keeps the hall's writing. They are ours and stand for no god anybody worshipped. Every
+  weapon does something to each, and none does harm. R speaks to the one who is near: she thinks with the visitor's own
+  AI (`POST /api/god`, nothing from a key of the site's), and with none connected she only behaves. What she remembers of
+  somebody stays on that person's device and goes at sign-out. The AI that walks beside a visitor is told where in the city they
+  are. Fetched only by who goes there. Not tried on a real phone. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+  Leaving the air over wild country no longer turns the view right round (`src/game/view.js` leaveAir).
+- **2026-12-25** — **What the coder wrote with y3k closed is not lost**
+  (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
+  checklist go to its person's page, which keeps them with their account. With no
+  y3k window open they were dropped: a night of keep going could not mark what it
+  had finished, nor keep why. Now they wait on the computer (`waiting.json`, forty
+  at most, a week each) and go to the first page of the same account that answers,
+  oldest first and one at a time, so the list changes in the order it was asked
+  (`y3k-code/orb.mjs`). The coder is told that it waits, and a look at the list is
+  answered from the copy that came with its memory, with what waits. A window that
+  is open and takes nothing (asleep, another account's) counts as none, and a
+  change asked while others still wait goes behind them. One the site cannot be
+  reached with goes on waiting; one the site refuses is let go; one a page took and
+  never answered is let go too, since a line is kept once. The page says in a line
+  what came in (`src/code/code-view.js` `answerSelf`, `lateSaid`). Nothing new
+  leaves the computer: y3kode still tells the site nothing itself, and a
+  conversation of no account never waits. A line is dated when it is kept, not
+  when it was written. The page's half is live at once; the waiting needs "update
+  y3kode". `test/code-waits.test.mjs`.
+
+- **2026-12-25** — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
   people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
   clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
   weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
   with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
   shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
   `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
+  9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
+  everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
+  sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
+- **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+  `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
+  real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
+  into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
+  as the thing goes up, and said. Slides are slid down, a stretched cloth bounces whoever jumps on it, and a tower may be 40 m
+  high. On the Moon and Mars a thing weighs what it would there, nothing burns, sails stand still, and on the Moon nothing is
+  heard. Its AI is told so. Tests: `test/build-else.test.mjs`.
 - **2026-12-25** — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
   expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
   fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.

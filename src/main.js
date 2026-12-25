@@ -1314,6 +1314,7 @@ const aloud = () => Date.now() < aloudUntil;
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let unsaid = '';           // what was left of a reply they cut in on, until the next turn is over (cutin.mjs)
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
+let typedOver = null;      // all of the reply is on the page and it is only being read aloud: a line typed now ends the reading (sendChat)
 // Continuous voice conversation state (see the chat controls below).
 let voiceMode = false;      // the voice toggle is on
 let heardThisListen = false; // captured speech since the last startListening
@@ -1435,7 +1436,7 @@ const codeLink = {
         : await fetch('/api/code/list?as=' + encodeURIComponent(account.id), { cache: 'no-store' });
       const d = await r.json().catch(() => ({}));
       if (reloaded(d)) return null;   // this page is another account's now
-      return { ...d, ok: r.ok && d.ok !== false };
+      return { ...d, ok: r.ok && d.ok !== false, ...(r.status >= 500 ? { unreached: true } : {}) };
     } catch { return null; }
   },
   async keep(kind, text) {
@@ -1444,9 +1445,9 @@ const codeLink = {
       const r = await fetch('/api/code/keep', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, presence: myPresence.handle, kind, text }) });
       const d = await r.json().catch(() => ({}));
       if (reloaded(d)) return { ok: false, why: 'this page is for another account now' };
-      if (!r.ok) return { ok: false, why: d.error || 'it did not reach the site' };
+      if (!r.ok) return { ok: false, why: d.error || 'it did not reach the site', ...(r.status >= 500 ? { unreached: true } : {}) };
       return d.kept ? { ok: true, t: d.kept.t, text: d.kept.text } : { ok: true, t: null, why: d.why || null };
-    } catch { return { ok: false, why: 'the site could not be reached' }; }
+    } catch { return { ok: false, why: 'the site could not be reached', unreached: true }; }
   },
   async strike(kind, t) {
     if (!myPresence || !account) return { ok: false };
@@ -2301,12 +2302,14 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   let finished = false;
   let watchdog = 0;
+  const over = () => { speaker.stop(); finish(); };
   const finish = () => {
     if (holding && !moved()) { clearTimeout(watchdog); watchdog = setTimeout(finish, 2000); return; }   // waiting for them to finish, not stuck
     if (finished) return; // idempotent — late/double end callbacks are harmless
     finished = true;
     clearTimeout(watchdog);
     if (replySpeaker === speaker) replySpeaker = null;
+    if (typedOver === over) typedOver = null;
     // the voice has stopped either way, so its pulse goes with it
     body.setSpeaking(false);
     body.setAudioLevel(0);
@@ -2439,7 +2442,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     result = await streamCall({
 
       onMorph: (mo) => body.setMorph(mo),   // BEFORE onMood: it governs the crossing mood starts
-      onMood: (m) => { currentMood = m; body.setMood(m); setMoodTag(m); },
+      onMood: (m) => { ownBody(); currentMood = m; body.setMood(m); setMoodTag(m); },
       onForm: (f) => body.setForm(f),
       onScheme: (s) => body.setScheme(s),
       onPaint: (anchors) => { answered(); body.paintColors(anchors); },
@@ -2478,6 +2481,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   const { mood = 'calm', speech = '', form = null, scheme = null, morph = null, liquid = null, paint = null, score: scoreSteps = null, body: bodyBlock = null, room = null } = result || {};
 
+  ownBody();
   currentMood = mood;
   if (morph) body.setMorph(morph);         // the pace, before anything retargets
   body.setMood(mood);
@@ -2508,6 +2512,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
   allIn = true;
   speaker.end();
+  if (!finished) typedOver = over;
 
   // Safety net: never strand the UI on busy if speech callbacks never fire.
   // A wordless turn (the presence chose silence) settles almost at once so the
@@ -2637,10 +2642,13 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     taken = true;
     waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, below)
   };
+  const works = (thing) => { if (there) social.make({ work: thing === null ? null : { who: presenceName(), thing } }); };   // that it is at it, said in the game
+  works('');
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onBuilding: (name) => works(name), onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
+  works(null);
   if (r?.cutIn) { if (r.begun) air(); return r; }   // they cut in: what they said has a turn of its own, or this one again with the rest
   if (roomGen === gen && !r?.notMe) air();
   // ITS MIND SAYS THAT WAS SAID TO SOMEONE ELSE (address.mjs): the line leaves the column, and it asks (wonderAt)
@@ -3218,7 +3226,9 @@ async function sayOutcome(done) {
 // here can think: a guest's first line used to be answered with how to buy a
 // mind. A sentence still is. The third thing said brings the card that offers
 // one, once they know what it would be a mind for.
-let wordsSaid = 0;
+let wordsSaid = 0, wornForThem = false;
+// What they had it wear is let go as its mind first speaks: it woke still a castle, and said it was a field of light.
+function ownBody() { if (!wornForThem || !canLive()) return; wornForThem = false; body.setShape(null); body.setScheme(myPresence?.scheme || 'stardust'); }
 function sayWord(text) {
   if (viewing() || canLive() || !nothingChosen() || firstOn()) return false;
   if (!account && /^(?:please )?(?:sign|log) ?(?:in|up|me in)$|^(?:create |make )?(?:an )?account$/i.test(text.trim())) { askIn(''); return true; }
@@ -3227,7 +3237,7 @@ function sayWord(text) {
   if (arriveGo?.stays && !first.on && !$('arrive')?.classList.contains('playing')) hideArrive(); else hideArriveSoon();   // typed: they have it, and the card is only in the way
   score.cancel();
   if (b.paint) body.paintColors(colorAnchors([b.paint])); else body.setScheme(myPresence?.scheme || 'stardust');
-  body.setShape(b.shape);
+  body.setShape(b.shape); wornForThem = true;
   showCaption(b.line, 'y3k');
   wordsSaid += 1;
   first.became();
@@ -3287,7 +3297,8 @@ function sendChat() {
   if (text) showCaption(text, 'you');
   // anyone listening (the chessboard's table talk) hears both sides of the chat
   if (text) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'you', text } }));
-  if (busy) { queueMessage(text, img, false); return; } // held until the current turn settles
+  // held until the current turn settles; and one that is only being read aloud settles now (it waited up to 37 seconds)
+  if (busy) { queueMessage(text, img, false); typedOver?.(); return; }
   handle(text, img);
 }
 
@@ -3439,7 +3450,7 @@ const first = createFirst({
       go.hidden = !button; go.textContent = button || '';
       c.classList.add('first'); c.classList.toggle('playing', line === null);
       arriveGo = () => first.press(); arriveGo.stays = true;
-      if (chatInput) { saidBefore ??= chatInput.placeholder; chatInput.placeholder = step === 'thing' ? 'a horse, a castle, your name…' : step === 'name' ? 'a name…' : saidBefore; }
+      if (chatInput) { saidBefore ??= chatInput.placeholder; chatInput.placeholder = step === 'thing' ? 'a horse, a castle…' : step === 'name' ? 'a name…' : saidBefore; }
       $('arrive-later').textContent = 'skip';
       c.hidden = false; clearTimeout(arriveTimer);
       document.addEventListener('click', onGlyph, true);
@@ -3451,7 +3462,8 @@ const first = createFirst({
 // the page's own classes, so a room, a game, the life and kode all have the plain box.
 const asks = createAsks({
   box: (line) => { if (chatInput && saidBefore === null && chatInput.placeholder !== line) { chatInput.placeholder = line; autoGrow(chatInput); } },
-  may: () => { const b = document.body.classList; return b.contains('in-home') && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
+  may: () => { const b = document.body.classList; return b.contains('in-home') && (!b.contains('panel-open') || b.contains('in-void')) && !b.contains('in-code') && !b.contains('in-life') && !b.contains('in-twenty') && !viewing() && !first.on && canLive(); },
+  at: () => (!document.body.classList.contains('in-void') ? 'home' : document.body.classList.contains('no-building') ? 'nowhere' : 'world'),
   who: () => account?.id ?? null,
   store: () => localStorage,
 });

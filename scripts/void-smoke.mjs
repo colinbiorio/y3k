@@ -351,10 +351,11 @@ try {
     await goto(-2.7, -5.7); await faceYaw(along); await key.down('KeyD'); await sleep(700); await key.up('KeyD'); await until((r) => speed(r) < 0.1, 3000);
     await key.down('KeyD'); await key.down('KeyW'); await sleep(200); await key.press('Space');
     r = await until((r) => r.world.wallrun, 1500); await sleep(150);
-    await key.press('Space'); await sleep(60); r = await read(); await shot('02-leapt-off');
-    const lz = local(r)[1];
-    await sleep(250); const r2 = await read(); await key.up('KeyW'); await key.up('KeyD');
-    check('a jump leaps off it, out and up', !r.world.wallrun && local(r2)[1] < lz - 0.6 && r2.p[1] > 1.2, { z: [lz, local(r2)[1]], y: r2.p[1] });
+    // looked at all the way, and the picture last: drawing one takes long enough to steer back round the corner in
+    const lz = local(await read())[1]; let far = lz, top = 0, off = false; await key.press('Space');
+    for (const end = Date.now() + 700; Date.now() < end; await sleep(20)) { const q = await read(); if (q.world.wallrun) continue; off = true; far = Math.min(far, local(q)[1]); top = Math.max(top, q.p[1]); if (far < lz - 1 && top > 1.2) break; }
+    await key.up('KeyW'); await key.up('KeyD'); await shot('02-leapt-off');
+    check('a jump leaps off it, out and up', off && far < lz - 0.6 && top > 1.2, { z: [lz, far], y: top });
     await until((r) => r.grounded, 4000);
   }
 

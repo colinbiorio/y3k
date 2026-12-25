@@ -709,6 +709,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   const state = { sunCol: new THREE.Color(), skyCol: new THREE.Color(), night: 0, env: 1, exposure: 0 };
   // is the land between the eye and the key light? (a walk out along the light's way, the steps growing)
   function hidden(p, s) {
+    if (ground?.hides) return ground.hides(p, s);          // (a place with walls says for itself: city/stage.js)
     if (!ground || s[1] > 0.6) return false;
     for (let dist = 6; dist < 30000; dist *= 1.3) { const y = p.y + s[1] * dist; if (y > 900) return false; if (ground.height(p.x + s[0] * dist, p.z + s[2] * dist) > y) return true; }
     return false;

@@ -1603,7 +1603,7 @@ ok('a waiting picture is not drawn again, and the standing hint is put away once
   assert.match(view, /if \(!paused\) still = 0; else if \(\+\+still > 4\) return;/);
   assert.match(view, /function lightTo\(name\) \{[^\n]*still = 0;/, 'a light chosen in the sheet is drawn');
   assert.match(view, /still = 0;\s+\/\/ a canvas that changed size/);
-  assert.match(view, /if \(touch \|\| K\.learned > LEARNED\) return '';/);
+  assert.match(view, /if \(K\.learned > LEARNED\) return '';/);
 });
 
 // ── how fine it is drawn (fine.js). Colin, 15 Nov 2026: "is the pixelation necessary?" It was not: the void had

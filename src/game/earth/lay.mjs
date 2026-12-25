@@ -11,7 +11,7 @@ const round = (v) => Math.round(v * 1000) / 1000 + 0;
 export function anchorOf(lat, lon, body = 'earth', cell = CELL) {
   const la = clamp(Math.round(lat / cell) * cell, cell - 90, 90 - cell), n = Math.max(6, Math.round(360 / cell * Math.cos(la * D))), step = 360 / n;
   let lo = Math.round((((lon + 540) % 360) - 180) / step) * step; if (lo >= 180 - 1e-9) lo -= 360;
-  return { lat: round(la), lon: round(lo), site: `sol/${body}/${round(la)},${round(lo)}` };
+  return { lat: round(la), lon: round(lo), site: `${body.includes('/') ? '' : 'sol/'}${body}/${round(la)},${round(lo)}` };
 }
 /** a frame about (lat0, lon0): to(lat, lon) -> [x, z]; from(x, z) -> [lat, lon] */
 export function frameOf(lat0, lon0, R = RE) {

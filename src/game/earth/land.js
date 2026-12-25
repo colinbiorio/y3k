@@ -50,6 +50,26 @@ vec3 waterCol(vec3 view, vec2 p, float px, float deep, vec3 floorCol, float calm
   return mix(col, sky, F) + uSunCol * F * (pow(g, mix(900.0, 60.0, rough)) * mix(26.0, 1.6, rough)) * step(0.0, uSunDir.y);
 }`;
 
+// ---- the sea: the same points at the water's level, each knowing how deep it is there (../worlds/land.js asks for it too)
+export function seaMaterial(uniforms, bend) { const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), transparent: true, depthWrite: true, fog: true,
+    vertexShader: `uniform vec2 uMid; uniform vec3 uEye; varying vec3 vW; varying vec2 vQ; varying float vDeep;
+      #include <fog_pars_vertex>
+      void main() { vec4 w = modelMatrix * vec4(position.x, 0.0, position.z, 1.0); vec2 o = w.xz - uEye.xz; w.y -= dot(o, o) * ${bend.toExponential(6)}; vW = w.xyz; vQ = position.xz + uMid; vDeep = -position.y; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+      }`,
+    fragmentShader: `varying vec3 vW; varying vec2 vQ; varying float vDeep; uniform vec3 uEye; uniform float uCut;
+      #include <common>
+      #include <fog_pars_fragment>
+      ${NOISE} ${WATER}
+      void main() { if (vDeep < (uCut > 0.5 ? 0.0 : -0.4)) discard; vec3 view = normalize(uEye - vW); float px = length(fwidth(vQ)), swell = 0.12 * sin(uTime * 0.7 + en(vQ / 40.0) * 9.0), deep = max(vDeep + swell, 0.0);
+        vec3 col = waterCol(view, vQ, px, deep + (uCut > 0.5 ? 3.0 : 0.0), vec3(0.30, 0.27, 0.20), 1.0); float path = deep * (1.0 + 0.6 / max(view.y, 0.25)), a = uCut > 0.5 ? 1.0 : clamp(1.0 - exp(-path * 0.55) + 0.02 + pow(1.0 - max(view.y, 0.0), 5.0), 0.0, 1.0) * smoothstep(-0.02, 0.05, vDeep + swell);
+        float f = smoothstep(0.5, 0.0, abs(deep - 0.16)) * smoothstep(0.42, 0.7, en(vQ * 1.7 + uTime * 0.25) * 0.6 + en(vQ * 6.0) * 0.4) * (1.0 - smoothstep(0.3, 2.0, px)); col = mix(col, vec3(0.85) * uDay, f * 0.8); a = max(a, f * 0.8);
+        gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }` }); Object.assign(m.uniforms, uniforms); return m; }
+
 export function createLand({ renderer, lite = false, light = 'pale', ground, tint, place = 'earth' }) {
   const scene = new THREE.Scene(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS), phone = !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Math.min(globalThis.screen?.width || 1e4, globalThis.screen?.height || 1e4) < 900; lite ||= phone;
   const U = { uTime: time, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uStars: { value: 0 }, uThin: { value: 1 }, uDip: { value: 0 }, uDay: { value: 1 }, uEye: { value: new THREE.Vector3() },
@@ -114,25 +134,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       #include <opaque_fragment>`).replace('void main() {', 'uniform vec3 uEyeW, uShift;\nvoid main() {');
   }; return m; };
   const PER = () => ({ uMid: { value: new THREE.Vector2() }, uCut: { value: 0 }, uEyeW: { value: new THREE.Vector3() }, uShift: { value: new THREE.Vector3() } });
-  // ---- the sea: the same points at the water's level, each knowing how deep it is there
-  const seaMat = (own) => { const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), transparent: true, depthWrite: true, fog: true,
-    vertexShader: `uniform vec2 uMid; uniform vec3 uEye; varying vec3 vW; varying vec2 vQ; varying float vDeep;
-      #include <fog_pars_vertex>
-      void main() { vec4 w = modelMatrix * vec4(position.x, 0.0, position.z, 1.0); vec2 o = w.xz - uEye.xz; w.y -= dot(o, o) * ${BEND.toExponential(6)}; vW = w.xyz; vQ = position.xz + uMid; vDeep = -position.y; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-      #include <fog_vertex>
-      }`,
-    fragmentShader: `varying vec3 vW; varying vec2 vQ; varying float vDeep; uniform vec3 uEye; uniform float uCut;
-      #include <common>
-      #include <fog_pars_fragment>
-      ${NOISE} ${WATER}
-      void main() { if (vDeep < (uCut > 0.5 ? 0.0 : -0.4)) discard; vec3 view = normalize(uEye - vW); float px = length(fwidth(vQ)), swell = 0.12 * sin(uTime * 0.7 + en(vQ / 40.0) * 9.0), deep = max(vDeep + swell, 0.0);
-        vec3 col = waterCol(view, vQ, px, deep + (uCut > 0.5 ? 3.0 : 0.0), vec3(0.30, 0.27, 0.20), 1.0); float path = deep * (1.0 + 0.6 / max(view.y, 0.25)), a = uCut > 0.5 ? 1.0 : clamp(1.0 - exp(-path * 0.55) + 0.02 + pow(1.0 - max(view.y, 0.0), 5.0), 0.0, 1.0) * smoothstep(-0.02, 0.05, vDeep + swell);
-        float f = smoothstep(0.5, 0.0, abs(deep - 0.16)) * smoothstep(0.42, 0.7, en(vQ * 1.7 + uTime * 0.25) * 0.6 + en(vQ * 6.0) * 0.4) * (1.0 - smoothstep(0.3, 2.0, px)); col = mix(col, vec3(0.85) * uDay, f * 0.8); a = max(a, f * 0.8);
-        gl_FragColor = vec4(col, a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }` }); Object.assign(m.uniforms, U, own); mats.push(m); return m; };
+  const seaMat = (own) => { const m = seaMaterial({ ...U, ...own }, BEND); mats.push(m); return m; };
 
   const rings = Array.from({ length: RINGS.count }, (_, k) => {
     const own = PER(), g = new THREE.BufferGeometry(), sg = new THREE.BufferGeometry(), land = new THREE.Mesh(g, landMat(own)), sea = new THREE.Mesh(sg, seaMat(own)); own.uCut.value = k >= 3 ? 1 : 0;

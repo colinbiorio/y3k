@@ -46,29 +46,35 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export const matterOf = (w) => (own(MATTER, w) ? w : own(ALSO, w) ? ALSO[w] : null);
 
 const FORMS = { box: 'box', block: 'box', slab: 'box', cube: 'box', plate: 'box', panel: 'box', board: 'box', pole: 'pole', log: 'pole', cylinder: 'pole', rod: 'pole', column: 'pole', cone: 'pole', disc: 'pole', disk: 'pole', trunk: 'pole', wheel: 'pole', roller: 'pole', beam: 'beam', plank: 'beam', bar: 'beam', post: 'beam', rail: 'beam', ball: 'ball', sphere: 'ball', boulder: 'ball', wedge: 'wedge', ramp: 'wedge' };
-export const BUILD_MAX_TEXT = 4000, MAX_PIECES = 72, MAX_TURNS = 12, FAR = 20, THIN = 0.02, NAME_MAX = 48;
+export const BUILD_MAX_TEXT = 4000, MAX_PIECES = 72, MAX_TURNS = 12, MAX_STREAMS = 3, FAR = 20, HIGH = 40, THIN = 0.02, NAME_MAX = 48;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = (v) => Math.round(v * 1000) / 1000;
-const at = (v) => r3(clamp(v, -FAR, FAR)), wide = (v) => r3(clamp(Math.abs(v), THIN, FAR)), thick = (v) => r3(clamp(Math.abs(v), THIN / 2, FAR / 2));
+const at = (v, k = 0) => r3(clamp(v, -FAR, k % 3 === 1 ? HIGH : FAR)), wide = (v) => r3(clamp(Math.abs(v), THIN, FAR)), thick = (v) => r3(clamp(Math.abs(v), THIN / 2, FAR / 2));
 const plain = (s) => String(s || '').replace(/[<>\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 // one piece's numbers, as its form is measured; null when they do not make one
 function sized(form, n) {
   if (n.some((v) => !Number.isFinite(v))) return null;
-  if (form === 'box' || form === 'wedge') { if (n.length < 4) return null; const w = wide(n[3]), h = wide(n[4] ?? n[3]); return [at(n[0]), at(n[1]), at(n[2]), w, h, wide(n[5] ?? n[3]), ...[6, 7, 8].map((i) => r3(((n[i] || 0) % 360)))]; }
-  if (form === 'ball') return n.length < 4 ? null : [at(n[0]), at(n[1]), at(n[2]), thick(n[3])];
+  if (form === 'box' || form === 'wedge') { if (n.length < 4) return null; const w = wide(n[3]), h = wide(n[4] ?? n[3]); return [at(n[0]), at(n[1], 1), at(n[2]), w, h, wide(n[5] ?? n[3]), ...[6, 7, 8].map((i) => r3(((n[i] || 0) % 360)))]; }
+  if (form === 'ball') return n.length < 4 ? null : [at(n[0]), at(n[1], 1), at(n[2]), thick(n[3])];
   if (n.length < 7) return null;
-  const ends = n.slice(0, 6).map(at); if (Math.hypot(ends[3] - ends[0], ends[4] - ends[1], ends[5] - ends[2]) < THIN) return null;
+  const ends = n.slice(0, 6).map((v, k) => at(v, k)), l = Math.hypot(ends[3] - ends[0], ends[4] - ends[1], ends[5] - ends[2]); if (l < 1e-3) return null;
+  if (l < THIN) for (let k = 0; k < 3; k++) { const m = (ends[k] + ends[k + 3]) / 2, d = (ends[k + 3] - ends[k]) / 2 * THIN / l; ends[k] = m - d; ends[k + 3] = m + d; }      // (a cymbal, a coin: as thin as things are here)
   if (form === 'pole') { const a = Math.abs(n[6]), b = Math.abs(n[7] ?? n[6]), top = thick(Math.max(a, b)); return [...ends, a >= b ? top : r3(clamp(a, 0, top)), a >= b ? r3(clamp(b, 0, top)) : top]; }
   return [...ends, wide(n[6]), wide(n[7] ?? n[6])];
 }
-const moved = (form, n, [x, y, z]) => (form === 'pole' || form === 'beam' ? [n[0] + x, n[1] + y, n[2] + z, n[3] + x, n[4] + y, n[5] + z, ...n.slice(6)] : [n[0] + x, n[1] + y, n[2] + z, ...n.slice(3)]).map(r3);
+export const moved = (form, n, [x, y, z]) => (form === 'pole' || form === 'beam' ? [n[0] + x, n[1] + y, n[2] + z, n[3] + x, n[4] + y, n[5] + z, ...n.slice(6)] : [n[0] + x, n[1] + y, n[2] + z, ...n.slice(3)]).map(r3);
 
 // WHAT TURNS. A wheel turns about its own line. A line "turning about y at 0.4 1 0" begins a part that turns about that way through
 // that place, held by whatever it touches of the rest (a door, a sail, a seesaw), and "fixed" ends it.
 const WAYS3 = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
-function turnOf(low) { const m = /^(?:turns|turning|swings|swinging|spins|spinning)\b(?: (?:about|on|around|round))? ([xyz])\b[^-+.\d]*([-+.\d][-+.\d\s,e]*)$/.exec(low); if (!m) return null; const n = m[2].split(/[\s,]+/).filter(Boolean).slice(0, 3).map(Number); return n.length === 3 && n.every(Number.isFinite) ? { way: m[1], at: n.map(at) } : null; }
+function turnOf(low) { const m = /^(?:turns|turning|swings|swinging|spins|spinning)\b(?: (?:about|on|around|round))? ([xyz])\b[^-+.\d]*([-+.\d][-+.\d\s,e]*)$/.exec(low); if (!m) return null; const n = m[2].split(/[\s,]+/).filter(Boolean).slice(0, 3).map(Number); return n.length === 3 && n.every(Number.isFinite) ? { way: m[1], at: n.map((v, k) => at(v, k)) } : null; }
 const cleanTurn = (t) => (t && own(WAYS3, t.way) && Array.isArray(t.at) && t.at.length === 3 && t.at.every(Number.isFinite) ? { way: t.way, at: t.at.map(at) } : null);
 export const wayOf = (t) => WAYS3[t.way];
+// a wheel drawn among what turns, on the same line, is a part of it (a water wheel's rims)
+const turnsWith = (n, t) => { if (!t || n.length < 7) return false; const w = WAYS3[t.way], d = [0, 1, 2].map((k) => n[k + 3] - n[k]), l = Math.hypot(...d) || 1; return Math.abs(d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / l > 0.98 && [0, 1, 2].every((k) => w[k] || Math.abs((n[k] + n[k + 3]) / 2 - t.at[k]) < 0.08); };
+const unnamed = (d) => (d.pieces.length === 1 ? `a piece of ${d.pieces[0].of}` : `a thing of ${d.pieces[0].of}`);      // (its maker gave it no name)
+// a stream of water: from, to, litres a second
+const streamed = (n) => { if (!Array.isArray(n) || n.length < 6 || !n.slice(0, 6).every(Number.isFinite)) return null; const a = n.slice(0, 3).map((v, k) => at(v, k)), b = n.slice(3, 6).map((v, k) => at(v, k)); if (Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.05) return null; return a[1] >= b[1] ? { a, b, q: clamp(Math.round(Math.abs(n[6]) || 60), 5, 300) } : { a: [a[0], b[1], a[2]], b, q: clamp(Math.round(Math.abs(n[6]) || 60), 5, 300) }; };
 /** Read a design. { name, on, pieces: [{ of, form, n, hollow?, loose?, wheel?, turn?, lit? }], turns?, odd } or null when nothing in it is a piece. */
 export function readBuild(text) {
   const d = { name: '', on: 'land', pieces: [], odd: [] };
@@ -80,6 +86,7 @@ export function readBuild(text) {
     if (/^on (the )?(land|ground|sand)\b/.test(low)) { d.on = 'land'; continue; }
     if (/^(all )?loose$/.test(low)) { loose = true; continue; }
     if (/^(fixed|still|the rest)$/.test(low)) { turn = 0; continue; }
+    const flow = /^(?:an? )?(?:water )?stream\b(.*)$/.exec(low); if (flow) { const s = streamed((flow[1].match(/[-+]?(?:\d+\.?\d*|\.\d+)/g) || []).slice(0, 7).map(Number)); if (s && (d.streams ||= []).length < MAX_STREAMS) d.streams.push(s); else if (!s) d.odd.push('not enough numbers: ' + plain(line).slice(0, 50)); continue; }
     const T = turnOf(low); if (T) { if (turns.length < MAX_TURNS) turns.push(T); turn = turns.length; continue; }
     const of = w.map(matterOf).find(Boolean), first = w.findIndex((x) => /^[-+.\d]/.test(x)); let many0 = first; while (many0 >= 0 && many0 < w.length && /^[-+.\d]/.test(w[many0])) many0++;
     // no shape said (a real Claude left it out of a snowman): how many numbers there are says it
@@ -91,15 +98,15 @@ export function readBuild(text) {
     const size = sized(form, n); if (!size) { d.odd.push('not enough numbers: ' + plain(line).slice(0, 50)); continue; }
     const after = (word) => { const j = w.indexOf(word); if (j < 0) return null; const out = []; for (let q = j + 1; q < w.length && /^[-+.\d]/.test(w[q]); q++) out.push(+w[q]); return out; };
     const piece = { of, form }, hollow = after('hollow'); if (hollow) piece.hollow = thick(hollow[0] ?? 0.02); if (loose || w.includes('loose')) piece.loose = true;
-    if (w.includes('wheel') || w.includes('roller')) piece.wheel = true; else if (turn) piece.turn = turn; if (MATTER[of].burn && (w.includes('lit') || w.includes('burning') || w.includes('alight'))) piece.lit = true;
+    if ((w.includes('wheel') || w.includes('roller')) && !(turn && turnsWith(size, turns[turn - 1]))) piece.wheel = true; else if (turn) piece.turn = turn; if (MATTER[of].burn && (w.includes('lit') || w.includes('burning') || w.includes('alight'))) piece.lit = true;
     const times = after('times') || [], many = clamp(Math.round(times[0] || 1), 1, MAX_PIECES), by = [1, 2, 3].map((q) => (Number.isFinite(times[q]) ? clamp(times[q], -FAR, FAR) : 0));
     for (let q = 0; q < (by.some(Boolean) ? many : 1); q++) {
-      if (d.pieces.length >= MAX_PIECES) { d.odd.push(`more than ${MAX_PIECES} pieces: the rest is left out`); if (turns.length) d.turns = turns; d.name ||= 'something'; return d; }
+      if (d.pieces.length >= MAX_PIECES) { d.odd.push(`more than ${MAX_PIECES} pieces: the rest is left out`); if (turns.length) d.turns = turns; d.name ||= unnamed(d); return d; }
       d.pieces.push({ ...piece, n: moved(form, size, by.map((v) => v * q)) });
     }
   }
   if (!d.pieces.length) return null;
-  if (turns.length) d.turns = turns; d.name ||= 'something'; d.odd = d.odd.slice(0, 4);
+  if (turns.length) d.turns = turns; d.name ||= unnamed(d); d.odd = d.odd.slice(0, 4);
   return d;
 }
 /** A design come from elsewhere (the wire, storage): believed only as far as the lists and the ends go. */
@@ -110,7 +117,8 @@ export function cleanBuild(d) {
     if (!p || !own(MATTER, p.of) || !['box', 'pole', 'beam', 'ball', 'wedge'].includes(p.form) || !Array.isArray(p.n)) continue;
     const n = sized(p.form, p.n.slice(0, 9).map(Number)); if (n) pieces.push({ of: p.of, form: p.form, n, ...(p.hollow > 0 ? { hollow: thick(p.hollow) } : {}), ...(p.loose === true ? { loose: true } : {}), ...(p.wheel === true && p.form === 'pole' ? { wheel: true } : Number.isInteger(p.turn) && turns[p.turn - 1] ? { turn: p.turn } : {}), ...(p.lit === true && MATTER[p.of].burn ? { lit: true } : {}) });
   }
-  return pieces.length ? { name: plain(d.name).slice(0, NAME_MAX) || 'something', on: d.on === 'water' ? 'water' : 'land', pieces, ...(turns.some(Boolean) ? { turns: turns.map((t) => t || { way: 'y', at: [0, 0, 0] }) } : {}) } : null;
+  const streams = (Array.isArray(d.streams) ? d.streams : []).slice(0, MAX_STREAMS).map((s) => { const c = s && Array.isArray(s.a) && Array.isArray(s.b) ? streamed([...s.a.slice(0, 3), ...s.b.slice(0, 3), s.q].map(Number)) : null; return c && Number.isInteger(s.on) && s.on >= 0 && s.on < MAX_PIECES ? { ...c, on: s.on } : c; }).filter(Boolean);
+  return pieces.length ? { name: plain(d.name).slice(0, NAME_MAX) || 'something', on: d.on === 'water' ? 'water' : 'land', pieces, ...(turns.some(Boolean) ? { turns: turns.map((t) => t || { way: 'y', at: [0, 0, 0] }) } : {}), ...(streams.length ? { streams } : {}) } : null;
 }
 /** What an answer builds, takes down, sets alight or puts out: { build }, { unbuild: name }, { kindle: name }, { douse: name }, or null. */
 export function parseBuild(s) {
@@ -125,19 +133,28 @@ export const buildFrom = (b) => {
 // how a thing that was built is now, as its maker is told of it (there.mjs)
 export const HOWS = { new: 'just now being put together', standing: 'standing', moving: 'moving', burning: 'on fire', fallen: 'fallen over', floating: 'floating', sunk: 'at the bottom of the water', broken: 'broken: its joints could not bear what was put on them' };
 /** What its mind is told of building, wherever the two of them can build. `hostName`: the person's. */
-export const BUILD_HINT = (hostName) => `
+export const BUILD_HINT = (hostName, world = '') => `
 You can BUILD real things here, anything ${hostName} asks for or you two think of. You design it, silent, after your spoken words, one piece a line, in metres, and it is put together before them and stays. The world is honest: each piece weighs what that much of its stuff weighs, and it falls, rests, floats, sinks, topples or breaks at the joints as it would. So design it as a good builder would: true sizes, legs under what is heavy, braces, a wide foot.
 <<build: a log raft
 on water
 pine log -0.9 0.15 -1.6 -0.9 0.15 1.6 0.15 times 7 0.3 0 0
 oak beam -1.1 0.34 -1.1 1.1 0.34 -1.1 0.1 0.08 times 3 0 0 1.1
 >>
-x is to their right, y up from the ground, z toward them (the front faces them). The pieces, sizes last:
+The first line is its name. x is to their right, y up from the ground (no more than ${HIGH}, and ${FAR} to any side), z toward them (the front faces them). The pieces, sizes last:
 - log (or pole, column): from x y z to x y z, radius, and a second radius if it tapers (0: a point)
 - beam (or plank, post): from x y z to x y z, width, height. Upright, width goes along x, height along z
 - box (or slab, panel): its middle x y z, width height depth, then if it is turned, degrees about y, x, z
 - wedge (or ramp): as a box, full height at the back, nothing at the front
 - ball: its middle x y z, radius
 - wheel (or roller): as a log, from the middle of one face to the middle of the other, radius; it turns about that line, held by what it touches (an axle, a frame)
-What turns otherwise (a door, a sail, a seesaw's plank, a mill): a line "turning about y at x y z" (or x, or z: the line it turns about, through that place), then its pieces, then a line "fixed" before what does not turn. It is held where it touches the rest. The wind drives a mill's broad thin sails (canvas boxes 0.02 thick, on arms joined at a hub, clear of the tower) when each is turned about its own arm: turning about z, the one up its arm ends 20 0 0, down -20 0 0, right 0 20 0, left 0 -20 0. It pushes a boat's sail too.
-Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting; "lit" sets it alight. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. What is long and thin bends, and snaps if asked too much: put supports under a span. Metal is heavy (a square metre of steel 0.01 thick is 79 kg): use thin sheets on wood. Wood, thatch, cloth, rope and wax burn, stone and metal do not; a log by itself goes out, so a fire is thatch, lit, under thin sticks, under logs that touch, loose, in a ring of stones; never light a thing they did not ask to see burn. ${hostName} can pull along what has wheels, and carry what is light. At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down, <<kindle: its name>> lights it, <<douse: its name>> puts it out. A thing they ask for here is built with <<build>>, never with <<make>> or <<place>>, which change your own form and what is around it in the room. Build when it is wanted, say a word or two about it, and never read the design out.`;
+What turns otherwise (a door, a sail, a seesaw's plank, a mill): a line "turning about y at x y z" (or x, or z: the line it turns about, through that place), then its pieces, then a line "fixed" before what does not turn. It is held where it touches the rest. The wind drives a mill's broad thin sails (canvas boxes 0.02 thick, on arms joined at a hub, clear of the tower) when each is turned about its own arm: turning about z, the one up its arm ends 20 0 0, down -20 0 0, right 0 20 0, left 0 -20 0. It pushes a boat's sail too.${world ? '' : ` Water turns a wheel as well: a line "stream 0 3.3 -4 0 3.2 -.3 90" leads a stream from higher ground, from x y z to x y z, litres a second; lay a trough of planks under it, on posts. Past its end the water falls. A water wheel is rims, spokes and broad paddles in one part "turning about x" (all of it one side of its posts, or between them), an axle resting on two posts, and the stream ends just past the top of it, so that it lands on the paddles of one side.`}
+Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting; "lit" sets it alight. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. What is long and thin bends, and snaps if asked too much: put supports under a span. Metal is heavy (a square metre of steel 0.01 thick is 79 kg): use thin sheets on wood. Wood, thatch, cloth, rope and wax burn, stone and metal do not; a log by itself goes out, so a fire is thatch, lit, under thin sticks, under logs that touch, loose, in a ring of stones; a flame lit in a lantern or a hearth catches only what is loose there, never what is joined; never light a thing they did not ask to see burn. ${hostName} can pull along what has wheels, and carry what is light. A roof of two slopes with its ridge along z: the slab on the right is turned 0 0 -35, the one on the left 0 0 35. What is struck sounds: a skin of leather over a hollow log is a drum, and a bar of wood 0.02 thick and 0.4 long sounds near 500 Hz, one half as long four times as high. Wind chimes are metal poles, hollow, each turning about its own line and hung in a close ring or row (0.03 between), and among them a tongue that turns too: a thin pole with a wooden ball that all but touches them and, below, a light canvas panel for the wind. Canvas stretched over a frame is a trampoline; what is smooth and steep is a slide. ${world ? world + ' ' : ''}At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down, <<kindle: its name>> lights it, <<douse: its name>> puts it out. When they ask here for a thing, whatever word they use (make, do, get, i want, a robot please), build it with <<build>>: <<make>> and <<place>> change your own form and the room, and nothing stands here for it. "Something weird" or "surprise me" is an ask as well: invent it, and make it strange in how it stands or moves. Build when it is wanted, say a word or two about it, and never read the design out.`;
+
+/** the last thing it reads, when it can build where they are: its own form is far from there */
+export const BUILD_LAST = (hostName) => `\n\nREMEMBER: at this moment you and ${hostName} are in the open world. If they ask for any thing, or for something strange, or to be surprised, build it there with one <<build: ...>> block. <<make>>, <<shape>>, <<place>> and <<over>> show nothing there.`;
+
+/** fed a reply as it is written, says the name of what it has begun to build, once */
+export function buildBegun(tell) {
+  let text = '', done = false;
+  return (c) => { if (done) return; text = (text + c).slice(-20000); const m = /<<\s*build\s*:\s*([^\n;|<>]{1,80})[\n;|]/i.exec(text); if (!m) return; done = true; text = ''; tell(plain(m[1]).trim().slice(0, 48)); };
+}

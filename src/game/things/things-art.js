@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GROW } from './things.js';
 import { gives } from './bend.js';
 import { createFireArt } from './fire-art.js';
+import { createStreamArt } from './stream-art.js';
 import { add, mv, sub } from './hull.js';
 import { MATTER } from '../../build.mjs';
 
@@ -133,7 +134,7 @@ function shapeOf(x, seed) {
 }
 
 export function createThingsArt(scene, { lite = false } = {}) {
-  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null;
+  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null;
   function make(b) {
     const group = new THREE.Group(), by = new Map(), rows = [], spans = [];
     b.parts.forEach((x, pi) => {
@@ -164,7 +165,8 @@ export function createThingsArt(scene, { lite = false } = {}) {
   const drop = (d) => { scene.remove(d.group); for (const m of d.group.children) m.geometry.dispose(); };
   return {
     scene,
-    update(T, { sea = null, dt = 0, pale = false } = {}) {
+    update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 } } = {}) {
+      const flows = T.water?.list || []; if (flows.length) water ||= createStreamArt(scene, { lite }); if (water) { water.update(flows, dt, eye, { pale }); if (!flows.length) { water.dispose(); water = null; } }
       CLOCK.value += dt; const hot = T.flames(); if (hot.length) fire ||= createFireArt(scene, { lite }); if (fire && !fire.update(hot, dt, { pale }) && !hot.length) { fire.dispose(); fire = null; }
       SEA.value = sea ?? -1e6; const live = new Set(T.physics.bodies);
       for (const [b, d] of drawn) if (!live.has(b)) { drop(d); drawn.delete(b); }
@@ -177,6 +179,6 @@ export function createThingsArt(scene, { lite = false } = {}) {
     },
     fireLight: () => fire?.light || null,
     read: () => ({ ...(fire?.read() || {}), bodies: drawn.size, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
-    dispose() { fire?.dispose(); fire = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
+    dispose() { fire?.dispose(); fire = null; water?.dispose(); water = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
   };
 }
