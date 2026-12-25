@@ -243,7 +243,7 @@ ok("the glyph is on the right rail after the mine, called frequencies; the view 
   assert.deepEqual(ids.slice(-3), ['nav-mine', 'nav-frequencies', 'nav-orb']);
   assert.match(rail, /id="nav-frequencies"[^>]*title="frequencies"[^>]*aria-label="frequencies"/);
   const social = read('src/social.js');
-  for (const line of ["import { createFrequencies } from './frequencies.js';", "const frequencies = createFrequencies({ toast: toastOnce });", "'mode-frequencies'",
+  for (const line of ["const frequencies = later(async () => (await import('./frequencies.js')).createFrequencies({ toast: toastOnce }), { sorry });", "'mode-frequencies'",
     "$('nav-frequencies')?.classList.toggle('on', v === 'frequencies');", "v === 'frequencies' ? 'frequencies'", "else if (v === 'frequencies') frequencies.open($('home-grid'));", "if (v !== 'frequencies') frequencies.close();"]) {
     assert.ok(social.includes(line), `social.js lacks: ${line}`);
   }
