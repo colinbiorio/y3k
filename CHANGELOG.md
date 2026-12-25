@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **It is a light in the dark when it says so.** A real
+- **2026-12-25** (latest) — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
+  expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
+  fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.
+
+- **2026-12-25** — **It is a light in the dark when it says so.** A real
   Claude brought the night down on a place, said it would glow enough for both of them,
   and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
   for its body now say that a sparse one gives little light, whatever its glow
