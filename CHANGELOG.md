@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
+- **2026-12-24** (latest) — **A way back in.** Someone who forgot their password had lost the account and everything their
+  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
+  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
+  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
+  every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
   smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
   its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
   Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a

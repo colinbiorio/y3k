@@ -125,6 +125,9 @@ const publicUser = (u) => ({
   // an account opened through Google or Apple has no password here, so the
   // delete box asks it for its username instead (confirmIdentity)
   hasPassword: !!(u.hash && u.salt),
+  recovery: !!u.recovery,              // a recovery code has been made (never the code)
+  // a day old, a password to forget, and nothing that would bring them back
+  noWayBack: !!(u.hash && u.salt) && !u.recovery && Date.now() - (u.createdAt || 0) > 24 * 60 * 60 * 1000,
 });
 
 // A person's PUBLIC profile — no email, no id. Safe to serve to anyone.
@@ -187,6 +190,8 @@ function takeTry(limits) {
 }
 const signInLimits = (who, source) => [[`in:${who}|${source || ''}`, TRIES_HERE], [`in:${who}`, TRIES_ACCOUNT], [`from:${source || ''}`, TRIES_SOURCE]];
 const againLimits = (uid) => [[`again:${uid}`, TRIES_HERE]];
+// A new password: the wrong ones before it were about another.
+function forgetTries(uid) { for (const k of tries.keys()) if (k === `in:${uid}` || k.startsWith(`in:${uid}|`) || k === `again:${uid}`) tries.delete(k); }
 
 // --- operations --------------------------------------------------------------
 const MAX_ACCOUNTS_TOTAL = 20000; // durable-store bound (this is a v1, not a hyperscaler)
@@ -272,6 +277,61 @@ async function login(body, source) {
   if (!(await verifyPassword(body.password, user.salt, user.hash))) return { status: 401, error: 'Incorrect password.' };
   right();
   return { status: 200, user };
+}
+
+// --- a way back in (24 Dec 2026) ----------------------------------------------
+// Someone who forgot their password had lost the account, and everything their presence had become: there is no mail
+// from here, and a password could not even be changed. So: a RECOVERY CODE, made by someone signed in who gives their
+// password again, shown once, kept here only as its hash, and good for one new password. 100 bits, so it is never
+// guessed, and a plain hash of it is enough. Changing a password, either way, ends every session signed before it.
+const CODE_LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';   // no I, L, O or U: read off paper, they are other things
+const codeHash = (plain) => crypto.createHash('sha256').update(`y3k-recovery:${plain}`).digest('hex');
+/** as it was typed: any case, with or without its dashes, O for 0, I or L for 1 */
+export const plainCode = (typed) => String(typed || '').slice(0, 80).toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, '');
+const newCode = () => [...crypto.randomBytes(20)].map((b, i) => (i && i % 4 === 0 ? '-' : '') + CODE_LETTERS[b & 31]).join('');
+const NOT_THESE = 'Those details do not match. Check the code, and the email or username.';   // never which of them was wrong
+
+async function isTheirs(u, password) {   // their password, asked for again; tries are counted as a sign-in's are
+  if (!u.hash || !u.salt) return { status: 409, error: 'This account signs in with Google or Apple, and has no password here.' };
+  const right = takeTry(againLimits(u.id));
+  if (!right) return { status: 429, error: 'Too many attempts. Wait a few minutes.' };
+  if (!(await verifyPassword(String(password || ''), u.salt, u.hash))) return { status: 401, error: 'That is not your current password.' };
+  right();
+  return null;
+}
+function setPassword(u, { salt, hash }) { u.salt = salt; u.hash = hash; u.sessionsFrom = Date.now(); }
+
+async function makeRecovery(uid, body) {
+  const u = accounts.find((a) => a.id === uid);
+  if (!u) return { status: 401, error: 'Sign in first.' };
+  const no = await isTheirs(u, body.password); if (no) return no;
+  const code = newCode();
+  u.recovery = { hash: codeHash(plainCode(code)), at: Date.now() };   // the one before it stops working
+  persist();
+  return { status: 200, user: u, code };
+}
+async function changePassword(uid, body) {
+  const u = accounts.find((a) => a.id === uid);
+  if (!u) return { status: 401, error: 'Sign in first.' };
+  if (!validPassword(body.next)) return { status: 400, error: 'Password must be at least 8 characters.' };
+  const no = await isTheirs(u, body.password); if (no) return no;
+  const was = u.hash, made = await hashPassword(body.next);
+  if (u.hash !== was) return { status: 409, error: 'The password was changed somewhere else just now.' };
+  setPassword(u, made); persist();
+  return { status: 200, user: u };
+}
+async function recover(body) {
+  const id = String(body.identifier || '').trim().toLowerCase(), code = plainCode(body.code);
+  if (!id || !code) return { status: 400, error: 'Enter your email or username, and your recovery code.' };
+  if (!validPassword(body.password)) return { status: 400, error: 'Password must be at least 8 characters.' };
+  // (Tries are not counted by name here: nobody guesses 100 bits, and a count would let a stranger keep the owner out.)
+  const u = accounts.find((a) => a.emailLower === id || a.usernameLower === id);
+  const held = Buffer.from(u?.recovery?.hash || codeHash('nobody'), 'hex'), given = Buffer.from(codeHash(code), 'hex');
+  if (!crypto.timingSafeEqual(held, given) || !u?.recovery) return { status: 401, error: NOT_THESE };
+  delete u.recovery;                       // spent before the slow part, so it opens one door once
+  setPassword(u, await hashPassword(body.password)); persist();
+  forgetTries(u.id);
+  return { status: 200, user: u };
 }
 
 // Bootstrap the founder account from an env password so it survives an ephemeral
@@ -664,6 +724,7 @@ function dropPassword(u) {
   if (!u.hash) return;
   delete u.hash;
   delete u.salt;
+  delete u.recovery;             // whoever made it had the password that is going
   u.sessionsFrom = Date.now();   // sessionUser refuses older cookies
 }
 
@@ -715,6 +776,20 @@ export async function handleAuthRoute(req, res, reqPath, { json, readJsonBody, s
     if (reqPath.endsWith('signup')) { try { afterSignup?.(publicUser(r.user)); } catch { /* self-heals on first home load */ } }
     res.setHeader('Set-Cookie', cookieAttrs(signSession(r.user.id), Math.floor(SESSION_TTL_MS / 1000), secure));
     return json(200, { user: publicUser(r.user) }), true;
+  }
+  // --- a way back in ---------------------------------------------------------
+  const way = req.method === 'POST' && { '/api/auth/recovery': makeRecovery, '/api/auth/password': changePassword, '/api/auth/recover': recover }[reqPath];
+  if (way) {
+    const me = way === recover ? null : sessionUser(req);
+    if (way !== recover && !me) return json(401, { error: 'Sign in first.' }), true;
+    let body;
+    try { body = await readJsonBody(req, 8 * 1024); } catch { return json(400, { error: 'bad request' }), true; }
+    const r = way === recover ? await recover(body || {}) : await way(me.id, body || {});
+    if (r.error) return json(r.status, { error: r.error }), true;
+    if (r.code) res.setHeader('Cache-Control', 'no-store');
+    // the sessions before a new password are over; this one goes on
+    if (!r.code) res.setHeader('Set-Cookie', cookieAttrs(signSession(r.user.id), Math.floor(SESSION_TTL_MS / 1000), secure));
+    return json(200, { user: publicUser(r.user), ...(r.code ? { code: r.code } : {}) }), true;
   }
   // --- which buttons the entrance may show ---------------------------------
   if (req.method === 'GET' && reqPath === '/api/auth/providers') {
