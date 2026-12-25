@@ -319,6 +319,25 @@ thought to repeat, so a change is a small answer of its own.
 - `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
 - **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
 
+### A boat goes where it is pointed (25 December 2026)
+
+Until now a sail only pushed a raft downwind. Two things make a boat of it, and both are asked of the shape that was built, not
+of its name (`things/sail.js`).
+
+- **The hull.** Seen from the side it is cut in eight, and each cut under the water pushes back by its depth when the boat slides
+  sideways. A long hull holds, a round tub does not, and a board let down under the middle holds most. End on, a slim hull
+  slips where a raft shoves.
+- **The sail** is pressed square to its face by how squarely the wind meets it. Drawn fixed, it is hung as a sail is: it turns
+  about its mast with its yards (`rigged`), the mast stands in a block, and a foot that would foul a rail is cut short.
+- **The helm** is the paddle's key, aboard a boat that has a sail. The person steers; the sail is set for the best drive ahead
+  (`trim`), let out as she leans, and less of it is up in a hard wind. They lean out to the side that lifts. Pressed back, the
+  sail flies loose, as it does with nobody at the helm. Straight into the wind nothing drives it, and the line says so.
+- **Truer besides:** a thing "on water" is set down where the water bears it (`afloatAt`), and canvas, drawn no thinner than two
+  centimetres, weighs what a cloth of three millimetres weighs. It weighed as much as planks before.
+- **Tried:** a real Claude asked for a boat four ways made two sloops, a catamaran and a two-masted ship of 7.5 tonnes. All four
+  sail with the wind (0.9 to 1.3 m/s in a wind of 6 m/s) and across it, and 50 degrees off it. `test/sail.test.mjs`.
+- **Left:** a mooring rope; waves do not lift a hull yet; no real phone tried.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names

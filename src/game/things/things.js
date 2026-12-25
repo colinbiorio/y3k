@@ -107,7 +107,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.solve = (s, floorHere) => {
     let top = floorHere, ceiling = Infinity, on = null; const was = (s.was || s.p)[1]; shoved = null;
     for (const b of P.bodies) {
-      if (held?.carry && b === held.b) continue; const dx = s.p[0] - b.p[0], dz = s.p[2] - b.p[2]; if (dx * dx + dz * dz > (b.r + 0.6) ** 2 || s.p[1] > b.hi + 3 || s.p[1] + TALL < b.lo - 0.3 || (T.at(b.thing)?.t ?? 1) < GROW * 0.5) continue;
+      if ((held?.carry && b === held.b) || b.cloth) continue; const dx = s.p[0] - b.p[0], dz = s.p[2] - b.p[2]; if (dx * dx + dz * dz > (b.r + 0.6) ** 2 || s.p[1] > b.hi + 3 || s.p[1] + TALL < b.lo - 0.3 || (T.at(b.thing)?.t ?? 1) < GROW * 0.5) continue;
       for (let i = 0; i < b.at.length; i++) {
         const o = b.at[i], ex = s.p[0] - o.p[0], ez = s.p[2] - o.p[2]; if (ex * ex + ez * ez > (o.r + 0.5) ** 2) continue;
         const from = Math.max(was, s.p[1]) + STEP_UP;
@@ -139,6 +139,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   }
   // ---- the paddle: aboard what floats, the hands drive it
   T.afloat = () => (stood && stood.b.wetness > 0.02 ? stood.b : null);
+  let lost = 0;
   T.paddling = () => !!paddle;
   T.paddle = (on, yaw = 0) => { paddle = on ? T.afloat() : null; P.helm = null; if (paddle && P.hinges.some((k) => k.A === paddle && k.sail)) { const d = mv(paddle.R, hullOf(paddle).ahead); P.helm = { b: paddle, sign: d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw) < 0 ? -1 : 1, ease: false }; } return !!paddle; };
   T.hasSail = () => { const b = T.afloat(); return !!b && P.hinges.some((k) => k.A === b && k.sail); };
@@ -168,7 +169,8 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     if (dt <= 0) return;
     for (const t of T.list) { const was = t.t; t.t += dt; if (was < GROW && t.t >= GROW) for (const b of bodies(t)) { wake(b); b.set = 0.5; } }      // set down gently: its joints are asked once it stands
     const g = P.here.g, on = person && stood, foot = on && [person.p[0], on.x[1], person.p[2]], before = on && { p: [...on.b.p], q: [...on.b.q], local: tmv(on.b.R, sub(foot, on.b.p)) };
-    if (paddle && (!on || on.b !== paddle)) paddle = null; if (P.helm && P.helm.b !== paddle) P.helm = null; if (P.helm) P.helm.ease = !!hands.paddle && hands.paddle[1] < -0.3;
+    // (a hop as it lifts under them is not leaving it)
+    lost = paddle && (!on || on.b !== paddle) ? lost + dt : 0; if (lost > 0.4 || (on && paddle && on.b !== paddle) || !person || !P.bodies.includes(paddle)) paddle = null; if (P.helm && P.helm.b !== paddle) P.helm = null; if (P.helm) P.helm.ease = !!hands.paddle && hands.paddle[1] < -0.3;
     if (held && (!person || on?.b === held.b)) held = null;
     if (held && !P.bodies.includes(held.b)) { const n = P.bodies.find((b) => b.parts.some((x) => x.uid === held.uid)), i = n?.parts.findIndex((x) => x.uid === held.uid); held = n ? { ...held, b: n, i, x: [...n.parts[i].p] } : null; }
     const seen = P.events.length;

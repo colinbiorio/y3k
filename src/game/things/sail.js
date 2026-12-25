@@ -64,7 +64,8 @@ export function trim(n0, d, w) { let best = 0, most = 0; for (let i = -17; i <= 
 /** hold a sail where it is wanted: `helm` { b, sign, ease } is whoever sails it. Nobody there, or eased: it flies loose, edge on to the wind */
 export function hold(k, helm, wind, h) {
   const { A, B, sail } = k, up = mv(A.R, [0, 1, 0])[1], n = mv(A.R, sail.n), felt = add(wind, A.v, -1), w = [felt[0], 0, felt[2]]; if (!k.kx || up < 0.5) return;
-  let to = 0; B.reef = Math.min(1, (REEF / Math.max(REEF, len(w))) ** 1.6);      // (in a hard wind there is less of it up)
+  let to = 0; B.cloth = true;      // (whoever stands there ducks under it: it does not sweep them off)
+  B.reef = Math.min(1, (REEF / Math.max(REEF, len(w))) ** 1.6);      // (in a hard wind there is less of it up)
   const manned = helm?.b === A && !helm.ease; if (manned) { const d = mul(mv(A.R, hullOf(A).ahead), helm.sign), t = trim(n, unit([d[0], 0, d[2]]), w); to = t.drive > 0.03 * len(w) ? t.at : loose(n, w); k.drive = t.drive / Math.max(0.5, len(w)); if (up < 0.985) to = to + (loose(n, w) - to) * Math.min(1, (0.985 - up) * 14); } else to = len(w) > 0.3 ? loose(n, w) : 0;
   k.to = k.to === undefined ? to : k.to + Math.max(-1.2 * h, Math.min(1.2 * h, to - k.to));
   const a = round(yawOf(mv(B.R, sail.n)) - yawOf(n)), x = mv(A.R, k.way), s = k.way[1] > 0 ? 1 : -1, rel = dot(add(B.w, A.w, -1), x) * s, J = Math.max(-CREW * h, Math.min(CREW * h, k.kx * (QUICK * round(k.to - a) - rel))) * s; k.at0 = a;

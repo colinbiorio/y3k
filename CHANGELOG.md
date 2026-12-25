@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
+- **2026-12-25** (latest) — **A boat you can sail** (`src/game/things/sail.js`, `physics.js`, `things.js`; GAME.md "A boat goes where it is pointed").
+  Ask for a boat with a sail, step aboard and take the helm. It goes with the wind, across it and a little toward it, never straight
+  into it, because of the shape of its hull and the set of its sail, and in a gale there is less sail up. Boats are set afloat where the
+  water bears them, not dropped in, and canvas weighs what cloth weighs. Tests: `test/sail.test.mjs`.
+- **2026-12-25** — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
   GAME.md "Changed, not built again"). "Make the mast taller", "put a cabin on the raft", "add some windows": the person's AI is shown the
   design of what is near as it stands, each line numbered, and writes only what is to be different. The thing stays where it is, a boat
   keeps its way, a fire that was not touched burns on, and what had fallen or broken is whole again and upright. Tests:
