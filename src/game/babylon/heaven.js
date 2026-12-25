@@ -7,7 +7,8 @@ import { BABYLON } from './plan.js';
 export const FIGURES = {
   shepherd: { name: 'the True Shepherd of Anu', now: 'Orion', god: 'the True Shepherd of Anu, whom visitors call Orion', near: 12, lines: [[[88.79, 7.41], [85.19, -1.94], [86.94, -9.67], [78.63, -8.2], [83, -0.3], [81.28, 6.35], [88.79, 7.41]], [[85.19, -1.94], [84.05, -1.2], [83, -0.3]]] },
   wagon: { name: 'the Wagon', now: 'the Big Dipper', god: 'the Wagon, which visitors call the Big Dipper', near: 12, lines: [[[206.89, 49.31], [200.98, 54.93], [193.51, 55.96], [183.86, 57.03], [165.93, 61.75], [165.46, 56.38], [178.46, 53.69], [183.86, 57.03]]] },
-  arrow: { name: 'the Arrow', now: 'Sirius', god: 'the Arrow, whom visitors call Sirius', near: 6, lines: [[[101.29, -16.72], [104.66, -28.97], [107.1, -26.39], [111.02, -29.3]]] },
+  // (Sirius moves: over these three thousand years, by twice the Moon's width. Its place here is where it stood in 974 BC)
+  arrow: { name: 'the Arrow', now: 'Sirius', god: 'the Arrow, whom visitors call Sirius', near: 6, lines: [[[101.76, -15.71], [104.66, -28.97], [107.1, -26.39], [111.02, -29.3]]] },
   bristle: { name: 'the Stars', now: 'the Pleiades', god: 'the Stars, seven of them close together, which visitors call the Pleiades', near: 5, lines: [[[57.29, 24.05], [56.87, 24.11], [56.58, 23.95], [56.3, 23.62]], [[56.87, 24.11], [56.46, 24.37], [56.22, 24.11]]] },
   bull: { name: 'the Bull of Heaven', now: 'Taurus', god: 'the Bull of Heaven, which visitors call Taurus, the bull, to this day', near: 10, lines: [[[81.57, 28.61], [68.98, 16.51], [84.41, 21.14]], [[68.98, 16.51], [64.95, 15.63], [60.17, 12.49]]] },
   lion: { name: 'the Lion', now: 'Leo', god: 'the Lion, which visitors call Leo, the lion, to this day', near: 13, lines: [[[152.09, 11.97], [154.99, 19.84], [168.53, 20.52], [177.26, 14.57], [168.56, 15.43], [152.09, 11.97]], [[154.99, 19.84], [148.19, 26.01], [146.46, 23.77]]] },

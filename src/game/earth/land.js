@@ -49,7 +49,7 @@ vec2 waves(vec2 p, float px) { vec2 s = vec2(0.0); float a = 0.55, w = 23.0; vec
 vec3 waterCol(vec3 view, vec2 p, float px, float deep, vec3 floorCol, float calm) {
   vec2 s = waves(p, px) * calm * (1.0 - 0.72 * uSilt); vec3 n = normalize(vec3(-s.x, 1.0, -s.y)); float c = max(dot(n, view), 0.02), rough = clamp(px / 14.0, 0.0, 1.0), F = 0.02 + 0.98 * pow(1.0 - c, 5.0) * mix(1.0, 0.62, rough) * (1.0 - 0.5 * uSilt);
   vec3 r = reflect(-view, n); r.y = abs(r.y); vec3 sky = mix(uHorizon, uZenith, pow(clamp(r.y + rough * 0.18, 0.0, 1.0), 0.55));
-  float path = deep * (1.0 + 0.6 / max(view.y, 0.25)); vec3 thro = exp(-path * mix(vec3(0.32, 0.07, 0.045), vec3(1.5, 1.7, 2.3), uSilt)), body = mix(vec3(0.004, 0.030, 0.052), vec3(0.235, 0.195, 0.108) * (0.82 + 0.36 * en(p * vec2(0.021, 0.007))), uSilt);
+  float path = deep * (1.0 + 0.6 / max(view.y, 0.25)); vec3 thro = exp(-path * mix(vec3(0.32, 0.07, 0.045), vec3(1.5, 1.7, 2.3), uSilt)), body = mix(vec3(0.004, 0.030, 0.052), vec3(0.235, 0.195, 0.108) * (0.82 + 0.36 * en(p * vec2(0.021, 0.007))) * (0.12 + 0.88 * smoothstep(0.05, 0.7, uDay)), uSilt);
   vec3 col = (mix(body, floorCol, thro)) * uDay; float g = max(dot(r, uSunDir), 0.0);
   return mix(col, sky, F) + uSunCol * F * (pow(g, mix(900.0, 60.0, rough)) * mix(26.0, 1.6, rough)) * step(0.0, uSunDir.y);
 }`;
