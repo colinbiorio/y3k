@@ -282,9 +282,29 @@ own ai. but i want them to be realistic though -- like it should have to follow 
 - **It is kept**, broken as it is, under an address: star/body/latitude,longitude (`things/kept.js`), with gravity, air and
   water as arguments, so the same thing can stand on another world. Only this browser keeps it so far. Taken down under build.
 - **It looks like what it is** (`things/things-art.js`): bark, end rings, brick courses, rust, by arithmetic; wet is darker.
-- **Not yet:** bending, burning, wheels and hinges. An open hull is not kept dry (a closed hollow piece is). Strengths are
-  round figures for sound stuff, not an engineer's.
+- **Not yet:** an open hull is not kept dry (a closed hollow piece is). Strengths are round figures for sound stuff, not an
+  engineer's.
 - **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
+
+#### What turns, bends and burns (25 December 2026)
+
+- **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
+  ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
+- **The wind** presses on what is broad and thin and free to go with it, square to its face: sails set at an angle go round,
+  and a mill is set down facing it. It is 4.9 m/s everywhere for now, and in still air the same mill stands still.
+- **What bends** (`things/bend.js`): what is long and thin, by its stiffness and its thickness, and the foot on it sinks with it.
+  An oak plank 5 cm thick over 4 m gives about 4 cm under a person; one of balsa snaps in two.
+- **What burns** (`things/fire.js`, drawn in `fire-art.js`): heat passes to what is near, and more to what is above. Each stuff
+  catches by how much heat it takes and is eaten at its own pace, weighing less and bearing less as it goes. A log alone goes
+  out; laid with tinder and touching logs it burns some 35 minutes. Stone and metal do not burn. Water, or being put out,
+  leaves it wet for a while. The torch lights things too. A fire is lit only when it is asked for: in words, by the build
+  list's "light", or by the torch. The one light the buildings' hearths use is lent to it, so no material is made again.
+- **What may be taken hold of** (the board key, away from ships): up to 32 kg is carried, more is pulled, by 420 N at most.
+- **The ground:** a thing looks for level ground near, does not stand round a tree, and its legs are lengthened to reach
+  uneven ground, set 6 cm in. Seen on the wild Earth in a wood, a desert, on a shore, and on an Alp: past
+  about 50 degrees a house does not hold.
+- **How to look:** `test/build-more.test.mjs`. Twenty times a real Claude was asked for a thing while it was made (carts, fires,
+  mills, a catapult, a seesaw); a wheelbarrow of thick steel on pine handles broke, as it would.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -2246,8 +2266,23 @@ true land and heights, no city, road or field of today, in the same year as the 
   asked of the picture of the Earth, the warmth and the slope: sand, grass, forest floor, rock, snow; spruce, broad trees,
   palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
-- **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather, and the
-  ground of other worlds is unlit.
+- **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
+
+### First light on the Moon and Mars (25 December 2026, `src/game/worlds/`)
+
+The same for the two worlds whose heights are known all over. A ship that comes low over either is let down to its ground, walks,
+flies on, and climbs out again; the map takes one back to where one last stood.
+
+- **A survey and a recipe, and nothing kept** (`recipe.mjs`): the large shape is NASA's own heights (NOTICE.md), eight points a
+  degree, one file a world, fetched only by who goes there. What is finer is made by numbers from the place itself: craters down
+  to a couple of metres, fresh and worn, ripples on Mars, stones. Two people at one spot have the same crater at their feet, and the
+  server keeps only the day a country was first lit.
+- **Drawn by the Earth's own rings** (`earth/rings.js`, given another ground), over each world's own curve: the Moon falls away a
+  few kilometres off. `land.js` has the sky: black over the Moon, with the true Sun, stars by day, and the Earth hung where it is
+  and lit as it is; dust over Mars, blue about a low Sun. A night there is drawn lighter than it would be, so one can walk in it.
+- **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
+- **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
+  ground (Mercury, Venus, the large moons) are unlit.
 
 ## What is next
 

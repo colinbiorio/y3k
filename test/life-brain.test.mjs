@@ -61,6 +61,7 @@
 // open the way src/own-brain.js does, and answers each job the way y3kode
 // would. A second, tiny server, with an old RATE_GLOBAL_MAX of three still
 // set, shows that nothing counts everyone together any more.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
@@ -427,8 +428,8 @@ await ok('every door that may think on the sign-in tells the relay whose machine
   assert.equal(code.split('brain.p.chat(').length - 1, 2, 'another life\'s call');
   assert.equal(code.split('(ownP || BRAIN_PROVIDERS[pid])').length - 1, 2, 'another stream call');
   // a closed account's pages go when it closes, after its record is gone
-  const del = route("reqPath === '/api/me/delete'", "reqPath === '/api/feed'");
-  assert.match(del, /const gone = deleteAccount\(uid\);\n\s*if \(gone\.error\) return json\(400, gone\);\n(\s*\/\/.*\n)*\s*ownRelay\.forget\(uid\);/);
+  const del = route('function forgetEverything(', 'const server = http.createServer(');
+  assert.match(del, /const gone = deleteAccount\(uid\);\n\s*if \(gone\.error && !were\) return gone;\n\s*safekeep\.forget\(uid, pids\);.*\n(\s*\/\/.*\n)*\s*ownRelay\.forget\(uid\);/);
 });
 
 await ok('the stream: a key, the person\'s own sign-in, a new account\'s first replies where the site offers them (test/first-replies.test.mjs), or nothing', () => {
@@ -596,8 +597,8 @@ await sleep(1500);
 await stop(server);
 server = await bootSite(port, ENV, FAKES);
 const S = site(BASE);
-const calls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
-const lines = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const calls = () => rowsOf(LOG);
+const lines = (f) => rowsOf(f);
 
 try {
   const login = await S.post('/api/auth/login', { identifier: 'colinbiorio@gmail.com', password: PASSWORD });

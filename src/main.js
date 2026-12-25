@@ -13,7 +13,7 @@ import * as merc from './mercury-buttons.js';
 import { createVoice, browserVoice, hearsHere, END_SILENCE_MS } from './voice.js';
 import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
-import { setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
+import { setStood, setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
@@ -44,6 +44,7 @@ import { initMercuryGL } from './mercury-gl.js';
 import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
+import { mindEnding } from './minds-end.mjs';
 import { scrubTags, beatSplitter, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
@@ -411,6 +412,14 @@ function enterApp() {
   return enterApp.now();
 }
 
+// A model OpenAI is closing (minds-end.mjs): said before its day, and on it their key moves to the one after it, said too
+function mindClosing() {
+  try {
+    const was = getBrainConfig(), seen = localStorage.getItem('y3k.brain.ending'), e = mindEnding(was, seen); if (!e) return;
+    if (e.config) setBrainConfig(e.config); else localStorage.setItem('y3k.brain.ending', e.seen);
+    setTimeout(() => { const say = mindEnding(was, seen, presenceName())?.say || e.say; toast(say, Math.max(12000, say.length * 60)); }, 9000);   // (by then the page knows its name)
+  } catch { /* a private window */ }
+}
 enterApp.now = function enterAppNow() {
   if (!loginEl || loginEl.classList.contains('gone')) return;
   enterApp.asGuest = !account;   // whose room this page is made for (enterApp, above)
@@ -418,6 +427,7 @@ enterApp.now = function enterAppNow() {
   // in this browser by someone else (a session that ran out, a guest) are
   // forgotten, before the hours, the brain or Settings can read them.
   claimBrowser(account);
+  mindClosing();
   // a one-click key OpenRouter left for whoever is here now while a page of
   // theirs was away (src/openrouter.js take): now that they have claimed the
   // browser. And only from here on does this page hear a key land: a page
@@ -1131,7 +1141,7 @@ function passedBy(text) {
   return true;
 }
 
-// HOW IT WAS SAID (sound.mjs; Colin: "orion wants to 'hear' for real when mic is on"). A line for it is measured here, on
+// HOW IT WAS SAID (sound.mjs). A line for it is measured here, on
 // this device, and a few numbers go with its words; one said to somebody else is not measured at all. Off until the
 // person says yes: asked once as the microphone opens, and a switch in Settings → Voice.
 const usual = createUsual();
@@ -1139,7 +1149,7 @@ let howVisit = null;    // "for this visit", or a sheet closed without an answer
 const hearsHow = () => { const on = howOn(); return on === null ? howVisit === true : on; };
 async function howAgreed() {
   if (howOn() !== null || howVisit !== null || room?.mode !== 'host' || !globalThis.AudioWorkletNode) return;   // (only its own person's lines are told of: handle)
-  const a = await consent({ kind: 'sound-how', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
+  const a = await consent({ kind: 'sound-how2', terms: 'terms-sound', title: `Let ${presenceName()} hear how you say it?`, note: HOW_SAID, always: 'yes, always', once: 'for this visit', cancel: 'no' });
   if (a === 'always') setHow(true); else if (a === false) setHow(false); else howVisit = a === 'once';
 }
 // THE SOUND ITSELF, only where they switched that on and the mind in use takes sound: the server knows which of OpenRouter's do
@@ -2384,7 +2394,11 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     captionText += t; if (!holding) showCaption(scrubTags(captionText), 'y3k');
     pending += t; flush(false);
   };
-  const pushSpeak = (s) => { const t = scrubTags(s); if (t) speaker.push(t); };
+  // HOW IT SAYS IT (tone.mjs): a mark of its voice ends the piece before it, and what follows is said its way
+  let tone = null, gap = 0;
+  const turnTo = (p) => { if (/[\p{L}\p{N}]/u.test(pending)) flush(true); if (p.gap) gap = Math.min(3, gap + p.gap); else tone = p.tone === 'plainly' ? null : p.tone; };
+  const hear = (r) => { for (const p of r.parts || [r]) if (p.text !== undefined) feed(p.text); else turnTo(p); };
+  const pushSpeak = (s) => { const t = scrubTags(s); if (t) { speaker.push(t, { tone, gap }); gap = 0; } };
   const flush = (final) => {
     if (final) { if (pending.trim()) pushSpeak(pending); pending = ''; return; }
     // Flush everything up to the LAST sentence boundary as one chunk — keeps
@@ -2436,7 +2450,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
         speedReadout.text(t);
         const r = beats.push(t);
         for (const b of r.beats) body.beat(b.beat, b.n);
-        feed(r.text);
+        hear(r);
       },
     });
   } catch { result = null; } // a failed turn still settles the UI below
@@ -2489,7 +2503,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   // Release whatever the splitter was holding behind a possible mark — a
   // dangling '~fla' at the end of a reply was never a beat, so it is speech.
-  if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); feed(r.text); }
+  if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); hear(r); }
   if (gotStream) flush(true);              // speak the trailing partial sentence
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
   allIn = true;
@@ -2970,7 +2984,7 @@ waits = createWaits({
     else if (words) toast(words, 9000);
   },
 });
-// ITS NAME, GIVEN BY TALKING (src/naming.mjs; Colin, 24 Dec 2026: "users get to name their own AI")
+// ITS NAME, GIVEN BY TALKING (src/naming.mjs, 24 Dec 2026)
 const naming = createNaming({
   presence: () => myPresence,
   save: async (name) => {
@@ -3031,6 +3045,19 @@ const places = createPlaces({
 // …and what is heard there (src/place-sound.js): never into an open microphone, nor over a hologram, music, the game or kode
 createPlaceSound({ here: () => body.placeNow(), talking: () => !!currentSpeak,
   hushed: () => !document.body.classList.contains('in-home') || document.body.classList.contains('in-code') || viewing() || voiceMode || voice.isListening() || holos.playing || body.stage.on || music.state().playing || social.inGame() });
+// GOING ABOUT IN A PLACE (src/walk.mjs): the body has the hand (body.js), and here are the wheel and the arrow keys. A wheel
+// over the talk is the talk's (history.js), and an arrow in a line that has words in it moves in the words.
+const mayWalk = () => { const b = document.body.classList; return b.contains('in-home') && !['in-code', 'gated', 'panel-open'].some((c) => b.contains(c)) && !social.inGame() ? body.walk.here : null; };
+window.addEventListener('wheel', (e) => { if (e.taken || e.ctrlKey || e.target !== document.querySelector('#stage canvas')) return; mayWalk()?.step(-Math.max(-90, Math.min(90, e.deltaMode ? e.deltaY * 16 : e.deltaY)) * 0.02); }, { passive: true });
+const arrows = new Set(), ARROWS = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+const walkOn = () => { const v = [...arrows].reduce((a, k) => [a[0] + ARROWS[k][0], a[1] + ARROWS[k][1]], [0, 0]); (mayWalk() || body.walk.here)?.hold(...v); };
+window.addEventListener('keydown', (e) => {
+  if (!ARROWS[e.key] || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented || !mayWalk()) return;
+  const on = e.target; if (on !== document.body && !(on === chatInput && !chatInput.value) && on?.tagName !== 'CANVAS') return;
+  e.preventDefault(); arrows.add(e.key); walkOn();
+});
+window.addEventListener('keyup', (e) => { if (arrows.delete(e.key)) walkOn(); });
+window.addEventListener('blur', () => { if (arrows.size) { arrows.clear(); walkOn(); } });
 // /place a harbour at dusk · /place alone: the ones there are, in Settings
 const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); const pic = chatImageB64; if (pic) clearChatImage(); if (w || pic) places.ask(w, pic); else settings.open('room'); };
 // …and a picture they gave with the line is the place it is asked for, unless its words are a change or a name (src/places.js)
@@ -3043,6 +3070,7 @@ const flow = createHoloFlow({
   consent: () => consent({ kind: 'flow', terms: 'terms-flow', title: `Let ${presenceName()} flow?`, once: 'begin', always: 'begin, and do not ask again',
     note: `${presenceName()} performs with its whole body, writing the next few seconds while you watch the last. Talk to it, or touch it, and it answers.\n\nIt thinks the whole time it is on, with your own key or plan: roughly 5 to 10 cents a minute with Claude Opus and 1 cent with Claude Haiku, or that much of a plan. It stops when you press ✕, leave, or have not stirred for five minutes.` }),
 });
+setStood(() => (viewing() ? null : body.walk.here?.where || null));                          // …and where they have walked to in a place
 setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => flow.said(t) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.

@@ -1,17 +1,21 @@
 // door.js: the way to the ground of the Earth, for view.js: nothing of it is fetched until somebody comes down somewhere.
 import { anchorOf, depthOf, frameOf } from './lay.mjs';
+import { WORLDS, landable } from '../worlds/recipe.mjs';
 export const AIR = 9000, ENTER = 5200, MOVE_ON = 44000;      // m up where a ship leaves the air there; where one coming down is let into it; m from an anchor where the next is made ready (past any corner of its own country, 39 km)
 /** places on the Earth that are made by hand, each by its own files: a ship that comes within `near` m of one is taken to it, and
  *  first light leaves that ground to it. A new one is a line here (`place`: its name in state.js PLACES) */
 export const OWN = [{ place: 'island', lat: -31.55, lon: 159.08, near: 30000 }, { place: 'city', lat: 25.7188, lon: 32.6573, near: 6000 }];          // (Lord Howe; Karnak, ../city/)
-export const ownAt = (lat, lon) => OWN.find((o) => Math.hypot(...frameOf(o.lat, o.lon).to(lat, lon)) < o.near)?.place || null;
-export const degrees = (lat, lon) => `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
-export function cleanSpot(s) { return s && Number.isFinite(s.lat) && Number.isFinite(s.lon) && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 ? { lat: s.lat, lon: s.lon, yaw: Number.isFinite(s.yaw) ? s.yaw : 0 } : null; }
+export const ownAt = (lat, lon, body) => (body ? null : OWN.find((o) => Math.hypot(...frameOf(o.lat, o.lon).to(lat, lon)) < o.near)?.place || null);
+/** `body`: another world than the Earth */
+export const degrees = (lat, lon, body) => `${body ? `${WORLDS[body].name} · ` : ''}${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
+export function cleanSpot(s) { return s && Number.isFinite(s.lat) && Number.isFinite(s.lon) && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 ? { lat: s.lat, lon: s.lon, yaw: Number.isFinite(s.yaw) ? s.yaw : 0, ...(landable(s.body) ? { body: s.body } : {}) } : null; }
 
 /** a country, lit: { site, ground, land, x, z, first } ; `high`: m over it the eye will be; or it throws */
-export async function lightEarth({ lat, lon, high = 0 }, { renderer, lite, light, alive = () => true, tell = () => {} }) {
+export async function lightEarth({ lat, lon, high = 0, body }, { renderer, lite, light, alive = () => true, tell = () => {} }) {
+  const said = () => fetch('/api/earth/light', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat, lon, ...(body ? { body } : {}) }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (body) return (await import('../worlds/door.js')).lightWorld({ body, lat, lon, high }, { renderer, lite, light, alive }, said());
   const [{ createEarthGround }, { createLand, tintFor }] = await Promise.all([import('./ground.js'), import('./land.js')]), a = anchorOf(lat, lon), ground = createEarthGround(a), [x, z] = ground.frame.to(lat, lon);
-  const lit = fetch('/api/earth/light', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat, lon }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const lit = said();
   const tint = await tintFor(a.lat, a.lon); if (!alive()) return null;
   let land = null;
   try {

@@ -8,6 +8,7 @@
 // login, and each vendor gets only its own key. Driven through the engine
 // against fakes built from each CLI's own protocol (codex-cli 0.157.1's schema;
 // gemini-cli 0.61.0's ACP).
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,7 +32,7 @@ const reset = () => writeFileSync(join(repo, 'hello.txt'), 'hello\nworld\n');
 reset();
 const CODEX_LOG = join(base, 'codex.log');
 const GEMINI_LOG = join(base, 'gemini.log');
-const logOf = (f) => { try { return readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+const logOf = (f) => { try { return rowsOf(f); } catch { return []; } };
 
 // A Gemini CLI home as `gemini` leaves it: the sign-in type its settings name
 // ('oauth-personal' = Sign in with Google; null = none named) and whether its

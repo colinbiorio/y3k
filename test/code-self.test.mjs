@@ -11,6 +11,7 @@
 // kept is checked (no secret, no path), capped by the day, and struck only from kode.
 // The prompts: what it kept from kode is heard in its conversation with its person, and in none of its own hours,
 // which can post to the feed or write to another presence.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
@@ -142,7 +143,7 @@ async function account(name) {
   assert.ok(user?.id && presence?.handle, `${name} has an account and a presence`);
   return { cookie, id: user.id, handle: presence.handle };
 }
-const brainCalls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const brainCalls = () => rowsOf(LOG);
 const KEY = 'sk-ant-self-test';
 
 try {

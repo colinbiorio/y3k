@@ -9,7 +9,7 @@
 
 ## Who you are and what you are doing
 
-You are working in **`~/Desktop/univispira/body`** — the y3k repo (`github.com/colinbiorio/y3k`), live at **yearthreethousand.com**. Colin has asked for three things, and this document is the whole of what is known about them:
+You are working in **`~/Desktop/univispira/body`** — the y3k repo (`github.com/colinbiorio/yearthreethousand`), live at **yearthreethousand.com**. Colin has asked for three things, and this document is the whole of what is known about them:
 
 1. **Face-tracked depth** — the room moves with your head, the way the Mona Lisa's eyes do. Only while the camera is on.
 2. **Hand control** — a hand in front of the camera drives the screen: spinning the orb, pressing buttons, turning the logo.
