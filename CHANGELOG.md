@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Pictures keep the order you picked them in, in kode** (`src/code/code-view.js`). Several pictures
+- **2026-12-25** (latest) — **A boat you can sail** (`src/game/things/sail.js`, `physics.js`, `things.js`; GAME.md "A boat goes where it is pointed").
+  Ask for a boat with a sail, step aboard and take the helm. It goes with the wind, across it and a little toward it, never straight
+  into it, because of the shape of its hull and the set of its sail, and in a gale there is less sail up. Boats are set afloat where the
+  water bears them, not dropped in, and canvas weighs what cloth weighs. Tests: `test/sail.test.mjs`.
+- **2026-12-25** — **Pictures keep the order you picked them in, in kode** (`src/code/code-view.js`). Several pictures
   or files picked, pasted or dropped at once were each read on their own and joined the message as each finished, so a
   small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
   that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
