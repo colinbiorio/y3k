@@ -11,7 +11,7 @@
 // What is known of the feasts, and what is guessed, is with each. Pure: the server tells the gods by it, the page dresses the cities by it.
 import { lead, nextMoon, sunAlong } from './game/space/events.mjs';
 
-const DAY = 86400000, mod = (a, n) => ((a % n) + n) % n, jd = (ms) => ms / DAY + 2440587.5, EAST = { karnak: 32.66, tyre: 35.2, babylon: 44.42 };
+const DAY = 86400000, mod = (a, n) => ((a % n) + n) % n, jd = (ms) => ms / DAY + 2440587.5, EAST = { karnak: 32.66, tyre: 35.2, babylon: 44.42, zhou: 107.87 };
 const THOTH = 1448638, SEASONS = ['the flood', 'growing', 'harvest'], ORD = ['first', 'second', 'third', 'fourth'];
 const MONTHS = ['Nisannu', 'Ayyaru', 'Simanu', 'Du\'uzu', 'Abu', 'Ululu', 'Tashritu', 'Arahsamnu', 'Kislimu', 'Tebetu', 'Shabatu', 'Addaru'];
 const nth = (n) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;

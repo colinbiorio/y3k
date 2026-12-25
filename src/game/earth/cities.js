@@ -8,9 +8,10 @@ import { BODY } from '../world.js';
 const FILES = {
   tyre: { world: () => import('../tyre/plan.js'), stage: () => import('../tyre/stage.js'), gods: () => import('../tyre/gods.js'), talk: () => import('../tyre/talk.js'), sounds: () => import('../tyre/sounds.js'), wide: 1400 },
   babylon: { world: async () => ({ ...await import('../babylon/plan.js'), ...await import('../babylon/town.js') }), stage: () => import('../babylon/stage.js'), gods: () => import('../babylon/gods.js'), talk: () => import('../babylon/talk.js'), sounds: () => import('../babylon/sounds.js'), wide: 2100 },          // BABYLON
+  zhou: { world: async () => ({ ...await import('../zhou/plan.js'), ...await import('../zhou/town.js') }), stage: () => import('../zhou/stage.js'), gods: () => import('../zhou/gods.js'), talk: () => import('../zhou/talk.js'), sounds: () => import('../zhou/sounds.js'), wide: 1500 },          // ZHOU
 };
 // what somebody does with what is in their hand (../combat.js events)
-const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship', babylon: 'Babylon, 974 BC · mud brick by the Euphrates, in lean years · its gods are about, and one of them is the bricks' };
+const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship', babylon: 'Babylon, 974 BC · mud brick by the Euphrates, in lean years · its gods are about, and one of them is the bricks', zhou: 'Zhouyuan, 974 BC · the walled city of the Zhou under Mount Qi · its gods are about, and one of them is a field' };
 const HANDS = new Set(['cast', 'recall', 'whirl', 'dive', 'slam', 'guard', 'nock', 'loose', 'volley', 'toll', 'circle', 'lash', 'line', 'throw', 'flame', 'jet', 'bind', 'bind-miss']);
 const COME = 6500, GONE = 9000, WAIT = 2600, NIGHT = { dusk: 0.55, night: 1 };
 const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.y0, y1: b.y1 }), out = (b, u, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.x + u * c + v * s, b.z - u * s + v * c]; };

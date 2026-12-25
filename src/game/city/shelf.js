@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { LETTERS } from '../../word-between.mjs';
 
-const BENCH = { karnak: [0.60, 0.49, 0.33], tyre: [0.55, 0.51, 0.43], babylon: [0.43, 0.33, 0.21] }, MANY = 10;
+const BENCH = { karnak: [0.60, 0.49, 0.33], tyre: [0.55, 0.51, 0.43], babylon: [0.43, 0.33, 0.21], zhou: [0.50, 0.40, 0.25] }, MANY = 10;
 // one body of several: each piece a geometry, where it lies, its colour
 function join(list) {
   const P = [], N = [], C = []; for (const [g0, m, tint] of list) { const g = g0.index ? g0.toNonIndexed() : g0; g.applyMatrix4(m); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(...tint); g.dispose(); if (g !== g0) g0.dispose(); }
