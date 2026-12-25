@@ -7,7 +7,7 @@ A star's worlds do not exist until somebody sets out for it. They form on the wa
 - `face.mjs` the face of a world from its numbers; `paint-worker.js` paints them off the page's thread; `look.mjs` its air, colour, rings.
 - `system.mjs` answers what `../space/` asks of a system. Its star is always `sun` there, its planets `b`, `c`..., their moons `b1`...
 - `cross.mjs` the way between two stars; `gather.js` the disc seen gathering ahead; `house.js` what the page asks the server.
-- `../../universe.mjs`, the server: `GET /api/universe` (which are lit, which lie ready), `POST /api/universe/cross|arrive|turn`. It makes the worlds itself; a page only says which star. It keeps the page of numbers and the day, never who.
+- `../../universe.mjs`, the server: `GET /api/universe` (which are lit, which lie ready), `POST /api/universe/cross|arrive|turn`. A star is lit by a real crossing: with its ticket, no sooner than a ship could be there, and so many from one address (`LEAST`, `MOST`). It makes the worlds itself; a page only says which star. It keeps the page of numbers and the day, never who.
 
 A page kept for a star is what counts: change how systems form and the stars already reached stay as they are. Change `face.mjs` and every world's face changes for everybody, coasts too: once people have landed, do not.
 

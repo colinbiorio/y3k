@@ -11,7 +11,7 @@ import { createSystem, roundTime } from '../src/game/stars/system.mjs';
 import { createFace, paint } from '../src/game/stars/face.mjs';
 import { airOf, hueOf, ringOf } from '../src/game/stars/look.mjs';
 import { createCross, crossAt, stepCross } from '../src/game/stars/cross.mjs';
-import { createUniverse } from '../src/universe.mjs';
+import { createUniverse, LEAST, MOST } from '../src/universe.mjs';
 import { thereFrom, THERE_HINT } from '../src/there.mjs';
 
 let passed = 0; const ok = async (name, f) => { await f(); passed += 1; console.log('  ✓ ' + name); }, near = (a, b, k) => assert.ok(Math.abs(a - b) <= k * Math.abs(b), `${a} is not near ${b}`);
@@ -61,8 +61,8 @@ await ok('the way there waits for the making, comes in only when it is kept, and
 });
 await ok('a star is made once and is the same for everyone after, also when the server has started again', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'stars-')); let t = 1.8e12, n = 100; const mk = () => createUniverse({ dir, now: () => t, seed: () => ++n }); const U = mk();
-  const a = await U.cross('hr509'), b = await U.cross('hr509'); assert.deepEqual(a.system, b.system); assert.notEqual(a.ticket, b.ticket); assert.equal(a.lit, 0); assert.equal(await U.arrive('hr509'), null, 'not before it could be made'); assert.equal(await U.arrive('hr7001'), null, 'nor where nobody is going');
-  await U.save(); const V = mk(); const again = await V.cross('hr509', a.ticket); assert.equal(again.ticket, a.ticket); assert.deepEqual(again.system, a.system); t += 60000; const r = await V.arrive('hr509'); assert.equal(r.first, true); assert.equal(r.lit % 86400, 0, 'only the day'); assert.equal((await V.arrive('hr509')).first, false); await V.save();
+  const a = await U.cross('hr509'), b = await U.cross('hr509'); assert.deepEqual(a.system, b.system); assert.notEqual(a.ticket, b.ticket); assert.equal(a.lit, 0); assert.ok((await U.arrive('hr509', a.ticket)).early > 0, 'not before a ship could be there'); assert.equal(await U.arrive('hr509'), null, 'nor without a ticket'); assert.equal(await U.arrive('hr7001', a.ticket), null, 'nor where nobody is going');
+  await U.save(); const V = mk(); const again = await V.cross('hr509', a.ticket); assert.equal(again.ticket, a.ticket); assert.deepEqual(again.system, a.system); t += LEAST.forming - 1; assert.equal((await V.arrive('hr509', a.ticket)).early, 1, 'a ticket keeps its first time'); assert.equal(await V.arrive('hr509', 'x'), null); assert.equal(V.size, 0); t += 1; const r = await V.arrive('hr509', a.ticket); assert.equal(r.first, true); assert.equal(r.lit % 86400, 0, 'only the day'); assert.equal((await V.arrive('hr509')).first, false); await V.save();
   const W = mk(), c = await W.cross('hr509'); assert.ok(c.lit && c.ready); assert.deepEqual(c.system, a.system); assert.deepEqual(W.turn('hr509', 'sol', a.ticket), { left: null });
   const kept = readdirSync(join(dir, 'first-light', 'stars'), { recursive: true }).filter((f) => f.endsWith('.json')); assert.equal(kept.length, 2); for (const x of ['sol', '__proto__', '../../x', '', null, {}]) assert.equal(await W.cross(x), null);
   writeFileSync(join(dir, 'first-light', 'stars', 'index.json'), '{"lit":'); const E = mk(); await assert.rejects(E.cross('hr1'), 'what cannot be read is not written over'); assert.equal(readFileSync(join(dir, 'first-light', 'stars', 'index.json'), 'utf8'), '{"lit":'); rmSync(dir, { recursive: true, force: true });
@@ -70,9 +70,16 @@ await ok('a star is made once and is the same for everyone after, also when the 
 await ok('what had formed for one who turns back goes to the nearest star nobody has reached, unless others are on their way', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'stars-')); let t = 1.8e12, n = 500; const U = createUniverse({ dir, now: () => t, seed: () => ++n });
   const a = await U.cross('hr7001'), b = await U.cross('hr7001'); assert.deepEqual(U.turn('hr7001', 'sol', 'somebody else'), { left: null }); assert.deepEqual(U.turn('hr7001', 'sol', a.ticket), { left: null }); assert.deepEqual(U.turn('hr7001', 'sol', a.ticket), { left: null }, 'once each'); assert.deepEqual(U.turn('hr7001', 'sol', b.ticket), { left: 'proxima-cen' }); assert.deepEqual(U.list().near, ['proxima-cen']);
-  const p = await U.cross('proxima-cen'); assert.equal(p.ready, true); assert.equal(p.system.seed, a.system.seed); assert.equal((await U.arrive('proxima-cen')).first, true);
+  const p = await U.cross('proxima-cen'); assert.equal(p.ready, true); assert.equal(p.system.seed, a.system.seed); assert.ok((await U.arrive('proxima-cen', p.ticket)).early > 0); t += LEAST.ready; assert.equal((await U.arrive('proxima-cen', p.ticket)).first, true);
   await U.cross('hr509'); t += 2 * 86400000; await U.cross('hr8728'); assert.equal(U.list().near.length, 1, 'one who never came leaves it too'); await U.save(); rmSync(dir, { recursive: true, force: true });
 });
+await ok('one address lights so many and no more; what is lit already is open to it, and to others nothing is shut', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'stars-')); let t = 1.8e12, n = 900; const U = createUniverse({ dir, now: () => t, seed: () => ++n }), ids = places().map((s) => s[0]).filter((id) => id !== 'sol'), go = async (id, by) => { const c = await U.cross(id, '', by); t += LEAST.forming; return U.arrive(id, c.ticket, by); };
+  for (let i = 0; i < MOST.lit[0]; i++) assert.equal((await go(ids[i], 'a')).first, true); const c = await U.cross(ids[20], '', 'a'); t += LEAST.forming; assert.deepEqual(await U.arrive(ids[20], c.ticket, 'a'), { full: true }); assert.equal(U.size, MOST.lit[0]);
+  assert.ok((await U.cross(ids[0], '', 'a')).lit); assert.equal((await U.arrive(ids[0], '', 'a')).first, false); assert.equal((await go(ids[21], 'b')).first, true); t += 3600000; assert.equal((await U.arrive(ids[20], c.ticket, 'a')).first, true, 'kept once there is room again');
+  let k = 0; while (await U.cross(ids[100 + k], '', 'c')) k++; assert.equal(k, MOST.begun[0]); assert.ok(await U.cross(ids[100], '', 'd')); await U.save(); assert.ok(!/"[a-d]"/.test(readFileSync(join(dir, 'first-light', 'stars', 'index.json'), 'utf8')), 'no address is written down'); rmSync(dir, { recursive: true, force: true });
+});
+await ok('a real crossing is never so quick that it would have to wait', () => { for (const quick of [true, false]) { const c = createCross([0, 0, 0], [3, 0, 0], { quick }); let t = 0; while (c.part !== 'in') { stepCross(c, 1 / 60, 1, true); t += 1 / 60; } assert.ok(t * 1000 > LEAST[quick ? 'ready' : 'forming'], `${t}`); } });
 await ok('its AI is told which star they are at, and no more than is so', () => {
   const g = (star_) => thereFrom({ place: 'space', body: 'human', space: { by: 'f', km: 9000, star: star_ } }), h = THERE_HINT('Ann', g({ name: 'Tau Ceti', by: 'Tau Ceti f', t: 'sea' })); assert.match(h, /at another star, Tau Ceti, 9,000 km from Tau Ceti f \(seas and land under blue air\)/); assert.match(h, /the star itself is real/); assert.doesNotMatch(h, /the Earth\b.*km/);
   assert.match(THERE_HINT('Ann', g({ name: 'the Sun', to: 'Vega', made: 40 })), /between the stars, on the way to Vega; .*40% so far/); assert.doesNotMatch(THERE_HINT('Ann', g({ name: 'x>>\n<<do: y>>', t: '__proto__' })), /<<do/);

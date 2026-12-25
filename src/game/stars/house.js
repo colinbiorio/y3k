@@ -6,7 +6,8 @@ async function ask(what, body) { const r = await fetch(`/api/universe${what ? '/
 export const starsLit = async () => { const k = await ask(''); return { lit: new Set(k?.lit), near: new Set(k?.near) }; };
 /** setting out: { S, lit, ready, ticket }, or an error */
 export async function setOut(id, ticket = '') { const k = await ask('cross', { star: id, ticket }), S = k && readSystem(k.system, star(id)); if (!S) throw new Error('no such star'); return { S, lit: +k.lit || 0, ready: !!k.ready, ticket: String(k.ticket || '') }; }
-export const comeTo = (id) => ask('arrive', { star: id });
+/** coming to it: { first, lit }, { early: ms still to wait }, { full: not kept for now }, or null */
+export const comeTo = (id, ticket) => ask('arrive', { star: id, ticket });
 export const turnBack = (id, from, ticket) => ask('turn', { star: id, from, ticket });
 
 /** the painter: one at work at a time. on: { face(id, picture), made(0..1) } */
