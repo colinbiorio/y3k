@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
+- **2026-12-24** (latest) — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
+  listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
+  turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It goes level by level, a little of every project, and
+  waits between folders so the engine goes on answering; and once a folder is named after the "@", that folder is listed
+  for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  `test/code-engine.test.mjs`.
+- **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
   `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
   compressed three times, a real coder did look back without being asked, but mostly by writing scripts to read Claude
   Code's own transcript file, which its summary names: one such answer took 45,000 tokens of its room. Now `earlier` is

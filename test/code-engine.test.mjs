@@ -16,7 +16,7 @@ import { createStore } from '../y3k-code/store.mjs';
 import { createAudit, redact } from '../y3k-code/audit.mjs';
 import { createPairing, newCode, normalizeCode, PRE_TTL, CODE_TTL } from '../y3k-code/pair.mjs';
 import { lineDiff, editPreview, writePreview, parseUnified, countChanges } from '../y3k-code/diff.mjs';
-import { refusalFor, inspectFolder, browse } from '../y3k-code/workspace.mjs';
+import { refusalFor, inspectFolder, browse, listFiles, findFiles } from '../y3k-code/workspace.mjs';
 import { chooseAuth, checkKey, publicCatalog, authState, keyChoice, keyChosen, PROVIDERS } from '../y3k-code/providers.mjs';
 import { createConsentDesk, terminalConsent, fixedConsent, describe } from '../y3k-code/consent.mjs';
 import { createEngine, OPENS, ANSWERS, trackAsks } from '../y3k-code/engine.mjs';
@@ -1140,6 +1140,23 @@ await aok('workspace.files: a trusted folder\'s file names, matched to what is t
   assert.ok(!all.some((f) => /node_modules|\.secrets/.test(f)), 'not the dependency tree, not dot-folders (no git here: the walk skips them)');
   assert.deepEqual((await engine.handle({ cmd: 'workspace.files', cwd: repo, q: 'src/c' })).files.slice(0, 2), ['src/code/', 'src/code/view.js']);
   assert.equal((await engine.handle({ cmd: 'workspace.files', cwd: repo, q: 'x'.repeat(201) })).ok, false, 'a long query is refused, not cut');
+});
+
+// A FOLDER OF MANY PROJECTS (0.3.59): more files than are kept, and none of the projects is lost for it
+await aok('"@" in a folder of many projects: a little of each, and all of the one that is named; never through a link or into a dot-folder', async () => {
+  const many = realpathSync(mkdtempSync(join(base, 'many-'))), away = realpathSync(mkdtempSync(join(base, 'away-')));
+  for (const p of ['alpha', 'beta', 'zeta']) {
+    mkdirSync(join(many, p, 'src', 'deep'), { recursive: true }); mkdirSync(join(many, p, '.git'), { recursive: true });
+    writeFileSync(join(many, p, 'README.md'), 'x'); writeFileSync(join(many, p, '.git', 'config'), 'x');
+    for (let i = 0; i < 8; i++) writeFileSync(join(many, p, 'src', 'deep', `part${i}.js`), 'x');
+  }
+  writeFileSync(join(away, 'part-away.js'), 'x'); symlinkSync(away, join(many, 'link'));
+  const files = await listFiles(many, 8);
+  assert.equal(files.length, 8); assert.deepEqual(files.slice(0, 3).sort(), ['alpha/README.md', 'beta/README.md', 'zeta/README.md']);
+  const find = (q) => findFiles(many, q, { most: 8 });
+  assert.deepEqual(await find('zeta/src/deep/part7'), ['zeta/src/deep/part7.js'], 'a named project is listed for itself');
+  assert.ok((await find('zeta/')).includes('zeta/src/'), 'and can be walked into');
+  for (const q of ['link/part', '../', 'zeta/../../', 'zeta/.git/conf', '/etc/pass', 'nowhere/x']) assert.deepEqual((await find(q)).filter((x) => /away|config|passwd|^\.\.|^\//.test(x)), [], q);
 });
 
 // THE TERMINAL'S OWN LINE (2026-10-30, 0.3.10): shell.run runs a line in a

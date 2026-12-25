@@ -7,6 +7,7 @@
 // the moment a coding tool opens it. So the trust card lists exactly those.
 
 import { realpathSync, statSync, readdirSync, existsSync, readFileSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
 import { homedir, platform } from 'node:os';
 import { join, sep, basename, dirname } from 'node:path';
 import { run } from './proc.mjs';
@@ -126,34 +127,56 @@ export async function git(cwd, args, opts = {}) {
 // repository: a walk, bounded in depth and count, past dot-folders and the
 // usual dependency trees. Kept for a few seconds per folder, so a person typing
 // "@sr" "@src" "@src/c" is one listing, not three.
-const FILES_MAX = 20000, FILES_DEPTH = 8, FILES_KEEP_MS = 8000;
+const FILES_MAX = 20000;
+const WALK_AT_ONCE = 32, FILES_DEPTH = 8, FILES_KEEP_MS = 8000;
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor', '__pycache__', 'venv', '.venv', 'out', 'coverage']);
 const filesKept = new Map();   // real folder → { at, files }
-export async function listFiles(cwd) {
+export async function listFiles(cwd, most = FILES_MAX) {
   const kept = filesKept.get(cwd);
   if (kept && Date.now() - kept.at < FILES_KEEP_MS) return kept.files;
   let files = null;
   const r = await git(cwd, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { timeout: 8000 }).catch(() => null);
-  if (r && r.code === 0) files = r.stdout.split('\0').filter(Boolean).slice(0, FILES_MAX);
+  if (r && r.code === 0) files = r.stdout.split('\0').filter(Boolean).slice(0, most);
   else {
+    // (0.3.59: level by level, so a folder of many projects gives a little of each and not all of the first ones: with
+    // sixty in it, the 20,000 ran out at the 26th. And it waits between folders, so the engine goes on answering.)
     files = [];
-    const walk = (dir, rel, depth) => {
-      if (depth > FILES_DEPTH || files.length >= FILES_MAX) return;
-      let ents = [];
-      try { ents = readdirSync(dir, { withFileTypes: true }); } catch { return; }
-      for (const e of ents) {
-        if (files.length >= FILES_MAX) return;
-        if (e.name.startsWith('.')) continue;
-        const r2 = rel ? rel + '/' + e.name : e.name;
-        if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) walk(join(dir, e.name), r2, depth + 1); }
-        else if (e.isFile()) files.push(r2);
+    let level = [''];
+    for (let depth = 0; level.length && depth <= FILES_DEPTH && files.length < most; depth++) {
+      const next = [];
+      for (let i = 0; i < level.length && files.length < most; i += WALK_AT_ONCE) {
+        const some = level.slice(i, i + WALK_AT_ONCE);
+        const found = await Promise.all(some.map((rel) => readdir(join(cwd, rel), { withFileTypes: true }).catch(() => [])));
+        for (const [n, ents] of found.entries()) for (const e of ents) {
+          if (e.name.startsWith('.')) continue;
+          const rel = some[n] ? some[n] + '/' + e.name : e.name;
+          if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) next.push(rel); }
+          else if (e.isFile() && files.length < most) files.push(rel);
+        }
       }
-    };
-    walk(cwd, '', 0);
+      level = next;
+    }
   }
   filesKept.set(cwd, { at: Date.now(), files });
   if (filesKept.size > 16) filesKept.delete(filesKept.keys().next().value);
   return files;
+}
+
+// What is typed after "@" → the names offered. A folder with more files than are kept is not listed whole; so once the
+// person has named a folder in it ("@one-project/or"), that folder is listed for itself, and its files are found however
+// many came before it (0.3.59). Never outside the trusted folder, through a link, or into a dot-folder.
+export async function findFiles(cwd, q, { max = 40, most = FILES_MAX } = {}) {
+  const files = await listFiles(cwd, most), typed = String(q || '').replace(/^\.\//, '');
+  if (files.length < most || !typed.includes('/')) return matchFiles(files, typed, max);
+  const parts = typed.split('/').slice(0, -1);
+  if (parts.some((p) => !p || p.startsWith('.') || SKIP_DIRS.has(p))) return matchFiles(files, typed, max);
+  for (let n = parts.length; n > 0; n--) {
+    const at = parts.slice(0, n).join('/'), full = join(cwd, at);
+    if (real(full) !== full) continue;
+    try { if (!statSync(full).isDirectory()) continue; } catch { continue; }
+    return matchFiles([at + '/', ...(await listFiles(full, most)).map((f) => at + '/' + f)], typed, max);
+  }
+  return matchFiles(files, typed, max);
 }
 
 // Which of them match what is typed after "@": the file's own name first
@@ -164,7 +187,7 @@ export function matchFiles(files, q, max = 40) {
   const t = String(q || '').toLowerCase().replace(/^\.\//, '');
   const dirs = new Set();
   for (const f of files) { let i = f.indexOf('/'); while (i > 0) { dirs.add(f.slice(0, i + 1)); i = f.indexOf('/', i + 1); } }
-  const all = [...files, ...dirs];
+  const all = [...new Set([...files, ...dirs])];
   const rank = (p) => {
     const pl = p.toLowerCase();
     const base = pl.endsWith('/') ? pl.slice(0, -1).split('/').pop() : pl.split('/').pop();
