@@ -6541,6 +6541,7 @@ body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointe
 /* In flow (src/holo-flow.js) they may be talking, so the page is there; when they are still it steps back, and any touch brings it. */
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .game-root, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
+body.flowing-still > #chat-history:not(.fresh) { opacity: 0; }      /* words said before it are not laid over it; words said to it are (history.js) */
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
 body.flowing-still > .holo[data-state="again"]:not(:has(:focus-visible)) { opacity: 0.12; }      /* it is only being watched, and was pressed to begin it */
 body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
