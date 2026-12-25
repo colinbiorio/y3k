@@ -310,6 +310,8 @@ export function comingAt(c, body, yaw) {
   }
   return from;
 }
+/** some of them only, by id: the journey's machines, once the person has gone (journey.js) */
+export function sendAway(c, ids) { for (const b of c.bots) if (ids.includes(b.id) && b.mode !== 'broken') c.events.push({ type: 'gone', at: [...b.p], id: b.id, level: b.level }); c.bots = c.bots.filter((b) => !ids.includes(b.id) || b.mode === 'broken'); }
 export function clearBots(c) { c.ward.turned = 0; for (const b of c.bots) if (b.mode !== 'broken') c.events.push({ type: 'gone', at: [...b.p], id: b.id, level: b.level }); c.bots = []; c.bolts = c.bolts.filter((x) => x.owner === 'player'); }
 
 function hit(c, b, damage, from, kind, knock = 4) {

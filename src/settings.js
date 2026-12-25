@@ -36,7 +36,8 @@ import { getVoiceKey, setVoiceKey, voiceKeyHeader, readRefusal, noteRefusal, voi
 import { rankVoices, pickVoice, voiceLabel } from './voice-pick.mjs';
 import { kokoro, kokoroVoiceOf, KOKORO_VOICES, sizeLine, toWav } from './kokoro.js';
 import { ENVIRONMENTS } from './environments.js';
-import { standing, swatch } from './places.js';
+import { looks, setLooks, standing, swatch } from './places.js';
+import { heard, setHeard } from './heard.mjs';
 import { PROFILES, stepLine } from './gfx.js';
 import { stats as paceStats } from './pace.js';
 
@@ -774,7 +775,9 @@ function kommandPane() {
         pane('room',
           '<div class="muted">The environment your presence lives in and how it looks. Changes apply immediately and are saved in this browser.</div>' +
           '<form id="place-form" class="place-form"><label class="field"><input id="place-wish" type="text" maxlength="400" autocomplete="off" placeholder="A harbour at dusk, lamps on the water" aria-label="A place for your presence to make"></label><button type="submit">Make a place</button></form>' +
-          '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk.</div>' +
+          '<div class="muted">Your presence writes it, with the mind you chose for it, and keeps it. It can also make one while you talk, or from a picture you give it there.</div>' +
+          tog('place-heard', 'The world can be heard', 'The sea, rain, wind, a fire or birds, quietly, when they are in the place you are in, and the open world in games. A place is silent while your microphone is open.') +
+          tog('place-looks', 'It looks at what it made', 'Once a place stands, a picture of it goes to your presence\u2019s mind, and it mends what did not come out. One more request for each place it makes.') +
           '<div id="env-picker" class="env-picker"></div>' +
           '<h4>Appearance</h4>' +
           '<label class="slider">Brightness <input id="room-brightness" type="range" min="0.5" max="2" step="0.05"></label>' +
@@ -1370,6 +1373,8 @@ function kommandPane() {
       onComputerSwitched((on) => { compEl.checked = on; });
     }
     // the eclipse: a switch, not a slider, in the same record as the sliders
+    const heardEl = $('place-heard'); if (heardEl) { heardEl.checked = heard(); heardEl.addEventListener('change', () => setHeard(heardEl.checked)); }
+    const looksEl = $('place-looks'); if (looksEl) { looksEl.checked = looks(); looksEl.addEventListener('change', () => setLooks(looksEl.checked)); }
     const eclEl = $('room-eclipse');
     if (eclEl) {
       eclEl.checked = Boolean(roomCfg.eclipse);

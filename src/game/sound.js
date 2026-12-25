@@ -33,6 +33,7 @@ export function heardFrom(at, p, yaw) {
 }
 
 // ---- the sounds: each a few parts, [wave, from Hz, to Hz, seconds, how loud, begins after s, sharpness of the noise's band]
+export const NOTES = [146.83, 220, 293.66, 369.99];      // D, A, D, F sharp
 const S = {
   sand: [['hiss', 1100, 480, 0.12, 0.45, 0, 0.7]], hard: [['hiss', 1500, 600, 0.05, 0.3, 0, 1], ['sine', 130, 80, 0.06, 0.16]],
   water: [['hiss', 1400, 500, 0.2, 0.3, 0, 0.9], ['sine', 420, 760, 0.07, 0.03, 0.03]], splash: [['hiss', 1800, 400, 0.45, 0.3, 0, 0.6], ['sine', 300, 620, 0.1, 0.05, 0.05]],
@@ -53,6 +54,10 @@ const S = {
   wood: [['triangle', 210, 120, 0.12, 0.3], ['hiss', 900, 300, 0.08, 0.2, 0, 0.9]], stone: [['sine', 120, 60, 0.16, 0.36], ['hiss', 1500, 400, 0.12, 0.26, 0, 0.8]], metal: [['triangle', 740, 700, 0.7, 0.16], ['sine', 1870, 1840, 0.5, 0.07], ['hiss', 2600, 1200, 0.05, 0.16, 0, 1]],
   crack: [['hiss', 2600, 500, 0.14, 0.42, 0, 0.7], ['triangle', 260, 70, 0.16, 0.36], ['hiss', 1500, 400, 0.1, 0.24, 0.07, 0.8]],
   gold: [['sine', 330, 495, 0.4, 0.14], ['sine', 495, 742, 0.4, 0.07, 0.05]],
+  // the journey's lights (journey.js): each its own note, heard from where it stands; the note as it wakes; all four at the end
+  ...Object.fromEntries(NOTES.flatMap((f, i) => [[`lamp${i}`, [['sine', f, f, 2.6, 0.3], ['sine', f * 2, f * 2, 1.6, 0.07], ['sine', f * 3.01, f * 3.01, 0.9, 0.03]]],
+    [`wake${i}`, [['sine', f, f, 3.4, 0.3], ['sine', f * 1.5, f * 1.5, 3, 0.12, 0.12], ['sine', f * 2, f * 2, 3.2, 0.12, 0.24], ['triangle', f * 4, f * 4, 1.4, 0.03, 0.36]]]])),
+  chord: NOTES.flatMap((f, i) => [['sine', f, f, 7, 0.17, i * 0.42], ['sine', f * 2, f * 2, 5, 0.04, i * 0.42 + 0.1]]),
 };
 export const SOUNDS = S;
 // what each thing that happens in a fight sounds like (combat.js events). null: it is seen, and makes no sound of its own

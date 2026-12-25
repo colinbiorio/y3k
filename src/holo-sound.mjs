@@ -18,7 +18,7 @@
 // ============================================================================
 export const STRUCK = ['bell', 'glass', 'pluck', 'keys', 'drum', 'tick', 'heart'];
 export const HELD = ['pad', 'strings', 'choir', 'flute', 'bass', 'hum'];
-export const WEATHER = ['wind', 'sea', 'rain', 'fire'];
+export const WEATHER = ['wind', 'sea', 'rain', 'fire', 'stream', 'birds', 'crickets'];
 export const SOUNDS_MAX = 6;             // to a scene, and to the film
 const STEPS_MAX = 64;
 const SAME = { drip: 'glass', drop: 'glass', drops: 'glass', celesta: 'glass', gong: 'bell', marimba: 'pluck', kalimba: 'pluck', lute: 'pluck', koto: 'pluck', horn: 'strings', horns: 'strings', oboe: 'flute', whistle: 'flute', snare: 'tick', clap: 'tick', surf: 'sea', river: 'sea', rainfall: 'rain', flames: 'fire', chime: 'bell', chimes: 'bell', bells: 'bell', harp: 'pluck', guitar: 'pluck', piano: 'keys', kick: 'drum', drums: 'drum', thump: 'drum', heartbeat: 'heart', click: 'tick', hat: 'tick', violin: 'strings', cello: 'strings', string: 'strings', voices: 'choir', voice: 'choir', organ: 'pad', synth: 'pad', drone: 'hum', ocean: 'sea', waves: 'sea', water: 'sea', storm: 'wind', breeze: 'wind' };
@@ -118,18 +118,18 @@ export const beatIn = (holo, k, t, T) => Math.max(0, ...(holo.scenes[k]?.sounds 
 // ---- the playing -----------------------------------------------------------
 const AHEAD = 0.18;                  // seconds put to the card before they are due
 const MOST = 48;                     // notes at once
-const TRIM = { bell: 0.2, glass: 0.2, pluck: 0.34, keys: 0.28, drum: 0.7, tick: 0.16, heart: 0.75, pad: 0.075, strings: 0.07, choir: 0.22, flute: 0.1, bass: 0.16, hum: 0.095, wind: 0.34, sea: 0.4, rain: 0.13, fire: 0.3 };
+const TRIM = { bell: 0.2, glass: 0.2, pluck: 0.34, keys: 0.28, drum: 0.7, tick: 0.16, heart: 0.75, pad: 0.075, strings: 0.07, choir: 0.22, flute: 0.1, bass: 0.16, hum: 0.095, wind: 0.34, sea: 0.4, rain: 0.13, fire: 0.3, stream: 0.3, birds: 0.16, crickets: 0.035 };
 const RELEASE = { pad: 1.6, strings: 0.7, choir: 1.1, flute: 0.25, bass: 0.3, hum: 1.5 }, ATTACK = { pad: 0.9, strings: 0.35, choir: 0.6, flute: 0.07, bass: 0.04, hum: 1.2 };
 
-/** make(): the audio context, asked for at the press. */
-export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)() } = {}) {
+/** make(): the audio context, asked for at the press. level: how loud all of it is (a place is quieter than a film). */
+export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)(), level = 1 } = {}) {
   let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null;
   function open() {
     if (ctx) return ctx;
     ctx = make();
     const hold = ctx.createDynamicsCompressor(); hold.threshold.value = -16; hold.knee.value = 12; hold.ratio.value = 12; hold.attack.value = 0.004; hold.release.value = 0.25;
     out = ctx.createGain(); out.gain.value = 0;
-    const top = ctx.createGain(); top.gain.value = 0.75;       // the limiter's own make-up is taken back: it stays under a voice
+    const top = ctx.createGain(); top.gain.value = 0.75 * level;       // the limiter's own make-up is taken back: it stays under a voice
     out.connect(hold); hold.connect(top); ear = ctx.createGain(); ear.gain.value = quiet ? 0 : 1; top.connect(ear); ear.connect(ctx.destination); out.top = top;
     // a room for it: two and a half seconds of noise dying away, darker as it goes
     const n = Math.floor(ctx.sampleRate * 2.6), imp = ctx.createBuffer(2, n, ctx.sampleRate);
@@ -192,8 +192,27 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     if (i === 'wind') { const f = pass('bandpass', 420, 1.6, g); src.push(hiss(at, end, f), slow(0.13, 210, f.frequency, at, end), slow(0.31, 90, f.frequency, at, end)); }
     else if (i === 'sea') { const b = gain(0.55, g), f = pass('lowpass', 620, 0.3, b); src.push(hiss(at, end, f), slow(0.12, 0.42, b.gain, at, end), slow(0.12, 330, f.frequency, at, end)); }
     else if (i === 'rain') { const f = pass('highpass', 1900, 0.3, pass('lowpass', 8200, 0.3, g)); src.push(hiss(at, end, f)); }
+    else if (i === 'stream') { l.wet = at + 0.3; l.nest = g; const a = pass('bandpass', 620, 1.1, gain(0.6, g)), b = pass('bandpass', 1700, 2.2, gain(0.25, g)), n = hiss(at, end, a); n.connect(b); src.push(n, slow(0.43, 190, a.frequency, at, end), slow(1.7, 120, a.frequency, at, end), slow(2.9, 420, b.frequency, at, end)); }
+    else if (i === 'crickets') for (const [f, beat, rest, v] of [[4350, 31, 0.83, 0.7], [4720, 27, 0.57, 0.4]]) { const gate = gain(0.35, g), trill = gain(v * 0.5, gate); src.push(wave('sine', f, at, end, trill), slow(beat, v * 0.5, trill.gain, at, end), slow(rest, 0.45, gate.gain, at, end)); }
+    else if (i === 'birds') { l.sing = at + 0.6 + Math.random() * 2; l.nest = g; src.push(wave('sine', 20, at, end, gain(0, g))); }
     else { const f = pass('lowpass', 420, 0.5, g); src.push(hiss(at, end, f)); const c = gain(0, pass('bandpass', 2600, 1.2, g)); l.crackle = c; src.push(hiss(at, end, c)); }
     track(g, src[0]); if (end === Infinity) l.on.push(...src); else l.due.push({ src, end });
+  }
+  // a bird: a few short notes that slide, from one side or the other, and then it listens
+  function chirp(l, at) {
+    const side = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (side.pan) side.pan.value = Math.random() * 1.6 - 0.8; side.connect(l.nest);
+    const low = 2100 + Math.random() * 1700, bend = 0.75 + Math.random() * 0.6, long = 0.06 + Math.random() * 0.09, many = 2 + Math.floor(Math.random() * 5), v = 0.35 + Math.random() * 0.65; let t = at, o = null;
+    for (let n = 0; n < many; n++) {
+      const g = gain(0, side), f = low * (1 + 0.12 * Math.sin(n * 2.1)); o = wave('sine', f, t, t + long + 0.03, g); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * bend, t + long);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + long * 0.25); g.gain.linearRampToValueAtTime(0, t + long); t += long * (1.35 + Math.random() * 0.5);
+    }
+    track(side, o); return t;
+  }
+  // a bubble in a stream: a small round note that rises as it closes
+  function bubble(l, at) {
+    const g = gain(0, l.nest), f = 330 + Math.random() * Math.random() * 1100, long = 0.03 + Math.random() * 0.06, o = wave('sine', f, at, at + long + 0.02, g);
+    o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f * (1.25 + Math.random() * 0.5), at + long);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.12 + Math.random() * 0.3, at + 0.006); g.gain.linearRampToValueAtTime(0, at + long); track(g, o);
   }
   const begin = (l, e, at) => (STRUCK.includes(l.s.inst) ? strike(l, e.notes, at) : WEATHER.includes(l.s.inst) ? weather(l, e, at) : holds(l, e, at));
   function letGo(l, over) {
@@ -214,7 +233,7 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     if (!playing || (quiet && !taking)) { if (layers.size) hush(0.2); return; }
     // dragged, or left behind by a stalled page: begun again from here
     if (last && (T < last.T - 0.05 || T > last.T + 0.6)) hush(0.12);
-    last = { T };
+    const lap = last ? Math.min(0.2, Math.max(0, now - last.now)) : 0.016; last = { T, now };      // it crackles as often on a slow clock as a fast one
     out.gain.setTargetAtTime(talking ? 0.42 : 1, now, 0.12);
     const want = new Map();
     (holo.scenes[k]?.sounds || []).forEach((s, i) => want.set(`${k}:${i}`, [s, t, holo.scenes[k].seconds]));
@@ -224,7 +243,9 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
       let l = layers.get(id); if (!l) { l = layer(s, u); layers.set(id, l); }
       l.g.gain.setTargetAtTime(levelAt(s, u, seconds), now, 0.05);
       if (u + AHEAD > l.upto) { for (const e of notesIn(s, l.upto, u + AHEAD)) begin(l, e, Math.max(now, now + e.u - u)); l.upto = u + AHEAD; }
-      if (l.crackle && Math.random() < 0.09) { const c = l.crackle.gain; c.setValueAtTime(0.25 + Math.random(), now); c.setTargetAtTime(0, now + 0.004, 0.012); }
+      if (l.crackle && Math.random() < 1 - Math.exp(-5.6 * lap)) { const c = l.crackle.gain; c.setValueAtTime(0.25 + Math.random(), now); c.setTargetAtTime(0, now + 0.004, 0.012); }
+      if (l.sing && l.sing < now + AHEAD) l.sing = chirp(l, Math.max(now, l.sing)) + 0.5 + Math.random() * Math.random() * 7;
+      while (l.wet && l.wet < now + AHEAD) { if (alive < MOST) bubble(l, Math.max(now, l.wet)); l.wet = Math.max(now, l.wet) + 0.015 - Math.log(1 - Math.random()) * 0.07; }
       l.due = l.due.filter((d) => d.end > now);
     }
   }

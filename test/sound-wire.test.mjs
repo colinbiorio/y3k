@@ -52,6 +52,7 @@ await ok('which models take sound is told to someone signed in', async () => {
 await ok('may it cut in: asked of their own mind about their own presence, and WAIT is nothing', async () => {
   const b = { said: 'right I am in the taxi and I told the driver terminal five', presence, recent: [{ role: 'user', content: 'terminal two tomorrow' }], key: 'sk-or-lab', provider: 'openrouter', model: 'lab/cuts' }, may = async (o, c = cookie) => { const r = await post('/api/brain/may-i', { ...b, ...o }, c); return r.status === 200 ? (await r.json()).say : r.status; };
   assert.equal(await may({}), 'Terminal two, not five.'); const [c] = calls(); assert.match(JSON.stringify(c.messages), /THEM: terminal two tomorrow/); assert.equal(await may({ model: 'lab/ears' }), ''); calls();
+  const t0 = Date.now(); assert.equal(await may({ model: 'lab/slow' }), 'Terminal two, not five.'); assert.ok(Date.now() - t0 < 2500, 'it waited for the turn to close'); calls();
   assert.equal(await may({}, ''), 401); assert.equal(await may({ presence: 'nobody' }), 400); assert.equal(await may({ said: 'hi' }), 400); assert.equal(await may({ key: undefined }), ''); assert.equal(calls().length, 0);
 });
 await ok('the sound is neither kept nor logged', () => {

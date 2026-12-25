@@ -227,6 +227,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     kept.open = f === draft || f.holo?.scenes.length > holo.scenes.length;      // finished meanwhile: grow brings the rest
     loaded = { id: f.id, kept, holo }; grow(f); return loaded;
   }
+  const eased = new Set();                     // told of once: a film that asked too much, and has some left out (holo.mjs HOLO_MAX_WORK)
   // Loaded before it is pressed, so the press is the beginning.
   async function ready(what) {
     const f = films[at]; let ok = null;
@@ -236,7 +237,9 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     try { ok = await load(f); } catch (e) { console.warn('[hologram]', e); }
     if (me !== wanting || state !== 'ready') return ok;
     if (!ok) { set('none'); note('This device cannot draw that hologram.'); return null; }
-    draw(what); return ok;
+    draw(what);
+    if (ok.holo.eased && !eased.has(f.id)) { eased.add(f.id); note('This hologram asks a lot of a device, so some of its movement is left out to keep it smooth.'); }
+    return ok;
   }
   function turn(by) { const to = Math.max(0, Math.min(films.length - 1, at + by)); if (to !== at && (state === 'ready' || state === 'making')) { at = to; ready(); } }
   function press() {
