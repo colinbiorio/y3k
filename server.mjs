@@ -63,6 +63,7 @@ import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
 import { createEarthLight } from './src/game/earth/light.mjs';
+import { createUniverse } from './src/universe.mjs';                    // the stars somebody has reached
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
@@ -355,6 +356,7 @@ const LIFE_PUB_PATHS = new Set(['/api/life/publish', '/api/life/view', '/api/lif
 // (Settings → Brain's "Update needed", y3k-code/update.mjs).
 const ENGINE_VERSION = (() => { try { return JSON.parse(readFileSync(join(CODE_DIR, 'package.json'), 'utf8')).version || null; } catch { return null; } })();
 // FIRST LIGHT (2026-12-25; src/game/earth/light.mjs): the ground of the Earth, made when somebody first comes to it, and kept
+const universe = createUniverse({ dir: process.env.DATA_DIR || ROOT });
 const earthLight = createEarthLight({ dir: process.env.DATA_DIR || ROOT });
 const codeTokens = createDownloadTokens({ dataDir: process.env.DATA_DIR || ROOT });
 const APP_URL = (() => {
@@ -486,11 +488,14 @@ const downloadHits = new Map();
 const doorHits = new Map();
 // the squares of the ground a ship flies over (src/game/earth/): some fifty where it comes down, a few a second on the way, twice each
 const groundHits = new Map(), GROUND_MAX = 1500;
+// setting out for a star (src/universe.mjs): a system is made for it
+const starHits = new Map(), STAR_MAX = 40;
 function rateLimited(req, cls) {
   const now = Date.now();
   const source = rateBucket(req);
   if (cls === 'download') return overCeiling(downloadHits, RATE_MAX, source, now);
   if (cls === 'ground') return overCeiling(groundHits, GROUND_MAX, source, now);
+  if (cls === 'star') return overCeiling(starHits, STAR_MAX, source, now);
   if (cls === 'door') return overCeiling(doorHits, RATE_CHEAP_MAX, source, now);
   const c = RATE_CLASSES[cls] || RATE_CLASSES.paid;
   // signed in: the account's own ceiling first, and the address's flood
@@ -2281,6 +2286,7 @@ const server = http.createServer(async (req, res) => {
         : /^\/api\/remote\/eye\//.test(reqPath) ? 'eye'
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
         : /^\/api\/earth\/\d/.test(reqPath) ? 'ground'
+        : /^\/api\/universe\/./.test(reqPath) ? 'star'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
         : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
@@ -2399,6 +2405,16 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body); return r ? json(200, r) : json(400, { error: 'no such place' }); }
       return json(404, { error: 'not found' });
+    }
+    // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,
+    // and it keeps nothing of who asks. A page says which star, never what is there.
+    if (reqPath === '/api/universe' && req.method === 'GET') return json(200, universe.list());
+    if (reqPath.startsWith('/api/universe/') && req.method === 'POST') {
+      const what = reqPath.slice(14), b = await readJsonBody(req, 512), id = String(b?.star || ''), ticket = String(b?.ticket || '').slice(0, 40);
+      try {
+        const r = what === 'cross' ? await universe.cross(id, ticket, rateBucket(req)) : what === 'arrive' ? await universe.arrive(id, ticket, rateBucket(req)) : what === 'turn' ? universe.turn(id, String(b?.from || ''), ticket) : null;
+        return r ? json(200, r) : json(404, { error: 'no such star' });
+      } catch (e) { console.error('[universe]', e.message); return json(503, { error: 'the way there could not be found just now' }); }
     }
     if (req.method === 'GET' && req.url === '/api/health') {
       // No `brain` here any more: the site has none of its own to report
@@ -5524,8 +5540,8 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (browses && page) messages = withPage(messages, page);
       const soundHere = heardHere && !ownP && pid === 'openrouter' && clipFrom(soundAsked) && await takesSound(useModel) ? soundAsked : null;
       // what it builds in the game takes a while to write: the page is told of it as soon as it has a name
-      let tellsBuild = thereHere && thereHere.place !== 'town' ? buildBegun((name) => { tellsBuild = null; sse('building', { name }); }) : null;
-      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => { ear.push(c); if (tellsBuild) tellsBuild(c); }, image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
+      if (thereHere && thereHere.place !== 'town') { const tells = buildBegun((name) => sse('building', { name })), push = parser.push.bind(parser); parser.push = (c) => { push(c); tells(c); }; }
+      const out = await (ownP || BRAIN_PROVIDERS[pid]).chatStream(useKey, useModel, messages, (c) => ear.push(c), image, paint, ac.signal, soundHere ? { ...opts, sound: soundHere } : opts);
       if (ear !== parser) ear.end();   // (what it still held; the parser itself ends below)
       // The heartbeat runs on through the wordless rescue below: that second
       // call is as byte-silent as a think, and the page ends a stream that

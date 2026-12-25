@@ -59,7 +59,7 @@ export function straighten(pieces, turns = []) {
 /** the most a piece shows to the wind (m²), and along which of its own lines it is thin, if it is */
 function showsOf(x) { if (x.hull.ball) return { A: Math.PI * x.hull.r ** 2, k: -1 }; const w = [0, 1, 2].map((k) => { const l = x.hull.verts.map((v) => v[k]); return Math.max(...l) - Math.min(...l); }), q = [...w].sort((a, b) => a - b); return { A: q[1] * q[2], k: q[0] < q[1] * 0.25 ? w.indexOf(q[0]) : -1 }; }
 /** a tall thin thing that stands on one foot is given a wider one, as a post is that nobody can dig in: two beams across, at its foot */
-const TALL = 1.2, FOOTED = 0.14;
+const TALL = 1.2, FOOTED = 0.22;
 export function footed(pieces, turns = [], most = 72) {
   const { list, joints } = assemble(pieces, turns), at = list.map((x) => placed(x.hull, x.p, x.q)), of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i]; return i; }; for (const j of joints) of[root(j.a)] = root(j.b);
   const sets = new Map(); list.forEach((_, i) => { const r = root(i); sets.has(r) ? sets.get(r).push(i) : sets.set(r, [i]); }); const low = Math.min(...at.map((o) => o.lo)), out = [...pieces];

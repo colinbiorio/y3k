@@ -11,6 +11,17 @@ top, and move "(latest)" to it.*
   down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
   its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
   world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
+- **2026-12-25** — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+  people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
+  clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
+  weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
+  with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
+  shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
+  `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
+  9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
+  everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
+  sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
 - **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
   `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
   real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn

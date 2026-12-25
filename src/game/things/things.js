@@ -184,7 +184,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.tap = (p, yaw, pitch = 0) => {
     const from = [p[0], p[1] + 1.25, p[2]], way = (a) => [Math.sin(yaw) * Math.cos(a), Math.sin(a), Math.cos(yaw) * Math.cos(a)], d = way(pitch); let best = null;
     // (what hangs higher than they look, and would sound, is reached up to)
-    for (const [d, sounds] of [[way(pitch), false], [way(0.35), true], [way(0.8), true]]) if (!best || (sounds && !voiceOf(best.b.parts[best.i]))) for (let k = 0.4; k <= 2; k += 0.2) { const q = add(from, d, k); for (const b of P.bodies) { const m = sub(q, b.p); if (dot(m, m) > (b.r + 0.6) ** 2) continue; b.at.forEach((o, i) => { const c = nearest(o, q), v = voiceOf(b.parts[i]); if (sounds && !v) return; const s = Math.max(0, c.d) + k * 0.12 - (v ? 0.15 : 0); if (c.d < 0.5 && (!best || s < best.s)) best = { b, i, x: c.p, s }; }); } }
+    for (const [d, sounds] of [[way(pitch), false], [way(0.35), true], [way(0.8), true]]) for (let k = 0.4; k <= 2; k += 0.2) { const q = add(from, d, k); for (const b of P.bodies) { const m = sub(q, b.p); if (dot(m, m) > (b.r + 0.6) ** 2) continue; b.at.forEach((o, i) => { const c = nearest(o, q), v = voiceOf(b.parts[i]); if (sounds && !v) return; const s = Math.max(0, c.d) + (sounds ? 0.12 : 0) + k * 0.12 - (v ? 0.15 + Math.min(0.12, v.ring * 0.06) : 0); if (c.d < 0.5 && (!best || s < best.s)) best = { b, i, x: c.p, s }; }); } }
     if (!best) return null; const x = best.b.parts[best.i]; push(best.b, best.i, best.x, mul(d, Math.min(4, best.b.m * 0.4))); T.events.push({ type: 'struck', x, at: [...best.x], hard: 0.9 }); return x;
   };
 

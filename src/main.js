@@ -2637,10 +2637,10 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
     taken = true;
     waits?.take(r.wait, { foreign: stranger });   // (a memory that holds some marks every reply by itself: r.held, below)
   };
-  // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
-  if (page?.view) talk.sent(page.view);
   const works = (thing) => { if (there) social.make({ work: thing === null ? null : { who: presenceName(), thing } }); };   // that it is at it, said in the game
   works('');
+  // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
+  if (page?.view) talk.sent(page.view);
   const r = await runReply((cb) => respondStream(text, { ...cb, onBuilding: (name) => works(name), image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
   works(null);

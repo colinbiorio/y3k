@@ -30,6 +30,17 @@ it, takes out the surveys' spikes, finds the lakes, and keeps its own form of it
 
 The country's colours are read from the picture of the Earth the game already shows from space (`src/game/space/README.md`).
 
+## The other stars (`src/game/stars/places.js`)
+
+Distances, faint near stars and known planets, reduced to a few numbers each by `scripts/star-places.mjs`, from:
+
+- The Bright Star Catalogue, 5th revised edition (Hoffleit and Warren 1991), CDS catalogue V/50.
+- The Hipparcos Catalogue (ESA 1997), I/239, and its new reduction (van Leeuwen 2007), I/311.
+- The 10 parsec sample in the Gaia era (Reylé and others 2021, A&A 650, A201), J/A+A/650/A201.
+- The NASA Exoplanet Archive (Planetary Systems Composite Parameters), operated by Caltech under contract with NASA.
+
+The first three were read through the VizieR catalogue service (CDS, Strasbourg, France; Ochsenbein and others 2000).
+
 ## The ground of the Moon and of Mars (`src/game/worlds/heights/`)
 
 The heights are NASA's, from two surveys in the public domain, each thinned to eight points a degree by
@@ -41,3 +52,8 @@ The heights are NASA's, from two surveys in the public domain, each thinned to e
   from the Planetary Data System.
 
 What is finer than the surveys (small craters, stones, ripples) is Y3K's own, made by numbers, and is not a record of what is there.
+
+## The people in the game (`src/game/figures/flesh.js`)
+
+MakeHuman's base mesh, targets, rig and weights (makehumancommunity/makehuman), released as CC0 1.0. The game's people are made
+from them by `scripts/figures/flesh.mjs`.

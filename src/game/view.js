@@ -221,10 +221,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // (the controls button and its key stay), until the page is opened again
   let work = null;                                    // its AI is at an answer: { who, thing, t }
   function hint() {
-    if (work && performance.now() - work.t > 180000) work = null;
-    if (work && !plan && !chooser?.isOpen()) return work.thing ? `${work.who} is building ${work.thing}…` : `${work.who} is thinking…`;
     if (chooser?.isOpen()) return '';                 // the body is what is looked at: nothing is said over its feet
     if (plan) return '';                              // the blueprint's own panel says what may be done
+    if (work && performance.now() - work.t > 180000) work = null;
+    if (work) return work.thing ? `${work.who} is building ${work.thing}…` : `${work.who} is thinking…`;
     const b = input.bindings, k = (id) => keyLabel(b.keys[id][0] || b.keys[id][1]) || '—';
     // in the light: how to come out of it (its speed and distance are on the line at the top)
     if (K.space) return K.space.hint();               // SPACE
@@ -630,7 +630,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     for (const p of T.came.splice(0)) V.drop(p.x, p.z, 0.3);                        // the water rings where one has come to
     K.townArt.update(T, dt, x, z, LIGHTS[V.light].stars > 0);
     // the people of it (folk.js)
-    if (!K.folkArt) K.folkArt = createFolkArt({ lite: K.lite || touch });
+    if (!K.folkArt) K.folkArt = createFolkArt();
     if (K.folkArt.group.parent !== V.scene) V.scene.add(K.folkArt.group);
     for (const [fx, fz] of K.folkArt.update(T.folk, dt, LIGHTS[V.light].env)) V.drop(fx, fz, 0.08);
     hearTown(chooser?.isOpen() ? null : T.line);
@@ -1223,8 +1223,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     }
     // struck down: the body goes over backward where it stood, and comes up again
     K.fallen += ((K.combat.player.down > 0 ? 1 : 0) - K.fallen) * ease(K.combat.player.down > 0 ? 7 : 4, dt);
-    // along a wall the body leans into it (its right side toward a wall on its right)
-    const wr = body.wallrun, lean = wr ? -0.42 * Math.sign(wr.n[0] * -Math.cos(body.yaw) + wr.n[1] * Math.sin(body.yaw)) : 0;
+    // along a wall the body leans out from it, its feet the nearest of it: leaning in, its head was inside the wall (25 Dec 2026)
+    const wr = body.wallrun, lean = wr ? 0.42 * Math.sign(wr.n[0] * -Math.cos(body.yaw) + wr.n[1] * Math.sin(body.yaw)) : 0;
     K.lean = (K.lean || 0) + (lean - (K.lean || 0)) * ease(12, dt);
     tip(figure, pos, body.yaw, K.fallen, K.lean, K.aboard);
     // far from where the numbers began, they begin again under the body
@@ -1567,7 +1567,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
   function there() {
     if (!root || !K || !heart) return null;
-    if (K.space) { const s = K.space.read(); return { place: 'space', light: st.light, body: st.kind, doing: s.journey ? 'light' : 'sail', near: [s.kind], space: { by: s.by, km: s.high, ...(s.journey ? { to: s.journey.to, left: s.journey.left } : {}) } }; }          // SPACE
+    if (K.space) { const s = K.space.read(); return { place: 'space', light: st.light, body: st.kind, doing: s.journey ? 'light' : 'sail', near: [s.kind], space: { by: s.by, km: s.high, ...(s.journey ? { to: s.journey.to, left: s.journey.left } : {}), ...(s.star.id !== 'sol' || s.cross ? { star: { ...s.star, ...(s.cross ? { to: s.cross.name, made: Math.floor(s.cross.made * 100) } : {}) } } : {}) } }; }          // SPACE
     const b = K.body, p = b.p, hv = Math.hypot(b.v[0], b.v[2]), near = (x, z, m) => Math.hypot(x - p[0], z - p[2]) < m;
     return {
       place: K.place, light: st.light, body: st.kind, p: [...p], yaw: b.yaw, beside: !!K.beside?.p, at: K.beside?.at(),

@@ -9,10 +9,10 @@
 import * as THREE from 'three';
 import { GLOBE_MAPS, ringStrip, ringKappa, RING, phi } from '../solar/globes.js';
 import { MOON_MAPS } from '../solar/moonmaps.js';
-import { STARS, STAR_FIELDS } from '../solar/stars.js';
+import { COUNT, PC, SUN_M, indexOf, starAt } from '../stars/star.mjs';
+import { lookOf, ringOf } from '../stars/look.mjs';
 import { CUBE } from '../solar/milkyway.js';
 import { BODIES, AU, OBLIQUITY } from '../solar/ephemeris.js';
-import { skyWay } from './sol.mjs';
 import { sub, len, dot, unit } from './flight.mjs';
 
 const HERE = new URL('./', import.meta.url).href, SOLAR = new URL('../solar/', import.meta.url).href;
@@ -70,7 +70,7 @@ uniform sampler2D uMap, uMap2; uniform vec3 uMean; uniform float uMapIn, uRho, u
 uniform float uE, uLaw, uGrain; uniform vec3 uShine, uShineTo;
 uniform vec3 uRay, uTint; uniform float uDust, uH, uTop, uG, uGlow;
 uniform sampler2D uRing; uniform float uRingK, uRingIn, uRingOut, uRingW, uSunR; uniform bool uRinged;
-uniform float uTime;
+uniform float uTime; uniform vec3 uHue;
 const float PI = 3.14159265;
 ${NOISE}${TONE}
 vec2 uvOf(vec3 P) { return vec2(atan(P.y, P.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(P.z, -1.0, 1.0)) / PI); }
@@ -101,13 +101,13 @@ void main() {
     vec2 uv = uvOf(G); on = edge;
     if (uKind == 1) {                                      // the Sun: darker and redder to its edge, its face in grains
       float m = sqrt(mu), g = 0.0, a = 1.0; for (int k = 0; k < 4; k++) { float fr = 40.0 * pow(2.7, float(k)); float s = 1.0 - smoothstep(0.2, 0.6, foot * fr); if (s <= 0.0) break; g += a * s * noised(G * fr + uTime * 0.02 * vec3(1.0, 0.7, 0.4)).x; a *= 0.7; }
-      col = vec3(1.0, 0.86, 0.62) * (0.35 + 0.65 * m) * vec3(1.0, 0.6 + 0.4 * m, 0.3 + 0.7 * m) * (1.02 + 0.16 * g) * uE;
+      col = vec3(1.0, 0.86, 0.62) * (0.35 + 0.65 * m) * vec3(1.0, 0.6 + 0.4 * m, 0.3 + 0.7 * m) * (1.02 + 0.16 * g) * uE * uHue;
       float spot = smoothstep(0.66, 0.74, noised(G * 9.0 + 3.0).x) * smoothstep(0.62, 0.3, abs(G.z)); col *= 1.0 - 0.6 * spot * smoothstep(0.1, 0.5, noised(G * 38.0).x + 0.4);
     } else {
       float lod = max(0.0, log2(max(1.0e-6, foot * uTexels / (2.0 * PI))));
       vec3 rho = mix(uMean, textureLod(uMap, uv, lod).rgb * uRho, uMapIn);
       vec3 N = n; float wet = 0.0, cloud = 0.0, shade = 1.0;
-      if (uKind == 3 && uMapIn > 0.0) {                    // the Moon's own relief
+      if ((uKind == 3 || uKind == 6) && uMapIn > 0.0) {    // the Moon's own relief, and that of a world made for its star
         vec3 e = normalize(vec3(-G.y, G.x, 1.0e-6)), nn = cross(G, e); vec2 s = textureLod(uMap2, uv, max(0.0, lod - 1.0)).rg * 2.0 - 1.0; N = normalize(e * s.x + nn * s.y + G * sqrt(max(0.0, 1.0 - dot(s, s))));
       }
       if (uKind == 2) {                                    // the Earth: sea, ground, and the clouds of a day
@@ -141,7 +141,8 @@ void main() {
         L += wet * (1.0 - cloud) * s * sun * lit; L = mix(L, vec3(0.95) * (max(mu0, 0.0) * 1.05 * sun + up * 0.9), pow(cloud, 0.8));
       }
       L += rho * uShine * max(0.0, dot(n, uShineTo));      // its planet's light on its dark side
-      col = L * uE;
+      col = L * uE * uHue;
+      if (uKind == 6) { float hot = (1.0 - textureLod(uMap, uv, lod).a) * uMapIn; col += vec3(1.5, 0.36, 0.05) * hot * hot * 0.9; }      // what is molten gives its own light
     }
   }
   // ---- the air: what it adds along the way, and what it takes
@@ -160,7 +161,7 @@ void main() {
           vec3 beta = uRay + uDust; vec3 tr = exp(-beta * (od + 0.5 * den)); od += den;
           vec3 S = sunAt(p); air += den * tr * (S * (uRay * pr + uDust * uTint * pm) + 0.12 * S * (uRay + uDust * uTint)) ;
         }
-        air *= uE * uGlow; through = exp(-(uRay + uDust) * od);
+        air *= uE * uGlow * uHue; through = exp(-(uRay + uDust) * od);
       }
     }
   }
@@ -209,10 +210,19 @@ void main() {
   float f = uGain * pow(10.0, -0.4 * (aMag - 3.2)); float s = clamp(1.7 + 1.0 * pow(f, 0.42), 1.7, 9.0);
   vC = aCol * min(1.6, f * 1.25) ; vR = s; gl_PointSize = s * uDpr * 1.6; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0);
 }`;
+// a star: where it truly is (parsecs), how bright it truly is, seen from where the eye is. The one it is at is drawn apart.
+const STAR_V = `
+in float aMag; in vec3 aCol; uniform mat3 uEye; uniform vec2 uLens; uniform float uGain, uDpr; uniform vec3 uFrom; uniform int uHere; out vec3 vC; out float vR;
+void main() {
+  vec3 o = position - uFrom; float d = max(length(o), 1.0e-6); vec3 v = uEye * (o / d); float f = uGain * pow(10.0, -0.4 * (aMag + 5.0 * log(d) / 2.302585 - 8.2));
+  if (v.z > -0.02 || gl_VertexID == uHere || f < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
+  float s = clamp(1.7 + 1.0 * pow(f, 0.42), 1.7, 9.0);
+  vC = aCol * min(1.6, f * 1.25); vR = s; gl_PointSize = s * uDpr * 1.6; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0);
+}`;
 const POINT_F = `precision highp float; in vec3 vC; in float vR; out vec4 outC; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = exp(-r * r * 4.5) + 0.12 * exp(-r * 3.0) * step(4.0, vR); a *= 1.0 - smoothstep(0.8, 1.0, r); outC = vec4(pow(vC, vec3(0.8)) * a, 0.0); }`;
-const GLARE_F = `precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform vec3 uTo; uniform float uAmt, uDisc;
+const GLARE_F = `precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform vec3 uTo, uHue; uniform float uAmt, uDisc;
 void main() { vec2 q = (gl_FragCoord.xy * uPx * 2.0 - 1.0) * uLens; vec3 v = normalize(vec3(q, -1.0)); float an = max(length(v - uTo) , uDisc * 0.9), x = an / 0.0047;
-  float g = uAmt * (0.95 / (1.0 + 0.03 * x * x) + 0.22 / (1.0 + 0.0016 * x * x) + 0.05 * exp(-an * 3.0)); outC = vec4(vec3(1.0, 0.95, 0.86) * g, 0.0); }`;
+  float g = uAmt * (0.95 / (1.0 + 0.03 * x * x) + 0.22 / (1.0 + 0.0016 * x * x) + 0.05 * exp(-an * 3.0)); outC = vec4(vec3(1.0, 0.95, 0.86) * uHue * g, 0.0); }`;
 const DUST_V = `in vec2 aEnd; uniform mat3 uEye; uniform vec2 uLens; uniform float uRun, uLen, uAmt; uniform vec3 uWay, uSide, uTop; out float vA; out vec3 vC;
 void main() { float L = 300.0, z = mod(position.z * L - uRun, L) - 40.0 + aEnd.x * uLen, r = 3.0 + 60.0 * position.y * position.y, a = position.x * 6.2831853; vec3 p = uWay * z + (uSide * cos(a) + uTop * sin(a)) * r, v = uEye * p;
   vA = uAmt * smoothstep(-40.0, 0.0, z) * (1.0 - smoothstep(150.0, 260.0, z)) * (1.0 - 0.9 * aEnd.x); vC = 0.75 + 0.25 * cos(6.2831853 * (position.x * 3.0 + vec3(0.0, 0.33, 0.67)));
@@ -226,7 +236,8 @@ export function starColour(bv) {
   return [r ** 1.6, g ** 1.6, b ** 1.6];
 }
 
-export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
+const tone = (m) => { const k = Math.max(...m) || 1; return m.map((x) => x / k); };
+export function createSky3({ renderer, lite = false } = {}) {
   const scene = new THREE.Scene(), cam = new THREE.Camera(), quad = new THREE.PlaneGeometry(2, 2), gone = [quad], tex = new Map();
   scene.matrixWorldAutoUpdate = false;
   const loader = new THREE.TextureLoader(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; gone.push(white);
@@ -248,18 +259,18 @@ export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
   const skyU = { uTurn: { value: new THREE.Matrix3() }, uMilk: { value: milk }, uK: { value: 1 }, uLight: { value: 0 }, uWay: { value: new THREE.Vector3(0, 0, -1) }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
   put(mat(QUAD, SKY, skyU, { transparent: false, blending: THREE.NoBlending }), 0);
   const eyeU = { uEye: { value: new THREE.Matrix3() }, uGain: { value: 1 }, uDpr: { value: 1 }, uLight: skyU.uLight, uWay: skyU.uWay };
-  { const n = STARS.length / STAR_FIELDS, p = new Float32Array(3 * n), m = new Float32Array(n), c = new Float32Array(3 * n);
-    // each where its own motion had it in the year this is drawn (linear: good to a small part of a degree over 3,000 years)
-    const yr = (ms - 946728000000) / 31557600000, mas = 1 / 3600000;
-    for (let i = 0; i < n; i += 1) { const o = i * STAR_FIELDS, d = STARS[o + 2]; p.set(skyWay(STARS[o + 1] + STARS[o + 3] * mas * yr / Math.max(0.01, Math.cos(d * Math.PI / 180)), d + STARS[o + 4] * mas * yr), 3 * i); m[i] = STARS[o + 5]; c.set(starColour(STARS[o + 6]), 3 * i); }
+  // every star where it is in the year of the game, our own among them: from another one the figures shift, and the Sun is a small star
+  const starU = { ...eyeU, uFrom: { value: new THREE.Vector3() }, uHere: { value: 0 } };
+  { const n = COUNT + 1, p = new Float32Array(3 * n), m = new Float32Array(n), c = new Float32Array(3 * n); m[0] = SUN_M; c.set(starColour(0.65));
+    for (let i = 1; i < n; i += 1) { const s = starAt(i - 1); p.set(s.p, 3 * i); m[i] = s.M; c.set(starColour(s.bv), 3 * i); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aMag', new THREE.BufferAttribute(m, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3)); gone.push(g);
-    put(mat(POINT_V, POINT_F, eyeU), 1, g, THREE.Points); }
+    put(mat(STAR_V, POINT_F, starU), 1, g, THREE.Points); }
   // ---- the worlds that are points
   const N = 64, pp = new Float32Array(3 * N), pm = new Float32Array(N).fill(40), pc = new Float32Array(3 * N), pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('aMag', new THREE.BufferAttribute(pm, 1)); pg.setAttribute('aCol', new THREE.BufferAttribute(pc, 3)); gone.push(pg);
   put(mat(POINT_V, POINT_F, { ...eyeU, uGain: { value: 3 } }), 890, pg, THREE.Points);
   // ---- the Sun's glare: in the eye, so over everything but what hides the Sun
-  const glareU = { uTo: { value: new THREE.Vector3() }, uAmt: { value: 0 }, uDisc: { value: 0.0047 }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } }, glare = put(mat(QUAD, GLARE_F, glareU), 900);
+  const glareU = { uTo: { value: new THREE.Vector3() }, uAmt: { value: 0 }, uDisc: { value: 0.0047 }, uHue: { value: new THREE.Vector3(1, 1, 1) }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } }, glare = put(mat(QUAD, GLARE_F, glareU), 900);
   // ---- the grains that pass, in the light
   const DN = lite ? 160 : 320, dp = new Float32Array(6 * DN), de = new Float32Array(4 * DN); for (let i = 0; i < DN; i += 1) { const s = [Math.random(), Math.random(), Math.random()]; dp.set([...s, ...s], 6 * i); de.set([0, 0, 1, 0], 4 * i); }
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('aEnd', new THREE.BufferAttribute(de, 2)); gone.push(dg);
@@ -268,22 +279,32 @@ export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
   let ringT = null;
   function ringTex() { if (ringT) return ringT; const S = ringStrip(); ringT = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat); ringT.magFilter = THREE.LinearFilter; ringT.minFilter = THREE.LinearMipmapLinearFilter; ringT.generateMipmaps = true; ringT.needsUpdate = true; gone.push(ringT); return ringT; }
 
-  const worlds = new Map();
+  const worlds = new Map(), faces = new Map();
+  /** a made world's face has come (../stars/paint-worker.js): its colours, and its clouds and sea or the lie of its ground */
+  function face(id, m) {
+    const T = (a, srgb) => { const x = new THREE.DataTexture(a, m.w, m.h, THREE.RGBAFormat); x.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; x.wrapS = THREE.RepeatWrapping; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = 4; x.onUpdate = () => { x.image = { data: null, width: m.w, height: m.h }; x.onUpdate = null; }; x.needsUpdate = true; renderer.initTexture?.(x); return { t: x, ready: true }; };
+    for (const x of faces.get(id)?.pics || []) x.t.dispose(); const f = { pics: [T(m.rgba, true), ...(m.more ? [T(m.more, false)] : [])], w: m.w, mean: m.mean }; faces.set(id, f); const W = worlds.get(id); if (W) dress(W, f);
+  }
+  function dress(W, f) { W.pics = f.pics; W.mean = f.mean; W.u.uMean.value.set(...f.mean); W.u.uTexels.value = f.w; if (W.u.uGrain.value) W.u.uGrain.value = f.w / (W.u.uKind.value === 2 ? 2.5 : 9); }
+  /** another star's worlds: what was made for these is let go */
+  let warm = null;      // one is kept, unseen, so that the shader they share is not let go and made again
+  function forget() { for (const W of worlds.values()) { if (!warm) { warm = W.mesh; warm.visible = false; continue; } scene.remove(W.mesh); W.mesh.material.dispose(); gone.splice(gone.indexOf(W.mesh.material), 1); W.own?.dispose(); } worlds.clear(); for (const f of faces.values()) for (const x of f.pics) x.t.dispose(); faces.clear(); }
   function world(b) {
     let W = worlds.get(b.id); if (W) return W;
-    const M = GLOBE_MAPS[b.id], air = AIRS[b.id], sun = b.kind === 'star', u = { uBox: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Matrix3() }, uO: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector3(1, b.radii[0] / b.radii[1], b.radii[0] / b.radii[2]) }, uSun: { value: new THREE.Vector3(0, 0, 1) }, uC: { value: 1 }, uPix: { value: 1e-3 }, uR: { value: b.r },
-      uKind: { value: sun ? 1 : b.id === 'earth' ? 2 : b.id === 'moon' ? 3 : b.giant ? 4 : ['venus', 'titan'].includes(b.id) ? 5 : 0 }, uFar: { value: true }, uMap: { value: white }, uMap2: { value: white }, uMean: { value: new THREE.Vector3(...(b.id === 'earth' ? [0.05, 0.09, 0.16] : b.id === 'moon' ? MOON_MAPS.rhoMean : M ? M.rhoMean.map((x, i) => x * (b.id === 'venus' ? [1.06, 0.98, 0.8][i] : 1)) : [1, 1, 1])) }, uMapIn: { value: 0 }, uRho: { value: b.id === 'earth' ? 1 : b.id === 'moon' ? MOON_MAPS.RHO_MAX : M ? M.RHO_MAX : 1 }, uTexels: { value: 2048 },
-      uE: { value: 1 }, uLaw: { value: b.id === 'earth' ? 1 : M && M.law === 'minnaert' ? M.k : 0 }, uGrain: { value: 0 }, uShine: { value: new THREE.Vector3() }, uShineTo: { value: new THREE.Vector3(0, 0, 1) },
+    const L = b.look ? lookOf(b) : null, M = GLOBE_MAPS[b.id], air = L ? L.air : AIRS[b.id], sun = b.kind === 'star', u = { uBox: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Matrix3() }, uO: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector3(1, b.radii[0] / b.radii[1], b.radii[0] / b.radii[2]) }, uSun: { value: new THREE.Vector3(0, 0, 1) }, uC: { value: 1 }, uPix: { value: 1e-3 }, uR: { value: b.r },
+      uKind: { value: L ? L.kind : sun ? 1 : b.id === 'earth' ? 2 : b.id === 'moon' ? 3 : b.giant ? 4 : ['venus', 'titan'].includes(b.id) ? 5 : 0 }, uFar: { value: true }, uMap: { value: white }, uMap2: { value: white }, uMean: { value: new THREE.Vector3(...(L ? L.mean : b.id === 'earth' ? [0.05, 0.09, 0.16] : b.id === 'moon' ? MOON_MAPS.rhoMean : M ? M.rhoMean.map((x, i) => x * (b.id === 'venus' ? [1.06, 0.98, 0.8][i] : 1)) : [1, 1, 1])) }, uMapIn: { value: 0 }, uRho: { value: b.id === 'earth' ? 1 : b.id === 'moon' ? MOON_MAPS.RHO_MAX : M ? M.RHO_MAX : 1 }, uTexels: { value: 2048 },
+      uE: { value: 1 }, uLaw: { value: L ? L.law : b.id === 'earth' ? 1 : M && M.law === 'minnaert' ? M.k : 0 }, uGrain: { value: 0 }, uShine: { value: new THREE.Vector3() }, uShineTo: { value: new THREE.Vector3(0, 0, 1) },
       uRay: { value: new THREE.Vector3(...(air ? air.ray : [0, 0, 0])) }, uTint: { value: new THREE.Vector3(...(air ? air.tint : [1, 1, 1])) }, uDust: { value: air ? air.dust : 0 }, uH: { value: air ? air.H : 0 }, uTop: { value: air ? air.top : 0 }, uG: { value: air ? air.g : 0 }, uGlow: { value: air?.glow ?? 0.8 },
-      uRing: { value: white }, uRingK: { value: 0 }, uRingIn: { value: RING.in }, uRingOut: { value: RING.out }, uRingW: { value: RING.wpScale }, uSunR: { value: 0 }, uRinged: { value: b.id === 'saturn' }, uTime: { value: 0 } };
-    if (u.uRinged.value) u.uRing.value = ringTex();
+      uRing: { value: white }, uRingK: { value: 0 }, uRingIn: { value: RING.in }, uRingOut: { value: RING.out }, uRingW: { value: RING.wpScale }, uSunR: { value: 0 }, uRinged: { value: b.id === 'saturn' || !!L?.ring }, uTime: { value: 0 }, uHue: { value: new THREE.Vector3(1, 1, 1) } };
+    let own = null; if (L?.ring) { const S = ringOf(b.look); own = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat); own.magFilter = THREE.LinearFilter; own.minFilter = THREE.LinearMipmapLinearFilter; own.generateMipmaps = true; own.needsUpdate = true; gone.push(own); u.uRing.value = own; u.uRingIn.value = L.ring[0]; u.uRingOut.value = L.ring[1]; }
+    else if (u.uRinged.value) u.uRing.value = ringTex();
     // the grain begins where the map ends (a map 2,048 across holds 326 waves a radian); with no map, from the large
-    if (b.solid && !['venus', 'titan'].includes(b.id)) u.uGrain.value = b.id === 'earth' ? 700 : b.id === 'moon' ? 260 : M?.file ? M.w / 9 : 2.5;
-    W = { b, u, pics: null, mesh: put(mat(QUAD, BODY, u), 10), pad: b.id === 'saturn' ? RING.out * 1.01 : 1 + (air ? air.H * air.top : 0) + 0.004, mean: M ? M.rhoMean : b.id === 'moon' ? MOON_MAPS.rhoMean : [0.3, 0.34, 0.42] };
-    worlds.set(b.id, W); return W;
+    if (L) u.uGrain.value = L.grain; else if (b.solid && !['venus', 'titan'].includes(b.id)) u.uGrain.value = b.id === 'earth' ? 700 : b.id === 'moon' ? 260 : M?.file ? M.w / 9 : 2.5;
+    W = { b, u, own, pics: null, mesh: put(mat(QUAD, BODY, u), 10), pad: L?.ring ? L.ring[1] * 1.01 : b.id === 'saturn' ? RING.out * 1.01 : 1 + (air ? air.H * air.top : 0) + 0.004, mean: L ? L.mean : M ? M.rhoMean : b.id === 'moon' ? MOON_MAPS.rhoMean : [0.3, 0.34, 0.42] };
+    worlds.set(b.id, W); const f = L && faces.get(b.id); if (f) dress(W, f); return W;
   }
   function pictures(W) {
-    if (W.pics) return; const id = W.b.id, M = GLOBE_MAPS[id];
+    if (W.pics || W.b.look) return; const id = W.b.id, M = GLOBE_MAPS[id];
     if (id === 'earth') { W.pics = [picture(HERE + 'maps/earth.jpg'), picture(HERE + 'maps/earth-clouds.jpg', false)]; W.u.uTexels.value = 4096; }
     else if (id === 'moon') W.pics = [picture(SOLAR + MOON_MAPS.albedo.file), picture(SOLAR + MOON_MAPS.relief.file, false)];
     else if (M?.file) { W.pics = [picture(SOLAR + M.file)]; W.u.uTexels.value = M.w; } else W.pics = [];
@@ -293,11 +314,12 @@ export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
   // is another body between the eye and this one
   const hidden = (sys, at, b, o, d) => sys.list.some((x) => { if (x === b) return false; const p = sub(x.at, at), k = dot(p, o) / d; return k > 0 && k < d && dot(p, p) - k * k < x.r * x.r; });
   /** sys: updated; at: the eye (km); camera: three's own, for its turn and its lens; k: how much in the light, way: where it goes */
-  function draw(sys, at, camera, { dt = 0, light = 0, way = null, t = 0 } = {}) {
+  function draw(sys, at, camera, { dt = 0, light = 0, way = null, t = 0, from = null } = {}) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), H = Math.tan(camera.fov * Math.PI / 360), A = camera.aspect; shared.uPx.value.set(1 / size.x, 1 / size.y); shared.uLens.value.set(H * A, H);
     const pix = 2 * H / size.y; eyeU.uDpr.value = Math.max(1, size.y / 900);
     COL.setFromMatrix4(camera.matrixWorld); EYE.copy(COL).transpose(); eyeU.uEye.value.copy(EYE); skyU.uTurn.value.copy(TO_EQ).multiply(COL);
-    const dSun = Math.max(len(sub(at, sys.star.at)), 3e6); read.shown.length = 0; pm.fill(40);
+    const S0 = sys.star, dSun = Math.max(len(sub(at, S0.at)), S0.r * 4.312), here = sys.place || [0, 0, 0], AU1 = AU * Math.sqrt(S0.L ?? 1), hue = S0.hue || [1, 1, 1], faint = 1 / (1 + (dSun / (400 * AU1)) ** 1.5);
+    starU.uFrom.value.set(...(from || here.map((x, q) => x + at[q] / PC))); starU.uHere.value = sys.id === 'sol' ? 0 : indexOf(sys.id) + 1; glareU.uHue.value.set(...hue); read.shown.length = 0; pm.fill(40);
     // which are worlds and which are points; the light the eye gets used to
     const rows = []; let bright = 0.02, np = 0, weigh = 0, most = 0;
     for (const b of sys.list) {
@@ -307,14 +329,15 @@ export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
       if (px > 2.2 || sun) { row.W = world(b); if (px > 5) pictures(row.W); }
       if (!sun && px < 5 && np < N && !hidden(sys, at, b, o, d)) {
         const lit = (Math.sin(a) + (Math.PI - a) * Math.cos(a)) / Math.PI, al = Math.max(1e-6, lit * b.albedo * b.sun);
-        pp.set([o[0] / d, o[1] / d, o[2] / d], 3 * np); pm[np] = -26.74 - 2.5 * Math.log10(al * (b.r / d) ** 2 * (AU / r) ** 2) + Math.max(0, px - 2.2) * 2.5; const c = BODIES[b.id].color; pc.set(c ? rgb(c) : [1, 1, 1], 3 * np); np += 1;
+        pp.set([o[0] / d, o[1] / d, o[2] / d], 3 * np); pm[np] = -26.74 - 2.5 * Math.log10((S0.L ?? 1) * al * (b.r / d) ** 2 * (AU / r) ** 2) + Math.max(0, px - 2.2) * 2.5; const c = b.look ? null : BODIES[b.id].color; pc.set(c ? rgb(c) : b.look ? tone(row.W?.mean || faces.get(b.id)?.mean || lookOf(b).mean) : [1, 1, 1], 3 * np); np += 1;
       }
+      if (sun && dSun > 40 * AU1 && np < N) { pp.set([o[0] / d, o[1] / d, o[2] / d], 3 * np); pm[np] = (b.M ?? SUN_M) + 5 * Math.log10(d / PC) - 5; pc.set(starColour(b.bv ?? 0.65), 3 * np); np += 1; }
       if (!sun && px > 30) { const lit = (1 + Math.cos(a)) / 2, w = Math.min(1, rad * 1.5) ** 1.2 * (row.v[2] < d * 0.2 ? 1 : 0.2) * (0.06 + lit); const L = (row.W?.mean || [0.3, 0.3, 0.3]).reduce((s, x) => s + x, 0) / 3 * E; weigh += w; bright += w * L; most = Math.max(most, w); }
     }
     pg.attributes.position.needsUpdate = pg.attributes.aMag.needsUpdate = pg.attributes.aCol.needsUpdate = true;
     // the eye: what it looks at most comes out in the middle of what it can see; stars fade beside a bright world
     const s = rows.find((x) => x.b === sys.star), clear = sys.sunSeen(at, null), inSight = s.v[2] < 0 ? Math.max(0, -s.v[2] / s.d) ** 6 : 0;
-    const wantGain = weigh > 0.004 ? 0.62 / Math.pow(Math.max(0.05, bright / weigh), 0.72) : 1.7, wantStar = (1 - 0.72 * Math.min(1, most * 2.2)) * (1 - 0.45 * inSight * clear), k = dt > 0 ? 1 - Math.exp(-2.5 * dt) : 1;
+    const wantGain = weigh > 0.004 ? 0.62 / Math.pow(Math.max(0.05, bright / weigh), 0.72) : 1.7, wantStar = (1 - 0.72 * Math.min(1, most * 2.2)) * (1 - 0.45 * inSight * clear * faint), k = dt > 0 ? 1 - Math.exp(-2.5 * dt) : 1;
     if (!used) { gain = wantGain; starK = wantStar; used = 1; } gain += (wantGain - gain) * k; starK += (wantStar - starK) * k;
     eyeU.uGain.value = 3.0 * starK; skyU.uK.value = 0.11 * starK; skyU.uLight.value = light;
     if (way) { V.set(...way).applyMatrix3(EYE); skyU.uWay.value.copy(V).normalize(); dustU.uWay.value.set(...way); const side = unit([way[2] || 1e-6, 0, -way[0]]); dustU.uSide.value.set(...side); dustU.uTop.value.set(way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]); }
@@ -329,20 +352,20 @@ export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
       const F = sys.turn(b); TURN.set(F[0], F[1], F[2], F[3], F[4], F[5], F[6], F[7], F[8]); u.uTurn.value.copy(TURN).multiply(COL);
       const e = [0, 1, 2].map((q) => -(F[3 * q] * o[0] + F[3 * q + 1] * o[1] + F[3 * q + 2] * o[2]) / b.radii[q]); u.uO.value.set(...e); u.uC.value = e[0] ** 2 + e[1] ** 2 + e[2] ** 2 - 1; u.uFar.value = d > 12 * b.r; u.uPix.value = pix; u.uTime.value = t % 10000;
       const share = Math.min(1, Math.max(0, (row.px - 2.2) / 2.6));
-      if (b === sys.star) { u.uE.value = 1.2; } else {
+      u.uHue.value.set(...(b === sys.star ? hue : hue.map((x) => 0.45 + 0.55 * x))); if (b === sys.star) { u.uE.value = 1.2; } else {
         const r = len(b.at), S = [0, 1, 2].map((q) => -(F[3 * q] * b.at[0] + F[3 * q + 1] * b.at[1] + F[3 * q + 2] * b.at[2]) / r); u.uSun.value.set(...S); u.uSunR.value = sys.star.r / r;
-        const deg = row.a * 180 / Math.PI, ph = GLOBE_MAPS[b.id] ? Math.sqrt(Math.max(0.05, phi(b.id, deg))) : 1; u.uE.value = row.E * gain * ph * share;
+        const deg = row.a * 180 / Math.PI, ph = !b.look && GLOBE_MAPS[b.id] ? Math.sqrt(Math.max(0.05, phi(b.id, deg))) : 1; u.uE.value = row.E * gain * ph * share;
         if (u.uRinged.value) u.uRingK.value = ringKappa(deg);
         // a moon's night is lit by its planet's day, and a planet's a little by nothing
         const p = sys.by[b.parent]; if (p && p !== sys.star) { const c = sub(p.at, b.at), pd = len(c), pl = (1 - dot(unit(c), unit(b.at).map((x) => -x))) / 2, m = world(p).mean, f = 0.67 * (p.r / pd) ** 2 * pl * 3; u.uShine.value.set(m[0] * f, m[1] * f, m[2] * f); u.uShineTo.value.set(...[0, 1, 2].map((q) => (F[3 * q] * c[0] + F[3 * q + 1] * c[1] + F[3 * q + 2] * c[2]) / pd)); }
       }
       if (W.pics?.length && W.pics.every((x) => x.ready)) { u.uMap.value = W.pics[0].t; if (W.pics[1]) u.uMap2.value = W.pics[1].t; u.uMapIn.value = Math.min(1, u.uMapIn.value + (dt > 0 ? dt / 0.6 : 1)); }
     });
-    glareU.uAmt.value = clear * 1.05 * Math.min(1, 0.35 + 0.65 * Math.pow(AU / dSun, 0.35)); glareU.uTo.value.set(s.v[0] / s.d, s.v[1] / s.d, s.v[2] / s.d); glareU.uDisc.value = sys.star.r / dSun; glare.visible = clear > 0.001 && s.v[2] < s.d * 0.3;
-    read.light = clear; read.gain = gain; read.rows = rows;
+    glareU.uAmt.value = clear * faint * 1.05 * Math.min(1, 0.35 + 0.65 * Math.pow(AU1 / dSun, 0.35)); glareU.uTo.value.set(s.v[0] / s.d, s.v[1] / s.d, s.v[2] / s.d); glareU.uDisc.value = sys.star.r / dSun; glare.visible = clear * faint > 0.001 && s.v[2] < s.d * 0.3;
+    read.light = clear * faint; read.gain = gain; read.rows = rows;
     renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam);
     return read;
   }
-  function dispose() { for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
-  return { draw, dispose, read };
+  function dispose() { forget(); for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
+  return { draw, dispose, read, face, forget, layer: { put, mat, eyeU, vert: POINT_V, frag: POINT_F, gone, off: (o) => scene.remove(o) } };
 }

@@ -68,8 +68,8 @@ Said to Colin before starting, and standing until he says otherwise.
 - **Alone and on the web first.** Sharing the world, and a download, later.
 - **Nothing has pixels that can be a function.** The sky, the water, its rings
   and the five bodies are arithmetic: as sharp as the screen. (Since 17 Nov the
-  human's face, hands and the hair on its head are a mesh: MakeHuman's base,
-  released CC0, kept as numbers in `src/game/bodies/kin.js`; still no picture.) The only files
+  human has been partly a mesh, and since 25 Dec wholly: MakeHuman's base,
+  released CC0, kept as numbers in `src/game/figures/flesh.js`; still no picture.) The only files
   fetched are six small grey tiles that give a surface its weave or its
   grain, and five cards in the body sheet. ("prioritize high quality, smooth
   graphics with the least pixelation".)
@@ -1563,7 +1563,16 @@ are machines, never a presence's people.
     from the front is turned aside; one met within a quarter second of
     raising it (a parry) goes back at whoever sent it, three times as hard.
     With the ring out, the guard calls it home.
-- **The bots**: dark glazed spheres in a bronze ring, one eye bulging from the
+- **The people and the bots, made again** (25 December 2026; Colin: "can we make the characters much higher quality too?").
+  `src/game/figures/`: `flesh.js` one body as numbers (made by `scripts/figures/flesh.mjs`), a woman's, a man's and three
+  peoples' shapes in it; `flesh-read.js` who somebody is; `bones.js` 49 finer bones hung on the stride's own; `garb.js` a
+  tailor (a garment is cut from a second skin and ends where a distance says, so its edges are curves; what hangs is a coarse
+  cloth that swings, drawn through a finer one with folds); `wear.js` the five outfits and the town's everyday clothes;
+  `hair.js` lock by lock; `stuffs.js` skin, eyes, cloth, glaze and the thread of light; `life.js` what a body does by itself
+  (breath, weight, eyes, fingers, toes), which never moves a foot; `person.js` puts one together; `bot.js` the bots.
+  The look is one: pleated linen the colour of bone, dyed wool, a collar like a horizon, and a thread of gold light from the
+  corner of the eye to the hem. Everybody is always clothed. `lite` draws the same person at about half the weight.
+- **The bots**: dark glazed plates over a light, in two rings of bronze, one eye bulging from the
   front in their level's colour, seams of that colour, as many lights on the
   ring's crown as their level, three bronze fins behind. They come up out of
   the water ahead (twelve at most), keep their distance, circle, keep apart
@@ -2324,6 +2333,20 @@ flies on, and climbs out again; the map takes one back to where one last stood.
 - **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
 - **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
   ground (Mercury, Venus, the large moons) are unlit.
+
+### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
+
+Any of 9,976 real stars can be flown to: every one the eye can see, every one nearer than 33 light years, and every one within 200 with
+a known planet. `where to` lists the nearest and finds the rest by name, and a star looked at in the sky can be clicked.
+
+- **Its worlds form while the ship is on its way.** A disc of dust gathers into rock near in and giants farther out, and the trip lasts as
+  long as the making: some 40 seconds on a laptop, longer on a slower device. The disc is seen gathering ahead.
+- **One universe.** Whoever comes first lights the star: its worlds are kept on the server, with the day and never the person, and are the
+  same for everybody after. A lit star is some 15 seconds away.
+- **Turning back wastes nothing.** What had formed goes to the nearest star nobody has reached, so near ones are the likelier to be ready.
+- Planets that astronomers have found are there as measured. The others are made up, and are shown as what they are: worlds of this universe.
+- From there the constellations have shifted, and the Sun is one star among the rest.
+- **Not yet**: nobody can come down on these worlds, and nobody can name them (a name is words a stranger reads).
 
 ## What is next
 
