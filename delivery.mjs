@@ -192,6 +192,39 @@ export function cached(etag, enc) {
   return entry || null;
 }
 
+// A RUSH (25 Dec 2026). Two hundred people at the door in five seconds waited some twenty, and hardly for this server's
+// own work: every file asked the disk whether it had changed, those questions share four threads with the hashing of
+// passwords, and so the door stood behind everybody who was signing up. What is sent again and again is now sent from
+// memory and asks the disk nothing.
+//   - A file asked for by the name of what is in it (byName below) cannot have changed: once it has gone out by that name
+//     it goes out again at once, before anything else about the request is looked at. Only what the whole handler has
+//     answered is ever remembered here, so nothing it refuses can be had this way.
+//   - What the disk said of any other file holds for a minute on the live server, where a deploy is a new server; anywhere
+//     else it is asked every time, as before.
+//   - A small picture or a typeface is kept as it is, beside the squeezed copies and under the same cap.
+export const RECHECK_FILES_MS = Number(process.env.STATIC_RECHECK_MS) || (process.env.RENDER ? 60000 : 0);
+export const RAW_MAX = 512 * 1024;
+const NAMED = /^\/[\w./-]+\?v=[0-9a-f]{8}$/, SENT_MAX = 4096, sent = new Map(), told = new Map();
+const room = (map) => { if (map.size > SENT_MAX) map.delete(map.keys().next().value); };
+/** What went out for this address the last time, if it is one that cannot change: { buf, headers }, or null. */
+export function again(req) {
+  if (req.method !== 'GET' || !NAMED.test(req.url || '') || req.headers['if-none-match'] || req.headers['if-modified-since']) return null;
+  const enc = negotiate(req.headers['accept-encoding']), s = sent.get(`${req.url} ${enc}`), out = s && cached(s.etag, enc || 'raw');
+  return out ? { buf: out.buf, headers: { ...s.headers, ETag: out.tag, 'Content-Length': out.buf.length } } : null;
+}
+/** The handler has just answered `req` with this, for good. enc: what its bytes are kept under (null: as they are). */
+export function sentAs(req, enc, etag, headers) {
+  if (req.method !== 'GET' || !NAMED.test(req.url || '') || (enc || null) !== negotiate(req.headers['accept-encoding'])) return;
+  sent.set(`${req.url} ${enc || null}`, { etag, headers }); room(sent);
+}
+/** What the disk says of a file: asked again only when RECHECK_FILES_MS have gone by. */
+export async function statOf(path) {
+  const t = told.get(path); if (t && Date.now() - t.at < RECHECK_FILES_MS) return t.st;
+  const st = await stat(path); if (RECHECK_FILES_MS > 0) { told.delete(path); told.set(path, { st, at: Date.now() }); room(told); } return st;
+}
+/** A small file as it is, kept: { buf, tag }. */
+export function asItIs(data, etag) { const entry = { buf: data, tag: etag }; if (data.length <= RAW_MAX) keep(etag + 'raw', entry); return entry; }
+
 // `data` compressed as `enc` → { buf, tag }, made once per content and shared
 // by every request that arrives while it is being made.
 export function encoded(data, etag, enc) {

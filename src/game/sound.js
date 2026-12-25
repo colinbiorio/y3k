@@ -19,10 +19,10 @@ export function shoreAt(wet, x, z) {
 export function weatherOf({ place = 'void', shore = 0, high = 0, speed = 0, night = false, talking = false, blows = null, rain = 0, roofed = false } = {}) {
   const up = clamp(high / 60, 0, 1), rush = clamp((speed - 5) / 40, 0, 1), far = Math.exp(-(shore + Math.max(0, high) * 0.7) / 55);
   return {
-    sea: place === 'island' ? 0.1 + 0.9 * far : place === 'city' ? 0.3 * far : 0.22 * Math.exp(-Math.max(0, high) / 30),      // the void's water is an inch deep, and still; a river goes by quietly
+    sea: place === 'island' || place === 'road' ? 0.1 + 0.9 * far : place === 'city' ? 0.3 * far : 0.22 * Math.exp(-Math.max(0, high) / 30),      // the void's water is an inch deep, and still; a river goes by quietly
     wind: clamp((blows === null ? place === 'island' ? 0.16 : place === 'city' ? 0.1 : 0.05 : clamp(blows / 26, 0.03, 0.85) * (roofed ? 0.45 : 1)) + 0.4 * up + 0.75 * rush, 0, 1),
     rain: clamp((rain / 75) ** 0.45, 0, 1.1) * (rain > 0.1 ? 1 : 0) * Math.exp(-Math.max(0, high) / 400),
-    night: rain > 0.5 ? 0 : (place === 'island' || place === 'city') && night ? clamp(shore / 30, 0.15, 1) * (1 - up) : 0,             // crickets, among the palms
+    night: rain > 0.5 ? 0 : (place === 'island' || place === 'city' || place === 'road') && night ? clamp(shore / 30, 0.15, 1) * (1 - up) : 0,             // crickets, among the palms
     roofed, all: (talking ? 0.3 : 1) * Math.exp(-Math.max(0, high) / 9000),                            // the air thins, and past it there is none to carry a sound
   };
 }

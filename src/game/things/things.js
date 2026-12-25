@@ -7,6 +7,7 @@ import { gives } from './bend.js';
 import { assemble, bodyOf, broadOf, createPhysics, originOf, push, speedAt, straighten, wake, wane } from './physics.js';
 import { light, poured, tinder } from './fire.js';
 import { footed } from './physics.js';
+import { createField, dig } from './field.js';
 import { createStreams, holderOf, source } from './stream.js';
 import { lies, madeFast, PAY, REEL } from './rope.js';
 import { afloatAt, hullOf, off, rigged, RUDDER } from './sail.js';
@@ -98,7 +99,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     for (const b of made) { b.v = afloat ? [main.v[0], 0, main.v[2]] : [0, 0, 0]; b.thing = t.id; b.set = 0.5; for (const x of b.parts) { const k = before.get(c.from[x.i]); if (c.from[x.i] >= 0) { x.lit = !!k?.lit; x.heat = k?.heat || 0; x.soaked = k?.soaked || 0; x.tame = k?.tame; } } }
     if (d.streams) { const at = list.map((x) => placed(x.hull, x.p, x.q)), left = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, turned(q, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (left.length) d.streams = left; else delete d.streams; }
     const helm = paddle?.thing === t.id; P.remove(old); if (stood?.b.thing === t.id) stood = null; if (held?.b.thing === t.id) held = null;
-    Object.assign(t, { design: d, bodies: made.length, kg: Math.round(list.reduce((n, x) => n + x.m, 0)), broke: 0, snaps: 0, off: [], q0: q, t: Math.max(t.t, GROW), last: next++ }); P.dig(made); P.bodies.push(...made); P.lap(made); P.hinges.push(...hinges); string(t, list, strung); if (helm) paddle = made.reduce((a, b) => (b.m > a.m ? b : a)); return { did: 'up', t };
+    Object.assign(t, { design: d, bodies: made.length, kg: Math.round(list.reduce((n, x) => n + x.m, 0)), broke: 0, snaps: 0, off: [], q0: q, t: Math.max(t.t, GROW), last: next++ }); if (change.ditches) { t.dug = []; t.aims = null; t.old = false; } P.dig(made); P.bodies.push(...made); P.lap(made); P.hinges.push(...hinges); string(t, list, strung); if (helm) paddle = made.reduce((a, b) => (b.m > a.m ? b : a)); return { did: 'up', t };
   };
   // its cords, made fast to what they reach; `was`: how they were (kept), or those it had before it was changed
   function string(t, list, was = null) {
@@ -111,8 +112,23 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
         if (!old) k.l = t.design.on !== 'water' ? Math.max(0.3, Math.hypot(x[0] - k.g[0], x[1] - k.g[1], x[2] - k.g[2]) * 1.002) : Math.max(c.l, up * 1.05);
       } if (k.to === 'hand') { k.l = old ? old.l : Math.min(2.5, c.l); for (const q of b.parts) q.string = true; b.cloth = true; } P.cords.push(k); });
   }
-  /** is the ground here watered by a stream or a pump that comes down near it */
-  T.waters = (x, z, r = 5) => T.list.some((t) => { const s = t.design.streams, bs = s && bodies(t).filter((b) => !P.hinges.some((h) => h.B === b)); if (!bs?.length) return false; const b = bs.reduce((a, c) => (c.m > a.m ? c : a)), o = originOf(b); return s.some((s) => { const m = add(o, mv(b.R, s.b)); return Math.hypot(m[0] - x, m[2] - z) < r; }); });
+  /** the middle of what stands here by that name (a fence goes round it, a ditch leads to it), or null; `not`: this one is not meant */
+  T.middle = (name, not = null) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(), t = w && [...T.list].reverse().find((t) => t !== not && (t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x)))), b = t && firm(t); return b ? [b.p[0], b.p[2]] : null; };
+  // ---- water on the ground (field.js): the ditches of what stands here, and how wet it has made the land
+  const wets = site !== 'void' && here?.burns !== false; T.field = wets ? createField({ floor, sea }) : null; T.aim = null; let lookT = 0;
+  const firm = (t) => { const bs = bodies(t).filter((b) => !P.hinges.some((h) => h.B === b)); return bs.length ? bs.reduce((a, c) => (c.m > a.m ? c : a)) : null; };
+  /** the ditches, dug where they can run: [{ pts, stuck, t }]. One that leads to a name waits until something here bears it (`T.aim(name)`: what lives here) */
+  T.ditches = () => { if (!wets) return []; const look = --lookT < 0; if (look) lookT = 90; const out = [];
+    for (const t of T.list) { const l = t.design.ditches; if (!l || t.t < GROW * 0.6) continue; t.dug ||= []; const b = look && t.dug.filter(Boolean).length < l.length && firm(t);
+      if (b) { const o = originOf(b); l.forEach((c, n) => { if (t.dug[n]) return; const at = c.pts.map(([x, z]) => { const w = add(o, turned(t.q0, [x, 0, z])); return [w[0], w[2]]; }); if (c.to) { const m = t.aims?.[n] || T.aim?.(c.to) || T.middle(c.to, t); if (!m) return; (t.aims ||= [])[n] = [...m]; at.push(m.slice(0, 2)); }
+        const near = P.bodies.map((k) => [k, k.r + 0.4]), D = dig(floor, at, { sea, solid: (x, z) => { const y = floor(x, z); return near.some(([k, r]) => Math.hypot(k.p[0] - x, k.p[2] - z) < r && k.at.some((q) => q.lo < y + 0.25 && nearest(q, [x, y + 0.1, z]).d < 0.35)); } }); t.dug[n] = { ...D, wide: D.stuck ? 0 : Math.min(7, t.aims?.[n]?.[2] || 0) }; if (!t.old) P.events.push({ type: 'dug', from: t, m: Math.round(D.pts.length / 2), stuck: D.stuck }); }); }
+      out.push(...t.dug.filter(Boolean)); } return out; };
+  /** where a ditch begins that waits for something of this name to lead to: [x, y, z], or null */
+  T.awaits = (name) => { const w = String(name).toLowerCase(); for (const t of wets ? T.list : []) for (const [n, c] of (t.design.ditches || []).entries()) if (c.to && !t.dug?.[n] && !t.aims?.[n] && (w.includes(c.to) || c.to.includes(w))) { const b = firm(t), p = b && add(originOf(b), turned(t.q0, [c.pts[0][0], 0, c.pts[0][1]])); if (p) return [p[0], floor(p[0], p[2]), p[2]]; } return null; };
+  /** how wet water has made the ground here, 0..1 */
+  T.waters = (x, z) => T.field?.at(x, z) || 0;
+  /** will water come here: by the end of a stream or a pump, or by a ditch */
+  T.willWater = (x, z, r = 2.5) => wets && T.list.some((t) => { if (t.dug?.some((c) => c?.pts.some((p) => Math.hypot(p[0] - x, p[2] - z) < r))) return true; const s = t.design.streams, b = s && firm(t); if (!b) return false; const o = originOf(b); return s.some((s) => { const m = add(o, mv(b.R, s.b)); return Math.hypot(m[0] - x, m[2] - z) < r + 1; }); });
   let line = null, rider = null, seat = null, flung = null, crank = null;
   /** the line of a kite, in the hand: the thing it flies, or null. `T.letLine()` lets go of it; `T.takeLine(t)` takes it up */
   T.cranking = () => !!crank; T.line = () => T.at(line) || null; T.letLine = () => { line = null; }; T.takeLine = (t) => { const k = t && P.cords.find((c) => c.thing === t.id && c.to === 'hand'); if (!k) return false; line = t.id; k.l = Math.min(3, k.long); for (const b of bodies(t)) { wake(b); b.v = [b.v[0], 7, b.v[2]]; } return true; };
@@ -222,7 +238,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     const seen = P.events.length;
     const wet = T.list.filter((t) => t.design.streams && t.t >= GROW).map((t) => [t, bodies(t)]); if (!wet.length) S.list = [];
     P.step(dt, (h) => {
-      if (wet.length) S.step(h, wet);
+      S.byHand = !!crank; if (wet.length) S.step(h, wet);
       if (on && on.b !== rider && P.bodies.includes(on.b)) { const x = P.helm?.b === on.b ? leans(on.b, before.local) : add(on.b.p, mv(on.b.R, before.local)); push(on.b, on.i, x, [0, -PERSON * g * h, 0]); }
       if (crank && hands.paddle?.[1]) {
         // a wheel turned by hand: as hard as a person pushes, and no faster than a hand goes round with it
@@ -292,7 +308,9 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.flames = () => { if (!P.fire.lit && !T.list.some((t) => t.t < GROW + 0.5)) return []; const out = []; for (const b of P.bodies) b.parts.forEach((x, i) => { if (x.lit) out.push({ b, i, x, o: b.at[i], kw: poured(x) }); }); return out.sort((a, b) => b.kw - a.kw); };
 
   // ---- kept: plain data, one entry a thing, each with the place it belongs to
-  T.keep = () => T.list.map((t) => ({ v: 1, site, ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), ...(P.cords.some((k) => k.thing === t.id) ? { cords: P.cords.filter((k) => k.thing === t.id).map((k) => ({ no: k.no, to: k.to, l: r3(k.l), ...(k.g ? { g: k.g.map(r3) } : {}) })) } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) }));
+  // (what waters the land is kept with the hour, so that it has gone on while nobody looked)
+  const ran = (t) => Math.round(Math.max(0, ...[...S.pumps].filter(([id]) => id.startsWith(t.id + ':')).map(([, w]) => w.mean || 0)) * 100) / 100;
+  T.keep = () => { const first = T.list.find((t) => t.design.streams || t.design.ditches); return T.list.map((t) => ({ v: 1, site, ...(t.design.streams || t.design.ditches ? { when: Date.now(), ran: ran(t), ...(t.aims?.some(Boolean) ? { aims: Array.from(t.aims, (a) => a ? a.map(r3) : null) } : {}), ...(t === first && T.field?.cells.size ? { wet: T.field.keep() } : {}) } : {}), ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), ...(P.cords.some((k) => k.thing === t.id) ? { cords: P.cords.filter((k) => k.thing === t.id).map((k) => ({ no: k.no, to: k.to, l: r3(k.l), ...(k.g ? { g: k.g.map(r3) } : {}) })) } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) })); };
   for (const k of Array.isArray(kept) ? kept.slice(0, MOST) : []) try {
     const d = k?.site === site && cleanBuild(k.design); if (!d || !P.room(d.pieces.length)) continue;
     silk(d); const { list, joints, hinges } = assemble(d.pieces, d.turns), all = list.map((x, i) => ({ ...x, i })), num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite), used = new Set(), made = [];
@@ -302,7 +320,8 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
       if (Array.isArray(b.fire)) g.forEach((i) => { const [e, l] = b.fire[b.of.indexOf(i)] || [], x = all[i]; if (e > 0 && e < 1) { wane(x, Math.min(e, 0.85)); x.eaten = x.burnt; } x.lit = l === 1 && !!MATTER[x.of].burn; x.heat = x.lit ? 1 : 0; }); else for (const i of g) { all[i].lit = false; all[i].heat = 0; }
       made.push(bodyOf(g.map((i) => all[i]), own.map((j) => ({ ...j, a: g.indexOf(j.a), b: g.indexOf(j.b) })), b.at, b.q));
     }
-    if (made.length) { const t = { id: next++, name: d.name, design: d, t: GROW * 2, bodies: k.n || made.length, kg: Math.round(all.reduce((n, x) => n + x.m, 0)), broke: k.broke | 0, q0: num(k.q0, 4) ? k.q0 : [0, 0, 0, 1], dry: false, snaps: k.snaps | 0, water: Array.isArray(k.water) ? k.water.slice(0, 12).map((v) => Math.max(0, Math.min(9e5, +v || 0))) : null }; P.dig(made); stand(t, made); P.hinges.push(...hinges.filter((h) => !k.off?.includes(h.n.join()))); string(t, all, (Array.isArray(k.cords) ? k.cords : []).filter((c) => c && Number.isInteger(c.no) && c.l > 0 && c.l < 100 && (!c.g || num(c.g, 3)))); }
+    if (made.length) { const t = { id: next++, name: d.name, design: d, t: GROW * 2, bodies: k.n || made.length, kg: Math.round(all.reduce((n, x) => n + x.m, 0)), broke: k.broke | 0, q0: num(k.q0, 4) ? k.q0 : [0, 0, 0, 1], dry: false, snaps: k.snaps | 0, water: Array.isArray(k.water) ? k.water.slice(0, 12).map((v) => Math.max(0, Math.min(9e5, +v || 0))) : null }; if (Number.isFinite(k.when)) { const gone = Math.max(0, Math.min(3 * 86400, (Date.now() - k.when) / 1000)), L = Math.max(0, Math.min(60, +k.ran || 0)); if (Array.isArray(k.aims)) t.aims = k.aims.slice(0, 4).map((a) => (num(a, 2) || num(a, 3) ? a : null)); if (L > 0.02 && gone > 60) { t.water = t.water?.length ? t.water : [0];  const n = t.water.indexOf(Math.max(...t.water)); t.water[n] = Math.min(9e5, t.water[n] + L * gone); } T.field?.restore(k.wet, L > 0.02 || d.streams?.some((s) => !s.pump) ? 0 : gone); }
+      t.old = true; P.dig(made); stand(t, made); P.hinges.push(...hinges.filter((h) => !k.off?.includes(h.n.join()))); string(t, all, (Array.isArray(k.cords) ? k.cords : []).filter((c) => c && Number.isInteger(c.no) && c.l > 0 && c.l < 100 && (!c.g || num(c.g, 3)))); }
   } catch { /* what cannot be read is not there */ }
   return T;
 }

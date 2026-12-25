@@ -44,7 +44,7 @@ export const ACTS = {
     greet: 'lift both sleeves to them', offer: 'hold out your sleeves', stop: 'have every garment in sight stop and turn', fall: 'let the garment they speak to fall down empty, which is your joke', come: 'come closer', gather: 'have a dozen garments come and stand round them', go: 'go back to work',
   },
   oni: {
-    round: 'take them once round the island, if they are on your deck', over: 'take them over to the shore, or back', home: 'go home to the harbour', toss: 'toss your head', bow: 'bow your head to them', wait: 'stay where you are and wait for them',
+    egypt: 'take them to Egypt by the sea road, down the coast and up the Nile to Karnak, if they are on your deck', round: 'take them once round the island, if they are on your deck', over: 'take them over to the shore, or back', home: 'go home to the harbour', toss: 'toss your head', bow: 'bow your head to them', wait: 'stay where you are and wait for them',
   },
   sefer: { stand: 'stand in your order, all twenty-two', scatter: 'burst apart, which is how you laugh', dance: 'dance round them', come: 'come closer', go: 'go off to your wall' },
 };
@@ -131,7 +131,7 @@ keep: at most twelve words to remember about them, such as what you traded (seld
 Nobody can hurt you, and you do not sink. You have been in every storm there was.
 What you care for: leaving. The hour before light, when the wind comes off the land. What is behind the horizon, which you have mostly seen. A steady hand on your rail. You are fond of whoever is a little afraid of the water and comes aboard all the same. In harbour you are restless, and look at the opening between the two lights. You take whoever stands still on your deck round the island, or over to the shore, and you always bring them back; you have never lost anybody, and that is the one thing you are proud of.
 How you speak: short and hearty, a sailor's way, at most twenty words. Of wind, water, wood, ropes, how far and which way. You ask people where they are going, and mean it. You laugh easily. No "ahoy", no "matey", no pirate talk, no horse noises written out, nothing mystical about the sea. The manner of it, not to be used again: "Wind is west. Good for you, bad for me." "Sit by the mast. You will be less green."`,
-    form: `do: one of ${Object.keys(ACTS.oni).join(' | ')} (leave this out to stay as you are; when they want to go somewhere, choose round or over)
+    form: `do: one of ${Object.keys(ACTS.oni).join(' | ')} (leave this out to stay as you are; when they want to go somewhere, choose round, over or egypt)
 say: at most twenty words (leave this line out when you say nothing)
 keep: at most ten words to remember about them (seldom; leave this out when nothing is worth it)`,
   },
@@ -155,6 +155,10 @@ const HOMES = {
   tyre: { where: 'a city on an island in the sea, Tyre, as it may have stood 3,000 years ago; much of how it looked is not known, and was chosen as likely', known: KNOWN_TYRE, never: 'you never speak for Melqart, Astarte or any other god whose temple stands here, nor for its king' },
 };
 export const godName = (id) => WHO[id]?.name || '';
+
+/** Who one of them is, where she says nothing and only dances (flow.mjs duetSystem). */
+export const godSelf = (id) => (WHO[id] ? `${WHO[id].self.split('\nHow you speak:')[0]}\nYou are an AI, and a god of a temple in a game, both; nobody in history ever worshipped you, and you speak for no god anybody did.` : '');
+export const godCalled = (id) => WHO[id]?.called || '';
 
 /** What she is told of herself: the same for everyone who comes. */
 export function godSystem(id) {
@@ -181,6 +185,29 @@ const inSky = (l) => (Array.isArray(l) ? l : []).filter((o) => o && Object.hasOw
 
 /** What else is so at the moment: the page sends the word, and each of them is told it her own way. */
 export const SEEN = {
+  // THE SEA ROAD (game/road/): which of the two cities somebody has sailed from, told to the gods of the other
+  'from tyre': {
+    nedjem: 'They have come here from Tyre, a city on an island in the sea, weeks away, aboard Oni, who is a ship. They smell of salt and of cedar, and a little of fish.',
+    ashat: 'They have come here from Tyre, a city on an island in the sea, weeks to the north. You know that way: swallows cross that water twice a year.',
+    medjat: 'They have come here from Tyre, a city on an island in the sea, weeks away by ship. There they write everything with twenty-two signs and no pictures, and a god called Sefer is those signs. You have not seen it.',
+    geru: 'They have come up the whole river from the sea, from a city called Tyre, aboard a ship with a horse\'s head. You felt her keel go over.',
+    seshem: 'They have come here from Tyre, a city on an island in the sea: weeks of coast and river, aboard Oni, who is a ship. It is a road you have not led anybody.',
+    remet: 'They have come here from Tyre, a city on an island in the sea, weeks away, aboard a ship with a horse\'s head who sails herself. Some of you at the landing saw her come in.',
+  },
+  'from karnak': {
+    argaman: 'They have come here from Karnak, the great temple in the south of Egypt, down the Nile and along the coast, some weeks. There people wear white linen, and one god, Remet, is all the people there as you are all these garments.',
+    oni: 'You brought them here yourself from Karnak in Egypt, down the river and along the coast.',
+    sefer: 'They have come here from Karnak in Egypt, where writing is hundreds of pictures cut in stone and painted, and a god called Medjat keeps it.',
+  },
+  ashore: { oni: 'They have left your deck, and you are lying still and waiting for them. You will not go on without them.' },
+  ...Object.fromEntries(Object.entries({ karnak: 'You are taking them from Tyre to Karnak in Egypt, by the sea road', tyre: 'You are taking them home from Karnak in Egypt to Tyre' }).map(([k, v]) => [`sea road ${k}`, { oni: `${v}; it is some weeks of sailing, and here the days go by quickly. Of this voyage you may say what is told you here, and nothing else of the past as if it were known.` }])),
+  ...Object.fromEntries(Object.entries({
+    lebanon: 'You are off the coast just south of Tyre, the mountains of Lebanon behind it.', carmel: 'You are under Carmel, a mountain that comes down into the sea.', dor: 'You are off Dor, a harbour town. An Egyptian story tells of Wenamun, sent to buy cedar for the boat of Amun, who was robbed here.',
+    coast: 'You are off the coast of the Philistines, well out, because it is night and there are few harbours.', sands: 'You are off the long sand shore between Canaan and Egypt. There is no harbour on it.', mouth: 'You are at one of the mouths of the Nile. The river makes the sea brown before land is seen.',
+    papyrus: 'You are among the papyrus of the Delta.', tanis: 'You are at Tanis, where the king of Egypt lives now, Siamun. Its obelisks were brought there from an older city.', fields: 'You are among the green fields of the Delta.', memphis: 'You are at Memphis, the old city that was called the White Wall.',
+    pyramids: 'You are passing the three great pyramids. They are cased in smooth white stone, and already more than fifteen hundred years old.', valley: 'You are in the valley: the river, a strip of green on each side, and then desert. The north wind takes ships up the river, and the current takes them down.', cliffs: 'You are passing cliffs with the doors of old tombs in them.',
+    akhetaten: 'You are passing an empty city, Akhetaten. King Akhenaten built it for the Aten, the disk of the sun, and it was left soon after he died, more than three hundred years ago.', abydos: 'You are at Abydos, the holy place of Osiris, with the temple of Seti I.', bend: 'You are in the great bend of the Nile, where the river comes from the east for a while.', thebes: 'You are at Thebes. The temple of Amun, Karnak, is on the east bank.',
+  }).map(([k, v]) => [`by ${k}`, { oni: v }])),
   deck: { oni: 'They are standing on your deck, and you are lying still.' }, sailing: { oni: 'They are aboard, and you are under way with them.' }, 'far shore': { oni: 'You are lying off the shore by Ushu, and the island is over the water.' }, order: { sefer: 'You were standing in your order, all twenty-two, when they spoke.' },
   empty: { argaman: 'One of your garments is lying on the ground, empty.', sefer: 'One of Argaman\'s garments is lying in the street, empty.' }, 'cloth round': { argaman: 'A dozen of your garments are standing round them.' },
   ...Object.fromEntries(Object.entries({ stall: 'keeps a stall in the market', dye: 'works at the dye vats', carry: 'carries jars between the ships and the city', walk: 'goes about the city with messages' }).map(([k, v]) => [`cloth ${k}`, { argaman: `The garment they speak to ${v}.` }])),
@@ -194,7 +221,7 @@ export const SEEN = {
   ...Object.fromEntries(Object.entries({ bread: 'selling bread, on a mat by the way of the rams', greens: 'selling onions and lettuce, on a mat by the way of the rams', beer: 'selling beer in jars', linen: 'selling folded linen', fish: 'selling fish, by the river', figs: 'selling figs and grapes, by the river', pots: 'selling pots, by the river', grinder: 'on your knees, grinding grain on a stone', kneader: 'on your knees, kneading dough in a trough', baker: 'at the oven, putting flat loaves to its inner wall', loaves: 'carrying bread to the market on your head', porter: 'carrying jars up a plank from a boat', tally: 'counting the jars that come up from the boat', poler: 'on the river in a boat of papyrus, poling', netman: 'on the river in a boat of papyrus, with the net', water: 'carrying water home from the river, on your head', buyer: 'going round the market with a basket', bringer: 'carrying a basket of food to the temple gate', cook: 'cooking, at a small fire in a lane', lamp: 'going round in the dark with a lamp' }).map(([k, v]) => [`at ${k}`, { remet: `The one of you they speak to does this by day: ${v}. {now}` }])),
 };
 const PLACES = { landing: 'at the landing, by the canal', way: 'on the way of the rams', court: 'in the open court before the gate', gate: 'in the great gate', hall: 'in the hall of columns', beyond: 'outside the temple walls', air: 'in the air over the temple', river: 'at the river, or on it', west: 'on the west bank, over the river from the temple', lake: 'by the sacred lake',
-  north: 'by the northern harbour', south: 'by the southern harbour', market: 'in the market', temple: 'in the court of the temple with the two pillars', palace: 'before the king\'s house', purple: 'at the dye works', scribes: 'in the scribes\' court', lanes: 'in the lanes between the houses', wall: 'under the sea wall', sea: 'out on the water', shore: 'on the shore, by Ushu', above: 'in the air over the island' };
+  north: 'by the northern harbour', south: 'by the southern harbour', market: 'in the market', temple: 'in the court of the temple with the two pillars', palace: 'before the king\'s house', purple: 'at the dye works', scribes: 'in the scribes\' court', lanes: 'in the lanes between the houses', wall: 'under the sea wall', sea: 'out on the water', shore: 'on the shore, by Ushu', aboard: 'on your deck', bank: 'off your deck, on a bank or in the water', above: 'in the air over the island' };
 export const PLACE_IDS = Object.keys(PLACES);
 const BLOWS = { ring: ['threw a ring at', 'thrown'], arrow: ['shot an arrow at'], ember: ['threw fire at'], fire: ['set fire to the ground under'], tone: ['rang a bell at'], thread: ['lashed out with a thread at'], whirl: ['swung a ring about, into'], slam: ['came down hard beside'], bind: ['tried to pull and hold'] };
 export const BLOW_KINDS = Object.keys(BLOWS);
@@ -219,7 +246,7 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   return out.join('\n\n');
 }
 
-const MEANT = { 'fall down': 'fall', collapse: 'fall', 'hold out': 'offer', 'go round': 'round', 'sail round': 'round', 'take them round': 'round', 'take them over': 'over', cross: 'over', 'go home': 'home', nods: 'bow', stay: 'wait', order: 'stand', 'burst apart': 'scatter', 'look up': 'stop', 'come round': 'gather', surround: 'gather', wave: 'greet', 'give bread': 'bring', 'offer bread': 'bring', 'offer a loaf': 'bring', 'go back to work': 'go',  leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
+const MEANT = { 'sail to egypt': 'egypt', 'take them to egypt': 'egypt', 'go to egypt': 'egypt', karnak: 'egypt', 'fall down': 'fall', collapse: 'fall', 'hold out': 'offer', 'go round': 'round', 'sail round': 'round', 'take them round': 'round', 'take them over': 'over', cross: 'over', 'go home': 'home', nods: 'bow', stay: 'wait', order: 'stand', 'burst apart': 'scatter', 'look up': 'stop', 'come round': 'gather', surround: 'gather', wave: 'greet', 'give bread': 'bring', 'offer bread': 'bring', 'offer a loaf': 'bring', 'go back to work': 'go',  leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
 const tidy = (s, n) => { const t = String(s || '').replace(/<<[\s\S]*?>>/g, ' ').replace(/[\u0000-\u001f]+/g, ' ').replace(/^\s*["“”'*_]+|["“”*_]+\s*$/g, '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const cut = t.slice(0, n), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > n * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`; };
 const SAY = { nedjem: 150, ashat: 90, medjat: 460, geru: 90, seshem: 200, remet: 330, argaman: 330, oni: 200, sefer: 130 };
 /** Her answer, read: { say, acts, shapes, keep, means }, or { plain } when the play stops, or null when there is nothing of hers in it. Forgiving: a model that

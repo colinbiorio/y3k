@@ -60,6 +60,7 @@ import { createHoloPlayer } from './holo-player.js';
 import { askedStill } from './motion.js';
 import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
+import { createDuet } from './duet.js';
 import { readySound } from './sound-ready.js';
 import { createPlaces } from './places.js';
 import { createPlaceSound } from './place-sound.js';
@@ -3097,21 +3098,30 @@ const flowGive = {
 const homeFlow = createHoloFlow({ stage: body.stage, ...flowGive });
 // …and in the game it goes up into the sky there (game/drones.js): the same mind and the same words, on a stage the game draws
 let skyFlow = null;
+// …and with somebody: one of the city's gods beside it, writing her own part (src/duet.js)
+let duet_ = null;
+const duet = () => (duet_ ||= createDuet({ stage: body.stage, second: body.second, held: askedStill, note: (t) => toast(t, 7000), whose: flowGive.whose, makeFlow: (stage, more) => createHoloFlow({ ...flowGive, ...more, stage }),
+  // asked by itself, though they said “do not ask again” to the flow: there are two minds here, and it spends more
+  consent: (name) => consent({ kind: 'duet', terms: 'terms-flow', title: `Let ${presenceName()} dance with ${name}?`, once: 'begin', always: 'begin, and do not ask again',
+    note: `${name} is one of the gods of the ancient city. The two of them perform for you, each with a whole body of light, and each writes the next few seconds while you watch the last. Talk to ${presenceName()}, and both answer.\n\nBoth think the whole time it is on, with your own key or plan: together roughly half as much again as when ${presenceName()} flows alone, so 8 to 15 cents a minute with Claude Opus and 2 cents with Claude Haiku, or that much of a plan. ${name} is not told what you say. It stops when you press ✕, leave, or have not stirred for five minutes.` }) }));
 const flow = {
-  get now() { return skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
+  get now() { return duet_?.on ? duet_ : skyFlow?.it.on ? skyFlow.it : homeFlow; }, get on() { return this.now.on; },
   start() {
     if (this.on) { this.now.stop(); return; }
+    duet_?.again.hide();
     if (!social.inGame()) { homeFlow.start(); return; }
     const stage = social.sky(body.lent);
     if (!stage) { toast('It can go up into the sky where there is ground to stand on.', 6000); return; }
     if (skyFlow?.stage !== stage) skyFlow = { stage, it: createHoloFlow({ ...flowGive, stage, sky: () => { const w = social.there(); return { place: w?.place, light: w?.light }; }, here: () => social.canSky() && !viewing() && !!(account && myPresence), room: () => null, enterRoom: () => {}, around: () => {}, strike: () => {}, canvas: () => stage.canvas, eachFrame: (fn) => stage.eachFrame(fn) }) };
     skyFlow.it.start();
   },
-  stop() { for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
+  /** /duet, or /duet and a name: only at home. */
+  two(words) { if (this.on) { this.now.stop(); return; } if (social.inGame()) { toast('A duet is danced at home. Here it can go up into the sky: /flow.', 6000); return; } homeFlow.again.hide(); duet().start(words); },
+  stop() { duet_?.stop(); duet_?.again.hide(); for (const f of [homeFlow, skyFlow?.it]) { f?.stop(); f?.again.hide(); } },
   /** The last performance, once more. */
   again() {
     if (this.on) { toast('It is performing now. When it is over you can see it again.', 6000); return; }
-    const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? homeFlow : skyFlow?.stage === stage ? skyFlow.it : null;
+    const stage = social.inGame() ? social.sky(body.lent) : null, it = !stage ? (duet_ && flowGive.shelf.tape?.with ? duet_ : homeFlow) : skyFlow?.stage === stage ? skyFlow.it : null;
     if (!it?.again.has) toast('There is no performance to see again yet. /flow begins one.', 6000); else it.again.play();
   },
   said(t) { this.now.said(t); },
@@ -3307,7 +3317,7 @@ function sendChat() {
   if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
-  if (/^\/(?:flow$|again$|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
+  if (/^\/(?:flow$|again$|duet(?:\s|$)|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.duet/i.test(text)) flow.two(text.slice(5)); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
   if (/^\/holograms?$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); holos.open(); return; }
   if (text && !viewing() && !flow.on && social.canSky() && asksForSky(text)) { chatInput.value = ''; collapseTyping(); flow.start(); return; }
   const k = text ? runKommand(text) : null;
