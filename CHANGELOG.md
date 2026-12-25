@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The stand-in for Claude Code reads its lines in order** (`test/fakes/claude.mjs`). The test of a
+- **2026-12-25** (latest) — **What your AI builds can turn, bend and burn** (`src/game/things/hinge.js`, `bend.js`, `fire.js`,
+  `fire-art.js`; GAME.md "What turns, bends and burns"). Carts roll, doors swing, and the wind turns a mill's sails. A plank
+  gives under a foot, and one too thin snaps. Wood, thatch and cloth burn as their stuff does, with flames, smoke and light,
+  and can be put out; nothing is lit unless it is asked for. The board key takes hold of a thing: a light one is carried, a
+  heavy one pulled. Legs reach down to uneven ground, and nothing is built round a tree. Its AI is told how in the same
+  answer (`<<kindle: name>>`, `<<douse: name>>`); nothing more is sent. Tests: `test/build-more.test.mjs`.
+- **2026-12-25** — **The stand-in for Claude Code reads its lines in order** (`test/fakes/claude.mjs`). The test of a
   stop pressed while Claude Code is still starting timed out once in the cloud. Each waiting line had a timer of its own, and
   on a busy machine the second line could overtake the first, which a real Claude Code cannot do. They wait in one queue
   now. y3kode did as it should, and is unchanged.

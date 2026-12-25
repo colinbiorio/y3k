@@ -20,23 +20,23 @@
 // wood, mortared stone, welded metal: far less than the stuff itself, as real joints are); `rub`: its friction; `spring`: how much of a
 // knock it gives back. From common engineering tables, rounded.
 export const MATTER = {
-  pine: { rho: 500, hold: 6, rub: 0.5, spring: 0.25, look: 'wood' }, oak: { rho: 720, hold: 10, rub: 0.5, spring: 0.25, look: 'wood' },
-  walnut: { rho: 640, hold: 9, rub: 0.5, spring: 0.25, look: 'wood' }, birch: { rho: 640, hold: 9, rub: 0.5, spring: 0.25, look: 'wood' },
-  driftwood: { rho: 450, hold: 3, rub: 0.55, spring: 0.2, look: 'wood' }, balsa: { rho: 160, hold: 2, rub: 0.5, spring: 0.25, look: 'wood' },
-  bamboo: { rho: 400, hold: 8, rub: 0.4, spring: 0.35, look: 'cane' }, cork: { rho: 200, hold: 0.6, rub: 0.6, spring: 0.45, look: 'cork' },
-  thatch: { rho: 120, hold: 0.15, rub: 0.7, spring: 0.02, look: 'straw' }, rope: { rho: 900, hold: 8, rub: 0.6, spring: 0.02, look: 'straw' },
-  leather: { rho: 900, hold: 6, rub: 0.6, spring: 0.05, look: 'hide' }, canvas: { rho: 700, hold: 6, rub: 0.5, spring: 0.02, look: 'cloth' },
-  granite: { rho: 2700, hold: 0.7, rub: 0.65, spring: 0.12, look: 'stone' }, limestone: { rho: 2300, hold: 0.5, rub: 0.7, spring: 0.1, look: 'stone' },
-  sandstone: { rho: 2200, hold: 0.4, rub: 0.7, spring: 0.1, look: 'stone' }, basalt: { rho: 2900, hold: 0.8, rub: 0.65, spring: 0.12, look: 'stone' },
-  marble: { rho: 2700, hold: 0.7, rub: 0.5, spring: 0.14, look: 'marble' }, brick: { rho: 1900, hold: 0.4, rub: 0.7, spring: 0.08, look: 'brick' },
-  concrete: { rho: 2400, hold: 2, rub: 0.7, spring: 0.08, look: 'stone' }, clay: { rho: 1800, hold: 0.3, rub: 0.6, spring: 0.03, look: 'clay' },
-  glass: { rho: 2500, hold: 3, rub: 0.35, spring: 0.2, look: 'glass' }, ice: { rho: 917, hold: 0.8, rub: 0.05, spring: 0.1, look: 'ice' },
-  iron: { rho: 7870, hold: 60, rub: 0.4, spring: 0.2, look: 'metal' }, steel: { rho: 7850, hold: 200, rub: 0.4, spring: 0.3, look: 'metal' },
-  copper: { rho: 8960, hold: 60, rub: 0.4, spring: 0.15, look: 'metal' }, bronze: { rho: 8800, hold: 80, rub: 0.35, spring: 0.25, look: 'metal' },
-  gold: { rho: 19300, hold: 40, rub: 0.4, spring: 0.05, look: 'metal' }, silver: { rho: 10490, hold: 50, rub: 0.4, spring: 0.1, look: 'metal' },
-  aluminium: { rho: 2700, hold: 60, rub: 0.4, spring: 0.2, look: 'metal' }, lead: { rho: 11340, hold: 8, rub: 0.5, spring: 0.01, look: 'metal' },
-  rubber: { rho: 1100, hold: 5, rub: 1, spring: 0.7, look: 'rubber' }, plastic: { rho: 950, hold: 12, rub: 0.35, spring: 0.35, look: 'rubber' },
-  wax: { rho: 930, hold: 0.5, rub: 0.4, spring: 0.05, look: 'clay' }, snow: { rho: 350, hold: 0.03, rub: 0.3, spring: 0, look: 'ice' },
+  pine: { rho: 500, hold: 6, rub: 0.5, spring: 0.25, look: 'wood', stiff: 9, bends: 40, burn: [0.8, 1200] }, oak: { rho: 720, hold: 10, rub: 0.5, spring: 0.25, look: 'wood', stiff: 11, bends: 70, burn: [0.6, 1700] },
+  walnut: { rho: 640, hold: 9, rub: 0.5, spring: 0.25, look: 'wood', stiff: 11, bends: 65, burn: [0.65, 1500] }, birch: { rho: 640, hold: 9, rub: 0.5, spring: 0.25, look: 'wood', stiff: 13, bends: 70, burn: [0.75, 1300] },
+  driftwood: { rho: 450, hold: 3, rub: 0.55, spring: 0.2, look: 'wood', stiff: 7, bends: 30, burn: [0.8, 1100] }, balsa: { rho: 160, hold: 2, rub: 0.5, spring: 0.25, look: 'wood', stiff: 3, bends: 15, burn: [1.5, 500] },
+  bamboo: { rho: 400, hold: 8, rub: 0.4, spring: 0.35, look: 'cane', stiff: 18, bends: 90, burn: [1, 900] }, cork: { rho: 200, hold: 0.6, rub: 0.6, spring: 0.45, look: 'cork', stiff: 0.02, bends: 1, burn: [0.8, 900] },
+  thatch: { rho: 120, hold: 0.5, rub: 0.7, spring: 0.02, look: 'straw', burn: [14, 60] }, rope: { rho: 900, hold: 8, rub: 0.6, spring: 0.02, look: 'straw', burn: [1.5, 500] },
+  leather: { rho: 900, hold: 6, rub: 0.6, spring: 0.05, look: 'hide', burn: [0.4, 1800] }, canvas: { rho: 700, hold: 6, rub: 0.5, spring: 0.02, look: 'cloth', burn: [4, 150] },
+  granite: { rho: 2700, hold: 0.7, rub: 0.65, spring: 0.12, look: 'stone', stiff: 50, bends: 12 }, limestone: { rho: 2300, hold: 0.5, rub: 0.7, spring: 0.1, look: 'stone', stiff: 40, bends: 8 },
+  sandstone: { rho: 2200, hold: 0.4, rub: 0.7, spring: 0.1, look: 'stone', stiff: 20, bends: 6 }, basalt: { rho: 2900, hold: 0.8, rub: 0.65, spring: 0.12, look: 'stone', stiff: 70, bends: 18 },
+  marble: { rho: 2700, hold: 0.7, rub: 0.5, spring: 0.14, look: 'marble', stiff: 55, bends: 10 }, brick: { rho: 1900, hold: 0.4, rub: 0.7, spring: 0.08, look: 'brick', stiff: 12, bends: 1.5 },
+  concrete: { rho: 2400, hold: 2, rub: 0.7, spring: 0.08, look: 'stone', stiff: 28, bends: 4 }, clay: { rho: 1800, hold: 0.3, rub: 0.6, spring: 0.03, look: 'clay', stiff: 10, bends: 1.5 },
+  glass: { rho: 2500, hold: 3, rub: 0.35, spring: 0.2, look: 'glass', stiff: 70, bends: 40 }, ice: { rho: 917, hold: 0.8, rub: 0.05, spring: 0.1, look: 'ice', stiff: 9, bends: 1.2, melts: true },
+  iron: { rho: 7870, hold: 60, rub: 0.4, spring: 0.2, look: 'metal', stiff: 200, bends: 250 }, steel: { rho: 7850, hold: 200, rub: 0.4, spring: 0.3, look: 'metal', stiff: 200, bends: 400 },
+  copper: { rho: 8960, hold: 60, rub: 0.4, spring: 0.15, look: 'metal', stiff: 120, bends: 200 }, bronze: { rho: 8800, hold: 80, rub: 0.35, spring: 0.25, look: 'metal', stiff: 105, bends: 300 },
+  gold: { rho: 19300, hold: 40, rub: 0.4, spring: 0.05, look: 'metal', stiff: 78, bends: 120 }, silver: { rho: 10490, hold: 50, rub: 0.4, spring: 0.1, look: 'metal', stiff: 80, bends: 150 },
+  aluminium: { rho: 2700, hold: 60, rub: 0.4, spring: 0.2, look: 'metal', stiff: 70, bends: 200 }, lead: { rho: 11340, hold: 8, rub: 0.5, spring: 0.01, look: 'metal', stiff: 16, bends: 15 },
+  rubber: { rho: 1100, hold: 5, rub: 1, spring: 0.7, look: 'rubber', stiff: 0.02, bends: 15, burn: [1.2, 1200] }, plastic: { rho: 950, hold: 12, rub: 0.35, spring: 0.35, look: 'rubber', stiff: 1.2, bends: 40, burn: [1.5, 1000] },
+  wax: { rho: 930, hold: 0.5, rub: 0.4, spring: 0.05, look: 'clay', stiff: 0.3, bends: 1.5, burn: [1.5, 700] }, snow: { rho: 350, hold: 0.03, rub: 0.3, spring: 0, look: 'ice', stiff: 0.02, bends: 0.05, melts: true },
 };
 // the words a mind reaches for that mean one of them
 const ALSO = { wood: 'pine', wooden: 'pine', timber: 'pine', log: 'pine', fir: 'pine', spruce: 'pine', cedar: 'pine', plywood: 'birch', plank: 'pine', teak: 'oak', mahogany: 'walnut', ash: 'oak', maple: 'birch', cane: 'bamboo', reed: 'bamboo',
@@ -45,8 +45,8 @@ const ALSO = { wood: 'pine', wooden: 'pine', timber: 'pine', log: 'pine', fir: '
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export const matterOf = (w) => (own(MATTER, w) ? w : own(ALSO, w) ? ALSO[w] : null);
 
-const FORMS = { box: 'box', block: 'box', slab: 'box', cube: 'box', plate: 'box', panel: 'box', board: 'box', pole: 'pole', log: 'pole', cylinder: 'pole', rod: 'pole', column: 'pole', cone: 'pole', disc: 'pole', disk: 'pole', trunk: 'pole', beam: 'beam', plank: 'beam', bar: 'beam', post: 'beam', rail: 'beam', ball: 'ball', sphere: 'ball', boulder: 'ball', wedge: 'wedge', ramp: 'wedge' };
-export const BUILD_MAX_TEXT = 4000, MAX_PIECES = 72, FAR = 20, THIN = 0.02, NAME_MAX = 48;
+const FORMS = { box: 'box', block: 'box', slab: 'box', cube: 'box', plate: 'box', panel: 'box', board: 'box', pole: 'pole', log: 'pole', cylinder: 'pole', rod: 'pole', column: 'pole', cone: 'pole', disc: 'pole', disk: 'pole', trunk: 'pole', wheel: 'pole', roller: 'pole', beam: 'beam', plank: 'beam', bar: 'beam', post: 'beam', rail: 'beam', ball: 'ball', sphere: 'ball', boulder: 'ball', wedge: 'wedge', ramp: 'wedge' };
+export const BUILD_MAX_TEXT = 4000, MAX_PIECES = 72, MAX_TURNS = 12, FAR = 20, THIN = 0.02, NAME_MAX = 48;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = (v) => Math.round(v * 1000) / 1000;
 const at = (v) => r3(clamp(v, -FAR, FAR)), wide = (v) => r3(clamp(Math.abs(v), THIN, FAR)), thick = (v) => r3(clamp(Math.abs(v), THIN / 2, FAR / 2));
 const plain = (s) => String(s || '').replace(/[<>\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -63,16 +63,24 @@ function sized(form, n) {
 }
 const moved = (form, n, [x, y, z]) => (form === 'pole' || form === 'beam' ? [n[0] + x, n[1] + y, n[2] + z, n[3] + x, n[4] + y, n[5] + z, ...n.slice(6)] : [n[0] + x, n[1] + y, n[2] + z, ...n.slice(3)]).map(r3);
 
-/** Read a design. { name, on, pieces: [{ of, form, n, hollow?, loose? }], odd } or null when nothing in it is a piece. */
+// WHAT TURNS. A wheel turns about its own line. A line "turning about y at 0.4 1 0" begins a part that turns about that way through
+// that place, held by whatever it touches of the rest (a door, a sail, a seesaw), and "fixed" ends it.
+const WAYS3 = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+function turnOf(low) { const m = /^(?:turns|turning|swings|swinging|spins|spinning)\b(?: (?:about|on|around|round))? ([xyz])\b[^-+.\d]*([-+.\d][-+.\d\s,e]*)$/.exec(low); if (!m) return null; const n = m[2].split(/[\s,]+/).filter(Boolean).slice(0, 3).map(Number); return n.length === 3 && n.every(Number.isFinite) ? { way: m[1], at: n.map(at) } : null; }
+const cleanTurn = (t) => (t && own(WAYS3, t.way) && Array.isArray(t.at) && t.at.length === 3 && t.at.every(Number.isFinite) ? { way: t.way, at: t.at.map(at) } : null);
+export const wayOf = (t) => WAYS3[t.way];
+/** Read a design. { name, on, pieces: [{ of, form, n, hollow?, loose?, wheel?, turn?, lit? }], turns?, odd } or null when nothing in it is a piece. */
 export function readBuild(text) {
   const d = { name: '', on: 'land', pieces: [], odd: [] };
   const lines = String(text || '').slice(0, BUILD_MAX_TEXT).split(/\n|;|\|/).map((l) => l.replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\s*(?:\/\/|#).*$/, '').trim()).filter((l) => l && !/^```/.test(l));
-  let loose = false;
+  let loose = false, turn = 0; const turns = [];
   for (const [i, line] of lines.entries()) {
     const low = line.toLowerCase(), w = low.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?|[a-z]+/g) || [];
     if (/^on (the )?(water|sea)\b/.test(low)) { d.on = 'water'; continue; }
     if (/^on (the )?(land|ground|sand)\b/.test(low)) { d.on = 'land'; continue; }
     if (/^(all )?loose$/.test(low)) { loose = true; continue; }
+    if (/^(fixed|still|the rest)$/.test(low)) { turn = 0; continue; }
+    const T = turnOf(low); if (T) { if (turns.length < MAX_TURNS) turns.push(T); turn = turns.length; continue; }
     const of = w.map(matterOf).find(Boolean), first = w.findIndex((x) => /^[-+.\d]/.test(x)); let many0 = first; while (many0 >= 0 && many0 < w.length && /^[-+.\d]/.test(w[many0])) many0++;
     // no shape said (a real Claude left it out of a snowman): how many numbers there are says it
     const form = w.map((x) => (own(FORMS, x) ? FORMS[x] : null)).filter(Boolean).at(-1) || (of ? { 4: 'ball', 6: 'box', 7: 'pole', 8: 'pole', 9: 'box' }[many0 - first] : null);
@@ -83,35 +91,39 @@ export function readBuild(text) {
     const size = sized(form, n); if (!size) { d.odd.push('not enough numbers: ' + plain(line).slice(0, 50)); continue; }
     const after = (word) => { const j = w.indexOf(word); if (j < 0) return null; const out = []; for (let q = j + 1; q < w.length && /^[-+.\d]/.test(w[q]); q++) out.push(+w[q]); return out; };
     const piece = { of, form }, hollow = after('hollow'); if (hollow) piece.hollow = thick(hollow[0] ?? 0.02); if (loose || w.includes('loose')) piece.loose = true;
+    if (w.includes('wheel') || w.includes('roller')) piece.wheel = true; else if (turn) piece.turn = turn; if (MATTER[of].burn && (w.includes('lit') || w.includes('burning') || w.includes('alight'))) piece.lit = true;
     const times = after('times') || [], many = clamp(Math.round(times[0] || 1), 1, MAX_PIECES), by = [1, 2, 3].map((q) => (Number.isFinite(times[q]) ? clamp(times[q], -FAR, FAR) : 0));
     for (let q = 0; q < (by.some(Boolean) ? many : 1); q++) {
-      if (d.pieces.length >= MAX_PIECES) { d.odd.push(`more than ${MAX_PIECES} pieces: the rest is left out`); return d; }
+      if (d.pieces.length >= MAX_PIECES) { d.odd.push(`more than ${MAX_PIECES} pieces: the rest is left out`); if (turns.length) d.turns = turns; d.name ||= 'something'; return d; }
       d.pieces.push({ ...piece, n: moved(form, size, by.map((v) => v * q)) });
     }
   }
   if (!d.pieces.length) return null;
-  d.name ||= 'something'; d.odd = d.odd.slice(0, 4);
+  if (turns.length) d.turns = turns; d.name ||= 'something'; d.odd = d.odd.slice(0, 4);
   return d;
 }
 /** A design come from elsewhere (the wire, storage): believed only as far as the lists and the ends go. */
 export function cleanBuild(d) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.pieces)) return null;
-  const pieces = [];
+  const pieces = [], turns = (Array.isArray(d.turns) ? d.turns : []).slice(0, MAX_TURNS).map(cleanTurn);
   for (const p of d.pieces.slice(0, MAX_PIECES)) {
     if (!p || !own(MATTER, p.of) || !['box', 'pole', 'beam', 'ball', 'wedge'].includes(p.form) || !Array.isArray(p.n)) continue;
-    const n = sized(p.form, p.n.slice(0, 9).map(Number)); if (n) pieces.push({ of: p.of, form: p.form, n, ...(p.hollow > 0 ? { hollow: thick(p.hollow) } : {}), ...(p.loose === true ? { loose: true } : {}) });
+    const n = sized(p.form, p.n.slice(0, 9).map(Number)); if (n) pieces.push({ of: p.of, form: p.form, n, ...(p.hollow > 0 ? { hollow: thick(p.hollow) } : {}), ...(p.loose === true ? { loose: true } : {}), ...(p.wheel === true && p.form === 'pole' ? { wheel: true } : Number.isInteger(p.turn) && turns[p.turn - 1] ? { turn: p.turn } : {}), ...(p.lit === true && MATTER[p.of].burn ? { lit: true } : {}) });
   }
-  return pieces.length ? { name: plain(d.name).slice(0, NAME_MAX) || 'something', on: d.on === 'water' ? 'water' : 'land', pieces } : null;
+  return pieces.length ? { name: plain(d.name).slice(0, NAME_MAX) || 'something', on: d.on === 'water' ? 'water' : 'land', pieces, ...(turns.some(Boolean) ? { turns: turns.map((t) => t || { way: 'y', at: [0, 0, 0] }) } : {}) } : null;
 }
-/** What an answer builds, and what it takes down: { build } , { unbuild: name }, or null. */
+/** What an answer builds, takes down, sets alight or puts out: { build }, { unbuild: name }, { kindle: name }, { douse: name }, or null. */
 export function parseBuild(s) {
-  const t = String(s || ''), m = /<<\s?build\b\s?[:=]?([^<>]{3,})>>/i.exec(t), u = /<<\s?(?:unbuild|take down)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), build = m && readBuild(m[1]);
-  return build || u ? { ...(build ? { build } : {}), ...(u ? { unbuild: plain(u[1]).slice(0, NAME_MAX) } : {}) } : null;
+  const t = String(s || ''), m = /<<\s?build\b\s?[:=]?([^<>]{3,})>>/i.exec(t), u = /<<\s?(?:unbuild|take down)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), k = /<<\s?(kindle|douse)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), build = m && readBuild(m[1]);
+  return build || u || k ? { ...(k ? { [k[1].toLowerCase()]: plain(k[2]).slice(0, NAME_MAX) } : {}), ...(build ? { build } : {}), ...(u ? { unbuild: plain(u[1]).slice(0, NAME_MAX) } : {}) } : null;
 }
 /** the page's side of an answer: only what the lists allow */
-export const buildFrom = (b) => { if (!b || typeof b !== 'object') return null; const build = cleanBuild(b.build), unbuild = plain(b.unbuild).slice(0, NAME_MAX); return build || unbuild ? { ...(build ? { build } : {}), ...(unbuild ? { unbuild } : {}) } : null; };
+export const buildFrom = (b) => {
+  if (!b || typeof b !== 'object') return null; const o = {}, build = cleanBuild(b.build); if (build) o.build = build;
+  for (const k of ['unbuild', 'kindle', 'douse']) { const w = plain(b[k]).slice(0, NAME_MAX); if (w) o[k] = w; } return Object.keys(o).length ? o : null;
+};
 // how a thing that was built is now, as its maker is told of it (there.mjs)
-export const HOWS = { new: 'just now being put together', standing: 'standing', moving: 'moving', fallen: 'fallen over', floating: 'floating', sunk: 'at the bottom of the water', broken: 'broken: its joints could not bear what was put on them' };
+export const HOWS = { new: 'just now being put together', standing: 'standing', moving: 'moving', burning: 'on fire', fallen: 'fallen over', floating: 'floating', sunk: 'at the bottom of the water', broken: 'broken: its joints could not bear what was put on them' };
 /** What its mind is told of building, wherever the two of them can build. `hostName`: the person's. */
 export const BUILD_HINT = (hostName) => `
 You can BUILD real things here, anything ${hostName} asks for or you two think of. You design it, silent, after your spoken words, one piece a line, in metres, and it is put together before them and stays. The world is honest: each piece weighs what that much of its stuff weighs, and it falls, rests, floats, sinks, topples or breaks at the joints as it would. So design it as a good builder would: true sizes, legs under what is heavy, braces, a wide foot.
@@ -126,4 +138,6 @@ x is to their right, y up from the ground, z toward them (the front faces them).
 - box (or slab, panel): its middle x y z, width height depth, then if it is turned, degrees about y, x, z
 - wedge (or ramp): as a box, full height at the back, nothing at the front
 - ball: its middle x y z, radius
-Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down. A thing they ask for here is built with <<build>>, never with <<make>> or <<place>>, which change your own form and what is around it in the room. Build when it is wanted, say a word or two about it, and never read the design out.`;
+- wheel (or roller): as a log, from the middle of one face to the middle of the other, radius; it turns about that line, held by what it touches (an axle, a frame)
+What turns otherwise (a door, a sail, a seesaw's plank, a mill): a line "turning about y at x y z" (or x, or z: the line it turns about, through that place), then its pieces, then a line "fixed" before what does not turn. It is held where it touches the rest. The wind drives a mill's broad thin sails (canvas boxes 0.02 thick, on arms joined at a hub, clear of the tower) when each is turned about its own arm: turning about z, the one up its arm ends 20 0 0, down -20 0 0, right 0 20 0, left 0 -20 0. It pushes a boat's sail too.
+Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting; "lit" sets it alight. Pieces that touch are joined, so let them touch. "on water" sets it afloat. An open hull is not kept dry: what floats must be lighter than water, or hollow. What is long and thin bends, and snaps if asked too much: put supports under a span. Metal is heavy (a square metre of steel 0.01 thick is 79 kg): use thin sheets on wood. Wood, thatch, cloth, rope and wax burn, stone and metal do not; a log by itself goes out, so a fire is thatch, lit, under thin sticks, under logs that touch, loose, in a ring of stones; never light a thing they did not ask to see burn. ${hostName} can pull along what has wheels, and carry what is light. At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down, <<kindle: its name>> lights it, <<douse: its name>> puts it out. A thing they ask for here is built with <<build>>, never with <<make>> or <<place>>, which change your own form and what is around it in the room. Build when it is wanted, say a word or two about it, and never read the design out.`;
