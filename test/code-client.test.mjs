@@ -1314,12 +1314,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     const TAG = 'T'.repeat(32);
     const calls = [];
     const ME = { v: 'v1aaaaaa', bind: TAG, host: 'ada', presence: { handle: 'ada', name: 'Nova' }, tiers: { glimpse: '', short: '', long: 'me' }, journal: { count: 0, recent: [] }, noticed: { total: 0, recent: [] }, codeHistory: '' };
-    let planned = [{ n: 1, text: 'the header, in red', by: 'you', t: 1 }], siteDown = false;
+    let planned = [{ n: 1, text: 'the header, in red', by: 'you', t: 1 }], siteDown = false, tellWhy = '';
     const link = {
       companion: () => ({ name: 'Nova', handle: 'ada' }), talk: () => {},
       self: async (o) => { calls.push(['self', o]); return o.bindOnly ? { bind: TAG } : o.recall ? { recalled: { query: o.recall, entries: [{ when: '2026-12-06', text: 'the scroll line', where: 'kode' }] } } : ME; },
       keep: async (kind, text) => { calls.push(['keep', kind, text]); return { ok: true, t: 77, text }; },
       strike: async (kind, t) => { calls.push(['strike', kind, t]); return { ok: true }; },
+      tell: async (text, where) => { calls.push(['tell', text, where]); return tellWhy ? { ok: false, why: tellWhy } : { ok: true }; },
       list: async (op, by) => {
         calls.push(['list', op, by]);
         if (siteDown) return null;
@@ -1400,6 +1401,16 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual([none.ok, none.why, none.text], [false, 'no such number is open there (an ended one can only be put back, with undo)', '#1 the header, in red (theirs)\n#2 run the tests']);
       siteDown = true;
       assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
+      // a line the coder leaves its person (0.3.60): by the page's own road, with the folder's name and no time of
+      // its own (nothing is kept in the journal); why it was not sent is said to the coder in plain words
+      const told = async (id, text) => { cv._feed({ type: 'self.ask', sid, id, op: 'tell', text }); await settle(20); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
+      const left = await told('t1', 'The release is ready. Shall I land it?');
+      assert.deepEqual([left.ok, 't' in left, 'text' in left, calls.at(-1).slice(0, 2), typeof calls.at(-1)[2]], [true, false, false, ['tell', 'The release is ready. Shall I land it?'], 'string']);
+      tellWhy = 'off'; const off = await told('t2', 'Another line.');
+      assert.deepEqual([off.ok, /^your person has not turned on "Let the coder write to you here" in this browser/.test(off.why)], [false, true]);
+      tellWhy = 'looks like a secret'; assert.match((await told('t3', 'a line')).why, /a key or a password/);
+      tellWhy = 'cap'; assert.equal((await told('t4', 'a line')).why, 'that is enough lines for them today');
+      tellWhy = 'a why nobody wrote words for'; assert.equal((await told('t5', 'a line')).why, 'the site could not be reached just now');
       siteDown = false;
       // a key pressed in the list is the list's: Enter there is no yes to a card that waits, Shift+Tab no other mode
       cv._feed({ sid, type: 'permission.request', requestId: 'pr1', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });

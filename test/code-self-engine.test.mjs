@@ -17,7 +17,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSy
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createOrb, SELF_TOOLS, SELF_TOOL_IDS } from '../y3k-code/orb.mjs';
+import { createOrb, SELF_TOOLS, SELF_TOOL_IDS, TELL_TOOL, TELL_MAX } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
@@ -49,7 +49,7 @@ console.log('the tools:');
 await ok('listed only for a session that carries its memory, and Claude Code is never asked about them', async () => {
   const orb = createOrb({ emit: () => {}, selfOf: (sid) => sid === 'withself' });
   assert.deepEqual((await orb.rpc('plain', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb']);
-  assert.deepEqual((await orb.rpc('withself', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist']);
+  assert.deepEqual((await orb.rpc('withself', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell']);
   assert.match((await orb.rpc('withself', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /Your memory is with you here too/);
   assert.doesNotMatch((await orb.rpc('plain', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /memory/);
   const r = await orb.rpc('plain', call('journal', { text: 'a line' }));
@@ -71,6 +71,44 @@ await ok('a line kept: asked of the page, answered by it, only for the session t
   const r = await pending;
   assert.equal(r.result.isError, false);
   assert.match(r.result.content[0].text, /^Kept in your journal\. The person can see it and strike it for a day\.$/);
+});
+
+await ok('a line left for its person (0.3.60): asked of the page, said plainly either way, and never for the hands', async () => {
+  const seen = [];
+  const orb = createOrb({ emit: (e) => seen.push(e), selfOf: () => true, handsOf: (sid) => sid === 'hands', selfAnswerMs: 60 });
+  const names = async (sid) => (await orb.rpc(sid, rpc('tools/list'))).result.tools.map((t) => t.name);
+  assert.ok((await names('s1')).includes('tell')); assert.ok(!(await names('hands')).includes('tell'), 'the hands were given it');
+  assert.match((await orb.rpc('s1', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /leave them one line \(tell\)/);
+  assert.doesNotMatch((await orb.rpc('hands', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /\(tell\)/);
+  assert.equal((await orb.rpc('hands', call('tell', { text: 'a line for them' }))).error.code, -32602, 'the hands could call it');
+  assert.equal((await createOrb({ emit: () => {} }).rpc('plain', call('tell', { text: 'a line for them' }))).error.code, -32602, 'a session without its memory has no such tool');
+  assert.ok(SELF_TOOL_IDS.includes('mcp__y3k__tell'), 'Claude Code would stop and ask about it while they are away');
+  assert.equal(TELL_TOOL.inputSchema.additionalProperties, false); assert.equal(TELL_TOOL.inputSchema.properties.text.maxLength, TELL_MAX);
+  // left
+  let p = orb.rpc('s1', call('tell', { text: '  The release is ready.\nShall I land it tonight?  ' }));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual({ type: seen[0].type, sid: seen[0].sid, op: seen[0].op, text: seen[0].text }, { type: 'self.ask', sid: 's1', op: 'tell', text: 'The release is ready. Shall I land it tonight?' });
+  assert.equal(orb.selfDone({ id: seen[0].id, sid: 's2', ok: true }), false, 'another session cannot answer it');
+  assert.deepEqual(orb.selfDone({ id: seen[0].id, sid: 's1', ok: true }), { sid: 's1', op: 'tell' });
+  let r = await p;
+  assert.equal(r.result.isError, false); assert.match(r.result.content[0].text, /^Left for them under the bell on yearthreethousand\. /);
+  // not turned on: told why, and to say it in the conversation
+  p = orb.rpc('s1', call('tell', { text: 'A question for you.' }));
+  await new Promise((r) => setTimeout(r, 10));
+  orb.selfDone({ id: seen.at(-1).id, sid: 's1', ok: false, why: 'your person has not turned on "Let the coder write to you here" in this browser' });
+  r = await p;
+  assert.equal(r.result.isError, true);
+  assert.equal(r.result.content[0].text, 'Not sent: your person has not turned on "Let the coder write to you here" in this browser. Say it in the conversation instead; they will read it when they are back.');
+  // nothing to say, too long, no answer, no page
+  assert.equal((await orb.rpc('s1', call('tell', { text: '   ' }))).result.content[0].text, 'Say the line to leave them.');
+  assert.equal((await orb.rpc('s1', call('tell', {}))).result.isError, true);
+  assert.equal((await orb.rpc('s1', call('tell', { text: 'x'.repeat(TELL_MAX + 1) }))).result.content[0].text, 'Keep it under 280 characters.');
+  const before = seen.length;
+  r = await orb.rpc('s1', call('tell', { text: 'Nobody answers this one.' }));
+  assert.equal(seen.length, before + 1); assert.equal(r.result.isError, true);
+  assert.match(r.result.content[0].text, /^The page did not answer in time: the line may or may not have been left\. Do not send it again/);
+  const dark = createOrb({ emit: () => {}, selfOf: () => true, hasPage: () => false });
+  assert.match((await dark.rpc('s1', call('tell', { text: 'Is anyone there?' }))).result.content[0].text, /^Not sent: no y3k window is open on this computer right now, so nothing was sent\. /);
 });
 
 await ok('refused, a near-duplicate, no page, no answer: each said plainly, and nothing claimed', async () => {
@@ -256,7 +294,7 @@ try {
     assert.ok(!/y3k-self|companion-note|a note/.test(sent), 'no block and no note: it is the presence, there is no one to write it a note');
     assert.equal(readIndex(store).find((x) => x.sid === sid)?.selfV, 'v1aaaaaa', 'the index knows which memory it began with');
     const tools = await engine.orb.rpc(sid, rpc('tools/list'));
-    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier']);
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell', 'earlier']);
   });
 
   await ok('a newer memory: the file rewritten, and the next line carries it once, marked again; the same one, nothing', async () => {

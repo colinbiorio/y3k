@@ -3518,8 +3518,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   // The coder keeps a line or recalls (its own tools, y3k-code/orb.mjs): every page of the account hears the ask, the
   // first to claim it answers, so a line is kept once.
+  // why a line the coder wrote for its person was not sent, as the coder is told it (orb.mjs: "Not sent: …")
+  const TELL_WHY = {
+    off: 'your person has not turned on "Let the coder write to you here" in this browser (the switch is on the notifications page, under the bell)',
+    'signed out': 'nobody is signed in on this page',
+    'too short': 'a line for them says something', empty: 'a line for them says something',
+    'too long': 'a line for them is 280 characters at most',
+    'looks like a secret': 'it looks like it holds a key or a password, and those are never sent',
+    'a path': 'it names a place on the disk, and a line for them says what, not where',
+    cap: 'that is enough lines for them today',
+    hands: 'the hands say what they find in the room',
+    offline: 'the site could not be reached just now',
+  };
   async function answerSelf(e) {
-    if (!selfOn() || !['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
+    if (!selfOn() || !['journal', 'noticed', 'recall', 'checklist', 'tell'].includes(e.op) || !e.id || !e.sid) return;
     const c = await cmd({ cmd: 'self.claim', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID });
     if (!c?.ok) return;
     const done = (r) => cmd({ cmd: 'self.done', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID, ...r }).catch(() => {});
@@ -3538,6 +3550,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       const one = op?.do === 'show' && op.n ? itemText(r?.list, op.n) || `There is no #${op.n}.` : r?.ok && r.item ? `${LIST_SAID[op.do] || 'Changed'}: #${r.item.n} ${r.item.text}` : '';
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
+    }
+    // one line for its person, left among their notifications (0.3.60; main.js `tell`): sent only where they have
+    // turned that on in this browser, with the folder's name; never for the hands, who speak in the room
+    if (e.op === 'tell') {
+      const of = S.sessions.get(e.sid);
+      if (of?.hands) return done({ ok: false, why: TELL_WHY.hands });
+      const r = link.tell ? await link.tell(String(e.text || '').slice(0, 280), of?.cwd ? folderName(of.cwd) : '') : null;
+      return done(r?.ok ? { ok: true } : { ok: false, why: TELL_WHY[r?.why] || TELL_WHY.offline });
     }
     const r = await link.keep(e.op, e.text);
     selfData = null;   // the memory moved: the next carry reads it again

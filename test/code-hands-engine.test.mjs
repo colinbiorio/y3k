@@ -1368,7 +1368,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   await ok('the hands have the look; kode\'s conversation does not; an address it will not open is refused plainly', async () => {
     const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
     assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'look', 'push']);   // (and the push, 0.3.35)
-    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier']);
+    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'tell', 'earlier']);   // (a line for its person, 0.3.60: never the hands', above)
     const call = (sid, url) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'look', arguments: { url } } });
     const no = await call(hands, 'http://127.0.0.1:5173/');
     assert.equal(no.result.isError, true);
@@ -2199,8 +2199,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.59 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
-    assert.equal(VERSION, '0.3.59');   // (the checklist's tool, 23 Dec 2026)
+  await ok('the engine is 0.3.60 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
+    assert.equal(VERSION, '0.3.60');   // (the checklist's tool, 23 Dec 2026)
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

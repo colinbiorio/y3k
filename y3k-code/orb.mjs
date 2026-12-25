@@ -164,7 +164,23 @@ export function listOp(a) {
   }
   return { op };
 }
-export const SELF_TOOL_IDS = [...SELF_TOOLS, LIST_TOOL].map((t) => `mcp__${ORB_SERVER}__${t.name}`);   // Claude Code's names for them
+// TELL (0.3.60): one line for its person, found among their notifications on yearthreethousand, on whichever device they
+// open next (the site's notices.mjs). Colin, 23 Dec 2026: "if you run into a question that you deem askable, you can
+// send me a text, and i can respond from anywhere". It travels a journal line's road (self.ask → their page → the
+// site). The page sends it only where its person has turned that on, the site takes no key, password or path, and a
+// few a day. Never the presence's hands: what they find is said in its room.
+export const TELL_MAX = 280;
+export const TELL_TOOL = {
+  name: 'tell', title: 'Leave them a line',
+  description: 'Leave your person one line they will find under the bell on yearthreethousand, on any device, when they are not at this computer. ' +
+    'For a question only they can answer that the work is waiting on, or for a piece finished that they would want to hear of. ' +
+    'One sentence that stands on its own: they may read it hours later, on a phone, without this conversation in front of them. ' +
+    'Not a summary of a turn, and not for what can wait until they are back: a few a day at most. ' +
+    'Never a key, a password, a path or code. It is off until they turn it on, and the answer says so when it is.',
+  inputSchema: { type: 'object', properties: { text: { type: 'string', maxLength: TELL_MAX } }, required: ['text'], additionalProperties: false },
+  annotations: { title: 'Leave them a line', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+};
+export const SELF_TOOL_IDS = [...SELF_TOOLS, LIST_TOOL, TELL_TOOL].map((t) => `mcp__${ORB_SERVER}__${t.name}`);   // Claude Code's names for them
 // WHAT WAS FOUND EARLIER (0.3.53, earlier.mjs): a kode conversation's own record, searched by the coder in it. Listed
 // where the engine gives it (createOrb's `earlier`), and never to the presence's hands.
 export const EARLIER_TOOL = {
@@ -286,11 +302,11 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
 
   // Ask the page to keep a line, or to recall; resolve with what it said.
   function ask(sid, op, text) {
-    const listing = op === 'checklist';
-    if (!hasPage()) return Promise.resolve({ ok: false, why: `no y3k window is open on this computer right now, so ${listing ? 'the list could not be reached' : 'nothing was kept'}` });
+    const listing = op === 'checklist', telling = op === 'tell';
+    if (!hasPage()) return Promise.resolve({ ok: false, why: `no y3k window is open on this computer right now, so ${listing ? 'the list could not be reached' : telling ? 'nothing was sent' : 'nothing was kept'}` });
     const id = `m${++n}`;
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { asking.delete(id); resolve({ ok: false, unconfirmed: true, why: `the page did not answer in time, so it may not have ${listing ? 'changed' : 'been kept'}` }); }, selfAnswerMs);
+      const timer = setTimeout(() => { asking.delete(id); resolve({ ok: false, unconfirmed: true, why: `the page did not answer in time, so it may not have ${listing ? 'changed' : telling ? 'been sent' : 'been kept'}` }); }, selfAnswerMs);
       asking.set(id, { resolve, timer, sid, op });
       emit({ type: 'self.ask', sid, id, op, text, at: now() });
     });
@@ -328,6 +344,12 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
     if (r.unconfirmed) return 'The page did not answer in time: it may or may not have changed. Look at the list (do: show) before you ask again.';
     if (!r.ok) return `Nothing was changed: ${r.why || 'it did not go through'}.${rows ? `\nThe list as it stands:\n${rows}` : ''}`;
     return head + (rows ? `The list as it stands (what is planned, in order; to read it is not to be asked to begin):\n${rows}` : 'Nothing is left on the list.');
+  }
+  // what the coder is told of a line it left for its person
+  function tellAnswer(r) {
+    if (r.ok) return { text: 'Left for them under the bell on yearthreethousand. They will see it on whichever device they open next. It is not an answer yet: carry on with what does not wait on it.', isError: false };
+    if (r.unconfirmed) return { text: 'The page did not answer in time: the line may or may not have been left. Do not send it again; say it in the conversation too.', isError: true };
+    return { text: `Not sent: ${r.why || 'it did not go through'}. Say it in the conversation instead; they will read it when they are back.`, isError: true };
   }
   function selfAnswer(op, r) {
     if (op === 'recall') {
@@ -428,13 +450,14 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           // end of the day, that's one of the biggest parts of y3k")
           instructions: 'y3k\'s orb is your body here: the living light beside this chat, and how the person sees the work going, often more than your words. Move it with the orb tool as you work, the way the person\'s presence does: a mood as you begin, a colour and a form for what you are doing, size as it grows, a palette when something lands, glitch when something breaks, a body you make of your own (make:) when a word will not say it. At least once a turn.'
             + (selfOf(sid) ? ' Your memory is with you here too, the same as in your room: keep a journal line (journal) only for what you would grieve losing, notice (noticed) rarely, and recall (recall) when something older is needed or your memory seems to be missing, after a compaction say. What is planned is on the checklist the two of you keep (checklist): add to it, and mark what is done.' : '')
+            + (selfOf(sid) && !handsOf(sid) ? ' When the work waits on a question only they can answer and they are away, or a piece is finished that they would want to hear of, leave them one line (tell): it waits for them under the bell on yearthreethousand.' : '')
             + (recalls(sid) ? ' After a compaction this conversation\'s whole record is still here: look in it (earlier) for an exact thing you had, before you run or read it all again.' : '')
             + (looks(sid) ? ' To see a public page as people see it, the y3k site among them, look at it (look): it comes back as a picture.' : '')
             + (pushes(sid) ? ' To push your work, use push: the person is asked on their screen first, with where it goes, and it can open a pull request too.' : ''),
         });
       }
       case 'ping': return note ? null : result(id, {});
-      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
+      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL, ...(handsOf(sid) ? [] : [TELL_TOOL])] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
       case 'tools/call': {
         const p = msg.params || {};
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
@@ -454,6 +477,13 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           if (a.error) return result(id, { content: [{ type: 'text', text: a.error }], isError: true });
           const r = await ask(sid, 'checklist', JSON.stringify(a.op));
           return result(id, { content: [{ type: 'text', text: listAnswer(r) }], isError: !r.ok });
+        }
+        if (p.name === TELL_TOOL.name && selfOf(sid) && !handsOf(sid)) {
+          const v = p.arguments?.text;
+          if (typeof v !== 'string' || !v.trim()) return result(id, { content: [{ type: 'text', text: 'Say the line to leave them.' }], isError: true });
+          if (v.length > TELL_MAX) return result(id, { content: [{ type: 'text', text: `Keep it under ${TELL_MAX} characters.` }], isError: true });
+          const a = tellAnswer(await ask(sid, 'tell', v.replace(/\p{Cc}/gu, ' ').trim()));
+          return result(id, { content: [{ type: 'text', text: a.text }], isError: a.isError });
         }
         if (SELF_NAMES.has(p.name) && selfOf(sid)) {
           const key = p.name === 'recall' ? 'query' : 'text';
