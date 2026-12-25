@@ -17,6 +17,11 @@ top, and move "(latest)" to it.*
   again in the first picture. On an M2 Air, in 30 to 45 seconds of scenes never drawn before: at home the longest wait went from 749 ms
   to 50 (a quiet moment); with the processor slowed to a quarter, waits over 50 ms went from ten to three. In the game (the Mac busy) one
   of about 0.2 s is left at the very start, and after it the longest was 40 ms in the last run. Not measured on a real phone.
+- **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
+  which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
+  about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
+- **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
+  called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
 - **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
   its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
   night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
