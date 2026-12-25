@@ -169,7 +169,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   }
 
   // ---- the joining ----------------------------------------------------------
-  const film = (scenes) => ({ title: 'flow', scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
+  const film = (scenes) => ({ title: 'flow', flows: true, scenes, sounds: [], moves: {}, get seconds() { return scenes.reduce((n, s) => n + lasts(s), 0); } });
   async function pump() {
     const r = run; if (!r || r.busy) return;
     r.busy = true;
@@ -181,6 +181,8 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
         try { kept = await stage.load(film([...on, ...add]), moves(), null, was ? stage.carryOne(was, on[0]) : null); } catch (e) { console.warn('[flow]', e); }
         if (run !== r) { kept?.free(); return; }
         if (!kept) { r.fails += 1; if (r.fails >= TRIES) { stop('This device cannot draw it.'); return; } continue; }      // those scenes are let go
+        // what it was about has flown away, and an empty sky is left: the next begins then (the last there is still waits for one)
+        for (const s of add) if (s.gone) s.until = Math.max(5, s.gone);
         kept.open = true;
         if (!was) { r.kept = kept; stage.show(kept, 0, tick); draw(); continue; }
         if (stage.film !== was) { kept.free(); stop(); return; }

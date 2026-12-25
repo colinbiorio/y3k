@@ -601,7 +601,7 @@ function run(lines, m, moves) {
       m[u] = l.at[k[u]] + c * p - s * q; m[v] = l.at[k[v]] + s * p + c * q;
     } else if (l.op === 'grow') { const g = clampN(S(value(l.e, m)), -50, 50); m.x = l.at[0] + (m.x - l.at[0]) * g; m.y = l.at[1] + (m.y - l.at[1]) * g; m.z = l.at[2] + (m.z - l.at[2]) * g;
     } else if (l.op === 'follow') { [m.x, m.y, m.z] = ride(l.way, value(l.e, m), [m.x - l.at[0], m.y - l.at[1], m.z - l.at[2]]);
-    } else if (l.op === 'color') { const by = l.by ? clampN(value(l.by, m), 0, 1) : 1; RGB(l.c).forEach((v, k) => { const n = ['red', 'green', 'blue'][k]; m[n] += (v - m[n]) * by; }); m.hue = -9; }
+    } else if (l.op === 'color') { const by = l.by ? clampN(value(l.by, m), 0, 1) : 1; if (by > 0 && m.hue > -5) [m.red, m.green, m.blue] = wheel(m); RGB(l.c).forEach((v, k) => { const n = ['red', 'green', 'blue'][k]; m[n] += (v - m[n]) * by; }); if (by > 0) m.hue = -9; }
   }
 }
 function wheel(m) { const h = m.hue - Math.floor(m.hue), s = clampN(m.sat, 0, 1); return [0, 2 / 3, 1 / 3].map((o) => { const v = clampN(Math.abs(((h + o) % 1) * 6 - 3) - 1, 0, 1); return 1 + (v - 1) * s; }); }
@@ -637,28 +637,31 @@ const inView = (eye, m) => { const d = [m.x - eye.at[0], m.y - eye.at[1], m.z - 
 // there: what it wrote as dim stays dimmer than what it wrote as bright. But for a blaze, which is all the way: forty dragons
 // packed into a band were fourteen seconds of plain white.
 const SQUARES = 5, WELL = 0.6;
-/** `at(id)`: the mote's place in the scene's stand. → { fit, still, blind }. blind: its eye would see next to nothing. */
+const SEATED = { at: [0, 0, SEAT], q: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
+/** `at(id)`: the mote's place in the scene's stand. → { fit, still, blind, gone }. blind: its eye would see next to nothing for
+ *  most of it. gone: when the last of it has left the picture for good, if that is well before its end. */
 export function rehearse(...a) { const r = rehearsing(...a); for (;;) { const v = r.next(); if (v.done) return v.value; } }
 /** The same, a little at a time, for a page that is drawing something meanwhile. */
 export function* rehearsing(scene, moves, at, count, motes = 180) {
   const n = Math.min(motes, count), dt = 0.05, steps = Math.min(640, Math.ceil((scene.seconds + 1) / dt));
-  const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []), saw = [], glare = [];
+  const ids = Array.from({ length: n }, (_, k) => Math.floor((k + 0.5) * count / n)), far = [], light = Array.from({ length: BANDS + 1 }, () => []), saw = [], glare = [], sat = []; let seen = -1;     // sat: where everything that is lit is, for one that is seen from the seat
   // how many motes between one rest and the next: about a millisecond of work, however heavy the scene
   const rest = Math.max(1, Math.floor(4000 / scene.lines.reduce((w, l) => w + (l.op === 'do' && !moves[l.name] ? 1 : lineWork(l, moves)), 20)));
   for (let j = 0; j < steps; j++) {
-    const sum = new Float64Array(BANDS + 1), t = j * dt, sense = scene.sense?.(t), eye = j % 8 === 0 ? eyeAt(scene, t) : null; let in_ = 0, lit = 0; const cells = new Map();
+    const sum = new Float64Array(BANDS + 1), t = j * dt, sense = scene.sense?.(t), eye = j % 8 === 0 ? eyeAt(scene, t) : null; const looks = j % 8 === 0 ? [] : null; let in_ = 0, lit = 0, there = 0; const cells = new Map();
     for (const [k, id] of ids.entries()) {
       if (k && k % rest === 0) yield;
       const m = moteAt(scene.lines, moves, { id, count, t, seconds: scene.seconds, at: at(id), sense });
       const l = (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(1, m.glow) * m.show * Math.min(1.5, m.size * m.size);
       sum[Math.floor(k / n * BANDS)] += l * BANDS / n; sum[BANDS] += l / n;
-      if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) { far.push(Math.hypot(m.x, m.y, m.z)); lit += 1; const v = eye && inView(eye, m);
+      if (j % 8 === 0 && m.show > 0.05 && m.size > 0.05) { far.push(Math.hypot(m.x, m.y, m.z)); lit += 1; const v = eye && inView(eye, m); if (m.glow > 0.05) { if (v) there += 1; else if (!eye) looks.push([m.x, m.y, m.z]); }
         if (v) {
           in_ += 1; const near = Math.min(1, v.away / SEAT), wide = Math.min(4, m.size) * (scene.grain ?? 1) * (0.45 * Math.sqrt(near) + 0.55) / v.away, c = Math.floor(v.across * SQUARES) * 100 + Math.floor(v.up * SQUARES);
           cells.set(c, (cells.get(c) || 0) + (0.21 * m.c[0] + 0.72 * m.c[1] + 0.07 * m.c[2]) * Math.min(2.5, m.glow) * m.show * wide * wide * count / n);
         }
       }
     }
+    if (there > n * 0.03) seen = t; if (looks && !eye) sat.push(looks);
     light.forEach((b, k) => b.push(sum[k])); if (eye && lit) { saw.push(in_ / lit); let a = 0, b = 0; for (const v of cells.values()) { a += v * v; b += v; } glare.push(b ? a / b : 0); }
     yield;
   }
@@ -668,8 +671,12 @@ export function* rehearsing(scene, moves, at, count, motes = 180) {
   const reach = far.length ? far[Math.floor(far.length * 0.25)] : 0;
   // a scene with an eye of its own says how far off everything is; one that looks at nothing for more than half of it is seen from the seat
   saw.sort((a, b) => a - b); const blind = saw.length > 0 && saw[saw.length >> 1] < 0.03;
-  glare.sort((a, b) => a - b); const g = blind ? 0 : glare[glare.length >> 1] || 0, meter = g ? r2(clampN(Math.min(Math.sqrt(WELL / g), 1.35 / g), 0.05, 1.7)) : 1, up = Math.max(1, meter);
-  return { fit: scene.eye && !blind ? 1 : reach > 9 ? r2(8 / reach) : 1, ...(blind ? { blind } : {}), ...(meter !== 1 ? { meter } : {}), still: light.some((b) => flashes(up > 1 ? b.map((v) => v * up) : b, dt) > 3) };
+  const lit_ = glare.filter((v) => v > 0).sort((a, b) => a - b), g = lit_[lit_.length >> 1] || 0,      // the light there is, while there is any
+    meter = g ? r2(clampN(Math.min(Math.sqrt(WELL / g), 1.35 / g), 0.05, 1.7)) : 1, up = Math.max(1, meter);
+  // from the seat it is seen as far off as that puts it
+  const back = reach > 9 ? 8 / reach : 1; sat.forEach((at, k) => { if (at.filter(([x, y, z]) => inView(SEATED, { x: x * back, y: y * back, z: z * back })).length > n * 0.03) seen = k * 8 * dt; });
+  const gone = seen >= 2 && seen < scene.seconds - 2 ? r2(seen + 0.8) : 0;
+  return { ...(gone ? { gone } : {}), fit: scene.eye && !blind ? 1 : reach > 9 ? r2(8 / reach) : 1, ...(blind ? { blind } : {}), ...(meter !== 1 ? { meter } : {}), still: light.some((b) => flashes(up > 1 ? b.map((v) => v * up) : b, dt) > 3) };
 }
 // The most flashes in any one second: a flash is a rise and a fall, each a tenth of full light or more.
 export function flashes(light, dt) {
@@ -718,7 +725,7 @@ function body(lines) {
       const n = WAY - 1, k = (d) => (l.way.round ? `(j+${d + n})%${n}` : `clamp(j+${d},0,${n})`);
       out.push(`${c}{const vec3 W[${WAY}]=vec3[${WAY}](${l.way.pts.map((p) => `vec3(${p.map(num).join(',')})`).join(',')});float u=${gl(l.e, names)};float f=${l.way.round ? 'fract(u)' : 'clamp(u,0.0,1.0)'}*${n}.0;int j=min(${n - 1},int(f));P=hRide(W[${k(-1)}],W[${k(0)}],W[${k(1)}],W[${k(2)}],f-float(j),P-vec3(${l.at.map(num).join(',')}));}`);
     }
-    else if (l.op === 'color') out.push(`${c}{float b=${l.by ? `clamp(${gl(l.by, names)},0.0,1.0)` : '1.0'};C=mix(C,vec3(${RGB(l.c).map(num).join(',')}),b);H.x=-9.0;K=max(K,b);}`);
+    else if (l.op === 'color') out.push(`${c}{float b=${l.by ? `clamp(${gl(l.by, names)},0.0,1.0)` : '1.0'};if(b>0.0){if(H.x>-5.0)C=hWheel(H);C=mix(C,vec3(${RGB(l.c).map(num).join(',')}),b);H.x=-9.0;K=max(K,b);}}`);
     else if (l.op === 'do') out.push(`${c}{do_${l.name}(t-${num(l.at)}, uI, uR, B.w, P, C, H, E, K);}`);
   }
   return out.join('\n  ');
