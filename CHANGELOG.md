@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Its music** (`src/holo-sound.mjs`; `test/holo-sound.test.mjs`). What a performance sounds like is composed as freely as its shapes. Every
+- **2026-12-25** (latest) — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
+  each began with a typed command that nobody would guess. Now a presence knows what it can begin, and begins it from ordinary words: "dance for me", "can you see me?",
+  "play that again" (`<<begin: flow>>` in its reply). What the person's own words asked for starts. What it thought of by itself is a small card with two buttons, which goes away
+  alone and, once put away, is not followed by another. The page decides which it is, not the reply, since a reply can be moved by a page it has read. Whatever spends more
+  of a plan or opens a camera goes through the same sheet as before. The first time music is played here, once and never again, a card says that it could dance to it; no
+  mind is asked for that. "Stop" ends a performance. The typed commands still work.
+- **2026-12-25** — **Its music** (`src/holo-sound.mjs`; `test/holo-sound.test.mjs`). What a performance sounds like is composed as freely as its shapes. Every
   note of a line used to be the same length, so there were chords going round and no tunes. Now a note has a length of its own (`D4*1.5`), may be struck
   hard (`!`), barely touched (`?`) or slid into (`~`); a line may slow to its end (`slowing`); and a scene may ask for silence, in which what was struck rings
   away. The body can be moved by the tune: `tune` is how high its note is now. In the flow and the duet its first tune is its theme, given back to it each turn,

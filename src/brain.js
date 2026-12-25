@@ -10,6 +10,7 @@ import { THREAD_KEY, keepThread, keptThread, dropThread } from './thread.mjs';
 import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
+import { beginOf } from './begin.mjs';
 import { walkFrom } from './there.mjs';
 import { buildFrom } from './build.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
@@ -596,6 +597,7 @@ function holoOf(h) {
   if (Array.isArray(h.quiet)) o.quiet = h.quiet;      // it has put some of those down
   if (typeof h.living === 'string' && h.living.trim()) o.living = h.living.slice(0, 1200);     // how it moves until it says otherwise
   if (typeof h.place === 'string' && h.place.trim()) o.place = h.place.slice(0, 600);      // where it wants to be (src/places.js)
+  const b = beginOf(`${h.begin?.what || ''} ${h.begin?.with || ''}`); if (b) o.begin = b;      // something it can do with them (src/begin.mjs)
   return Object.keys(o).length ? { holo: o } : {};
 }
 function reachOf(p) {
@@ -737,7 +739,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (HOLO_HINT)
+      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; const b = watched?.begins?.(); if (b) body.begins = b; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
@@ -978,7 +980,7 @@ export async function respondStream(text, { onBuilding, onMood, onText, onForm, 
       if (browse && wait) body.wait = wait;
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse && holo) { body.holo = true; const b = watched?.begins?.(); if (b) body.begins = b; goesOut(text); const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)

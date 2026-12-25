@@ -5,6 +5,7 @@
 // (Two imports, and neither has any of its own: the rooms' names, so a kommand
 // can say background/snowy taiga without this file loading a renderer, and the
 // parts a made form is described in.)
+import { beginOf } from './begin.mjs';
 import { isChange } from './place.mjs';
 import { TONE_NAMES, MAX_TONES, gapOf } from './tone.mjs';
 import { ENVIRONMENTS } from './rooms.mjs';
@@ -1265,9 +1266,10 @@ export function beatSplitter() {
 //   <<living: x += .4*sin(t + y0); when quiet > 30: sigh>>   how it moves from now on (holo.mjs readLiving)
 //   <<becoming: thinking, a loom that never finishes>>   what it turns into by itself (quiet-life.mjs)
 //   <<place: a harbour at dusk>>          the whole world around it (place.mjs, places.mjs)
+//   <<begin: flow>>                       something it can do with them, begun (begin.mjs)
 // Only asks: the composing is a turn of its own (/api/hologram). Never spoken,
 // and its words are kept from being read as colours, as a wait's are.
-const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living|becoming|place)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
+const HOLO_BLOCKS = /<<\s*(hologram|play|movement|living|becoming|place|begin)\s*:(?!\s*:)((?:[^<>]|<(?!<)|>(?!>))+)>>/gi;
 export const HOLO_WISH_MAX = 600;
 export function parseHoloAsk(s) {
   const out = {};
@@ -1279,6 +1281,7 @@ export function parseHoloAsk(s) {
       // two marks in one reply, a walk and a change of light (a real Claude, 25 Dec), are the lines of one
       const now = m[2].trim().slice(0, HOLO_WISH_MAX), lines = (t) => /^walk\b/i.test(t) || isChange(t); if (!out.place) out.place = now; else if (lines(out.place) && lines(now)) out.place = `${out.place}\n${now}`.slice(0, 2 * HOLO_WISH_MAX); continue;
     }     // a place to make, to go back to, or a few lines of the one it is in (place.mjs)
+    if (kind === 'begin') { out.begin ||= beginOf(said) || undefined; if (!out.begin) delete out.begin; continue; }
     if (kind === 'becoming') {      // what its body turns into by itself (quiet-life.mjs)
       const n = /^(rest|thinking|return)\b[\s,:.-]*(.+)$/i.exec(said);
       if (n && !out.become) out.become = { when: n[1].toLowerCase(), what: n[2] };
