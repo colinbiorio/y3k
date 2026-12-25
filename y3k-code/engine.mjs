@@ -5,6 +5,7 @@
 // Transports (http.mjs for the companion, the desktop's IPC host) do nothing but
 // authenticate, pass commands to `handle()` and stream `subscribe()`/`since()`.
 
+import { createEarlier } from './earlier.mjs';
 import { randomBytes, createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -14,6 +15,7 @@ import { createBus, createCoalescer, COALESCED } from './bus.mjs';
 import { createAudit } from './audit.mjs';
 import { describe, KINDS } from './consent.mjs';
 import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, listFiles, matchFiles } from './workspace.mjs';
+import { SITE_MODELS, SITE_EFFORT, countThought, thoughtsPerDay, onPlan, planEnv } from './think-sites.mjs';
 import { PROVIDERS, VIA_OPENCODE, isProvider, isKeyTarget, chooseAuth, checkKey, installCommand, publicCatalog, authState, keyChoice } from './providers.mjs';
 import { hideIn, hideSaid } from './hide.mjs';
 import { resolveBin, reap, liveChildren, liveCount } from './proc.mjs';
@@ -44,7 +46,7 @@ import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.52';   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.55';   // 0.3.55: AIRDEN MAY THINK HERE: 4irden.com may ask for a thought on the person's own sign-in, with their yes, and for nothing else (http.mjs THINK_ORIGINS). 0.3.54 (24 Dec 2026): A WALK THROUGH WHERE THE LIFE HAS LIVED, and who stands where in it: life.walk, life.place (walk.mjs).   // 0.3.53 (24 Dec 2026): THE CODER LOOKS EARLIER: `earlier` searches its own conversation's record for the exact thing a summary lost (earlier.mjs).   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -292,6 +294,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     selfOf: (sid) => !!sessions.get(sid)?.self,
     // the presence's hands (0.3.27) are given the look, a public page as a picture (look.mjs, below)
     handsOf: (sid) => !!sessions.get(sid)?.hands, look: (sid, a) => looker.shoot({ sid, ...a }),
+    // a kode conversation's own record, searched by the coder in it (0.3.53, earlier.mjs)
+    earlier: (sid, q) => earlier.search(sid, q),
     // and the push (0.3.35), their work to its GitHub repository with the person's yes (outward.mjs, below)
     push: (sid, a, o) => {
       const s = sessions.get(sid);
@@ -302,6 +306,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   const selves = new Map();   // sid → cleanSelf
   // whose each conversation is (ownerHash), from the index and every session begun since; null for one begun before
   const owners = new Map();
+  const earlier = createEarlier({ fileOf: (sid) => eventsFile(sid), meta: (sid) => ({ ownerH: owners.get(sid) || null, aside: !!sessions.get(sid)?.aside }) });
   const ownerOf = (sid) => (typeof sid === 'string' ? owners.get(sid) || null : null);
   const withOrb = (m, sid) => {
     const base = door();
@@ -565,8 +570,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     detected[id] = { ...d, account: { state: 'signed-out', method: d.account?.method ?? null } };
     emit({ type: 'provider.status', providers: catalog() });
   }
-  async function cannotGetIn(id) {
-    const state = () => authState(id, { config: store.config(), secrets: store.secrets(), detected });
+  async function cannotGetIn(id, cfg = () => store.config()) {
+    const state = () => authState(id, { config: cfg(), secrets: store.secrets(), detected });
     if (state() !== 'signed-out' && state() !== 'needs-key') return null;
     await detectOne(id).catch(() => {});
     emit({ type: 'provider.status', providers: catalog() });
@@ -686,39 +691,52 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   // One turn of thinking for the presence, through the client the person signed
   // in to. Asked once per client on this computer; then each turn is the
   // client run once, with no tools, in an empty folder. Two at a time at most.
-  let thinking = 0;
+  let thinking = 0;       // the presence's own, two at most
+  let siteThinking = 0;   // a thinking site's, one at most, in a slot of its own (think-sites.mjs)
   const askingThink = new Map();   // provider → the question on its way (asked once, not per turn)
   // The words of each turn so far, by the tag the page gave it (the site's job
   // id), so the page can pass them on while the turn is still going
   // ('brain.partial'). Gone when the turn ends; never more than two at once.
   const partials = new Map();
-  async function think({ provider, system, prompt, model, effort, tag, image }) {
+  // each site reads only its own thoughts, whatever tag it names
+  const tagOf = (tag, ctx) => (typeof tag === 'string' && tag ? `${ctx?.think || ''}|${tag}` : null);
+  async function think({ provider, system, prompt, model, effort, tag, image }, ctx = {}) {
     const p = PROVIDERS[provider];
     if (!THINKERS.includes(provider)) return { ok: false, code: 'unsupported', error: `${p?.label || 'That tool'} cannot think for your presence yet: only Claude Code can, with no tools.` };
     if (!detected[provider]) await detectOne(provider);
     const d = detected[provider];
     if (!d?.installed) return { ok: false, code: 'not-installed', error: `${p.label} is not installed on this computer.`, install: installCommand(provider) };
-    const why = await cannotGetIn(provider);
+    // a thinking site is held to the person's own sign-in, whatever was chosen for y3kode (think-sites.mjs)
+    const site = ctx.think || null;
+    if (site && !SITE_MODELS.includes(model || '')) return { ok: false, code: 'not-allowed', error: 'This site may not choose that model.' };
+    const cfg = () => (site ? { ...store.config(), auth: keyChoice(store.config(), provider, false) } : store.config());
+    const why = await cannotGetIn(provider, cfg);
     if (why) return why;
-    const auth = chooseAuth(provider, { config: store.config(), secrets: store.secrets() });
+    const auth = chooseAuth(provider, { config: cfg(), secrets: store.secrets() });
     if (auth.error) return { ok: false, code: auth.code, error: auth.error };
-    if (!store.config().ownBrain?.[provider]) {
+    if (site && !onPlan(detected[provider]?.account, env)) return { ok: false, code: 'no-plan', error: 'Claude Code here is not signed in with a Claude plan.' };
+    // (a site that may only think was given its yes, by name, when it connected: http.mjs thinkOnly)
+    if (!site && !store.config().ownBrain?.[provider]) {
       if (!askingThink.has(provider)) askingThink.set(provider, ask('brain.own', { label: p.label }).finally(() => askingThink.delete(provider)));
       if (!(await askingThink.get(provider))) return { ok: false, code: 'declined', error: 'Not allowed on the computer.' };
       store.setConfig({ ownBrain: { ...(store.config().ownBrain || {}), [provider]: true } });
     }
     if (thinking >= 2) return { ok: false, code: 'busy', error: 'Your presence is already thinking twice over — try again in a moment.' };
-    thinking++;
-    const keyed = typeof tag === 'string' && tag ? tag : null;
+    if (site) {
+      if (siteThinking >= 1) return { ok: false, code: 'busy', error: 'One thought at a time — try again in a moment.' };
+      if (!countThought(store, site, now())) return { ok: false, code: 'daily', error: `That was today's ${thoughtsPerDay(store.config())} thoughts for this site.` };
+      siteThinking++;
+    } else thinking++;
+    const keyed = tagOf(tag, ctx);
     try {
       if (keyed) partials.set(keyed, '');
-      const r = await thinkWithClaude({ bin: d.bin, env: claude.claudeEnv(env, { auth: auth.method, apiKey: auth.key }), tmpDir: join(store.tmpDir, 'brain'), system, prompt, model, effort, image,
+      const r = await thinkWithClaude({ bin: d.bin, env: claude.claudeEnv(site ? planEnv(env) : env, { auth: auth.method, apiKey: auth.key }), tmpDir: join(store.tmpDir, 'brain'), system, prompt, model, effort: site ? SITE_EFFORT : effort, image: site ? undefined : image,
         ...(keyed ? { onPart: (t) => partials.set(keyed, t) } : {}) });
-      audit.write('brain.complete', { provider, chars: prompt.length, ok: r.ok, code: r.code || null });
+      audit.write('brain.complete', { provider, chars: prompt.length, ok: r.ok, code: r.code || null, ...(site ? { site } : {}) });
       if (r.code === 'signed-out' && auth.method === 'subscription') sawSignedOut(provider);
       return r;
     } finally {
-      thinking--;
+      if (site) siteThinking--; else thinking--;
       // a turn that threw is over too: its words are not left "still coming" (a second reader, 2026-11-08)
       if (keyed) partials.delete(keyed);
     }
@@ -1545,7 +1563,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (r && ok && Number.isFinite(t) && r.op !== 'recall') sessions.get(r.sid)?.emit({ type: 'self.kept', kind: r.op, t, text: String(text || '').slice(0, 600) });
       return { ok: !!r };
     },
-    'brain.complete': async (c) => think(c),
+    'brain.complete': async (c, ctx) => think(c, ctx),
     'computer.status': async (c) => computer.status(c),
     'computer.look': async (c) => computer.look(c),
     'computer.act': async (c, ctx) => computer.act(c, ctx),
@@ -1558,13 +1576,15 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     'life.do': async (c) => life.act(c),
     'life.dream': async (c) => life.dream(c),        // asleep: a scene of a day it lived (dream.mjs)
     'life.picture': async (c) => life.picture(c),
+    'life.walk': async (c) => life.walk({ id: c.to, of: c.of, n: c.n, from: c.from }),   // the places it has lived in (walk.mjs)
+    'life.place': async (c) => life.place({ id: c.place, light: c.light }),
     'life.remember': async (c) => life.remember(c),  // what a line said to its presence brings back of it (dream.mjs)
     'life.stop': async () => life.stop('you let it rest', { door: true }),   // the page's ask: it may reach a life another hand lives here (life.mjs)
     // what a turn has said so far (done: the turn is over or never was)
     'hours.set': async (c) => hours.set(c),
     'hours.off': async () => hours.off(),
     'hours.status': async () => ({ ok: true, ...hours.status() }),
-    'brain.partial': async ({ tag }) => (partials.has(tag) ? { ok: true, text: partials.get(tag), done: false } : { ok: true, text: '', done: true }),
+    'brain.partial': async ({ tag }, ctx) => (partials.has(tagOf(tag, ctx)) ? { ok: true, text: partials.get(tagOf(tag, ctx)), done: false } : { ok: true, text: '', done: true }),
     'engine.update': async (c) => updater.run(c),
     'mcp.add': async (c) => {
       const chk = checkServer(c);
@@ -1733,7 +1753,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   return {
     epoch: bus.epoch, get seq() { return bus.seq; }, since: bus.since, subscribe: bus.subscribe,
-    handle, hello, ask, shutdown, notice, detectAll, audit, orb, ownerOf, ownerHash,
+    handle, hello, ask, thoughtsPerDay: () => thoughtsPerDay(store.config()), shutdown, notice, detectAll, audit, orb, ownerOf, ownerHash,
     get sessionCount() { return sessions.size; }, liveChildren: liveCount,
   };
 }

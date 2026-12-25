@@ -14,9 +14,10 @@ export const ZOOM = { min: 2, max: 12, start: 5.5 };
 // found (until it has, its button beckons: view.js)
 export const cleanLevel = (n) => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 1);
 // where the body is: the void, or the first place of the map, Lord Howe Island (the map tab, menu.js)
-export const PLACES = ['void', 'island'];
+// (and the town a life has lived in, town.js, where there is one)
+export const PLACES = ['void', 'island', 'town'];
 export const cleanPlace = (p) => (PLACES.includes(p) ? p : 'void');
-export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false });
+export const freshState = () => ({ mode: 'survival', light: 'pale', zoom: ZOOM.start, kind: FIRST_KIND, looks: cleanLooks(null), building: 'shelter', level: 1, place: 'void', weapon: 'ring', bodyMet: false, beside: true });
 
 export function loadState(storage) {
   const s = freshState();
@@ -32,12 +33,13 @@ export function loadState(storage) {
   s.level = cleanLevel(kept.level);
   s.place = cleanPlace(kept.place);
   s.weapon = cleanWeapon(kept.weapon);
+  s.beside = kept.beside !== false;             // does the person's own AI walk with them (beside.js)
   // found: said so, or (kept from before this was kept) a body of another kind than the first was chosen
   s.bodyMet = kept.bodyMet === true || (typeof kept.kind === 'string' && cleanKind(kept.kind) !== FIRST_KIND);
   return s;
 }
 export function saveState(storage, s) {
-  try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet })); return true; } catch { return false; }
+  try { storage?.setItem?.(STATE_KEY, JSON.stringify({ mode: s.mode, light: s.light, zoom: Math.round(s.zoom * 100) / 100, kind: cleanKind(s.kind), looks: cleanLooks(s.looks), building: cleanBuilding(s.building), level: cleanLevel(s.level), place: cleanPlace(s.place), weapon: cleanWeapon(s.weapon), bodyMet: !!s.bodyMet, beside: s.beside !== false })); return true; } catch { return false; }
 }
 
 // (which of the tab's two worlds it opens on is which.js's: the page asks that before any of the game is fetched)

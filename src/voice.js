@@ -167,7 +167,7 @@ export async function setHearsHere(on, { R = SpeechRecognition, waitMs = 300000 
   } catch { return false; }
 }
 
-export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS, silenceOf = null }) {
+export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice, onMicError, endSilenceMs = END_SILENCE_MS, silenceOf = null, keepsSound = null }) {
   const sttSupported = Boolean(SpeechRecognition);
   let recog = null;
   let listening = false;
@@ -202,7 +202,9 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     if (micStream) releaseMic();
     const since = letGo;
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    // (a browser's noise filter takes out music, breath and a sigh, which are part of how something was said)
+    const how = !!keepsSound?.();
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: how ? { noiseSuppression: false } : true }); }
     catch { return false; }
     // let go of since, or another listen opened one first: this one is closed at once
     if (since !== letGo || micStream) { stream.getTracks().forEach((t) => t.stop()); return !!micStream; }
@@ -212,7 +214,27 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     meterAnalyser = ctx.createAnalyser();
     meterAnalyser.fftSize = 512;
     meterSrc.connect(meterAnalyser); // read-only: never connected to destination
+    if (how) keepSound(ctx, meterSrc);
     return true;
+  }
+  // THE SOUND OF THE LINE BEING SAID (sound.mjs), held in this page's memory only while the person has agreed to it: the
+  // last half minute at most, let go as each line is taken, and when the microphone closes.
+  let ear = null, heardSound = [];
+  async function keepSound(ctx, src) {
+    try {
+      await ctx.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
+      if (meterSrc !== src) return;                      // closed while that was loading
+      ear = new AudioWorkletNode(ctx, 'y3k-ear', { numberOfInputs: 1, numberOfOutputs: 0 });
+      ear.port.onmessage = (e) => { if (!keepsSound?.()) { heardSound = []; return; } heardSound.push(e.data); if (heardSound.length > 300) heardSound.shift(); };
+      src.connect(ear);
+    } catch { ear = null; }                              // no worklets here: the words alone, as before
+  }
+  /** the samples since the last time (16,000 a second), or null; they are gone from here once taken */
+  function takeSound() {
+    const parts = heardSound; heardSound = [];
+    if (!parts.length) return null;
+    const all = new Float32Array(parts.length * 1600); parts.forEach((p, i) => all.set(p, i * 1600));
+    return all;
   }
   // EVERY METER HANDS TWO NUMBERS ON (2026-10-22): the level it always did,
   // and the voice's dominant frequency from the same analyser's spectrum
@@ -238,7 +260,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     letGo += 1;
     stopMeter();
     try { meterSrc?.disconnect(); meterAnalyser?.disconnect(); } catch { /* ignore */ }
-    meterSrc = null; meterAnalyser = null;
+    meterSrc = null; meterAnalyser = null; if (ear) ear.port.onmessage = null; ear = null; heardSound = [];
     micStream?.getTracks().forEach((t) => t.stop());
     micStream = null;
   }
@@ -270,7 +292,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let interim = '';
     let done = false;
     let quiet = 0;
-    let spoke = false;
+    let spoke = false, worded = false;
     const mine = recog;
     const finish = () => {
       if (done) return;
@@ -279,7 +301,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       const text = (finalText + interim).trim();
       if (text) wordless = 0;
       else if (here && spoke && ++wordless === 3) onNotice?.(HERE_WHY.wordless);
-      if (text) onTranscript?.({ text, final: true });
+      if (text && taken !== mine) onTranscript?.({ text, final: true });
       if (recog === mine) stopListening();
     };
     // no word for END_SILENCE_MS: the person has finished; the browser hands over what it
@@ -291,6 +313,8 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
 
     recog.onspeechstart = () => { spoke = true; };
     recog.onresult = (e) => {
+      if (taken === mine) return;
+      if (!worded) { worded = true; heardSound = heardSound.slice(-40); }   // the sound of the line begins about here, or with the laugh before it, and not with the door that shut a minute ago
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
@@ -311,8 +335,11 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     recog.start();
   }
 
-  function stopListening() {
+  // taken: what it has heard of this line is in hand already (main.js mayCut), so its end hands nothing over again
+  let taken = null;
+  function stopListening({ taken: has = false } = {}) {
     if (!listening) return;
+    if (has) taken = recog;
     listening = false;
     try { recog?.stop(); } catch { /* already stopped */ }
     recog = null;
@@ -347,15 +374,17 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       try { mine.start(); } catch { rec = null; }
     }
     // its level, for a voice over its own (cutin.mjs createStartle): the meter the listen before it opened, read and not shown
-    const buf = new Float32Array(512);
+    let ears = null;   // (its own, a whole tick long: the meter's looks at a hundredth of a second)
+    const buf = new Float32Array(2048);
     const feel = onDb && !off ? setInterval(() => {
-      if (!meterAnalyser || off) return;
-      meterAnalyser.getFloatTimeDomainData(buf);
+      if (!meterSrc || off) return;
+      if (!ears) { ears = getCtx().createAnalyser(); ears.fftSize = 2048; meterSrc.connect(ears); return; }
+      ears.getFloatTimeDomainData(buf);
       let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
       onDb(20 * Math.log10(Math.max(1e-6, Math.sqrt(s / buf.length))));
     }, 40) : 0;
     again = setTimeout(open, 120);   // (once the listen before it has let go of the microphone)
-    return { stop() { off = true; clearInterval(feel); clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
+    return { stop() { off = true; clearInterval(feel); if (ears) { try { meterSrc?.disconnect(ears); } catch { /* already let go */ } } clearTimeout(quiet); clearTimeout(again); const r = rec; rec = null; try { r?.abort ? r.abort() : r?.stop(); } catch { /* already over */ } } };
   }
 
   // A failed /api/voice/tts. When the service said no, the reason is kept for
@@ -472,6 +501,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     let working = false;
     let cancelled = false;    // stop() called — abandon everything in flight
     let notified = false;     // onEnd fired once (from finish OR stop, never both)
+    let ownWave = null; const ownBuf = new Float32Array(2048);   // (loud(): its own, since the meter's is a hundredth of a second)
     let paused = false;       // hold() called: it waits, in the middle of a word, for carry() or stop()
     const kept = [];          // pushed while it waited
     const said = [];          // { text, at, long, upTo }: every piece, in order; `at` once its sound began
@@ -543,7 +573,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
           }
           if (cancelled) break; // stopped while the chunk was in flight — don't schedule it
           if (ctx.state === 'suspended' && !paused) await ctx.resume();
-          if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); }
+          if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); meterLoop(); ownWave = ctx.createAnalyser(); ownWave.fftSize = 2048; analyser.connect(ownWave); }
           const src = ctx.createBufferSource();
           src.buffer = audioBuf;
           src.connect(analyser);
@@ -592,6 +622,13 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       },
       /** its voice is sounding now */
       aloud: () => !paused && !cancelled && said.some((p) => p.at !== null && (p.long ? ctx.currentTime >= p.at && ctx.currentTime < p.at + p.long : p.upTo < p.text.length)),
+      /** how loud it is this moment, in dB, where the page plays it itself; undefined when the browser speaks */
+      loud() {
+        if (!ownWave || window.speechSynthesis?.speaking) return undefined;
+        ownWave.getFloatTimeDomainData(ownBuf);
+        let s = 0; for (const v of ownBuf) s += v * v;
+        return 20 * Math.log10(Math.max(1e-6, Math.sqrt(s / ownBuf.length)));
+      },
       /** everything given to it to say, spoken yet or not: what may come back from the speakers */
       saying: () => said.map((p) => p.text).join(' '),
       /** what it has not said aloud yet, of all it was given */
@@ -662,6 +699,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
     startListening,
     stopListening,
     overhear,
+    takeSound,
     releaseMic, // free the persistent mic when a voice session fully ends
     toggle() { listening ? stopListening() : startListening(); },
     speak,

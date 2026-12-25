@@ -28,7 +28,7 @@ import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsR
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
   hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../y3k-code/orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -508,7 +508,7 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   const kode = denyRules('/cfg');
   assert.deepEqual(Object.keys(kode), ['permissions']);
   assert.deepEqual(Object.keys(kode.permissions), ['deny', 'allow']);
-  assert.deepEqual(kode.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS]);
+  assert.deepEqual(kode.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS, EARLIER_TOOL_ID]);
   // (kode's key-folder rules are anchored at the root as well since 8 Dec 2026: written with one slash they matched nothing)
   assert.ok(kode.permissions.deny.includes('Read(//cfg/**)') && !kode.permissions.deny.some((r) => /\.env|shot/.test(r)));
   assert.deepEqual(denyRules('/cfg', { hands: null }), kode);
@@ -527,8 +527,9 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   // never every fetch, and never the look by rule: an allow rule answers before a card or auto mode's review does.
   // THE PUSH (0.3.35) is allowed by rule, for the hands alone: its yes is the person's own, on the engine's card
   // (outward.mjs), so Claude Code does not ask a second time, and auto mode's review does not stand in for it
-  assert.deepEqual(h.permissions.allow, [...kode.permissions.allow, PUSH_TOOL_ID, 'WebFetch(domain:yearthreethousand.com)', 'WebFetch(domain:www.yearthreethousand.com)', 'WebSearch']);
+  assert.deepEqual(h.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS, PUSH_TOOL_ID, 'WebFetch(domain:yearthreethousand.com)', 'WebFetch(domain:www.yearthreethousand.com)', 'WebSearch']);
   assert.ok(!kode.permissions.allow.includes(PUSH_TOOL_ID), 'kode\'s coder has no push tool, and no rule for one');
+  assert.ok(!h.permissions.allow.includes(EARLIER_TOOL_ID), 'the hands have no look at the record');
   assert.ok(!h.permissions.allow.includes('WebFetch') && !h.permissions.allow.some((r) => /^WebFetch\(domain:\*/.test(r)), 'every fetch allowed');
   assert.ok(!h.permissions.allow.includes(LOOK_TOOL_ID), 'the look allowed by rule, whatever the address');
   assert.deepEqual(siteHosts(), SITE_ORIGINS.map((o) => new URL(o).hostname), 'the site\'s hosts are the door\'s own list, not a second one');
@@ -1370,7 +1371,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   await ok('the hands have the look; kode\'s conversation does not; an address it will not open is refused plainly', async () => {
     const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
     assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'look', 'push']);   // (and the push, 0.3.35)
-    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist']);
+    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier']);
     const call = (sid, url) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'look', arguments: { url } } });
     const no = await call(hands, 'http://127.0.0.1:5173/');
     assert.equal(no.result.isError, true);
@@ -1776,7 +1777,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.equal(r.ok, true, r.error);
     const { file, json } = settingsOf(await spawnOf(r));
     assert.deepEqual(json.permissions, denyRules(store.dir).permissions);
-    assert.deepEqual(json.permissions, { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS] });
+    assert.deepEqual(json.permissions, { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS, EARLIER_TOOL_ID] });
     assert.ok(!existsSync(join(dirname(file), HOOK_FILE)));
     // WHAT TO KEEP (0.3.29): one hook and no other, for the compactions Claude Code makes by itself, printing kode's words
     assert.deepEqual(Object.keys(json), ['permissions', 'hooks']);
@@ -2197,8 +2198,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.52 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
-    assert.equal(VERSION, '0.3.52');   // (the checklist's tool, 23 Dec 2026)
+  await ok('the engine is 0.3.55 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
+    assert.equal(VERSION, '0.3.55');   // (the checklist's tool, 23 Dec 2026)
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

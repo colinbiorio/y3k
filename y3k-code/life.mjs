@@ -35,6 +35,7 @@ import { join, resolve } from 'node:path';
 import { spawnChild, stopChild, ndjson } from './proc.mjs';
 import { claudeEnv } from './adapters/claude.mjs';
 import { createDream } from './dream.mjs';
+import { createWalk } from './walk.mjs';
 
 export const IDLE_MS = 10 * 60 * 1000;
 export const MOVES = ['forward', 'back', 'left', 'right', 'up', 'down', 'stay'];
@@ -93,6 +94,7 @@ export function createLife({ ask, audit, env = process.env, config = () => ({}),
   // where the life is kept: lucid's own folder, or where its flags say (a test's scratch life never dreams the real one)
   const kept = () => { const a = extraArgs(env), i = a.indexOf('--life'), eq = a.find((x) => x.startsWith('--life=')); return resolve(at().dir, eq ? eq.slice(7) : (i >= 0 && a[i + 1]) || 'life'); };
   const memories = createDream({ dir: kept });
+  const streets = createWalk({ dir: kept, life: memories.life });
   const running = () => !!child && child.exitCode == null && child.signalCode == null;
 
   // the watchdog: a life nobody has looked at for idleMs rests
@@ -229,5 +231,8 @@ export function createLife({ ask, audit, env = process.env, config = () => ({}),
 
   // what a line said to its presence in the room brings back of it (dream.mjs remember)
   const remember = (c) => memories.remember(c);
-  return { status, start, state, act, stop, dream, picture, remember, dispose };
+  // …and the places it has lived in, to walk through (walk.mjs)
+  const walk = (c) => streets.walk(c);
+  const place = (c) => streets.view(c);
+  return { status, start, state, act, stop, dream, picture, remember, walk, place, dispose };
 }

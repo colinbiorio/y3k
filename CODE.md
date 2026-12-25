@@ -170,6 +170,17 @@ session each time it is used. With no key, an account thinks on Claude Code by
 default only on a y3kode it paired in this browser or chose on this device. Only
 clients with a verified no-tools mode are offered (Claude Code today).
 
+**airden too, and only this (y3kode 0.3.55).** 4irden.com, Colin's other home
+for an AI, may ask the engine for the same one thought (`http.mjs`
+`THINK_ORIGINS`). It pairs by asking, and the yes on the computer names it; its
+token is of a kind of its own, good from that origin alone, and opens four
+things: a hello that says y3kode is here and can think, `brain.complete`,
+`brain.partial` for its own thoughts, and giving the token back. No session,
+folder, command or event stream, and nothing about them in what it is told.
+What one yes can come to is held here (`think-sites.mjs`), out of the site's
+reach: 200 thoughts a day, one at a time and never in the presence's place, the
+five models it offers at one effort, and the person's plan, never a key.
+
 ## the handoff between orion and the coder
 
 Not a context dump. When a session starts, the person may let their presence
@@ -355,7 +366,9 @@ asked of the page (`self.ask`), the first page of the account to claim it
 (`self.claim`) carries it to the site and answers (`self.done`), and a line
 kept is said to the conversation (`self.kept`) and drawn under the composer
 with a strike; what a recall finds goes to the coder alone. No page, nothing
-kept. The page asks the site for the account's tag first (`bindOnly`), and
+kept. (`earlier`, beside them and for every kode conversation, asks no page: it
+searches the conversation's own record on this computer, `earlier.mjs`.)
+The page asks the site for the account's tag first (`bindOnly`), and
 every command and its event stream carry it (`owner`): a conversation begun
 with it is listed, reached, resumed, forked and heard only with it
 (`ownerHash`, kept as a hash). The boundary this holds is the site's account,

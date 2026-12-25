@@ -486,6 +486,7 @@ function openBrainPane({ pick = null, kept = null, inUse = null, own = null, her
     // how fast it writes (speed.js, 2026-10-19): the pane's Speed section, standing still here
     speedShown: () => true, setSpeedShown() {}, recentSpeeds: () => [], speedsByModel: () => [], fmtRate: String, fmtSec: String,
     testSpeed: async () => [], testModels: () => [], engineCmd: async () => ({ ok: false }), tabOf: () => null,
+    breaksIn: () => false, setBreaksIn: (v) => v, howOn: () => null, setHow: (v) => v, soundOn: () => false, setSound: (v) => v, HOW_SAID: '', SOUND_SAID: '',   // (mayi.mjs, sound.mjs)
     hearsHere: () => false, canHearHere: () => false, setHearsHere: async () => false,   // the sound kept on this device (voice.js)
     livedOn: () => false, setLived: () => false, LIVED_SAID: '',   // days it lived in lucid (lived.mjs)
     // the one-click OpenRouter key (2026-10-26): the press, and how a free model is chosen and said
@@ -1459,7 +1460,7 @@ await ok('wear() puts on a whole body: everything the last one set goes back to 
 // strangerInWindow since 7 Dec: each turn asks whether its window holds a
 // page it read, brain.js, before it is sent)
 const makeHandle = new Function('d', `
-  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false, lived = { for: () => null };
+  const { voice, camera, social, tend, runReply, respondStream, goLiveAndPublish, window, showInvite, windows, talk, browsesHere, strangerInWindow, handsHere = () => false, thereOf = () => null, asksToSee = () => false, looksTo = () => null, hearing, body, document, history, clearCaption, $, openSites, holos, naming } = d; const voiceMode = false, lived = { for: () => null };
   // (queued since 7 Dec 2026: a page held while they spoke goes with their words, main.js pageTurn;
   // lastSaid and roomHands since 10 Dec: its hands from its room, src/room-hands.js;
   // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)
@@ -1473,7 +1474,7 @@ await ok('a line typed in a tab that is not broadcasting stays in that tab', asy
     const words = [];
     const { handle } = makeHandle({
       voice: { isListening: () => false, stopListening() {} }, camera: { captureFrame: () => null },
-      social: { isHosting: () => hosting, publishWords: (h, t) => words.push([h, t]), publishMonologue() {} },
+      social: { there: () => null, walk() {}, isHosting: () => hosting, publishWords: (h, t) => words.push([h, t]), publishMonologue() {} },
       // heard: since 6 Dec 2026 handle() tells the komputer the person spoke (tend.js, THE FLOOR IS TAKEN TO SPEAK)
       tend: { isAlive: () => false, noteChat() {}, heard() {} }, runReply: async () => ({ speech: 'ok', local: false }), respondStream() {},
       goLiveAndPublish() {}, window: { dispatchEvent() {} }, showInvite() {}, windows: { monoAppend() {} },
@@ -1487,7 +1488,7 @@ await ok('a line typed in a tab that is not broadcasting stays in that tab', asy
   for (const [sign, reply, want] of [['talk', { notMe: true, speech: '' }, []], ['talk', { speech: 'ok' }, ['at the answer']], ['name', { speech: 'ok' }, ['before']]]) {
     const at = []; let phase = 'before';
     const { handle } = makeHandle({
-      voice: { isListening: () => false, stopListening() {} }, camera: { captureFrame: () => null }, social: { isHosting: () => true, publishWords: () => at.push(phase), publishMonologue() {} },
+      voice: { isListening: () => false, stopListening() {} }, camera: { captureFrame: () => null }, social: { there: () => null, walk() {}, isHosting: () => true, publishWords: () => at.push(phase), publishMonologue() {} },
       tend: { isAlive: () => false, noteChat() {}, heard() {} }, goLiveAndPublish() {}, window: { dispatchEvent() {} }, showInvite() {}, windows: { monoAppend() {} },
       respondStream: async (t, cb) => { phase = 'at the answer'; if (reply.speech) { cb.onText('o'); cb.onText('k'); } return reply; }, runReply: async (call) => call({ onText() {} }),
       talk: { heard() {}, reach() {}, sent() {} }, browsesHere: () => true, strangerInWindow: () => false, room: { presence: { handle: 'orion' }, mode: 'host' },

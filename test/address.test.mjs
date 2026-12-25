@@ -179,7 +179,7 @@ const fnOf = (name) => { const at = MAIN.search(new RegExp('\\n(async )?function
 await ok('a line let go reaches nothing: no turn, no queue, no line in the column; the microphone opens again; a tap answers it, for nine seconds', () => {
   const from = MAIN.indexOf('  onTranscript: ({ text, final }) => {'), to = MAIN.indexOf('\n  },\n', from);
   const log = []; const timers = []; let tap = null;
-  const page = new Function('d', `
+  const page = new Function('d', `const sounded = () => {}, mayCut = { part() {}, end() {} };
     const { log, timers, hearing, voice, history, toastTo, document, $ } = d;
     let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null;
     let wonderTimer = 0; const PASSED_MS = 9000, WONDER_MS = 16000, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {}, setTimeout = (fn, ms) => timers.push([ms, fn]), clearCaption = () => {}, showCaption = (t) => log.push('caption ' + t), presenceName = () => 'Orion';
@@ -189,7 +189,7 @@ await ok('a line let go reaches nothing: no turn, no queue, no line in the colum
     ${fnOf('spokenLine')}
     const on = ({ ${MAIN.slice(from, to)}\n} }).onTranscript;
     return { on, onListenEnded, set interim(v) { lastInterim = v; heardThisListen = false; } };`)({ log, timers,
-    hearing: { part() {}, judge: (t) => ({ to: !/Sarah/.test(t) }), corrected: () => log.push('learned') }, voice: { stopListening() {} },
+    hearing: { part() {}, judge: (t) => ({ to: !/Sarah/.test(t) }), corrected: () => log.push('learned') }, voice: { stopListening() {}, takeSound: () => null },
     history: { drop: (w, t) => log.push(`dropped ${t}`) }, toastTo: (m, ms, go) => { log.push('note'); tap = go; assert.equal(ms, 9000); },
     document: { body: { classList: { contains: () => true } } }, $: () => ({ classList: { remove() {} } }) });
   const run = () => { const l = log.splice(0); return l; };
@@ -219,7 +219,7 @@ await ok('wondering, on the page: the body tilts, the microphone opens again, an
     const log = [], d = { log, tap: null, late: null, hearing: createHearing({ name: () => 'Orion' }) }; d.hearing.open();
     d.on = new Function('d', `const { log, hearing } = d; let voiceMode = true, busy = false, heardThisListen = false, lastInterim = '', dictation = null, passedAlready = false, room = null, wonderTimer = 0;
       const PASSED_MS = 9000, WONDER_MS = 16000, setTimeout = (fn, ms) => { if (ms === WONDER_MS) d.late = fn; else if (ms === 300) fn(); return 1; }, clearTimeout = () => {}, body = { beat: (k, n) => log.push(k + ' ' + n) }, setMoodTag = () => {};
-      const clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
+      const sounded = () => {}, mayCut = { part() {}, end() {} }, clearCaption = () => {}, showCaption = () => {}, presenceName = () => 'Orion', history = { drop() {} }, voice = { stopListening() {}, takeSound: () => null, isListening: () => false }, document = { body: { classList: { contains: () => true } } }, $ = () => ({ classList: { remove() {} } });
       const toastTo = (m, ms, go) => { log.push('asks'); d.tap = go; }, computerLine = () => false, handle = (t) => { busy = true; log.push('turn ' + t); }, queueMessage = () => {}, flushQueued = () => false, tryHandsBack = () => false, waits = null, armListen = () => log.push('listens');
       ${fnOf('wonderAt')}
       ${fnOf('passedBy')}
@@ -243,10 +243,10 @@ await ok('the microphone opens only on a yes, said in the words of the terms; sw
   assert.match(fnOf('micAgreed'), /kind: 'microphone', terms: 'terms-hearing'/);
   const at = MAIN.indexOf("$('chat-voice').addEventListener('click', (ev) => {"), end = MAIN.indexOf('\n});\n', at) + 5;
   const log = []; let press = null, answer = null;
-  new Function('d', `const { log, voice, airden, micAgreed, $ } = d; let voiceMode = false, busy = false, dictation = null;
+  new Function('d', `const { log, voice, airden, micAgreed, $ } = d, howAgreed = async () => {}, askSound = () => {}; let voiceMode = false, busy = false, dictation = null;
     const dismissHint = () => {}, showCaption = () => {}, chatInput = {}, toast = () => {}, startVoiceMode = () => { voiceMode = true; log.push('on'); }, stopVoiceMode = () => { voiceMode = false; log.push('off'); };
     ${MAIN.slice(at, end)}`)({ log, voice: { sttSupported: true }, airden: { stop: () => log.push('quiet') }, micAgreed: async () => { log.push('asked'); return answer; }, $: () => ({ addEventListener: (_, fn) => { press = fn; } }) });
-  const run = async (a) => { answer = a; press({ isTrusted: true }); await null; await null; return log.splice(0); };
+  const run = async (a) => { answer = a; press({ isTrusted: true }); await new Promise((r) => setTimeout(r, 5)); return log.splice(0); };
   assert.deepEqual(await run(null), ['asked']);
   assert.deepEqual(await run(false), ['asked']);
   assert.deepEqual(await run('once'), ['asked', 'quiet', 'on']);
