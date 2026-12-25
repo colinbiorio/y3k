@@ -55,7 +55,7 @@ export function unpackRaw(u, step) {
 }
 
 // ---- lands under the sea's level with no sea in them: [south, north, west, east]
-export const DRY = [[29.5, 33.5, 35.2, 35.8], [36, 48, 46.2, 56], [40, 45, 57, 61.5], [42, 43.4, 88, 90.5], [35.6, 37, -117.3, -116.4], [32.4, 34, -116.5, -115], [12.8, 15, 39.8, 41.2], [28.4, 30.6, 26, 29.5], [51.4, 53.4, 4.2, 6.2], [-30, -27, 136, 138.6], [33.6, 35, 6.5, 9], [42.9, 43.9, 50.5, 52.5]];
+export const DRY = [[29.5, 33.1, 35.2, 35.8], [36, 48, 46.2, 56], [40, 45, 57, 61.5], [42, 43.4, 88, 90.5], [35.6, 37, -117.3, -116.4], [32.4, 34, -116.5, -115], [12.8, 15, 39.8, 41.2], [28.4, 30.6, 26, 29.5], [51.4, 53.4, 4.2, 6.2], [-30, -27, 136, 138.6], [33.6, 35, 6.5, 9], [42.9, 43.9, 50.5, 52.5]];
 // (asked of an anchor, whose country reaches a little past it)
 export const dryAt = (lat, lon) => DRY.some(([s, n, w, e]) => lat > s - 0.05 && lat < n + 0.05 && lon > w - 0.05 && lon < e + 0.05);
 /** the ground of a dry basin is raised in its numbers, so that the sea, at nought, lies under all of it */

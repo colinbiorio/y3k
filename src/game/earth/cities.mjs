@@ -1,0 +1,13 @@
+// cities.mjs — THE CITIES THAT STAND ON THE EARTH'S OWN GROUND, as numbers. A city here is no place apart (as Karnak is, ../city/):
+// it stands where it stood, in the country the survey knows, and one walks, sails or flies to it with nothing in between. The
+// ground asks this (ground.js, in its worker too) what lies under each. Pure. A new city is a plan like ../tyre/plan.js, and a line here.
+import { TYRE, inLot, landAt, layOver, onLand } from '../tyre/plan.js';
+
+export const CITIES = [{ ...TYRE, lay: layOver, height: landAt, on: onLand, kept: inLot }];
+/** the city in a country's numbers (a frame of lay.mjs), or null: { id, name, x, z (its middle), lay(x, z, h), height, on, kept } */
+export function cityBy(F) {
+  for (const c of CITIES) { if (Math.abs(F.lat - c.lat) > 0.6 || Math.abs(F.lon - c.lon) > 0.8) continue; const [ox, oz] = F.to(c.lat, c.lon), far = c.reach + 400; return { id: c.id, name: c.name, x: ox, z: oz, lay: (x, z, h) => c.lay(x - ox, z - oz, h), on: (x, z) => Math.abs(x - ox) < far && Math.abs(z - oz) < far && c.on(x - ox, z - oz), height: (x, z) => c.height(x - ox, z - oz), kept: (x, z) => Math.abs(x - ox) < far && Math.abs(z - oz) < far && c.kept(x - ox, z - oz) }; }
+  return null;
+}
+/** the city a point of the Earth is in reach of, or null */
+export const cityAt = (lat, lon) => CITIES.find((c) => Math.hypot((lat - c.lat) * 111195, (lon - c.lon) * 111195 * Math.cos(c.lat * Math.PI / 180)) < c.reach) || null;

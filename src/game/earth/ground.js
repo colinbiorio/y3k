@@ -6,12 +6,13 @@
 import { depthOf, HEAD, LIFT, SIDE, clamp01, dryAt, frameOf, noise, pxOf, pyOf, unpackRaw, warmth } from './lay.mjs';
 import { STEEP, SWIM } from '../island/ground.js';
 import { levelled } from '../plinth.js';
+import { cityBy } from './cities.mjs';          // TYRE: a city that stands on this ground
 
 export const FINE = 4;
 const inflate = async (u) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 
 export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`), open = inflate, onCome = () => {} }) {
-  const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), lift = dry ? LIFT : 0, squares = new Map(), asked = new Map(), ll = [0, 0]; let failed = 0, version = 0;
+  const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), lift = dry ? LIFT : 0, squares = new Map(), asked = new Map(), ll = [0, 0], town = cityBy(F); let failed = 0, version = 0;
   const id = (z, x, y) => z * 1e10 + x * 1e5 + y;
   // a square, or null (it is asked for, and onCome says when it is there)
   function square(z, x, y, ask = true) {
@@ -56,19 +57,20 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
       let g = 0, a = 1; for (let w = 150; w > S * 2.2; w *= 0.46) { g += a * (noise(x / w + 71.3, z / w - 12.7) - 0.5) * w * 0.042; a *= 0.92; }
       const land = clamp01((Math.abs(h) - 0.4) / 5); h += g * land * (h < 0 ? 0.5 : 1);
     }
+    if (town) { const [q, was] = [out[1], h]; h = town.lay(x, z, h); if (h !== was) out[1] = 0; else out[1] = q; }          // TYRE
     out[0] = h + lift; return out;
   }
   // the finest corners, kept (a foot asks for the same few again and again)
   const memo = new Map(); let memoV = -1;
   const fine = (i, j) => { if (memoV !== version || memo.size > 60000) { memo.clear(); memoV = version; } const k = i * 1048576 + j; let h = memo.get(k); if (h === undefined) { h = corner(i * FINE, j * FINE, FINE, deep)[0]; memo.set(k, h); } return h; };
   const g = {
-    frame: F, lift, dry, flats: [], corner, square, lost, earth: true,
+    frame: F, lift, dry, town, flats: [], corner, square, lost, earth: true,
     get version() { return version; }, get failed() { return failed; }, waiting: () => asked.size, squares: () => squares.size,
     base(x, z) {
       const gx = x / FINE, gz = z / FINE, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, h10 = fine(i + 1, j), h01 = fine(i, j + 1);
       return fx + fz <= 1 ? ((h) => h + (h10 - h) * fx + (h01 - h) * fz)(fine(i, j)) : ((h) => h + (h01 - h) * (1 - fx) + (h10 - h) * (1 - fz))(fine(i + 1, j + 1));
     },
-    height(x, z) { let h = g.base(x, z); for (const f of g.flats) h = levelled(f, x, z, h); return h; },
+    height(x, z) { let h = town?.on(x, z) ? town.height(x, z) : g.base(x, z); for (const f of g.flats) h = levelled(f, x, z, h); return h; },
     slope(x, z, e = 0.5) { return [(g.height(x + e, z) - g.height(x - e, z)) / (2 * e), (g.height(x, z + e) - g.height(x, z - e)) / (2 * e)]; },
     depth(x, z) { return Math.max(0, -g.height(x, z)); },
     floor(x, z) { const h = g.height(x, z); return h < -SWIM ? -SWIM : h; },

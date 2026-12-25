@@ -78,6 +78,9 @@ export const houses = (() => {
 export const USHU = { x: 905, z: 190 };
 export const village = (() => { const R = dice(7), out = []; for (let i = 0; i < 260 && out.length < 46; i++) { const a = R() * 2 * PI, r = 12 + 118 * Math.sqrt(R()), x = USHU.x + Math.cos(a) * r * 0.62, z = USHU.z + Math.sin(a) * r, w = 6 + R() * 4.5, d = 5.5 + R() * 3; if (x < SHORE(z) + 26 || Math.abs(z - USHU.z - 0.05 * (x - USHU.x)) < 5 || out.some((o) => Math.hypot(o.x - x, o.z - z) < 10.5)) continue; out.push({ x, z, yaw: (R() - 0.5) * 0.7, w, d, n: R() < 0.22 ? 2 : 1, y: layOver(x, z, 0), i: 5000 + out.length, front: R() < 0.5 ? 1 : -1, own: R() }); } return out; })();
 
+/** where no tree nor bush of the country grows: on the island, in the village */
+export const inLot = (x, z) => onLand(x, z) || village.some((h) => Math.hypot(x - h.x, z - h.z) < 8);
+
 // ---- the wall, wherever there is no harbour, its towers; and the moles that close the harbours
 export const WALL = { thick: 3.2, tall: 8.4, tower: 13 };
 const box = (x, z, yaw, hx, hz, y0, y1, of = '') => ({ x, z, yaw, hx, hz, y0, y1, of });
@@ -102,7 +105,7 @@ export const VATS = []; for (const v of [-9, -4.6, -0.2]) for (let i = 0; i < 9;
 export const FRAMES = []; for (let i = 0; i < 6; i++) { const [x, z] = from(V, -24 + i * 7.4, 9.5 + (i % 2) * 3); FRAMES.push({ x, z, yaw: V.yaw + (i % 2 ? 0.12 : -0.08), y: landAt(x, z), k: i }); }
 export const HEAP = (() => { const [x, z] = from(V, 24, 4); return { x, z, y: landAt(x, z), r: 8.5, h: 3.6 }; })();
 // stalls in the market: { x, z, yaw, k }
-export const STALLS = []; for (const v of [-24, -12, 12, 24]) for (const u of [-17, -6, 6, 17]) { const [x, z] = from(M, u + (v % 5) * 0.3, v); STALLS.push({ x, z, yaw: M.yaw, y: landAt(x, z), k: STALLS.length }); }
+export const STALLS = []; for (const v of [-27, -20.5, -13.5, 13.5, 20.5, 27]) for (const u of [-21, -14, -7, 0.5, 7.5, 14, 21]) { if ((Math.abs(u) * 3 + Math.abs(v) * 7 | 0) % 5 === 1) continue; const [x, z] = from(M, u + (v % 5) * 0.3, v); STALLS.push({ x, z, yaw: M.yaw, y: landAt(x, z), k: STALLS.length }); }
 const round2 = (o, h) => box(o.x, o.z, 0, o.r * 0.86, o.r * 0.86, o.y - 1, o.y + h, 'round');
 export const FIRES = [...[[27.6, -7.4], [27.6, 7.4], [10, -9]].map(([u, v], i) => { const [x, z] = from(T, u, v); return [x, tl + (i < 2 ? 1.5 : 1.75), z, i < 2 ? 0.8 : 1.35]; }), ...moles.filter((m) => m.of === 'head').map((m) => [m.x, 9.5, m.z, 1.5]), ...[[-27, -31], [27, -31], [-27, 31], [27, 31]].map(([u, v]) => { const [x, z] = from(M, u, v); return [x, landAt(x, z) + 1.45, z, 0.8]; }), ...[-79, -46, 48, 71].map((t) => { const [x, z] = at(t * D, edgeAt(t * D) - 5); return [x, landAt(x, z) + 1.45, z, 0.8]; }), (() => { const [x, z] = from(S, 9, -7); return [x, sl + 1.45, z, 0.7]; })(), (() => { const [x, z] = from(P, 0, 12); return [x, landAt(x, z) + 1.45, z, 0.8]; })()];
 
@@ -133,9 +136,11 @@ export function waysTo(x, z) {
 export function onward(F, x, z) { const { w, x0, z0 } = GRID; let k = cellOf(x, z); if (k < 0) return null; if (F[k] === 65535) { let b = null; for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const n = k + dj * w + di; if (F[n] < 65535 && (b === null || F[n] < F[b])) b = n; } if (b === null) return null; k = b; } if (F[k] < 2) return null; for (let i = 0; i < 3; i++) { let b = k; for (const n of [k - 1, k + 1, k - w, k + w, k - w - 1, k - w + 1, k + w - 1, k + w + 1]) if (F[n] < F[b] && (Math.abs(n - k) === 1 || Math.abs(n - k) === w || (F[k + ((n - k + w + 1) % w) - 1] < 65535 && F[k + (n - k > 0 ? w : -w)] < 65535))) b = n; if (b === k) break; k = b; } return [x0 + (k % w) + 0.5, z0 + Math.floor(k / w) + 0.5]; }
 
 // ---- ships at their moorings, and the way of the one that lives: { x, z, yaw (the bow's way: [sin, cos]), k }
-export const SHIPS = []; { const put = (t, r, turn, k) => { const [x, z] = at(t * D, r); SHIPS.push({ x, z, yaw: PI / 2 - t * D + turn, k }); }; [-81, -71.5, -69, -52, -48.5, -45, -41].forEach((t, i) => put(t, edgeAt(t * D) + 10.5, PI + (i % 3 - 1) * 0.06, i)); [44, 48, 52, 57, 66].forEach((t, i) => put(t, edgeAt(t * D) + 10.5, PI + (i % 2 ? 0.05 : -0.07), i + 7)); put(-57, outerAt(-57 * D) + 120, 1.1, 12); put(80, outerAt(80 * D) + 150, -0.7, 13); }
-const q0 = -60.5 * D;
-export const BERTH = (() => { const [x, z] = at(q0, edgeAt(q0) + 3.4); return { x, z, yaw: -q0 }; })();          // (her side to the quay, her head to the north-west)
+/** a place off the quay at a way t: `out` metres off its edge, and the yaws straight out from it and along it (north-about) */
+export function offQuay(t, out) { const e = 0.004, a = at(t - e, edgeAt(t - e)), b = at(t + e, edgeAt(t + e)), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), n = [dz / l, -dx / l], [x, z] = at(t, edgeAt(t)); return { x: x + n[0] * out, z: z + n[1] * out, off: Math.atan2(n[0], n[1]), along: Math.atan2(-dx, -dz) }; }
+export const SHIPS = []; [-70.5, -67.5, -54.5, -51.8, -49, -46.2, -43.4].forEach((t, i) => { const q = offQuay(t * D, 10); SHIPS.push({ x: q.x, z: q.z, yaw: q.off + (i % 3 - 1) * 0.06 + (i % 2 ? PI : 0), k: i }); }); [46, 50.5, 54.5, 58.5, 63].forEach((t, i) => { const q = offQuay(t * D, 10); SHIPS.push({ x: q.x, z: q.z, yaw: q.off + (i % 2 ? 0.05 : -0.07), k: i + 7 }); }); { for (const [t, o, y, k] of [[-57, 120, 1.1, 12], [80, 150, -0.7, 13]]) { const [x, z] = at(t * D, outerAt(t * D) + o); SHIPS.push({ x, z, yaw: y, k }); } }
+const q0 = -61 * D;
+export const BERTH = (() => { const q = offQuay(q0, 3.3); return { x: q.x, z: q.z, yaw: q.along }; })();          // (her side to the quay)
 /** the ways she goes: closed lines of points, from her berth back to it */
 export const COURSES = (() => {
   const mouth = -60 * D, B = [BERTH.x, BERTH.z], out = [at(-66 * D, edgeAt(q0) + 22), at(mouth, edgeAt(q0) + 48), at(mouth, outerAt(mouth) - 6), at(mouth, outerAt(mouth) + 42)], back = [at(-52 * D, outerAt(mouth) + 40), at(-58.5 * D, outerAt(mouth) - 6), at(-54 * D, edgeAt(q0) + 40), at(-53 * D, edgeAt(q0) + 16)], ring = [];
