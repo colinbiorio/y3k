@@ -5,10 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
+- **2026-12-24** (latest) — **One switch for the sound of the world** (`src/heard.mjs`). The game's sound and a place's are
+  turned off together, from the game's controls or from Settings, Room.
+- **2026-12-24** — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
   with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
   comes from its own side, and duller from behind. All of it is made in the browser, goes low while the person or their
   AI speaks, and has a switch under the game's controls. Tests: `test/game-sound.test.mjs`.
+- **2026-12-24** — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
+  bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
+  outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
+  fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
 - **2026-12-25** — **A place can be heard.** A place had an hour, a light and
   weather, and was silent. Its AI writes what is heard there (`sound sea quiet`, or a few
   notes: `src/place.mjs`), and a place that says nothing has the sounds of what is in it: a
@@ -27,10 +33,6 @@ top, and move "(latest)" to it.*
   you. No model is asked and nothing is sent. Not while a hologram, a made body or the
   mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
   its form: "we can always make it even better". Not tried on a real phone.
-- **2026-12-24** — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
-  bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
-  outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
-  fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
 - **2026-12-24** — **A mind that closes does not leave your presence silent.** OpenAI shuts GPT-4o, GPT-4o mini, GPT-4.1
   and GPT-4.1 mini in its API on January 14, and GPT-4o mini was what an OpenAI key thought with here by default. New keys now
   start on GPT-6 Luna, which OpenAI names in their place and which costs less. If yours is on one of the four you are told now
