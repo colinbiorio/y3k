@@ -520,7 +520,7 @@ export function mountAppMercury() {
   // svg — but nothing ever mounted them, and the build, chest and tasks sheets
   // showed an empty button where the X belongs. Not in `plans`: a plan's seed
   // is its index, and nav-code stays the last plan (test/code-client.test.mjs).
-  for (const [id, seed] of [['build-close', 81.7], ['chest-close', 83.3], ['tasks-close', 85.9], ['game-menu-close', 87.1], ['game-body-close', 88.9]]) {
+  for (const [id, seed] of [['build-close', 81.7], ['chest-close', 83.3], ['tasks-close', 85.9], ['game-menu-close', 87.1], ['game-body-close', 88.9], ['game-yard-close', 90.7]]) {
     const el = $(id);
     if (!el) continue;
     const h = mount(el, { svgEl: svgOf(el), size: 19, viscosity: 2.2, seed });

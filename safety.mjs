@@ -108,6 +108,9 @@ export function resolveReport(id, note) {
 /** What this person has reported of one kind, for them alone to stop seeing: they need not wait for the keeper. */
 export const reportedBy = (uid, kind) => new Set(uid ? store.reports.filter((r) => r.byUid === uid && r.kind === kind && r.note !== 'fine').map((r) => r.ref) : []);
 
+/** Has a thing been reported by three different people, and not yet looked at? Then nobody but its maker is shown it until it has been. */
+export const waits = (kind, ref) => new Set(store.reports.filter((r) => !r.done && r.kind === kind && r.ref === ref).map((r) => r.byUid)).size >= 3;
+
 /** Every open report of one thing, answered at once. */
 export function answer(kind, ref, note) {
   const those = store.reports.filter((r) => !r.done && r.kind === kind && r.ref === ref);

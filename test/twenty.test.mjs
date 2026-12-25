@@ -24,6 +24,7 @@
 //     (main.js sendChat → social.twentyHear → hear) by the game's own rules.
 // The model, here, is this test: it is the person's own page (own-relay.mjs),
 // answering each turn the site hands it, as y3kode would.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -310,7 +311,7 @@ await ok('the chat bar is how you play: sendChat hands a line to the game after 
   // before anything that makes the line a turn of the conversation
   assert.ok(send.indexOf('const k = text ? runKommand(text) : null;') > 0, 'the kommand step is gone from sendChat');
   assert.ok(send.indexOf('const k = text ? runKommand(text) : null;') < at, 'a kommand would be asked as a question: the game\'s branch is before the kommand step');
-  for (const later of ["window.dispatchEvent(new CustomEvent('y3k:chat'", 'if (busy) { queueMessage(text, img, false); return; }', 'handle(text, img);']) {
+  for (const later of ["window.dispatchEvent(new CustomEvent('y3k:chat'", 'if (busy) { queueMessage(text, img, false); typedOver?.(); return; }', 'handle(text, img);']) {
     assert.ok(send.indexOf(later) > at, `the line reaches ${later} before the game hears it`);
   }
   const social = codeOf(read('src/social.js'));
@@ -511,7 +512,7 @@ await ok('the games glyph: chess as it was, twenty questions beside it, a choose
   assert.match(html, /<div id="games-pick" class="discover-filters games-pick" role="tablist" aria-label="games" hidden>/);
   assert.match(html, /data-game="chess">chess<\/button>[\s\S]*data-game="twenty">twenty questions<\/button>/);
   const css = read('styles.css');
-  assert.match(css, /\nbody\.panel-open\.in-twenty #caption \{ opacity: 1; z-index: 35; \}/, 'its lines are captioned under a panel that hides the caption');
+  assert.match(css, /\nbody\.panel-open\.in-twenty #caption\.show \{ opacity: 1; z-index: 35; \}/, 'its lines are captioned under a panel that hides the caption');
   assert.match(css, /\n\.home-grid\.mode-twenty \{ max-width: 560px;/);
 });
 
@@ -821,7 +822,7 @@ try {
     // the scripted brain answers anything but airden with a line of speech, not JSON
     const r = await step(wren, { op: 'start', mode: 'it', key: 'sk-ant-wren' });
     assert.deepEqual([r.j.available, r.j.error], [false, 'it did not choose anything — try again']);
-    const calls = readFileSync(LOG, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const calls = rowsOf(LOG);
     assert.equal(calls.at(-1).key, 'sk-ant-wren');
     assert.match(calls.at(-1).system, /beginning a game of Twenty Questions/);
     assert.notEqual(JSON.stringify((await usage()).usage), was, 'the turn on their key is not on their ledger');

@@ -21,7 +21,9 @@ many gull 9 from 10 to 34 size .5 .8 high 3 9
   y += .5*sin(t*.6 + i*20)
 snow .12
 eye
-  turn = -3*sin(t*.04)` },
+  turn = -3*sin(t*.04)
+sound sea
+sound wind quiet` },
   { id: 'own:pines', title: "Where the snow is quiet", text: `place Where the snow is quiet
 sky #04060f #10203c #2c4a63 #0a1018
 moon 22 24 #e8eefc 2.2
@@ -37,7 +39,9 @@ thing cabin -7 0 -15 size 1.1 turn 25 on land
   box 0 1.1 0 4 2.4 3 #5a3b28 | sheet -2.4 2.2 1.9 2.4 2.2 1.9 2.4 4 0 -2.4 4 0 #e9f1fa | sheet -2.4 2.2 -1.9 2.4 2.2 -1.9 2.4 4 0 -2.4 4 0 #e9f1fa | sheet -2 2.3 1.5 -2 2.3 -1.5 -2 3.9 0 #5a3b28 | sheet 2 2.3 1.5 2 2.3 -1.5 2 3.9 0 #5a3b28 | box -1 1.3 1.52 .8 .8 .06 #ffc765 glow | box 1.1 1.3 1.52 .8 .8 .06 #ffc765 glow | box 1.2 3.8 -.6 .5 1.4 .5 #3a3230
 lamp -6 .4 -12.5 #ffb65c 9
 snow .5
-fog .25 #21384f` },
+fog .25 #21384f
+sound wind quiet
+sound glass E5 - - - B4 - - - every 5 quiet` },
   { id: 'own:lanterns', title: "The lantern river", text: `place The lantern river
 sky #0a0610 #2a1424 #7a3a2c #140a10
 moon 25 30 #ffd8b0 1.2
@@ -74,7 +78,9 @@ rain .6 #c8a088
 fireflies .15 #ffb060
 eye
   turn = 4*sin(t*.04)
-  rise = .2*sin(t*.07)` },
+  rise = .2*sin(t*.07)
+sound stream soft
+sound crickets quiet` },
   { id: 'own:whale', title: "The whale is dreaming of land", text: `place The whale is dreaming of land
 sky #0b3a5a #12285a #3b3f7a #0a1430
 moon 28 62 #d8f0ff 3
@@ -115,7 +121,9 @@ dust .2 #a0c8ff
 eye
   turn = 4*sin(t*.05)
   tilt = 5 + 2*sin(t*.07)
-  rise = .3*sin(t*.1)` },
+  rise = .3*sin(t*.1)
+sound pad C2 G2 | A1 E2 quiet
+sound glass G4 - - D5 - - every 6 quiet` },
   { id: 'own:station', title: "The platform at evening", text: `place The platform at evening
 sky #34456f #e39a66 #f6cf93 #7a5f4a
 sun -34 4 #ffb36b 3
@@ -160,7 +168,9 @@ dust .25 #ffd9a0
 fireflies .25 #ffe9a0
 eye
   turn = 2*sin(t*.05)
-  rise = .1*sin(t*.07)` },
+  rise = .1*sin(t*.07)
+sound crickets quiet
+sound wind quiet` },
   { id: 'own:library', title: "The infinite reading room", text: `place The infinite reading room
 sky #120a06 #3b2212 #d28f4c #2a170b
 sun -40 28 #ffc98a 3
@@ -194,5 +204,7 @@ fireflies .15 #ffcf7a
 go 0 -.3
 eye
   turn = 3*sin(t*.03)
-  rise = .15*sin(t*.05)` },
+  rise = .15*sin(t*.05)
+sound hum quiet
+sound glass A4 - - E5 - every 7 quiet` },
 ];

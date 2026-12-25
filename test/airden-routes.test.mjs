@@ -15,6 +15,7 @@
 // thinking does, so two calls at once really are at once. No model is called.
 // A stretch on the person's own sign-in (own-relay.mjs), which draws no budget
 // and costs their ledger nothing, is walked in test/life-brain.test.mjs.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
@@ -57,7 +58,7 @@ const post = (path, body, { cookie, headers = {} } = {}) => fetch(BASE + path, {
   method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...headers }, body: JSON.stringify(body),
 });
 const speak = (body, o) => post('/api/speak', body, o).then(async (r) => ({ status: r.status, ...(await r.json()) }));
-const calls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const calls = () => rowsOf(LOG);
 const dataFile = (f) => (existsSync(join(DATA, f)) ? readFileSync(join(DATA, f), 'utf8') : '');
 
 try {

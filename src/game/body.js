@@ -219,7 +219,7 @@ export function stepBody(s, inp, dt = STEP) {
   }
   if (!s.grounded) {
     if (s.rising && (!inp.jump || s.v[1] <= 0)) s.rising = false;
-    const g = G * (s.rising ? HOLD_GRAVITY : 1);
+    const g = G * (s.world?.pull ?? 1) * (s.rising ? HOLD_GRAVITY : 1);          // (pull: another world's, in the Earth's)
     s.p[1] += s.v[1] * dt - 0.5 * g * dt * dt;
     s.v[1] -= g * dt;
   }
@@ -270,7 +270,7 @@ function wallRun(s, inp, w, wm, dt, ev) {
     return false;
   }
   W.t += dt; W.n = near.n;
-  const sp = Math.max(WALL.along, s.v[0] * t[0] + s.v[2] * t[1]), g = G * WALL.gravity;
+  const sp = Math.max(WALL.along, s.v[0] * t[0] + s.v[2] * t[1]), g = G * (s.world?.pull ?? 1) * WALL.gravity;
   s.v[0] = t[0] * sp - W.n[0] * WALL.hold; s.v[2] = t[1] * sp - W.n[1] * WALL.hold;
   s.p[1] += s.v[1] * dt - 0.5 * g * dt * dt; s.v[1] -= g * dt;
   s.p[0] += s.v[0] * dt; s.p[2] += s.v[2] * dt;

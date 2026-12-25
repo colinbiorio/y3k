@@ -155,7 +155,7 @@ export function pickFreeModel(models) {
 // chosen for an OpenRouter key (settings.js pickDefaultModel).
 export function pickPaidModel(models) {
   const ids = (models || []).map((m) => String(typeof m === 'string' ? m : m?.id || ''));
-  return ids.find((id) => id === 'openai/gpt-4o-mini') || ids.find((id) => /claude.*sonnet/.test(id)) || ids[0] || null;
+  return ids.find((id) => id === 'openai/gpt-6-luna') || ids.find((id) => id === 'openai/gpt-4o-mini') || ids.find((id) => /claude.*sonnet/.test(id)) || ids[0] || null;
 }
 export function connectModel(models, free) {
   return pickFreeModel(models) || (free === true ? null : pickPaidModel(models));

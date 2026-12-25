@@ -328,6 +328,7 @@ const PRICES = [
   [/opus/i,                    { in: 15, out: 75 }],
   [/sonnet/i,                  { in: 3, out: 15 }],
   [/haiku/i,                   { in: 1, out: 5 }],
+  [/gpt-6-luna/i,              { in: 0.1, out: 0.5 }],
   [/gpt-4o-mini|o4-mini/i,     { in: 0.15, out: 0.6 }],
   // OpenRouter routes arrive vendor-qualified ('meta-llama/llama-3.3-70b'),
   // and the open-weight ones are an order of magnitude cheaper than the

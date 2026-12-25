@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createBeside, tintsOf, hueTo, moodOf, SIDE, AHEAD, LEFT, CLEAR } from '../src/game/beside.js';
+import * as CB from '../src/game/combat.js';
+import { createBody } from '../src/game/body.js';
 import { loadState, saveState, STATE_KEY } from '../src/game/state.js';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log(`  ✓ ${name}`); };
@@ -39,7 +41,7 @@ ok('it turns to them when either speaks, to another who speaks, and to them afte
   const c = createBeside(); go(c, body, 9); assert.ok(facing(c, 0, 0) > 0.95);
 });
 ok('in a fight it stands behind them; in the air it is as high as they are; on land it stands on the ground', () => {
-  const b = createBeside(), body = them(); go(b, body, 4, { fight: true }); assert.ok(b.p[2] < -2.5);
+  const b = createBeside(), body = them(); go(b, body, 4, { fight: true }); assert.ok(b.p[2] < -0.7 && Math.cos(b.yaw) < -0.95, 'back to back');
   const c = createBeside(), up = them({ p: [0, 12, 0], flying: true, grounded: false }); go(c, up, 2); assert.ok(Math.abs(c.p[1] - 12) < 0.05 && c.flying);
   up.p[1] = 0; up.flying = false; up.grounded = true; go(c, up, 2); assert.ok(c.p[1] < 0.05 && !c.flying);
   const d = createBeside(), hill = (x) => 5 + x * 0.1, on = them({ p: [0, 5, 0] }); go(d, on, 2, { floor: hill }); assert.ok(Math.abs(d.p[1] - hill(d.p[0])) < 0.05);
@@ -72,5 +74,25 @@ ok('they can walk alone: kept between visits, together at first', () => {
 ok('the orb\'s feeling reaches the game, and the game asks nothing of a mind', () => {
   assert.ok(read('src/social.js').includes('heart: () => body.heart()')); assert.ok(read('src/game/gate.js').includes('storage, heart,'));
   for (const f of ['src/game/beside.js', 'src/game/beside-art.js']) assert.ok(!/fetch\(|engineCmd/.test(read(f)), f);
+});
+ok('at their back in a fight: it turns the bolt their guard does not cover, once, and strikes nothing', () => {
+  const run = (friend, at, v, gap = 0) => {
+    const c = CB.createCombat({ seed: 3 }), body = createBody({ yaw: Math.PI }), aim = { from: [0.3, 1.9, 5.5], dir: [0, 0, -1] }, b = CB.spawnBot(c, body, 0, 1);
+    Object.assign(b, { p: [0, 1.1, 20], alt: 1.1, mode: 'fight', fire: 99, strafeT: 99, v: [0, 0, 0] }); c.events.length = 0;
+    const evs = [], near = createBeside(); let there = false; near.step(1 / 60, body);
+    const shoot = () => c.bolts.push({ p: [...at], v: [...v], owner: 'bot', from: b.id, level: 1, damage: 6, life: 3 });
+    const pass = (s) => { for (let i = 0; i < s * 60; i++) {
+      near.step(1 / 60, body, { fight: true, from: friend ? CB.comingAt(c, body, Math.PI) : null }); CB.stepCombat(c, 1 / 60, { body, aim, hands: {}, friend }); b.fire = 99;
+      for (const e of c.events.splice(0)) { evs.push(e.type); if (e.type === 'ward') there = Math.hypot(near.p[0] - e.at[0], near.p[2] - e.at[2]) < 1.2; } } };
+    pass(2); shoot(); pass(1.2); if (gap) { pass(gap); shoot(); pass(1.2); }
+    return { ward: evs.filter((x) => x === 'ward').length, hurt: evs.filter((x) => x === 'hurt').length, bot: b.max - b.hp, there, turned: c.ward.turned };
+  };
+  assert.deepEqual(run(true, [0, 1.1, 9], [0, 0, -13]), { ward: 1, hurt: 0, bot: 0, there: true, turned: 1 }, 'from behind: turned, and it stood there');
+  assert.deepEqual(run(false, [0, 1.1, 9], [0, 0, -13]), { ward: 0, hurt: 1, bot: 0, there: false, turned: 0 }, 'alone: it strikes');
+  assert.equal(run(true, [0, 1.1, -9], [0, 0, 13]).hurt, 1, 'from the front the guard is yours');
+  assert.equal(run(true, [9, 1.1, 0], [-26, 0, 0]).there, true, 'the fastest bolt there is, from the side');
+  { const r = run(true, [0, 1.1, 9], [0, 0, -13], 1); assert.deepEqual([r.ward, r.hurt], [1, 1], 'its light has not gathered yet'); }
+  assert.equal(run(true, [0, 1.1, 9], [0, 0, -13], 8).ward, 2, 'gathered again');
+  assert.equal(run(true, [3, 1.1, 9], [0, 0, -13]).ward, 0, 'one that would miss is let by');
 });
 console.log(`beside: ${passed} checks passed`);

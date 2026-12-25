@@ -16,11 +16,16 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
   async function openVoid() {
     const mine = ++token;
     grid.innerHTML = '';
+    // its code is about a megabyte: over a slow connection that is eight seconds in which the tap looked unheard
+    const wait = view ? 0 : setTimeout(() => { if (mine === token && isOpen) grid.innerHTML = '<p class="game-coming" role="status">the world is coming…</p>'; }, 350);
     try {
       if (!view) { const m = await loadVoid(); view = view || m.createGameView({ toast, storage, heart, toSocieties: () => go('societies') }); }
+      clearTimeout(wait);
       if (mine !== token || !isOpen || which !== 'void') return;     // they left, or chose the other world, while it was fetched
+      grid.innerHTML = '';
       view.open(grid);
     } catch (err) {
+      clearTimeout(wait);
       try { view?.close(); } catch { /* it never opened */ }
       if (mine !== token || !isOpen) return;
       globalThis.console?.warn?.('the void could not open:', err);
@@ -46,5 +51,5 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
   return { open, close, go, which: () => which, isOpen: () => isOpen,
     // where the person is in the game, for a line said there, and what the answer asks of the body beside them (../there.mjs)
     eyes: (to) => (isOpen && which === 'void' ? view?.eyes?.(to) || null : null),
-    there: () => (isOpen && which === 'void' ? view?.there?.() || null : null), walk: (w) => { if (isOpen && which === 'void') view?.walk?.(w); } };
+    there: () => (isOpen && which === 'void' ? view?.there?.() || null : null), walk: (w) => { if (isOpen && which === 'void') view?.walk?.(w); }, make: (b) => { if (isOpen && which === 'void') view?.make?.(b); } };
 }

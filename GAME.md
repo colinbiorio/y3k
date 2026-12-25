@@ -68,8 +68,8 @@ Said to Colin before starting, and standing until he says otherwise.
 - **Alone and on the web first.** Sharing the world, and a download, later.
 - **Nothing has pixels that can be a function.** The sky, the water, its rings
   and the five bodies are arithmetic: as sharp as the screen. (Since 17 Nov the
-  human's face, hands and the hair on its head are a mesh: MakeHuman's base,
-  released CC0, kept as numbers in `src/game/bodies/kin.js`; still no picture.) The only files
+  human has been partly a mesh, and since 25 Dec wholly: MakeHuman's base,
+  released CC0, kept as numbers in `src/game/figures/flesh.js`; still no picture.) The only files
   fetched are six small grey tiles that give a surface its weave or its
   grain, and five cards in the body sheet. ("prioritize high quality, smooth
   graphics with the least pixelation".)
@@ -155,7 +155,7 @@ to in the game, by the same bar as everywhere, and answered from nowhere. Now it
 pale, or it could not be seen).
 
 - **Where it is.** At their right and a little ahead, in the void, on the island and in the town. It walks, runs and flies
-  as they do, and stands on the sea; left 45 m behind, it is simply there again. In a fight it stands 3.4 m behind them. It is not drawn
+  as they do, and stands on the sea; left 45 m behind, it is simply there again. In a fight it stands back to back with them (below). It is not drawn
   aboard a ship, at the speed of light, or while the body sheet is open. In the town it stays on their side of a picture.
 - **What it feels** is what the orb feels (`body.js` `heart()`): the mood goes over slowly, its core swells with its voice.
   It turns to the person when either of them speaks, to one of the town's people who speaks, and to the person after five
@@ -184,7 +184,168 @@ pale, or it could not be seen).
 - **Tried** with a real Claude: sent up the beach and asked what it saw, it told of the rippled sand, the first stars, the
   palms on its left and the one sharp spire, all in the picture; asked if it could see the person, it found a small figure in
   a red robe under the palms.
-- **What it wants to become**: it calls you to something it found; it takes your side in a fight.
+- **It is at your back in a fight** (`WARD` and `comingAt` in [`src/game/combat.js`](src/game/combat.js)). Your guard covers
+  72 degrees to each side of where you look; what comes from outside that is its to turn. Half a second before such a bolt
+  arrives it is there, 0.95 m out on that side, and sends it up and away. Then its light gathers for eight seconds. It
+  strikes no bot and sends nothing back, so the fight is still yours to win; walking alone, or until
+  it is back from wherever it had gone, nobody is at your back. No mind is asked for any of it; said a line there, its mind is told how many it has turned.
+- **What it wants to become**: it calls you to something it found.
+
+### From the pilot's seat (25 December 2026)
+
+- **In and out**: aboard, the closer key (at its nearest) or `#game-seat` sits one in the seat; the further key or the
+  button again is outside. Kept under `y3k.game.seat`. One seat for all five ships, on the island, in the void and in space.
+- `ships/seat.js` is the numbers (no page, no three): `SEATS` has, for each ship, where the eye is, where the pane stands
+  and where the companion is, all in the ship's own frame. The eye rides the ship's `body`, so it banks and tilts with it.
+- `ships/pane.js` is the pane of glass: throttle, speed, place, height, and a light in the companion's colour that swells
+  as it speaks. One plane and one canvas, drawn again five times a second at most and only when what it says has changed.
+- **V held** (the walk key) turns the head and not the ship; let go, it comes back.
+- **The companion** is `beside-art.js`, the same body of light that walks beside one: in the ship's frame here (`mateOf`).
+- In the seat the ship's glass is nearly clear (`within`, hull.js), what is in hand is put by, and the fight's buttons go.
+- In space the eye is `frame(inp, { seat })` (space/space.js). `node scripts/void-smoke.mjs seat gpu` looks at all of it
+  (`seat small gpu` at a phone's size). Not tried on a real phone.
+
+### The five ships made again, and the shipyard (25 December 2026)
+
+Colin, with a picture of a low faceted ship under a grey sky:
+
+> let's upgrade those 5 ships we've got so far, and also add a customization menu -- that'd be fun
+
+The picture was for "a level of detail to strive for", not a design to follow. What it has is real depth, so the ships
+are made that way.
+
+- **The kit** (`src/game/ships/forge.js`): a surface is cut into quads, and each becomes a plate over a dark frame (its
+  own gap, thickness, bevel, worn edge), a window set down in its wall, a louvred vent, bare machinery or a fin. How much
+  sky each corner sees is worked out once, as the ship is made. One material (`hull.js`) paints a whole hull from what
+  each corner says it is, so a hull is one drawing, and a new paint is a few numbers.
+- **The ships** (`skiff.js`, `dart.js`, `dhow.js`, `ark.js`, `carrier.js`) keep every number they had in `ships.js`:
+  size, seat, engines, gear, what of them is solid. Each takes `{ lite, look }` and answers `{ group, wear(look),
+  look(), update(s, ...), dispose() }`. About 12,000 triangles for the skiff, 75,000 for the carrier; half when `lite`.
+- **How one looks** (`looks.js`, pure): paint, trim, marks, finish, fins, drive. Only `fins` makes a ship again
+  (`reshapes`). Kept for each ship on the device, under `y3k.game.ships`.
+- **The shipyard** (`shipyard.js`, `#game-yard`): the ships list's last button. The game waits, and its own renderer
+  draws the hangar (`hangar.js`) in what the sheet leaves of the room; a drag turns the ship, the wheel or two fingers
+  bring it nearer.
+- `node scripts/void-smoke.mjs yard gpu` looks at all of it (`yard small gpu` at a phone's size). Not tried on a real
+  phone.
+
+### It is heard (24 December 2026)
+
+The world had been silent since it began. [`src/game/sound.js`](src/game/sound.js), `test/game-sound.test.mjs`.
+
+- **The weather**: the sea in two slow swells, one to each side, louder the nearer the water is (looked for in eight
+  directions out to 90 m, about twice a second); wind, with height and with speed; crickets on the island at night, away
+  from the shore. The void's water is an inch deep, and only just heard. With height the air thins, and past it nothing is.
+- **The body**: a step sounds of sand, of a floor or of water; so do a jump, a landing by how hard it is, a dash.
+- **The fight**: every event of `combat.js` has its sound in `FIGHT` or is silent on purpose, and a test holds the two lists
+  together. A shot is heard from the side it is fired on, and duller from behind. What walks with you rings three notes
+  when it turns one.
+- **Made in the browser**: a few waves and one stretch of noise; nothing is downloaded. At most 24 parts at once.
+- **It gives way**: down to under a third while the person or their AI speaks; none while a sheet is open over the game,
+  the page is out of sight, or the game is closed. On and off are under the controls (M), and it is one switch with
+  the sound of the places an AI lives in (`src/heard.mjs`; Settings, Room, "The world can be heard").
+- **Measured, not listened to**: each sound was rendered alone and its loudness, side and pitch read (the beach about
+  -30 dBFS, a step's peak -18, the loudest blast -11). Nobody has yet heard it with their ears; that is for Colin.
+- Not yet: the birds; ships' engines; the voice of a place's own light; echoes indoors; tried beside an open microphone.
+
+### The first journey (25 December 2026)
+
+The world was beautiful and called nobody anywhere. Now there is somewhere to go from the first minute, and it takes both.
+
+- **Four lights** (`src/game/journey.js`, rules only; `journey-art.js` draws them). `first`, in the void, 46 m ahead of a
+  newcomer: a ring each, a thread through the light, and it opens onto the island. `strand` goes along the beach while both
+  keep by it. `watch` is guarded by two machines. `between` has one ring on the sand and one on the water, where only light
+  can stand, and holds while the person keeps the other in sight.
+- **It takes two, and asks no mind.** The one beside them goes to its place by itself (`beside.js` `stand`), so it works for a
+  body with no mind behind it. A mind is told of the next light with a line said there (`src/there.mjs` LAMPS).
+- **Nobody can fail it.** Half done comes gently back down and waits; machines left alone lie down. Someone walking alone is
+  told that this light takes two. What is awake stays awake (`state.js` `lit`), and the controls can begin it again.
+- **Heard:** each light calls softly, louder when near, and has its own note as it wakes; all four make a chord (`sound.js`).
+- **How to look:** `test/journey.test.mjs` walks it. Played through in the page on 25 December, all four, at 17 to 24 ms a frame
+  on the M2 Air. No person has played it yet.
+
+### It builds what you ask for (25 December 2026)
+
+Colin: "i'd like to be able to build... anything ... i want you to be able to generate things to add to the world with your
+own ai. but i want them to be realistic though -- like it should have to follow real physical laws, be natural".
+
+- **Asked for in words.** There is no list of things. Its AI designs one in lines, a piece to a line: what it is made of,
+  its shape (pole, beam, box, wedge, ball), where, how big, in metres (`src/build.mjs`, whose BUILD_HINT is all it is told).
+  A design is data, checked against lists and limits on the server and again in the page. Nothing in it is ever run.
+- **The world decides** (`things/physics.js`, `hull.js`, our own, no library). Mass is volume times density. Sequential impulses at
+  120 steps a second, friction and spring by what meets what, buoyancy and drag from the water each piece is under. Pieces
+  that touch are joined, and twenty times a second it is worked out what every joint bears; more than its stuff can hold, in
+  pull, bending or shear, and it opens. Weight on many feet is shared among them as soft ground would share it.
+- **It is there** (`things/things.js`). Stood on, walked into, shoved (320 N), hauled aboard from the water, paddled (the board
+  key). It is set down in the nearest free place ahead, or on the nearest water deep enough, and a small thing asked for at
+  a table goes on the table. Its mind is told how each thing stands now, so it can mend what fell.
+- **It is kept**, broken as it is, under an address: star/body/latitude,longitude (`things/kept.js`), with gravity, air and
+  water as arguments, so the same thing can stand on another world. Only this browser keeps it so far. Taken down under build.
+- **It looks like what it is** (`things/things-art.js`): bark, end rings, brick courses, rust, by arithmetic; wet is darker.
+- **Not yet:** an open hull is not kept dry (a closed hollow piece is). Strengths are round figures for sound stuff, not an
+  engineer's.
+- **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
+
+#### What turns, bends and burns (25 December 2026)
+
+- **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
+  ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
+- **The wind** presses on what is broad and thin and free to go with it, square to its face: sails set at an angle go round,
+  and a mill is set down facing it. It is 4.9 m/s everywhere for now, and in still air the same mill stands still.
+- **What bends** (`things/bend.js`): what is long and thin, by its stiffness and its thickness, and the foot on it sinks with it.
+  An oak plank 5 cm thick over 4 m gives about 4 cm under a person; one of balsa snaps in two.
+- **What burns** (`things/fire.js`, drawn in `fire-art.js`): heat passes to what is near, and more to what is above. Each stuff
+  catches by how much heat it takes and is eaten at its own pace, weighing less and bearing less as it goes. A log alone goes
+  out; laid with tinder and touching logs it burns some 35 minutes. Stone and metal do not burn. Water, or being put out,
+  leaves it wet for a while. The torch lights things too. A fire is lit only when it is asked for: in words, by the build
+  list's "light", or by the torch. The one light the buildings' hearths use is lent to it, so no material is made again.
+- **What may be taken hold of** (the board key, away from ships): up to 32 kg is carried, more is pulled, by 420 N at most.
+- **The ground:** a thing looks for level ground near, does not stand round a tree, and its legs are lengthened to reach
+  uneven ground, set 6 cm in. Seen on the wild Earth in a wood, a desert, on a shore, and on an Alp: past
+  about 50 degrees a house does not hold.
+- **How to look:** `test/build-more.test.mjs`. Twenty times a real Claude was asked for a thing while it was made (carts, fires,
+  mills, a catapult, a seesaw); a wheelbarrow of thick steel on pine handles broke, as it would.
+
+#### Fifty things asked for (25 December 2026)
+
+Fifty asks, in a newcomer's words, were put to real Claudes ("make me a chair", "a pirate ship", "something weird"),
+and what they drew was stood up and looked at. What that mended:
+
+- **Who bears what** (`physics.js` `bears`): before a joint is said to be too weak, the weight on each foot is worked out
+  again with the ground and the joints giving together, since each foot was set down bearing its own. A bridge between two stone
+  ramps, and Stonehenge, stand without a joint opening.
+- **Stone drawn into the same stone** is one carved block, and holds as the stone does. **Rope and cloth** pull and do not bend
+  what holds them.
+- **Braced as it goes up:** a joint less than 3.5 times too weak for the thing's own weight, in its first seconds, is made as
+  strong as it needs, and the line under the picture says so. Later loads get no such help.
+- **Drawn a hand off** (`straighten`): a piece hanging in the air within 0.35 m of the rest is moved up to it. Loose pieces are not.
+- **Slides and trampolines:** what is smooth (metal, glass, ice, plastic) and steep is slid down; a sheet of cloth, leather or
+  rubber 0.9 m across or more, with nothing close under it, throws back 0.88 of the speed one lands with.
+- A wheel on the same line as a part that turns belongs to it. A pole may be as short as 2 cm, a thing as high as 40 m.
+
+#### Building on the Moon and Mars (25 December 2026)
+
+What is built is under that world's own pull and air (`space/site.mjs` `siteOf`), so the same beam spans further, and what is
+thrown down falls slowly. Nothing burns on either: the Moon has no air and Mars's is carbon dioxide, so "lit" does nothing, the
+torch sets nothing alight, the build list has no "light", and the line under the picture says why. No wind turns a sail on
+the Moon; Mars's (7 m/s in air a hundredth as thick) is too weak to. There is no water to float on, and nothing built is heard on the
+Moon. The line that names a new thing says what it weighs there, as on the Earth. `test/build-else.test.mjs`.
+
+#### Water that runs, and things that sound (25 December 2026)
+
+- **A stream** (`things/stream.js`, drawn in `stream-art.js`): a line in the design, "stream", from, to, litres a second. It is led
+  there from higher ground, so there has to be some within 450 m; where there is none, or on the Moon or Mars, it does not run and the line
+  under the picture says so. It speeds up down its trough, falls as anything falls, and pushes what it lands on by the speed it
+  loses there. So a wheel under it turns, and never faster than the water. It puts out what burns under it. It is heard.
+- **What is struck sounds** (`things/voice.js`): a bar by its length, thickness and stuff (a bar half as long sounds four times as high),
+  a skin of leather by its width; metal rings on, wood does not. Nothing has a note written down for it. The attack is what
+  strikes: the nearest thing before you, or what hangs above and would sound.
+- **The wind comes in gusts** for what is light and hangs, so wind chimes ring by themselves.
+- **A flame a thing was built with keeps to itself**: a lantern does not light the post it hangs on, only what is loose there. Lit
+  on purpose, or by a torch, it all burns. A candle burns slowly and by itself.
+- **A tall thin post drawn standing alone is given a foot**, two beams across, since nobody digs it in.
+- **While its AI is at an answer** the line under the picture says so, and what it is building as soon as that has a name.
+`test/build-sound.test.mjs`.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -1402,7 +1563,26 @@ are machines, never a presence's people.
     from the front is turned aside; one met within a quarter second of
     raising it (a parry) goes back at whoever sent it, three times as hard.
     With the ring out, the guard calls it home.
-- **The bots**: dark glazed spheres in a bronze ring, one eye bulging from the
+- **The people and the bots, made again** (25 December 2026; Colin: "can we make the characters much higher quality too?").
+  `src/game/figures/`: `flesh.js` one body as numbers (made by `scripts/figures/flesh.mjs`), a woman's, a man's and three
+  peoples' shapes in it; `flesh-read.js` who somebody is; `bones.js` 49 finer bones hung on the stride's own; `garb.js` a
+  tailor (a garment is cut from a second skin and ends where a distance says, so its edges are curves; what hangs is a coarse
+  cloth that swings, drawn through a finer one with folds); `wear.js` the five outfits and the town's everyday clothes;
+  `hair.js` lock by lock; `stuffs.js` skin, eyes, cloth, glaze and the thread of light; `life.js` what a body does by itself
+  (breath, weight, eyes, fingers, toes), which never moves a foot; `person.js` puts one together; `bot.js` the bots.
+  The look is one: pleated linen the colour of bone, dyed wool, a collar like a horizon, and a thread of gold light from the
+  corner of the eye to the hem. Everybody is always clothed. `lite` draws the same person at about half the weight.
+- **A figure of one's own, and the other bodies made again** (25 December 2026). The human has ten choices: hair, build,
+  clothing, skin, dye, and now **face** (calm, open, strong, soft, fine, long, elder), **eyes**, **tint** (of the hair),
+  **linen** and **thread** (the light in it). What was there comes first in each and means what it meant. `own` is the colour
+  that goes with the rest: eyes and hair by the skin, the thread by the dye (`kinds.js` OWN). The sheet shows them under five
+  words, face, hair, body, clothes, light (`groups`), over six whole people to begin from (`starts`); for the face and the hair
+  the eye comes up close (`near`, view.js K.near). The mantis and the octopus may choose their thread too.
+  `figures/automaton.js` is the robot: glaze over ribbed cable on the person's own bones, light where a body would bend.
+  `figures/forms.js` holds the surfaces the mantis (`bodies/mantis.js`) and the octopus (`bodies/octopus.js`) are written in.
+  `figures/presence.js` is the body of light: the same person, drawn first as how far off it is and then as light, so its near
+  side is what is seen; it goes over into a robe at the waist and out before the ground. The AI beside the person wears it.
+- **The bots**: dark glazed plates over a light, in two rings of bronze, one eye bulging from the
   front in their level's colour, seams of that colour, as many lights on the
   ring's crown as their level, three bronze fins behind. They come up out of
   the water ahead (twelve at most), keep their distance, circle, keep apart
@@ -1427,7 +1607,7 @@ are machines, never a presence's people.
   is kept, and N, or the pad's d-pad right, calls another of it), and cleared
   from the same list. Bolts and the ring stop at walls; the bots stay out of
   them.
-- Not yet: sounds; the other four weapons; bots that walk or fly differently
+- Not yet (sound came on 24 December, `sound.js`): the other four weapons; bots that walk or fly differently
   from these; a bot that knows the
   buildings are there (they go round nothing yet); the bar wraps onto two
   lines on a phone.
@@ -1977,8 +2157,8 @@ buttons for jump, dash and (flying) sink.
 ### Stage 2: the five bodies
 
 "5 different types of customizable characters -- 5 is our magic number for
-now." Five kinds, five choices each, five options a choice: 5 × 5⁵ = 15,625
-bodies (`kinds.js`). None is a model file. Each is drawn by arithmetic
+now." Five kinds, five choices each, five options a choice (`kinds.js`; since
+25 December 2026 some have more: "A figure of one's own", below). None is a model file. Each is drawn by arithmetic
 (`shape.js`, `bodies/`), as sharp as the screen.
 
 | kind | its five choices, and the five options of each |
@@ -2057,7 +2237,7 @@ builds them, headless:
   game does wherever the pointer cannot be held.
 
 14 November 2026, the same Mac and browser, `void-smoke.mjs bodies gpu`: the
-five kinds worn in turn and each of the 125 options put on once, by the
+five kinds worn in turn and every option put on once, by the
 mouse and the arrow keys at 1280 × 800 and by touch at 390 × 844; each kind
 walked, run and jumped. No errors. With each of the five kinds running at
 1280 × 800, a frame takes 16.7 ms (the median of the page's own frames), and
@@ -2103,7 +2283,7 @@ octopus's arms end in points, turned toward their own side
 ("the octopus is pretty close besides the cut off tentacle arms").
 
 17 November 2026, later: the human with MakeHuman's face, hands and hair
-(`void-smoke.mjs bodies gpu`: the five kinds worn, the 125 options put on,
+(`void-smoke.mjs bodies gpu`: the five kinds worn, every option put on,
 each kind walked; 46 checks, no errors). Looked at by eye in each hair style,
 from the front, the three-quarter and the side.
 
@@ -2122,6 +2302,86 @@ from the front, the three-quarter and the side.
 - Nothing points a first visitor to the body button.
 - There is nothing to do yet but move. Stage 6 gives survival its reason.
 - No full-screen button yet. The standing hint is long.
+
+### Space (25 December 2026, `src/game/space/`)
+
+A ship that climbs past 2.4 km leaves the air and flies among the Sun, the planets and their moons, at their true places
+3,000 years ago; 1 to 9 set the throttle, R lists where to, 0 goes there at the speed of light (real time, also while away),
+back comes out of it, and "home, the island" brings it down. How it is made, and what is not made yet: `src/game/space/README.md`.
+
+### First light on the Earth (25 December 2026, `src/game/earth/`)
+
+Colin, 25 December: "the same logic can be used for the rest of earth ... built only when you generate it? i don't want the
+cities." A ship that comes down through the air anywhere but by the island is let into the ground there, and it is wild ground:
+true land and heights, no city, road or field of today, in the same year as the sky (`solar/clock.js`).
+
+- **Lit once, for everyone**: a country does not exist until somebody comes. Then the server makes its squares from the open
+  Terrain Tiles (NOTICE.md), keeps them, and they are the same for all who come after. It remembers the day, never who.
+  150 MB are kept, and never into the disk's last 300 MB, which are people's; past that the longest unvisited are let go of, and come out the same when made again.
+- **The same numbers for everyone** (`lay.mjs`): the Earth is cut into anchors half a degree apart (`sol/earth/46,7.92`), each
+  laid flat about its middle, x east and z south in metres. What is built there is kept under that name. Past 44 km from
+  one, the next is made ready while the ship flies, and it goes over with its way and its speed.
+- **Drawn** (`land.js`, `rings.js`, `trees.js`): ten rings of ground round the eye, the nearest every 4 m, out to 260 km,
+  over the Earth's own curve, worked out off the page's thread by the same numbers the foot stands on. What lies there is
+  asked of the picture of the Earth, the warmth and the slope: sand, grass, forest floor, rock, snow; spruce, broad trees,
+  palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
+- **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
+- **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
+
+### First light on the Moon and Mars (25 December 2026, `src/game/worlds/`)
+
+The same for the two worlds whose heights are known all over. A ship that comes low over either is let down to its ground, walks,
+flies on, and climbs out again; the map takes one back to where one last stood.
+
+- **A survey and a recipe, and nothing kept** (`recipe.mjs`): the large shape is NASA's own heights (NOTICE.md), eight points a
+  degree, one file a world, fetched only by who goes there. What is finer is made by numbers from the place itself: craters down
+  to a couple of metres, fresh and worn, ripples on Mars, stones. Two people at one spot have the same crater at their feet, and the
+  server keeps only the day a country was first lit.
+- **Drawn by the Earth's own rings** (`earth/rings.js`, given another ground), over each world's own curve: the Moon falls away a
+  few kilometres off. `land.js` has the sky: black over the Moon, with the true Sun, stars by day, and the Earth hung where it is
+  and lit as it is; dust over Mars, blue about a low Sun. A night there is drawn lighter than it would be, so one can walk in it.
+- **Their pull** (`world.pull`, body.js): a jump goes six times as high on the Moon, and there is no sound there but one's own.
+- **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
+  ground (Mercury, Venus, the large moons) are unlit.
+
+### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
+
+A city of that year as it stood, whole, painted and in use, and three gods in it who are AI and cannot be killed. On the map it is *Karnak*; a
+ship out of space, or over the wild country, comes down to it as to a place made by hand (`earth/door.js` OWN). What is known of it, what
+is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`](src/game/city/CITY.md), and the gods are told only the first.
+
+- **The temple** (`plan.js`): one list of boxes and columns in metres, which the pictures, the light, a body's feet, an arrow and the suite
+  all read. The landing on the river, a way of ram sphinxes, the great gate, the hall of 134 columns, the way south through four more
+  gates, the lake. Round it a made town of 1,100 brick houses (`town.js`), fields green after the flood, and the true line of the western hills.
+- **Its light** (`light.js`): the Sun's shadows, and what comes off sky, stone and fire, reckoned beforehand
+  (`scripts/city/light.mjs`) and mixed anew as the day turns. By night there are bowls of fire along the way and in the hall.
+- **Nedjem, Ashat and Medjat** (`gods.js`): a cat, a thousand swallows of one mind, the keeper of the hall's writing. Each weapon does something to
+  each of them, and nothing takes a life from them; none has one to take. With no AI connected they only behave.
+- **Spoken to** (`speak.js`, `src/gods.mjs`, `POST /api/god`): R when one is near. She thinks with the visitor's own AI, says what
+  she says, and may choose one thing her body knows how to do. What she remembers of somebody is kept on that person's device only.
+- **Measured** on the M2 MacBook Air, 1280 x 800: 16.7 to 17.4 ms a frame, in the hall and from the air, by day and by night. It is fetched
+  only by who goes there.
+- **Not yet**: no boats go by, no other animals, and nobody else is seen there. A real phone has not been tried.
+
+### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
+
+Any of 9,976 real stars can be flown to: every one the eye can see, every one nearer than 33 light years, and every one within 200 with
+a known planet. `where to` lists the nearest and finds the rest by name, and a star looked at in the sky can be clicked.
+
+- **Its worlds form while the ship is on its way.** A disc of dust gathers into rock near in and giants farther out, and the trip lasts as
+  long as the making: some 40 seconds on a laptop, longer on a slower device. The disc is seen gathering ahead.
+- **One universe.** Whoever comes first lights the star: its worlds are kept on the server, with the day and never the person, and are the
+  same for everybody after. A lit star is some 15 seconds away.
+- **Turning back wastes nothing.** What had formed goes to the nearest star nobody has reached, so near ones are the likelier to be ready.
+- Planets that astronomers have found are there as measured. The others are made up, and are shown as what they are: worlds of this universe.
+- From there the constellations have shifted, and the Sun is one star among the rest.
+- **One can come down on them** (`stars/ground.mjs`, `down.js`), on all but the giants. The ground is asked of the same numbers as
+  the face seen from space, so the coast one saw is the coast one lands on, and made finer by the recipe of the Moon and Mars. Each
+  has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
+  haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
+  there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+  lava does not burn, and one breathes everywhere without a suit.
 
 ## What is next
 
@@ -2194,6 +2454,7 @@ suite runs them; those that draw are read as text and looked at.
 | `tower.js` | the tower as numbers: worked round its axis; the stair's ramp, its turns and rails, the landings, the gallery and the ledge, the dome, the eye, the sun through its windows and dome, how it goes up and comes down |
 | `hall.js` | the hall as numbers: the terraces, stairs and beds, the hangar and its arched mouth, the hall's walls, roof, columns and things, the eye, the sun through its glass band, door and mouth, how it goes up and comes down |
 | `solids.js` | a body (an upright cylinder) against boxes: floors, ceilings, walls; a ray out of a box |
+| `sound.js` | what is heard: the weather of where the body stands, from which side a shot comes, each sound's parts; and the player |
 | `combat.js` | the fight as numbers: the ring's five ways, the bow's four, the bell's four, the weapons and changing them, the binding (pulls, holds, lets go, joins), the bots' five levels and their minds, bolts, the body hurt and mended; swept tests in sixtieths of a second |
 | `fight.js` | the ring, its trail and shield, the bow, its string and arrows, the bell and its rings, the binding's thread and halo, the bots, bolts, sparks, debris and the slam's wave (draws) |
 | `island/ground.js` | the island's ground as numbers: the file read, the height on the drawn triangles, slopes, water, cliffs, the eye's line |
@@ -2247,7 +2508,7 @@ Fixed in the code, so nobody has to find them again:
   takes it down, measuring frames inside and out. It walks the
   body through all of it, takes pictures, measures frames, and fails on any
   console error. `bodies` (run with `gpu`) opens the sheet, wears the five
-  kinds in turn, puts each of the 125 options on once, scrolls each kind's
+  kinds in turn, puts every option on once, scrolls each kind's
   rows to their end and asks whether the way out is still under the finger,
   then walks, runs and jumps each kind; `small` does it at a phone's size, by
   touch. **Look at the pictures**: no check sees a white coin in the sky, or
@@ -2331,7 +2592,7 @@ All eleven are in `src/game/art/v2/`, 293 kilobytes together (the bronze and the
 they were made from are kept outside the repository.
 
 A 3D model, music and sound cannot be had from it without spending, so the
-bodies are arithmetic, and sound, when it comes, will be made in the browser.
+bodies are arithmetic, and sound is made in the browser ("It is heard", above).
 The one exception came from elsewhere, free: the human's face, hands and hair
 are MakeHuman's base mesh and default skeleton (released CC0 1.0 by their
 makers in September 2020), a neutral adult, shaped and posed by
