@@ -104,7 +104,12 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   function string(t, list, was = null) {
     const c = t.design.cords; P.cords = P.cords.filter((k) => k.thing !== t.id); if (!c) return; const at = list.map(lies), bs = bodies(t), of = (i) => bs.findIndex((b) => b.parts.some((x) => x.uid === list[i].uid));
     c.forEach((c, n) => { const [i, j] = madeFast(c, at, of), b = i >= 0 && bs[of(i)]; if (!b) return; const old = was?.find((k) => k.no === n && k.to === (c.to || '')), k = { thing: t.id, no: n, to: c.to || '', a: [...c.a], b: c.b ? [...c.b] : null, ua: list[i].uid, ub: j >= 0 ? list[j].uid : 0, l: c.l, most: 0, long: c.l };
-      if (k.to === 'ground') { const x = add(originOf(b), mv(b.R, k.a)); k.g = old?.g ? [...old.g] : [x[0], floor(x[0], x[2]), x[2]]; if (!old) k.l = Math.max(c.l, (x[1] - k.g[1]) * 1.05); } if (k.to === 'hand') { k.l = old ? old.l : Math.min(2.5, c.l); for (const q of b.parts) q.string = true; b.cloth = true; } P.cords.push(k); });
+      if (k.to === 'ground') {
+        const x = add(originOf(b), mv(b.R, k.a)), g = floor(x[0], x[2]), up = x[1] - g, o = [x[0] - b.p[0], x[2] - b.p[2]], d = Math.hypot(...o); k.g = old?.g ? [...old.g] : [x[0], g, x[2]];
+        // on land it is a guy: its stake stands out from the thing, as far as so long a cord reaches; in the water it lies slack under
+        if (!old && t.design.on !== 'water' && d > 0.15 && c.l > up) { const r = Math.sqrt(c.l * c.l - up * up) * 0.98; k.g = [x[0] + o[0] / d * r, 0, x[2] + o[1] / d * r]; k.g[1] = floor(k.g[0], k.g[2]); }
+        if (!old) k.l = t.design.on !== 'water' ? Math.max(0.3, Math.hypot(x[0] - k.g[0], x[1] - k.g[1], x[2] - k.g[2]) * 1.002) : Math.max(c.l, up * 1.05);
+      } if (k.to === 'hand') { k.l = old ? old.l : Math.min(2.5, c.l); for (const q of b.parts) q.string = true; b.cloth = true; } P.cords.push(k); });
   }
   let line = null, rider = null, seat = null, flung = null;
   /** the line of a kite, in the hand: the thing it flies, or null. `T.letLine()` lets go of it; `T.takeLine(t)` takes it up */
@@ -297,6 +302,8 @@ const LEG = 4, SET = 0.06;
 function legged(p, x, bottom, ground) {
   if (p.loose || p.turn || x.hull.ball || p.form === 'wedge') return p; const at = x.hull.verts.map((v) => add(x.p, mv(quatRow(x.q), v))), low = Math.min(...at.map((v) => v[1])); if (low > bottom + 0.03) return p;
   const down = Math.min(LEG, -Math.min(...at.filter((v) => v[1] < low + 0.01).map(ground)) + SET); if (down < SET + 0.02) return p; const n = [...p.n];
+  // (a cloth is spread on the ground as it lies, not made into a block of cloth)
+  if (p.of === 'canvas' && p.form === 'box' && n[4] <= 0.03) { if (n[6] || n[7] || n[8]) return p; const g = (dx, dz) => ground([n[0] + dx * n[3] / 2, 0, n[2] + dz * n[5] / 2]), a = [g(-1, 0), g(1, 0), g(0, -1), g(0, 1)], deg = 180 / Math.PI; n[6] = r3(-Math.atan((a[3] - a[2]) / n[5]) * deg); n[8] = r3(Math.atan((a[1] - a[0]) / n[3]) * deg); n[1] = r3((a[0] + a[1] + a[2] + a[3]) / 4 + n[4]); return { ...p, n }; }
   if (p.form === 'box') { if (n[7] || n[8]) return p; n[4] = r3(n[4] + down); n[1] = r3(n[1] - down / 2); return { ...p, n }; }
   const u = sub(n.slice(3, 6), n.slice(0, 3)); if (Math.abs(u[1]) < 0.95 * len(u)) return p; n[u[1] > 0 ? 1 : 4] = r3(low - down); return { ...p, n };
 }
