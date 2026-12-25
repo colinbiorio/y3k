@@ -522,9 +522,11 @@ export function canDrawTrueSky(renderer) {
 // the scene's: its numbers are not used, it only says "this scene has air"), and
 //   update({ camera, t, key, fill, sea, scene, indoor }) once a frame, before the picture: the tables, the lights,
 //   the exposure, the wrapped sky, the stars; it adopts whatever materials have come into the scene
+//   pictures('milkyWay' or 'moon', or both): asks for the Milky Way's picture and for the Moon's face (1.9 MB in all), once; a
+//   promise, kept when they have come. They are asked for at once, unless the place says `later`: then when it calls for them
 //   state: what view.js and the buildings ask after (the key's and the sky's colours in the picture's units, how
 //   far into the night it is), and read(): the numbers, for the probes
-export function createTrueSky({ renderer, lite = false, lat, lon, ground = null }) {
+export function createTrueSky({ renderer, lite = false, lat, lon, ground = null, later = false }) {
   const day = createDaylight({ lat, lon, stars: STARS }), size = lite ? LUT.lite : LUT, [SW, SH] = size.SKY, [AN, AW] = size.AP;
   const t0 = performance.now();
   const tT = table(transmittanceLUT()), tM = table(multiScatteringLUT(), renderer.extensions.has('OES_texture_float_linear')), made = performance.now() - t0;
@@ -534,21 +536,22 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat); black.needsUpdate = true;
   const zl = new THREE.DataTexture(Uint16Array.from(zodiacalGrid(), (x) => THREE.DataUtils.toHalfFloat(x)), ZL_GRID.w, ZL_GRID.h, THREE.RedFormat, THREE.HalfFloatType);
   zl.magFilter = zl.minFilter = THREE.LinearFilter; zl.wrapS = zl.wrapT = THREE.ClampToEdgeWrapping; zl.generateMipmaps = false; zl.needsUpdate = true;
-  let mw = null, mwState = 'fetching';
+  let mw = null, mwState = 'waiting';
   const scat = glowScatter();
   const NIGHT = {
     uMW: { value: black }, uZL: { value: zl }, uW2J: { value: new THREE.Matrix3() }, uSunLon: { value: 0 }, uNightH: { value: 0.002 },
     uGlowMean: { value: new THREE.Vector3() }, uScat: { value: Array.from({ length: SCAT_N }, (_, i) => new THREE.Vector3(scat.table[3 * i], scat.table[3 * i + 1], scat.table[3 * i + 2])) }, uLiftK: { value: 1 },
   };
-  new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).load(new URL('./solar/milkyway-cube.jpg', import.meta.url).href, (bitmap) => {
+  const picture = (href, come, failed) => new Promise((done) => new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).load(href, (bitmap) => { come(bitmap); done(); }, undefined, (e) => { failed(e); done(); }));
+  const milkyWay = () => picture(new URL('./solar/milkyway-cube.jpg', import.meta.url).href, (bitmap) => {
     if (mwState === 'gone') { bitmap.close?.(); return; }
     mw = new THREE.Texture(bitmap); mw.colorSpace = THREE.NoColorSpace; mw.flipY = false; mw.generateMipmaps = false; mw.magFilter = mw.minFilter = THREE.LinearFilter; mw.wrapS = mw.wrapT = THREE.ClampToEdgeWrapping; mw.needsUpdate = true;
     NIGHT.uMW.value = mw; mwState = 'drawn';
-  }, undefined, (e) => { mwState = 'failed'; console.error('[sky] the Milky Way could not be fetched', e); });
+  }, (e) => { mwState = 'failed'; console.error('[sky] the Milky Way could not be fetched', e); });
   // the Moon's face (moonmaps.js): its albedo, read as sRGB so that the GPU filters it in light, and its relief, read as
   // its bytes are; each with its smaller levels, so a face 17 pixels across neither sparkles nor shimmers. Until they
   // come, a Moon of the near side's mean albedo, smooth.
-  const moonState = { albedo: 'fetching', relief: 'fetching' }, moonTex = { albedo: null, relief: null };
+  const moonState = { albedo: 'waiting', relief: 'waiting' }, moonTex = { albedo: null, relief: null };
   const enc = (x) => Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
   const albedo0 = new THREE.DataTexture(new Uint8Array([...MOON_MAPS.rhoMean.map((r) => enc(r / MOON_MAPS.RHO_MAX)), 255]), 1, 1, THREE.RGBAFormat);
   albedo0.colorSpace = THREE.SRGBColorSpace; albedo0.needsUpdate = true;
@@ -562,9 +565,13 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
     t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
     moonTex[key] = t; MOON_U[key === 'albedo' ? 'uMoonAlbedo' : 'uMoonRelief'].value = t; moonState[key] = 'drawn';
   };
-  const moonLoader = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  moonLoader.load(new URL('./solar/moon-albedo.jpg', import.meta.url).href, moonLoaded('albedo', true), undefined, (e) => { moonState.albedo = 'failed'; console.error('[sky] the Moon\'s albedo could not be fetched', e); });
-  moonLoader.load(new URL('./solar/moon-relief.png', import.meta.url).href, moonLoaded('relief', false), undefined, (e) => { moonState.relief = 'failed'; console.error('[sky] the Moon\'s relief could not be fetched', e); });
+  const moonPictures = () => Promise.all([
+    picture(new URL('./solar/moon-albedo.jpg', import.meta.url).href, moonLoaded('albedo', true), (e) => { moonState.albedo = 'failed'; console.error('[sky] the Moon\'s albedo could not be fetched', e); }),
+    picture(new URL('./solar/moon-relief.png', import.meta.url).href, moonLoaded('relief', false), (e) => { moonState.relief = 'failed'; console.error('[sky] the Moon\'s relief could not be fetched', e); }),
+  ]);
+  const asked = {}, ask = { milkyWay() { mwState = 'fetching'; return milkyWay(); }, moon() { moonState.albedo = moonState.relief = 'fetching'; return moonPictures(); } };
+  const pictures = (which) => Promise.all(Object.keys(ask).filter((k) => !which || k === which).map((k) => (asked[k] ||= ask[k]())));
+  if (!later) pictures();
   const face = createMoonFace(), moonView = { X: 0, gainS: 1, gainE: 1, show: 1, linear: 0, k: 0, through: 0 };
   const common = { uAirT: { value: tT }, uAirMS: { value: tM } };
   const SKYGAIN = { value: 0 }, MOONGAIN = { value: 0 }, NIGHTGAIN = { value: 0 }, GLARE_U = { value: new THREE.Vector3() };
@@ -709,6 +716,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null 
   const state = { sunCol: new THREE.Color(), skyCol: new THREE.Color(), night: 0, env: 1, exposure: 0 };
   // is the land between the eye and the key light? (a walk out along the light's way, the steps growing)
   function hidden(p, s) {
+    if (ground?.hides) return ground.hides(p, s);          // (a place with walls says for itself: city/stage.js)
     if (!ground || s[1] > 0.6) return false;
     for (let dist = 6; dist < 30000; dist *= 1.3) { const y = p.y + s[1] * dist; if (y > 900) return false; if (ground.height(p.x + s[0] * dist, p.z + s[2] * dist) > y) return true; }
     return false;
@@ -1034,6 +1042,7 @@ void main() {
     // the uniforms SKY_OVER_GLSL reads: the tables of the sky as seen, their size, the eye's height, what brings them
     // to the picture's units, and the night's
     seaSky: { ...common, ...NIGHT, uSkyView: LOOK.uSkyView, uMoonView: LOOK.uMoonView, uSkySize: LOOK.uSkySize, uSkyH: LOOK.uH, uSkyGain: SKYGAIN, uMoonGain: MOONGAIN, uNightGain: NIGHTGAIN, uSkySun: SHARED.uAirSun, uMoonDir: LOOK.uMoonDir },
+    pictures,
     read() {
       const L = day.light, M = L.moon, N = day.night.state;
       return { when: L.when, alt: L.alt, az: L.az, lifted: L.lifted, height: L.height, lux: L.lux, direct: luminance(L.direct), sky: luminance(L.sky), level: luminance(L.level), scene: sceneL, adapted, exposure, curve: api.curve, sight, materials: seen, cpu: Math.round(cpu * 1000) / 1000,

@@ -23,7 +23,7 @@
 import { mkdirSync, writeFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { spawnChild, stopChild, childEnv, resolveBin, run } from '../proc.mjs';
+import { spawnChild, stopChild, childEnv, resolveBin, versionOf } from '../proc.mjs';
 import { createRpc } from '../jsonrpc.mjs';
 import { lineDiff, countChanges } from '../diff.mjs';
 import { capOutput } from './base.mjs';
@@ -51,8 +51,7 @@ export const isModel = (s) => typeof s === 'string' && MODEL.test(s);
 export async function detect({ override, env } = {}) {
   const bin = resolveBin('gemini', { override, env });
   if (!bin) return { installed: false };
-  const v = await run(bin, ['--version'], { env: { ...env, GEMINI_CLI_NO_RELAUNCH: 'true' }, timeout: 20000 });
-  return { installed: v.code === 0, bin, version: (v.stdout.match(/\d+\.\d+\.\d+/) || [null])[0] };
+  return versionOf(bin, { env: { ...env, GEMINI_CLI_NO_RELAUNCH: 'true' }, timeout: 20000 });
 }
 
 // Other vendors' keys never reach it, whichever way it signs in.

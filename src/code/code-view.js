@@ -253,7 +253,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   async function doHello() {
     // what this page held as running when it asked (see below)
     const before = liveSessions(S).map((x) => x.sid);
-    const r = await cmd({ cmd: 'engine.hello' });
+    // THE FIRST HELLO SAYS WHOSE IT IS TOO (0.3.56). A page just loaded does not know the engine's version until it is
+    // answered, so withSelf leaves the account's tag off it (an older engine refuses a field it does not know), and the
+    // engine then lists no conversation of the account's: a page reloaded over a running conversation showed the
+    // folders, and their "Continue" began a new one beside it. Answered by an engine that knows the tag, it is asked again.
+    const knew = engineHasSelf();
+    let r = await cmd({ cmd: 'engine.hello' });
+    if (r?.ok && !knew && selfBind && versionAtLeast(r.version, SELF_ENGINE)) { hello = r; r = await cmd({ cmd: 'engine.hello' }); }
     if (!r?.ok) { if (reloadLive) retryHello(); return; }
     // anything asked for while this one was on its way, it answers
     helloAgain = false;
@@ -353,15 +359,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // said Continue was the one sure way to lose the thread (2026-11-01).
   function continueIn(cwd, provider) {
     if (continuing) return continuing;
-    return pickUp(async () => ((await cmd({ cmd: 'session.list', cwd }))?.sessions || []).filter((x) => x && (!provider || x.provider === provider)));
+    return pickUp(async () => ((await cmd({ cmd: 'session.list', cwd }))?.sessions || []).filter((x) => x && (!provider || x.provider === provider)), { live: true });
   }
-  function pickUp(list) {
+  // live: one still running in the engine and not on this page is that conversation too, and is shown, not begun anew
+  function pickUp(list, { live = false } = {}) {
     home.continuing = true;   // (the folders are not shown while it is picked up: renderHome)
     if (ui) redrawHome();
     continuing = (async () => {
       // (a second opinion: marked by the engine since 0.3.12, known by the title /compare gave it before;
       // the presence's hands, marked since 0.3.27, are never the conversation picked up here)
-      const rows = ((await list()) || []).filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
+      const all = (await list()) || [];
+      const up = live && all.find((x) => x && x.live && !x.aside && !x.hands && x.sid);
+      if (up) {
+        if (!have.has(up.sid) || !S.sessions.has(up.sid)) await loadInto(up.sid);
+        if (S.sessions.has(up.sid)) { showSession(up.sid); return true; }
+      }
+      const rows = all.filter((x) => x && x.providerSessionId && !x.live && !x.aside && !x.hands && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))) && x.provider && x.cwd);
       // newest first; one the coder has no transcript of is passed over for
       // the one before it (LOST, below) — each tried once, a few at most. An
       // engine that knows already (0.3.9: the row marked `lost`, or a resume
@@ -750,7 +763,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     let st = needsYou(S) ? 'waiting' : liveSessions(S).some((x) => x.state === 'running') ? 'running' : 'idle';
     if (e.type === 'turn.ended') {
       const x = S.sessions.get(e.sid);
-      if (e.status === 'success' && x?.changedThisTurn) st = 'done';
+      if (e.status === 'success' && x?.turnFiles?.size) st = 'done';
       else if (e.status === 'error') st = 'error';
     }
     if (st === lastReact || (st === 'idle' && lastReact === 'done')) return;
@@ -1060,6 +1073,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     closeSlash(); slash.el = null; slash.wrap = null;
     shortcuts.open = false; shortcuts.el = null;
     closePanel();
+    closePicture();                  // (a picture opened large goes with the room)
     closeCompareView(); cmp.key = null;
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('y3k:chat', onChat);
@@ -1623,7 +1637,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function resetAt(ms) {
     const t = at(ms).replace(/[\s\u202f]*([AaPp])\.?\s?[Mm]\.?$/, (m, x) => ` ${x.toLowerCase()}m`);
     if (!t || ms - Date.now() < 20 * 3600e3) return t;
-    try { return `${new Date(ms).toLocaleDateString([], { weekday: 'long' })} at ${t}`; } catch { return t; }
+    try { return `${new Date(ms).toLocaleDateString('en', { weekday: 'long' })} at ${t}`; } catch { return t; }
   }
   async function readWake() {
     const r = await cmd({ cmd: 'wake.status' }).catch(() => null);
@@ -2285,6 +2299,43 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!r.ok) toast(r.error || 'could not change the mode');
   }
 
+  // A PICTURE THE CODER SHOWED (y3kode 0.3.64, y3k-code/show.mjs). The engine keeps a copy of it and gives it, by the
+  // name it made for it, only to a page of the account its conversation belongs to. This page asks once and holds it
+  // while it is open, as a data: address (the only kind of its own the site lets a page draw): it is drawn where it
+  // was shown (render/items.js showCard) and sent nowhere. One the engine could not be reached for is asked for again
+  // the next time it is drawn.
+  const PIC_TYPE = /^image\/(png|jpeg|gif|webp)$/, PIC_DATA = /^[A-Za-z0-9+/]+={0,2}$/, PIC_URL = /^data:image\/(png|jpeg|gif|webp);base64,/;
+  const PIC_WHY = { gone: 'this picture is no longer kept on this computer', 'other-account': 'this picture belongs to another account on this site', offline: 'y3kode is not reached, so the picture cannot be fetched' };
+  const pictures = new Map();   // the engine's name for it → { url } | { why } | the asking, under way
+  const PIC_HELD = 48_000_000;   // (characters of data: addresses, about 36 MB of pictures)
+  const picHeld = () => { let n = 0; for (const v of pictures.values()) n += v.url?.length || 0; return n; };
+  function pictureOf(id) {
+    const have = pictures.get(id);
+    if (have) return have;
+    const asking = cmd({ cmd: 'picture.get', pic: String(id) }).then((r) => {
+      const got = r?.ok && PIC_TYPE.test(r.type || '') && typeof r.data === 'string' && r.data.length <= 12_000_000 && PIC_DATA.test(r.data)
+        ? { url: `data:${r.type};base64,${r.data}` } : { why: PIC_WHY[r?.code] || 'the picture could not be fetched' };
+      if (got.url || r?.code === 'gone' || r?.code === 'other-account') pictures.set(id, got); else pictures.delete(id);
+      // (this page holds the newest forty, and PIC_HELD of them at most, oldest dropped first and never this one: a
+      // picture that is drawn keeps its own, and an older one is asked for again when it is next drawn)
+      for (const k of pictures.keys()) { if (k === id || (pictures.size <= 40 && picHeld() <= PIC_HELD)) break; pictures.delete(k); }
+      return got;
+    }, () => { pictures.delete(id); return { why: 'the picture could not be fetched' }; });
+    pictures.set(id, asking);
+    return asking;
+  }
+  // ...and opened large, over the room: a press anywhere or Esc puts it away (onKey), and stops nothing
+  let picBox = null;
+  function closePicture() { picBox?.remove(); picBox = null; }
+  function openPicture({ url, caption } = {}) {
+    if (!root || !PIC_URL.test(String(url || ''))) return;
+    closePicture();
+    picBox = h('div.cv-picbox', { role: 'dialog', 'aria-modal': 'true', 'aria-label': caption || 'A picture' },
+      h('img', { src: url, alt: caption || '' }), caption ? h('div.cv-picbox-cap', caption) : null);
+    picBox.addEventListener('click', closePicture);
+    (ui?.pane || root).append(picBox);   // (inside the room, as kode's own question is: the rails and the bar stay)
+  }
+
   // --- transcript ----------------------------------------------------------------------
   const ctx = {
     get agentName() { const s = currentSession(); return AGENT_NAME[s?.provider] || 'The coder'; },
@@ -2302,6 +2353,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // already drawn are handed back and move into the new card, so redrawing a
     // card's head never redraws everything the subagent did.
     renderChild: (it) => els.get(it.uid) || draw(it),
+    // a picture the coder showed (y3kode 0.3.64): fetched from the engine once, and opened large on a press
+    picture: (id) => pictureOf(id),
+    openPicture: (p) => openPicture(p),
     answerPermission: async (it, decision, scope, message) => {
       const s = currentSession();
       if (!s || viewingSid) return;
@@ -3159,7 +3213,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     // the coder's tasks at work, as Claude Code lists them: how many, and for
     // each what it is doing and how far it has come (a press finds its card)
-    const agents = runningTasks(s);
+    const agents = besideTasks(s);
     const ag = keyed(d.agents, agents.length ? s.sid + agents.map((a) => `|${a.taskId}:${a.description}:${taskName(a)}`).join('') : null,
       () => h('div.cv-agents', h('div.ag-count', { role: 'status' }),
         agents.map((a) => h('button.ag-row', { type: 'button', onclick: () => revealTask(s, a) },
@@ -3283,7 +3337,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function clockTick() {
     workLine();
     const s = currentSession();
-    if (s && dockUi?.agents.el) agentRows(dockUi.agents.el, runningTasks(s));
+    if (s && dockUi?.agents.el) agentRows(dockUi.agents.el, besideTasks(s));
     // and each running tool's own clock, on its card (items.js statusDot): it counts on while the tool runs
     if (s) for (const it of s.byKey.values()) {
       if (it.kind !== 'tool' || it.status !== 'running') continue;
@@ -3292,6 +3346,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
   }
   function runningTasks(s) { return [...s.agents.values()].filter((a) => a.status === 'running'); }
+  // The strip names what runs BESIDE the turn. A command the turn itself waits on is on its own card, counting, and in
+  // the working line: Claude Code lists it as a task too after a few seconds, and it was said three times at once.
+  function besideTasks(s) { return runningTasks(s).filter((a) => { const t = s.byKey.get('t:' + a.callId); return taskName(a) !== 'shell' || a.background !== false || t?.status !== 'running' || t.background; }); }
   // The strip's words, rewritten where they changed: the count, and each
   // task's doing and numbers (its rows are in the order runningTasks gives).
   function agentRows(el, agents, now = Date.now()) {
@@ -3510,8 +3567,25 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   // The coder keeps a line or recalls (its own tools, y3k-code/orb.mjs): every page of the account hears the ask, the
   // first to claim it answers, so a line is kept once.
+  // (`late`, y3kode 0.3.62: one that waited on the computer because no y3k window answered when the coder asked. It is
+  // kept now as it would have been then, and their person is told in a line. Where the site cannot be reached with it,
+  // it goes on waiting (`again`); where the site refuses it, it is let go and that is said too. A page where its
+  // memory is off says nothing, as for any other ask: it waits for one where it is on, a week at most.)
+  let lateN = 0, lateNo = 0, lateT = 0;
+  function lateSaid(ok = true) {
+    if (ok) lateN += 1; else lateNo += 1;
+    clearTimeout(lateT);
+    lateT = setTimeout(() => {
+      const n = lateN, no = lateNo, name = companion()?.name || 'Your AI';
+      lateN = 0; lateNo = 0;
+      const things = (k) => (k === 1 ? 'one thing' : `${k} things`);
+      toast(n ? `${name} did ${things(n)} while y3k was out of reach (its journal, the checklist): ${n === 1 ? 'it is' : 'they are'} in now${no ? `; ${things(no)} more could not be done` : ''}`
+        : `${name} asked for ${things(no)} while y3k was out of reach that could not be done now`);
+    }, 1500);
+  }
   async function answerSelf(e) {
-    if (!selfOn() || !['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
+    if (!['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
+    if (!selfOn()) return;
     const c = await cmd({ cmd: 'self.claim', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID });
     if (!c?.ok) return;
     const done = (r) => cmd({ cmd: 'self.done', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID, ...r }).catch(() => {});
@@ -3525,14 +3599,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       let op = null;
       try { op = JSON.parse(e.text); } catch { /* not one */ }
       const r = op && link.list ? await link.list(op.do === 'show' ? null : op, 'ai') : null;
+      if (e.late === true && op && link.list && (!r || r.unreached)) return done({ ok: false, again: true, why: 'the site did not answer' });
       if (r?.list) { planned?.take(r.list); selfData = null; }
+      if (e.late === true) lateSaid(!!r?.ok);
       // one looked at by its number is said whole; a change is said with the number it is about
       const one = op?.do === 'show' && op.n ? itemText(r?.list, op.n) || `There is no #${op.n}.` : r?.ok && r.item ? `${LIST_SAID[op.do] || 'Changed'}: #${r.item.n} ${r.item.text}` : '';
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
     const r = await link.keep(e.op, e.text);
+    if (e.late === true && r.unreached) return done({ ok: false, again: true, why: 'the site could not be reached' });
     selfData = null;   // the memory moved: the next carry reads it again
+    if (e.late === true && (r.t || !r.ok)) lateSaid(!!r.ok);
     return done(r.ok ? { ok: true, ...(r.t ? { t: r.t, text: String(r.text || '').slice(0, 600) } : {}) } : { ok: false, why: String(r.why || 'it was not kept').slice(0, 300) });
   }
   // Asked once for this presence, the first time a conversation is open with an engine that can.
@@ -4752,6 +4830,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (onSlashKey(e)) return;
     // the keys list is the thing on top: Esc puts it away and stops nothing
     if (shortcuts.open && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); showKeys(false); return; }
+    // so is a picture opened large: Esc puts it away and stops nothing
+    if (picBox && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closePicture(); return; }
     // so is the comparison: Esc closes the view and stops nothing (the strip stays)
     if (cmp.view && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeCompareView(true); return; }
     const s = currentSession();
@@ -5049,16 +5129,37 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     const list = h('div.cv-folders.cv-browse');
     if (b.parent) { const up = h('button.cv-folderrow', { type: 'button' }, icon('chevron', 'flip'), h('span.cv-fname', '..')); up.addEventListener('click', () => loadBrowse(b.parent)); list.appendChild(up); }
+    const rows = [];
     for (const e of b.entries || []) {
       const row = h('button.cv-folderrow', { type: 'button' }, icon('folder'), h('span.cv-fname', e.name), e.git ? h('span.cv-branch', icon('branch'), 'git') : null);
       row.addEventListener('click', () => loadBrowse(e.path));
       list.appendChild(row);
+      rows.push([String(e.name).toLowerCase(), row, e.path]);
+    }
+    // Type to find (24 Dec 2026: a hundred folders side by side was a long scroll the first time). Rows
+    // that do not hold what is typed are hidden where they stand, and Enter opens the one that is left (or the one
+    // named exactly, while longer names still hold it). What is typed lives on this listing, so a redraw keeps it
+    // and the folder stepped into begins empty.
+    const find = rows.length ? h('input.cv-keyin', { type: 'search', placeholder: 'type to find a folder', value: b.find || '', autocomplete: 'off', spellcheck: false, 'aria-label': 'Find a folder' }) : null;
+    const left = () => { const q = find.value.trim().toLowerCase(); return q ? rows.filter(([name]) => name.includes(q)) : rows; };
+    const sift = () => { const keep = new Set(left()); for (const r of rows) r[1].hidden = !keep.has(r); };
+    if (find) {
+      find.addEventListener('input', () => { b.find = find.value; sift(); });
+      find.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter') return;
+        const q = find.value.trim().toLowerCase(), l = left();
+        const one = !q ? null : l.find(([name]) => name === q) || (l.length === 1 ? l[0] : null);
+        if (one) loadBrowse(one[2]);
+      });
+      sift();
+      // the keys go to it without a click, where there is a keyboard (on a phone it would raise one over the list)
+      if (typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) setTimeout(() => { if (find.isConnected && !document.activeElement?.closest?.('input, textarea, select, [contenteditable]')) find.focus({ preventScroll: true }); }, 50);
     }
     const use = h('button.btn.btn-allow', { type: 'button', disabled: !b.path || b.path === b.home }, 'Use this folder');
     use.addEventListener('click', () => chooseFolder(b.path));
     const back = h('button.btn', { type: 'button' }, 'Back');
     back.addEventListener('click', () => { home.screen = 'folders'; redrawHome(); });
-    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
+    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, find ? h('div.cv-keyrow', find) : null, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
   }
 
   // `provider`: the tool this folder should open with — "Continue" passes the

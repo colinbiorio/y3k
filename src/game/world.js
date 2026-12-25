@@ -71,6 +71,8 @@ export function createWorld() {
     ships: [],                          // the ships put here (ships.js), flown or let be
     ground: null,                       // the island's ground (island/ground.js), or none: the void's still water
     trunks: null,                       // the palms' trunks near a point (island/life.js), or none
+    living: null,                       // what has been grown here (living/living.js), or nothing
+    things: null,                       // what has been built here, piece by piece (things/things.js), or nothing
     blocks: null,                       // the rocks in a body's way near a point (island/rocks.js blockCells), or none
     // Where a building of a kind would go (in front of the body, or `at` { x, z, yaw }: a blueprint's place), and whether
     // it may: 'up'; 'blocked' by another (another of its own kind comes down instead); 'steep' where the ground would come
@@ -136,7 +138,7 @@ export function createWorld() {
       }
     },
     // the origin moved under the body (rings.js, rebase): the same places in new numbers
-    shift(dx, dz) { for (const b of w.buildings) { b.x -= dx; b.z -= dz; } for (const s of w.ships) { s.p[0] -= dx; s.p[2] -= dz; } },
+    shift(dx, dz) { for (const b of w.buildings) { b.x -= dx; b.z -= dz; } for (const s of w.ships) { s.p[0] -= dx; s.p[2] -= dz; } w.things?.shift(dx, dz); w.living?.shift(dx, dz); },
     standing: () => w.buildings.filter((b) => b.down < 0),
     // a body's step against everything standing (body.js calls it): pushed out of walls, its head kept under
     // ceilings, a ladder found (s.climb). Answers the floor under it.
@@ -188,6 +190,9 @@ export function createWorld() {
         if (r.floor > -Infinity && r.floor + base > floor) { floor = r.floor + base; on = sh; }
         ceiling = Math.min(ceiling, r.ceiling + base);
       }
+      // what has been built here: walked into, stood on, hauled up onto out of the water
+      if (w.things) { const r = w.things.solve(s, floor); floor = Math.max(floor, r.floor); ceiling = Math.min(ceiling, r.ceiling); }
+      w.living?.solve(s);          // round the trunks of what has been grown here
       s.on = on;
       s.climb = climb;
       if (s.p[1] + BODY.tall > ceiling) { s.p[1] = Math.max(floor, ceiling - BODY.tall); if (s.v[1] > 0) s.v[1] = 0; s.rising = false; }
@@ -202,6 +207,7 @@ export function createWorld() {
     // how far along from the body's head toward the eye the eye may stand
     eye(from, to, seated = null) {
       let t = w.ground ? w.ground.clear(from, to) : 1;
+      if (w.things) t = Math.min(t, w.things.clear(from, to));
       for (const b of w.buildings) {
         if (b.plinth) {
           const [fx, fz] = padLocal(b, from[0], from[2]), [tx, tz] = padLocal(b, to[0], to[2]), o = [fx, from[1], fz], d = [tx - fx, to[1] - from[1], tz - fz];
@@ -228,6 +234,7 @@ export function createWorld() {
     // whether a point is in something standing (a wall, a roof, a thing): what flies stops there (combat.js)
     solid(p) {
       if (w.ground && p[1] < w.ground.height(p[0], p[2])) return true;
+      if (w.things?.solid(p)) return true;
       for (const b of w.buildings) {
         if (b.plinth) { const [lx, lz] = padLocal(b, p[0], p[2]); if (platformBoxes(b).some((x) => inBox(x, lx, p[1], lz, 0.02))) return true; }
         if (b.down < 0 && K(b).solid(b, down(b, p), 0.02)) return true;

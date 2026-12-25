@@ -50,6 +50,9 @@
 // Claude Code 2.1.332 sent it in the real trial of 13 Dec 2026 (tool_name SandboxNetworkAccess, the host alone, its
 // own offer to save a WebFetch rule in the person's settings), the answer kept. "reach <host> and withdraw" takes the
 // question back at once, as when the command is stopped while it waits.
+// "show <file>" (and "show <file> :: a line about it") calls y3k's show tool as Claude Code calls a tool of a server
+// it was started with (--mcp-config): the call goes to that server for real, and what the server answers is the
+// tool's result, word for word (0.3.64).
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -184,7 +187,7 @@ let waiting = null; // { id, resolve }
 let interrupted = false;
 
 async function turn(text) {
-  turns++;
+  const mine = ++turns;
   interrupted = false;
   remember(text);
   if (process.env.FAKE_CLAUDE_SCENARIO === 'signedout') {
@@ -235,6 +238,20 @@ async function turn(text) {
     const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
     log({ kind: 'look-answer', pid: process.pid, url: lookAt[1], answer });
     out({ type: 'assistant', message: { id: `msg_look_${turns}`, content: [{ type: 'text', text: answer.behavior === 'allow' ? 'Looked.' : 'Not looked at.' }] }, parent_tool_use_id: null, session_id: sessionId });
+    out({ ...ev[RESULT] });
+    return;
+  }
+  // "show <file>": y3k's show tool, called for real at the server this was started with; its answer is the result
+  const showIt = /^show (\S+)(?: :: ([^\n]+))?/.exec(text);   // (a first line has the engine's own note after it)
+  if (showIt) {
+    if (turns === 1) out({ ...ev.find((e) => e.type === 'system' && e.subtype === 'init'), permissionMode: mode });
+    const input = { path: showIt[1], ...(showIt[2] ? { caption: showIt[2] } : {}) };
+    const tid = `toolu_show_${turns}`;
+    out({ type: 'assistant', message: { id: `msg_show_${turns}`, content: [{ type: 'tool_use', id: tid, name: 'mcp__y3k__show', input }] }, parent_tool_use_id: null, session_id: sessionId });
+    const res = await callOwnTool('y3k', 'show', input);
+    log({ kind: 'show-answer', pid: process.pid, isError: res.isError });
+    out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tid, content: [{ type: 'text', text: res.text }], ...(res.isError ? { is_error: true } : {}) }] }, parent_tool_use_id: null, session_id: sessionId });
+    out({ type: 'assistant', message: { id: `msg_shown_${turns}`, content: [{ type: 'text', text: res.isError ? 'It could not be shown.' : 'There it is.' }] }, parent_tool_use_id: null, session_id: sessionId });
     out({ ...ev[RESULT] });
     return;
   }
@@ -309,7 +326,7 @@ async function turn(text) {
   out(req);
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
   log({ kind: 'permission-answer', pid: process.pid, answer });
-  if (interrupted) return;
+  if (interrupted || mine !== turns) return;   // (stopped, and the next line perhaps begun already)
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
     const before = readFileSync(inp.file_path, 'utf8');
@@ -325,6 +342,21 @@ async function turn(text) {
 
 // A turn with the things the recording lacks: a todo list, and a subagent that
 // runs a tool of its own and reports back.
+// A tool of a server this was started with (--mcp-config), called the way Claude Code calls one: over HTTP, with the
+// headers the config gave. { text, isError }: the server's own answer, or why it could not be asked.
+async function callOwnTool(server, name, input) {
+  try {
+    const at = args.indexOf('--mcp-config');
+    const conf = at >= 0 ? JSON.parse(readFileSync(args[at + 1], 'utf8')).mcpServers?.[server] : null;
+    if (!conf?.url) return { text: `No server called ${server} was given.`, isError: true };
+    const r = await fetch(conf.url, { method: 'POST', headers: { 'content-type': 'application/json', ...(conf.headers || {}) },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }) });
+    const j = await r.json();
+    if (j.error) return { text: String(j.error.message || 'the tool refused'), isError: true };
+    return { text: (j.result?.content || []).map((c) => c.text || '').join(''), isError: j.result?.isError === true };
+  } catch (e) { return { text: `The tool could not be reached: ${e?.message || e}`, isError: true }; }
+}
+
 function rich() {
   const P = (parent) => ({ parent_tool_use_id: parent, session_id: sessionId });
   const todos = [
@@ -431,7 +463,19 @@ function credits() {
 }
 
 const rl = createInterface({ input: process.stdin });
+// FAKE_CLAUDE_DEAF_MS: from a line that says "still starting", nothing is read for that long, then all of it in order
+// (a real one whose connections are slow to come up: a stop sent meanwhile waits with the rest)
+// (in ONE queue: a timer for each line let a later one overtake an earlier on a busy machine, 25 Dec 2026, and a real one
+// reads its input in order)
+let deafTill = 0;
+const unread = [];
+const readOn = () => { while (unread.length) heardLine(unread.shift()); };
 rl.on('line', (line) => {
+  if (!deafTill && process.env.FAKE_CLAUDE_DEAF_MS && /still starting/.test(line)) { deafTill = Date.now() + Number(process.env.FAKE_CLAUDE_DEAF_MS); setTimeout(() => { deafTill = 1; readOn(); }, deafTill - Date.now()); }
+  unread.push(line);
+  if (deafTill <= 1) readOn();
+});
+function heardLine(line) {
   let m;
   try { m = JSON.parse(line); } catch { log({ kind: 'bad-line', line }); return; }
   log({ kind: 'in', pid: process.pid, msg: m });
@@ -484,10 +528,10 @@ rl.on('line', (line) => {
         interrupted = true;
         if (waiting) { out({ type: 'control_cancel_request', request_id: waiting.id }); waiting.resolve({ behavior: 'deny' }); waiting = null; }
         ok(m.request_id);
-        return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted', session_id: sessionId, usage: {}, total_cost_usd: 0 });
+        return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming', session_id: sessionId, usage: {}, total_cost_usd: 0 });
       default: return ok(m.request_id);
     }
   }
-});
+}
 rl.on('close', () => process.exit(0));
 }

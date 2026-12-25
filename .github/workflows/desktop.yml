@@ -6,7 +6,7 @@
 # version, desktop-v<version>, replacing files of the same name if it exists.
 #
 # Run by hand: Actions → "desktop app" → Run workflow. Then set, on the server,
-#   Y3K_APP_DOWNLOADS=https://github.com/colinbiorio/y3k/releases/latest/download
+#   Y3K_APP_DOWNLOADS=https://github.com/colinbiorio/yearthreethousand/releases/latest/download
 # While this repository is private, only people who can see it (signed in to
 # GitHub) can download — which today is the founder, exactly who y3kode is for.
 #

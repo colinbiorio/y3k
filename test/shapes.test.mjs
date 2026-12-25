@@ -2107,7 +2107,7 @@ const fnOf = (name) => {
 };
 const makeChat = new Function('d', `
   const { body, voice, beatSplitter, scrubTags, settings, score, showCaption, setMoodTag, applyBodyBlock, armListen, handle, applyKommand, collapseTyping, chatInput, window, thinkModelMark } = d;
-  let busy = false, roomGen = 0, currentMood = 'calm', voiceMode = false, replySpeaker = null, queued = [], hostAside = null, chatImageB64 = null;
+  let busy = false, roomGen = 0, typedOver = null, ownBody = () => {}, currentMood = 'calm', voiceMode = false, replySpeaker = null, queued = [], hostAside = null, chatImageB64 = null;
   // kode from anywhere (2026-10-30): no kode paired in this stand-in, so the chat bar never asks
   const kodeHere = () => false, kodeLine = () => null, askKode = () => {};
   const asks = { offer: () => null, said() {} };   // what the empty box offers (ask-it.test.mjs has its own)

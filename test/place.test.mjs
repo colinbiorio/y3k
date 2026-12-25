@@ -60,7 +60,7 @@ await ok('it is asked for silently, and the lesson and the hint teach what works
 });
 
 await ok('the distance one has flown is not carried into the next', () => {
-  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ u\.uGo\.value\.set\(0, 0\); lift = null; \} since = 0;\n    place = p;/);
+  assert.match(readFileSync(new URL('../src/place-stage.js', import.meta.url), 'utf8'), /if \(!place \|\| place\.title !== p\.title\) \{ flown\.set\(0, 0\); u\.uGo\.value\.set\(0, 0\); walk\.reset\(\); lift = null; \} since = 0;[^\n]*\n    place = p;/);
 });
 
 await ok('the height of the land is known here too, so that the eye is kept out of it', () => {
@@ -70,7 +70,7 @@ await ok('the height of the land is known here too, so that the eye is kept out 
 });
 await ok('in a bright place its dust takes colour, and nowhere else', () => {
   const body = readFileSync(new URL('../src/body.js', import.meta.url), 'utf8');
-  assert.match(body, /uDay: \{ value: 0 \}/); assert.match(body, /uniforms\.uDay\.value = lerp\(uniforms\.uDay\.value, envs\.glare\(\), k\); envs\.houseLights\(stage\.on && !stage\.leaving\);/); assert.match(body, /if \(vDay > 0\.001\)/);
+  assert.match(body, /uDay: \{ value: 0 \}/); assert.match(body, /uniforms\.uDay\.value = lerp\(uniforms\.uDay\.value, envs\.glare\(\), k\); envs\.houseLights\(stage\.on && !stage\.leaving, !!stage\.pose\);/); assert.match(body, /if \(vDay > 0\.001\)/);
 });
 await ok('it is told how high its land is where the eye stands', () => {
   const said = (h) => mendAsk({ text: `place a\nsky #102030\nland #333333\n  height = ${h}` });

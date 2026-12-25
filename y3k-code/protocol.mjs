@@ -35,7 +35,8 @@ export const EVENTS = [
   // meters
   'usage.turn', 'usage.context', 'usage.limits', 'usage.cost',
   // settings
-  'mode.changed', 'model.changed', 'effort.changed', 'mcp.status',
+  // (model.is, 0.3.56: the model a conversation will run on when nobody chose one, as Claude Code's settings have it)
+  'mode.changed', 'model.changed', 'model.is', 'effort.changed', 'mcp.status',
   // rapid (Claude Code's fast mode) and ultracode, as the coder reports them (0.3.25)
   'fast.changed', 'ultracode.changed',
   // the folder
@@ -146,7 +147,7 @@ export const COMMANDS = {
   'orb.done': { move: S(20), ok: B(true), said: S(400, false), why: S(600, false) },
   'self.claim': { ask: S(20), sid: S(64), page: S(40, false) },
   'self.done': { ask: S(20), sid: S(64), page: S(40, false), ok: B(true), t: N(), text: S(4000, false),   // (the whole checklist, 0.3.44; a journal line is 600)
-    why: S(300, false), lines: A(), fallback: B() },
+    why: S(300, false), lines: A(), fallback: B(), again: B() },   // (again, 0.3.62: one that waited, and the site was not reached)
   // your presence thinking on your own sign-in (brain.mjs)
   'brain.complete': { provider: S(40), system: S(200000), prompt: S(200000), model: S(120, false), effort: S(20, false), tag: S(64, false), image: S(3 * 1024 * 1024, false) },
   'brain.partial': { tag: S(64) },
@@ -173,6 +174,7 @@ export const COMMANDS = {
   'life.do': { do: S(12), to: S(12, false), move: S(10, false), text: S(500, false), delta: N() },
   'life.dream': { of: S(12, false), first: B() },   // asleep: a scene of a day it lived (dream.mjs); of: someone it knows; first: from the last day
   'life.picture': { n: N() },
+  'picture.get': { pic: S(16) },   // a picture the coder showed (0.3.64, show.mjs), by the name the engine gave it
   'life.walk': { to: S(12, false), of: S(12, false), n: N(), from: S(12, false) },   // a place it has lived in, what is remembered there, and the ways on (walk.mjs)
   'life.place': { place: S(12), light: S(5, false) },   // …and its picture
   'life.remember': { about: S(600, false), before: S(1200, false) },   // what a line said to its presence brings back of that life (dream.mjs)

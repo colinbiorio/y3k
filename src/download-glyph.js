@@ -15,7 +15,7 @@
 import { pickBuild } from './code/platform.js';
 
 // Where the app always is: the newest release (y3k 1.0.0 on 2026-10-24).
-export const RELEASES = 'https://github.com/colinbiorio/y3k/releases/latest';
+export const RELEASES = 'https://github.com/colinbiorio/yearthreethousand/releases/latest';
 
 // Only an https address is opened, as Settings' "Download y3k" does.
 const https = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null);

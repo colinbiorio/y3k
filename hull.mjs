@@ -20,7 +20,7 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { safekeep } from './safekeep.mjs';
+import { LISTS, safekeep } from './safekeep.mjs';
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.hull.json');
@@ -75,7 +75,7 @@ const STORES = [
   '.matches.json', '.world.json', '.library.json', '.letters.json',
   '.patterns.json', '.worn.json', '.code-history.json', '.checklist.json',
   '.hours.json', '.holograms.json', '.left.json', '.notices.json', '.safety.json', '.life-keys.json',
-  '.imported.json', '.phraszle.json', '.phraszle-log.json', '.first-replies.json',
+  '.imported.json', '.phraszle.json', '.phraszle-log.json', '.first-replies.json', '.common.json', '.told.json',
 ];
 const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 function mend(name, why) {
@@ -87,7 +87,8 @@ function mend(name, why) {
 }
 export function sweepStores() {
   for (const b of safekeep.asked()) { note('store-put-back', `${b.name}, asked for: as it was at ${when(b.t)}`); console.error(`[hull] ${b.name}, asked for: as it was at ${when(b.t)}.`); }
-  for (const name of STORES) {
+  try { const n = safekeep.putBackPages(); if (n) { note('store-put-back', `the worlds of ${n} star${n > 1 ? 's' : ''}, gone or damaged: put back`); console.error(`[hull] the worlds of ${n} star(s) put back.`); } } catch (e) { console.error('[hull] the stars could not be looked over:', e.message); }
+  for (const name of [...STORES, ...Object.keys(LISTS)]) {
     const path = join(DATA_DIR, name);
     try {
       if (!existsSync(path)) { mend(name, 'was gone'); continue; }

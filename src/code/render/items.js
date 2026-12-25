@@ -42,8 +42,10 @@ export function whenOf(at, now = Date.now()) {
   const today = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
   return today ? clock : `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === n.getFullYear() ? '' : ` ${d.getFullYear()}`}, ${clock}`;
 }
-export const stamp = (it, cls = 'it-at') => (it && Number.isFinite(it.at) && it.at > 0
-  ? h('time.' + cls, { datetime: new Date(it.at).toISOString(), title: new Date(it.at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' }) }, whenOf(it.at))
+const hasAt = (it) => !!it && Number.isFinite(it.at) && it.at > 0;
+const wholeWhen = (at) => new Date(at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'medium' });
+export const stamp = (it, cls = 'it-at') => (hasAt(it)
+  ? h('time.' + cls, { datetime: new Date(it.at).toISOString(), title: wholeWhen(it.at) }, whenOf(it.at))
   : null);
 
 // How long: whole seconds while it runs (a clock that ticks), tenths once done.
@@ -204,14 +206,56 @@ function orbCard(it) {
     st === 'error' && out ? h('span.orb-why.muted', out.replace(/^The orb did not move:\s*/, '')) : null);
 }
 
+// A picture the coder showed (its `show` tool, y3k-code/show.mjs, y3kode 0.3.64). The engine keeps a copy of the
+// file and answers the call with the name it keeps it by, `[picture <name> <wide>x<tall>]`: the view asks the engine
+// for it by that name (ctx.picture) and it is drawn here, where it was shown, over the line the coder wrote for it.
+// Not a tool card: until now a picture was a path, and the person could not see what was made.
+export const isShowCall = (it) => it?.kind === 'tool' && typeof it.input?.path === 'string'
+  && (/(^|_)y3k(__|_)show$/i.test(String(it.name || '')) || (/\by3k\b/i.test(String(it.title || it.name || '')) && /\bshow\b/i.test(String(it.title || it.name || ''))));
+export function shownPicture(it) {
+  const m = /\[picture ([a-f0-9]{16})(?: (\d{1,6})x(\d{1,6}))?\]/.exec(String(it?.output?.text || ''));
+  return m ? { id: m[1], w: Number(m[2]) || 0, h: Number(m[3]) || 0 } : null;
+}
+function showCard(it, ctx) {
+  const st = it.status || 'running';
+  const out = String(it.output?.text || '');
+  const pic = st === 'ok' ? shownPicture(it) : null;
+  const name = String(it.input.path).split(/[\\/]/).pop().slice(0, 80) || 'a picture';
+  const cap = String(it.input.caption || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!pic) {
+    const going = st === 'running' || st === 'waiting';
+    return h('div.it.tl.orbcall.showcall.st-' + st,
+      h('span.or-dot'),
+      h('span.orb-what', going ? 'showing a picture' : 'the picture was not shown'),
+      h('code.orb-k', { title: it.input.path }, name),
+      !going && out ? h('span.orb-why.muted', out.replace(/^Not shown:\s*/, '').replace(/\s*\[picture [^\]]*\]\s*$/, '')) : null);
+  }
+  const img = h('img.pic-img', { alt: cap || name });
+  if (pic.w && pic.h) { img.setAttribute('width', String(pic.w)); img.setAttribute('height', String(pic.h)); }
+  const frame = h('button.pic-frame', { type: 'button', 'aria-label': cap ? `Open the picture: ${cap}` : 'Open the picture' }, img);
+  frame.disabled = true;
+  const why = h('span.pic-why.muted', 'fetching the picture…');
+  const fig = h('figure.it.picture', { title: it.input.path }, frame,
+    h('figcaption.pic-cap', cap ? h('span.pic-said', cap) : null, h('span.pic-name.muted', name), why));
+  const got = (r) => {
+    if (r?.url) { img.src = r.url; frame.disabled = false; why.remove(); } else why.textContent = r?.why || 'the picture could not be fetched';
+  };
+  frame.addEventListener('click', () => { if (!frame.disabled) ctx.openPicture?.({ url: img.src, caption: cap || name }); });
+  const now = ctx.picture ? ctx.picture(pic.id) : { why: 'this page cannot fetch a picture' };
+  if (typeof now?.then === 'function') now.then(got, () => got(null)); else got(now);
+  return fig;
+}
+
 function toolCard(it, ctx) {
   if (isOrbCall(it)) return orbCard(it);
+  if (isShowCall(it)) return showCard(it, ctx);
   // An edit opens once it has happened (while it waits, its permission card
   // shows the change); a command opens while it runs or when it fails.
   const done = it.status === 'ok' || it.status === 'error';
   const openDefault = ((it.tkind === 'edit' || it.tkind === 'write') && (done || it.status === 'running'))
     || it.tkind === 'task' || (it.tkind === 'bash' && it.status !== 'ok' && it.status !== 'waiting') || it.status === 'error';
-  const head = h('span.tl-head',
+  // (the time is held on the whole head too: in a narrow card it gives its room to the title, styles.css .tl-at)
+  const head = h('span.tl-head', hasAt(it) ? { title: wholeWhen(it.at) } : null,
     icon(KIND_ICON[it.tkind] || 'dot', 'tl-ic k-' + it.tkind),
     h('span.tl-name', it.tkind === 'mcp' ? it.name.replace(/^mcp__/, '').replace(/__/, ' · ') : it.name),
     h('span.tl-title', it.title && it.title !== it.name ? it.title : ''),
@@ -435,6 +479,9 @@ function patchAssistant(it, el, ctx) {
     prev = v.el;
   }
   for (const [i, v] of V.blocks) if (!seen.has(i)) { v.el.remove(); V.blocks.delete(i); }
+  // a reply that says nothing (thinking kept to itself, before a tool) is not drawn: it stood as an empty bubble with a
+  // time in it, one between every two tools
+  el.hidden = !V.blocks.size;
   if (it.done && it.parentUid == null && !V.pass) {
     const said = it.blocks.filter((b) => b.kind === 'text').map((b) => b.text).join('\n\n').trim();
     const p = passButton(ctx, 'orion', ctx.companionName, said);

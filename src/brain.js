@@ -11,6 +11,7 @@ import { MOODS, FORMS, SCHEMES, MORPHS, scrubTags } from './tags.mjs';
 import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
 import { walkFrom } from './there.mjs';
+import { buildFrom } from './build.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
 import { LOGIN } from './code/sign-in.js';
@@ -107,7 +108,9 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // (src/notice-words.mjs, src/code/away.mjs): each is a yes the next person here gives for themselves
   'y3k.notices.kode', 'y3k.notices.coder', 'y3k.kode.touched', 'y3k.notices.show', 'y3k.notices.shownT',
   'y3k.hearing.breakin',
-  'y3k.consent.sound-how', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
+  'y3k.brain.ending', 'y3k.voice.ending',   // told that the voice service it speaks with is closing (voice-ends.mjs)
+  'y3k.consent.sound-how', 'y3k.consent.sound-how2', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
+  'y3k.gods',   // what the gods of the ancient city remember of them (game/city/speak.js)
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not
 const ACCOUNT_PREFIXES = ['y3k.voicekey'];   // y3k.voicekey and y3k.voicekey.<service> (voice.js)
 const OWNER_KEY = 'y3k.owner';
@@ -613,6 +616,7 @@ function reachOf(p) {
     ...waitOf(p.wait),
     ...holoOf(p.holo),
     ...(walkFrom(p.walk) ? { walk: walkFrom(p.walk) } : {}),   // what it does with its body in the game (there.mjs)
+    ...(buildFrom(p.built) ? { built: buildFrom(p.built) } : {}),   // what it builds in the game (build.mjs)
     ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.slice(0, 64) } : {}),   // a name its person gave it (src/naming.mjs)
     // `held`: the site says its memory holds someone else's words (memory.mjs
     // keepsOthersWords). Reading and opening sites do not need it: without
@@ -702,7 +706,9 @@ const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
 // HOW THEY WATCHED THE HOLOGRAM IT MADE (holo-player.js seen), told with their next line. The page's player says it; null: nothing new.
-let watched = null, telling = null;
+let watched = null, telling = null, stood = () => null;
+/** Where the two of them have walked to in the place they are in (body.js walk): goes with a line, as words from the place itself. */
+export const setStood = (where) => { stood = where; };
 export const setWatched = (player) => { watched = player; };
 const watchedNow = () => (telling = watched?.seen() || null);
 // …and a line of theirs, as it goes out: a body in flow answers it too (holo-flow.js). A line in brackets is the page's own.
@@ -732,7 +738,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (HOLO_HINT)
+      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
@@ -804,7 +810,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
 // a turn.
 const IDLE_MS = 45000;
 
-async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, timeoutMs, allowSilent, stop } = {}) {
+async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, onBuilding, timeoutMs, allowSilent, stop } = {}) {
   const ac = new AbortController();
   if (stop?.aborted) ac.abort(); else stop?.addEventListener('abort', () => ac.abort(), { once: true });   // they cut in (cutin.mjs)
   let idle = false;
@@ -879,6 +885,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
         else if (ev === 'shape') { if (p.shape) { shape = p.shape; onShape?.(shape, p.t0 || 0); } }
         else if (ev === 'text') { speech += p.text; onText?.(p.text); }
         else if (ev === 'others') onOthers?.();
+        else if (ev === 'building') onBuilding?.(String(p.name || '').slice(0, 48));   // it has begun to write what it builds (build.mjs)
 
         else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; if (Number.isInteger(p.first)) { firstLeft = p.first; last = p.first === 0; } reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
@@ -939,7 +946,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 // heard: for a line said aloud, why it was taken as for the presence, and how
 // many lines near it were not (address.mjs tell).
 // lived: what the line brings back of the life it lived in lucid, or a promise of it (lived.mjs).
-export async function respondStream(text, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
+export async function respondStream(text, { onBuilding, onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, stop, image, attached, paint, presence, room, browse = false, page = null, cue = '', hands = null, wait = null, holo = false, heard = null, there = null, lived = null, foreign = false } = {}) {
   if (offline()) return notice('offline');   // nothing is sent, so nothing is kept
   text = [text, cue].filter(Boolean).join('\n');
   const stranger = strangerIf(page || foreign);   // this turn and its reply are marked when it brought a page (strangerInWindow)
@@ -972,7 +979,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && wait) body.wait = wait;
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
@@ -1000,6 +1007,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
         onOthers: () => { stranger.stranger = true; },   // a live room's viewers were in its prompt (server.mjs voices)
         onMood: (m) => { mood = m; onMood?.(m); },
         onText: (t) => { spoke += t; onText?.(t); },
+        onBuilding,
         onShape: (...a) => { shown = true; onShape?.(...a); },
         onPaint: (a) => { shown = true; onPaint?.(a); },
         stop,
