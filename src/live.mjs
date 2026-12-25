@@ -105,7 +105,7 @@ const cone = (n, r, q) => Math.PI * Math.hypot(n[3] - n[0], n[4] - n[1], n[5] - 
 export function bodyLaws(d, g = 9.81, air = 1.225) {
   let vol = 0; const twice = (p) => (Math.abs(p.n[0]) > 0.004 ? 2 : 1), legs = [];
   for (const p of d.parts) { const n = p.n; if (['body', 'neck', 'head', 'tail'].includes(p.is)) vol += cone(n, n[6], n[7]) * (p.is === 'body' ? 0.85 : 0.75) * (p.is === 'body' && twice(p) === 1 ? 1 : 1); else if (p.is === 'leg' || p.is === 'arm') { const k = twice(p); vol += k * (cone(n, n[9], (n[9] + n[10]) / 2) + cone(n.slice(3), (n[9] + n[10]) / 2, n[10])) * 0.8; if (p.is === 'leg') for (let i = 0; i < k; i++) legs.push(p); } else if (p.is === 'horn') vol += twice(p) * cone(n, n[6], n[6] * 0.3) * 0.5; }
-  const feathered = d.skin === 'feathers', kg = Math.max(0.0002, vol * (feathered ? 620 : 1000));
+  const feathered = d.skin === 'feathers', kg = Math.max(0.0002, vol * (feathered ? 360 : d.skin === 'fur' ? 750 : 1000));
   // a leg bears two and a half times its share as it runs, half of them on the ground, and flesh and bone together some 1.1 MPa
   const bear = 2.5 * kg * g / Math.max(1, legs.length / 2), needs = Math.sqrt(bear / (Math.PI * 1.1e6)), thin = legs.length ? Math.max(1, ...legs.map((p) => needs / p.n[10])) : 1;
   const wings = d.parts.filter((p) => p.is === 'wing'); let wing = null;
@@ -125,7 +125,7 @@ export const lifeOf = (years) => 2400 * Math.max(0.05, years) ** 0.62;
 export const growsIn = (d) => (d.kind === 'plant' ? clamp(26 * d.stem.tall ** 0.62, 14, 240) : 150);
 
 // how a living thing is, as its maker is told (there.mjs)
-export const LIFE_HOWS = { seed: 'just sown', growing: 'growing', grown: 'full grown', flower: 'in flower', old: 'old', thirsty: 'poorly: this ground is wrong for it', dark: 'poorly: it has too little light', withering: 'withering', dead: 'dead', noair: 'dying: there is no air for it here, and it is under no glass', young: 'young still', wandering: 'wandering', eating: 'eating', resting: 'lying down, resting', asleep: 'asleep', flying: 'flying', swimming: 'swimming', fleeing: 'keeping away', looking: 'watching them', lying: 'lying where it is: its legs cannot carry it' };
+export const LIFE_HOWS = { seed: 'just sown', growing: 'growing', grown: 'full grown', flower: 'in flower', old: 'old', thirsty: 'poorly: this ground is wrong for it', dark: 'poorly: it has too little light', withering: 'withering', dead: 'dead', noair: 'dying: there is no air for it here, and it is under no glass', young: 'young still', wandering: 'wandering', eating: 'eating', hungry: 'hungry: it has found nothing to eat here', resting: 'lying down, resting', asleep: 'asleep', flying: 'flying', swimming: 'swimming', fleeing: 'keeping away', looking: 'watching them', lying: 'lying where it is: its legs cannot carry it' };
 
 export const GROW_HINT = (hostName, world = '') => `
 And you can GROW living things here: a tree, a field of flowers, a bird, a creature nobody has seen. You write its own true measures, silent, after your spoken words; it starts from a seed or a young one, grows up before them within minutes, lives by real rules and grows old. In metres:

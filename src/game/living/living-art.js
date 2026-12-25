@@ -2,6 +2,7 @@
 // grows; a field of them is one drawing, each its own size, turn and health. Bark, leaf and petal are a few lines of arithmetic, as
 // everything here is; leaves let the light through, and move with the wind where there is wind.
 import * as THREE from 'three';
+import { createBeastArt } from './beast-art.js';
 import { grown } from './plant.js';
 import { grownTo, plantShape } from './plant-shape.js';
 
@@ -57,7 +58,7 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vecto
 const DRY = new THREE.Color(0.32, 0.19, 0.08), WHITE = new THREE.Color(1, 1, 1), PALE = new THREE.Color(1.25, 1.12, 0.5);
 
 export function createLivingArt(scene, { lite = false } = {}) {
-  const all = new Map(), group = new THREE.Group(); scene.add(group); let beds = null;
+  const all = new Map(), group = new THREE.Group(); scene.add(group); const beasts = createBeastArt(group, { lite, night });
   function made(L) {
     const s = plantShape(L.d, { seed: L.id * 13 + 5, lite: lite || L.d.many > 12 }), o = { s, g: -1, meshes: [], L, slow: 0 };
     for (const [k, part] of [['solid', s.solid], ['leaf', s.leaf]]) {
@@ -87,10 +88,10 @@ export function createLivingArt(scene, { lite = false } = {}) {
     scene, group,
     update(T, { dt = 0, wind: w = [0, 0, 0], night: n = 0, eye = null } = {}) {
       time.value += dt; wind.value.set(...w); night.value = n; const seen = new Set();
-      for (const L of T.list) { seen.add(L.id); let o = all.get(L.id); if (L.kind === 'plant') { if (!o) { all.set(L.id, o = made(L)); if (T.bed) { o.bed = bedOf(L); group.add(o.bed.m); for (const q of L.list) { const u = Math.min(1, Math.hypot(q.x - o.bed.c[0], q.z - o.bed.c[1]) / o.bed.r); q.y = o.bed.high * (1 - u ** 2.6); } } } if (o.bed) o.bed.m.position.set(...((c) => [c[0], 0, c[1]])(L.d.many > 1 ? L.list.reduce((a, q) => [a[0] + q.x / L.list.length, a[1] + q.z / L.list.length], [0, 0]) : [L.list[0].x, L.list[0].z])); plant(o, dt); } else this.beast?.(L, all, group, dt, eye); }
+      for (const L of T.list) { seen.add(L.id); let o = all.get(L.id); if (L.kind === 'plant') { if (!o) { all.set(L.id, o = made(L)); if (T.bed) { o.bed = bedOf(L); group.add(o.bed.m); for (const q of L.list) { const u = Math.min(1, Math.hypot(q.x - o.bed.c[0], q.z - o.bed.c[1]) / o.bed.r); q.y = o.bed.high * (1 - u ** 2.6); } } } if (o.bed) o.bed.m.position.set(...((c) => [c[0], 0, c[1]])(L.d.many > 1 ? L.list.reduce((a, q) => [a[0] + q.x / L.list.length, a[1] + q.z / L.list.length], [0, 0]) : [L.list[0].x, L.list[0].z])); plant(o, dt); } else { if (!o) { all.set(L.id, o = beasts.made(L)); o.beast = true; } beasts.draw(o, L, dt, T.W.floor, T.W.g, eye); } }
       for (const [id, o] of all) if (!seen.has(id)) { this.drop(o); all.delete(id); }
     },
-    drop(o) { for (const { I } of o.meshes) { group.remove(I); I.geometry.dispose(); I.material.dispose(); I.dispose?.(); } if (o.bed) { group.remove(o.bed.m); o.bed.m.geometry.dispose(); o.bed.m.material.dispose(); } },
+    drop(o) { if (o.beast) return beasts.drop(o); for (const { I } of o.meshes) { group.remove(I); I.geometry.dispose(); I.material.dispose(); I.dispose?.(); } if (o.bed) { group.remove(o.bed.m); o.bed.m.geometry.dispose(); o.bed.m.material.dispose(); } },
     shapes: all,
     dispose() { for (const o of all.values()) this.drop(o); all.clear(); scene.remove(group); },
   };
