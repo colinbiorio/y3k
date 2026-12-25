@@ -116,6 +116,52 @@ top, and move "(latest)" to it.*
   been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
   word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
+- **2026-12-24** — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
+  listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
+  turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It goes level by level, a little of every project, and
+  waits between folders so the engine goes on answering; and once a folder is named after the "@", that folder is listed
+  for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  `test/code-engine.test.mjs`.
+- **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
+  `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
+  compressed three times, a real coder did look back without being asked, but mostly by writing scripts to read Claude
+  Code's own transcript file, which its summary names: one such answer took 45,000 tokens of its room. Now `earlier` is
+  always at hand instead of waiting to be searched for; each passage it finds has a mark, and the mark opens it whole, a
+  command with what it answered (12,000 characters at most, both ends kept); and a SessionStart hook names it right after
+  a compaction. What a script read out of Claude Code's transcript is not found again as if it were new. Tried again in a
+  new conversation after a third compression: the coder chose `earlier` by itself for both questions, and the harder
+  answer, over two looks, took 2,600 tokens. The hands still have neither. Tests: `test/code-earlier.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-hands-engine.test.mjs`.
+- **2026-12-24** — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
+  `src/code/render/items.js`). In a narrow card the clock time took the room and a title was cut to a few letters. Now the
+  time goes, whole, when the title would have under 200px (or under its own length), and holding the pointer over the
+  card's head says it in full. Measured on a search card with a result count, before and after: at 260px wide the title
+  had 0 and has 95px, at 280 8 and 115, at 300 28 and 135, at 360 88 and 192, which is all of it.
+  After the time, a search's count ("12 results") gives way too, and how long it took stays. Written by kode's own coder
+  in a trial of a long conversation. Test: `test/code-client.test.mjs`.
+- **2026-12-24** — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
+  nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
+  the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,
+  and the line after it runs. So when nothing has been heard of the turn and the stop is not answered in 0.3 s, y3kode says
+  "Stopped" there and then, and takes that late result in without a word. Test: `test/code-claude.test.mjs`.
+- **2026-12-24** — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
+  `y3k-code/adapters/claude.mjs`). A copy of kode was used for real work, and the worst of what got in the way was mended.
+  **A page reloaded over a running conversation finds it:** the first question a page asks y3kode could not say whose page
+  it was, so y3kode listed nothing, the page showed the folders, and "Continue" began a second conversation beside the one
+  at work. It is asked again with the account, and "Continue" shows the one that is running. **Esc is a stop:** Claude Code
+  names it two new ways (`aborted_streaming`, `aborted_tools`), so every stop said "Something went wrong" and counted as a
+  failure for keep going. **The right model before the first line:** with none chosen, the bar said the plan's default while
+  the first line ran on the one in the person's own Claude Code settings, which can cost more. **Less said twice:** a
+  thought with no words left an empty bubble with a time in it, and a running command was listed a third time under the
+  conversation. **Looking takes no lock:** y3kode's look at a folder's changes took git's lock for a moment, and a
+  `git add` or a commit in that moment failed ("index.lock: File exists"). The approval banner says what is being asked, and the names of days are in English. Tried in a real page
+  with a real Claude: the reload, the stop, the model. Not mended: a stop in the very first seconds of a conversation, on a
+  busy computer, took 13 seconds to be heard, because Claude Code was still starting. Tests: `test/code-client.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-reader.test.mjs`.
+- **2026-12-24** — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
+  a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
+  the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.
 - **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
