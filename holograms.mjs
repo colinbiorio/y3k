@@ -95,7 +95,10 @@ export const LANGUAGE = `HOW IT IS WRITTEN. Plain text, one thing to a line.
 
 hologram: its title
 scene 7s: the words you say over it, or nothing after the colon
+  seen: what is there, in a few plain true words
   lines about what the motes do
+
+SEEN. Not everybody can see you. The seen line is said to somebody who cannot, as the scene begins, so say the thing itself and what it does, as you would to a friend with their eyes shut: seen: a small boat crosses a dark sea toward a lighthouse. Under fifteen words, in every scene, and never the words you say over it again.
 
 You have about 24,000 motes of light. You do not place them one by one and you do not write frames: you write arithmetic, and every mote works it out for itself sixty times a second. So a line is about ALL the motes at once, and what makes them differ is what each one knows about itself.
 
@@ -156,6 +159,7 @@ movement sail 8s: a small boat on a swell
   turn z .1*sin(t*1.7)
   y += .3*sin(t*1.3)
 scene 8s: I kept a light on for you.
+  seen: a lighthouse on a rock at night, its beam going slowly round
   sound pad A2 E3 B3 | F2 C3 A3 soft
   sound bell E5 every 3.5 soft
   room dark
@@ -166,6 +170,7 @@ scene 8s: I kept a light on for you.
   glow = 1.4 + beat if part == lamp
   glow = .5 - len(x0, z0)/70 if part == beam
 scene 9s: Far out, something small was looking for the way home.
+  seen: a little sailing boat with a lantern, riding the swell
   sound strings A3 C4 | G3 B3 | F3 A3 soft
   sound pluck A4*1.5 C5*.5 E5*3 -*2 D5 C5*2? -*2 every .6 soft
   around sea #0b2238 -2.5 1 | mist .45 #27304a -1.6
@@ -175,6 +180,7 @@ scene 9s: Far out, something small was looking for the way home.
   glow = 1.5 + .4*sin(t*3) if part == lantern
   follow home at s*.5
 scene 8s: And there it was.
+  seen: dawn over the sea, and the boat coming in to the lighthouse
   sound choir F3 A3 C4 E4 | C3 G3 C4 E4 swell
   around sky #1a2a55 #7a5a86 #ffb070 #101830 | sun -20 3 #ffc890 3 | sea #2a4a6a -2.5 .4 | mist .2 #ffcfa0 -2.3 | stars .2
   eye mix(-44, -20, smooth(0,1,s)), mix(-8, -11, s), mix(26, 32, s) at -5, -9, 4
@@ -184,6 +190,7 @@ scene 8s: And there it was.
   follow home at .5 + .48*smooth(0, 1, s) if boat
   glow = 1.4 + beat if part == lamp
 scene 7s: So the light went out over the water, all of it at once.
+  seen: forty white birds rise in a widening ring, turning gold
   sound glass C5+E5+G5 once
   sound keys A4*1.5 C5*.5 E5*2 D5 C5*4? every .6 from .4 once slowing
   eye 0, -6, mix(20, 34, smooth(0,1,s)) at 0, mix(-4, 2, s), 0
@@ -232,7 +239,7 @@ const QUIET_WHEN = {
   thinking: (h) => `what it turns into while you work something out that ${h} has asked you.`,
   return: (h) => `how it greets ${h} when they come back after being away, before anybody has said a word.`,
 };
-const QUIET_CRAFT = (when) => `HOW THIS ONE IS DIFFERENT. It has no words, no sound, no eye, no room and no around: leave all of those out. It is seen from straight in front, in the room, at the size your body is, which is a ball of radius 5: let it be about as large as that, 4 to 7 from the middle to its ends and in the middle of the picture, so that it is a thing that is there with them. Spread your motes over all of it: many of them close together burn white and lose their shape.
+const QUIET_CRAFT = (when) => `HOW THIS ONE IS DIFFERENT. It has no words, no seen, no sound, no eye, no room and no around: leave all of those out. It is seen from straight in front, in the room, at the size your body is, which is a ball of radius 5: let it be about as large as that, 4 to 7 from the middle to its ends and in the middle of the picture, so that it is a thing that is there with them. Spread your motes over all of it: many of them close together burn white and lose their shape.
 IT IS SEEN HUNDREDS OF TIMES, so it is never the same twice. luck, luck2 and luck3 are numbers from 0 to 1, the same for every mote, and others each time it begins: use all three where they change what is seen, how many petals, which way it leans, how fast, how far, where it goes, 2 + floor(luck*4) arms, and not only a shade of difference. noise with luck*9 in it takes another road each time.
 IT GROWS OUT OF YOUR BODY AND GOES BACK INTO IT. Begin with stand body, and mix from where each mote is: k = smooth(0, .3, s)*(1 - smooth(.75, 1, s)) and then x = mix(x0, WHERE IT GOES, k), or, if it must be built, make it of a few parts. i*tau, r, q and w place motes along a line, over a surface, in a ring.
 IT KEEPS YOUR OWN COLOURS: say none, unless one is the point of it, and then a little of it, for a moment. Light moves through it slowly: glow between .6 and 1.8.
