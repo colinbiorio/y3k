@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
+- **2026-12-25** (latest) — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. The panel no longer grows past a small window: it ends inside it and scrolls. Also in this update: a shell line
+  waits a little longer for its last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
   that offers a mind now says what OpenRouter is, and that a free account there asks for no card. "Not now" is answered with what needs no
   mind: the island, two ancient cities and the real sky, one press away. Making an account there may take an hour, where it had ten minutes
   from the first press, and whoever left halfway is told so when they come back and can go on. Speaking to it after "not now" brings the card again
