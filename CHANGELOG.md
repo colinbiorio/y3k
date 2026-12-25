@@ -10,6 +10,9 @@ top, and move "(latest)" to it.*
   to, the same one answers and remembers. What is thrown at one is caught, and all of them stop and look; whoever goes on is stood round. Cooking fires light the walls by them and
   smoke. Also: on a computer that finds the city heavy, the plainer city no longer replaces it while one of the gods is answering, and whoever is there stays where they stood
   (`view.js` `plain`). Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+- **2026-12-25** — **The show in the sky stays in sight** (`styles.css`). The page steps back a few seconds into a flow, and in the game
+  it stepped the game back too: the picture went, and the still orb behind it was all that was left. The game's own picture hangs on the
+  page itself, not in the home panel. Test: `test/drones.test.mjs`.
 - **2026-12-25** — **Your own pictures are drawn in your own words in kode** (y3kode 0.3.65). A picture put in a message
   was a count ("2 images"), and not even that once the conversation was opened again. The engine now keeps the first
   eight pictures of a message as it keeps one the coder shows (the same folder and bounds, and only a page of the
