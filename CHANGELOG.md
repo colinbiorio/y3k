@@ -8,6 +8,15 @@ top, and move "(latest)" to it.*
 - **2026-12-25** (latest) — **The key takes a boat's paddle and its helm again** (`src/game/view.js` boardOrLeave). Since boats could be sailed the key
   failed with an error on any boat, so nobody could paddle or steer one: it asked for the eye by a name that only a frame knows. The sailing had
   been tried by calling the helm directly, never by the key. Now it has been tried by the key. Test: `test/sail.test.mjs`.
+- **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
+  A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
+  brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
+  the scenes, for how long each was on, what was round them, and where they touched it. No mind is asked and nothing is spent. A line goes to
+  any moment, and a video begins there and ends when they say so, or after three minutes; it is made on their device, with its sound. What a
+  microphone heard is in neither, nor what was said. It is held in the open page only, for whoever was signed in, and is sent nowhere. It works in the
+  game's sky too, and the video there has the land in it. At eight moments of a replay the motes were where they had been the first time, to
+  within a frame or two of movement, at computer and at phone size. Not tried on a real phone.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
 - **2026-12-25** — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
   going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
   drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
@@ -31,18 +40,6 @@ top, and move "(latest)" to it.*
   small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
   that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
   y3kode is needed. Test: `test/kode-drop.test.mjs`.
-- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
-  `src/holo-worker.js`, `src/sound-ready.js`; `test/holo-code.test.mjs`). In a flow, and in the show in the game's sky, a picture was
-  now and then held for a twentieth of a second to most of a second. Four causes, found by recording what the page and the card did in
-  each long picture, and each mended where it was. (1) Every scene was a program of its own, and a card holds the page at the first use
-  of a program, for longer the longer it is: a scene is now read as data, by one program that is made ready once. A scene too long for
-  it (over 200 steps; the longest of 549 that real Claudes wrote had 92) is still a program of its own. (2) What is worked out about a
-  scene before it is shown is done in a worker, and on the page only where there is none. (3) Chromium holds the page while it opens the
-  speakers for the first time: they are opened by a silent, muted sound at the first press, and a film begins without waiting for them.
-  (4) The game asked every new program for its errors, which waits for it, and the show's motes were made for the wrong scene and made
-  again in the first picture. On an M2 Air, in 30 to 45 seconds of scenes never drawn before: at home the longest wait went from 749 ms
-  to 50 (a quiet moment); with the processor slowed to a quarter, waits over 50 ms went from ten to three. In the game (the Mac busy) one
-  of about 0.2 s is left at the very start, and after it the longest was 40 ms in the last run. Not measured on a real phone.
 - **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
   which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
   about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
