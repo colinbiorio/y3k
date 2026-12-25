@@ -82,11 +82,12 @@ export function createSights({ renderer, layer, lite = false, colour }) {
   const { shared, eyeU, bow } = layer, keep = (x) => { layer.gone.push(x); return x; };
   const box = (data, n) => { const t = keep(new THREE.Data3DTexture(data, n, n, n)); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const blank = box(new Uint8Array(4), 1), grainU = { value: blank }; blank.wrapS = blank.wrapT = blank.wrapR = THREE.RepeatWrapping;
+  let bare = false;                                       // the noise could not be made: the gas goes without
   /** the worker that makes the noise, and the nebula */
   function make(cloud = null) {
     if (maker && !cloud) return; maker?.terminate(); const w = maker = new Worker(new URL('./cloud-worker.js', import.meta.url), { type: 'module' });
     w.onmessage = ({ data: d }) => { if (d.grain && !grain) { grain = box(d.grain, d.n); grain.wrapS = grain.wrapT = grain.wrapR = THREE.RepeatWrapping; grainU.value = grain; if (!cloud) w.terminate(); } else if (d.cloud) { neb.pic?.dispose(); neb.u.uCloud.value = neb.pic = box(d.cloud, d.n); neb.made = 1; if (d.last) w.terminate(); } else if (d.v !== undefined && neb && !neb.pic) neb.made = Math.min(0.99, d.v); };
-    w.onerror = () => { w.terminate(); if (neb) { neb.made = 1; neb.failed = true; } }; w.postMessage({ cloud });
+    w.onerror = () => { w.terminate(); bare = true; if (neb) { neb.made = 1; neb.failed = true; } }; w.postMessage({ cloud });
   }
   /** a picture made at a part of the size, and laid on the sky */
   function pass(frag, u, order, k) {
@@ -100,7 +101,7 @@ export function createSights({ renderer, layer, lite = false, colour }) {
       // the young stars of the cluster: thickest about the four; each one's place is made up, how many there are about where is not
       neb.youngU = { ...eyeU, uEye: { value: M }, uO: neb.u.uO, uAmt: { value: 0 } }; const g = keep(points(n, () => { for (;;) { const d = 0.05 + 2.6 * r() ** 2.2, z = 2 * r() - 1, a = r() * 6.2832, c = Math.sqrt(1 - z * z), p = [d * c * Math.cos(a), d * c * Math.sin(a) * 1.5, d * z]; if (p[2] < face(p[0], p[1]) + 0.03) continue; const m = Math.min(9.5, 6.6 + 1.5 * (r() + r() + r() - 1.5) - 5.5 * r() ** 9); return [p, m, colour(m < 1 ? -0.1 : 0.5 + 1.1 * r())]; } }));
       neb.young = layer.put(layer.mat(YOUNG_V, layer.frag, neb.youngU), 3, g, THREE.Points); neb.young.visible = false; } const x = neb; return () => x.made; }
-    if (s?.hole?.disc && !grain) make(); return () => 1;
+    if (s?.hole?.disc) { if (!grain) make(); return () => (grain || bare ? 1 : 0.5); } return () => 1;
   }
   const inTurn = (F, COL, out) => out.set(F[0], F[1], F[2], F[3], F[4], F[5], F[6], F[7], F[8]).multiply(COL);
   /** each frame, before the sky is drawn. o: { COL, EYE, pix, t (s), stars: how strong they are, place (pc) } */
