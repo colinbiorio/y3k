@@ -14,7 +14,7 @@ import { SHAPES } from '../../shapes.mjs';
 import { toCity, toWorld, lineTo, underRoof } from './plan.js';
 import { SPOTS, catWay, catFloor, AISLES, standsIn, hallWay, clearOf, inHall, SKY, skyWall } from './ways.js';
 import { createBlows } from './blows.js';
-import { loadFigures } from './figure.js';
+import { readFigures } from './figure.js';
 import { createNedjem } from './nedjem.js';
 import { createMedjat } from './medjat.js';
 import { createAshat } from './ashat.js';
@@ -26,10 +26,11 @@ export const NAMES = { nedjem: 'Nedjem', ashat: 'Ashat', medjat: 'Medjat' };
 export const BIG = 9.4, CALM = 20;                         // Nedjem at her largest (three metres at the shoulder); s of peace before she lets it go
 const DRAWS = ['life', 'sun', 'bird', 'lotus', 'star', 'cat', 'spiral', 'boat', 'eye', 'wave'];          // what Ashat draws of her own accord: pictures, not answers
 
-export async function createGods({ root, lite = false, sheets = null, lamp = null, seed = 0 }) {
-  const [fn, fm] = await Promise.all([loadFigures('nedjem'), loadFigures('medjat')]);
+// `line`: what their bodies are asked for in (arrive.js); `warm(group)`: their programs made ready before they are seen
+export async function createGods({ root, line, warm = async () => {}, lite = false, sheets = null, lamp = null, seed = 0 }) {
+  const [fn, fm] = (await Promise.all(['nedjem', 'medjat'].map((n) => line.ask(n + '.pack')))).map(readFigures);
   const N = createNedjem({ figure: fn.nedjem, lite }), M = createMedjat({ figure: fm.medjat, sheets, lite }), A = createAshat({ lite }), blows = createBlows();
-  N.fur.userData.city = true; adopt(N.fur.material); adopt(A.mesh.material); root.add(N.group, M.group, A.group);
+  N.fur.userData.city = true; adopt(N.fur.material); adopt(A.mesh.material); await Promise.all([N.group, M.group, A.group].map(warm)); root.add(N.group, M.group, A.group);
   let roll = (seed || Date.now()) >>> 0; const rand = (a = 1, b = null) => { roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0; const u = roll / 4294967296; return b === null ? u * a : a + (b - a) * u; }, one = (list) => list[Math.floor(rand(list.length))];
   // who has come, and the eye that sees them
   const who = { here: false, p: V(-160, 0, 0), head: V(-160, 1.6, 0), v: V(), speed: 0, still: 0, yaw: Math.PI / 2, inHall: false, indoor: 0 }, eye = { p: V(), d: V(1, 0, 0) }, fight = { c: null, events: [], body: null };

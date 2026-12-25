@@ -1,6 +1,6 @@
 // door.js: the way to the ground of the Earth, for view.js: nothing of it is fetched until somebody comes down somewhere.
 import { anchorOf, depthOf, frameOf } from './lay.mjs';
-import { WORLDS, landable } from '../worlds/recipe.mjs';
+import { isMade, landable, worldAt } from '../worlds/recipe.mjs';
 export const AIR = 9000, ENTER = 5200, MOVE_ON = 44000;      // m up where a ship leaves the air there; where one coming down is let into it; m from an anchor where the next is made ready (past any corner of its own country, 39 km)
 /** places on the Earth that are made by hand, each by its own files: a ship that comes within `near` m of one is taken to it, and
  *  first light leaves that ground to it. A new one is a line here (`place`: its name in state.js PLACES). `by`: how near a ship that
@@ -8,8 +8,8 @@ export const AIR = 9000, ENTER = 5200, MOVE_ON = 44000;      // m up where a shi
 export const OWN = [{ place: 'island', lat: -31.55, lon: 159.08, near: 30000 }, { place: 'city', lat: 25.7188, lon: 32.6573, near: 25000, by: 8000 }];          // (Lord Howe; Karnak, ../city/)
 export const ownAt = (lat, lon, body, low = false) => (body ? null : OWN.find((o) => Math.hypot(...frameOf(o.lat, o.lon).to(lat, lon)) < (low && o.by || o.near))?.place || null);
 /** `body`: another world than the Earth */
-export const degrees = (lat, lon, body) => `${body ? `${WORLDS[body].name} · ` : ''}${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
-export function cleanSpot(s) { return s && Number.isFinite(s.lat) && Number.isFinite(s.lon) && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 ? { lat: s.lat, lon: s.lon, yaw: Number.isFinite(s.yaw) ? s.yaw : 0, ...(landable(s.body) ? { body: s.body } : {}) } : null; }
+export const degrees = (lat, lon, body) => `${body ? `${worldAt(body)?.name || 'another star'} · ` : ''}${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
+export function cleanSpot(s) { return s && Number.isFinite(s.lat) && Number.isFinite(s.lon) && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 ? { lat: s.lat, lon: s.lon, yaw: Number.isFinite(s.yaw) ? s.yaw : 0, ...(landable(s.body) || isMade(s.body) ? { body: s.body } : {}) } : null; }
 
 /** a country, lit: { site, ground, land, x, z, first } ; `high`: m over it the eye will be; or it throws */
 export async function lightEarth({ lat, lon, high = 0, body }, { renderer, lite, light, alive = () => true, tell = () => {} }) {

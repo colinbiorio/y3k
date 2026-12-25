@@ -12,5 +12,5 @@ for (const name of want) {
   const t0 = Date.now(), mod = await import(`./sculpt/${name}.js`), kinds = FILES[name], pieces = [].concat(mod[name]()), all = [];
   for (const s of pieces) all.push(s.mesh ? kinds.map(() => s.mesh) : skin(s.M, { ...s, cell: s.cell * (quick ? 1.6 : 1), tris: Math.round(s.tris * kinds[0][1]), also: kinds.slice(1).map(([, share]) => Math.round(s.tris * share)), log: (t) => console.log(`  ${name}: ${t}`) }));
   const made = Object.fromEntries(kinds.map(([n], i) => [n, join(all.map((a) => a[i]))])); if (pieces[0].turn) for (const m of Object.values(made)) toZ(m);
-  const buf = pack(made); writeFileSync(join2(ART, `${name}.bin`), buf); console.log(name, (buf.length / 1024).toFixed(0) + ' KB', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
+  const buf = pack(made); writeFileSync(join2(ART, `${name}.pack`), buf); console.log(name, (buf.length / 1024).toFixed(0) + ' KB', ((Date.now() - t0) / 1000).toFixed(1) + ' s');
 }

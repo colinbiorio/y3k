@@ -38,11 +38,11 @@ const SKIN = `
     // his head: a skin drawn tight over the bone, cracked in lines that follow nothing
     if ( head > 0.5 ) { vec2 q = mix( p.zx, p.zy, step( abs( vRestN.y ), 0.66 ) ); float big = mix( 30.0, 44.0, smoothstep( 1.95, 1.72, p.z ) ); c1 = scales( q * big + 0.9 * cN( q * 15.0 ), 1.0 ); mid = scaleAt / big; rise = 0.0021 * smoothstep( 0.0, 0.13, c1.x ) + 0.0030 * cF( q * 38.0 ); under = smoothstep( 0.532, 0.500, p.y ); over = smoothstep( 0.600, 0.665, p.y ); }
     // his legs: small round scales, larger toward the shoulder
-    else if ( legs > 0.5 ) { float big = mix( 52.0, 34.0, smoothstep( 0.1, 0.45, p.y ) ); vec2 q = vec2( p.z * 0.9 + X * 0.45, p.y * 1.1 - X * 0.3 ); c1 = scales( q * big, 0.75 ); mid = scaleAt / big; rise = 0.0040 * smoothstep( 0.72, 0.18, c1.z ); under = smoothstep( 0.1, -0.6, vRestN.y ) * 0.6; over = smoothstep( 0.1, 0.8, vRestN.y ) * 0.7; }
+    else if ( legs > 0.5 ) { float big = 42.0; vec3 an = abs( vRestN ); vec2 q = an.y > max( an.x, an.z ) ? p.xz : an.z > an.x ? p.xy : p.zy; c1 = scales( q * big, 0.75 ); mid = scaleAt / big; rise = 0.0040 * smoothstep( 0.72, 0.18, c1.z ); under = smoothstep( 0.1, -0.6, vRestN.y ) * 0.6; over = smoothstep( 0.1, 0.8, vRestN.y ) * 0.7; }
     // the rest of him: broad plates under, square ones round his tail, grains between the shields, ovals on his sides, the largest half way up
     else {
       vec2 q = vec2( p.z, s2 ); float sq = max( under, tail );
-      if ( tail > 0.5 ) { vec2 k = vec2( 1.0 / 0.084, 23.0 ); c1 = plates( vec2( p.z + 0.66, s2 ) * k + vec2( 0.5, 0.0 ) ); mid = ( scaleAt - vec2( 0.5, 0.0 ) ) / k - vec2( 0.66, 0.0 ); rise = 0.0050 * smoothstep( 0.0, 0.24, c1.x ) + 0.0014 * cF( q * 60.0 ); }
+      if ( tail > 0.5 ) { vec2 k = vec2( 1.0 / 0.084, 23.0 ); vec2 tq = vec2( p.z + 0.66, s2 ) * k + vec2( 0.5 + 0.16 * cN( vec2( s2 * 19.0, p.z * 3.0 ) ), 0.0 ); tq.y += 0.5 * mod( floor( tq.x ), 2.0 ); c1 = plates( tq ); mid = ( scaleAt - vec2( 0.5, 0.0 ) ) / k - vec2( 0.66, 0.0 ); rise = 0.0036 * smoothstep( 0.0, 0.34, c1.x ) + 0.0014 * cF( q * 60.0 ); }
       else if ( under > 0.5 ) { vec2 k = vec2( 15.0, 18.0 ); c1 = plates( q * k ); mid = scaleAt / k; rise = 0.0038 * smoothstep( 0.0, 0.2, c1.x ); }
       else { float big = over > 0.5 ? 46.0 : mix( 31.0, 23.0, smoothstep( 1.5, 0.7, p.z ) * smoothstep( -0.7, -0.2, ang ) * smoothstep( 0.6, 0.2, ang ) ); c1 = scales( q * vec2( big, big * 1.12 ), over > 0.5 ? 0.85 : 0.55 ); mid = scaleAt / vec2( big, big * 1.12 ); rise = ( over > 0.5 ? 0.0030 : 0.0072 * ( 0.7 + 0.6 * c1.y ) ) * smoothstep( 0.74, 0.16, c1.z ); }
     }
@@ -50,7 +50,7 @@ const SKIN = `
     // his colours, a whole scale at a time: dark along the back, brass on the sides with black in blots and leaning bars, pale under
     float spot = cF( vec2( mid.x * 2.6 + mid.y * 1.5, mid.y * 3.6 ) + 3.0 ) + 0.16 * ( id - 0.5 ), bars = smoothstep( 0.50, 0.56, spot ), band = smoothstep( 0.44, 0.56, 0.5 + 0.5 * sin( mid.x * 17.0 + 3.4 * cN( mid * vec2( 2.1, 5.0 ) + 9.0 ) ) + 0.5 * ( id - 0.5 ) + 0.4 * ( spot - 0.47 ) ) * tail;
     hue = mix( SIDE, BACK, max( over, 0.5 * smoothstep( -0.1, 0.6, ang ) * ( 1.0 - max( head, legs ) ) ) ); hue = mix( hue, DARK, max( bars * ( 1.0 - under ) * mix( 0.8, 0.45, max( head, legs ) ), band * 0.72 * ( 1.0 - 0.6 * under ) ) );
-    hue = mix( hue, PALE * ( 0.86 + 0.2 * id ), under * ( 1.0 - 0.5 * tail ) * 0.92 ); hue *= 0.74 + 0.52 * id; hue *= mix( 1.0, 0.52 + 0.48 * crack, fine * ( 1.0 - 0.5 * under ) ); hue *= 0.86 + 0.28 * cF( p.zy * 31.0 + p.x * 23.0 );
+    hue = mix( hue, PALE * ( 0.86 + 0.2 * id ), under * ( 1.0 - 0.5 * tail ) * 0.92 ); hue *= mix( 0.74 + 0.52 * id, 0.90 + 0.20 * id, tail ); hue *= mix( 1.0, 0.52 + 0.48 * crack, fine * ( 1.0 - 0.5 * under ) ); hue *= 0.86 + 0.28 * cF( p.zy * 31.0 + p.x * 23.0 );
     if ( head > 0.5 ) { float jawline = smoothstep( 0.085, 0.02, abs( p.y - 0.572 ) ); vec2 dq = p.zy * 92.0, di = floor( dq ); float dotk = ( 1.0 - smoothstep( 0.10, 0.17, length( fract( dq ) - 0.5 - 0.5 * ( vec2( cH( di ), cH( di + 7.0 ) ) - 0.5 ) ) ) ) * step( 0.38, cH( di + 2.0 ) ); hue = mix( hue, SIDE * 1.2, 0.45 * jawline * ( 1.0 - under ) ); hue = mix( hue, DARK * 0.6, dotk * jawline * finer * 0.85 ); }
     // the shields: horn, ridged, paler where it is worn
     float worn = smoothstep( 0.55, 1.0, vTint.a ); vec3 horn = mix( DARK * 1.5, BACK * 1.45, 0.35 + 0.65 * worn ) * ( 0.72 + 0.5 * cF( p.xz * 27.0 ) ); hue = mix( hue, horn, shield ); rise = mix( rise, 0.0030 * cF( vec2( p.x * 60.0, p.z * 34.0 ) ) + 0.0012 * grit, shield );

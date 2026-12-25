@@ -223,6 +223,10 @@ export function multiScatteringLUT() {
   MLUT = { w: N, h: N, data, f: fs };
   return MLUT;
 }
+/** The two tables as they came from a worker that ran the two functions above (air-worker.js): half a second of a phone's one thread not spent. */
+export function giveTables({ T, M }) { TLUT ||= T; MLUT ||= M; }
+/** Whether both are here. */
+export const haveTables = () => !!(TLUT && MLUT);
 const ms = [0, 0, 0];
 function multiScattering(h, mus, out) {
   const N = LUT.MS, u = (clamp(mus * 0.5 + 0.5, 0, 1) + 0.5 / N) * (N / (N + 1)), v = (clamp(h / HT, 0, 1) + 0.5 / N) * (N / (N + 1));

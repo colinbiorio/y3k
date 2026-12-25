@@ -4,7 +4,9 @@
 // sky, the list of where to go, the way there and back, and what is kept for the next visit.
 import { reshapes } from '../ships/looks.js';
 import { groundWay } from './way.mjs';
-import { landable } from '../worlds/recipe.mjs';
+import { landable, worldAt } from '../worlds/recipe.mjs';
+import { keyOf, solid } from '../stars/ground.mjs';
+import { meet } from '../stars/down.js';
 import { OWN } from '../earth/door.js';
 import * as THREE from 'three';
 import { when, yearWords } from '../solar/clock.js';
@@ -42,12 +44,13 @@ export function eyeBack(G, q) { const f = turned(q, [0, 0, -1]); return { yaw: M
 export function keptSpace(storage) { try { const k = JSON.parse(storage?.getItem?.(SPACE_KEY) || 'null'); return k && typeof k === 'object' ? k : null; } catch { return null; } }
 
 export function createSpace({ renderer, root, storage, arts, look = () => null, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {} }) {
-  const sol = createSol(), kept = keptSpace(storage); let sys = sol, ms = when(); sys.update(ms);
+  const sol = createSol(), kept = keptSpace(storage); let ms = when(); const up = from && worldAt(from.body)?.page ? worldAt(from.body) : null, by0 = up ? up.o.id : from?.body || 'earth';       // up: off the ground of another star's world
+  let sys = up ? createSystem(star(up.star), up.page) : sol; sol.update(ms); sys.update(ms);
   // another star's worlds, where it was left: asked for again, and only the star until they come
   const back0 = !from && (known(kept?.star) || known(kept?.cross?.to)) && (kept.star !== 'sol' || kept.cross) ? { at: known(kept.star) ? kept.star : 'sol', cross: known(kept.cross?.to) ? kept.cross : null } : null;
-  const earth = sys.by.earth, G0 = () => groundWay(sys.turn(earth), HOME_AT.lat, HOME_AT.lon);
+  const earth = sol.by.earth, G0 = () => groundWay(sol.turn(earth), HOME_AT.lat, HOME_AT.lon);
   let F = null;
-  if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(sys.by[from.body || 'earth']), from.lat, from.lon); F = createFlight({ near: from.body || 'earth', rel: G.up.map((x) => x * (sys.by[from.body || 'earth'].r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
+  if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(sys.by[by0]), from.lat, from.lon); F = createFlight({ near: by0, rel: G.up.map((x) => x * (sys.by[by0].r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
   else F = back0 ? null : cleanFlight(kept?.flight, sys);
   // asked for from the map, for the first time: beside the Earth, in the light, the Moon somewhere behind it
   if (!F) { const s = unit(earth.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: 'earth', rel: w.map((x) => x * earth.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
@@ -81,7 +84,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const open = document.createElement('button'); open.type = 'button'; open.className = 'space-open login-alt'; open.textContent = 'where to';
   root.append(hud, open, list);
   const names = hud.querySelector('.space-names'), mark = hud.querySelector('.space-mark'), to = hud.querySelector('.space-to'), veil = hud.querySelector('.space-veil'), pool = [];
-  const haze = () => { veil.dataset.over = landable(F.near) ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
+  const groundKey = () => (sys === sol ? (landable(F.near) ? F.near : null) : solid(sys.by[F.near]?.look) ? keyOf(sys.id, F.near) : null);
+  const haze = () => { const k = sys === sol ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = landable(F.near) ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
   haze();
   // ---- the other stars: the way there (X), and which this one is
   let X = null, wait = null, asked = false, brush = createPainter(), queue = [], told = { lit: new Set(), near: new Set() }, find = '', starAim = null, starLook = 0; const pages = new Map();
@@ -213,8 +217,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   }
   // the ground under it is lit as it comes, and it is let down there
   function downOn(b) {
-    haze();
-    const f = sys.turn(b), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind, ...(b === earth ? {} : { body: b.id }) });
+    if (sys !== sol && !worldAt(groundKey())) meet(sys.id, pages.get(sys.id).S); haze();
+    const f = sys.turn(b), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind, ...(b === earth ? {} : { body: groundKey() }) });
   }
   function keep() { sinceSave = 0; if (wait) return; try { const f = keepFlight(F); storage?.setItem?.(SPACE_KEY, JSON.stringify({ v: 1, in: !gone, flight: f, target, star: X ? X.from : sys.id, ...(X ? { cross: { to: X.id, from: X.from, ticket: X.k.ticket || '' } } : {}) })); } catch { /* it is still flown */ } }
   let again = () => {}, gone = false, homing = false, braked = false, turnedBack = false;
@@ -301,7 +305,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
       if (armed && high < HOME && off < HOME_WIDE) { const e = eyeBack(G, F.eye); gone = homing = true; keep(); veil.style.opacity = 1; onHome({ ...e, thr: F.thr, kind: F.kind }); return; }
       // …or down anywhere else on the Earth (../earth/): where nobody has been, the ground is lit as the ship comes to it
       if (armed && high < HOME && !guide && !coming) downOn(earth);
-    } else if (landable(F.near) && !F.journey) {          // …or on another world whose ground is known (../worlds/)
+    } else if (groundKey() && !F.journey && !X && !wait) {          // …or on another world whose ground is known (../worlds/)
       const b = sys.by[F.near], high = len(F.rel) - b.r; if (high > 22) armed = true;
       if (armed && high < HOME && !coming) downOn(b);
     } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.solid ? `${the(b.name)} · its ground is unlit: nobody has come down on it yet` : `${the(b.name)} has no ground to come down on`, 6); }
@@ -339,6 +343,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (figure) hull.remove(figure.group); for (const x of mats) x.m.envMapIntensity = x.k; art.dispose(); env.dispose(); sky.dispose(); renderer.autoClear = true;
   }
   if (back0) again0();
+  if (up) { const k = { S: up.page, lit: 1, ready: true, ticket: '' }, mine = sys; pages.set(sys.id, k); paint({ id: sys.id, sys, k }, false); setTimeout(() => { if (!gone && sys === mine && !X) paint({ id: sys.id, sys, k }, true, 12); }, 6000); }
   return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, get art() { return art; }, env: env.texture, choose, go, showList, camera, sh, flight: F, get sys() { return sys; }, get cross() { return X; }, set thr(v) { if ((F.journey || X) && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey || X ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden; },
     read: () => ({ star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '' }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first } : null, near: F.near, high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }

@@ -49,7 +49,7 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i, q = (j + 1) * M + i + 1, h = r.h[q], sx = (r.h[q + 1] - r.h[q - 1]) / (2 * S), sz = (r.h[q + M] - r.h[q - M]) / (2 * S), l = 127 / Math.hypot(sx, sz, 1), x = (r.ci - H2 + i) * S, z = (r.cj - H2 + j) * S; lo = Math.min(lo, h); hi = Math.max(hi, h);
       pos[3 * k] = (i - H2) * S; pos[3 * k + 1] = h; pos[3 * k + 2] = (j - H2) * S; nor[4 * k] = -sx * l; nor[4 * k + 1] = l; nor[4 * k + 2] = -sz * l;
-      if (G.paint) { G.paint(x, z, r.lake[q], 4 * k, cover, hue, col); continue; }
+      if (G.paint) { G.paint(x, z, r.lake[q], 4 * k, cover, hue, col, h, Math.hypot(sx, sz)); continue; }
       G.frame.from(x, z, ll); const high = h - G.lift, c = countryAt(tint, ll[0], ll[1], high, col);
       cover[4 * k] = c.green * 255; cover[4 * k + 1] = c.bare * 255; cover[4 * k + 2] = r.lake[q] ? 0 : forestAt(x, z, c.wood, warmth(ll[0], high), G.dry ? Math.max(high, 9) : high, Math.hypot(sx, sz)) * 255; cover[4 * k + 3] = r.lake[q] ? 255 : 0;
       for (let n = 0; n < 3; n++) hue[4 * k + n] = Math.min(255, Math.sqrt(col[n]) * 255);
@@ -91,7 +91,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (o) { const give = []; for (const r of o.list) for (const v of Object.values(r)) if (ArrayBuffer.isView(v)) give.push(v.buffer); self.postMessage({ list: o.list, waiting: R.ground.waiting() }, give); due = setTimeout(go, 0); }
   };
   self.onmessage = ({ data }) => {
-    if (data.world) { import('../worlds/ground.js').then(({ createWorldGround }) => { R = createRings({ ...data, ground: createWorldGround(data) }); due ??= setTimeout(go, 0); }).catch((e) => self.postMessage({ failed: String(e?.stack || e) })); return; }
+    if (data.world) { Promise.all([import('../worlds/ground.js'), data.made && import('../stars/ground.mjs'), import('../worlds/recipe.mjs')]).then(([{ createWorldGround }, stars, { addWorld }]) => { if (stars) { addWorld(data.world, data.made); data.recipe = stars.madeRecipe(data.made); } R = createRings({ ...data, ground: createWorldGround(data) }); due ??= setTimeout(go, 0); }).catch((e) => self.postMessage({ failed: String(e?.stack || e) })); return; }
     if (data.lat !== undefined) { R = createRings({ ...data, onCome: () => { due ??= setTimeout(go, 160); } }); return; }
     eye = data; due ??= setTimeout(go, 0);
   };

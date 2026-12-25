@@ -38,7 +38,10 @@ import * as THREE from 'three';
 
 // The list itself lives in rooms.mjs, where the kommand grammar can read it.
 import { ENVIRONMENTS } from './rooms.mjs';
-import { createPlaceStage } from './place-stage.js';
+import { createPlaceStage, noonOf } from './place-stage.js';
+import { DARK, DARK_PLACE } from './holo.mjs';
+import { placeRound, readPlace } from './place.mjs';
+import { colorOf } from './tags.mjs';
 export { ENVIRONMENTS };
 // The sand plate's maths: the figure's ladder of modes and what a voice does to them.
 import { LADDER, RUNGS, modeAt, agitationOf, rungOf, idleRung, cadence, QUIET } from './plate.mjs';
@@ -2641,6 +2644,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     thumbnailsAsync,
     get current() { return current; },
     set(id) {
+      if (id === DARK && !written.has(id)) written.set(id, readPlace(DARK_PLACE, { colorOf }));      // a film's own room, with nothing in it (holo.mjs)
       awaited = isOwn(id) && !written.has(id) ? id : null;
       const known = ENVIRONMENTS.some((e) => e.id === id) || (isOwn(id) && written.has(id));
       const next = known ? id : 'room';
@@ -2658,9 +2662,12 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
       written.set(id, made);
       if (current === id) own().stage.show(made); else if (awaited === id) api.set(id);
     },
+    /** A performance changes what is round it, for as long as it plays: lines of a place, laid over the one that is on. null: as it was. */
+    around(lines) { if (ownWorld && active === ownWorld && written.get(current)) ownWorld.stage.show(lines?.length ? placeRound(written.get(current), lines, { colorOf }) : written.get(current)); },
+    strike() { if (ownWorld && active === ownWorld) ownWorld.stage.strike(); },
     get placeMoving() { return !!ownWorld && active === ownWorld && ownWorld.stage.moving; },
     /** The body's own light, which falls on what stands near it. */
-    glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, get place() { return ownWorld && active === ownWorld ? ownWorld.stage.place : null; }, houseLights(film) { if (ownWorld) ownWorld.stage.house(film); },   // the body's glow asks (body.js bloom)
+    noon() { return ownWorld && active === ownWorld ? noonOf(ownWorld.stage.place) : 0; }, glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, get place() { return ownWorld && active === ownWorld ? ownWorld.stage.place : null; }, seenFrom(pose, seat) { if (ownWorld && active === ownWorld) ownWorld.stage.seenFrom(pose, seat, camera); }, get lowAt() { return ownWorld && active === ownWorld && ownWorld.stage.place ? ownWorld.stage.lowAt : null; }, houseLights(film, set) { if (ownWorld) ownWorld.stage.house(film, set); },   // the body's glow asks (body.js bloom)
     glow(c) { if (ownWorld) ownWorld.stage.glow(c); },
     // The orb's own glow is the only light in the room; out here the sky carries
     // its own brightness, so the Room slider drives both.

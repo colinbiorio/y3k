@@ -21,7 +21,7 @@ const onto = (M, x, z, from = 1.1) => { let y = from; for (let i = 0; i < 60; i+
 const slope = (M, x, y, z, e = 0.004) => norm([M.d(x + e, y, z) - M.d(x - e, y, z), M.d(x, y + e, z) - M.d(x, y - e, z), M.d(x, y, z + e) - M.d(x, y, z - e)]);
 
 function body() {
-  const M = clay(), b = bones(M), two = (s, o) => M.both(s, o, 0), L = (n) => (s) => b[n + (s > 0 ? 'L' : 'R')], spine = along(b), gullet = (x, y, z, q) => { q.groove = 0; q.phase = 0; q.kind = z > 1.8 && y > 0.492 ? 2 : 0; return [1, 1, 1]; }, skin = { col: gullet, k: 0.06, weigh: spine };          // (the end of it that lies inside his mouth is the back of his mouth)
+  const M = clay(), b = bones(M), two = (s, o) => M.both(s, o, 0), L = (n) => (s) => b[n + (s > 0 ? 'L' : 'R')], spine = along(b), gullet = (x, y, z, q) => { q.groove = 0; q.phase = 0; q.kind = z > 1.8 && y > 0.492 && y < 0.625 && Math.abs(x) < 0.15 ? 2 : 0; return [1, 1, 1]; }, skin = { col: gullet, k: 0.06, weigh: spine };          // (the end of it that lies inside his mouth is the back of his mouth)
   M.put(loft(TRUNK.map(([z, y, w, h]) => [0, y, z, w, h]), { pow: 2.35, n: 5 }), skin); M.put(loft(TAIL.map(([z, y, w, h]) => [0, y, z, w, h]), { pow: 2.2, n: 5 }), skin);
   two(egg([0.182, 0.5, 1.64], [0.092, 0.094, 0.19]), { ...skin, k: 0.07 });          // the great muscles that shut his jaws, under and behind them
   M.put(loft([[0, 0.462, 1.42, 0.16, 0.085], [0, 0.466, 1.62, 0.15, 0.07], [0, 0.49, 1.8, 0.125, 0.045], [0, 0.505, 1.96, 0.1, 0.026]]), { col: gullet, k: 0.05, weigh: (x, y, z) => { const t = step01(1.6, 1.9, z); return [[b.neck, 1 - t], [b.jaw, t]]; } });          // his throat

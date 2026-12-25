@@ -2,18 +2,21 @@
 // in the sky, and the light that was reckoned for the hall. No page: what is seen is looked at by eye.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RIVER, SMALL, SOUTH, TOWN, columns, fires, inRock, kings, landAt, lineTo, near, partOf, rams, solveCity, toCity, toWorld, underRoof, waterAt } from '../src/game/city/plan.js';
 import { bend, hillAt, hillTable, seasonOf, westOf } from '../src/game/city/land.js';
 import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
-import { CITY_AT, LEAVE, cityEdge } from '../src/game/city/door.js';
+import { CITY_AT, CODE, FIRST, LEAVE, cityEdge } from '../src/game/city/door.js';
 import { OWN, ownAt } from '../src/game/earth/door.js';
 import { CITY_PARTS, THERE_HINT, thereOf } from '../src/there.mjs';
 import { AISLES, SKY, SPOTS, catFloor, catWay, clearOf, hallWay, skyWall, standsIn } from '../src/game/city/ways.js';
 import { createBlows } from '../src/game/city/blows.js';
 import { SHAPES, SHAPE_NAMES, flown, readLines } from '../src/shapes.mjs';
+import { LINES, PLACE, packFigures, packLight, unpackFigures, unpackLight } from '../src/game/city/pack.js';
+import { AGAIN, FAST, LANES, createLine, sizes, turnOf } from '../src/game/city/arrive.js';
+import { COMPRESSIBLE } from '../delivery.mjs';
 import { BODY } from '../src/game/world.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -124,12 +127,60 @@ ok('every drawing is lines within reach, and is flown evenly by as many as there
 });
 
 console.log('\nwhat it is made of:');
-ok('everything it fetches is here, and is no heavier than it was made', () => {
-  const dir = join(ROOT, 'src/game/city/art'), size = Object.fromEntries(readdirSync(dir).map((n) => [n, statSync(join(dir, n)).size])); for (const n of ['colour.ktx2', 'relief.ktx2', 'light.bin', 'ram.bin', 'king.bin', 'nedjem.bin', 'medjat.bin']) assert.ok(size[n] > 5e4, `${n} is missing`);
-  assert.ok(Object.values(size).reduce((a, b) => a + b, 0) < 22e6, 'the city has grown past 22 MB');
+const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
+ok('everything it fetches is here and nothing else, and is no heavier than it was made', () => {
+  const size = Object.fromEntries(readdirSync(ART).filter((n) => !n.startsWith('.')).map((n) => [n, statSync(join(ART, n)).size])); assert.deepEqual(Object.keys(size).sort(), ['first.webp', ...LIGHTS, ...FIGURES, ...SHEETS].sort()); for (const [n, k] of Object.entries(size)) assert.ok(k > 5e4, `${n} is missing`);
+  assert.ok(Object.values(size).reduce((a, b) => a + b, 0) < 17e6, 'the city has grown past 17 MB'); assert.ok(COMPRESSIBLE.has('.pack'), 'a pack is laid out to be squeezed on its way');
+  for (const hour of ['pale', 'dusk', 'night']) { assert.ok(FIRST(hour).every((f) => size[f])); assert.ok(FIRST(hour).reduce((a, f) => a + size[f], 0) < 420e3, 'the first look is small'); }
+});
+ok('its bodies and its light, as packed: whole, and in reason', () => {
+  for (const f of FIGURES) for (const m of unpackFigures(art(f))) {
+    assert.equal(m.idx.length % 3, 0); let far = 0; for (const i of m.idx) far = Math.max(far, i); assert.equal(far, m.n - 1, `${m.name}: every corner is used`); for (let i = 0; i < m.n; i += 7) { const l = Math.hypot(m.nor[3 * i], m.nor[3 * i + 1], m.nor[3 * i + 2]); assert.ok(l > 118 && l < 134, `${m.name}: a way out of its skin`); }
+    assert.ok(m.pos.every(Number.isFinite)); if (m.bone) for (let i = 0; i < m.n; i += 5) { let w = 0; for (let k = 0; k < 4; k++) { w += m.bone[8 * i + 4 + k]; assert.ok(m.bone[8 * i + k] < m.bones.length); } assert.ok(Math.abs(w - 255) <= 3, `${m.name}: carried by its bones, whole`); }
+  }
+  const seen = new Set(); for (const f of LIGHTS) for (const g of unpackLight(art(f))) for (const [name, { e, d }] of Object.entries(g.parts)) { seen.add(g.box + name); assert.equal(f, `light-${['in', 'out'][g.box]}-${name}.pack`); assert.equal(e.length, 3 * g.n[0] * g.n[1] * g.n[2]); assert.equal(d.length, e.length); assert.ok(e.some((v) => v > 100)); } assert.equal(seen.size, 8);
+});
+ok('what is packed comes out as it went in', () => {
+  // a sheet with a seam along it (two corners at one place, told apart by their colours), a piece on its own, and one corner on a third triangle
+  const P = [], idx = [], X = 9, at = (x, y, s) => (s * (X + 1) + y) * (X + 1) + x; let seed = 7; const any = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+  for (let s = 0; s < 2; s++) for (let y = 0; y <= X; y++) for (let x = 0; x <= X; x++) P.push([x * 0.1 + s, y * 0.07, Math.sin(x + s) * 0.2]); for (let s = 0; s < 2; s++) for (let y = 0; y < X; y++) for (let x = 0; x < X; x++) idx.push(at(x, y, s), at(x + 1, y, s), at(x, y + 1, s), at(x + 1, y, s), at(x + 1, y + 1, s), at(x, y + 1, s)); idx.push(at(0, 0, 0), at(X, X, 1), at(3, 3, 1));
+  const n = P.length, lo = [0, 1, 2].map((k) => Math.min(...P.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...P.map((p) => p[k]))), bytes = (k) => Uint8Array.from({ length: k * n }, () => any(256)), m = { name: 'x', n, lo, hi, bones: [{ n: 'a', p: -1, at: [0, 0, 0] }], idx: Uint16Array.from(idx), q: Uint16Array.from(P.flatMap((p) => p.map((v, k) => Math.round(((v - lo[k]) / (hi[k] - lo[k])) * PLACE)))), nor: Int8Array.from({ length: 3 * n }, () => any(255) - 127), t1: bytes(4), t2: bytes(4), line: Float32Array.from({ length: n }, () => any(9000) / LINES - 20), cut: bytes(2), bone: bytes(8) };
+  const [b] = unpackFigures(packFigures([m]).buffer), row = (o, i) => [...o.nor.slice(3 * i, 3 * i + 3), ...o.t1.slice(4 * i, 4 * i + 4), ...o.t2.slice(4 * i, 4 * i + 4), ...o.cut.slice(2 * i, 2 * i + 2), ...o.bone.slice(8 * i, 8 * i + 8), Math.round(o.line[i] * LINES)].join(), tri = (o) => { const L = []; for (let t = 0; t < o.idx.length; t += 3) { const v = [0, 1, 2].map((k) => row(o, o.idx[t + k])); L.push([0, 1, 2].map((r) => v[r] + '|' + v[(r + 1) % 3] + '|' + v[(r + 2) % 3]).sort()[0]); } return L.sort(); };
+  assert.equal(b.n, n); assert.deepEqual(tri(b), tri(m)); const where = new Map(P.map((p, i) => [row(m, i), p])); for (let i = 0; i < n; i++) where.get(row(b, i)).forEach((v, k) => assert.ok(Math.abs(v - b.pos[3 * i + k]) < 1e-3));
+  const N = [5, 4, 3], g = { box: 1, n: N, o: [1, 2, 3], s: [4, 5, 6], parts: { sky: { e: Uint8Array.from({ length: 180 }, () => any(256)), d: Int8Array.from({ length: 180 }, () => any(249) - 124) } } }, [l] = unpackLight(packLight([g])); assert.deepEqual([...l.parts.sky.e], [...g.parts.sky.e]); assert.deepEqual([l.box, l.n, l.o, l.s], [1, N, [1, 2, 3], [4, 5, 6]]); l.parts.sky.d.forEach((v, i) => assert.ok(Math.abs(v - g.parts.sky.d[i]) <= 2));
+});
+ok('what the eye is on comes first: by the hour, and by where one stands', () => {
+  const all = [...LIGHTS, ...FIGURES, 'first.webp', 'basis', ...SHEETS, 'milky-way', 'moon'], order = (N) => [...all].sort((a, b) => turnOf(a, N) - turnOf(b, N)), before = (N, ...f) => { const O = order(N); f.reduce((a, b) => { assert.ok(O.indexOf(a) < O.indexOf(b), `${JSON.stringify(N)}: ${a} before ${b}`); return b; }); };
+  before({ hour: 'pale' }, 'ram.pack', 'first.webp', 'light-out-sky.pack', 'light-out-pale.pack', 'nedjem.pack', 'king.pack', 'light-in-sky.pack', 'light-in-pale.pack', 'basis', 'colour-lite.ktx2', 'relief-lite.ktx2', 'light-out-dusk.pack', 'colour.ktx2', 'relief.ktx2', 'milky-way', 'moon');
+  before({ hour: 'night' }, 'first.webp', 'light-out-fire.pack', 'light-out-sky.pack', 'nedjem.pack', 'light-in-fire.pack', 'milky-way', 'basis', 'light-out-pale.pack', 'moon', 'colour.ktx2');
+  before({ hour: 'dusk', inside: true }, 'first.webp', 'medjat.pack', 'light-in-sky.pack', 'light-in-dusk.pack', 'light-in-fire.pack', 'nedjem.pack', 'light-out-sky.pack', 'light-in-pale.pack');
+});
+{ // the line itself, with a clock of its own
+  const make = (rate, over = {}) => { let t = 0; const log = [], due = [], wait = (ms) => new Promise((r) => due.push([t + ms, r])), out = new Set(); let most = 0; const go = async (n = 400) => { for (let i = 0; i < n; i++) { for (let k = 0; k < 12; k++) await null; if (!due.length) return; due.sort((a, b) => a[0] - b[0]); const [at, r] = due.shift(); t = Math.max(t, at); r(); } };
+    const L = createLine({ at: (f) => f, clock: () => t, wait, get: async (f) => { log.push(f); out.add(f); most = Math.max(most, out.size); const n = f.endsWith('.ktx2') ? 2e6 : 1e5; if (over.fail?.(f, log)) { out.delete(f); throw new Error('cut off'); } await wait(100 + n / rate); out.delete(f); return { ok: true, headers: { get: () => String(n) }, arrayBuffer: async () => new ArrayBuffer(8) }; }, ...over.line }); return { L, log, go, most: () => most, out, now: () => t }; };
+  const some = ['relief-lite.ktx2', 'colour-lite.ktx2', 'king.pack', 'nedjem.pack', 'light-out-sky.pack', 'light-in-sky.pack'], order = ['light-out-sky.pack', 'nedjem.pack', 'king.pack', 'light-in-sky.pack', 'colour-lite.ktx2', 'relief-lite.ktx2'];
+  { const q = make(200); let both = 0; const got = some.map((f) => q.L.ask(f).then(() => { if (f === 'colour-lite.ktx2') both = q.log.includes('relief-lite.ktx2') ? 1 : 0; })); let rest = 0; q.L.rest(() => { rest += 1; }); await q.go(); await Promise.all(got); assert.deepEqual(q.log, order, 'in their order, whatever order they were asked for in'); assert.equal(q.most(), 2, 'a slow line: two small things at once'); assert.equal(both, 0, 'and a large one alone'); assert.equal(q.L.quick(), false); assert.equal(rest, 1); }
+  { const q = make(40000), g0 = q.L.ask('colour-lite.ktx2'); await q.go(); await g0; assert.equal(q.L.quick(), true); assert.ok(2e6 / 150 > FAST); const got = some.map((f) => q.L.ask(f)); await q.go(); await Promise.all(got); assert.equal(q.most(), LANES, 'a quick one: several'); }
+  { let n = 0; const q = make(200, { fail: (f) => f === 'nedjem.pack' && n++ < 2 }), g = q.L.ask('nedjem.pack'); await q.go(); await g; assert.equal(q.log.length, 3, 'asked for again when the connection breaks'); }
+  { const q = make(200, { fail: () => true }), g = q.L.ask('king.pack').then(() => 'came', () => 'lost'), h = q.L.ask('milky-way').catch(() => 'lost'); await q.go(); assert.equal(await g, 'lost'); assert.equal(q.log.filter((f) => f === 'king.pack').length, AGAIN.length + 2, 'and given up in the end'); await h; }
+  { const q = make(200, { line: { already: { 'ram.pack': Promise.resolve('here') }, by: { moon: async () => 'by the sky' } } }), a = q.L.ask('ram.pack'), m = q.L.ask('moon'); await q.go(); assert.equal(await a, 'here'); assert.equal(await m, 'by the sky'); assert.deepEqual(q.log, [], 'what was asked for before is not asked for twice'); }
+  { const q = make(200), lost = []; for (const f of some) q.L.ask(f).catch(() => lost.push(f)); await q.go(1); q.L.close(); await q.go(); assert.ok(q.log.length <= 2 && lost.length >= 4, 'left: nothing more is asked for'); await assert.rejects(q.L.ask('king.pack')); assert.ok(q.L.left); }
+  passed += 1; console.log('  ok it is asked for in a line: in order, two small things at once or one large, more on a quick connection, again when it breaks, and no more once the city is left');
+}
+ok('the walls come as fine as the line and the screen can take', () => {
+  const S = (o) => sizes({ quick: false, lite: false, hand: false, save: false, ...o }).map(([k, t]) => k + t).join(' '), plain = 'colour-lite relief-lite'; assert.equal(S({ quick: true }), 'colour relief'); assert.equal(S({}), plain + ' colour relief'); assert.equal(S({ hand: true }), plain); assert.equal(S({ hand: true, quick: true }), 'colour relief-lite'); assert.equal(S({ lite: true, quick: true }), plain); assert.equal(S({ save: true, quick: true }), plain);
+});
+ok('all its code is asked for together, and nothing that is not its code', () => {
+  const graph = (f, seen = new Set()) => { f = resolve(f); if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) graph(resolve(dirname(f), m[1] || m[2]), seen); return seen; };
+  const G = join(ROOT, 'src/game'), here = join(G, 'city'), have = graph(join(G, 'view.js')), all = new Set(['city/stage.js', 'city/world.js', 'sky.js'].flatMap((f) => [...graph(join(G, f))])); assert.deepEqual([...CODE].sort(), [...all].filter((f) => !have.has(f)).map((f) => relative(here, f)).map((f) => (f.startsWith('.') ? f : './' + f)).sort(), 'door.js CODE');
+  assert.match(read('src/game/city/stage.js'), /import\('\.\.\/sky\.js'\)/);
 });
 ok('nobody pays for the city who does not go there', () => {
   const door = read('src/game/city/door.js'); assert.doesNotMatch(door, /^import .*(stage|plan|gods|speak|build|world)\.js/m); assert.match(door, /import\('\.\/stage\.js'\)/);
   const view = read('src/game/view.js'); assert.deepEqual([...view.matchAll(/from '\.\/city\/([a-z]+)\.js'/g)].map((m) => m[1]), ['door']);
 });
+{ // a ship that climbs out of the air goes on the way it was looking: a place's own spot says which way the BODY stood
+  const m = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8').match(/from = sh && !asked \? (\{.*?\}) : null, make/), way = (place) => new Function('K', 'sh', 'spotNow', 'CITY_AT', `return ${m[1]}`)({ place, eye: { yaw: 1, pitch: 0.2 } }, { thr: 3 }, () => ({ lat: 5, lon: 6, yaw: 1 + Math.PI }), CITY_AT);
+  for (const p of ['earth', 'city', 'island']) assert.equal(way(p).yaw, 1, p); assert.equal(way('earth').lat, 5); assert.equal(way('city').lat, CITY_AT.lat); console.log('  ok out of the air, the way it was looking');
+}
 console.log(`\n${passed} checks passed.`);

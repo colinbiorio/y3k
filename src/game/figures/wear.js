@@ -6,12 +6,13 @@ import * as THREE from 'three';
 import { ss } from './flesh-read.js';
 import { clothStuff, shellStuff, horizonStuff, plateStuff } from './stuffs.js';
 
-const PI = Math.PI, BONE = '#e4d9c2', GOLD = '#d2a24c';
+const PI = Math.PI, GOLD = '#d2a24c';
 const shade = (c, k) => { const a = new THREE.Color(c), h = {}; a.getHSL(h); return new THREE.Color().setHSL(h.h, h.s, Math.min(0.97, Math.max(0.01, h.l * (1 + k)))); };
 const hash = (a) => { const s = Math.sin(a * 91.7) * 43758.5; return s - Math.floor(s); };
 
 // t: a tailor (./garb.js); c: { rig, lite, dye, thread (its material), at(name) }
 export function dress(t, kind, c) {
+  const BONE = c.linen || '#e4d9c2';                     // the linen next to the skin: the colour of bone, or their own
   const { rig, lite, thread, shape } = c, { legs, arms, hips, torso } = rig, at = shape.at, HIP = [0, 0.96, 0], CHEST = at('spine'), dye = c.dye, arm = at('armL'), fore = arm[1] - at('foreL')[1], wrist = arm[1] - at('handL')[1];
   const both = THREE.DoubleSide, wool = (color, o = {}) => clothStuff({ color, second: shade(color, -0.35), weave: 'wool', lite, ...o }), linen = (color = BONE, o = {}) => clothStuff({ color, second: shade(color, -0.12), weave: 'linen', lite, ...o }), hide = (color, o = {}) => clothStuff({ color, second: shade(color, -0.3), weave: 'hide', roughness: 0.62, lite, ...o });
   // where cloth is: over the chest and as far down the arm as `sleeve`; `neck` how far from the neck it begins, `v` how low it opens in front
@@ -58,7 +59,8 @@ export function dress(t, kind, c) {
   const scarf = (color, tails = true) => { const m = linen(color, { pleat: 1, side: both }), m2 = tails && linen(color, { pleat: 0.45, side: both, band: 0.004, bandColor: shade(color, -0.4) }); t.wear({ mat: m, solid: false, edge: (q) => (q.arm > 0.5 || q.head > 0.5 ? -0.05 : Math.min(0.108 - q.neck, q.neck + 0.012)), off: (q) => 0.012 + 0.024 * Math.sin(PI * Math.min(1, Math.max(0, (q.neck + 0.012) / 0.12))) + 0.004 * Math.sin(q.neck * 150 + 1.5 * q.a), soft: 10, pleat: (q) => q.neck * 95 + 0.5 * Math.sin(q.a * 2), trim: { r: 0.004 } }); if (tails) { const r = Math.max(t.ahead(0.05, 1.30), t.ahead(0.05, 1.22)) + 0.016; rig.capsule(torso, [-0.05, 0.08, 0], torso, [-0.05, 0.28, 0], r); rig.capsule(torso, [0.06, 0.08, 0], torso, [0.06, 0.28, 0], r); for (const [x, y, n] of [[0.058, 1.462, 7], [0.008, 1.452, 5]]) { const at = (i) => t.ahead(x, y - 0.056 * i) + 0.022, zs = Array.from({ length: n + 1 }, (_, i) => at(i)); ends(m2, x, y, zs[0] + 0.006, n, 0.056, torso, CHEST, 0.066, (r2) => (Math.max(zs[r2], zs[r2 - 1] - 0.02) - zs[r2 - 1]) / 0.056); } } };
   const after = [];                                                                          // what is sewn on once the cloth is made
 
-  if (kind === 'coat') {
+  if (kind === 'made') c.cut({ after, shade, wool, linen, hide, top, bare, folds, knees, trousers, sash, skirt, mantle, belt, clasp, limbs, ends, stretch, HIP, CHEST, arm, fore, wrist, kneeY });   // another kind's own, by the same tools (./automaton.js)
+  else if (kind === 'coat') {
     // a long sleeveless coat of dyed wool, open over pleated linen; wound shins, soft boots
     t.wear({ mat: linen(BONE, { pleat: 1 }), edge: top({ neck: 0.074, sleeve: wrist - 0.035, low: 1.02 }), off: (q) => 0.005 + 0.004 * ss(0.05, 0.2, q.d) * (q.arm > 0.5 ? 1 : 0) + (q.arm > 0.5 ? folds(q) : 0), soft: 3, pleat: (q) => (q.arm > 0.5 ? q.a * 15 : q.t * 34), trim: { r: 0.003 } });
     trousers('#3b332e'); wound('#cdbfa4', 0.44); boot('#8a5c3b', 0.17); const open = (y) => 0.016 + 0.24 * Math.max(0, y - 1.1) ** 1.25;

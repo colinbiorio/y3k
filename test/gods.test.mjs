@@ -98,6 +98,10 @@ try {
     const [a, b, c] = await Promise.all([say('nedjem', 'hi'), new Promise((r) => setTimeout(r, 60)).then(() => say('medjat', 'hi')), say('medjat', 'hi', sam)]); assert.equal(a.available, true); assert.deepEqual(b, { status: 200, available: false, why: 'busy' }); assert.equal(c.available, true, 'another person is not kept waiting');
     assert.equal((await say('nedjem', 'hi again')).available, true); assert.equal((await say('nedjem', 'hi', wren, { as: 'someone-else' })).status, 409);
   });
+  await ok('it is counted with the other routes a mind answers on, not with the cheap ones', () => {
+    const src = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'), paid = new RegExp(src.match(/: \/(\^\\\/api\\\/\(brain\|[^\n]*?)\/\.test\(reqPath\) \? 'paid'/)[1]);
+    for (const p of ['/api/god', '/api/brain', '/api/flow', '/api/place', '/api/hologram']) assert.ok(paid.test(p), p); assert.ok(!paid.test('/api/earth/light'));
+  });
   await ok('of her own accord too: when they come back, and when they stop fighting', async () => { assert.deepEqual((await say('nedjem', '', wren, { why: 'struck' })).answer.acts, ['turn away']); assert.equal((await say('medjat', '', wren, { why: 'back' })).answer.say, 'You came back. I kept what you told me.'); });
   await ok('an answer that cannot be read, or a key that is refused, is said to be so', async () => { assert.deepEqual(await say('nedjem', 'broken'), { status: 200, available: false, why: 'silent' }); const r = await say('nedjem', 'refused'); assert.equal(r.available, false); assert.ok(r.why && r.why !== 'silent'); assert.ok(!JSON.stringify(r).includes('sk-ant')); });
   await ok('the play stops for somebody in danger', async () => assert.match((await say('nedjem', 'I am in danger')).answer.plain, /matters more than the game/));

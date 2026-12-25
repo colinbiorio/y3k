@@ -1467,7 +1467,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 
-varying float vDay;
+uniform float uNoon; varying float vDay;
 uniform float uDotFade,uPaint;
 // THE TRAIL'S TWO. uPre is 0 for the body and 1 for the trail pass: the trail
 // buffer accumulates with MAX, which ignores blend factors entirely, so its
@@ -1530,8 +1530,10 @@ void main(){
     float hi = max(col.r, max(col.g, col.b)); vec3 ink = mix(hsv2rgb(vec3(vHue, 0.78, 1.0)), col / max(hi, 1e-3), mix(0.35, 1.0, uPaint));   // a colour it was painted stays that colour
     col = mix(col, ink * ink * mix(0.10, 0.42, vShade), vDay); alpha = mix(alpha, edge * mix(0.62, 0.95, vShade) * uDotFade * vFlash * vDim, vDay);
   }
-  col = mix(col, vGuide.rgb, vGuide.a) * vGuideE.x;
-  alpha = mix(alpha, edge * 0.86, vGuide.a) * vGuideE.y;
+  // …and what a film paints is a colour there too: pale things in the sun were one white blot (25 Dec 2026, a biplane at noon)
+  float sunlit = mix(vGuideE.x, min(vGuideE.x, 1.3) * mix(0.42, 0.78, vShade), 0.9 * uNoon * vGuide.a);
+  col = mix(col, vGuide.rgb, vGuide.a) * sunlit;
+  alpha = mix(alpha, edge * 0.86 * smoothstep(0.0, 0.3, vGuideE.x), vGuide.a) * vGuideE.y;      // a painted mote with no light in it is not there: it was a black hole in the sky
   alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
   // THE MEMORY, LIT. Placed HERE, after alpha exists — inserting it earlier
   // references an undeclared identifier and the material fails to compile,
@@ -2862,7 +2864,7 @@ export function createBody(container) {
     uOffset: { value: new THREE.Vector3(0, 0, 0) },
     uScatter: { value: new THREE.Vector3(0, 2.4, 1.35) },   // amount, halfW, halfH — see SHAPE_GLSL
     uNotice: { value: new THREE.Vector3() },   // which way it attends, and how far it swells there (notice.mjs)
-    uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
+    uNoon: { value: 0 }, uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
     uPre: { value: 0 }, uInk: { value: 1 },   // the body's own pass: unchanged
     // The shape stack. uShapeTime runs off a SHARED wall clock, not uTime:
     // uTime accumulates each frame's own step per tab, so two people watching one
@@ -3269,7 +3271,7 @@ export function createBody(container) {
     { geometry: memEdgeGeo, count: MEM_EDGE_VERTS, uniforms: memLineMat.uniforms, vertexShader: LINE_VERT },
   ] });
   // What it wrote ahead, and the movements it keeps (holo-stage.js).
-  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, able: () => carry.able, where: () => carry.where(),
+  const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(),
     letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
   // WHAT IT FEELS OF WHO IS THERE (holo.mjs SENSES): its own voice and theirs from the meters this body has already,
   // their finger or pointer from where it was last seen, and the rest (typing, thinking, whose room) from the page.
@@ -4070,7 +4072,7 @@ export function createBody(container) {
     }
     uniforms.uMesh.value = lerp(uniforms.uMesh.value, meshTarget, k);
     bloom.strength = lerp(bloom.strength, glowTarget, k);
-    uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving);   // a film has the house lights down
+    uniforms.uNoon.value = lerp(uniforms.uNoon.value, envs.noon(), k); uniforms.uDay.value = lerp(uniforms.uDay.value, envs.glare(), k); envs.houseLights(stage.on && !stage.leaving, !!stage.pose);   // a film has the house lights down
     bloom.threshold = lerp(bloom.threshold, 0.35 + 0.42 * envs.glare(), k);   // a bright place is not burnt white (place-stage.js glareOf)
     // A posture ARRIVES; it never snaps. Same k as every mood key above.
     // (Carried, it is already there, and the motes are on their way: see setShape. This is the road while the
@@ -4185,7 +4187,7 @@ export function createBody(container) {
     offWorld.lerp(fieldTarget.off, k);
     uniforms.uOffset.value.copy(offWorld).applyQuaternion(_invRig());   // rig-local, see offWorld
     carry.step(step, paceOf(morphK[0]));   // the change asked for since the last picture, begun or carried on
-    stage.step(step);
+    stage.step(step); envs.seenFrom(stage.pose, camera.position.z);
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
     brandLayer.before();
@@ -4725,6 +4727,7 @@ export function createBody(container) {
     // turn, so the readout names the room the person is looking at and never
     // one the presence asked for and did not get.
     room() { return lastEnv; },
+    aroundIt: (lines) => envs.around(lines), strike: () => envs.strike(),   // what a performance does to the place it plays in (holo-player.js)
     composePlace: (id, made) => envs.compose(id, made),   // a place its AI wrote (place.mjs), under the name `own:ID`
     envThumbnails: (n) => envs.thumbnails(n), // settings → Room: a photo of each world (one task; kept for compatibility)
     // The same photographs, one world a frame, cached for the page:

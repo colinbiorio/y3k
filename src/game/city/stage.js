@@ -13,7 +13,8 @@ import { BUMP_GLSL, NOISE_GLSL } from './noise.js';
 import { palms, figs, GARDENS } from './town.js';
 import { createUnderfoot, FIELD_GLSL, SEASON } from './underfoot.js';
 import { adopt, createShades, createFill, rest, SHARED, LAYER, STEPS } from './light.js';
-import { loadSheets, blankSheets, loadLight } from './maps.js';
+import { at as fileAt, loadSheets, blankSheets, loadLight } from './maps.js';
+import { createLine } from './arrive.js';
 import { createGods } from './gods.js';
 
 // the hour (UTC) each named light begins at; time runs on from there
@@ -173,7 +174,10 @@ function flames(time, glow) {
   m.uniforms.uTime = time; m.uniforms.uGlow = glow; const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 6; return mesh;
 }
 
-export async function createCity({ renderer, lite = false, light = 'pale', own = false, page = null }) {
+// whether programs can be made ready aside (has(): three's own check warns in the console wherever they cannot)
+const ASIDE = (r) => typeof r.compileAsync === 'function' && !!r.extensions?.has?.('KHR_parallel_shader_compile'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// `already`: what was asked for before this file had come (door.js): the first files of the line, and the air's tables
+export async function createCity({ renderer, lite = false, light = 'pale', own = false, page = null, already = {} }) {
   const scene = new THREE.Scene(), root = new THREE.Group(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS); root.rotation.y = -AXIS; scene.add(root); root.updateMatrixWorld(true);
   let sky = null; try { sky = await import('../sky.js'); } catch (e) { console.error('[city] the sky could not be fetched', e); }
   let name = HOURS[light] ? light : 'pale', bias = 0, indoor = 1, gone = false, adoptN = 0;
@@ -181,18 +185,19 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   STEPS.n = lite ? 1 : 20;
   const setClock = () => { if (!own && clock.pinned === null) clock.set(instantOf(name)); };
   setClock();
-  const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, lat: CITY.lat, lon: CITY.lon, ground: { height: () => -5, hides: (p, s) => { const [a, c] = toCity(p.x, p.z), [da, dc] = toCity(s[0], s[2]); return lineTo([a, p.y, c], [da, s[1], dc], 260) < 260; } } }) : null;
+  await already.tables;
+  const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, later: true, lat: CITY.lat, lon: CITY.lon, ground: { height: () => -5, hides: (p, s) => { const [a, c] = toCity(p.x, p.z), [da, dc] = toCity(s[0], s[2]); return lineTo([a, p.y, c], [da, s[1], dc], 260) < 260; } } }) : null;
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x6b5a40, 1); scene.add(key, key.target, fill); key.castShadow = false;
   sky3 = air?.seaSky && sky.SKY_OVER_GLSL ? { u: air.seaSky, glsl: sky.SKY_OVER_GLSL } : null;
   scene.fog = air ? air.fog : new THREE.FogExp2(0xe8d8bc, 5e-5); if (air) scene.add(air.dome); else scene.background = new THREE.Color(0x9dbcd6);
   const sun = { uSun: { value: new THREE.Vector3(0.4, 0.5, 0.3) }, uSeaE: { value: new THREE.Vector3() }, uSeaLight: { value: new THREE.Vector4() } };
   // ---- the stone
-  let sheets = blankSheets(9), painted = false; const U = { uSheets: { value: sheets[0] }, uRelief: { value: sheets[1] }, uLamp: { value: 0 } }, paint = paintMaterial(U); mats.push(paint);
+  const sheets = blankSheets(9); let carved = false; const U = { uSheets: { value: sheets[0] }, uRelief: { value: sheets[1] }, uLamp: { value: 0 } }, paint = paintMaterial(U); mats.push(paint);
   const mesh = (g, m, still = true) => { geos.push(g); const o = new THREE.Mesh(g, m); if (still) o.layers.enable(LAYER.still); o.userData.city = true; root.add(o); return o; }, many = (g, list, m, place) => { geos.push(g); const o = new THREE.InstancedMesh(g, m, list.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(); list.forEach((it, i) => { const [x, y, z, yaw, k = 1, ky = k] = place(it, i); o.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, yaw), S.set(k, ky, k))); }); o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); o.layers.enable(LAYER.still); o.userData.city = true; root.add(o); return o; };
   const stone = build(), parts = { front: mesh(stone.front.geometry(), paint), inside: mesh(stone.inside.geometry(), paint), back: mesh(stone.back.geometry(), paint) };
   const turn = (c) => ((Math.abs(c.i * 7 + c.row * 5) % 8) / 8) * Math.PI * 2 + (c.great ? 0.4 : 0.2);
   parts.great = many(columnKit('great').geometry(), columns.filter((c) => c.great), paint, (c) => [c.a, 0, c.c, 0]); parts.north = many(columnKit('north').geometry(), columns.filter((c) => !c.great && c.c < 0), paint, (c) => [c.a, 0, c.c, 0]); parts.south = many(columnKit('south').geometry(), columns.filter((c) => !c.great && c.c > 0), paint, (c) => [c.a, 0, c.c, 0]); void turn;
-  const statues = createStatues({ root, lite }); parts.bases = many(kingBase().geometry(), kings, paint, (k) => [k.a, 0, k.c, k.turn ? Math.PI / 2 : Math.PI, k.tall / 11]);
+  parts.bases = many(kingBase().geometry(), kings, paint, (k) => [k.a, 0, k.c, k.turn ? Math.PI / 2 : Math.PI, k.tall / 11]);
   const st = staffs(); parts.staffs = mesh(st.K.geometry(), paint); const cloth = clothMaterial(time); mats.push(cloth); parts.cloth = mesh(banners(st.at), cloth, false);
   town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); parts.stores = mesh(storehouses().geometry(), paint);
   for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
@@ -203,14 +208,21 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   const feet = createUnderfoot({ root, lite, time });
   const glow = { value: 0 }; parts.flames = flames(time, glow); geos.push(parts.flames.geometry); mats.push(parts.flames.material); root.add(parts.flames);
   for (const o of root.children) { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; }
-  loadSheets(renderer, lite).then((maps) => { if (gone) { for (const t of maps) t.dispose(); return; } for (const t of sheets) t.dispose(); sheets = maps; painted = true; U.uSheets.value = maps[0]; U.uRelief.value = maps[1]; gods?.M.sheets(maps); }, (e) => console.error('[city] the painted walls could not be fetched', e));
-  statues.ready.then((ok) => { if (ok) shades.again(); }, (e) => console.error('[city] the statues could not be fetched', e));
   // ---- its light
-  const shades = createShades({ renderer, scene, lite }), light3 = createFill(); let mixed = '', mixAt = -1, level = { at: 1, open: 1 }, bodyAt = [0, 0, 0];
-  loadLight().then((h) => { if (!gone) { light3.set(h); mixed = ''; } }, () => { /* until it is reckoned, the plain shares stand in (light.js) */ });
-  // ---- its gods (gods.js), once their bodies have come; and, on a page, how they are spoken to (speak.js) and heard (sounds.js)
+  const shades = createShades({ renderer, scene, lite }), light3 = createFill(); let mixed = '', mixAt = -1, level = { at: 1, open: 1 }, bodyAt = null;
+  // ---- what is not code, in its turn (arrive.js): each thing's programs are made ready off the page's own thread before it is stood up
   let gods = null, dark = 0, seer = null, talk = null, heard = null;
-  createGods({ root, lite, lamp: light3 }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (sheets.length && painted) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch((e) => console.error('[city] its gods could not come', e));
+  const lost = (what) => (e) => { if (!gone) console.error(`[city] ${what} could not be fetched`, e); };
+  let hour = name; const line = createLine({ at: fileAt, already: already.files, by: { 'milky-way': () => air.pictures('milkyWay'), moon: () => air.pictures('moon') }, now: () => { const [a] = bodyAt ? toCity(bodyAt[0], bodyAt[2]) : [-160]; return { hour, inside: a > -14 && a < 90 }; } });
+  // (a program is made for the scene as it is lit: so not before the first update has lit it)
+  let begin = null, held = false, seenIt = false; const begun = new Promise((r) => { begin = r; }), warm = async (o) => { if (!ASIDE(renderer)) return; await begun; if (!gone) await Promise.race([renderer.compileAsync(o, seer, scene), wait(6000)]).catch(() => {}); };
+  const statues = createStatues({ root, lite, line, warm, on: () => shades.again() }); statues.ready.catch(lost('the statues'));
+  // (the Milky Way and the Moon's face, a third of all there is, wait for the night, or for a quick line with nothing left to bring)
+  let skied = !air; const skies = () => { if (!skied) { skied = true; line.ask('milky-way').catch(() => {}); line.ask('moon').catch(() => {}); } };
+  loadSheets({ renderer, line, lite, put(kind, t) { const u = kind === 'colour' ? U.uSheets : U.uRelief, i = kind === 'colour' ? 0 : 1; sheets[i].dispose(); u.value = sheets[i] = t; if (i) { carved = true; gods?.M.sheets(sheets); } } }).then(() => line.rest(() => { if (line.quick()) skies(); })).catch(lost('the painted walls'));
+  loadLight(line, (box) => { light3.add(box); mixed = ''; mixAt = -1; }).catch(lost('the light reckoned for it'));
+  // ---- its gods (gods.js), once their bodies have come; and, on a page, how they are spoken to (speak.js) and heard (sounds.js)
+  createGods({ root, lite, line, warm, lamp: light3 }).then(async (g) => { if (gone) { g.dispose(); return; } gods = g; if (carved) g.M.sheets(sheets); if (!page) return; const [T, H] = await Promise.all([import('./speak.js'), import('./sounds.js')]); if (gone) return; talk = T.createTalk({ ...page, gods: g, light: () => name }); heard = H.createVoices(page.play); }).catch(lost('its gods'));
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
   const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
@@ -221,8 +233,10 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     get light() { return name; }, get key() { return key; }, get air() { return air; }, get lamp() { return light3; }, get gods() { return gods; },
     setLight(n) { const next = HOURS[n] ? n : 'pale'; if (next !== name || own) { name = next; setClock(); } return name; },
     setIndoor(k) { indoor = k; }, drop() {}, rebase() {}, resize() {}, setScale() {}, renderMirror() {},
+    /** True while its first programs are being made: whoever draws leaves the picture that is there (view.js), and the page goes on. */
+    get held() { return held; },
     // how bright the picture is asked to be, for the probes
-    read: () => ({ level, bias: air?.bias ?? 0, light: name, when: clock.when(), triangles: Object.fromEntries(Object.entries(parts).map(([k, o]) => [k, Math.round((o.geometry.index?.count || 0) / 3) * (o.count || 1)])) }),
+    read: () => ({ held, paint: sheets.map((t) => t.image.width), gods: !!gods, sky: air?.read?.().milkyWay ?? null, level, bias: air?.bias ?? 0, light: name, when: clock.when(), triangles: Object.fromEntries(Object.entries(parts).map(([k, o]) => [k, Math.round((o.geometry.index?.count || 0) / 3) * (o.count || 1)])) }),
     update(t, camera) {
       const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t;
       if (!own && clock.pinned === null && clock.when() - instantOf(name) > 20 * 60000) setClock();          // (an hour kept: the light asked for does not run out)
@@ -232,14 +246,16 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       const S3 = L ? L.fill.map((v) => v * x) : [0.6, 0.7, 0.9], K3 = L ? L.key.direct.map((v) => v * x) : [2.4, 2.1, 1.7], alt = L ? (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI : 30, night = air ? air.state.night : name === 'night' ? 1 : 0; dark = night; seer = camera;
       const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 3200 * x; parts.flames.visible = glow.value > 0;
       // which way the Sun stood when its light off the stone was reckoned: the nearer of the two
-      const part = alt > 12 ? 'pale' : 'dusk', sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
+      const part = alt > 12 ? 'pale' : 'dusk'; hour = night > 0.5 ? 'night' : part; if (night > 0) skies(); const sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
       if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }); mixed = sig; mixAt = t; }
       SHARED.uCityOn.value = 1; SHARED.uCityV2W.value.copy(camera.matrixWorld); SHARED.uCityOpen.value = Math.max(1e-6, lum(S3));
       if (adoptN++ % 10 === 0) adoptAll();
       { const [a, c] = toCity(camera.position.x, camera.position.z); statues.update(t, [a, camera.position.y, c]); const k = underRoof(a, camera.position.y, c); SHARED.uCityUnder.value = k; SHARED.uCitySun.value.copy(dir); SHARED.uCityOutside.value = Math.min(1, Math.pow(2, 1.1 - bias)); SHARED.uCityEye.value.copy(camera.position); SHARED.uCityDust.value.set(...K3).multiplyScalar(k > 0.01 && dir.y > 0.02 && !lite ? DUST * k : 0); }
-      shades.update(dir, bodyAt); { const [a, c] = toCity(camera.position.x, camera.position.z), [fa, fc] = toCity(bodyAt[0], bodyAt[2]); feet.update([a, camera.position.y, c], [fa, bodyAt[1], fc], clock.when()); }
+      const at3 = bodyAt || [camera.position.x, 0, camera.position.z]; shades.update(dir, at3); { const [a, c] = toCity(camera.position.x, camera.position.z), [fa, fc] = toCity(at3[0], at3[2]); feet.update([a, camera.position.y, c], [fa, at3[1], fc], clock.when()); }
       // the eye: under the roof it opens, by fires at night it closes; it takes a second or two
-      if (air) { const [a, c] = toCity(camera.position.x, camera.position.z), k = underRoof(a, camera.position.y, c), open = (lum(S3) + lum(K3) * Math.max(0, dir.y)) / x, ahead = night > 0.05 ? night * seen(camera, a, c, k) : 0, here = Math.max(1e-7, ahead, light3.level(a, camera.position.y, c, k > 0.5) / x + (1 - k) * (lum(K3) / x) * Math.max(0, dir.y) * 0.8); level = { at: here, open, k }; const want = Math.max(-9, Math.min(7.5, -Math.log2(here / Math.max(1e-7, open)) * (here < open ? 0.72 : 0.62))) - 0.6 * night * k; bias += (want - bias) * Math.min(1, dt * 1.6); air.bias = bias; }
+      if (air) { const [a, c] = toCity(camera.position.x, camera.position.z), k = underRoof(a, camera.position.y, c), open = (lum(S3) + lum(K3) * Math.max(0, dir.y)) / x, ahead = night > 0.05 ? night * seen(camera, a, c, k) : 0, here = Math.max(1e-7, ahead, light3.level(a, camera.position.y, c, k > 0.5) / x + (1 - k) * (lum(K3) / x) * Math.max(0, dir.y) * 0.8); level = { at: here, open, k }; const want = Math.max(-9, Math.min(7.5, -Math.log2(here / Math.max(1e-7, open)) * (here < open ? 0.72 : 0.62))) - 0.6 * night * k; bias = seenIt ? bias + (want - bias) * Math.min(1, dt * 1.6) : want; air.bias = bias; }
+      seenIt ||= !held && !begin;          // (whoever has just come has eyes that are used to it)
+      if (begin) { if (ASIDE(renderer)) { held = true; Promise.race([renderer.compileAsync(scene, camera), wait(8000)]).catch(() => {}).then(() => { held = false; }); } begin(); begin = null; }
     },
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
@@ -248,7 +264,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     tell(p) { const [a, c] = toCity(p[0], p[2]), G = gods; return { at: partOf(a, p[1], c), gods: G ? [['nedjem', G.N.S.p], ['medjat', G.M.S.p], ['ashat', G.A.centre]].filter(([, q]) => Math.hypot(q.x - a, q.z - c) < 70).map(([id, q]) => ({ id, at: toWorld(q.x, q.z) })) : [] }; },
     // what the fight did this frame, before it is drawn: what comes at a god, and what she makes of it (view.js)
     fought(c, evs, body, aim) { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, body, aim); },
-    dispose() { gone = true; clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
+    dispose() { gone = true; line.close(); clock.back(); rest(renderer); shades.dispose(); light3.dispose(); statues.dispose(); feet.dispose(); talk?.dispose(); gods?.dispose(); air?.dispose(); for (const t of sheets) t.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const o of Object.values(parts)) if (o.isInstancedMesh) o.dispose(); },
   };
   return V;
 }
