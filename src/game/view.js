@@ -390,6 +390,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // the same canvas, of plainer stuff: the watch asked for it (fine.js). The void and the body are made again;
   // one that cannot be made leaves what was.
   function plain() {
+    if (K.space) return;               // SPACE: it is the place under it that would be made plainer
     let v = null, made = null;
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
     K.figure.dispose(); K.fight.dispose(); K.void.dispose();
@@ -921,7 +922,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // how fine it is drawn (fine.js). The watch is told how long the frames are; what it changes, it changes
     // before this frame is drawn
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
-    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite && !K.space) plain(); }
+    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); }
     const { body, eye, camera, figure } = K, V = K.void;
     const inp = paused || posing ? IDLE : input.frame(dt);
     if (K.space) { inSpace(now, dt, inp, paused, posing); return; }          // SPACE: the frame is its own there
@@ -1312,8 +1313,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
   function close() {
     if (!root) return;
-    endSpace(true);                    // SPACE
     sound.stop();
+    endSpace(true);                    // SPACE
     cancelAnimationFrame(raf); raf = 0;
     ro?.disconnect(); ro = null;
     wire?.release(); wire?.off(); wire = null;

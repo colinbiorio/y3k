@@ -316,7 +316,7 @@ export function createSky3({ renderer, lite = false, ms = 946728000000 } = {}) {
     const s = rows.find((x) => x.b === sys.star), clear = sys.sunSeen(at, null), inSight = s.v[2] < 0 ? Math.max(0, -s.v[2] / s.d) ** 6 : 0;
     const wantGain = weigh > 0.004 ? 0.62 / Math.pow(Math.max(0.05, bright / weigh), 0.72) : 1.7, wantStar = (1 - 0.72 * Math.min(1, most * 2.2)) * (1 - 0.45 * inSight * clear), k = dt > 0 ? 1 - Math.exp(-2.5 * dt) : 1;
     if (!used) { gain = wantGain; starK = wantStar; used = 1; } gain += (wantGain - gain) * k; starK += (wantStar - starK) * k;
-    eyeU.uGain.value = 3.0 * starK; skyU.uK.value = 0.16 * starK; skyU.uLight.value = light;
+    eyeU.uGain.value = 3.0 * starK; skyU.uK.value = 0.11 * starK; skyU.uLight.value = light;
     if (way) { V.set(...way).applyMatrix3(EYE); skyU.uWay.value.copy(V).normalize(); dustU.uWay.value.set(...way); const side = unit([way[2] || 1e-6, 0, -way[0]]); dustU.uSide.value.set(...side); dustU.uTop.value.set(way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]); }
     dustU.uRun.value = (dustU.uRun.value + dt * (20 + 260 * light)) % 3000; dustU.uLen.value = 2 + 26 * light; dustU.uAmt.value = 0.42 * light; dust.visible = light > 0.01;
     for (const W of worlds.values()) W.mesh.visible = false;

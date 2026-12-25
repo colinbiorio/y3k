@@ -37,7 +37,7 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
   const sys = createSol(), kept = keptSpace(storage); let ms = when(); sys.update(ms);
   const earth = sys.by.earth, G0 = () => groundWay(sys.turn(earth), HOME_AT.lat, HOME_AT.lon);
   let F = null;
-  if (from) { const G = G0(); F = createFlight({ near: 'earth', rel: G.up.map((x) => x * (earth.r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, 0.04, 0.22)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
+  if (from) { const G = G0(); F = createFlight({ near: 'earth', rel: G.up.map((x) => x * (earth.r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
   else F = cleanFlight(kept?.flight, sys);
   // asked for from the map, for the first time: beside the Earth, in the light, the Moon somewhere behind it
   if (!F) { const s = unit(earth.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: 'earth', rel: w.map((x) => x * earth.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
@@ -185,7 +185,7 @@ export function createSpace({ renderer, root, storage, arts, lite = false, kind 
     } else if (F.low && clock > sayLow) { sayLow = clock + 14; const b = nearest(sys, p).b; say(b.solid ? `${the(b.name)} · its ground is unlit: nobody has come down on it yet` : `${the(b.name)} has no ground to come down on`, 6); }
     // ---- the eye, behind the ship
     zoom = Math.max(z || 0, S.view); const aspect = w / h, wantFov = FOV + 8 * F.thr / 9 + 16 * light; fov += (wantFov - fov) * ease(4, dt); camera.fov = fov; camera.aspect = aspect; camera.near = Math.max(0.1, zoom * 0.02); camera.far = 4000 + zoom * 10; camera.updateProjectionMatrix();
-    camera.quaternion.set(...F.eye); const off = turned(F.eye, [0, zoom * 0.33, zoom]); camera.position.set(0, 0, 0); camera.updateMatrixWorld();
+    camera.quaternion.set(...F.eye); const off = turned(F.eye, [0, zoom * 0.22, zoom]); camera.position.set(0, 0, 0); camera.updateMatrixWorld();
     // the ship is shaken a little at the light's edge, and stands still in it
     const sh3 = Math.sin(light * Math.PI) * 0.012 * S.length; hull.position.set(-off[0] + sh3 * Math.sin(clock * 61), -off[1] + sh3 * Math.sin(clock * 47 + 1), -off[2]);
     const q = qmul(F.q, qaxis([0, 0, 1], F.bank)); hull.quaternion.set(...q);
