@@ -6,6 +6,7 @@
 import { createRecipe } from '../worlds/recipe.mjs';
 import { createFace } from './face.mjs';
 import { airOf, hueOf } from './look.mjs';
+import { OWN, createOwn, likeOf, veins } from './own.mjs';
 
 const D = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), times = (a, b, k = 1) => a.map((v, i) => v * b[i] * k);
 export const keyOf = (star, id) => `${star}/${id}`;
@@ -34,7 +35,7 @@ const SKY = {
 /** what ../worlds/ must know of a world: { R, name, o, ... }. star: star.mjs's */
 export function worldFrom(star, o) {
   const G = GROUND[o.t], g = o.gm / o.r ** 2 * 1000, A = airOf({ r: o.r, gm: o.gm, look: o }), hue = hueOf(star.T), S = A && SKY[o.t], soft = hue.map((v) => 0.35 + 0.65 * v);
-  return { R: o.r * 1000, name: o.name, rho: airAt(o), star: star.id, starName: star.name, o, g, kind: o.t, hue, ...G, air: 0, sea: o.t === 'sea', ...(S ? { ...S, sky: times(S.sky, soft), zenith: times(S.zenith, soft), dusk: times(S.dusk, soft), high: clamp(A.H * o.r * 1000, 3000, 40000) } : {}) };
+  return { R: o.r * 1000, name: o.name, rho: airAt(o), star: star.id, starName: star.name, o, g, kind: o.t, hue, ...G, air: 0, sea: o.t === 'sea', ...(o.own ? { like: likeOf(o, star.T, g) } : {}), ...(S ? { ...S, sky: times(S.sky, soft), zenith: times(S.zenith, soft), dusk: times(S.dusk, soft), high: clamp(A.H * o.r * 1000, 3000, 40000) } : {}) };
 }
 /** what its air weighs (kg/m3), by its pressure (that of the Earth's: 1) */
 export const airAt = (o) => { const heavy = { sea: 29, dust: 43, cloud: 43, haze: 28, ember: 44 }[o.t]; return heavy && o.p ? o.p * 101325 * heavy / 1000 / (8.314462618 * Math.max(90, o.T + (o.t === 'cloud' ? 400 : o.t === 'sea' ? 33 : 0))) : 0; };
@@ -56,6 +57,8 @@ export function madeRecipe(B) {
   C.fine = (lat, lon, S, broken, h = survey(lat, lon)[0]) => { const f = fine(lat, lon, S, broken); if (B.sea) { const most = h > 0 && h < 1.3 ? 0.5 : Math.abs(h) * 0.85 + 0.25; f[0] = most * Math.tanh(f[0] / most); } return f; };
   C.height = (lat, lon, S = 4) => { const s = survey(lat, lon), h = s[0]; return h + C.fine(lat, lon, S, s[1], h)[0]; };
   /** its colour there, linear, into `col`; [how much it glows, how white with ice]. h: C.height's; slope: rise over run */
-  C.colour = (lat, lon, h, slope, col) => { way(lat, lon); const q = F.tint(v[0], v[1], v[2], h + zero, Math.min(1, slope * 1.2)); col[0] = q[0]; col[1] = q[1]; col[2] = q[2]; const dark = Math.min(q[0], q[1], q[2]); return [B.kind === 'ember' ? q[3] : 0, clamp((dark - 0.42) / 0.25, 0, 1)]; };
+  C.colour = (lat, lon, h, slope, col) => { way(lat, lon); const q = F.tint(v[0], v[1], v[2], h + zero, Math.min(1, slope * 1.2)); col[0] = q[0]; col[1] = q[1]; col[2] = q[2]; const dark = Math.min(q[0], q[1], q[2]); return [B.kind === 'ember' ? q[3] : B.like?.k === 'under' ? veins(v[0], v[1], v[2], B.like.seed) * clamp(1 - slope, 0, 1) : 0, clamp((dark - 0.42) / 0.25, 0, 1)]; };
+  // what it has of its own (own.mjs). What is alive keeps off the ice, and all of it off the sea
+  if (B.like) { const c = [0, 0, 0]; C.own = createOwn(keyOf(B.star, o.id), B.R, B.like, (lat, lon) => { if (!B.sea) return true; const h = survey(lat, lon)[0]; return h > 2.5 && (!OWN[B.like.k].alive || C.colour(lat, lon, h, 0, c)[1] < 0.25); }); }
   return C;
 }

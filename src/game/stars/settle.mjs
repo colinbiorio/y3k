@@ -4,6 +4,7 @@
 // not change if this file does. `readSystem` lets nothing else through. The worlds known by their astronomers (places.js) are put in as
 // they were measured, and take the place of whatever formed there.
 import { dice, finish } from './making.mjs';
+import { giveOwn, isOwn } from './own.mjs';
 
 export const KINDS = ['ember', 'bare', 'dust', 'cloud', 'sea', 'ice', 'haze', 'blue', 'giant'];
 export const KIND_WORDS = { ember: 'a molten world', bare: 'bare rock', dust: 'a desert under thin air', cloud: 'rock under heavy cloud', sea: 'seas and land under blue air', ice: 'a world of ice', haze: 'ice under an orange haze', blue: 'an ice giant', giant: 'a gas giant' };
@@ -64,7 +65,7 @@ export function settle(D, star) {
     let l = x.l; if (!l) { while (used.has(LETTERS[next])) next++; l = LETTERS[next]; used.add(l); }
     const p = world(d, { id: l, name: `${star.name} ${l}`, a: x.a, e: x.e, m: x.m, w: x.w, g: x.g, star, au: x.a, real: x.real, R: x.R, hits: x.hits }); list.push(p, ...moons(d, p, x.m, x.a, star, x.hits));
   }
-  return { v: 1, star: star.id, seed: D.seed, list: list.slice(0, 48) };
+  return { v: 1, star: star.id, seed: D.seed, list: giveOwn(list.slice(0, 48)) };
 }
 const num = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
 /** a system as it was kept, held to what one can be; or null */
@@ -75,7 +76,7 @@ export function readSystem(s, star) {
     if (!num(o.a, m[2] ? 1000 : 0.002, m[2] ? 1e11 : 5000) || !num(o.e, 0, 0.95) || !num(o.r, 50, 2e5) || !num(o.gm, 0.01, 1e10) || !num(o.T, 0, 8000) || !num(o.s, 0, 4294967295) || ![o.i, o.W, o.w, o.M, o.tilt].every((x) => num(x, -10, 10)) || !num(o.d, 0, 400) || !num(o.c, 0, 255)) return null;
     const q = { id: o.id, name: m[2] ? `${star.name} ${m[1]} ${['I', 'II', 'III', 'IV', 'V', 'VI'][+m[2] - 1] || m[2]}` : `${star.name} ${m[1]}`, parent: o.parent, t: o.t, a: o.a, e: o.e, i: o.i, W: o.W, w: o.w, M: o.M, r: o.r, gm: o.gm, T: o.T, s: o.s, d: o.d, tilt: o.tilt, c: o.c };
     if (o.t === 'sea') q.sea = num(o.sea, 0, 1) ? o.sea : 0.6; if (num(o.p, 0, 200)) q.p = o.p; if (o.real) q.real = 1;
-    if (Array.isArray(o.ring) && o.ring.length === 3 && num(o.ring[0], 1.05, 4) && num(o.ring[1], o.ring[0], 5) && num(o.ring[2], 0, 1)) q.ring = o.ring; ids.add(o.id); list.push(q);
+    if (Array.isArray(o.ring) && o.ring.length === 3 && num(o.ring[0], 1.05, 4) && num(o.ring[1], o.ring[0], 5) && num(o.ring[2], 0, 1)) q.ring = o.ring; if (isOwn(o.own)) q.own = o.own; ids.add(o.id); list.push(q);
   }
   return { v: 1, star: star.id, seed: s.seed >>> 0, list };
 }

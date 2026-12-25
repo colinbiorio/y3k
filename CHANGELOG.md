@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
+- **2026-12-25** (latest) — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
+  its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
+  night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
+  stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
+  said to be: never on a world that astronomers have measured. The person's AI is told what they stand among. A world somebody
+  had already reached stays as it was. Test: `test/stars.test.mjs`.
+- **2026-12-25** — **What stands is changed by asking** (`src/build.mjs` writeBuild, readChange, changed; `things/things.js` alter;
   GAME.md "Changed, not built again"). "Make the mast taller", "put a cabin on the raft", "add some windows": the person's AI is shown the
   design of what is near as it stands, each line numbered, and writes only what is to be different. The thing stays where it is, a boat
   keeps its way, a fire that was not touched burns on, and what had fallen or broken is whole again and upright. Tests:
