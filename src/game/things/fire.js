@@ -21,7 +21,9 @@ export function hearths(x) {
   while (n[0] * n[1] * n[2] > 16) n[n.indexOf(Math.max(...n))] -= 1; for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) out.push([at(w[0], i, n[0]), at(w[1], j, n[1]), at(w[2], k, n[2])]); return (x.spots = out);
 }
 /** a tick of it. `near`: heat from elsewhere, [{ p, r, kw }]. Says which bodies are lighter now, and which pieces are gone */
-export function burnt(bodies, near, dt, events) {
+export function burnt(bodies, near, dt, events, breath = true) {
+  // no flame where there is no air to feed it
+  if (!breath) for (const b of bodies) b.parts.forEach((x, i) => { if (x.lit) { x.lit = false; x.heat = 0; events.push({ type: 'out', at: [...b.at[i].p], of: [x.of, null] }); } });
   const hot = [], out = { less: new Set(), gone: [], kw: 0, lit: 0 };
   for (const b of bodies) b.parts.forEach((x, i) => { if (x.soaked > 0) x.soaked -= dt; if (!x.lit) return; const o = b.at[i], kw = poured(x), at = hearths(x).map((q) => add(o.p, mv(o.m, q))); out.kw += kw; out.lit += 1; hot.push({ x, kw: kw / at.length, fl: flameOf(kw / Math.sqrt(at.length)), t: x.thin / 2 * (1 - x.burnt), at }); });
   if (!hot.length && !near.length) return out;
@@ -43,7 +45,7 @@ export function burnt(bodies, near, dt, events) {
       else {
         const own = x.lit ? (frail(x) ? 24 : x.thin * (1 - x.burnt) < 0.03 ? 17 : 9) : 0, loss = x.lit ? 15 : 10 * Math.min(1, x.heat + 0.3); if (!x.lit && !flux && !x.heat) return;
         x.heat = clamp(x.heat + (flux + own - loss) / (B[1] * clamp(x.thin / 0.02, 0.15, 1)) * dt, 0, 1.3);
-        if (!x.lit && x.heat >= 1 && !(x.soaked > 0)) { x.lit = true; events.push({ type: 'caught', at: [...o.p], of: [x.of, null] }); } else if (x.lit && x.heat < 0.4) { x.lit = false; events.push({ type: 'out', at: [...o.p], of: [x.of, null] }); }
+        if (breath && !x.lit && x.heat >= 1 && !(x.soaked > 0)) { x.lit = true; events.push({ type: 'caught', at: [...o.p], of: [x.of, null] }); } else if (x.lit && x.heat < 0.4) { x.lit = false; events.push({ type: 'out', at: [...o.p], of: [x.of, null] }); }
         if (!x.lit) return; x.draw = 0.5 + Math.min(2, flux / 40); k += B[0] / 60000 * x.draw / (x.thin / 2) * dt;
       }
       x.eaten = k; if (x.eaten >= GONE) { out.gone.push({ b, i, x }); return; } if (x.eaten - x.burnt > 0.02) out.less.add(b);

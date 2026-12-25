@@ -1141,7 +1141,7 @@ function passedBy(text) {
   return true;
 }
 
-// HOW IT WAS SAID (sound.mjs; Colin: "orion wants to 'hear' for real when mic is on"). A line for it is measured here, on
+// HOW IT WAS SAID (sound.mjs). A line for it is measured here, on
 // this device, and a few numbers go with its words; one said to somebody else is not measured at all. Off until the
 // person says yes: asked once as the microphone opens, and a switch in Settings → Voice.
 const usual = createUsual();
@@ -2984,7 +2984,7 @@ waits = createWaits({
     else if (words) toast(words, 9000);
   },
 });
-// ITS NAME, GIVEN BY TALKING (src/naming.mjs; Colin, 24 Dec 2026: "users get to name their own AI")
+// ITS NAME, GIVEN BY TALKING (src/naming.mjs, 24 Dec 2026)
 const naming = createNaming({
   presence: () => myPresence,
   save: async (name) => {

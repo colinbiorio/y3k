@@ -256,7 +256,7 @@ try {
     const sheet = async () => { await page.locator('#game-controls').click(); await page.waitForFunction(() => !document.getElementById('game-menu').hidden, null, { timeout: 5000 }); await page.locator('#game-menu [data-tab="map"]').click(); await sleep(300); };
     await sheet();
     out.places = await page.locator('#game-menu [data-place]').evaluateAll((els) => els.map((e) => [e.dataset.place, e.getAttribute('aria-pressed')]));
-    check('the map tab offers the void (here now) and Lord Howe Island', JSON.stringify(out.places) === JSON.stringify([['void', 'true'], ['island', 'false']]), out.places);
+    check('the map tab offers the void (here now), Lord Howe Island and space', JSON.stringify(out.places) === JSON.stringify([['void', 'true'], ['island', 'false'], ['space', 'false']]), out.places);
     out.mapDrawn = await page.evaluate(() => { const svg = document.querySelector('#game-menu .game-map-svg'); return svg ? { paths: svg.querySelectorAll('path').length, peaks: [...svg.querySelectorAll('.peak text')].map((t) => t.textContent) } : null; });
     check('and draws the island, its peaks named', out.mapDrawn && out.mapDrawn.paths > 4 && out.mapDrawn.peaks.some((t) => /Mount Gower/.test(t)), out.mapDrawn);
     await shot('01-map');
@@ -896,6 +896,7 @@ try {
     await key.down('KeyW'); await sleep(1800 * slow); r = await read();
     check('W drives it at its speed', r.world.ships[0].speed > 20, r.world.ships[0]);
     check('and under way its nozzle has swung back', r.world.ships[0].jet[2] < -0.9 && r.world.ships[0].jet[1] < -0.2, r.world.ships[0].jet);
+    for (let i = 0; i < 40 && (r = await read()).world.ships[0].gear !== 0; i++) await sleep(250);   // (a busy machine draws it slowly)
     check('its landing gear folded away in flight', r.world.ships[0].gear === 0, r.world.ships[0].gear);
     out.frames.flying = await frames(2000);
     await shot('02-flying');

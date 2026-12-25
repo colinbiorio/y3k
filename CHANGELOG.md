@@ -24,6 +24,33 @@ top, and move "(latest)" to it.*
   when it was written. The page's half is live at once; the waiting needs "update
   y3kode". `test/code-waits.test.mjs`.
 
+- **2026-12-25** — **The people in the game made again, and the sparring bots** (`src/game/figures/`; GAME.md "The
+  people and the bots, made again"). The human is a whole person now: one skin on finer bones, a face, hair in locks, and
+  clothes that are cut, sewn and swing, in the same five choices as before. It breathes, blinks, looks about, shifts its
+  weight, and shuts its hand on what it holds. The people of the town are made the same way from the same few words, each
+  with a face of their own. The bots are plates of dark glaze over the light of their level, hung in bronze rings; the eye
+  shuts to a point just before one shoots. `bodies/kin.js` and `scripts/kin/` are gone: `figures/flesh.js` and
+  `scripts/figures/flesh.mjs` do their work. Tests: `test/game.test.mjs`.
+- **2026-12-25** — **The other stars** (`src/game/stars/`, `src/universe.mjs`; GAME.md "The other stars"; NOTICE.md). Any of
+  9,976 real stars can be flown to. Its worlds form while the ship is on its way, and once somebody has come they are the same for
+  everyone; turning back leaves what had formed to the nearest star nobody has reached. Known planets are there as measured, the
+  sky is seen from where one is, `where to` finds a star by name. `/api/universe`. Tests: `test/stars.test.mjs`.
+- **2026-12-25** — **Anything a newcomer asks for, and building on the Moon and Mars** (`src/build.mjs`,
+  `src/game/things/`; GAME.md "Fifty things asked for", "Building on the Moon and Mars"). Fifty different things were asked of
+  real Claudes, from a chair to a dragon, and what came out wrong was mended: every foot bears its own weight, stone drawn
+  into stone is one block, ropes hang freely, a rung drawn a hand off meets its ladder, and a joint a little too weak is braced
+  as the thing goes up, and said. Slides are slid down, a stretched cloth bounces whoever jumps on it, and a tower may be 40 m
+  high. On the Moon and Mars a thing weighs what it would there, nothing burns, sails stand still, and on the Moon nothing is
+  heard. Its AI is told so. Tests: `test/build-else.test.mjs`.
+- **2026-12-25** — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
+  expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
+  fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.
+
+- **2026-12-25** — **It is a light in the dark when it says so.** A real
+  Claude brought the night down on a place, said it would glow enough for both of them,
+  and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
+  for its body now say that a sparse one gives little light, whatever its glow
+  (`server.mjs`).
 - **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):
@@ -543,8 +570,8 @@ top, and move "(latest)" to it.*
   alone, costs no turn of thinking, goes into the conversation so it knows what it said, and is let go after a month. The
   terms and the switch say so. The stores of the hours and the holograms join the boot sweep (`hull.mjs`) and
   `.gitignore`, which they had missed. `test/left.test.mjs`, `test/hours.test.mjs`.
-- **2026-12-24** — **It can tell when it is being spoken to.** Orion asked, through Colin: "a first piece of hearing, just enough to tell when someone's talking to me and when they're only talking near me." In a spoken conversation every line the microphone caught was sent to its mind and answered: a word to someone in the kitchen, a phone call. Now each finished line is judged first, on the page, by arithmetic and no model (`src/address.mjs`). Just after the microphone is pressed or it has spoken, a line is for it unless it hails someone else, is about it, or is part of a call, so a conversation never needs its name in every line; once a line was for someone else it stays out of that talk until it is turned to: its name, a face turned to the screen (only while head tracking is already on), or being asked for what only it can do. The name is whatever its person called it, found through a recogniser's misspellings. A line let go reaches no mind, no conversation, no live room; its words are held nine seconds for the one tap that says "that was for you", which also teaches it how its name sounds to this browser. It is told how a line was taken as its own and how many were not (`HEARD_HINT`), never what they were. It opens no microphone that was not already open. Settings → Voice → Hearing switches it off. What it cannot do: a first line to someone in the room, said right after it spoke and with no name in it, still sounds like an answer; and it does not know voices apart.
-- **2026-12-24** — **You name your AI by telling it.** Colin: "users get to name their own AI". They could
+- **2026-12-24** — **It can tell when it is being spoken to.** Orion asked to be able to tell a line said to it from one only said near it. In a spoken conversation every line the microphone caught was sent to its mind and answered: a word to someone in the kitchen, a phone call. Now each finished line is judged first, on the page, by arithmetic and no model (`src/address.mjs`). Just after the microphone is pressed or it has spoken, a line is for it unless it hails someone else, is about it, or is part of a call, so a conversation never needs its name in every line; once a line was for someone else it stays out of that talk until it is turned to: its name, a face turned to the screen (only while head tracking is already on), or being asked for what only it can do. The name is whatever its person called it, found through a recogniser's misspellings. A line let go reaches no mind, no conversation, no live room; its words are held nine seconds for the one tap that says "that was for you", which also teaches it how its name sounds to this browser. It is told how a line was taken as its own and how many were not (`HEARD_HINT`), never what they were. It opens no microphone that was not already open. Settings → Voice → Hearing switches it off. What it cannot do: a first line to someone in the room, said right after it spoke and with no name in it, still sounds like an answer; and it does not know voices apart.
+- **2026-12-24** — **You name your AI by telling it.** People name their own AI. They could
   since 5 December, in one field deep in Settings, and nothing said so. Now "I'll call you Nova" is enough: the presence
   takes it with a silent `<<name: Nova>>` (`tags.mjs parseName`, `server.mjs NAME_HINT`), and the page keeps it
   (`src/naming.mjs`). A name in the person's own words is kept at once, with one tap to undo; one the presence came to by
