@@ -73,7 +73,8 @@ import { loadIsland, createGround } from './island/ground.js';
 import { trunksNear } from './island/life.js';
 import { blockCells } from './island/rocks.js';
 import { engineCmd } from '../own-brain.js';
-import { SIGHTS } from '../there.mjs';
+import { SIGHTS, WORLD_GROUND } from '../there.mjs';
+import { createSkyWatch } from './space/watch.js';          // SKY
 import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
@@ -86,7 +87,7 @@ import { createGameSound, weatherOf, shoreAt, heardFrom, MOVES } from './sound.j
 import { createJourney, WORDS as JOURNEY, litWords, LAMPS } from './journey.js';
 import { createJourneyArt } from './journey-art.js';
 import { createBesideArt } from './beside-art.js';
-import { createDronesArt } from './drones-art.js';          // SKY
+import { createDronesArt } from './drones-art.js';          // SHOW
 import { LOOK_UP } from './drones.js';
 import { createThings } from './things/things.js';
 import { createThingsArt } from './things/things-art.js';
@@ -157,7 +158,7 @@ function tip(figure, at, yaw, k, roll = 0, ship = null) {
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
-    kept.figure.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
+    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
     kept = { body: kept.body, worlds: kept.worlds, at: kept.at, island: kept.island, combat: kept.combat, eye: kept.eye, clock: kept.clock, ms: kept.ms, learned: kept.learned, fine: kept.fine, rs: kept.rs, aboard: kept.aboard, beside: kept.beside };
   }
   if (!kept?.renderer) {
@@ -761,7 +762,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.besideArt.update(B, K.gladT > 0 ? { ...h, mood: 'excited' } : h, dt, LIGHTS[V.light].env, !(LIGHTS[V.light].stars > 0));
   }
 
-  // SKY: its performance over them (drones.js), and the look up at it as it goes, unless they are looking somewhere themselves
+  // SHOW: its performance over them (drones.js), and the look up at it as it goes, unless they are looking somewhere themselves
   function skyStep(dt, inp) {
     const S = K.sky, V = K.void; if (!S || (!S.stage.on && !S.up)) return;
     const G = K.world.ground, h = heart?.(), night = V.air ? V.air.state.night : LIGHTS[V.light].stars, b = K.beside, from = b?.p ? [...b.p] : [...K.body.p];
@@ -1390,7 +1391,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       } }
     town(paused ? 0 : dt);
     beside(paused ? 0 : dt);
-    skyStep(paused ? 0 : dt, inp);          // SKY
+    skyStep(paused ? 0 : dt, inp);          // SHOW
     journey(paused ? 0 : dt, now);
     thingsDraw(paused ? 0 : dt); livingStep(paused ? 0 : dt);
     hear(now, paused, pos);
@@ -1418,11 +1419,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     for (const b of K.combat.bots) { if (shades.length >= 4) break; if (b.mode === 'fight') shades.push({ x: b.p[0], z: b.p[2], y: b.p[1], k: 0.55 }); }
     if (K.place === 'town') for (const a of K.town?.folk.here || []) if (shades.length < 4 && a.p) shades.push({ x: a.p[0], z: a.p[2], y: 0, k: 0.8 });
     V.update(K.clock, camera, shades);
-    K.sky?.light(V.scene, V.air ? V.air.state.night : LIGHTS[V.light].stars);          // SKY
+    { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); }          // SKY: what is happening overhead
+    K.sky?.light(V.scene, V.air ? V.air.state.night : LIGHTS[V.light].stars);          // SHOW
     V.renderMirror(camera);
     if (K.place === 'earth' && inSeat() && K.shipArts.get(K.aboard)) seated(V, camera, K.shipArts.get(K.aboard).group); else if (!V.held) K.renderer.render(V.scene, camera);          // CITY: the picture stays as it was until the city's programs are made
 
-    K.sky?.unlight();          // SKY
+    K.sky?.unlight();          // SHOW
     if (!paused && Math.hypot(body.v[0], body.v[2]) > 1) K.learned += dt;
     if (sayUntil && now > sayUntil) sayUntil = 0;
     if (beckonAt && now > beckonAt && !sayUntil) { beckonAt = 0; if (!st.bodyMet && !chooser?.isOpen() && !menu?.isOpen()) say(BECKON, 7); }
@@ -1605,6 +1607,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         bots: K.combat.bots.map((b) => ({ id: b.id, level: b.level, hp: b.hp, max: b.max, mode: b.mode, heat: Math.round(b.heat * 100) / 100, p: b.p.map((v) => Math.round(v * 100) / 100), over: K.world.ground ? Math.round((b.p[1] - Math.max(0, K.world.ground.height(b.p[0], b.p[2]))) * 100) / 100 : b.p[1] })), ringAt: K.combat.ring.p.map((v) => Math.round(v * 100) / 100) } } : null) };
     globalThis.Y3K.game.goTo = (at) => placeTo('earth', true, at);          // EARTH: a place come to without the flight: the probes'
     globalThis.Y3K.game.land = () => K?.void?.read?.() || null;
+    globalThis.Y3K.game.heavens = () => K?.void?.heavens || null;          // what truly stands in the painted sky (space/heavens.js), and the eye turned to it: the probes'
+    globalThis.Y3K.game.gaze = ([x, y, z], fov = 50) => { if (!K) return null; const V = K.void, c = new THREE.PerspectiveCamera(fov, K.camera.aspect, 0.1, K.camera.far), hid = K.figure.group.visible; c.layers.mask = K.camera.layers.mask; c.position.copy(K.camera.position); c.position.y += 6; c.lookAt(c.position.x + x, c.position.y + y, c.position.z + z); K.figure.group.visible = false; try { V.update(K.clock, c); c.updateMatrixWorld(); K.renderer.render(V.scene, c); return K.renderer.domElement.toDataURL('image/jpeg', 0.92); } finally { K.figure.group.visible = hid; } };
     globalThis.Y3K.game.gods = () => K?.void?.gods || null;          // CITY: the gods themselves: the probes'
     globalThis.Y3K.game.make = make;                          // a design stood up without a mind: the probes'
     globalThis.Y3K.game.sky = () => K?.void?.air || null;      // the true sky itself, where it is drawn: the probes read its tables
@@ -1658,6 +1662,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     document.body.classList.remove('in-void'); document.body.classList.remove('no-building');
   }
 
+  // the spot whose true sky is overhead (space/watch.js), or null where there is none: the void, the town, a made world
+  function skyAt() { if (K.space) return null; if (K.place === 'island') return { body: 'earth', lat: SHAPE.lat, lon: SHAPE.lon }; if (K.place === 'city') return { body: 'earth', lat: CITY_AT.lat, lon: CITY_AT.lon }; if (K.place !== 'earth') return null; const s = spotNow(), b = s?.body || K.earth?.body || 'earth'; return s && (b === 'earth' || Object.hasOwn(WORLD_GROUND, b)) ? { body: b, lat: s.lat, lon: s.lon } : null; }
   // WHERE THE TWO OF THEM ARE, for a line said here (../there.mjs), and what its answer asks of the body beside them
   function there() {
     if (!root || !K || !heart) return null;
@@ -1671,6 +1677,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       folk: K.place === 'town' ? (K.town?.folk.here || []).filter((a) => a.p && near(a.p[0], a.p[2], 14)).length : 0,
       ...(K.place === 'earth' ? { spot: { ...spotNow(), ...K.void.country(p) } } : {}),          // EARTH
       ...(K.place === 'city' ? { city: K.void.tell(p) } : {}),          // CITY
+      sky: K.skyWatch?.news() || [],          // SKY
       lamp: K.place !== 'town' && K.journey ? K.journey.tell() : null,
       built: K.world.things?.tell(p).slice(0, 5) || [], living: K.world.living?.tell(p).slice(0, 5) || [],
     };

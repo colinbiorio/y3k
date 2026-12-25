@@ -2418,6 +2418,31 @@ and Makemake. The four giants have no ground, Haumea (long as an egg) and the sm
   colours, closed, with a clear helmet. The other four kinds of body go as they are. The body sheet shows what one chose.
 - **Measured** on the M2 MacBook Air, 1280 x 760: 16.7 ms a frame among the ice and on every ground tried. A real phone has not been tried.
 
+### What happens in the sky (25 December 2026, `src/game/space/events.mjs`, `heavens.js`, `watch.js`)
+
+Nothing here is a timetable: each event is found by asking the clockwork where things are, for that place and that instant.
+
+- **What there is.** Eclipses of the Sun (how much of it, from that very spot) and of the Moon; planets, or the Moon and a planet,
+  within a degree and a half of each other, told for the hour they are best seen; seven showers of meteors; from other worlds, whatever
+  goes over the Sun there (Phobos from Mars, Jupiter from Io, the Earth from the Moon).
+- **What is drawn.** On the island and the wild Earth: by night the 9,096 stars, the planets, the Moon with its true face, phase and place,
+  meteors from their shower's own place in the sky and as many an hour as there should be; by day, in an eclipse, the bitten Sun, the
+  light going, and when all of it is hidden the corona, the planets and a sunset all the way round. On the other worlds of ours the
+  same stars and planets. The painted skies stay as they were otherwise, and `?sky=true` is untouched.
+- **What is chosen.** The light is still the person's: night picked while it is day there shows the coming night, dusk the coming dusk,
+  and an eclipse of the Sun shows in pale and dusk only, on the painted Sun. The Moon and the eclipsed Sun are twice their true width,
+  as the painted Sun was. How bright the night is has not changed; its light comes from the Moon's side when the Moon is up.
+- **What is not known.** How far the Earth had turned then is known to some minutes, so an eclipse's path may lie some way to either
+  side. The showers have the strength they have today; the Geminids and Quadrantids are left out, being too young. A shower keeps
+  its place among the stars, so its night fell some six weeks earlier in the year (the Perseids at the start of July).
+- **Held against what people saw**: the eclipses of 2017 and 2024, the Moon's of 2024 and 2025, Jupiter and Saturn in 2020, Phobos over
+  the Sun from Gale crater in March 2019 (`test/events.test.mjs`).
+- **Its AI** gets up to six of them with the place (`there.mjs` `skyWords`), and the page says one line when one is on or within an
+  hour and a half (`skyLine`), once. A worker does the looking ahead (some tenth of a second for a place).
+- **To look at one**: `clock.set(ms)` in the page (`src/game/solar/clock.js`), then `Y3K.game.gaze([x, y, z], fov)`.
+- Coming for the island: two thirds of the Sun on 2 April and the Moon's shadow on 16 April, 974 BC.
+- Not yet: Karnak's own sky, the skies of other stars' worlds, meteors on Mars.
+
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
 
 A city of that year as it stood, whole, painted and in use, and four gods in it who are AI and cannot be killed. On the map it is *Karnak*; a

@@ -36,7 +36,7 @@ export const ISLAND_LIGHTS = {
 
 const SKY_VERT = 'varying vec3 vDir; void main() { vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }';
 const SKY_FRAG = `
-  varying vec3 vDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uStars;
+  varying vec3 vDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uStars; uniform vec3 uPaint;
   float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   void main() {
     vec3 d = normalize(vDir);
@@ -44,10 +44,10 @@ const SKY_FRAG = `
     vec3 c = mix(uHorizon, uZenith, pow(up, 0.55));
     c = mix(c, uHorizon * 0.55, smoothstep(0.0, -0.25, d.y));                       // under the horizon: the sea's far haze
     float s = max(dot(d, normalize(uSun)), 0.0);
-    c += uSunCol * (pow(s, 900.0) * 6.0 + pow(s, 12.0) * 0.25 + pow(s, 3.0) * 0.08) * step(0.0, uSun.y + 0.05);
+    c += uSunCol * (pow(s, 900.0) * 6.0 * uPaint.x + (pow(s, 12.0) * 0.25 + pow(s, 3.0) * 0.08) * uPaint.y) * step(0.0, uSun.y + 0.05);
     // stars, by night: a fixed field, brighter ones rarer
     vec3 q = floor(d * 420.0); float st = h1(q);
-    c += uStars * vec3(0.9, 0.92, 1.0) * smoothstep(0.9965, 1.0, st) * smoothstep(0.0, 0.15, d.y) * (0.6 + 0.4 * h1(q + 3.0));
+    c += uPaint.z * uStars * vec3(0.9, 0.92, 1.0) * smoothstep(0.9965, 1.0, st) * smoothstep(0.0, 0.15, d.y) * (0.6 + 0.4 * h1(q + 3.0));
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -110,7 +110,7 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
   // the true sky, where it is asked for and this machine can draw it
   const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, lat: shape.lat, lon: shape.lon, ground }) : null;
   // ---- the sky
-  const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uStars: { value: 0 } };
+  const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uStars: { value: 0 }, uPaint: { value: new THREE.Vector3(1, 1, 1) } };
   const skyGeo = new THREE.IcosahedronGeometry(1, 5); geos.push(skyGeo);
   const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(50000);
@@ -240,7 +240,7 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
 
   // ---- the lights, by name
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envRT = null, lightName = 'pale', indoor = 1;
+  let envRT = null, lightName = 'pale', indoor = 1, heavens = null, left = 1;
   function setLight(name) {
     const L = ISLAND_LIGHTS[name] || ISLAND_LIGHTS.pale;
     lightName = ISLAND_LIGHTS[name] ? name : 'pale';
@@ -260,15 +260,31 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     const was = dome.scale.x; d2.scale.setScalar(10);
     const next = pmrem.fromScene(envScene, 0, 0.1, 100);
     envRT?.dispose(); envRT = next; dome.scale.setScalar(was);
-    scene.environment = envRT.texture;
+    scene.environment = envRT.texture; left = 1; scene.environmentIntensity = 1; heavens?.setLight(lightName);
     return lightName;
+  }
+  // ---- what truly stands in the painted sky (../space/heavens.js): the stars, the planets, the Moon; an eclipse. It comes after
+  // the island is there, and nothing waits for it. (left: what an eclipse leaves of the day's light, 1 on any other day)
+  let gone = false; const behind = new THREE.Color();
+  if (!air) import('../space/heavens.js').then((m) => { if (!gone) heavens = m.createHeavens({ scene, lat: shape.lat, lon: shape.lon, light: lightName, toned: false }); }).catch((e) => console.error('[island] the sky could not be hung', e));
+  function hang(dt, camera) {
+    if (!heavens) return; const s = skyU.uSun.value, L = ISLAND_LIGHTS[lightName]; behind.copy(skyU.uHorizon.value).lerp(skyU.uZenith.value, Math.pow(Math.max(0, s.y), 0.55)); for (const k of 'rgb') behind[k] += skyU.uSunCol.value[k] * 0.33;
+    if (!heavens.step({ camera, dt, sun: s, behind, height: renderer.domElement.height, px: renderer.getPixelRatio() })) return;
+    const h = heavens.told, night = lightName === 'night';
+    if (h.left !== left) {
+      left = h.left; skyU.uZenith.value.setRGB(...L.zenith).multiplyScalar(left); skyU.uHorizon.value.setRGB(...L.horizon).multiplyScalar(left); if (h.full) { skyU.uHorizon.value.r += 0.075; skyU.uHorizon.value.g += 0.038; skyU.uHorizon.value.b += 0.016; } skyU.uSunCol.value.setRGB(...L.sunCol).multiplyScalar(left);
+      key.intensity = L.sunAmt * indoor * left; fill.intensity = L.hemi * indoor * left; scene.fog.color.setRGB(...L.horizon).multiplyScalar(left); scene.environmentIntensity = left; presentSea(L);
+    }
+    // by night the light comes from where the Moon is, when it is up; the painted one is taken down
+    if (night && h.moon && h.moon[1] > 0.1) s.set(h.moon[0], Math.max(0.2, h.moon[1]), h.moon[2]).normalize(); else s.set(...L.sun).normalize();
+    skyU.uPaint.value.set(night || h.hid > 0.001 ? 0 : 1, night ? (h.moon && h.moon[1] > 0 ? 0.45 * h.phase * (1 - 0.95 * h.dark) : 0) : 1, 0);
   }
   // under the present sky, the light on level water in its own units: the key's on level ground, the hemisphere's from the
   // sky, the wrapped sky's (at the land's share of it); the light's cosine under the water as the key's beam and the sky
   // share it; the glitter scaled as the painted Sun stands to its painted sky (the real Sun gives the sea's glitter about
   // five times what its light on the land would)
   function presentSea(L) {
-    const s = new THREE.Vector3(...L.sun).normalize(), up = Math.max(0, s.y), k = L.sunAmt * indoor, h = L.hemi * indoor, env = 0.35 * Math.PI * 0.5;
+    const s = new THREE.Vector3(...L.sun).normalize(), up = Math.max(0, s.y), k = L.sunAmt * indoor * left, h = L.hemi * indoor * left, env = 0.35 * Math.PI * 0.5 * left;
     const E = [0, 1, 2].map((c) => k * L.sunCol[c] * up + h * L.sky[c] + env * 0.5 * (L.zenith[c] + L.horizon[c]));
     look.seaLight.uSeaE.value.set(...E);
     const direct = k * up * (0.2126 * L.sunCol[0] + 0.7152 * L.sunCol[1] + 0.0722 * L.sunCol[2]), all = 0.2126 * E[0] + 0.7152 * E[1] + 0.0722 * E[2];
@@ -281,7 +297,7 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     scene, drops, place: 'island', ground, shape, life, stones,
     get light() { return lightName; },
     setLight,
-    setIndoor(k) { indoor = k; if (air) return; const L = ISLAND_LIGHTS[lightName]; key.intensity = L.sunAmt * k; fill.intensity = L.hemi * k; presentSea(L); },
+    setIndoor(k) { indoor = k; if (air) return; const L = ISLAND_LIGHTS[lightName]; key.intensity = L.sunAmt * k * left; fill.intensity = L.hemi * k * left; presentSea(L); },
     // the true sky, where it is drawn: what the rooms and ships ask after (air.state), and its numbers (air.read())
     get air() { return air; },
     get key() { return key; },
@@ -290,9 +306,10 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     resize() {},
     // the ground's numbers, for the probes (terrain.js read)
     get ground() { return look; },
+    get heavens() { return heavens; },
     update(t, camera) {
-      time.value = t;
-      flats();
+      const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t;
+      flats(); hang(dt, camera);
       if (air) air.update({ camera, t, key, fill, sea: { ...look.seaLight, uSun: skyU.uSun }, scene, indoor });      // the tables, the lights, the exposure, the light on the sea; skyU.uSun is the key light as seen
       water.update(t);                                  // the wind's sea at this instant (its FFTs), the swell's time
       let n = 0; const d = drops.data, out = live.uDrops.value, tw = water.clock, t0 = t;
@@ -316,6 +333,6 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     },
     renderMirror() {},
     setScale() {},
-    dispose() { stones.dispose(); look.dispose(); water.dispose(); air?.dispose(); for (const mesh of flatMeshes.values()) mesh.geometry.dispose(); flatMeshes.clear(); life.dispose(); envRT?.dispose(); pmrem.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); },
+    dispose() { gone = true; heavens?.dispose(); stones.dispose(); look.dispose(); water.dispose(); air?.dispose(); for (const mesh of flatMeshes.values()) mesh.geometry.dispose(); flatMeshes.clear(); life.dispose(); envRT?.dispose(); pmrem.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); for (const t of texs) t.dispose(); },
   };
 }
