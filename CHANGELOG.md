@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
+- **2026-12-25** (latest) — **Weather worth a roof, and birds in the trees** (`src/game/weather.js`, `things/rain.js`, `weather-art.js`; GAME.md "The weather").
+  Cloud, wind, rain and snow come and go on the island and the open Earth, and its AI can bring some when asked. Rain puts out a fire in the open,
+  runs off a roof and fills what holds water, by the litre. Animals come in out of it. A storm comes only when somebody asks for one, and
+  leans on what is built: what stands thin and alone may fall. Birds settle in the trees. Tests: `test/weather.test.mjs`.
+- **2026-12-25** — **Its AI performs in the sky of the game** (`src/game/drones.js`, `src/game/drones-art.js`, `src/holo-flow.js`,
   `flow.mjs`; GAME.md "It performs in the sky"). `/flow`, "dance in the sky" or "drone show", said in the game: the body of light
   beside them comes apart, goes up, and performs in the air ahead, 126 metres wide, as a swarm of drones does.
   - It is the flow as it was, on the same stage and with the same mind; the mind is told it is in a sky, and over what.

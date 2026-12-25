@@ -10,6 +10,7 @@ export const TREES = { cell: 7, near: 85, far: 620, most: [420, 5200], lite: { n
 export const KINDS_OF = ['spruce', 'broad', 'palm', 'thorn'];
 /** which kind, by the warmth, the green, and the tree's own number */
 export const kindAt = (warm, green, n) => (warm < 5 + n * 5 ? 0 : warm > 19 ? (green < 0.5 ? 3 : n < 0.22 ? 2 : 1) : green < 0.36 && warm > 15 ? 3 : 1);
+const SEAT = [[0.95, 0], [0.9, 0.1], [0.9, 0.04], [0.88, 0.2]];      // of its height: where its crown would bear a bird, how far from its middle
 const TALL = [[13, 22], [10, 19], [9, 15], [5, 8.5]], rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; const t = s ^ (s >>> 13); return (t >>> 0) / 4294967296; };
 
 // ---- the sprays of leaves, painted once: four to a sheet (needles, broad leaves, a palm's frond, small dry leaves)
@@ -127,6 +128,8 @@ export function createTrees(scene, { ground, tint, lite = false, sun, time }) {
   return {
     /** the trunks near a point (world.js: a body goes round them) */
     near(x, z) { const o = [], bi = Math.floor(x / size), bj = Math.floor(z / size); for (let j = bj - (z - bj * size < 3 ? 1 : 0); j <= bj + (z - bj * size > size - 3 ? 1 : 0); j++) for (let i = bi - (x - bi * size < 3 ? 1 : 0); i <= bi + (x - bi * size > size - 3 ? 1 : 0); i++) for (const t of blocks.get(i + ',' + j) || []) if (Math.hypot(t.x - x, t.z - z) < 2.5 && !under(t)) o.push({ x: t.x, z: t.z, y: t.y, h: t.tall * 0.4 }); return o; },
+    /** where a bird could sit in the trees round a point: near the top of each crown, and how far out */
+    seats(x, z, r) { const o = []; for (const l of blocks.values()) for (const t of l) if (Math.hypot(t.x - x, t.z - z) < r && !under(t)) o.push({ x: t.x, y: t.y + t.tall * SEAT[t.k][0], z: t.z, r: t.tall * SEAT[t.k][1], id: t.x * 31 + t.z }); return o; },
     live(p, up, list = []) {
       const now = list.map((s) => s.p.map((v) => Math.round(v / 3)).join()).join(' '); if (now !== stood) { stood = now; ships = list.map((s) => [...s.p]); if (up < 80) dirty = true; }
       high = up; low.live(p, up); const x = p[0], z = p[2], show = up < 1400; for (const s of sets.flat()) for (const m of [s.W, s.F]) m.visible = show && m.count > 0; if (!show) return;
