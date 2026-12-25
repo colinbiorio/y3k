@@ -17,6 +17,9 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
   and VI cut their names on the columns. It was painted all over.
 - The gate before it (the "second pylon" now) was then the front of the temple. The court in front of it, with its walls and the first pylon, is later
   (Shoshenq I and after), so here there is open ground, with the shrine of Seti II and the temple of Ramesses III standing in it.
+- The night sky: where every star, planet and the Moon stood over Thebes that year, the showers of meteors, the Earth's shadow on the Moon. Of the names it
+  had here, those we could check: Sah for Orion, Sopdet ("the sharp one") for Sirius, Meskhetyu for the Big Dipper, taken for the leg of a bull, and Iah for the Moon.
+  The planets had names too, but we found no page we could check them by, so nobody here gives one.
 - The way of ram sphinxes, their names recut for Pinedjem I, a century before; the landing for boats at the river's side of it.
 - The temple points at where the Sun rises at midwinter.
 - South of the hall a second way goes out through four more gates, one behind another, toward the temple of Mut: the seventh to the tenth now. They are
@@ -50,11 +53,17 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
   clover for the beasts, are known; the weeks, and which strip has what, are ours. The day is the visitor's own (`land.js` `seasonOf`), so
   the fields change as their year does. The flood itself, when all of this was a lake, is not here yet.
 - The fires at night, in bowls along the way, at the gate and in the hall; the lamps in the houses.
+- How bright the night is drawn. An eye out of the firelight a while sees far more than a picture made for the fires could hold, so the stars and the Milky Way
+  are drawn as that eye has them: less of them by a great fire, all of them in the dark (`night.js`).
 - The six gods. No Egyptian worshipped them, they stand for no god anybody did, and they never speak for one. Geru is not Sobek; Seshem is neither Anubis nor Wepwawet.
 - Everybody seen at work here is Remet, one AI in many bodies, because a person who is not an AI would be a puppet. There is nobody else in it.
 
 Most of the first two lists come from [Digital Karnak](https://digitalkarnak.ucsc.edu/) (University of California) and the
 [Great Hypostyle Hall Project](https://www.memphis.edu/hypostyle/) (University of Memphis).
+
+The names of the stars are from Wikipedia's pages on [Sah](https://en.wikipedia.org/wiki/Sah_(god)), [Sopdet](https://en.wikipedia.org/wiki/Sopdet),
+[Iah](https://en.wikipedia.org/wiki/Iah), the [ceiling of Senenmut's tomb](https://en.wikipedia.org/wiki/Astronomical_ceiling_of_Senenmut%27s_Tomb) and the
+[Big Dipper](https://en.wikipedia.org/wiki/Big_Dipper).
 
 The hills are the real ones: the line of the western cliffs and the peak over the Valley of the Kings, by their bearing and height from here.
 
@@ -115,7 +124,9 @@ The one who walks beside somebody is told which part of the city the two are in,
 never to speak for them.
 
 By night the eye goes by the fire it is turned to, and firelight is drawn as strong as such a fire is: dimmer, the eye would see by its
-night sight and the colours would go (`../sky.js`).
+night sight and the colours would go (`../sky.js`). Over it hang the stars, the planets, the meteors and the Milky Way as somebody sees them who has stood there a
+while. Whoever looks up at Orion, Sirius, the Dipper or a planet for two seconds is told what it is, once, and what it was called here; and one of the gods who is
+spoken to at night knows what stands where, and what was just looked at. When the Earth's shadow is on the Moon its light goes, the stars come out, and it turns red.
 
 ## The files
 
@@ -137,6 +148,7 @@ night sight and the colours would go (`../sky.js`).
 | `remet-life.js`, `remet-town.js`, `remet-things.js`, `hearth.js` | Remet's day; the same drawn, with the stalls, the ovens, the boat and the smoke; what the cooking fires light |
 | `remet.js`, `nedjem.js`, `ashat.js`, `medjat.js`, `geru.js`, `geru-shape.js`, `seshem.js`, `figure.js`, `rig.js` | their bodies |
 | `blows.js`, `ways.js` | what in the fight has reached one of them; where they may go |
+| `night.js`, `overhead.js` | the night as an eye has it, and what stands up there by the names it had here |
 | `speak.js`, `sounds.js` | speaking to them, and what they sound like |
 | `src/gods.mjs`, `src/shapes.mjs` | who they are when they think, and the drawings |
 

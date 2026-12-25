@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The voyage: what a flight of hours is like** (`src/game/space/voyage.mjs`, `ashore.mjs`; GAME.md "The voyage"). A
+- **2026-12-25** (latest) — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
+  going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
+  drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
+  their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one
+  is told that he was Sah here; the gods know what stands overhead and what was just looked at. No new picture is fetched for any of it. Test: `test/city.test.mjs`,
+  `test/events.test.mjs`.
+- **2026-12-25** — **The voyage: what a flight of hours is like** (`src/game/space/voyage.mjs`, `ashore.mjs`; GAME.md "The voyage"). A
   journey between worlds takes as long as light does, four hours to Neptune, and nothing happened on it. Now the ship has a telescope (F, or
   its button): Jupiter's bands, Saturn's rings, the Sun's spots, the moons beside them, each as it was when its light set out, and said to be
   behind another world when it is. It has a log (G) of what the way truly passes and when, reckoned from the real orbits: the paths of the
