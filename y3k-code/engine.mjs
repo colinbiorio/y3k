@@ -14,7 +14,7 @@ import { PROTOCOL, MODES, validateCommand } from './protocol.mjs';
 import { createBus, createCoalescer, COALESCED } from './bus.mjs';
 import { createAudit } from './audit.mjs';
 import { describe, KINDS } from './consent.mjs';
-import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, findFiles } from './workspace.mjs';
+import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, findFiles, projectsNote } from './workspace.mjs';
 import { SITE_MODELS, SITE_EFFORT, countThought, thoughtsPerDay, onPlan, planEnv } from './think-sites.mjs';
 import { PROVIDERS, VIA_OPENCODE, isProvider, isKeyTarget, chooseAuth, checkKey, installCommand, publicCatalog, authState, keyChoice } from './providers.mjs';
 import { hideIn, hideSaid } from './hide.mjs';
@@ -284,8 +284,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
 
   const emit = (ev) => bus.emit(ev);
   // what a conversation's system prompt is given: its memory (selfBlock), and, for the presence's hands, where they
-  // work (handsNote, 0.3.31: with their memory or without)
-  const systemFor = (s) => ((s.self ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands }) : '') + (s.hands ? handsNote({ host: s.self?.host }) : '')) || null;
+  // work (handsNote, 0.3.31: with their memory or without); else what a folder of many projects holds (projectsNote)
+  const systemFor = (s) => ((s.self ? selfBlock(s.self, { tool: PROVIDERS[s.provider]?.label, room: s.hands }) : '') + (s.hands ? handsNote({ host: s.self?.host }) : '')
+    + (s.hands || !s.cwd ? '' : projectsNote(s.cwd))) || null;   // (a folder of many projects, 0.3.59)
   // The orb, for the coder (orb.mjs): every session's client gets the tool. A
   // move goes to whatever screens are listening; with none, the coder is told.
   // (each move is noted against its session: a coder that let a turn go by

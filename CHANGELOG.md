@@ -5,12 +5,19 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
+- **2026-12-24** (latest) — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
+  `y3k-code/workspace.mjs` projectsNote, `y3k-code/engine.mjs` systemFor). Asked which copy in a folder of 71 projects was
+  worked on last, a real coder began with git status in every one and was still in that command seven minutes later. Now,
+  in a folder that is no repository itself and holds four or more, its instructions say how many there are, which twelve
+  moved last and on which branch, which are worktrees of one repository, and that going through all of them is slow. Read
+  from a few small files in 43 ms, with no git run; names that are not plain are left out. The same question was then
+  answered rightly in 28 seconds. Not given to the hands. Test: `test/code-engine.test.mjs`.
+- **2026-12-24** — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
   listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
   turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
-  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It goes level by level, a little of every project, and
-  waits between folders so the engine goes on answering; and once a folder is named after the "@", that folder is listed
-  for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It
+  goes level by level, a little of every project, and waits between folders so the engine goes on answering; and once a
+  folder is named after the "@", that folder is listed for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
   `test/code-engine.test.mjs`.
 - **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
   `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation

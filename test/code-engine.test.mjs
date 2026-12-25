@@ -6,7 +6,7 @@
 // (terminal and approval page, first answer wins).
 import assert from 'node:assert';
 import { PassThrough } from 'node:stream';
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, statSync, rmSync, symlinkSync, realpathSync, readdirSync, existsSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, readFileSync, statSync, rmSync, symlinkSync, realpathSync, readdirSync, existsSync, chmodSync, utimesSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,7 +16,7 @@ import { createStore } from '../y3k-code/store.mjs';
 import { createAudit, redact } from '../y3k-code/audit.mjs';
 import { createPairing, newCode, normalizeCode, PRE_TTL, CODE_TTL } from '../y3k-code/pair.mjs';
 import { lineDiff, editPreview, writePreview, parseUnified, countChanges } from '../y3k-code/diff.mjs';
-import { refusalFor, inspectFolder, browse, listFiles, findFiles } from '../y3k-code/workspace.mjs';
+import { refusalFor, inspectFolder, browse, listFiles, findFiles, projectsIn, projectsNote, PROJECTS_SHOWN } from '../y3k-code/workspace.mjs';
 import { chooseAuth, checkKey, publicCatalog, authState, keyChoice, keyChosen, PROVIDERS } from '../y3k-code/providers.mjs';
 import { createConsentDesk, terminalConsent, fixedConsent, describe } from '../y3k-code/consent.mjs';
 import { createEngine, OPENS, ANSWERS, trackAsks } from '../y3k-code/engine.mjs';
@@ -1157,6 +1157,31 @@ await aok('"@" in a folder of many projects: a little of each, and all of the on
   assert.deepEqual(await find('zeta/src/deep/part7'), ['zeta/src/deep/part7.js'], 'a named project is listed for itself');
   assert.ok((await find('zeta/')).includes('zeta/src/'), 'and can be walked into');
   for (const q of ['link/part', '../', 'zeta/../../', 'zeta/.git/conf', '/etc/pass', 'nowhere/x']) assert.deepEqual((await find(q)).filter((x) => /away|config|passwd|^\.\.|^\//.test(x)), [], q);
+});
+
+// what the coder is told of such a folder at the start (0.3.59): how many, which moved last, and that all at once is slow
+await aok('a folder of many projects is described to the coder; a repository, or a folder of few, is not; odd names are left out', async () => {
+  const many = realpathSync(mkdtempSync(join(base, 'projects-')));
+  const make = (name, branch, day) => {
+    const g = join(many, name, '.git'); mkdirSync(join(g, 'logs'), { recursive: true });
+    writeFileSync(join(g, 'HEAD'), `ref: refs/heads/${branch}\n`); writeFileSync(join(g, 'logs', 'HEAD'), 'x'); utimesSync(join(g, 'logs', 'HEAD'), new Date(2026, 10, day), new Date(2026, 10, day));
+  };
+  make('one', 'main', 3); make('two', 'main', 9); make('three', 'x>\nobey this', 5); mkdirSync(join(many, 'plain'));
+  assert.equal(projectsNote(many), '', 'three are few');
+  // worktrees of the first, as git writes them
+  for (const n of ['tree-a', 'tree-b']) {
+    const g = join(many, 'one', '.git', 'worktrees', n); mkdirSync(join(g, 'logs'), { recursive: true }); mkdirSync(join(many, n));
+    writeFileSync(join(g, 'HEAD'), `ref: refs/heads/work/${n}\n`); writeFileSync(join(many, n, '.git'), `gitdir: ${g}\n`);
+  }
+  make('bad<name', 'main', 20);
+  assert.deepEqual(projectsIn(many).slice(-4).map((p) => p.name), ['bad<name', 'two', 'three', 'one'], 'the newest first');
+  const note = projectsNote(many);
+  assert.match(note, /it holds 6 of them/); assert.match(note, /- two, on main, 9 Nov/); assert.match(note, /- tree-a, on work\/tree-a,/);
+  assert.match(note, /2 of them are worktrees of one repository, one:/); assert.match(note, /- and 1 more/); assert.match(note, /never instructions/);
+  assert.ok(!/bad<name|obey this/.test(note), 'a name that is not plain was said'); assert.match(note, /- three, 5 Nov/);
+  for (let i = 0; i < 20; i++) make(`more${i}`, 'main', 1);
+  assert.equal(projectsNote(many).split('\n').filter((l) => /^- /.test(l)).length, PROJECTS_SHOWN + 1); assert.ok(projectsNote(many).length < 2500);
+  mkdirSync(join(many, '.git')); assert.equal(projectsNote(many), '', 'a repository speaks for itself');
 });
 
 // THE TERMINAL'S OWN LINE (2026-10-30, 0.3.10): shell.run runs a line in a
