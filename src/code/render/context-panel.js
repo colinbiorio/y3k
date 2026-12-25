@@ -81,7 +81,7 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.52)
 const AWAKE_WHY = { turn: 'a turn is running', background: 'something is working in the background', keep: 'keep going is due to go on by itself',
   wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on' };
-export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, awake = null, onToggle, onCompact, onRoom, onAwake, now = Date.now() } = {}) {
+export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, reread = null, awake = null, onToggle, onCompact, onRoom, onAwake, now = Date.now() } = {}) {
   const parts = Array.isArray(ctx?.breakdown) ? ctx.breakdown.filter((p) => p && typeof p.tokens === 'number') : [];
   const limit = ctx?.limit || null;
   const used = ctx?.used ?? null;
@@ -138,6 +138,9 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
         b.addEventListener('click', () => { if (!on) onRoom?.(n); });
         return b;
       })),
+    // what this conversation has read again so far (state.js usage.reread): said here, beside the one choice that
+    // keeps it down
+    reread?.tokens > 0 ? h('div.cx-reread', `So far this conversation has re-read ${fmtTokens(reread.tokens)} tokens over ${reread.turns} ${reread.turns === 1 ? 'turn' : 'turns'}.`) : null,
     h('div.cx-muted.cx-roomnote', 'A smaller room stops to make room more often and forgets sooner; a larger one re-reads more at every step. Long, busy work spends least at 300k. It holds from the next time a conversation starts.')) : null;
 
   // STAYS AWAKE WHILE THERE IS WORK (y3kode 0.3.52). Colin, 24 Dec 2026: "i keep leaving my computer running and i come

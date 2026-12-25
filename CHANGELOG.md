@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
+- **2026-12-25** (latest) — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
+- **2026-12-25** — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
   each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
   a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
   the plan; until now only the new tokens were said, so a turn that looked small could be a heavy one. Said for Claude
