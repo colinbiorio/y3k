@@ -64,7 +64,7 @@ top, and move "(latest)" to it.*
   Not yet: the coder's own words to its person, a notification outside the page
   (the browser's, a phone's), texts. Tested: `test/notices.test.mjs`; seen in a
   real browser, wide and at phone size (`.scratch/notices/notices-look.mjs`).
-- **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
+
 - **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
