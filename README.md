@@ -54,6 +54,8 @@ of its own, hosted by their account. The rails around the room are its places.
   or a voice that this page can already hear (`src/song.mjs`): worked out here, never kept or sent. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
   Said in the game (or "dance in the sky"), it goes up from the companion's body and performs in that sky (`src/game/drones.js`).
+  When it is over they can see it again, from any moment, or save it as a video (`src/holo-again.js`, `/again`): it is held in the
+  open page only (`src/holo-tape.mjs`), without anything a microphone heard.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`
   in a reply, `/place` or Settings, Room for its person. A few lines change the one it is in, as they talk.

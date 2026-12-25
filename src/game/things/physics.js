@@ -9,6 +9,7 @@ import { MATTER, wayOf, moved } from '../../build.mjs';
 import { along, bent, halves, lay, slimOf, swing } from './bend.js';
 import { burnt, TICK } from './fire.js';
 import { abeam, hold, sailOf, slips } from './sail.js';
+import { bears as strung, ends, lies, madeFast, fly, hold as holds, taut } from './rope.js';
 import { asked, hang, hingeOf, ready, turn } from './hinge.js';
 import { add, cross, dot, few, inv, len, mm, mul, mv, placed, qmul, qnorm, quatM, solidOf, sub, tmv, touch, tr, unit } from './hull.js';
 
@@ -33,8 +34,8 @@ const PEGGED = new Set(['wood', 'cane', 'straw', 'cloth', 'hide', 'metal', 'rubb
 const CARVED = new Set(['stone', 'marble', 'ice', 'clay', 'glass']), LIMP = new Set(['rope', 'canvas', 'leather']);
 let uids = 1;
 /** a design's piece as a solid with its weight, and how it bends */
-// canvas is drawn no thinner than two fingers, and is a cloth three millimetres thick: it weighs what that weighs
-const CLOTH = 0.003, cloth = (d, s) => (d.of === 'canvas' && d.form === 'box' && s.thin <= 0.03 ? CLOTH / s.thin : 1);
+// canvas is drawn no thinner than two fingers, and is a sailcloth a millimetre and a half thick: it weighs what that weighs
+const CLOTH = 0.0015, SILK = 0.00025, cloth = (d, s) => (d.of === 'canvas' && d.form === 'box' && s.thin <= 0.03 ? (d.silk ? SILK : CLOTH) / s.thin : 1);
 function pieceOf(d) {
   const s = solidOf(d), M = MATTER[d.of], inner = d.hollow ? Math.max(0, 1 - 2 * d.hollow / s.thin) : 0, thinly = cloth(d, s), full = M.rho * s.v * thinly, m = full * (1 - inner ** 3);
   const x = { uid: uids++, of: d.of, form: d.form, d, hull: s.hull, p: s.p, q: s.q, thin: s.thin, v: s.v, m, I: s.I.map((x) => x * M.rho * thinly * (1 - inner ** 5)), loose: !!d.loose, burnt: 0, heat: d.lit ? 1 : 0, lit: !!d.lit, tame: !!d.lit, wet: samples(s.hull, s.v * thinly) };
@@ -47,12 +48,12 @@ export function wane(x, k) {
   if (x.hull.ball) x.hull.r *= f; else { for (const v of x.hull.verts) for (let q = 0; q < 3; q++) v[q] *= k3[q]; x.hull.r = Math.max(...x.hull.verts.map(len)); }
 }
 /** a design as a builder would read it: what was drawn hanging in the air, a hand or two from the rest, is moved up to it (a ladder's top rung) */
-export function straighten(pieces, turns = []) {
+export function straighten(pieces, turns = [], cords = []) {
   const { list, joints, hinges } = assemble(pieces, turns), at = list.map((x) => placed(x.hull, x.p, x.q)), of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i]; return i; };
   for (const j of joints) of[root(j.a)] = root(j.b); for (const h of hinges) of[root(h.n[0])] = root(h.n[1]); const low = Math.min(...at.map((o) => o.lo)), sets = new Map(); list.forEach((_, i) => { const r = root(i); if (!sets.has(r)) sets.set(r, []); sets.get(r).push(i); });
-  if (sets.size < 2) return pieces; const big = [...sets.values()].reduce((a, b) => (b.reduce((n, i) => n + list[i].m, 0) > a.reduce((n, i) => n + list[i].m, 0) ? b : a)), out = [...pieces];
+  if (sets.size < 2) return pieces; const slung = new Set((cords || []).flatMap((c) => madeFast(c, list.map(lies), root)).filter((i) => i >= 0).map(root)); const big = [...sets.values()].reduce((a, b) => (b.reduce((n, i) => n + list[i].m, 0) > a.reduce((n, i) => n + list[i].m, 0) ? b : a)), out = [...pieces];
   for (const l of sets.values()) {
-    if (l === big || l.some((i) => pieces[i].loose || pieces[i].wheel || pieces[i].turn || at[i].lo < low + 0.05)) continue; let best = null;
+    if (l === big || slung.has(root(l[0])) || l.some((i) => pieces[i].loose || pieces[i].wheel || pieces[i].turn || at[i].lo < low + 0.05)) continue; let best = null;
     for (const i of l) for (let k = 0; k < list.length; k++) if (!l.includes(k) && !pieces[k].loose) { const t = touch(at[k], at[i], REACHES); if (!t) continue; const s = Math.min(...t.points.map((q) => q.s)); if (!best || s < best.s) best = { s, n: t.n }; }
     if (best && best.s > 0) for (const i of l) out[i] = { ...pieces[i], n: moved(pieces[i].form, pieces[i].n, mul(best.n, -best.s - 0.004)) };
   }
@@ -167,12 +168,12 @@ function evenly(b, i, F, T) { (b.f[i] ||= [0, 0, 0]); (b.t[i] ||= [0, 0, 0]); b.
 /** `floor(x, z)`: how high the ground is; `sea`: how high the water stands, or null; `rub`: the ground's friction */
 export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 480, here = EARTH } = {}) {
   const { g: G, air: AIR, brine: SEA, burns = true } = { ...EARTH, ...here };
-  const P = { bodies: [], events: [], hinges: [], wind: [0, 0, 0], floor, sea, rub, broke: 0 }; let where = new Map(), hung = [];
+  const P = { bodies: [], events: [], cords: [], hand: null, hinges: [], wind: [0, 0, 0], floor, sea, rub, broke: 0 }; let where = new Map(), hung = [], tied = [], flown = new Set();
   const find = (uid) => where.get(uid), look = () => { where = new Map(); for (const b of P.bodies) b.parts.forEach((x, i) => where.set(x.uid, { b, i })); };
   const same = new Set(), pair = (a, b) => (a.id < b.id ? a.id * 1e7 + b.id : b.id * 1e7 + a.id);         // two that a hinge joins do not press on one another
   let kept = new Map(), left = 0, ticks = 0;
   P.add = (list, joints, p, q) => { const made = bodiesOf(list, joints, p, q); P.bodies.push(...made); return made; };
-  P.remove = (gone) => { for (const b of P.bodies) if (!gone.includes(b) && gone.some((g) => len(sub(g.p, b.p)) < g.r + b.r + 0.2)) wake(b); P.bodies = P.bodies.filter((b) => !gone.includes(b)); const u = new Set(gone.flatMap((b) => b.parts.map((x) => x.uid))); P.hinges = P.hinges.filter((h) => !u.has(h.a) && !u.has(h.b)); };
+  P.remove = (gone) => { for (const b of P.bodies) if (!gone.includes(b) && gone.some((g) => len(sub(g.p, b.p)) < g.r + b.r + 0.2)) wake(b); P.bodies = P.bodies.filter((b) => !gone.includes(b)); const u = new Set(gone.flatMap((b) => b.parts.map((x) => x.uid))); P.hinges = P.hinges.filter((h) => !u.has(h.a) && !u.has(h.b)); P.cords = P.cords.filter((k) => !u.has(k.ua) && !u.has(k.ub)); };
   // a foot set into the ground stays as deep as it was dug, and no deeper
   P.dig = (bs) => { for (const b of bs) b.parts.forEach((x, i) => { if (x.hull.ball || x.d.wheel) return; const d = b.at[i].v.map((v) => Math.max(0, P.floor(v[0], v[2]) - v[1])); x.dug = d.some((k) => k > 0.002) ? d : null; }); };
   /** a push that goes on, and does not keep awake what it cannot move */
@@ -223,7 +224,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   const hit = (c, s, d, j) => { const a = c.a, b = c.b, J = mul(d, j); if (!a.asleep) { a.v = add(a.v, J, -a.im); a.w = sub(a.w, mv(a.W, cross(s.ra, J))); } if (b && !b.asleep) { b.v = add(b.v, J, b.im); b.w = add(b.w, mv(b.W, cross(s.rb, J))); } };
   function solve(list, h, lean) {
-    for (const k of hung) turn(k, lean);
+    for (const k of hung) turn(k, lean); for (const k of tied) holds(k, lean);
     // the ground gives under what rolls, and it takes a little to roll it out
     for (const c of list) if (c.roll?.ball && !c.a.asleep) { let N = 0; for (const s of c.pts) N += s.jn; const k = 1 / c.a.W[0]; let j = add(c.roll.j, c.a.w, -k); const l = len(j), m = c.roll.r * N; if (l > m) j = mul(j, m / l); c.a.w = add(c.a.w, mv(c.a.W, sub(j, c.roll.j))); c.roll.j = j; } else if (c.roll && !c.a.asleep) { const { x, r } = c.roll, W = mv(c.a.W, x); let N = 0; for (const s of c.pts) N += s.jn; const j = Math.max(-r * N, Math.min(r * N, c.roll.j - dot(c.a.w, x) / dot(x, W))), d = j - c.roll.j; c.roll.j = j; c.a.w = add(c.a.w, W, d); }
     for (const c of list) for (const s of c.pts) {
@@ -272,6 +273,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   function once(h) {
     blown += h;
+    tied = []; flown.clear(); if (P.cords.length) { look(); for (const k of P.cords) if (ends(k, find, k.thing === P.held ? P.hand : null)) { if (k.to === 'hand') { wake(k.A); flown.add(k.A); for (const x of k.A.parts) x.broad ??= broadOf(x); } else if (k.B && k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } tied.push(k); } }
     hung = []; same.clear(); if (P.hinges.length) { look(); for (const k of P.hinges) if (hang(k, find)) { if (k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } if (!k.A.asleep) hung.push(k); same.add(pair(k.A, k.B)); } }
     for (const b of P.bodies) if (!b.asleep) {
       b.v[1] -= G * h; b.w = mul(b.w, 1 - 0.05 * h); b.parts.forEach((x, i) => evenly(b, i, [0, -x.m * G, 0], [0, 0, 0])); if (b.bears) for (const l of b.bears) if (l.i < b.parts.length) P.press(b, l.i, l.x, mul(l.F, h));          // the water it holds, the storm that leans on it (rain.js)
@@ -279,8 +281,8 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
       if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
     }
     const sails = P.sea === null ? null : new Set(hung.filter((k) => k.A.wetness > 0 && sailOf(k, broadOf)).map((k) => k.B)); if (sails?.size) for (const k of hung) if (sails.has(k.B) && k.sail) hold(k, P.helm, AIR ? P.wind : [0, 0, 0], h);
-    if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0)])) if (!b.asleep) { if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h, sails?.has(b)); }
-    const list = contacts(h); for (const k of hung) ready(k, h);
+    if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0), ...flown])) if (!b.asleep) { if (flown.has(b) && !b.wetness) { fly(b, P.wind, AIR, h, b.p[1] - P.floor(b.p[0], b.p[2]), blown); continue; } if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h, sails?.has(b)); }
+    const list = contacts(h); for (const k of hung) ready(k, h); tied = tied.filter((k) => taut(k, h));
     for (const c of list) for (const s of c.pts) if (s.jn) hit(c, s, add(add(mul(c.n, s.jn), c.t[0], s.j1), c.t[1], s.j2), 1);
     for (let i = 0; i < ROUNDS; i++) solve(list, h, true);
     for (const b of P.bodies) if (!b.asleep) {
@@ -296,7 +298,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
       for (const s of c.pts) { const F = mul(add(add(mul(c.n, s.jn), c.t[0], s.j1), c.t[1], s.j2), 1 / h); if (!c.a.asleep && !eased) feel(c.a, c.ia, s.p, mul(F, -1), null, mid); if (c.b && !c.b.asleep) feel(c.b, c.ib, s.p, F, null, mid); J += s.jn; H = Math.max(H, s.hard); }
       if (H > (c.b && Math.min(c.a.m, c.b.m) < 5 ? 0.12 : 0.6) && J > 0) P.events.push({ type: 'knock', at: [...c.pts[0].p], hard: H, m: c.b ? Math.min(c.a.m, c.b.m) : c.a.m, of: [c.a.parts[c.ia].of, c.b ? c.b.parts[c.ib].of : null], x: [c.a.parts[c.ia], c.b ? c.b.parts[c.ib] : null] });
     }
-    for (const k of hung) asked(k, h, feel);
+    for (const k of hung) asked(k, h, feel); for (const k of tied) strung(k, h, feel);
     for (const [b, l] of stands) { ease(l); b.feet = l; for (const s of l) feel(b, s.i, s.p, mul(add(s.r, s.n, s.f), -1)); }
     for (const b of [...P.bodies]) if (!b.asleep) { b.n += 1; if (b.n >= 6) { if ((b.joints.length || b.slim) && !(b.set > 0)) strain(b); b.set = (b.set || 0) - 6 * h; b.f = []; b.t = []; b.n = 0; for (const x of b.parts) if (x.slim) { for (const l of [x.slim.F, x.slim.M]) for (const v of l) v[0] = v[1] = v[2] = 0; x.slim.on = []; } } }
     rest(list, h);
@@ -304,7 +306,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   // a heap sleeps when all of it has been still for a while
   function rest(list, h) {
     const of = new Map(P.bodies.map((b) => [b, b])), root = (b) => { while (of.get(b) !== b) b = of.get(b); return b; };
-    for (const c of list) if (c.b) of.set(root(c.a), root(c.b)); for (const k of hung) of.set(root(k.A), root(k.B));
+    for (const c of list) if (c.b) of.set(root(c.a), root(c.b)); for (const k of hung) of.set(root(k.A), root(k.B)); for (const k of P.cords) if (k.B && k.A && of.has(k.A) && of.has(k.B)) of.set(root(k.A), root(k.B));
     const least = new Map(); for (const b of P.bodies) { if (b.asleep) continue; b.still = len(b.v) < SLEEP.v && len(b.w) < SLEEP.w ? b.still + h : 0; const r = root(b); least.set(r, Math.min(least.get(r) ?? Infinity, b.still)); }
     const sails = new Set(hung.flatMap((k) => [k.A, k.B]).filter((b) => b && (b.poured = Math.max(0, (b.poured || 0) - h)) > 0 || b && ((P.wind[0] || P.wind[2]) && (b.parts.some((x) => x.broad) || (b.m < LIGHT && light(b))))).map(root));      // (a mill is slow to start)
     for (const b of P.bodies) if (!b.asleep && least.get(root(b)) > (sails.has(root(b)) ? 8 : SLEEP.t) && b.wetness === 0) { b.asleep = true; b.K = null; b.v = [0, 0, 0]; b.w = [0, 0, 0]; }
@@ -431,6 +433,6 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   /** time passes; `each(h)` is asked before every step (a person's weight is put on there) */
   P.here = { g: G, air: AIR, brine: SEA, burns };
   P.step = (dt, each = null) => { fires(dt); left = Math.min(left + dt, 0.05); while (left >= STEP) { left -= STEP; ticks += 1; each?.(STEP); if (P.bodies.some((b) => !b.asleep)) once(STEP); } for (const b of P.bodies) if (b.slim && (!b.asleep || b.swings)) { b.swings = false; if (b.gone) for (const x of b.parts) if (x.go) { const o = x.off ||= [0, 0, 0]; for (let k = 0; k < 3; k++) { const e = (x.go[k] - o[k]) * Math.min(1, dt * 14); o[k] += e; if (Math.abs(e) > 1e-5) b.swings = true; } } for (const x of b.parts) if (x.slim && (x.slim.most > 0.0005 || x.slim.big > 0.0003) && swing(x.slim, Math.min(dt, 0.05), G || 1)) b.swings = true; } };
-  P.shift = (dx, dy, dz) => { for (const b of P.bodies) { b.p = [b.p[0] - dx, b.p[1] - dy, b.p[2] - dz]; put(b); } kept = new Map(); };
+  P.shift = (dx, dy, dz) => { for (const b of P.bodies) { b.p = [b.p[0] - dx, b.p[1] - dy, b.p[2] - dz]; put(b); } for (const k of P.cords) if (k.g) k.g = [k.g[0] - dx, k.g[1] - dy, k.g[2] - dz]; if (P.hand) P.hand = [P.hand[0] - dx, P.hand[1] - dy, P.hand[2] - dz]; kept = new Map(); };
   return P;
 }

@@ -3309,6 +3309,7 @@ button.hand-chip b { color: var(--muted); font-weight: 400; }
   z-index: 2; font-size: 0.86rem; }
 /* fullscreen: the panel chrome steps aside, the conversation stays */
 body.in-world .home-panel-head { display: none; }
+.not-here { visibility: visible; pointer-events: auto; position: relative; z-index: 46; } .not-here p { margin: 0 0 18px; } body.in-world .not-here { width: max-content; max-width: min(84%, 420px); box-sizing: border-box; margin: 12vh auto 0; padding: 26px 30px; border-radius: 26px; background: rgba(12, 14, 20, 0.78); color: #e8e9ee; }      /* a part that did not arrive (src/not-here.mjs): the world tab hides the page it stands on */
 .game-coming { position: fixed; inset: auto 0 calc(50% - 10px); margin: 0; text-align: center; visibility: visible; color: #fff; font-size: 15px; text-shadow: 0 1px 8px #000; z-index: 46; pointer-events: none; }
 body.panel-open.in-world #chat { opacity: 1; pointer-events: auto; z-index: 45; }
 body.panel-open.in-world #caption.show { opacity: 1; z-index: 45; }
@@ -6479,7 +6480,11 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 .holo[hidden], .holo [hidden] { display: none; }
 body:has(.home-run:not([hidden])) .holo:not([data-state="playing"]) { margin-bottom: 58px; }
 body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"]) { display: none; }
-body.panel-open.in-void:not(.gated, .viewing) .holo[data-state="flow"]:not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
+body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
+@media (max-width: 480px) {      /* there the game's own bar is a row lower: the card stands under it, in the place of the hint */
+  body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden]) { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 102px); }
+  body.in-void:has(.holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden])) .game-hint { visibility: hidden; }
+}
 .holo-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 5px 6px; min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(18, 20, 26, 0.74);
@@ -6525,11 +6530,15 @@ body.panel-open.in-void:not(.gated, .viewing) .holo[data-state="flow"]:not([hidd
 .holo[data-state="playing"] .holo-pill { padding: 0; min-height: 32px; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 0.75; }
 .holo[data-state="playing"] .holo-go { color: #e8ebef; background: none; }
 .holo[data-state="playing"] .holo-title { color: var(--muted, #9aa3ad); }
+/* A performance once more (src/holo-again.js): its card, and the line that goes to any moment of it. */
+body.showing .holo[data-state="kept"], body:has(.holo:is([data-state="making"], [data-state="ready"]):not([hidden])) .holo[data-state="kept"] { display: none; }
+.holo[data-state="again"] .holo-line { display: block; pointer-events: auto; -webkit-appearance: none; appearance: none; width: 220px; flex: 1 1 60px; min-width: 60px; height: 32px; margin: 0 8px; background: none; cursor: pointer; }
 body.showing > *:not(#stage, .holo, .modal.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.8s ease !important; }
 /* In flow (src/holo-flow.js) they may be talking, so the page is there; when they are still it steps back, and any touch brings it. */
 body.flowing > *:not(#stage) { transition: opacity 0.9s ease; }
 body.flowing-still > *:not(#stage, .game-root, .chat, #chat-history, .holo, .modal.open, .toast, :focus-within) { opacity: 0 !important; pointer-events: none !important; }
 body.flowing-still > :is(.chat, .holo):not(:focus-within) { opacity: 0.35; }
+body.flowing-still > .holo[data-state="again"]:not(:has(:focus-visible)) { opacity: 0.12; }      /* it is only being watched, and was pressed to begin it */
 body.flowing-still.in-void > #home-panel { opacity: 1 !important; pointer-events: auto !important; }      /* it is the game that is watched there (game/drones.js) */
 body.flowing-still.in-void :is(.game-bar, .game-hint) { opacity: 0.12; transition: opacity 0.9s ease; }      /* on a phone they stand over the show */
 @media (prefers-reduced-motion: reduce) { .holo-pill, .holo-words.in { animation: none; } }
@@ -7106,6 +7115,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .space-x { grid-row: 1 / 3; grid-column: 2; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; cursor: pointer; }
 .space-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 0.8rem; text-align: left; cursor: pointer; }
 .space-row b { font-weight: 550; } .space-row small { font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); text-align: right; } .space-row b i { display: block; font-style: normal; font-weight: 400; font-size: 0.68rem; color: rgba(222, 230, 246, 0.66); } .space-row small { flex: none; max-width: 55%; }
+.space-row.great { flex-wrap: wrap; row-gap: 1px; }
 .space-row.moon { padding-left: 24px; min-height: 30px; font-size: 0.74rem; }
 .space-row:is(:hover, :focus-visible) { background: rgba(170, 195, 255, 0.14); } .space-row.on { box-shadow: inset 0 0 0 1px rgba(190, 210, 255, 0.5); }
 .space-head:is(.stars, .sights) { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(190, 210, 255, 0.16); } .space-stars-open { grid-column: 1; justify-self: start; min-height: 32px; margin-top: 6px; padding: 5px 12px; border: 0; border-radius: 10px; color: inherit; background: rgba(170, 195, 255, 0.14); font: inherit; font-size: 0.74rem; cursor: pointer; } .space-none { margin: 8px; font-size: 0.74rem; color: rgba(222, 230, 246, 0.7); }
