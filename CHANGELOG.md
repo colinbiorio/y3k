@@ -11,6 +11,20 @@ top, and move "(latest)" to it.*
   droops without it. A farm goes on while you are away. What was already growing in dry country may droop until it rains or is watered; it does not
   die of that. Mended on the way: asking for something round a thing that was built ("a fence round the well") failed. A real Claude was asked for
   eight farms; see the pull request. Not tried on a phone. Test: `test/farm.test.mjs`.
+- **2026-12-25** — **The sea road, from Tyre to Karnak** (`src/game/road/`, ROAD.md). Stand still on Oni's deck in Tyre's harbour and look
+  south, or ask her for Egypt, and she sails there: under Carmel, past Dor and the long sand shore, in at a mouth of the Nile, through the papyrus,
+  by Tanis, the pyramids in their white casing, cliffs with the doors of tombs, an empty city and Abydos, up to the landing at Karnak. It takes about seven
+  minutes, and five days go by. Everything stands in its true order, on its true side of the water and at its true size; the empty stretches
+  between are left out, and the notes say what was guessed. Leave the ship and she waits; come back and she sails on. At Karnak she lies at the landing
+  for whoever came with her, and takes them home. The gods of each city are told that somebody has come from the other, and by what way.
+- **2026-12-25** — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
+  a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
+  before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person
+  says is answered by their own AI, and the other one answers that. One slow eye keeps both in the picture. Both think on the person's own AI, as the gods do
+  when they are spoken to; the one who comes is told who she is, the name of the presence and what it has written for the stage, and nothing of the person,
+  of what was said or of what is remembered. It is agreed to on a sheet of its own, which says that two minds spend more than one, and stops as the flow does. Nothing of
+  it is sent anywhere new or kept. It can be seen again and saved as a video, with both in it. The second body draws with the program the first has already. The empty box offers it once. Not
+  tried on a real phone.
 - **2026-12-25** — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
   whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
   now says it did not load and gives the button back. Test: `test/later.test.mjs`.

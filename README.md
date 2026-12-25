@@ -47,6 +47,8 @@ of its own, hosted by their account. The rails around the room are its places.
   A scene is read as data by one program (`src/holo-code.mjs`) and worked out in a worker (`src/holo-work.mjs`), so a new one
   holds no picture; a new word in the language needs its line in both `src/holo.mjs` and `src/holo-code.mjs`.
   Before a bright sky each mote looks at how bright it is behind itself, and stands out from it (`behind` in `src/place-stage.js`).
+- **A duet** (`src/duet.js`) — `/duet`, or `/duet nedjem`: one of the city's gods beside it on the same stage, each writing its own body
+  and shown the other's score. Two flows, two stages, one eye.
 - **What it turns into by itself** (`src/quiet-life.mjs`): small pieces its AI wrote for its own body, at rest, while it
   thinks and as somebody returns, different each time (`luck`). Wished for with `<<becoming: MOMENT, WHAT>>`, kept in `holograms.mjs`.
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
