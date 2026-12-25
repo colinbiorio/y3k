@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **It notices you.** Looked at as somebody new would, the body
+- **2026-12-25** (latest) — **A place can be heard.** A place had an hour, a light and
+  weather, and was silent. Its AI writes what is heard there (`sound sea quiet`, or a few
+  notes: `src/place.mjs`), and a place that says nothing has the sounds of what is in it: a
+  sea, rain, wind over snow, a fire's embers, crickets with the fireflies. A stream, birds
+  and crickets are new, and a hologram can have them too (`src/holo-sound.mjs`). All of it
+  is made in the browser: nothing is downloaded and nothing costs anything. It is quiet,
+  waits until the page has been touched, goes down while a voice speaks, and is silent
+  while the microphone is open, over a hologram, music, the game and kode, and when the
+  page is not looked at (`src/place-sound.js`). Settings, Room, "Places can be heard".
+- **2026-12-25** — **It notices you.** Looked at as somebody new would, the body
   rippled and took no notice of anyone. Now its light goes to where its attention is, and
   its surface swells a little on that side (`src/notice.mjs`): your pointer or finger, your
   face while you are face to face, down at what you type, straight at you while either of
