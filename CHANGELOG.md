@@ -9,9 +9,14 @@ top, and move "(latest)" to it.*
   hundred people arrive within five seconds, each making an account, the door opens in about half the time it did, and this server
   works about a quarter less (old and new measured in turn, three times each, on a test copy on a busy Mac: 5.8, 10.6 and 72 seconds before,
   2.0, 5.5 and 8.5 after. How busy the Mac was changed the seconds more than this did). Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
-  passwords. A file asked for by the name of what is in it now goes out again from memory before anything else about the
-  request is looked at; what the disk said of any other file holds for a minute on the live server; and small pictures and
-  typefaces are kept in memory beside the compressed files, under the same cap of 32 MB. What is refused is still refused.
+- **2026-12-25** — **Its music** (`src/holo-sound.mjs`; `test/holo-sound.test.mjs`). What a performance sounds like is composed as freely as its shapes. Every
+  note of a line used to be the same length, so there were chords going round and no tunes. Now a note has a length of its own (`D4*1.5`), may be struck
+  hard (`!`), barely touched (`?`) or slid into (`~`); a line may slow to its end (`slowing`); and a scene may ask for silence, in which what was struck rings
+  away. The body can be moved by the tune: `tune` is how high its note is now. In the flow and the duet its first tune is its theme, given back to it each turn,
+  so that it can come home to it. Each performance opens on a note of its own: they all began in D minor, and nearly all stayed there. And one that is
+  stopped ends as it had written to (`ending` lines), or on its own theme, slowed, in eight seconds at the most, and is not cut off; the ending is in
+  the replay and the video too. What holds a chord makes way for a tune. Made in the browser, as before: nothing is fetched or sent anywhere new. Measured,
+  and not yet judged by anybody's ear.
 - **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
   and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
 - **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
