@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
+- **2026-12-25** (latest) — **Under the thumb** (`styles.css`). On a phone, "jump" and "dash" stood in the middle of the picture,
+  over the person and their ring, since the ring's own buttons came. They are at the right edge again, jump lowest, the ring's
+  four over it; and the bar at the top is a third lower, without the empty strip it kept for an arrow that is not there. Test:
+  `test/game.test.mjs`.
+- **2026-12-25** — **The flow moves to music** (`src/song.mjs`, `src/holo-stage.js`, `src/holo.mjs`, `flow.mjs`). A song, a hum, singing or a hand
   on a table, heard by a microphone the person already has open, or music they are playing or sharing here:
   - **Everything leans to it.** Sound goes out from the middle of the picture as it is heard, the low notes in what is low and the high in what is high.
   - **A scene can dance**: `loud`, `low`, `high`, `hit` (each beat) and `song(f, ago)`, one of sixteen pitches up to three seconds back, so a tune can be hills
