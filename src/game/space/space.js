@@ -358,7 +358,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (X) { const c = X.c; return `to ${the(X.name)} · ${c.part === 'in' ? 'coming in' : `${lyWords(c.L - c.gone)} left`}${X.k.ready ? '' : c.part === 'in' ? '' : X.made >= 1 ? ' · its worlds have formed' : ` · its worlds are ${X.made < 0.3 ? 'gathering' : X.made < 0.75 ? 'forming' : 'nearly there'} · ${Math.floor(X.made * 100)}%`}`; }
     const p = at(), J = F.journey, N = beside(p);
     if (J) { const a = along(J, ms); return `to ${the(sys.by[J.to].name)} · ${clockWords(a.left)} · ${farWords(a.rest)} left · ${speedWords(a.v)}`; }
-    const g = inAir(p); if (g) return `${g.z >= 0 ? `${Math.round(g.z)} km over` : `${Math.round(-g.z)} km down in`} ${the(g.b.name)}'s clouds · ${airWords(g.b.id, g.z, g.lat)}`;
+    const g = inAir(p); if (g && touch) return `${Math.round(Math.abs(g.z))} km ${g.z >= 0 ? 'over the clouds' : 'down'} · ${airWords(g.b.id, g.z, g.lat).split(' · ').slice(0, 2).join(' · ')}`; if (g) return `${g.z >= 0 ? `${Math.round(g.z)} km over` : `${Math.round(-g.z)} km down in`} ${the(g.b.name)}'s clouds · ${airWords(g.b.id, g.z, g.lat)}`;
     const v = guide ? len(F.v) : F.orbit && F.idle > 1.2 ? orbitSpeed(F, sys) : len(F.v), where = `${farWords(N.high)} from ${the(N.b.name)}`;
     return `${where} · ${F.orbit && F.orbit.in > 0.5 ? 'going round it at ' : ''}${speedWords(v)}`;
   }

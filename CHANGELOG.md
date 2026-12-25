@@ -9,8 +9,8 @@ top, and move "(latest)" to it.*
   Saturn, Uranus and Neptune: from a sea of cloud under a black sky, down through three layers of it with clear air between, into brown dusk and
   then the dark, with the wind heard, far lightning, and thunder that comes after it. The weight and the heat of the air are worked out, and agree with
   the one probe that ever fell into Jupiter. At 22 bars the ship turns back by itself. Up and down now go by a giant's own flattened shape. All drawn
-  by code, no new art files, nothing on the server. On worlds with a sea, a body of light is no longer lost in front of the water. Not tried on a
-  real phone. Test: `test/giants.test.mjs`.
+  by code, no new art files, nothing on the server. On worlds with a sea, a body of light is no longer lost in front of the water. On a phone the
+  line that says where the ship is stands beside the bar, where the hint no longer covers it. Not tried on a real phone. Test: `test/giants.test.mjs`.
 - **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
   wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
   up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board
