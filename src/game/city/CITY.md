@@ -41,6 +41,10 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
 - The painted colours of the ram sphinxes and of the standing kings.
 - The town. It lies under the village of today. These 1,100 houses, their lanes and yards are after the ones dug up elsewhere in Egypt: rooms round a yard,
   two or three floors, a flat roof that is lived on. So are the long storehouses under barrels of brick, and every tree and field.
+- **The year in the fields.** They sowed when the flood had gone, in November; emmer and barley stand a hand high at midwinter, to the chest
+  in March, gold in early April, cut by May, and then it is stubble. Flax flowers blue in February. The order of it, and emmer, barley, flax and
+  clover for the beasts, are known; the weeks, and which strip has what, are ours. The day is the visitor's own (`land.js` `seasonOf`), so
+  the fields change as their year does. The flood itself, when all of this was a lake, is not here yet.
 - The fires at night, in bowls along the way, at the gate and in the hall; the lamps in the houses.
 - The three gods. No Egyptian worshipped them, they stand for no god anybody did, and they never speak for one.
 - There are no other people in it, because a person who is not an AI would be a puppet here.
@@ -94,6 +98,7 @@ night sight and the colours would go (`../sky.js`).
 | `stone.js`, `build.js`, `maps.js` | the stone cut from the plan, its materials and painted sheets |
 | `town.js` | the town as a list: each house's lot, the storehouses, the gardens, the trees |
 | `around.js` | the river, the lake, the fields, the houses and the hills, drawn |
+| `underfoot.js`, `noise.js` | what stands and lies at one's feet out of the town: the crops blade by blade, the reeds, the stones of the hills |
 | `statues.js` | the rams and the kings |
 | `light.js`, `light-code.js` | the Sun's shadows, the light that comes off the walls (reckoned beforehand, `art/light-*.pack`), the shafts of sun |
 | `arrive.js`, `pack.js` | what is asked for first, and how the bodies and the light are packed for the way |

@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The world opens before the bodies come** (`src/game/figure-soon.js`, `src/game/figures/told.js`).
+- **2026-12-25** (latest) — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
+  `src/game/city/CITY.md` "The year in the fields"). They were green paint on level ground. Now wheat, clover and flax stand in their own strips,
+  blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
+  western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
+
+- **2026-12-25** — **The world opens before the bodies come** (`src/game/figure-soon.js`, `src/game/figures/told.js`).
   A person's shape is the largest thing the game is made of, and over a slow phone connection everything waited behind it.
   Now the world opens first, a gathering of light stands where you will, and you take its place when your body is here: 4.4 s
   to the world and 6.7 s to the body, where both took 8.7 s (phone size, 1.6 Mb/s). Over a quick connection nothing looks
