@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
+- **2026-12-25** (latest) — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. Also in this update: a shell line waits a little longer for its
+  last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
   the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
   small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
   `<<becoming: thinking, a loom that never finishes its cloth>>` in a reply wishes for one; it is written on a turn of its own, as a hologram is, and up to

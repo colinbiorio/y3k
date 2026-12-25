@@ -61,7 +61,8 @@ export const EVENTS = [
   'compact.changed',
   // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
   'awake.changed',
-  'compact.changed', 'helpers.changed',
+  // lighter helpers (0.3.66): the model the helpers run on, as the person chose it
+  'helpers.changed',
   // the vendor's own event, for the debug drawer only
   'raw',
 ];

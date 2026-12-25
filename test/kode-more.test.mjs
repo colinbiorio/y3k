@@ -321,7 +321,7 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
 });
 
 await ok('the engine is 0.3.43 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.65');
+  assert.equal(VERSION, '0.3.66');
 });
 
 console.log('\nthe terms, and the sheets:');
@@ -429,6 +429,8 @@ await ok('helpers: nothing set until the person chooses; a choice is kept, said 
   const d = await room('helpers-theirs', { CLAUDE_CODE_SUBAGENT_MODEL: 'opus' });
   assert.equal((await spawnOf(d, 'helpers-theirs')).helperModel, 'opus');
   assert.equal(d.engine.hello().helpers.own, 'opus');
+  // (the last room of the file: its coder's first answer is kept in its folder, so wait for it before the folder goes)
+  await d.until(() => d.live.some((e) => e.type === 'provider.status' && Array.isArray(e.models)));
   d.done();
 });
 
