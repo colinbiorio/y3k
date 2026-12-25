@@ -2,9 +2,9 @@
 // or on the nearest water that will carry it, and from then on the world has it. A body walks into it, stands on it, shoves
 // it, hauls itself aboard, and weighs on it. What stands is kept, with where it is and which of its joints still hold, under
 // the place it belongs to; whoever keeps it (the browser now) is handed plain data and gives plain data back.
-import { cleanBuild, MATTER, MAX_PIECES } from '../../build.mjs';
+import { cleanBuild, MATTER, MAX_PIECES, wayOf } from '../../build.mjs';
 import { gives } from './bend.js';
-import { assemble, bodyOf, createPhysics, originOf, push, speedAt, wake, wane } from './physics.js';
+import { assemble, bodyOf, broadOf, createPhysics, originOf, push, speedAt, wake, wane } from './physics.js';
 import { light, poured, tinder } from './fire.js';
 import { add, dot, len, mul, mv, nearest, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
@@ -37,10 +37,12 @@ export function createThings({ wind = [0, 0, 0], site = 'void', floor = () => 0,
     const onto = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn), from = Math.max(p[1], under(x, z, turn)) + 1.15; let top = -Infinity, low = Infinity; const by = P.bodies.filter((b) => Math.hypot(b.p[0] - x, b.p[2] - z) < b.r + Math.hypot(hw, hd)); if (!by.some((b) => Math.hypot(hw, hd) < b.r * 0.6)) return top;
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const u = i / 2 * hw * 0.98, w = j / 2 * hd * 0.98, at = [x + c * u + s * w, from, z - s * u + c * w]; let y = -Infinity; for (const b of by) for (const o of b.at) { const h = ray(o, at, DOWN, 40); if (h) y = Math.max(y, from - h.t); } top = Math.max(top, y); low = Math.min(low, y); }
       return top - low < 0.04 ? top : -Infinity; };
+    // a mill is set to face the wind: the line its sails turn about, along it
+    const sail = d.turns?.findIndex((q, i) => list.some((x, k) => d.pieces[k].turn === i + 1 && broadOf(x))), way = sail >= 0 && wayOf(d.turns[sail]), blows = Math.hypot(wind[0], wind[2]) > 0.5 && way && Math.hypot(way[0], way[2]) > 0.7 ? Math.atan2(-wind[0], -wind[2]) - Math.atan2(way[0], way[2]) : null;
     let of = groups(list, joints); const t = { id: next++, name: d.name, design: d, t: 0, bodies: of.length, kg: Math.round(list.reduce((n, b) => n + b.m, 0)), broke: 0, q0: null, dry: false };
     const at = (x, y, z, turn) => { const q = qaxis([0, 1, 0], turn), o = sub([x, y, z], turned(q, mid)); t.q0 = q; return of.map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), o, q)); };
     const clear = (bs) => !bs.some((b) => P.bodies.some((c) => len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
-    let up = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, a + Math.PI]; };
+    let up = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, blows ?? a + Math.PI]; };
     if (d.on === 'water' && sea !== null) {
       // the nearest water, ahead first, deep enough for it to swim in
       const want = -Math.min(1.2, 0.22 + (hi[1] - lo[1]) * 0.35), y = sea - Math.min(0.12, (hi[1] - lo[1]) / 3);
@@ -118,7 +120,8 @@ export function createThings({ wind = [0, 0, 0], site = 'void', floor = () => 0,
       for (const k of all) { wake(k); k.v = add(k.v, add(mul(sub(to, k.v), Math.min(1, h * 14)), [0, P.here.g * h, 0])); k.w = mul(k.w, 1 - Math.min(1, h * 5)); } return;
     }
     const x = gripAt(), d = [x[0] - person.p[0], 0, x[2] - person.p[2]], l = len(d) || 1, far = l - held.d; if (far <= 0.02) return;
-    const u = mul(d, -1 / l), v = dot(speedAt(b, x), u), go = Math.min(2.2, far * 6); held.f = Math.max(0, Math.min(HAULS, (held.f || 60) + (v < go ? 260 : -900) * h)); const F = Math.min(held.f, Math.max(0, held.m * (go - v) * 6)); if (F) push(b, held.i, x, mul(u, F * h));
+    const u = mul(d, -1 / l), v = dot(speedAt(b, x), u), go = Math.min(2.2, far * 6); held.f = Math.max(0, Math.min(HAULS, (held.f || 60) + (v < go && !(b.load > 0.55) ? 260 : -900) * h));          // (who feels it creak eases off)
+    const F = Math.min(held.f, Math.max(0, held.m * Math.min(1.1, (go - v) * 6))); if (F) push(b, held.i, x, mul(u, F * h));
   }
   /** time passes. `person`: the body; `hands`: { push: [x, z] the way they press, paddle: [turn, ahead], yaw } */
   T.step = (dt, person = null, hands = {}) => {
