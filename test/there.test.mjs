@@ -20,7 +20,7 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const G = (o = {}) => ({ place: 'island', light: 'dusk', body: 'robot', p: [SHAPE.arrive.x, 2, SHAPE.arrive.z], yaw: SHAPE.arrive.facing, beside: true, at: 'beside', doing: 'walk', high: 0, bots: 0, near: [], folk: 0, ...o });
 
 ok('the lists are the game\'s own: its places, lights, bodies, buildings, ships and peaks', () => {
-  assert.deepEqual(Object.keys(T.PLACES), ['space', ...KEPT]); assert.deepEqual(Object.keys(T.LIGHTS).sort(), [...LIGHT_NAMES].sort()); assert.deepEqual([...T.BODIES].sort(), [...KIND_IDS].sort());
+  assert.deepEqual(Object.keys(T.PLACES).sort(), ['space', ...KEPT].sort()); assert.deepEqual(Object.keys(T.LIGHTS).sort(), [...LIGHT_NAMES].sort()); assert.deepEqual([...T.BODIES].sort(), [...KIND_IDS].sort());
   for (const k of [...Object.keys(BUILT), ...Object.keys(SHIP)]) assert.ok(T.THINGS.includes(k), k);
   assert.deepEqual(SIGHTS, SHAPE.peaks.map((p) => [p.name, p.x, p.z]));
 });

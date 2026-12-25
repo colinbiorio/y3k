@@ -62,12 +62,13 @@ import * as presences from './presences.mjs';
 import * as worn from './worn.mjs';
 import { left, forgetLeft } from './left.mjs';
 import { hours, forgetHours, allowed as hoursDoor, TOKEN as HOURS_TOKEN } from './hours.mjs';
+import { createEarthLight } from './src/game/earth/light.mjs';
 import { createFirstReplies, trimmed, FIRST_HINT, FIRST_MODEL, OUT_MAX } from './first-replies.mjs';
 import * as holograms from './holograms.mjs';
 import { composerSystem, HOLO_HINT } from './holograms.mjs';
 import { flowAsk, flowSystem } from './flow.mjs';
 import * as places from './places.mjs';
-import { mendAsk, PLACE_HINT, placeAsk, placeSystem } from './places.mjs';
+import { mendAsk, PLACE_HINT, placeAsk, placeSystem, standsIn } from './places.mjs';
 import { PLACE_MAX_TEXT, placeWhole, readPlace } from './src/place.mjs';
 import { FIRST_PLACES } from './src/first-places.mjs';
 import { HOLO_MAX_TEXT, holoWhole, publicHolo, moveName, readLiving, readHolo, readMoves } from './src/holo.mjs';
@@ -353,6 +354,8 @@ const LIFE_PUB_PATHS = new Set(['/api/life/publish', '/api/life/view', '/api/lif
 // The version that tarball is, so a page can tell a y3kode that is behind it
 // (Settings → Brain's "Update needed", y3k-code/update.mjs).
 const ENGINE_VERSION = (() => { try { return JSON.parse(readFileSync(join(CODE_DIR, 'package.json'), 'utf8')).version || null; } catch { return null; } })();
+// FIRST LIGHT (2026-12-25; src/game/earth/light.mjs): the ground of the Earth, made when somebody first comes to it, and kept
+const earthLight = createEarthLight({ dir: process.env.DATA_DIR || ROOT });
 const codeTokens = createDownloadTokens({ dataDir: process.env.DATA_DIR || ROOT });
 const APP_URL = (() => {
   const v = String(process.env.Y3K_APP_URL || '').trim();
@@ -481,10 +484,13 @@ const downloadHits = new Map();
 // files and sign-ins by seconds. A person signing in is a guest at that
 // moment anyway, so a crowd behind one address loses nothing it had before.
 const doorHits = new Map();
+// the squares of the ground a ship flies over (src/game/earth/): some fifty where it comes down, a few a second on the way, twice each
+const groundHits = new Map(), GROUND_MAX = 1500;
 function rateLimited(req, cls) {
   const now = Date.now();
   const source = rateBucket(req);
   if (cls === 'download') return overCeiling(downloadHits, RATE_MAX, source, now);
+  if (cls === 'ground') return overCeiling(groundHits, GROUND_MAX, source, now);
   if (cls === 'door') return overCeiling(doorHits, RATE_CHEAP_MAX, source, now);
   const c = RATE_CLASSES[cls] || RATE_CLASSES.paid;
   // signed in: the account's own ceiling first, and the address's flood
@@ -510,7 +516,7 @@ setInterval(() => {
   const now = Date.now();
   // every count, the feet's and the eye's too (left to the memory guard alone,
   // they could grow to RATE_MAP_MAX keys whose windows were long over)
-  for (const map of [downloadHits, doorHits, ...Object.values(RATE_CLASSES).flatMap((c) => [c.accounts, c.flood, c.guests])]) {
+  for (const map of [downloadHits, doorHits, groundHits, ...Object.values(RATE_CLASSES).flatMap((c) => [c.accounts, c.flood, c.guests])]) {
     for (const [k, e] of map) if (now > e.reset) map.delete(k);
   }
 }, RATE_WINDOW_MS).unref();
@@ -621,6 +627,7 @@ PAINT MODE IS ON — beyond the named palettes, you can also paint your field yo
 // turn (src/brain.js, src/tend.js): a name for the readout, or nothing — the
 // room lives in the browser, so the server knows it only when a page says.
 // …and the name of a place it made, or one written for anyone (src/place.mjs): `own:ID` is what a page calls it
+const placeText = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.text || FIRST_PLACES.find((p) => p.id === id)?.text || '' : '');
 const placeNamed = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.title || FIRST_PLACES.find((p) => p.id === id)?.title || '' : '');
 const roomName = (id) => (typeof id === 'string' && ENVIRONMENTS.find((e) => e.id === id)?.name) || null;
 const WORN_HINT = (w, room = null) => `
@@ -2273,6 +2280,7 @@ const server = http.createServer(async (req, res) => {
       const cls = req.method === 'POST' && /^\/api\/(auth\/(login|signup)|me\/delete)$/.test(reqPath) ? 'door'
         : /^\/api\/remote\/eye\//.test(reqPath) ? 'eye'
         : /^\/api\/world\/walk/.test(reqPath) ? 'walk'
+        : /^\/api\/earth\/\d/.test(reqPath) ? 'ground'
         : reqPath === '/api/code/engine.tgz' ? 'download'
         : readingReplies || reqPath === '/api/brain/catalog' ? 'cheap'
         : /^\/api\/(brain|hologram|flow|place|voice|tts|eleven|posts|phraszle\/(chat|guess)|code\/handoff|computer\/step|twenty)/.test(reqPath) ? 'paid' : 'cheap';
@@ -2379,6 +2387,19 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // THE GROUND OF THE EARTH, by squares of the web map; and somebody coming to a country, which is lit once and for all. Open to
+    // everyone who may walk there; it reads and keeps nothing of who asks.
+    if (reqPath.startsWith('/api/earth/')) {
+      const m = req.method === 'GET' && /^\/api\/earth\/(\d{1,2})\/(\d{1,5})\/(\d{1,5})$/.exec(reqPath);
+      if (m) {
+        try {
+          const b = await earthLight.square(+m[1], +m[2], +m[3]); if (!b) return json(404, { error: 'no such ground' });
+          return send(res, 200, b, { 'content-type': 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000, immutable' });
+        } catch (e) { if (!e.busy) console.error('[first light]', e.message); return json(503, { error: 'that ground could not be lit just now' }); }
+      }
+      if (req.method === 'POST' && reqPath === '/api/earth/light') { const b = await readJsonBody(req, 256); const r = earthLight.arrive(Number(b?.lat), Number(b?.lon), b?.body); return r ? json(200, r) : json(400, { error: 'no such place' }); }
+      return json(404, { error: 'not found' });
+    }
     if (req.method === 'GET' && req.url === '/api/health') {
       // No `brain` here any more: the site has none of its own to report
       // (nor a model, an effort or a voice account). What thinks for a person
@@ -4526,7 +4547,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/api/brain') {
-      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, there: thereAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, own: ownAsked, as: loadedFor, image, attached, paint, opening, presence: presenceHandle, tend, usage, oneShot, tier, wake, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, there: thereAsked, holo: holoAsked, watched, stood, naming: namingAsked, lived: livedAsked, alone, place, openUrl } = await readJsonBody(req, BRAIN_BODY_MAX);
       // a page loaded for another account (forAnother): it reloads, and nothing is read or written
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       // y3kode's own key asks for one thing: the moment it was just given, on the person's own sign-in
@@ -4740,7 +4761,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere)) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)
@@ -5366,7 +5387,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     if (req.method === 'POST' && req.url === '/api/brain/stream') {
       // The chat's attached picture is made to fit inside this before it is sent
       // (src/media-rules.mjs, CHAT_IMAGE_MAX).
-      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, there: thereAsked, holo: holoAsked, watched, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
+      let { messages, when, tz, key, provider, model, image, attached, paint, opening, presence: presenceHandle, own: ownAsked, as: loadedFor, room: roomHere, effort: askedEffort, ownModel: askedModel, browse, page, foreign, hands: handsAsked, wait: waitAsked, heard: heardAsked, sound: soundAsked, there: thereAsked, holo: holoAsked, watched, stood, naming: namingAsked, lived: livedAsked, first: firstAsked } = await readJsonBody(req, BRAIN_BODY_MAX);
       // as /api/brain: a page loaded for another account reloads, before the stream opens
       if (forAnother(req, loadedFor)) return json(409, RELOAD);
       messages = markMessages(messages, when);
@@ -5402,7 +5423,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere)) : '')   // what it can compose, and the movements it has
+          + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
         : GUEST_NAME;   // no presence speaking: the default name (the opening moment, too)

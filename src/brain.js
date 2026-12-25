@@ -702,7 +702,9 @@ const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
 // HOW THEY WATCHED THE HOLOGRAM IT MADE (holo-player.js seen), told with their next line. The page's player says it; null: nothing new.
-let watched = null, telling = null;
+let watched = null, telling = null, stood = () => null;
+/** Where the two of them have walked to in the place they are in (body.js walk): goes with a line, as words from the place itself. */
+export const setStood = (where) => { stood = where; };
 export const setWatched = (player) => { watched = player; };
 const watchedNow = () => (telling = watched?.seen() || null);
 // …and a line of theirs, as it goes out: a body in flow answers it too (holo-flow.js). A line in brackets is the page's own.
@@ -732,7 +734,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (HOLO_HINT)
+      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
@@ -972,7 +974,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && wait) body.wait = wait;
       if (browse && heard) { const { clip, ...h } = heard; body.heard = h; if (clip && !image) body.sound = clip; } // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
       if (browse && there) body.there = there; // where the two of them are in the game, when it is said there (there.mjs)
-      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse && holo) { body.holo = true; goesOut(text); const w = watchedNow(); if (w) body.watched = w; const s = stood(); if (s) body.stood = s; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)

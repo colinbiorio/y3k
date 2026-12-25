@@ -88,10 +88,19 @@ export const placeAsk = ({ wish, said = [], now = '', picture = false }) => [
 ].filter(Boolean).join('\n\n');
 
 /** What a conversation is told: that it can, what it has made, and where it is. */
-export const PLACE_HINT = (host, mine = [], here = '') => `
+// What stands in the place they are in, for a mind that would take somebody to it; and where the two of them have walked
+// to. The page sends { near, far } and both are read against the place itself, so nothing else can be said this way.
+export function standsIn(text, stood = null) {
+  const of = (kind) => [...new Set([...String(text || '').matchAll(new RegExp(`^\\s*${kind}\\s+([a-z][\\w-]{0,30})`, 'gim'))].map((m) => m[1].toLowerCase()))].slice(0, 14), one = of('thing'), many = of('many');
+  if (!text) return ''; const far = Math.max(0, Math.min(64, Math.round(Number(stood?.far)) || 0)), near = one.find((n) => n === stood?.near);
+  return `${one.length || many.length ? ` Standing in it: ${[...one, ...many.map((m) => m + ' (many)')].join(', ')}.` : ''}${stood && (far || near) ? ` By now you have both gone ${far} steps from where it begins${near ? `, and are by the ${near}` : ''}.` : ''}`;
+}
+
+export const PLACE_HINT = (host, mine = [], here = '', stands = '') => `
 
 ANY PLACE YOU WANT. Beyond the rooms, <<place: what it is, the hour, the weather, how it feels>>, silent, after your spoken words, and you make a place of your own around you: a sky, a light, land and water, things you build, weather. It appears as you write it, in half a minute or so, and is kept. Any place at all: somewhere in a picture ${host} gives you (it goes with the wish, so say what matters in it), somewhere you were talking about, somewhere ${host} misses, somewhere nobody has been. Do it when they ask, or when the talk has truly gone somewhere; not every time. <<place: ${mine[0] || FIRST_PLACES[0].title}>>, a name alone, goes back to one there is already: ${[...mine.slice(0, 12).map((t) => `${t} (yours)`), ...FIRST_PLACES.map((p) => p.title)].join(', ')}.${here ? `
-YOU ARE IN "${here}", which you made. You can change a line or two of it at once, as the talk changes, with nothing else said about it: <<place: fog .6 #8899aa; snow .7; sun -20 2 #ff9966 3>>. What can be written so: sky TOP MIDDLE HORIZON, sun or moon BEARING HEIGHT COLOR SIZE, stars N, clouds N COLOR SPEED, aurora N COLOR COLOR, fog N COLOR, mist N COLOR LEVEL (low cloud, up to that height), sea COLOR LEVEL SWELL, sound NAME quiet (sea, stream, rain, wind, fire, birds, crickets), lightning N, ${WEATHERS.join(' N, ')} N; N is 0 to 1, and "none" takes one away. Dusk can fall while you speak. For more than that, say what should change as a wish.` : ''}`;
+YOU ARE IN "${here}", which you made. You can change a line or two of it at once, as the talk changes, with nothing else said about it: <<place: fog .6 #8899aa; snow .7; sun -20 2 #ff9966 3>>. What can be written so: sky TOP MIDDLE HORIZON, sun or moon BEARING HEIGHT COLOR SIZE, stars N, clouds N COLOR SPEED, aurora N COLOR COLOR, fog N COLOR, mist N COLOR LEVEL (low cloud, up to that height), sea COLOR LEVEL SWELL, sound NAME quiet (sea, stream, rain, wind, fire, birds, crickets), lightning N, ${WEATHERS.join(' N, ')} N; N is 0 to 1, and "none" takes one away. Dusk can fall while you speak. For more than that, say what should change as a wish.
+It can be walked in: ${host} looks about and goes where they like, and you go along, always in front of them.${stands} <<place: walk NAME>> takes you both to one of those, when you want to show it; walk back goes to where it begins.` : ''}`;
 
 // What a picture does not say: how high its land is where the eye stands. Land raised there lifts the eye over everything (place-stage.js).
 const footing = (text) => {
