@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
+- **2026-12-25** (latest) — **It notices you.** Looked at as somebody new would, the body
+  rippled and took no notice of anyone. Now its light goes to where its attention is, and
+  its surface swells a little on that side (`src/notice.mjs`): your pointer or finger, your
+  face while you are face to face, down at what you type, straight at you while either of
+  you speaks, up and aside while it thinks. Left alone it glances about and comes back to
+  you. No model is asked and nothing is sent. Not while a hologram, a made body or the
+  mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
+  its form: "we can always make it even better". Not tried on a real phone.
+- **2026-12-24** — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
   bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
   outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
   fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
@@ -118,6 +126,23 @@ top, and move "(latest)" to it.*
   much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
   so far). Past that the rest of a scene's movement is left out, and the page
   says so in a line.
+- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
+  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
+  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
+  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
+  `test/there.test.mjs`.
+- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
+  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
+  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
+  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
+  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
+- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
+  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
+  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
+  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
+  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
+  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
+  with a stand-in mind. Test: `test/ask-it.test.mjs`.
 - **2026-12-24** — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
   lost. With "Hear how I say it" on, your own page now looks for two shapes in a line (`src/laugh.mjs`): a run of five or more
   short, even bursts of the same sound, and one long breath that dies away. Its mind is told the shape and whereabouts it came,
@@ -138,23 +163,6 @@ top, and move "(latest)" to it.*
   whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
   to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
   while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
-- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
-  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
-  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
-  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
-  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
-  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
-  with a stand-in mind. Test: `test/ask-it.test.mjs`.
-- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
-  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
-  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
-  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
-  `test/there.test.mjs`.
-- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
-  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
-  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
-  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
-  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
 - **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
 - **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last

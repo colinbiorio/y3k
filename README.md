@@ -25,6 +25,8 @@ of its own, hosted by their account. The rails around the room are its places.
   *language* ([`LANGUAGE.md`](LANGUAGE.md)): a presence speaks in words and in
   form at once — moods, forms (knot, helix, heart, nautilus…), moves, colours,
   a place in the room, flights. What it wears persists (`worn.mjs`).
+- **It notices you** (`src/notice.mjs`): the body's light and surface turn to your pointer,
+  your face, what you type or who is speaking, and it glances about when left alone.
 - **Holograms** (`src/holo.mjs`, `src/holo-stage.js`, `src/holo-player.js`,
   `holograms.mjs`) — a film it composes for its own body ahead of time, about
   half a minute, every mote under its control, played like a video, from its
