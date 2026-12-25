@@ -18,7 +18,7 @@
 //     everything, which y3kode never offers — so no "auto" here
 
 import { randomBytes } from 'node:crypto';
-import { spawnChild, stopChild, childEnv, resolveBin, run } from '../proc.mjs';
+import { spawnChild, stopChild, childEnv, resolveBin, run, versionOf } from '../proc.mjs';
 import { editPreview, writePreview, parseUnified, countChanges, previewable } from '../diff.mjs';
 import { capOutput, resultText } from './base.mjs';
 
@@ -62,8 +62,7 @@ export const isSessionId = (s) => typeof s === 'string' && SESSION.test(s);
 export async function detect({ override, env } = {}) {
   const bin = resolveBin('opencode', { override, env });
   if (!bin) return { installed: false };
-  const v = await run(bin, ['--version'], { env, timeout: 20000 });
-  return { installed: v.code === 0, bin, version: (v.stdout.match(/\d+\.\d+\.\d+/) || [null])[0] };
+  return versionOf(bin, { env, timeout: 20000 });
 }
 
 // Has the person added anything to OpenCode's own store? `opencode auth list`
