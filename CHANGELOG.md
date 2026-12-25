@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The links follow the repository to its new name** (`src/download-glyph.js`, `src/frequencies.js`,
+- **2026-12-25** (latest) — **The stand-in for Claude Code reads its lines in order** (`test/fakes/claude.mjs`). The test of a
+  stop pressed while Claude Code is still starting timed out once in the cloud. Each waiting line had a timer of its own, and
+  on a busy machine the second line could overtake the first, which a real Claude Code cannot do. They wait in one queue
+  now. y3kode did as it should, and is unchanged.
+- **2026-12-25** — **The links follow the repository to its new name** (`src/download-glyph.js`, `src/frequencies.js`,
   `desktop/README.md`, the desktop workflow's notes). It is `colinbiorio/yearthreethousand` now. GitHub forwards the old
   address, for as long as nothing new is made under it. The old name in the tests is only an example.
 
