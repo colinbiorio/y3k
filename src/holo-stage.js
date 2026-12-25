@@ -12,7 +12,7 @@
 //   a movement   a push on whatever the body is wearing: no form to go back to,
 //                because it never left it
 import * as THREE from 'three';
-import { HOLO_MAX_SCENES, SEAT, eyeAt, holoGlsl, isSo, goes, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
+import { HOLO_MAX_SCENES, SEAT, eyeAt, holoGlsl, isSo, goes, livingGlsl, moteAt, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
 import { MAKE_REACH, standOn } from './make.mjs';
 import { beatIn } from './holo-sound.mjs';
 import { BANDS as SONG_BANDS, ROWS as SONG_ROWS, createSong, pretend } from './song.mjs';
@@ -240,6 +240,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
   const at3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), front = new THREE.Quaternion();
 
   // ---- a film ------------------------------------------------------------
+  let plainOrb = null;
   let film = null, T = 0, playing = false, leaving = false, over = 0, life = 0;
   let onTick = null;
   let hold = false, lag = { k: -1, s: 0 }, slack = 0;       // slack: all the waiting there has been, for a sound that runs through the film. A scene kept waiting for its words goes on moving, past its own end
@@ -475,6 +476,15 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get touched() { return this.touchable && feel.near > 0.6; },
     /** Does the scene that is on answer a finger? */
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
+    /** The light of it, from a few of its motes, [r, g, b], each 0 to about 1, and `mid`, where the middle of that light is. For a world it stands in (game/drones-art.js). */
+    glimpse(n = 36) {
+      if (!film) return null;
+      let all = 0; const w = whereAt(film.holo, T), s = film.holo.scenes[w.k], part = film.parts.findLast((o) => o.scenes.includes(s)), i = part ? part.had.stand[part.scenes.indexOf(s)] : -1;
+      const at = i >= 0 ? part.had.seen[i].at : (plainOrb ||= standFor({ stand: 'orb' }, count)), o = [0, 0, 0, 0], sum = [0, 0, 0], mid = [0, 0, 0], heard = { voice: feel.voice, them: feel.them, near: 0, nx: 0, ny: 0, beat: 0, loud: song?.loud || 0, low: song?.low || 0, high: song?.high || 0, hit: song?.hit || 0 };
+      for (let k = 0; k < n; k++) { const id = Math.floor((k + 0.5) * count / n); at.put(id, o); const m = moteAt(s.lines, {}, { id, count, t: w.t, seconds: s.seconds, at: { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }, sense: heard }), l = Math.min(1.5, m.glow) * m.show * Math.min(1.5, m.size); m.c.forEach((v, j) => { sum[j] += v * l / n; }); all += l; mid[0] += m.x * l; mid[1] += m.y * l; mid[2] += m.z * l; }
+      if (all > 0) sum.mid = mid.map((v) => v / all);
+      return sum;
+    },
     /** What is heard, as it moves to it (song.mjs). */
     get song() { return song; },
     /** They have just spoken: whatever is on answers with a ring of light, at once. much: how strongly. */

@@ -48,7 +48,10 @@ export const leadFor = (first) => Math.max(8, Math.min(24, 5 + 2.5 * (first || 3
 /** Is it being written slower than it is watched? Then it is asked for less at a time. */
 export const isBrief = ({ took, seconds }) => took > 0 && seconds > 0 && seconds / took < 1.7;
 
-export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
+/** Said in the game: is it asked to perform in the sky? (It is agreed to first, as anywhere.) */
+export const asksForSky = (text) => /\b(?:drone|light|sky) ?show\b/i.test(text) || (/\b(?:perform|dance|play|flow|fly up|go up|rise|put on a show)\b/i.test(text) && /\bsky\b/i.test(text) && String(text).length < 90);
+
+export function createHoloFlow({ stage, fields, said, note, consent, here, enterRoom = () => {}, around = () => {}, strike = () => {}, room = () => null, sky = false, moves = () => ({}), talking = () => false, music = () => false, before = () => {}, refused = () => false, doc = document, now = () => performance.now() }) {
   const sound = createHoloSound(), QUIET = 'y3k.holo.quiet';
   let run = null, ui = null;
 
@@ -70,7 +73,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   // ---- beginning and ending -------------------------------------------------
   async function start() {
     if (run) { stop(); return false; }
-    if (!stage.able() || !here()) { note('It can flow from home, once it has a mind of its own.'); return false; }
+    if (!stage.able() || !here()) { note(sky ? 'It can go up into the sky once it has a mind of its own.' : 'It can flow from home, once it has a mind of its own.'); return false; }
     const yes = await consent();
     if (yes !== 'once' && yes !== 'always') return false;
     if (run || !here()) return false;
@@ -132,7 +135,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
     try {
       alive();
       const res = await fetch('/api/flow', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: mine.job.signal,
-        body: JSON.stringify({ agreed: true, room: room(), past, fresh, already, round: ((over ? endNow() : r.end)?.around || []).join(' | '), touched, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: said(), ...fields() }) });
+        body: JSON.stringify({ agreed: true, ...(sky ? { sky: sky() } : {}), room: room(), past, fresh, already, round: ((over ? endNow() : r.end)?.around || []).join(' | '), touched, been: r.been.slice(-24), brief: !!r.pace && isBrief(r.pace), said: said(), ...fields() }) });
       if (!(res.headers.get('content-type') || '').includes('event-stream')) { const j = await res.json().catch(() => ({})); if (refused(j)) { stop(); return; } why = j.why || 'none'; }
       else {
         const from = res.body.getReader(), dec = new TextDecoder(); let buf = '';
@@ -161,6 +164,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   const roomFrom = (home) => (n) => (/^(?:here|home|my (?:own )?place)$/i.test(n) ? home : roomOf(n));      // it goes away, and comes back
   function read(text, after = run.end) {
     const r = run, h = readHolo(text, { colorOf, roomOf: roomFrom(r.home), kept: moves(), after }), s = h?.scenes.at(-1); if (!s || h.scenes.length !== 1) return null;
+    if (sky) { s.eye = null; s.around = []; s.room = null; s.strikes = []; }      // in the game's own sky (game/drones.js): the world is there, and they stand where they stand
     r.end = s.end = h.end; s.strikes?.sort((a, b) => a - b);
     // what it has been, so that it is not that again: in its own words, or by what it built
     const been = s.say || [...text.matchAll(/(?:^|[|\s])([a-z][a-z0-9_]{2,15})\s*:\s*(?:ball|box|cone|tube|ring|sheet|word|math)\b/gi)].slice(0, 5).map((m) => m[1].toLowerCase()).join(' ');
@@ -219,7 +223,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   return {
     start, stop: () => stop(), draw,
     /** They said something: the field answers. */
-    said(text) { if (!run || !text) return; stirred(); stage.hear?.(1); const at_once = reflexOf(text); if (at_once) roundAt(`around ${at_once}`); ask(String(text), at_once); },
+    said(text) { if (!run || !text) return; stirred(); stage.hear?.(1); const at_once = sky ? '' : reflexOf(text); if (at_once) roundAt(`around ${at_once}`); ask(String(text), at_once); },
     get on() { return !!run; }, get left() { return run ? left() : 0; }, get count() { return run?.n || 0; },
   };
 }
