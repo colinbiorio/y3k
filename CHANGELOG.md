@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
+- **2026-12-25** (latest) — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+  whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
+  now says it did not load and gives the button back. Test: `test/later.test.mjs`.
+- **2026-12-25** — **Down into the giants** (`src/game/giants/`; GAME.md "Into the giants"). A ship can fall through the clouds of Jupiter,
   Saturn, Uranus and Neptune: from a sea of cloud under a black sky, down through three layers of it with clear air between, into brown dusk and
   then the dark, with the wind heard, far lightning, and thunder that comes after it. The weight and the heat of the air are worked out, and agree with
   the one probe that ever fell into Jupiter. At 22 bars the ship turns back by itself. Up and down now go by a giant's own flattened shape. All drawn
