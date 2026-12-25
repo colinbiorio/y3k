@@ -5,7 +5,7 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The coder can leave its person a line** (y3kode 0.3.62).
+- **2026-12-25** (latest) — **The coder can leave its person a line** (y3kode 0.3.63).
   Colin, 23 Dec: "if you run into a question that you deem askable, you can send
   me a text, and i can respond from anywhere". The presence that codes in kode
   has a tool, `tell` (`y3k-code/orb.mjs` TELL_TOOL): one sentence, up to 280
