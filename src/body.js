@@ -1127,6 +1127,8 @@ vec3 shapeApply(vec3 p, vec3 dir, float u, float t, float rnd, float az, float R
 
 const VERT = /* glsl */`
 
+uniform sampler2D uBehind; uniform float uBehindOn; varying vec2 vBehind;
+float behindAt(vec2 at) { return dot(texture2D(uBehind, at).rgb, vec3(0.2126, 0.7152, 0.0722)); }
 uniform float uDay; varying float vDay;
 uniform vec3 uNotice;
 uniform float uTime,uAmp,uFreq,uSize,uRadius,uAudio,uGlitch,uPlasma,uPointK;
@@ -1386,6 +1388,12 @@ void main(){
     vGuide.rgb *= mix(1.0, 0.62 + 0.46 * smoothstep(-1.3, 1.3, mv.z - modelViewMatrix[3].z), gW);   // nearer is brighter: what gives it depth
   }
   gl_Position=projectionMatrix*mv;
+  vBehind = vec2(0.0);      // how bright it is behind this mote, and behind the middle of the picture, which is one answer for them all
+#ifndef CARRY_OUT
+  if (uBehindOn > 0.0 && vGuide.a > 0.0) vBehind = vec2(behindAt(gl_Position.xy / gl_Position.w * 0.5 + 0.5), 0.2 * (behindAt(vec2(0.5)) + behindAt(vec2(0.3, 0.36)) + behindAt(vec2(0.7, 0.36)) + behindAt(vec2(0.3, 0.64)) + behindAt(vec2(0.7, 0.64))) + (aRand - 0.5) * 0.05);      // they do not all turn at the same moment as the sky does
+  // ink does not glow past its own edge as light does, so a far crowd by day was a faint haze on a phone: there each is a little larger
+  if (vBehind.x > 0.0 && gl_PointSize > 0.3) gl_PointSize = mix(gl_PointSize, max(gl_PointSize * 1.3, 2.6), vGuide.a * smoothstep(0.03, 0.15, vBehind.x));
+#endif
 
   // Independent per-node hue: a flowing field over the surface, widened by the
   // mood's hueRange. Bands wrap the body via the latitude sweep + the noise.
@@ -1467,7 +1475,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 
-uniform float uNoon; varying float vDay;
+uniform float uNoon; varying float vDay; varying vec2 vBehind;
 uniform float uDotFade,uPaint;
 // THE TRAIL'S TWO. uPre is 0 for the body and 1 for the trail pass: the trail
 // buffer accumulates with MAX, which ignores blend factors entirely, so its
@@ -1533,6 +1541,18 @@ void main(){
   // …and what a film paints is a colour there too: pale things in the sun were one white blot (25 Dec 2026, a biplane at noon)
   float sunlit = mix(vGuideE.x, min(vGuideE.x, 1.3) * mix(0.42, 0.78, vShade), 0.9 * uNoon * vGuide.a);
   col = mix(col, vGuide.rgb, vGuide.a) * sunlit;
+  // …and it is never lost in what is behind it (25 Dec 2026, a gold boat before a gold dawn). Where the two are nearly as bright as each other a
+  // mote goes away from it: up, while there is room above it, the more so what is pale or lit; and else down, to a deep ink of its own colour.
+  if (vBehind.x > 0.03) {
+    float own = dot(col, vec3(0.2126, 0.7152, 0.0722)), apart = max(own + 0.05, vBehind.x + 0.05) / (min(own, vBehind.x) + 0.05);
+    bool up = vBehind.y < mix(0.12, 0.34, dot(vGuide.rgb, vec3(0.2126, 0.7152, 0.0722))) + (vGuideE.x > 1.15 ? 0.08 : 0.0);
+    float want = up ? min(1.3, (vBehind.x + 0.05) * 2.6 - 0.05) : max(0.012, (vBehind.x + 0.05) / 3.2 - 0.05);
+    float hi = max(col.r, max(col.g, col.b)); vec3 hueOf = col / max(hi, 1e-3); if (!up) hueOf *= hueOf;
+    vec3 clear = hueOf * want / max(dot(hueOf, vec3(0.2126, 0.7152, 0.0722)), 0.12) * mix(0.8, 1.15, vShade);
+    // and before a bright sky a thing with little light in it is not a black one: it keeps as much of its colour as an ink has
+    float deep = up ? 0.0 : 1.0 - smoothstep(0.6, 1.0, own / max(1e-3, min(want, dot(vGuide.rgb, vec3(0.2126, 0.7152, 0.0722)) * 0.7)));
+    col = mix(col, clear, vGuide.a * max(deep, 1.0 - smoothstep(1.9, 3.0, apart)));
+  }
   alpha = mix(alpha, edge * 0.86 * smoothstep(0.0, 0.3, vGuideE.x), vGuide.a) * vGuideE.y;      // a painted mote with no light in it is not there: it was a black hole in the sky
   alpha=max(alpha, edge*vRibbon*0.85*vDim*(1.0-vGuide.a));   // ribbons glow even through faded dots — but not through a dimmed part
   // THE MEMORY, LIT. Placed HERE, after alpha exists — inserting it earlier
@@ -2864,6 +2884,7 @@ export function createBody(container) {
     uOffset: { value: new THREE.Vector3(0, 0, 0) },
     uScatter: { value: new THREE.Vector3(0, 2.4, 1.35) },   // amount, halfW, halfH — see SHAPE_GLSL
     uNotice: { value: new THREE.Vector3() },   // which way it attends, and how far it swells there (notice.mjs)
+    uBehind: { value: null }, uBehindOn: { value: 0 },             // what stands behind a film, small (place-stage.js behind)
     uNoon: { value: 0 }, uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
     uPre: { value: 0 }, uInk: { value: 1 },   // the body's own pass: unchanged
     // The shape stack. uShapeTime runs off a SHARED wall clock, not uTime:
@@ -4190,6 +4211,7 @@ export function createBody(container) {
     stage.step(step); envs.seenFrom(stage.pose, camera.position.z);
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
+    const back = stage.on ? envs.behind() : null; uniforms.uBehindOn.value = back ? 1 : 0; stage.day = lerp(stage.day, back ? envs.day() : 0, k); if (back) uniforms.uBehind.value = back;
     brandLayer.before();
     draw();
 
