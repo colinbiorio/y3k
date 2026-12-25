@@ -11,6 +11,13 @@ top, and move "(latest)" to it.*
   stayed there after the connection was back. Now the page itself says there is no connection, with a button to try again, and opens by
   itself the moment the device is back on a network. A part that will not come although there is a network asks for a fresh page. The
   societies are still opened where a device cannot draw the game. Tests: `test/later.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **Kites, swings, moorings and guy ropes** (`src/game/things/rope.js`, `rope-art.js`; GAME.md "What is tied"). Ask your AI for one.
+  A design has a new line, `cord`, that ties two places, or one place to a stake or to your hand. The board key sits you on a swing and lets go of a
+  kite; ahead swings you higher. A cloth on sloping ground lies along it, where a tent's ground sheet used to be made into a block of over a tonne.
+  A real Claude was asked for eight such things and all eight were built and held. Not tried on a phone. Test: `test/rope.test.mjs`.
+- **2026-12-25** — **The key takes a boat's paddle and its helm again** (`src/game/view.js` boardOrLeave). Since boats could be sailed the key
+  failed with an error on any boat, so nobody could paddle or steer one: it asked for the eye by a name that only a frame knows. The sailing had
+  been tried by calling the helm directly, never by the key. Now it has been tried by the key. Test: `test/sail.test.mjs`.
 - **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
   A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
   brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
@@ -43,18 +50,6 @@ top, and move "(latest)" to it.*
   small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
   that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
   y3kode is needed. Test: `test/kode-drop.test.mjs`.
-- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
-  `src/holo-worker.js`, `src/sound-ready.js`; `test/holo-code.test.mjs`). In a flow, and in the show in the game's sky, a picture was
-  now and then held for a twentieth of a second to most of a second. Four causes, found by recording what the page and the card did in
-  each long picture, and each mended where it was. (1) Every scene was a program of its own, and a card holds the page at the first use
-  of a program, for longer the longer it is: a scene is now read as data, by one program that is made ready once. A scene too long for
-  it (over 200 steps; the longest of 549 that real Claudes wrote had 92) is still a program of its own. (2) What is worked out about a
-  scene before it is shown is done in a worker, and on the page only where there is none. (3) Chromium holds the page while it opens the
-  speakers for the first time: they are opened by a silent, muted sound at the first press, and a film begins without waiting for them.
-  (4) The game asked every new program for its errors, which waits for it, and the show's motes were made for the wrong scene and made
-  again in the first picture. On an M2 Air, in 30 to 45 seconds of scenes never drawn before: at home the longest wait went from 749 ms
-  to 50 (a quiet moment); with the processor slowed to a quarter, waits over 50 ms went from ten to three. In the game (the Mac busy) one
-  of about 0.2 s is left at the very start, and after it the longest was 40 ms in the last run. Not measured on a real phone.
 - **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
   which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
   about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
