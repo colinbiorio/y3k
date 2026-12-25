@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A place can be walked in.** A place was seen from one
+- **2026-12-25** (latest) — **The game's own walk knows the new map** (`scripts/void-smoke.mjs`). The island walk still
+  expected two places on the map, and there are three since space opened. The ship walk now waits for the landing gear to
+  fold, which a busy machine draws slowly, before it looks. Nothing on the site changes.
+
+- **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):
   over its hills, among its trees, up to what stands in it, as far as 64 steps from
