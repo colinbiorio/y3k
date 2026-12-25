@@ -14,6 +14,7 @@ import { lookOf, ringOf } from '../stars/look.mjs';
 import { CUBE } from '../solar/milkyway.js';
 import { BODIES, AU, OBLIQUITY } from '../solar/ephemeris.js';
 import { sub, len, dot, unit } from './flight.mjs';
+import { lies } from './relief.mjs';
 
 const HERE = new URL('./', import.meta.url).href, SOLAR = new URL('../solar/', import.meta.url).href;
 const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -24,7 +25,7 @@ const AIRS = {
   earth: { H: 8 / 6371, ray: [0.046, 0.108, 0.265], dust: 0.02, tint: [1, 1, 1], g: 0.75, top: 9, glow: 0.5 },
   venus: { H: 5 / 6052, ray: [0.015, 0.02, 0.02], dust: 0.2, tint: [1, 0.93, 0.76], g: 0.7, top: 7 },
   mars: { H: 11 / 3390, ray: [0.002, 0.004, 0.01], dust: 0.14, tint: [1, 0.72, 0.5], g: 0.65, top: 6 },
-  titan: { H: 42 / 2575, ray: [0.05, 0.1, 0.24], dust: 1.5, tint: [1, 0.66, 0.26], g: 0.5, top: 9 },
+  titan: { H: 42 / 2575, ray: [0.02, 0.035, 0.07], dust: 1.5, tint: [1, 0.60, 0.17], g: 0.5, top: 9 },
   pluto: { H: 50 / 1188, ray: [0.0008, 0.0016, 0.0034], dust: 0.0008, tint: [0.7, 0.85, 1], g: 0.8, top: 5 },
   triton: { H: 14.5 / 1353, ray: [0.002, 0.004, 0.008], dust: 0.002, tint: [0.8, 0.9, 1], g: 0.8, top: 5 },
   uranus: { H: 28 / 25559, ray: [0.02, 0.09, 0.14], dust: 0.02, tint: [0.8, 1, 1], g: 0.5, top: 8 },
@@ -70,7 +71,7 @@ uniform sampler2D uMap, uMap2; uniform vec3 uMean; uniform float uMapIn, uRho, u
 uniform float uE, uLaw, uGrain; uniform vec3 uShine, uShineTo;
 uniform vec3 uRay, uTint; uniform float uDust, uH, uTop, uG, uGlow;
 uniform sampler2D uRing; uniform float uRingK, uRingIn, uRingOut, uRingW, uSunR; uniform bool uRinged;
-uniform float uTime; uniform vec3 uHue;
+uniform float uTime, uLie; uniform vec3 uHue; uniform int uWho;
 const float PI = 3.14159265;
 ${NOISE}${TONE}
 vec2 uvOf(vec3 P) { return vec2(atan(P.y, P.x) / (2.0 * PI) + 0.5, 0.5 - asin(clamp(P.z, -1.0, 1.0)) / PI); }
@@ -105,8 +106,16 @@ void main() {
       float spot = smoothstep(0.66, 0.74, noised(G * 9.0 + 3.0).x) * smoothstep(0.62, 0.3, abs(G.z)); col *= 1.0 - 0.6 * spot * smoothstep(0.1, 0.5, noised(G * 38.0).x + 0.4);
     } else {
       float lod = max(0.0, log2(max(1.0e-6, foot * uTexels / (2.0 * PI))));
+      // (Pluto's far side was taken from millions of km off, in strips whose edges cross each other: a blur, drawn as one)
+      if (uWho == 6) { float e = max(1.0 - smoothstep(0.17, 0.31, dot(G, vec3(-0.667, 0.062, 0.742))), 1.0 - smoothstep(-0.59, -0.48, G.z)); lod = max(lod, 5.0 * e); uv += e * 0.012 * vec2(noised(G * 14.0).x + 0.5 * noised(G * 37.0).x, noised(G * 14.0 + 9.0).x); }
       vec3 rho = mix(uMean, textureLod(uMap, uv, lod).rgb * uRho, uMapIn);
-      vec3 N = n; float wet = 0.0, cloud = 0.0, shade = 1.0;
+      vec3 N = n; float wet = 0.0, cloud = 0.0, shade = 1.0, lava = 0.0;
+      if (uLie > 0.0) {                                    // the lie of its ground (relief.mjs), and what no picture knows
+        vec4 m = textureLod(uMap2, uv, max(0.0, log2(max(1.0e-6, foot * float(textureSize(uMap2, 0).x) / (2.0 * PI))))); float k = uMapIn > 0.0 ? clamp(m.b * 2.0 - 1.0, 0.0, 1.0) : 0.0, seam = 4.0 * k * (1.0 - k);
+        if (uMapIn > 0.0 && seam > 0.02) rho = mix(rho, mix(uMean, textureLod(uMap, uv, max(lod, 5.5 * seam)).rgb * uRho, uMapIn), uLie);          // two pictures meet there: their edge is made soft
+        if (uWho == 5) lava = m.a * uLie; else rho = mix(rho, rho * mix(m.a * 2.0, 1.0, k), uLie);
+        vec3 e = normalize(vec3(-G.y, G.x, 1.0e-6)), nn = cross(G, e); vec2 s = (m.rg * 2.0 - 1.0) * uLie * (0.55 + 0.45 * (1.0 - k)); N = normalize(e * s.x + nn * s.y + n * sqrt(max(0.05, 1.0 - dot(s, s))));
+      }
       if ((uKind == 3 || uKind == 6) && uMapIn > 0.0) {    // the Moon's own relief, and that of a world made for its star
         vec3 e = normalize(vec3(-G.y, G.x, 1.0e-6)), nn = cross(G, e); vec2 s = textureLod(uMap2, uv, max(0.0, lod - 1.0)).rg * 2.0 - 1.0; N = normalize(e * s.x + nn * s.y + G * sqrt(max(0.0, 1.0 - dot(s, s))));
       }
@@ -131,6 +140,19 @@ void main() {
         float s = 1.0 - smoothstep(0.1, 0.5, foot * 160.0), a = noised(G * vec3(26.0, 26.0, 150.0)).x, c = noised(G * vec3(60.0, 60.0, 340.0) + a * 1.7).x;
         rho *= 1.0 + 0.05 * s * c + 0.03 * noised(G * vec3(3.0, 3.0, 34.0)).x;
       }
+      if (uWho == 1) {                                     // Venus: the tops of its clouds, drawn out westward from its middle toward both poles
+        float la = abs(G.z), lo = atan(G.y, G.x) + 1.7 * la * la + uTime * 0.00002; vec3 c = vec3(cos(lo), sin(lo), G.z);
+        float a = noised(c * vec3(1.4, 1.4, 4.5) + 3.0).x, f = noised(c * vec3(4.0, 4.0, 16.0) + a * 1.3).x, h = noised(c * vec3(13.0, 13.0, 60.0) + f * 1.2).x * (1.0 - smoothstep(0.1, 0.5, foot * 40.0));
+        float t = 0.55 * a + 0.35 * f + 0.16 * h; rho *= vec3(1.0) + t * vec3(0.05, 0.09, 0.17); rho = mix(rho, uMean * vec3(1.05, 1.06, 1.1), smoothstep(0.86, 0.95, la) * 0.7);
+      } else if (uWho == 2) {                              // Titan: haze; its winter half a little darker, a hood over its pole
+        rho *= 1.0 + 0.05 * tanh(G.z * 4.0) + 0.015 * noised(G * vec3(2.0, 2.0, 9.0)).x; rho *= vec3(1.15, 0.95, 0.60) * mix(vec3(1.0), vec3(0.80, 0.74, 0.72), smoothstep(0.82, 0.93, G.z));
+      } else if (uWho == 3) {                              // Uranus: nearly smooth, one pole paler
+        rho *= mix(vec3(0.97, 0.98, 1.0), vec3(1.16, 1.08, 1.03), smoothstep(0.35, 0.85, G.z)); rho *= 1.0 + 0.018 * noised(vec3(0.0, 0.0, G.z * 9.0) + 2.0).x;
+      } else if (uWho == 4) {                              // Neptune: soft bands, a dark storm, and the white clouds that ride over it
+        float z = G.z, w1 = noised(G * vec3(5.0, 5.0, 40.0) + 1.0).x; rho *= vec3(1.0) + (0.09 * noised(vec3(0.5, 0.5, z * 7.0)).x + 0.03 * w1) * vec3(1.3, 1.0, 0.7);
+        float lo = atan(G.y, G.x) - 0.6, la = asin(clamp(z, -1.0, 1.0)) + 0.36; vec2 q = vec2(lo / 0.30, la / 0.13); float spot = exp(-pow(dot(q, q), 2.0)); rho *= mix(vec3(1.0), vec3(0.60, 0.70, 0.84), spot);
+        float str = noised(G * vec3(9.0, 9.0, 90.0) + 5.0).x, wisp = smoothstep(0.35, 0.8, str + 0.25 * noised(G * vec3(30.0, 30.0, 260.0)).x) * (exp(-pow((la + 0.17) / 0.035, 2.0)) * exp(-pow(lo / 0.5, 2.0)) * 1.6 + 0.5 * exp(-pow((z + 0.55) / 0.07, 2.0)) + 0.4 * exp(-pow((z - 0.42) / 0.06, 2.0))); rho = mix(rho, vec3(0.85, 0.9, 0.95), clamp(wisp, 0.0, 0.75));
+      }
       float mN = dot(N, uSun), lit = smoothstep(-0.02, 0.06, mu0);
       vec3 sun = vec3(1.0), up = vec3(0.0);
       if (uH > 0.0) { sun = sunAt(G * 1.00001); up = (vec3(1.0) - exp(-uRay * 2.0)) * smoothstep(-0.12, 0.25, mu0) * 0.3; }
@@ -142,6 +164,7 @@ void main() {
       }
       L += rho * uShine * max(0.0, dot(n, uShineTo));      // its planet's light on its dark side
       col = L * uE * uHue;
+      if (lava > 0.0) col += vec3(1.3, 0.34, 0.05) * lava * 0.8 * (1.0 - 0.7 * smoothstep(-0.05, 0.2, mu0));      // Io's: it is seen from space by night
       if (uKind == 6) { float hot = (1.0 - textureLod(uMap, uv, lod).a) * uMapIn; col += vec3(1.5, 0.36, 0.05) * hot * hot * 0.9; }      // what is molten gives its own light
     }
   }
@@ -288,14 +311,14 @@ export function createSky3({ renderer, lite = false } = {}) {
   function dress(W, f) { W.pics = f.pics; W.mean = f.mean; W.u.uMean.value.set(...f.mean); W.u.uTexels.value = f.w; if (W.u.uGrain.value) W.u.uGrain.value = f.w / (W.u.uKind.value === 2 ? 2.5 : 9); }
   /** another star's worlds: what was made for these is let go */
   let warm = null;      // one is kept, unseen, so that the shader they share is not let go and made again
-  function forget() { for (const W of worlds.values()) { if (!warm) { warm = W.mesh; warm.visible = false; continue; } scene.remove(W.mesh); W.mesh.material.dispose(); gone.splice(gone.indexOf(W.mesh.material), 1); W.own?.dispose(); } worlds.clear(); for (const f of faces.values()) for (const x of f.pics) x.t.dispose(); faces.clear(); }
+  function forget() { for (const W of worlds.values()) { if (!warm) { warm = W.mesh; warm.visible = false; continue; } scene.remove(W.mesh); W.mesh.material.dispose(); gone.splice(gone.indexOf(W.mesh.material), 1); W.own?.dispose(); W.lie?.t.dispose(); } asked.clear(); worlds.clear(); for (const f of faces.values()) for (const x of f.pics) x.t.dispose(); faces.clear(); }
   function world(b) {
     let W = worlds.get(b.id); if (W) return W;
     const L = b.look ? lookOf(b) : null, M = GLOBE_MAPS[b.id], air = L ? L.air : AIRS[b.id], sun = b.kind === 'star', u = { uBox: { value: new THREE.Vector4() }, uTurn: { value: new THREE.Matrix3() }, uO: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector3(1, b.radii[0] / b.radii[1], b.radii[0] / b.radii[2]) }, uSun: { value: new THREE.Vector3(0, 0, 1) }, uC: { value: 1 }, uPix: { value: 1e-3 }, uR: { value: b.r },
       uKind: { value: L ? L.kind : sun ? 1 : b.id === 'earth' ? 2 : b.id === 'moon' ? 3 : b.giant ? 4 : ['venus', 'titan'].includes(b.id) ? 5 : 0 }, uFar: { value: true }, uMap: { value: white }, uMap2: { value: white }, uMean: { value: new THREE.Vector3(...(L ? L.mean : b.id === 'earth' ? [0.05, 0.09, 0.16] : b.id === 'moon' ? MOON_MAPS.rhoMean : M ? M.rhoMean.map((x, i) => x * (b.id === 'venus' ? [1.06, 0.98, 0.8][i] : 1)) : [1, 1, 1])) }, uMapIn: { value: 0 }, uRho: { value: b.id === 'earth' ? 1 : b.id === 'moon' ? MOON_MAPS.RHO_MAX : M ? M.RHO_MAX : 1 }, uTexels: { value: 2048 },
       uE: { value: 1 }, uLaw: { value: L ? L.law : b.id === 'earth' ? 1 : M && M.law === 'minnaert' ? M.k : 0 }, uGrain: { value: 0 }, uShine: { value: new THREE.Vector3() }, uShineTo: { value: new THREE.Vector3(0, 0, 1) },
       uRay: { value: new THREE.Vector3(...(air ? air.ray : [0, 0, 0])) }, uTint: { value: new THREE.Vector3(...(air ? air.tint : [1, 1, 1])) }, uDust: { value: air ? air.dust : 0 }, uH: { value: air ? air.H : 0 }, uTop: { value: air ? air.top : 0 }, uG: { value: air ? air.g : 0 }, uGlow: { value: air?.glow ?? 0.8 },
-      uRing: { value: white }, uRingK: { value: 0 }, uRingIn: { value: RING.in }, uRingOut: { value: RING.out }, uRingW: { value: RING.wpScale }, uSunR: { value: 0 }, uRinged: { value: b.id === 'saturn' || !!L?.ring }, uTime: { value: 0 }, uHue: { value: new THREE.Vector3(1, 1, 1) } };
+      uRing: { value: white }, uRingK: { value: 0 }, uRingIn: { value: RING.in }, uRingOut: { value: RING.out }, uRingW: { value: RING.wpScale }, uSunR: { value: 0 }, uRinged: { value: b.id === 'saturn' || !!L?.ring }, uTime: { value: 0 }, uLie: { value: 0 }, uWho: { value: L ? 0 : ['', 'venus', 'titan', 'uranus', 'neptune', 'io', 'pluto'].indexOf(b.id) }, uHue: { value: new THREE.Vector3(1, 1, 1) } };
     let own = null; if (L?.ring) { const S = ringOf(b.look); own = new THREE.DataTexture(S.bytes, S.n, 1, THREE.RGBAFormat); own.magFilter = THREE.LinearFilter; own.minFilter = THREE.LinearMipmapLinearFilter; own.generateMipmaps = true; own.needsUpdate = true; gone.push(own); u.uRing.value = own; u.uRingIn.value = L.ring[0]; u.uRingOut.value = L.ring[1]; }
     else if (u.uRinged.value) u.uRing.value = ringTex();
     // the grain begins where the map ends (a map 2,048 across holds 326 waves a radian); with no map, from the large
@@ -309,7 +332,21 @@ export function createSky3({ renderer, lite = false } = {}) {
     else if (id === 'moon') W.pics = [picture(SOLAR + MOON_MAPS.albedo.file), picture(SOLAR + MOON_MAPS.relief.file, false)];
     else if (M?.file) { W.pics = [picture(SOLAR + M.file)]; W.u.uTexels.value = M.w; } else W.pics = [];
   }
-  const TURN = new THREE.Matrix3(), EYE = new THREE.Matrix3(), COL = new THREE.Matrix3(), V = new THREE.Vector3(), read = { shown: [], light: 0 };
+  // the lie of a world's ground, asked for once it is a few score pixels wide; the six last looked at are kept
+  let reader = null, turns = 0; const asked = new Set();
+  function lie(W) {
+    const id = W.b.id; if (asked.has(id) || !lies(id)) return; asked.add(id);
+    try {
+      if (!reader) { reader = new Worker(new URL('./relief-worker.js', import.meta.url), { type: 'module' }); reader.onerror = () => { reader?.terminate(); reader = null; }; reader.onmessage = ({ data: m }) => {
+        const V = worlds.get(m.id); if (m.failed || !V) { asked.delete(V ? '' : m.id); return; }
+        const x = new THREE.DataTexture(m.data, m.w, m.h, THREE.RGBAFormat); x.wrapS = THREE.RepeatWrapping; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = 4; x.onUpdate = () => { x.image = { data: null, width: m.w, height: m.h }; x.onUpdate = null; }; x.needsUpdate = true; renderer.initTexture?.(x);
+        V.lie?.t.dispose(); V.lie = { t: x, used: ++turns, whole: m.last }; if (m.last) read.lies.push(m.id);
+        const kept = [...worlds.values()].filter((q) => q.lie?.whole).sort((a, b) => a.lie.used - b.lie.used); while (kept.length > 6) { const q = kept.shift(); q.lie.t.dispose(); q.lie = null; q.u.uLie.value = 0; q.u.uMap2.value = white; asked.delete(q.b.id); }
+      }; }
+      const M = GLOBE_MAPS[id]; reader.postMessage({ id, url: M?.file ? SOLAR + M.file : null, w: lite ? 512 : 1024 });
+    } catch { /* it is drawn without */ }
+  }
+  const TURN = new THREE.Matrix3(), EYE = new THREE.Matrix3(), COL = new THREE.Matrix3(), V = new THREE.Vector3(), read = { shown: [], light: 0, lies: [] };
   let gain = 1, starK = 1, used = 0;
   // is another body between the eye and this one
   const hidden = (sys, at, b, o, d) => sys.list.some((x) => { if (x === b) return false; const p = sub(x.at, at), k = dot(p, o) / d; return k > 0 && k < d && dot(p, p) - k * k < x.r * x.r; });
@@ -359,13 +396,13 @@ export function createSky3({ renderer, lite = false } = {}) {
         // a moon's night is lit by its planet's day, and a planet's a little by nothing
         const p = sys.by[b.parent]; if (p && p !== sys.star) { const c = sub(p.at, b.at), pd = len(c), pl = (1 - dot(unit(c), unit(b.at).map((x) => -x))) / 2, m = world(p).mean, f = 0.67 * (p.r / pd) ** 2 * pl * 3; u.uShine.value.set(m[0] * f, m[1] * f, m[2] * f); u.uShineTo.value.set(...[0, 1, 2].map((q) => (F[3 * q] * c[0] + F[3 * q + 1] * c[1] + F[3 * q + 2] * c[2]) / pd)); }
       }
-      if (W.pics?.length && W.pics.every((x) => x.ready)) { u.uMap.value = W.pics[0].t; if (W.pics[1]) u.uMap2.value = W.pics[1].t; u.uMapIn.value = Math.min(1, u.uMapIn.value + (dt > 0 ? dt / 0.6 : 1)); }
+      if (W.pics && !W.b.look && row.px > 60) lie(W); if (W.pics?.length ? W.pics.every((x) => x.ready) : W.lie) { if (W.pics[0]) u.uMap.value = W.pics[0].t; if (W.pics[1]) u.uMap2.value = W.pics[1].t; if (W.lie) { u.uMap2.value = W.lie.t; W.lie.used = ++turns; u.uLie.value = Math.min(1, u.uLie.value + (dt > 0 ? dt / 0.8 : 1)); } if (W.pics.length) u.uMapIn.value = Math.min(1, u.uMapIn.value + (dt > 0 ? dt / 0.6 : 1)); }
     });
     glareU.uAmt.value = clear * faint * 1.05 * Math.min(1, 0.35 + 0.65 * Math.pow(AU1 / dSun, 0.35)); glareU.uTo.value.set(s.v[0] / s.d, s.v[1] / s.d, s.v[2] / s.d); glareU.uDisc.value = sys.star.r / dSun; glare.visible = clear * faint > 0.001 && s.v[2] < s.d * 0.3;
     read.light = clear * faint; read.gain = gain; read.rows = rows;
     renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam);
     return read;
   }
-  function dispose() { forget(); for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
+  function dispose() { reader?.terminate(); reader = null; for (const W of worlds.values()) W.lie?.t.dispose(); forget(); for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
   return { draw, dispose, read, face, forget, layer: { put, mat, eyeU, vert: POINT_V, frag: POINT_F, gone, off: (o) => scene.remove(o) } };
 }

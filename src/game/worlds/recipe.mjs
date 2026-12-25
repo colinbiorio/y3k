@@ -112,7 +112,7 @@ export function createRecipe(id, M, B = WORLDS[id]) {
         for (let e = -1; e <= 1; e++) {
           const i = ((i0 + e) % n + n) % n, is = cell(o, j, i, 3); if (is > B.many) continue; const size = cell(o, j, i, 0), W = L * 0.25 * 2 ** size; if (W < S * 2.2) continue;
           const dy = y - (j + cell(o, j, i, 1)) * L; if (Math.abs(dy) > W) continue; let dl = lo - ((i + cell(o, j, i, 2)) / n * TAU - Math.PI); if (dl > Math.PI) dl -= TAU; else if (dl < -Math.PI) dl += TAU; const dx = dl * R * c, r = Math.sqrt(dx * dx + dy * dy) / (W / 2); if (r >= 2) continue;
-          if (is > B.many * Math.min(1, (old / W) ** 1.1)) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
+          if (is > B.many * Math.min(1, (old / W) ** (M.wide ? 0.5 : 1.1))) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
           h += (B.cup && W > B.cup ? bowlAt(r, 0.2 * B.cup * B.deep * (W / B.cup) ** 0.3 * (0.25 + 0.75 * f), 0.035 * B.cup * B.deep * (W / B.cup) ** 0.4 * f, f > 0.3 ? 0.06 * B.cup * B.deep * f : 0) : craterAt(r, W, f, B.deep)) * k; if (f > 0.4) fresh = Math.max(fresh, (f - 0.4) / 0.6 * Math.max(0, 1 - r / 2) * Math.min(1, W / 60));
         }
       }
