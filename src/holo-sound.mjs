@@ -16,6 +16,7 @@
 // scene's lines is 1 as a note is struck and dies away with it. The second half
 // plays it, softer while words are said. test/holo-sound.test.mjs.
 // ============================================================================
+import { speakers } from './sound-ready.js';
 export const STRUCK = ['bell', 'glass', 'pluck', 'keys', 'drum', 'tick', 'heart'];
 export const HELD = ['pad', 'strings', 'choir', 'flute', 'bass', 'hum'];
 export const WEATHER = ['wind', 'sea', 'rain', 'fire', 'stream', 'birds', 'crickets'];
@@ -123,7 +124,7 @@ const RELEASE = { pad: 1.6, strings: 0.7, choir: 1.1, flute: 0.25, bass: 0.3, hu
 
 /** make(): the audio context, asked for at the press. level: how loud all of it is (a place is quieter than a film). */
 export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)(), level = 1 } = {}) {
-  let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null;
+  let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null, wanted = false;
   function open() {
     if (ctx) return ctx;
     ctx = make();
@@ -251,9 +252,13 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
   }
   return {
     /** In the press that begins it: a browser lets a page be heard only from one. */
-    start() { clearTimeout(sleep); try { open(); const r = ctx.resume?.(); r?.catch?.(() => {}); } catch (e) { console.warn('[sound]', e); ctx = null; } },
+    start() {
+      clearTimeout(sleep); wanted = true;
+      const w = !ctx && speakers(); if (w) { w.then(() => { if (wanted && !ctx) this.start(); }); return; }      // it goes on without a sound for a moment, and does not stop for one
+      try { open(); const r = ctx.resume?.(); r?.catch?.(() => {}); } catch (e) { console.warn('[sound]', e); ctx = null; }
+    },
     at,
-    stop() { if (!ctx) return; hush(1.2); clearTimeout(sleep); sleep = setTimeout(() => { ctx?.suspend?.(); }, 5000); },
+    stop() { wanted = false; if (!ctx) return; hush(1.2); clearTimeout(sleep); sleep = setTimeout(() => { ctx?.suspend?.(); }, 5000); },
     /** The page is not being looked at: no film goes on, so no chord does either. */
     away(on) { if (!ctx) return; if (on) { hush(0.1); setTimeout(() => { if (document.hidden) ctx.suspend(); }, 300); } else { clearTimeout(sleep); ctx.resume(); } },
     set quiet(on) { quiet = !!on; if (!ctx) return; ear.gain.setTargetAtTime(quiet ? 0 : 1, ctx.currentTime, 0.04); if (quiet && !taking) hush(0.15); },

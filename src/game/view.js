@@ -159,6 +159,8 @@ function tip(figure, at, yaw, k, roll = 0, ship = null) {
 }
 
 // what stays for the next visit: the canvas and its programs, the void, the figure, the body where it stood
+// a broken program must still say so where somebody is looking for it: in a browser that is driven, or with ?debug
+const proving = () => !!navigator.webdriver && !globalThis.y3kTimed || /[?&]debug\b/.test(location.search);
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
@@ -168,6 +170,7 @@ function stage(lite, st) {
   if (!kept?.renderer) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });       // edges smoothed, whatever else is plain
     renderer.toneMapping = THREE.NoToneMapping;
+    renderer.debug.checkShaderErrors = proving();          // three asks after each program at its first use, and waits for the answer: a held frame each time (as body.js)
     // the canvas takes the keys: it is focused when the void opens, so the jump key is the body's and not
     // a second press of whatever button brought the person here
     const cv = renderer.domElement; cv.tabIndex = 0; cv.setAttribute('role', 'application');

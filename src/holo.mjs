@@ -50,7 +50,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // the same thing, one for the card and one for the tests and the rehearsal.
 const S = (n) => (Number.isFinite(n) ? n : 0);
 const smooth = (a, b, x) => { const u = clampN((x - a) / (Math.abs(b - a) < 1e-5 ? 1e-5 : b - a), 0, 1); return u * u * (3 - 2 * u); };
-const FN = {
+export const FN = {
   sin: [1, Math.sin, 'sin'], cos: [1, Math.cos, 'cos'], tan: [1, (a) => clampN(Math.tan(a), -50, 50), 'hTan'],
   atan: [2, Math.atan2, 'hAtan'], abs: [1, Math.abs, 'abs'], sign: [1, Math.sign, 'sign'], floor: [1, Math.floor, 'floor'],
   fract: [1, (a) => a - Math.floor(a), 'fract'], sqrt: [1, (a) => Math.sqrt(Math.max(0, a)), 'hSqrt'], exp: [1, (a) => Math.exp(Math.min(20, a)), 'hExp'],
@@ -157,7 +157,7 @@ export function readExpr(src, vars = new Set(), cost = { nodes: 0, noise: 0 }) {
 // ---- the ways ----------------------------------------------------------------
 // A line through a few points, smooth, that things travel along: said by itself (way NAME: points), or any tube that was built
 // and named. Kept as even steps along it, so that half way is half way, for the card, for the rehearsal and for the eye.
-const WAY = 24, WAYS_MAX = 8;
+export const WAY = 24; const WAYS_MAX = 8;
 const ABOUT = '(?:\\s+about\\s+(?:((?:-?[\\d.]+[\\s,]+){2}-?[\\d.]+)|([a-z]\\w*)))?$';
 const bend = (a, b, c, d, u) => { const v = u * u, w = v * u; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * v + (3 * b - a - 3 * c + d) * w); };
 export function wayOf(n) {
@@ -576,7 +576,7 @@ function asFn(e) {
     case '&&': return (m) => { const p = x(m), q = y(m); return +(p > 0.5 && q > 0.5); }; default: return (m) => { const p = x(m), q = y(m); return +(p > 0.5 || q > 0.5); };
   }
 }
-const RGB = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
+export const RGB = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255);
 const NEXT = { x: ['y', 'z'], y: ['z', 'x'], z: ['x', 'y'] };
 /** How much of a movement is on, s its progress: nothing at either end, so it begins and ends wherever the body is. */
 export const swell = (s) => smooth(0, 0.14, s) * (1 - smooth(0.7, 1, s));
@@ -745,7 +745,7 @@ void do_${m.name}(float t, float uI, vec3 uR, float part, inout vec3 P0, inout v
   if(!(dot(P,P)<1e6)) P=P0;
   P0=mix(P0,P,e); C0=mix(C0,C,e); E0=mix(E0,E,e); H0=mix(H0,H,e); K0=max(K0,K*e);
 }`;
-const LIB = /* glsl */`
+export const LIB = /* glsl */`
 float gBeat = 0.0;
 float hSq(float a){return a*a;}
 float hDiv(float a,float b){return a/(abs(b)<1e-5?(b<0.0?-1e-5:1e-5):b);}
@@ -771,7 +771,7 @@ vec3 hRide(vec3 a,vec3 b,vec3 c,vec3 d,float g,vec3 o){vec3 A=c-a,B=2.0*a-5.0*b+
   vec3 p=b+0.5*(A*g+B*g*g+C*g*g*g),f=0.5*(A+2.0*B*g+3.0*C*g*g);f/=max(length(f),1e-6);vec3 z=cross(f,vec3(-0.05,1.0,0.0));z/=max(length(z),1e-6);return p+f*o.x+cross(z,f)*o.y+z*o.z;}
 vec3 hWheel(vec2 h){vec3 k=abs(fract(h.xxx+vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);return mix(vec3(1.0),clamp(k-1.0,0.0,1.0),clamp(h.y,0.0,1.0));}`;
 // what is heard: a row of sixteen bands for each of the last moments, round and round (song.mjs)
-const SONG_LIB = `uniform highp sampler2D uSong; uniform float uSongAt, uSongOn; uniform vec4 uMusic;
+export const SONG_LIB = `uniform highp sampler2D uSong; uniform float uSongAt, uSongOn; uniform vec4 uMusic;
 float hSong(float f,float ago){return textureLod(uSong,vec2((clamp(f,0.0,1.0)*${SONG_BANDS - 1}.0+0.5)/${SONG_BANDS}.0,fract((uSongAt-1.0-clamp(ago,0.0,3.0)*${SONG_RATE}.0+0.5)/${SONG_ROWS}.0)),0.0).r;}`;
 const usedBy = (scenes, moves) => [...new Set(scenes.flatMap((s) => s.lines.filter((l) => l.op === 'do').map((l) => l.name)))].filter((n) => moves[n]);
 /** The scenes as shader functions, and `hScene(k, …)` to call the k-th. */
@@ -799,4 +799,4 @@ export function whereAt(holo, T) {
 }
 
 // The arithmetic by itself, for places (place.mjs): on the card, here, and what the card needs to know for it.
-export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB };
+export { gl as exprGlsl, value as exprValue, LIB as EXPR_LIB, GL as WHERE };
