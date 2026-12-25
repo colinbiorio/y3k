@@ -6812,6 +6812,22 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 }
 /* the thumbs are put away while a body is chosen: on a phone the sheet stands where they do */
 body:has(#game-body:not([hidden])) .game-touch { display: none; }
+/* THE SHIPYARD (src/game/shipyard.js) stands where the body sheet does and is made of its rows. The room round it is the
+   sheet's own, to be dragged: the ship in it turns. The game's own words and buttons are put away meanwhile. */
+#game-yard { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; justify-content: flex-end; touch-action: none; cursor: grab; }
+#game-yard:active { cursor: grabbing; }
+#game-yard .sheet { cursor: auto; touch-action: auto; width: min(408px, 94vw); max-height: min(820px, calc(100vh - 28px)); margin-right: max(14px, env(safe-area-inset-right, 0px));
+  background: rgba(15, 17, 23, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; display: flex; flex-direction: column; overflow: hidden; }
+#game-yard .sheet-head { flex: none; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#game-yard .sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.yard-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+.yard-kind { flex-direction: column; gap: 1px; min-height: 48px; }
+.yard-kind small { font-size: 0.64rem; opacity: 0.75; }
+@media (max-width: 720px) {
+  #game-yard { align-items: flex-end; justify-content: center; }
+  #game-yard .sheet { width: 100vw; max-height: 52vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }
+}
+body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game-hud, .game-light, .game-throttle, .game-said, .space-hud, .space-open, .space-list) { visibility: hidden; }
 .game-line { margin: 8px 0 0; }
 .game-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
 .game-segb { padding: 6px 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; }

@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
+- **2026-12-25** (latest) — **The five ships made again, and a shipyard** (`src/game/ships/`, `src/game/shipyard.js`;
+  GAME.md). Every ship is now put together from plates over a frame, with gaps, worn edges, windows set down in their
+  walls, vents, fins and bare machinery, and keeps the size, seat and engines it had. From the ships list, **customize
+  them** opens the shipyard: the ship turns in a hangar while its paint, trim, marks, finish, fins and drive are chosen,
+  each ship keeping its own. Tests: `test/shipyard.test.mjs`; `node scripts/void-smoke.mjs yard` (and `yard small`).
+- **2026-12-25** — **Fly the ship among the worlds** (`src/game/space/`; its README; GAME.md "Space"). A ship that
   climbs past 2.4 km over the island leaves the air: the Sun, the planets and their moons, 34 bodies, each at its true place,
   size and turning, with its own face, air, rings, shadows and eclipses. The throttle runs to a tenth of light; the light key
   goes to a world one has chosen, at the speed of light and no faster, so the Moon is seconds, Mars minutes, Neptune hours,
