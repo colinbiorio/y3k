@@ -11,6 +11,24 @@ top, and move "(latest)" to it.*
   and goes to it when you are home. On a slope, steps lead up to the door. The view from behind you no longer goes out through the wall of what you
   stand in. A wax candle now burns with a small flame. A hearth in a house no longer has it told as burning. Not tried on a phone.
   Test: `test/home.test.mjs`.
+- **2026-12-25** — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
+  each began with a typed command that nobody would guess. Now a presence knows what it can begin, and begins it from ordinary words: "dance for me", "can you see me?",
+  "play that again" (`<<begin: flow>>` in its reply). What the person's own words asked for starts. What it thought of by itself is a small card with two buttons, which goes away
+  alone and, once put away, is not followed by another. The page decides which it is, not the reply, since a reply can be moved by a page it has read. Whatever spends more
+  of a plan or opens a camera goes through the same sheet as before. The first time music is played here, once and never again, a card says that it could dance to it; no
+  mind is asked for that. "Stop" ends a performance. The typed commands still work.
+- **2026-12-25** — **"Take me somewhere beautiful"** (`src/show.mjs`, `src/game/space/lead.mjs`; GAME.md "It is your guide"). Asked in the
+  game, a person's own AI chooses a place for them, says why, and the ship flies there by itself with both aboard: Mount Fuji, a fjord, the Earth over
+  the edge of the Moon, Saturn's night side, the Orion Nebula, twenty-two in all, and any planet or large moon by name. What it wants to have said on
+  arrival waits, and is said as the place opens; then it is quiet, and so is the ship. A hand on the keys takes the ship back. The way takes as long as
+  light does, and the AI says so first. It knows which of these they have been to and where they lingered: that is kept in the browser, and goes to
+  their AI with a line said in the game, as names from the list and nothing else. No star nobody has reached is ever chosen. Tried with real Claudes.
+  Not tried on a real phone. Test: `test/show.test.mjs`.
+- **2026-12-25** — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
+  With keep going on, a restart of y3kode picked the conversation up without its presence's memory, so the coder could
+  no longer read or mark the checklist, or keep a journal line, until a new conversation was started. Now the engine
+  asks the open page for the memory first and waits a few seconds. With no page open it goes on without, as before.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
 - **2026-12-25** — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). When two
   hundred people arrive within five seconds, each making an account, the door opens in about half the time it did, and this server
   works about a quarter less (old and new measured in turn, three times each, on a test copy on a busy Mac: 5.8, 10.6 and 72 seconds before,
