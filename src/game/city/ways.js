@@ -70,5 +70,6 @@ export function skyWall(a, y, c) {
   if (a > -40 && a < -9 && c > 22 && c < 87 && y < 17) return [-4, 22, -8];          // the temple of Ramesses III
   if (a > -74 && a < -49 && c < -22 && c > -43 && y < 9.5) return [0, 22, 6];          // the shrine of Seti II
   if (a < TOWN.a0 + 3 && a > TOWN.a0 - TOWN.thick - 4 && Math.abs(c) > 13 && y < (Math.abs(c) < 29 ? 15.5 : 12.5)) return [0, 22, 0];          // the brick wall, and the two towers of its gate
+  if (a > RIVER.shore + 5 && a < TOWN.a0 - 9 && Math.abs(c) > 14 && y < 13.5) return [0, 22, 0];          // the houses along the bank
   return null;
 }

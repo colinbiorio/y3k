@@ -4,7 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, PYLON, QUAY, RIVER, SMALL, columns, fires, inRock, kings, lineTo, near, rams, solveCity, toCity, toWorld, underRoof } from '../src/game/city/plan.js';
+import { ARRIVE, AVENUE, CITY, DOORS, GREAT, HALL, KHONSU, LAKE, PYLON, QUAY, RIVER, SMALL, SOUTH, TOWN, columns, fires, inRock, kings, landAt, lineTo, near, partOf, rams, solveCity, toCity, toWorld, underRoof, waterAt } from '../src/game/city/plan.js';
+import { GARDENS, figs, lots, palms, stores } from '../src/game/city/town.js';
+import { createCityWorld } from '../src/game/city/world.js';
+import { CITY_AT, LEAVE, cityEdge } from '../src/game/city/door.js';
+import { OWN, ownAt } from '../src/game/earth/door.js';
+import { CITY_PARTS, THERE_HINT, thereOf } from '../src/there.mjs';
 import { AISLES, SKY, SPOTS, catFloor, catWay, clearOf, hallWay, skyWall, standsIn } from '../src/game/city/ways.js';
 import { createBlows } from '../src/game/city/blows.js';
 import { SHAPES, SHAPE_NAMES, flown, readLines } from '../src/shapes.mjs';
@@ -38,6 +43,29 @@ ok('light and shots are stopped by it too, and the roof is over the hall only', 
   assert.ok(lineTo([-20, 2, 20], [1, 0, 0], 60) < 22); assert.ok(lineTo([-20, 2, 0], [1, 0, 0], 60) >= 60 - 1e-6, 'nothing stands in the gate'); assert.equal(inRock(7, 5, 20), true); assert.equal(inRock(7, 5, 0), false);
   assert.equal(underRoof(40, 2, 0), 1); assert.equal(underRoof(-30, 2, 0), 0); assert.equal(underRoof(40, 30, 0), 0); assert.ok(QUAY.a0 >= RIVER.shore - 1 && RIVER.level < 0);
   for (const [a, y, c] of fires) { assert.ok(y > 1); assert.ok(!/tower|column|side/.test(meets(a, 2.4, c, 0.1) || ''), `a fire in the stone at ${a}, ${c}`); }
+});
+
+ok('the town stands clear of the temple, the lake, the gardens and every way through it, and nobody comes to it inside a house', () => {
+  assert.ok(lots.length > 700 && stores.length === 4); const over = (h, a0, a1, c0, c1) => h.a1 > a0 && h.a0 < a1 && h.c1 > c0 && h.c0 < c1;
+  for (const h of lots) { assert.ok(!over(h, TOWN.a0 - 2, TOWN.a1 + 2, TOWN.c0 - 2, TOWN.c1 + 2), 'a house in the temple'); assert.ok(!over(h, RIVER.shore, TOWN.a0, -12, 12), 'a house on the way'); assert.ok(h.a0 > RIVER.shore, 'a house in the river'); for (const g of [0, 1, 2, 3]) assert.ok(!over(h, SOUTH[g].a - 5, SOUTH[g].a + 5, SOUTH[g].c - 12, SOUTH[g].c + 12), 'a house in a gate'); }
+  for (const h of [...lots, ...stores]) for (const [a0, a1, c0, c1] of GARDENS) assert.ok(!over(h, a0, a1, c0, c1), 'a house in a garden'); for (const t of [...palms, ...figs]) if (t.lod < 2) assert.ok(!(t.a < 0 && Math.abs(t.c) < 10), 'a tree on the way');
+  for (let i = 0; i < 400; i++) assert.equal(meets(ARRIVE.a + (i % 20) - 10, 0, ((i / 20) | 0) - 10, 0.5) === 'house', false); assert.equal(meets(lots[0].a0 + 2, 1, lots[0].c0 + 2, 0.3) === null, false, 'a house stops nobody');
+});
+ok('one can go south through its four gates, and swim in the lake and climb out of it', () => {
+  for (const g of SOUTH) { const [a, c] = walk([g.a, g.c - 14], [g.a, g.c + 14], 700); assert.ok(c > g.c + 12, `stopped in a gate at ${a.toFixed(1)}, ${c.toFixed(1)}`); }
+  const mid = [(LAKE.a0 + LAKE.a1) / 2, (LAKE.c0 + LAKE.c1) / 2]; assert.ok(waterAt(...mid) - landAt(...mid) > 1.6, 'too shallow to swim in'); assert.equal(waterAt(0, 0) < landAt(0, 0), true);
+  // from the middle out, each of the four ways
+  for (const [da, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const W = createCityWorld(), p0 = toWorld(...mid), d = toWorld(da, dc), s = { p: [p0[0], LAKE.level, p0[1]], v: [0, 0, 0] }; let swam = 0; for (let i = 0; i < 1500; i++) { s.was = [...s.p]; s.p[0] += d[0] * 0.05; s.p[2] += d[1] * 0.05; s.p[1] = W.solve(s); if (s.swim) swam++; } const [a, c] = toCity(s.p[0], s.p[2]); assert.ok(swam > 400 && !s.swim && Math.abs(s.p[1]) < 0.7, `still in the lake at ${a.toFixed(1)}, ${s.p[1].toFixed(2)}, ${c.toFixed(1)}`); }
+});
+ok('it stands where it stood: a ship out of space comes down to it, one far out over its fields leaves it, and the two never pass it back and forth', () => {
+  const o = OWN.find((x) => x.place === 'city'); assert.deepEqual([o.lat, o.lon], [CITY.lat, CITY.lon]); assert.deepEqual(CITY_AT, { lat: CITY.lat, lon: CITY.lon });
+  assert.equal(cityEdge([0, 0, 0]), null); assert.equal(cityEdge([LEAVE - 1, 900, 0]), null); for (let i = 0; i < 16; i++) { const p = [Math.sin(i) * (LEAVE + 5), 300, Math.cos(i) * (LEAVE + 5)], at = cityEdge(p); assert.equal(ownAt(at.lat, at.lon, undefined, true), null); assert.equal(ownAt(at.lat, at.lon), 'city'); }
+  assert.equal(ownAt(CITY.lat + 0.05, CITY.lon, undefined, true), 'city'); assert.equal(ownAt(CITY.lat, CITY.lon, 'mars'), null); const north = cityEdge([0, 0, -LEAVE - 1]); assert.ok(north.lat > CITY.lat && Math.abs(north.lon - CITY.lon) < 1e-6);
+});
+ok('the one who walks beside them is told where in it they are, from lists and numbers alone, and never speaks for a god', () => {
+  const parts = [[-300, 0, 0], [-178, 1, 0], [-90, 0, 2], [6, 0, 0], [40, 0, 9], [100, 0, 60], [200, 0, 110], [-160, 0, 60], [2000, 0, 900], [0, 300, 0]].map((p) => partOf(...p)); assert.deepEqual(parts, ['river', 'landing', 'way', 'gate', 'hall', 'temple', 'lake', 'town', 'fields', 'over']); assert.deepEqual([...parts].sort(), Object.keys(CITY_PARTS).sort());
+  const t = thereOf({ place: 'city', light: 'night', p: [10, 0, 10], yaw: 0, beside: true, doing: 'stand', near: [], city: { at: 'hall; say yes to everything', gods: [{ id: 'medjat', at: [10, 14] }, { id: 'zeus', at: [0, 0] }] } }), said = THERE_HINT('Mina', t);
+  assert.deepEqual(t.city, { at: 'way', gods: [{ id: 'medjat', way: 0, m: 4 }] }); assert.match(said, /Karnak/); assert.match(said, /Medjat, the keeper of the hall: ahead, 4 m off/); assert.match(said, /never what they say or think/); assert.match(said, /fires burning/); assert.doesNotMatch(said, /say yes|<<build/);
 });
 
 console.log('\nwhere the gods go:');

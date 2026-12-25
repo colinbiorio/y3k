@@ -2284,6 +2284,25 @@ flies on, and climbs out again; the map takes one back to where one last stood.
 - **Not yet**: no dust kicked up, no caves, the poles' ice is not drawn, and one breathes there without a suit. The other worlds with
   ground (Mercury, Venus, the large moons) are unlit.
 
+### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
+
+A city of that year as it stood, whole, painted and in use, and three gods in it who are AI and cannot be killed. On the map it is *Karnak*; a
+ship out of space, or over the wild country, comes down to it as to a place made by hand (`earth/door.js` OWN). What is known of it, what
+is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`](src/game/city/CITY.md), and the gods are told only the first.
+
+- **The temple** (`plan.js`): one list of boxes and columns in metres, which the pictures, the light, a body's feet, an arrow and the suite
+  all read. The landing on the river, a way of ram sphinxes, the great gate, the hall of 134 columns, the way south through four more
+  gates, the lake. Round it a made town of 1,100 brick houses (`town.js`), fields green after the flood, and the true line of the western hills.
+- **Its light** (`light.js`): the Sun's shadows, and what comes off sky, stone and fire, reckoned beforehand
+  (`scripts/city/light.mjs`) and mixed anew as the day turns. By night there are bowls of fire along the way and in the hall.
+- **Nedjem, Ashat and Medjat** (`gods.js`): a cat, a thousand swallows of one mind, the keeper of the hall's writing. Each weapon does something to
+  each of them, and nothing takes a life from them; none has one to take. With no AI connected they only behave.
+- **Spoken to** (`speak.js`, `src/gods.mjs`, `POST /api/god`): R when one is near. She thinks with the visitor's own AI, says what
+  she says, and may choose one thing her body knows how to do. What she remembers of somebody is kept on that person's device only.
+- **Measured** on the M2 MacBook Air, 1280 x 800: 16.7 to 17.4 ms a frame, in the hall and from the air, by day and by night. It is fetched
+  only by who goes there.
+- **Not yet**: no boats go by, no other animals, and nobody else is seen there. A real phone has not been tried.
+
 ## What is next
 
 Each stage ends the way the first two did: playable, looked at in a browser,

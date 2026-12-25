@@ -36,7 +36,7 @@ export const lots = (() => {
   return all;
 })();
 // the temple's storehouses: long rooms side by side, each under a barrel of brick. { a0, a1, c0, c1: one row; n rooms along `by` }
-export const stores = [{ a0: -20, a1: 58, c0: -128, c1: -92, n: 13, by: 'a' }, { a0: 82, a1: 178, c0: -132, c1: -96, n: 16, by: 'a' }, { a0: 196, a1: 268, c0: 176, c1: 210, n: 12, by: 'a' }, { a0: 196, a1: 268, c0: 222, c1: 256, n: 12, by: 'a' }];
+export const stores = [{ a0: -20, a1: 58, c0: -128, c1: -92, n: 13, by: 'a' }, { a0: 82, a1: 178, c0: -132, c1: -96, n: 16, by: 'a' }, { a0: 196, a1: 268, c0: 184, c1: 214, n: 12, by: 'a' }, { a0: 196, a1: 268, c0: 222, c1: 256, n: 12, by: 'a' }];
 stand(lots.map((h) => ({ x0: h.a0, x1: h.a1, z0: h.c0, z1: h.c1, y0: 0, y1: h.tall, k: 'house' })));
 stand(stores.map((s) => ({ x0: s.a0, x1: s.a1, z0: s.c0, z1: s.c1, y0: 0, y1: 4.6, k: 'store' })));
 

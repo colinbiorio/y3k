@@ -19,24 +19,36 @@ chosen. Nothing chosen is told to a visitor as if it were known: the gods are gi
   (Shoshenq I and after), so here there is open ground, with the shrine of Seti II and the temple of Ramesses III standing in it.
 - The way of ram sphinxes, their names recut for Pinedjem I, a century before; the landing for boats at the river's side of it.
 - The temple points at where the Sun rises at midwinter.
+- South of the hall a second way goes out through four more gates, one behind another, toward the temple of Mut: the seventh to the tenth now. They are
+  Thutmose III's, Hatshepsut's, and Horemheb's two. In the corner beside them stands the temple of Khonsu, which looks south too: Ramesses III began
+  it, and Herihor and Pinedjem finished its court and its gate not long before.
+- The lake, some 128 by 83 metres, stone all round, dug under Thutmose III; the wall of mud brick round it all, with square piers on its outer face.
+- People lived and worked close about the temple. Houses of priests have been dug up by the lake's east side.
 - The kings: Siamun, at Tanis in the north; the south held by the high priests of Amun.
 - A cat called Nedjem, "the sweet one", painted under a chair in the tomb of Puimre (TT39), across the river, about 1450 BC. It is
   one of the only cats of ancient Egypt whose name we have.
 
 **Likely.** Chosen among what those who study it think probable.
 - How tall the towers of the gate were (34 metres here), how many rams stood on the way, how near the river ran, where the canal's basin was.
-- Flags on eight masts; a brick wall round the temple's ground, plastered white; the brown brick houses of the town beyond.
+- Flags on eight masts; the brick wall plastered white.
+- How large the four southern gates and the temple of Khonsu are here, and where exactly they stand: set by eye from descriptions, not measured.
+- Gardens before the great gate, with a landing, palms and vines: a tomb across the river (Neferhotep's, TT49) shows some about 350 years earlier.
 - What the colours were where none is left: taken from the pieces that have kept theirs (blue, green, red and yellow ochre, black, on white).
 - Fields green in late December, after the flood.
 
 **Made.** By us, for this place.
 - Which scene stands on which wall and column. The signs are real signs and the kings' names are theirs, but these are not copies of the walls.
 - The painted colours of the ram sphinxes and of the standing kings.
+- The town. It lies under the village of today. These 1,100 houses, their lanes and yards are after the ones dug up elsewhere in Egypt: rooms round a yard,
+  two or three floors, a flat roof that is lived on. So are the long storehouses under barrels of brick, and every tree and field.
+- The fires at night, in bowls along the way, at the gate and in the hall; the lamps in the houses.
 - The three gods. No Egyptian worshipped them, they stand for no god anybody did, and they never speak for one.
 - There are no other people in it, because a person who is not an AI would be a puppet here.
 
 Most of the first two lists come from [Digital Karnak](https://digitalkarnak.ucsc.edu/) (University of California) and the
 [Great Hypostyle Hall Project](https://www.memphis.edu/hypostyle/) (University of Memphis).
+
+The hills are the real ones: the line of the western cliffs and the peak over the Valley of the Kings, by their bearing and height from here.
 
 ## The gods
 
@@ -61,13 +73,27 @@ She speaks first only to somebody she has spoken with before: when they come bac
 
 If somebody seems to be in danger the play stops, and she says as an AI, in plain words, who can help.
 
+## Coming and going
+
+On the map it is **Karnak**: one arrives on foot, off the landing. A ship called here waits on the river. It climbs out into space from here, and
+in space the list of where to go has *Karnak, in Thebes*: from round the Earth it is flown down to by itself. A ship that comes down within 25 km, or flies
+over the wild country within 8, is taken to it (`../earth/door.js` OWN). Twelve kilometres out its own fields end, and the true country goes on.
+Nothing is built here and no machine is called: there is only what was, and the three.
+
+The one who walks beside somebody is told which part of the city the two are in, and which of the gods is near (`../../there.mjs`), and
+never to speak for them.
+
+By night the eye goes by the fire it is turned to, and firelight is drawn as strong as such a fire is: dimmer, the eye would see by its
+night sight and the colours would go (`../sky.js`).
+
 ## The files
 
 | | |
 |---|---|
 | `plan.js` | the temple in numbers: walls, columns, statues, fires, what stops a body. The frame the rest is in: `a` inward along the axis, `y` up, `c` to the south |
 | `stone.js`, `build.js`, `maps.js` | the stone cut from the plan, its materials and painted sheets |
-| `around.js` | the river, the fields, the town and the hills |
+| `town.js` | the town as a list: each house's lot, the storehouses, the gardens, the trees |
+| `around.js` | the river, the lake, the fields, the houses and the hills, drawn |
 | `statues.js` | the rams and the kings |
 | `light.js`, `light-code.js` | the Sun's shadows, the light that comes off the walls (reckoned beforehand, `art/light.bin`), the shafts of sun |
 | `stage.js`, `world.js`, `door.js` | the scene, what a body meets in it, and the way in. Nothing here is fetched until somebody goes there |
@@ -78,6 +104,7 @@ If somebody seems to be in danger the play stops, and she says as an AI, in plai
 | `src/gods.mjs`, `src/shapes.mjs` | who they are when they think, and the drawings |
 
 Made by hand, away from the game, and kept in `art/`: the painted sheets (`scripts/city/paint.mjs`), the statues' and the gods' bodies
-(`scripts/city/sculpt.mjs`), the light inside (`scripts/city/light.mjs`). **Run the light again when a wall, a column, a window or a fire moves in `plan.js`.**
+(`scripts/city/sculpt.mjs`), the light inside (`scripts/city/light.mjs`). A phone, or a computer that finds it heavy, has the painted sheets at half the size and does without the town's
+shadows and the shafts of sun. **Run the light again when a wall, a column, a window or a fire moves in `plan.js`.**
 
-Checked by `test/city.test.mjs` (the plan, the ways, the blows) and `test/gods.test.mjs` (their minds, and the site's side of it).
+Checked by `test/city.test.mjs` (the plan, the town, the ways, the blows, coming and going) and `test/gods.test.mjs` (their minds, and the site's side of it).

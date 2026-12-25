@@ -143,7 +143,7 @@ export function createShades({ renderer, scene, lite = false }) {
   const depthMat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); depthMat.colorWrite = false;
   const make = (size, layer) => { const depth = new THREE.DepthTexture(size, size, THREE.UnsignedShortType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; const target = new THREE.WebGLRenderTarget(size, size, { depthTexture: depth, depthBuffer: true, stencilBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false }), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000); cam.layers.set(layer); return { size, target, depth, cam, due: true }; };
   const maps = [make(lite ? 2048 : 4096, LAYER.still), make(lite ? 2048 : 4096, LAYER.still), make(lite ? 512 : 1024, LAYER.moving), make(lite ? 1 : 4096, LAYER.still)], STILL = lite ? [0, 1] : [0, 1, 3], C = Math.cos(AXIS), S = Math.sin(AXIS);
-  maps.forEach((m, i) => { SHARED['uCityShade' + i].value = m.depth; });
+  maps.forEach((m, i) => { SHARED['uCityShade' + i].value = lite && i === 3 ? spareDepth(renderer) : m.depth; });          // (a phone has no map of the town: one lit texel stands for it)
   // the corners each still map must hold, in the world: the hall, and everything from the landing to the third gate
   const corners = (a0, a1, c0, c1, y1) => { const out = []; for (const a of [a0, a1]) for (const c of [c0, c1]) for (const y of [0, y1]) out.push(V3(a * C - c * S, y, a * S + c * C)); return out; };
   const held = [corners(0, 68, -54, 54, 24.5), corners(-192, 84, -58, 88, 40), null, corners(-200, 430, -340, 510, 34)], last = V3(), Z = V3(), X = V3(), Y = V3(), UP = V3(0, 1, 0);
@@ -183,10 +183,12 @@ export function createShades({ renderer, scene, lite = false }) {
 }
 const spare = {};
 // a depth texture must always stand behind a shadow sampler (island/terrain.js spareDepth says why): one lit texel, kept
-export function rest(renderer) {
+function spareDepth(renderer) {
   if (!spare.target) { const d = new THREE.DepthTexture(1, 1); d.compareFunction = THREE.LessEqualCompare; spare.target = new THREE.WebGLRenderTarget(1, 1, { depthTexture: d, depthBuffer: true, stencilBuffer: false, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false }); }
-  const was = renderer.getRenderTarget(); renderer.setRenderTarget(spare.target); renderer.clear(false, true, false); renderer.setRenderTarget(was);
-  for (const i of [0, 1, 2, 3]) SHARED['uCityShade' + i].value = spare.target.depthTexture; SHARED.uCityOn.value = SHARED.uCityFar.value = 0;
+  const was = renderer.getRenderTarget(); renderer.setRenderTarget(spare.target); renderer.clear(false, true, false); renderer.setRenderTarget(was); return spare.target.depthTexture;
+}
+export function rest(renderer) {
+  const d = spareDepth(renderer); for (const i of [0, 1, 2, 3]) SHARED['uCityShade' + i].value = d; SHARED.uCityOn.value = SHARED.uCityFar.value = 0;
 }
 
 // ---- the two boxes of light, mixed anew as the light changes: the open sky's, the Sun's come back off the stone, the fires'

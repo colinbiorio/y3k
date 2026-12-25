@@ -820,7 +820,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   async function moorShip(kind) {
     const S = SHIP_KIND[kind], m = await cityMooring(Math.max(...S.edges.map((e) => Math.abs(e[0])))); if (!root || K.place !== 'city' || K.aboard) return;
     const sh = placeShip(K.body, floorAt, kind), d = Math.hypot(m.x - K.body.p[0], m.z - K.body.p[2]); sh.p = [m.x, floorAt(m.x, m.z) + S.hover, m.z]; sh.yaw = m.yaw; K.world.ships = [sh]; nearSaid = shipGap(sh, K.body.p) <= S.board ? sh : null;
-    say(`${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} waits on the river, by the landing${nearSaid ? '' : ` · ${Math.round(d / 10) * 10} m off`} · ${actKey('board')} ${nearSaid ? '' : 'there '}boards it`, 6);
+    say(`${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} waits on the river, by the landing${nearSaid ? '' : ` · ${d < 40 ? Math.round(d) : Math.round(d / 10) * 10} m off`} · ${actKey('board')} ${nearSaid ? '' : 'there '}boards it`, 6);
   }
   function putShip(kind) {
     if (K.aboard) { say(`you are aboard the ${K.aboard.kind}`, 3); return; }
@@ -1539,7 +1539,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     globalThis.Y3K.game.ground = () => K?.void?.ground || null;
     globalThis.Y3K.game.stones = () => K?.void?.stones?.read?.() || null;      // the island's rocks (stones.js): what is planted, what is drawn
     globalThis.Y3K.game.put = ({ x, z, up = 0, yaw = null, pitch = null, zoom = null } = {}) => {
-      if (K?.place === 'city' && Number.isFinite(x) && Number.isFinite(z)) { if (up > 1.5) { modeTo('creative', false); K.body.flying = true; K.body.grounded = false; } else { K.body.flying = false; K.body.grounded = true; } K.body.p = [x, up || 0, z]; K.body.v = [0, 0, 0]; K.body.was = [...K.body.p]; K.body.light = null; K.body.wallrun = null; if (yaw != null) { K.body.yaw = yaw + Math.PI; K.eye.yaw = yaw; } if (pitch != null) K.eye.pitch = clamp(pitch, PITCH[0], PITCH[1]); if (zoom != null) st.zoom = clamp(zoom, ZOOM.min, ZOOM.max); K.eye.has = false; still = 0; return { p: [...K.body.p] }; }          // CITY
+      if (K?.place === 'city' && Number.isFinite(x) && Number.isFinite(z)) { if (K.aboard) { K.aboard.p = [x, up || 3, z]; if (yaw != null) { K.aboard.yaw = yaw + Math.PI; K.eye.yaw = yaw; } if (pitch != null) K.eye.pitch = pitch; carry(K.aboard, K.body); K.eye.has = false; return { p: [...K.body.p] }; } if (up > 1.5) { modeTo('creative', false); K.body.flying = true; K.body.grounded = false; } else { K.body.flying = false; K.body.grounded = true; } K.body.p = [x, up || 0, z]; K.body.v = [0, 0, 0]; K.body.was = [...K.body.p]; K.body.light = null; K.body.wallrun = null; if (yaw != null) { K.body.yaw = yaw + Math.PI; K.eye.yaw = yaw; } if (pitch != null) K.eye.pitch = clamp(pitch, PITCH[0], PITCH[1]); if (zoom != null) st.zoom = clamp(zoom, ZOOM.min, ZOOM.max); K.eye.has = false; still = 0; return { p: [...K.body.p] }; }          // CITY
       if (K?.place === 'town' && Number.isFinite(x) && Number.isFinite(z)) { K.body.p = [x, 0, z]; K.body.v = [0, 0, 0]; K.body.was = [...K.body.p]; if (yaw != null) { K.body.yaw = yaw + Math.PI; K.eye.yaw = yaw; } K.eye.has = false; return { p: [...K.body.p] }; }
       if (!K || K.place !== 'island' || !K.island || !Number.isFinite(x) || !Number.isFinite(z)) return null;
       if (K.aboard) { leave(K.aboard, K.body); K.aboard = null; }
