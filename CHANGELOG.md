@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
+- **2026-12-25** (latest) — **The front door asks for fewer files** (`src/main.js`, `test/delivery.test.mjs`). Each script the front page imports is one more
+  request from every newcomer. The duet had brought a whole ancient city along with it: 24 files of 180. The names of the gods now stand by
+  themselves ("Just ask", below), and the duet itself is fetched when somebody asks for it: 158 files, and an eighth less to download. In a rush of 200
+  people on a test copy the wait did not measurably change; that is set by the server's work for each person, not by these. A test now holds the
+  number, so that one import cannot bring a city again unseen.
+- **2026-12-25** — **Just ask** (`src/begin.mjs`; `test/begin.test.mjs`). A performance with no end, a duet, being seen, the mirror and the last performance again
   each began with a typed command that nobody would guess. Now a presence knows what it can begin, and begins it from ordinary words: "dance for me", "can you see me?",
   "play that again" (`<<begin: flow>>` in its reply). What the person's own words asked for starts. What it thought of by itself is a small card with two buttons, which goes away
   alone and, once put away, is not followed by another. The page decides which it is, not the reply, since a reply can be moved by a page it has read. Whatever spends more
