@@ -68,8 +68,11 @@ export function createDronesArt({ renderer, lite = false, letters, senses = () =
   const cloud = (vertexShader, order) => { const m = new THREE.ShaderMaterial({ uniforms: U, vertexShader, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, fog: false }); const p = new THREE.Points(geo, m); p.frustumCulled = false; p.renderOrder = order; p.userData.isleShadow = false; p.visible = false; return p; };
   const motes = cloud(VERT, 30), glints = cloud(GLINT, 29), m4 = new THREE.Matrix4(), size = new THREE.Vector2(), was = { c: new THREE.Color(), i: 0, on: null };
   let seen = 0, now = null, ready = false;
-  // made before it is wanted: a program made at its first use held the whole game for over a second
-  { const s = new THREE.Scene(); s.add(motes, glints); motes.visible = glints.visible = true; compile(s, null).then(() => { ready = true; }); motes.visible = glints.visible = false; }
+  // Made before it is wanted: a program made at its first use held the whole game for over a second. And made for the scene it
+  // is drawn in: how many lights and what fog are there is part of a program, so one made for an empty scene was made again, in
+  // the middle of the first picture, half a second long.
+  const make = (scene, eye) => { const s = new THREE.Scene(); s.add(motes, glints); motes.visible = glints.visible = true; let p = null; try { p = renderer.extensions.get('KHR_parallel_shader_compile') ? renderer.compileAsync(s, eye, scene) : renderer.compile(s, eye, scene); } catch (e) { console.warn('[sky]', e); } motes.visible = glints.visible = false; Promise.resolve(p).catch(() => {}).then(() => { ready = true; }); };
+  let making = false;
   return {
     stage, drones,
     /** `scene`: the world's; `sea`: it has one, and no mirror; `day`: 0 at night to 1; `tint`: its body's own colour */
@@ -77,6 +80,7 @@ export function createDronesArt({ renderer, lite = false, letters, senses = () =
       const busy = on && stage.on && !stage.leaving;
       drones.step(dt, { on: busy, at, eye: look, from, high }); aim = reach && aimed ? drones.touch(...aimed) : null;
       if (dt > 0) stage.step(dt);
+      if (!making) { making = true; make(scene, eye); }
       if (motes.parent !== scene) { scene.add(motes); scene.add(glints); }
       motes.visible = ready && !!drones.p && !!U.uP.value; glints.visible = motes.visible && sea && day < 0.5;
       if (busy && (seen -= dt) <= 0) { seen = 0.12; now = stage.glimpse?.() || null; }

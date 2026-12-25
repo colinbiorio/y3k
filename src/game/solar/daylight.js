@@ -33,7 +33,8 @@ const EVERY = Object.freeze({ planets: 0.5, glow: 5, stars: 60 });
 // a light worth a sky table of its own: its sky's light on level ground more than this share of all of it
 export const MATTERS = 1e-3;
 
-export function createDaylight({ lat, lon, stars = null }) {
+// shade(ms), if given: the Earth's shadow on the Moon, { light, face }: how much of its light is left, and how much of its own drawn disc (space/events.mjs shadeOf)
+export function createDaylight({ lat, lon, stars = null, shade = null }) {
   const seen = {}, opts = { ids: ['sun', 'moon'], height: 0 }, seenP = {}, optsP = { ids: [...PLANETS, ...MOON_POINTS], height: 0 };
   const kept = new Map(), ray = [0, 0, 0, 1, 1, 1], d = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], night = createNight({ lat, lon, stars });
   const moonCol = bvColour(MOON_BV, [0, 0, 0]);
@@ -105,7 +106,8 @@ export function createDaylight({ lat, lon, stars = null }) {
       for (let c = 0; c < 3; c += 1) L.level[c] = L.sky[c] + L.direct[c] * up;
       // the Moon: its light from its magnitude (the clockwork's phase law), its colour, through the air; its sky's
       const m = all.moon, M = L.moon;
-      place(M, m, km, magLux(m.magnitude), moonCol);
+      const left = shade && m.phase > 0.98 ? shade(ms) : null; M.face = left ? left.face : 1;
+      place(M, m, km, magLux(m.magnitude) * (left ? left.light : 1), moonCol);
       M.phase = m.phase; M.phaseAngle = m.phaseAngle; M.limb = m.limb; M.zenith = m.zenith;
       if (m.alt > -12) skyLight(km, m.alt, M.lux, moonCol, M.sky); else M.sky[0] = M.sky[1] = M.sky[2] = 0;
       // the planets, twice a second

@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The voyage: what a flight of hours is like** (`src/game/space/voyage.mjs`, `ashore.mjs`; GAME.md "The voyage"). A
+- **2026-12-25** (latest) — **The night over the ancient city** (`src/game/city/night.js`, `overhead.js`, over `space/heavens.js`; CITY.md "Coming and
+  going"). The stars over Karnak stood in their true places and could hardly be seen: a picture open for great fires has no room for them. Now they are
+  drawn as an eye has them that has been out of the light a while, with the Milky Way over the temple, fewer beside a fire and all of them in the dark. Meteors fall at
+  their true rate. When the Earth's shadow is on the Moon the sky goes dark and the Moon turns red (`events.mjs` shadeOf). Look up at Orion and one
+  is told that he was Sah here; the gods know what stands overhead and what was just looked at. No new picture is fetched for any of it. Test: `test/city.test.mjs`,
+  `test/events.test.mjs`.
+- **2026-12-25** — **The voyage: what a flight of hours is like** (`src/game/space/voyage.mjs`, `ashore.mjs`; GAME.md "The voyage"). A
   journey between worlds takes as long as light does, four hours to Neptune, and nothing happened on it. Now the ship has a telescope (F, or
   its button): Jupiter's bands, Saturn's rings, the Sun's spots, the moons beside them, each as it was when its light set out, and said to be
   behind another world when it is. It has a log (G) of what the way truly passes and when, reckoned from the real orbits: the paths of the
@@ -13,6 +19,30 @@ top, and move "(latest)" to it.*
   what was passed without them, and when the ship arrives while they are elsewhere on the site a line says so. With the site closed nothing is
   sent. The person's AI is told all of it. Far worlds are drawn more finely, reckoned from the line to their middle. Not tried on a real
   phone. Test: `test/voyage.test.mjs`.
+- **2026-12-25** — **A boat you can sail** (`src/game/things/sail.js`, `physics.js`, `things.js`; GAME.md "A boat goes where it is pointed").
+  Ask for a boat with a sail, step aboard and take the helm. It goes with the wind, across it and a little toward it, never straight
+  into it, because of the shape of its hull and the set of its sail, and in a gale there is less sail up. Boats are set afloat where the
+  water bears them, not dropped in, and canvas weighs what cloth weighs. Tests: `test/sail.test.mjs`.
+- **2026-12-25** — **Pictures keep the order you picked them in, in kode** (`src/code/code-view.js`). Several pictures
+  or files picked, pasted or dropped at once were each read on their own and joined the message as each finished, so a
+  small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
+  that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
+  y3kode is needed. Test: `test/kode-drop.test.mjs`.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
+  `src/holo-worker.js`, `src/sound-ready.js`; `test/holo-code.test.mjs`). In a flow, and in the show in the game's sky, a picture was
+  now and then held for a twentieth of a second to most of a second. Four causes, found by recording what the page and the card did in
+  each long picture, and each mended where it was. (1) Every scene was a program of its own, and a card holds the page at the first use
+  of a program, for longer the longer it is: a scene is now read as data, by one program that is made ready once. A scene too long for
+  it (over 200 steps; the longest of 549 that real Claudes wrote had 92) is still a program of its own. (2) What is worked out about a
+  scene before it is shown is done in a worker, and on the page only where there is none. (3) Chromium holds the page while it opens the
+  speakers for the first time: they are opened by a silent, muted sound at the first press, and a film begins without waiting for them.
+  (4) The game asked every new program for its errors, which waits for it, and the show's motes were made for the wrong scene and made
+  again in the first picture. On an M2 Air, in 30 to 45 seconds of scenes never drawn before: at home the longest wait went from 749 ms
+  to 50 (a quiet moment); with the processor slowed to a quarter, waits over 50 ms went from ten to three. In the game (the Mac busy) one
+  of about 0.2 s is left at the very start, and after it the longest was 40 ms in the last run. Not measured on a real phone.
+- **2026-12-25** — **The door opens a little sooner** (`src/doorstep.js`, `index.html`). The sign-in card waited for the 44 KB feel engine,
+  which it does not use. It comes in with the rest of the house now. Measured on this computer as a slow phone on slow 4G, old and new in turn:
+  about 2.6 s to 2.4 s; the rest of the site arrives when it did. Test: `test/doorstep.test.mjs`.
 - **2026-12-25** — **The map names another world's ground for what it is** (`src/game/menu.js`). The card for where one last stood
   called the Moon's ground, and any other world's, "the wild ground of the Earth". Test: `test/game.test.mjs`.
 - **2026-12-25** — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of

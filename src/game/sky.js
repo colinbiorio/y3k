@@ -526,8 +526,8 @@ export function canDrawTrueSky(renderer) {
 //   promise, kept when they have come. They are asked for at once, unless the place says `later`: then when it calls for them
 //   state: what view.js and the buildings ask after (the key's and the sky's colours in the picture's units, how
 //   far into the night it is), and read(): the numbers, for the probes
-export function createTrueSky({ renderer, lite = false, lat, lon, ground = null, later = false }) {
-  const day = createDaylight({ lat, lon, stars: STARS }), size = lite ? LUT.lite : LUT, [SW, SH] = size.SKY, [AN, AW] = size.AP;
+export function createTrueSky({ renderer, lite = false, lat, lon, ground = null, later = false, shade = null }) {
+  const day = createDaylight({ lat, lon, stars: STARS, shade }), size = lite ? LUT.lite : LUT, [SW, SH] = size.SKY, [AN, AW] = size.AP;
   const t0 = performance.now();
   const tT = table(transmittanceLUT()), tM = table(multiScatteringLUT(), renderer.extensions.has('OES_texture_float_linear')), made = performance.now() - t0;
   const skyRT = target(SW, SH), moonRT = target(SW, SH), apRT = target(AN * AW, AW), wrapRT = target(256, 128);
@@ -728,12 +728,12 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null,
     const M = L.moon, F = face.at(now, L, lat, lon), u = U.dome, fr = F.frame;
     u.uMoonFrame.value.set(fr[0], fr[1], fr[2], fr[3], fr[4], fr[5], fr[6], fr[7], fr[8]);
     u.uMoonSun.value.set(F.sun[0], F.sun[1], F.sun[2]); u.uMoonEarth.value.set(F.earth[0], F.earth[1], F.earth[2]); u.uMoonEye.value.set(F.eye[0], F.eye[1], F.eye[2]);
-    u.uMoonSunK.value = F.sunLux * F.phiSun / Math.PI * exposure;
+    u.uMoonSunK.value = F.sunLux * F.phiSun / Math.PI * exposure * (M.face ?? 1);          // (M.face: less than 1 while the Earth's shadow is on it)
     const e = F.earthLux * F.phiEarth / Math.PI * exposure; u.uMoonEarthK.value.set(e * EARTH_COLOUR[0], e * EARTH_COLOUR[1], e * EARTH_COLOUR[2]);
     u.uMoonKm.value = F.distance; u.uMoonSunR.value = F.sunRadius;
     // each face's mean brightness through the air, over the adapted level's own scene value k, as the eye sees it
     const k = exposure * Math.max(adapted, EYE.floor), through = M.lux > 0 ? luminance(M.direct) / M.lux : 0;
-    const xs = exposure * through * F.litMean, xe = exposure * through * F.earthMean, X = adaptedLight(xs, k);
+    const xs = exposure * through * F.litMean * Math.max(1e-4, M.face ?? 1), xe = exposure * through * F.earthMean, X = adaptedLight(xs, k);
     moonView.k = k; moonView.through = through; moonView.X = X; moonView.gainS = xs > 0 ? X / xs : 1; moonView.gainE = xe > 0 ? adaptedLight(xe, k) / xe : 1;
     moonView.show = faceScale(X, api.curve); moonView.linear = linearShare(X);
     u.uMoonGainS.value = moonView.gainS; u.uMoonGainE.value = moonView.gainE; u.uMoonShow.value = moonView.show; u.uMoonLin.value = moonView.linear;
