@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,
+- **2026-12-25** (latest) — **Beside you on the river too** (`src/game/view.js`). The Nile of the ancient city lies four metres lower
+  than every other water in the game, and a person's own AI stayed at the old height: on the way over it hung in the sky above
+  them. It stands by the water now. Test: `test/city.test.mjs`.
+- **2026-12-25** — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,
   `water.js`; CITY.md "Geru's back"). He lies by the landing. Stand still on his back and he swims to the west bank, and home again. What strikes him goes in as a
   stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
   Beside it: a ring or an arrow falls into the city's river at its own height (`combat.js`), and a skirt hangs down by water lower than the void's (`bodies/common.js`):
