@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
+- **2026-12-25** (latest) — **Worlds of other stars with something of their own** (`src/game/stars/own.mjs`, `own-art.js`; GAME.md "What a world has of
+  its own"). Most worlds that form from now on have one thing that few others have: forests whose crowns turn to their star and shut at
+  night, meadows of living lamps, bells that drift in heavy air, light that runs under ice, crystals taller than a person, arches of
+  stone, six-sided columns to climb, blades of ice, plumes. From the ship there is only a hint of it. What is alive is made up, and
+  said to be: never on a world that astronomers have measured. The person's AI is told what they stand among. A world somebody
+  had already reached stays as it was. Test: `test/stars.test.mjs`.
+- **2026-12-25** — **A sky where things happen** (`src/game/space/events.mjs`, `heavens.js`, `watch.js`; GAME.md "What happens
   in the sky"). Eclipses of the Sun and the Moon, close meetings of planets and showers of meteors, found from the clockwork for the
   place one stands on and the date 3,000 years back. By night the island and the wild Earth have the true stars, the planets and the
   Moon with its own face and phase, and the night's light comes from where that Moon is. The other worlds have the same stars, their

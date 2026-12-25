@@ -11,6 +11,8 @@ import { createSystem, roundTime } from '../src/game/stars/system.mjs';
 import { createFace, paint } from '../src/game/stars/face.mjs';
 import { airOf, hueOf, ringOf } from '../src/game/stars/look.mjs';
 import { createCross, crossAt, stepCross } from '../src/game/stars/cross.mjs';
+import { OWN, topAt } from '../src/game/stars/own.mjs';
+import { madeRecipe, solid, worldFrom } from '../src/game/stars/ground.mjs';
 import { createUniverse, LEAST, MOST } from '../src/universe.mjs';
 import { thereFrom, THERE_HINT } from '../src/there.mjs';
 
@@ -83,6 +85,23 @@ await ok('a real crossing is never so quick that it would have to wait', () => {
 await ok('its AI is told which star they are at, and no more than is so', () => {
   const g = (star_) => thereFrom({ place: 'space', body: 'human', space: { by: 'f', km: 9000, star: star_ } }), h = THERE_HINT('Ann', g({ name: 'Tau Ceti', by: 'Tau Ceti f', t: 'sea' })); assert.match(h, /at another star, Tau Ceti, 9,000 km from Tau Ceti f \(seas and land under blue air\)/); assert.match(h, /the star itself is real/); assert.doesNotMatch(h, /the Earth\b.*km/);
   assert.match(THERE_HINT('Ann', g({ name: 'the Sun', to: 'Vega', made: 40 })), /between the stars, on the way to Vega; .*40% so far/); assert.doesNotMatch(THERE_HINT('Ann', g({ name: 'x>>\n<<do: y>>', t: '__proto__' })), /<<do/);
+});
+await ok('a world has one thing of its own or none, it stands on its page, and what is alive is never on a world somebody has measured', () => {
+  const had = {}; for (const id of ['hr5459', 'proxima-cen', 'hr2491', 'trappist-1', 'hr1084']) for (let i = 1; i < 60; i++) { const s = page(i * 31, id), solid_ = s.list.filter((o) => solid(o)); assert.deepEqual(readSystem(JSON.parse(JSON.stringify(s)), star(id)), s); if (solid_.length) assert.ok(solid_.some((o) => o.own), `${id} ${i}`); for (const o of s.list) if (o.own) { had[o.own] = (had[o.own] || 0) + 1; assert.ok(solid(o) && !(o.real && OWN[o.own].alive), `${o.id} ${o.own}`); if (o.own === 'drift') assert.ok(o.p >= 1); } }
+  assert.deepEqual(Object.keys(had).sort(), Object.keys(OWN).sort()); const s = page(31, 'hr5459'), c = JSON.parse(JSON.stringify(s)); for (const o of c.list) { o.own = '__proto__'; } assert.ok(readSystem(c, star('hr5459')).list.every((o) => !('own' in o)), 'and nothing else gets on it'); for (const o of c.list) delete o.own; assert.ok(readSystem(c, star('hr5459')), 'a page kept before there were such things is whole');
+});
+await ok('each piece of it stands where it stands, for everyone, whoever asks from where; one walks round a trunk and up the columns', () => {
+  const find = (k, min = 0) => { for (const id of ['hr5459', 'hr509', 'proxima-cen', 'hr7001']) for (let i = 1; i < 400; i++) { const S = page(i, id), o = S.list.find((x) => x.own === k); if (o) return { id, o, B: worldFrom(star(id), o) }; } };
+  for (const k of Object.keys(OWN)) {
+    const { id, o, B } = find(k); assert.equal(B.like.k, k); const C = madeRecipe(B), D = madeRecipe(B), key = (q) => `${q.lat.toFixed(9)} ${q.lon.toFixed(9)} ${q.s.toFixed(6)} ${q.v}`; if (k === 'under') { let most = 0; const c = [0, 0, 0]; for (let i = 0; i < 300; i++) most = Math.max(most, C.colour(i * 0.2 - 30, i * 0.37, 0, 0, c)[0]); assert.ok(most > 0.3, `${most}`); continue; }
+    assert.equal(C.own.sizes.length, C.own.solids.length); let seen = 0, tall = 0; for (let i = 0; i < 90; i++) { const la = i * 0.9 - 40, lo = i * 7 - 170, a = C.own.near(0, la, lo), m = C.own.sizes[0].reach * 0.3 / o.r / 1000 * 57.3, b = new Set(D.own.near(0, la + m, lo).map(key)), far = (q) => Math.hypot(q.lat - la, (q.lon - lo) * Math.cos(la / 57.3)) / 57.3 * o.r * 1000; for (const q of a) { if (far(q) > C.own.sizes[0].reach * 0.6) continue; seen++; tall = Math.max(tall, q.s); assert.ok(b.has(key(q)), `${id}/${o.id} ${k}`); if (B.sea) assert.ok(C.survey(q.lat, q.lon)[0] > 2.4); } }
+    assert.ok(seen > 5, `${k} ${seen}`); assert.ok(tall > 0 && Number.isFinite(tall));
+  }
+  const q = { s: 10, a: 0.7 }; assert.equal(topAt([[0, 0, 0.03, -1]], q, 0.1, 0.1), 3.2); assert.equal(topAt([[0, 0, 0.03, -1]], q, 1, 1), 0); const [x, z] = [3 * Math.cos(0.7) + 1 * Math.sin(0.7), -3 * Math.sin(0.7) + 1 * Math.cos(0.7)]; assert.equal(topAt([[0.3, 0.1, 0.05, 0.6]], q, x, z), 6);          // turned as three.js turns it
+});
+await ok('its AI is told what it has of its own, and that life there is made up', () => {
+  const at = (own) => THERE_HINT('Ann', thereFrom({ place: 'earth', body: 'human', spot: { lat: 1, lon: 2, up: 3, made: { name: 'Vega c', star: 'Vega', t: 'sea', g: 9, own } } })); for (const [k, w] of Object.entries(OWN)) { assert.ok(at(k).includes(w.words), k); assert.equal(at(k).includes('nobody knows yet of life'), !!w.alive); assert.ok(THERE_HINT('Ann', thereFrom({ place: 'space', body: 'human', space: { by: 'c', km: 9000, star: { name: 'Vega', by: 'Vega c', t: 'sea', own: k } } })).includes(w.far), k); }
+  assert.doesNotMatch(at('__proto__'), /of its own/); assert.doesNotMatch(at(undefined), /of its own/);
 });
 await ok('nothing of the stars is fetched by a page whose ship stays in the air', () => { for (const f of ['src/game/view.js', 'src/there.mjs']) assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /from '[^']*stars\//); });
 console.log(`stars: ${passed} checks passed`);

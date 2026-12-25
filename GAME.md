@@ -2466,8 +2466,29 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
   haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
-- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### What a world has of its own (25 December 2026, `src/game/stars/own.mjs`, `own-art.js`)
+
+So that first light on a world is a discovery: nearly every world with seas, and two in three of the others, have one thing that few
+others have, and every system with ground has at least one such world.
+
+- **Alive**: `leaves` (forests), `lamps`, `drift` (bells in the air), `under` (light beneath the ice). **Not alive**: `crystal`, `arch`,
+  `columns`, `blades` (of ice), `plume`.
+- **What is made up, and what follows.** Nobody knows of life round any star, so all of that is this universe's own, its AI is told to
+  say so, and a world that astronomers have measured never has any. What it is like follows from the place: taller where the pull is
+  less; nearly black leaves round a cool red star, pale ones round a hot one; crowns that face their star, so that where it never
+  moves a whole country leans one way; drifters only where the air is as heavy as the Earth's or more. The rest really forms so: lava that
+  cools slowly cracks into six-sided columns, a high sun cuts ice into blades that lean to it, and moons kneaded by a giant blow
+  vapour, each grain of which falls back on its own arc.
+- **The word is kept, the things are not.** The server puts one word on a new world's page (`own`); where each piece stands is
+  worked out from its place on the globe, the same for everyone. A page kept before this has no such word, and that world is as it was.
+- **Among them**: one walks round the trunks, climbs the columns and passes under the arches. Lamps lean away and brighten as one
+  comes near, tall crowns draw in, and by night leaves shut and glow at their edges.
+- **From the ship** the list and the line on coming to a world give a hint ("a glitter on its ground"), never the thing itself.
+- Measured on the M2 Air, the Mac busy with other work: 16.6 to 21 ms a frame; at phone size some 20.
+- Not yet: they make no sound, nothing walks or feeds, and nothing of it shows on the face seen from space.
 
 ## What is next
 
