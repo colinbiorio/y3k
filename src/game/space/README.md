@@ -10,6 +10,7 @@ light, home again; from the map too. **Not built:** any ground but the island's,
 
 - `door.js` is all that `../view.js` holds of it (its lines there are marked SPACE); the rest is fetched by the first ship to climb.
 - `sol.mjs` where everything is, `flight.mjs` the ship and its journeys, `site.mjs` the name of a place: pure, `test/space.test.mjs`.
+- To another star: `../stars/` (its README). `space.js` then holds another star's system in `sys`, and `X` while it crosses.
 - `draw.js` the sky and the worlds; `space.js` the ship, the names, the list, the way home, what is kept (`y3k.space`).
 - The time is `../solar/clock.js`'s: 3,000 years back. Every sum was checked there (VSOP87, ELP2000, the fitted moons, the poles).
 - Measured on the M2 Air (1440 x 860, two pixels a point): 16.7 ms a frame, one world in seven asking for fewer pixels a while.
