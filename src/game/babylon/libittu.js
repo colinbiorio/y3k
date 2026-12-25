@@ -57,7 +57,7 @@ export function createLibittu({ root, S, lite, who, tell, rand }) {
   const WORK = { mould: [1.0, 1.0, 0.75, 0.95], stir: [1.1, 1.1, 0.35, 0], lift: [1.35, 1.35, 0.2, 0.1], sell: [0.85, 0.5, 0, 0], dip: [1.2, 1.2, 0.7, 0.5], write: [1.15, 1.25, 0.18, 1], look: [0, 0, -0.12, 0], idle: [0.05, 0.05, 0, 0], carry: [2.75, 2.75, 0, 0], greet: [2.6, 2.6, 0, 0], offer: [1.35, 1.35, 0.05, 0], stop: [0, 0, 0, 0] };
   const face = (o, dt) => { o.yaw += clamp(wrap(Math.atan2(who.p.x - o.x, who.p.z - o.z) - o.yaw), -2.8 * dt, 2.8 * dt); };
   return {
-    g, people, bricks, raft, nearest, mesh, over, lion, tower, dissolve, get centre() { return g.at || (g.shape === 'over' ? { x: who.p.x, z: who.p.z, y: who.p.y } : null); },
+    g, people, bricks, shore, raft, nearest, mesh, over, lion, tower, dissolve, get centre() { return g.at || (g.shape === 'over' ? { x: who.p.x, z: who.p.z, y: who.p.y } : null); },
     update(dt, t, night) {
       clock += dt; g.heed = Math.max(0, g.heed - dt); g.talk = Math.max(0, g.talk - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 40) g.hits = 0; if ((g.actT -= dt) < 0) g.act = null; if (!g.heed && !g.act && !g.talk) g.with = null; g.idle -= dt;
       // unasked: somebody stands still at the water a while, looking over it, and they lay themselves down for a way
