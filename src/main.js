@@ -2641,7 +2641,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   works('');
   // the page goes out with this turn: its links, by number, are the ones a reply follows (talk.sent)
   if (page?.view) talk.sent(page.view);
-  const r = await runReply((cb) => respondStream(text, { ...cb, onBuilding: (name) => works(name), image, attached: !!attachedImage, onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
+  const r = await runReply((cb) => respondStream(text, { ...cb, image, attached: !!attachedImage, onBuilding: (name) => works(name), onText: (t) => { air(); cb.onText?.(t); }, paint: true, room: body.room?.(), lived: hosting && browse && theirs && !stranger ? lived.for(text) : null, presence: hosting,
     hands: offered ? { ...roomHands.info(), ...(alone ? { alone } : {}) } : null, wait: hosting ? waits?.info() || null : null, holo: !!hosting && body.stage?.able(), heard: told, there, foreign, browse, page: page?.page || null, cue: page?.cue || '' }), takeWait, { wake: !priv, unasked, asked: theirs && !attachedImage && !page ? text : '' });
   works(null);
   if (r?.cutIn) { if (r.begun) air(); return r; }   // they cut in: what they said has a turn of its own, or this one again with the rest
