@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A place can be walked in.** A place was seen from one
+- **2026-12-25** (latest) — **It is a light in the dark when it says so.** A real
+  Claude brought the night down on a place, said it would glow enough for both of them,
+  and wrote `count 5 glow 5`: one point in twenty, and it all but vanished. The words
+  for its body now say that a sparse one gives little light, whatever its glow
+  (`server.mjs`).
+- **2026-12-25** — **A place can be walked in.** A place was seen from one
   spot. Now a drag off the body looks about, and a scroll, two fingers, the arrow keys
   or a double tap on the ground go there (`src/walk.mjs`, `src/place-stage.js` roam):
   over its hills, among its trees, up to what stands in it, as far as 64 steps from
