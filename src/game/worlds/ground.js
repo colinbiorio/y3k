@@ -1,0 +1,65 @@
+// ground.js: THE GROUND OF ANOTHER WORLD ABOUT AN ANCHOR, as numbers (recipe.mjs), asked the same things as the Earth's
+// (../earth/ground.js): the foot, the ships and what is built stand on it, and ../earth/rings.js draws it. No three, no page but
+// `fetch` and the browser's own inflate.
+import { anchorOf, clamp01, frameOf, tintAt } from '../earth/lay.mjs';
+import { STEEP } from '../island/ground.js';
+import { levelled } from '../plinth.js';
+import { WORLDS, createRecipe, openSurvey } from './recipe.mjs';
+
+export const FINE = 4, LIFT = 12000;         // LIFT: the anchor's own height in these numbers, so that no ground is under nought, where the water would be
+/** how far apart the anchors of a world are, degrees: some 60 km */
+export const cellOf = (body) => { const km = WORLDS[body].R * Math.PI / 180000; return [0.5, 1, 2, 3, 5, 10].find((c) => c * km > 50) || 10; };
+export const anchorIn = (body, lat, lon) => anchorOf(lat, lon, body, cellOf(body));
+
+const surveys = new Map();
+const inflate = async (u) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+/** a world's survey, fetched once a visit */
+export function surveyOf(body, get = (f) => fetch(new URL(`./heights/${f}.y3w`, import.meta.url)), open = inflate) {
+  let p = surveys.get(body); if (p) return p;
+  p = (async () => { const r = await get(WORLDS[body].file); if (!r.ok) throw new Error(`the survey of ${body} did not arrive (${r.status})`); const b = new Uint8Array(await r.arrayBuffer()); return openSurvey(b.subarray(0, 12), await open(b.subarray(12))); })();
+  surveys.set(body, p); p.catch(() => surveys.delete(body)); return p;
+}
+
+export function createWorldGround({ world, lat, lon, survey, tint = null, rho = 1 }) {
+  const B = WORLDS[world], F = frameOf(lat, lon, B.R), C = createRecipe(world, survey), datum = C.survey(lat, lon)[0], ll = [0, 0], out = [0, 0, 14], memo = new Map();
+  function corner(x, z, S) { F.from(x, z, ll); const s = C.survey(ll[0], ll[1]), h = s[0], b = s[1], f = C.fine(ll[0], ll[1], S, b); out[0] = h + f[0] - datum + LIFT; out[1] = f[1]; return out; }
+  const fine = (i, j) => { if (memo.size > 60000) memo.clear(); const k = i * 1048576 + j; let h = memo.get(k); if (h === undefined) { h = corner(i * FINE, j * FINE, FINE)[0]; memo.set(k, h); } return h; };
+  // the stones about a point, in these metres; those of a stride and more are stood on, and walked round
+  const placed = new WeakMap(), near = [], cache = { x: Infinity, z: 0, list: [] };
+  const put = (q) => { let p = placed.get(q); if (!p) { const [x, z] = F.to(q.lat, q.lon); placed.set(q, p = { x, z, d: q.d, s: q.s, a: q.a, y: g.base(x, z) }); } return p; };
+  const stones = (k, x, z, reach) => { near.length = 0; F.from(x, z, ll); return C.stones(k, ll[0], ll[1], reach, near).map(put); };
+  function rock(x, z, h) {
+    if (Math.hypot(x - cache.x, z - cache.z) > 6) { cache.x = x; cache.z = z; cache.list = [...stones(1, x, z, 10), ...stones(2, x, z, 14)].filter((q) => q.d > 0.7); }
+    for (const q of cache.list) { const r = Math.hypot(x - q.x, z - q.z) / (q.d * 0.46); if (r < 1) h = Math.max(h, q.y + q.d * TALL * Math.sqrt(1 - r * r)); }
+    return h;
+  }
+  const g = {
+    frame: F, lift: LIFT, dry: true, flats: [], corner, world, datum, stones, version: 0, failed: 0, waiting: () => 0, squares: () => 0, recipe: C,
+    base(x, z) {
+      const gx = x / FINE, gz = z / FINE, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, h10 = fine(i + 1, j), h01 = fine(i, j + 1);
+      return fx + fz <= 1 ? ((h) => h + (h10 - h) * fx + (h01 - h) * fz)(fine(i, j)) : ((h) => h + (h01 - h) * (1 - fx) + (h10 - h) * (1 - fz))(fine(i + 1, j + 1));
+    },
+    height(x, z) { let h = rock(x, z, g.base(x, z)); for (const f of g.flats) h = levelled(f, x, z, h); return h; },
+    slope(x, z, e = 0.5) { return [(g.height(x + e, z) - g.height(x - e, z)) / (2 * e), (g.height(x, z + e) - g.height(x, z - e)) / (2 * e)]; },
+    depth: () => 0, floor: (x, z) => g.height(x, z), lakeAt: () => false, warm: () => 0,
+    wall(p, rad = 0.3, reach = 0.22) {
+      const top = p[1] + 1.2; let best = null;
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, ux = Math.cos(a), uz = Math.sin(a); for (const d of [rad, rad + reach]) if (g.height(p[0] + ux * d, p[2] + uz * d) > top) { if (!best || d < best.d) best = { d, n: [-ux, -uz] }; break; } }
+      return best;
+    },
+    step(was, to) {
+      const [sx, sz] = g.slope(to[0], to[2]), m = Math.hypot(sx, sz); if (m <= STEEP) return to;
+      const ux = sx / m, uz = sz / m, up = (to[0] - was[0]) * ux + (to[2] - was[2]) * uz; return up > 0 ? [to[0] - ux * up, to[1], to[2] - uz * up] : to;
+    },
+    clear(from, to, above = 0.35, n = 24) { for (let i = 1; i <= n; i++) { const t = i / n; if (from[1] + (to[1] - from[1]) * t < g.height(from[0] + (to[0] - from[0]) * t, from[2] + (to[2] - from[2]) * t) + above) return (i - 1) / n; } return 1; },
+    ready: async () => true,
+    /** what covers a point, for rings.js: how fresh, how broken; and its own colour from the picture of that world */
+    paint(x, z, fresh, k, cover, hue, col) {
+      F.from(x, z, ll); if (tint) tintAt(tint, ll[0], ll[1], col); else col.fill(0.3);
+      cover[k] = fresh; cover[k + 1] = C.survey(ll[0], ll[1])[1] * 255; for (let n = 0; n < 3; n++) hue[k + n] = Math.min(255, Math.sqrt(clamp01(col[n] * rho)) * 255);
+    },
+  };
+  return g;
+}
+/** how much of its width a stone stands out of the ground */
+export const TALL = 0.42;

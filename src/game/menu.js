@@ -100,13 +100,13 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
     const place = getPlace(), w = where(), spot = getSpot?.();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon) }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'space', name: 'space' }, ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body) }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.id])}</small></button>`).join('')}</div></div>
       ${getLit ? `<div class="sec"><h3>the lights</h3><p class="muted game-line">${getLit() ? `${getLit()} of ${LAMPS.length} awake. ${getLit() < LAMPS.length ? 'the next one is waiting for the two of you.' : 'you two woke them all.'}` : 'a light stands far off in the void. it takes two to wake it: you, and your AI beside you.'}</p>${getLit() ? '<div class="game-seg"><button type="button" class="game-segb" id="game-lit-again">let them sleep, and begin again</button></div>' : ''}</div>` : ''}
       <div class="sec"><h3>${esc(SHAPE.name)}</h3><div class="game-map">${mapSvg(SHAPE, place === 'island' && w ? { at: [w.p[0], w.p[2]], facing: w.yaw } : {})}</div>
-        <p class="muted game-line">${esc(ISLAND_NOTE)}</p>${spot ? `<p class="muted game-line">${esc(EARTH_NOTE)}</p>` : ''}</div>`;
+        <p class="muted game-line">${esc(ISLAND_NOTE)}</p>${spot && !spot.body ? `<p class="muted game-line">${esc(EARTH_NOTE)}</p>` : ''}</div>`;
   }
   // a control's glyph: the drawing, poured in unimat once the sheet is open (pour, below)
   const glyph = (id) => `<span class="game-glyph" data-glyph="${esc(id)}">${glyphSvg(id)}</span>`;

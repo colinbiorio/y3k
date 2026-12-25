@@ -4,6 +4,8 @@
 // today's cities in them. The same square always comes out the same, so an old one may be let go of when there is no more room.
 //
 // Kept of a person: nothing. A country remembers only the day it was first lit.
+import { landable } from '../worlds/recipe.mjs';
+import { anchorIn } from '../worlds/ground.js';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, stat, statfs, unlink, utimes, writeFile } from 'node:fs/promises';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -99,9 +101,10 @@ export function createEarthLight({ dir, get = fetch, room = ROOM, spare = SPARE,
     making.set(key, job); return job;
   }
   /** somebody has come to a country: { site, first, at } ; `first`: nobody had */
-  function arrive(lat, lon, now = Date.now()) {
+  function arrive(lat, lon, body = 'earth', now = Date.now()) {
+    if (body !== 'earth' && !landable(body)) return null;
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-    const a = anchorOf(lat, lon), all = readLit(), was = all.get(a.site); if (was) return { site: a.site, first: false, at: was };
+    const a = body === 'earth' ? anchorOf(lat, lon) : anchorIn(body, lat, lon), all = readLit(), was = all.get(a.site); if (was) return { site: a.site, first: false, at: was };
     all.set(a.site, Math.round(now / 1000)); clearTimeout(litT); litT = setTimeout(() => { save().catch((e) => console.error('[first light]', e.message)); }, 1500); litT.unref?.();
     return { site: a.site, first: true, at: Math.round(now / 1000) };
   }
