@@ -1,5 +1,6 @@
 // a boat goes where it is pointed (things/sail.js): by the shape of its hull and the set of its sail, in the wind there is
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { BUILD_HINT, readBuild } from '../src/build.mjs';
 import { createThings } from '../src/game/things/things.js';
 import { hullOf, SWING, trim } from '../src/game/things/sail.js';
@@ -36,4 +37,5 @@ ok('a sail drawn fixed turns about its mast with its yard, the mast is stepped, 
 });
 ok('a boat is set afloat, not dropped: it lies where the water bears it from the first', () => { const T = createThings({ floor: () => -8, sea: 0, here }), t = T.build(readBuild('a boat' + HULL + BOARD), { p: [0, 0, 0], yaw: 0 }).t, y = main(T, t).p[1]; for (let i = 0; i < 480; i++) T.step(1 / 60); assert.ok(Math.abs(main(T, t).p[1] - y) < 0.06, String(main(T, t).p[1] - y)); });
 ok('its AI is told how a boat that sails is made', () => assert.match(BUILD_HINT('Ann'), /A boat that sails: .*board let down under its middle/));
+ok('the key that takes the helm looks where the eye looks: outside a frame there is only K.eye', () => { const V = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), f = V.slice(V.indexOf('  function boardOrLeave() {')), body = f.slice(0, f.indexOf('\n  }')); assert.match(body, /T\.paddle\(!T\.paddling\(\), K\.eye\.yaw/); assert.doesNotMatch(body, /(?<![\w.])eye\./); });
 console.log(`sail: ${passed} passed`);
