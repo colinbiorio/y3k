@@ -20,7 +20,7 @@ const SKY = `
   }`;
 const DIR = 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 
-export function createHangar(renderer, { lite = false } = {}) {
+export function createHangar(renderer, { lite = false, calm = false } = {}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.1, 9000), off = [];
   const skyG = new THREE.SphereGeometry(1, 32, 24), skyM = new THREE.ShaderMaterial({ uniforms: { uEnv: { value: 0 } }, vertexShader: DIR, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false });
   const dome = new THREE.Mesh(skyG, skyM); dome.frustumCulled = false; dome.renderOrder = -10; off.push(skyG, skyM);
@@ -57,7 +57,7 @@ export function createHangar(renderer, { lite = false } = {}) {
     // one picture: `room` is what of the canvas is left to see it in, as parts of its width and height from the top left
     frame(dt, { w, h, room = [0, 0, 1, 1], drive = 0 } = {}) {
       if (!art) return;
-      t += dt; spun -= dt; if (spun < 0) want.yaw += dt * 0.09;
+      t += dt; spun -= dt; if (spun < 0 && !calm) want.yaw += dt * 0.09;
       const k = 1 - Math.exp(-7 * dt); for (const q of ['yaw', 'pitch', 'far']) eye[q] += (want[q] - eye[q]) * k;
       ship.thrust += (drive - ship.thrust) * (1 - Math.exp(-3 * dt)); ship.jet = [0, 0, -1];
       art.update(ship, { t, dt, aboard: true, night: 0.35 });
