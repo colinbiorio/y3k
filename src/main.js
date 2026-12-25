@@ -46,7 +46,7 @@ import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
 import { mindEnding } from './minds-end.mjs';
-import { scrubTags, beatSplitter, parseKommand, colorAnchors } from './tags.mjs';
+import { scrubTags, beatSplitter, colorOf, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
 import { hasFiles, dropTarget, dropState } from './kode-drop.js';
@@ -57,6 +57,8 @@ import { createRoomHands, handsOffered, cueWords } from './room-hands.js';
 import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
+import { askedStill } from './motion.js';
+import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
 import { readySound } from './sound-ready.js';
 import { createPlaces } from './places.js';
@@ -2287,8 +2289,9 @@ function browsesHere() {
 // one of orion's turns — whether the visitor prompted it (handle) or orion is
 // speaking first, unprompted (openingMoment). onSettled fires exactly once when
 // the turn has fully landed (speech done, UI back to calm).
+let wondering = false;      // asked something, and nothing of the answer is here yet (quiet-life.mjs)
 async function runReply(call, onSettled, { wake = false, unasked = false, asked = '', firm = false } = {}) {
-  busy = true;
+  busy = wondering = true;
   body.setMood('thinking');
   setMoodTag('thinking');
   // A TURN BELONGS TO THE ROOM IT STARTED IN. Step into someone's stream while
@@ -2447,7 +2450,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
     result = await streamCall({
 
       onMorph: (mo) => body.setMorph(mo),   // BEFORE onMood: it governs the crossing mood starts
-      onMood: (m) => { ownBody(); currentMood = m; body.setMood(m); setMoodTag(m); },
+      onMood: (m) => { wondering = false; ownBody(); currentMood = m; body.setMood(m); setMoodTag(m); },
       onForm: (f) => body.setForm(f),
       onScheme: (s) => body.setScheme(s),
       onPaint: (anchors) => { answered(); body.paintColors(anchors); },
@@ -3033,9 +3036,16 @@ const leftWord = createLeftWord({
 });
 document.addEventListener('visibilitychange', () => leftWord.seen(!document.hidden));
 
+const quietLife = createQuietLife({
+  stage: body.stage, colorOf, moves: () => holos.moves, greet: () => body.greet(),
+  free: () => { const b = document.body.classList; return b.contains('in-home') && !['in-code', 'gated', 'panel-open', 'in-world', 'dancing'].some((c) => b.contains(c)) && !viewing() && !!$('wake')?.hidden && holos.state !== 'playing' && !flow.on && !mirrorOn && !meetWanted && !askedStill() && !body.walk.here?.moving; },
+  thinking: () => busy && wondering && !currentSpeak && !holos.playing,
+  still: () => { const f = body.stage.feels; return !busy && !currentSpeak && !aloud() && !(f.voice > 0.05 || f.them > 0.05) && performance.now() - stirred > 2500 && !music.state().playing; },
+});
 // ITS HOLOGRAMS (src/holo-player.js): a performance it composes, played like a film on the
 // body itself. It takes the floor while it plays, as a stretch of its own speaking does.
 const holos = createHoloPlayer({
+  quiet: (list) => quietLife.learn(list),
   canvas: () => body.canvas, eachFrame: (fn) => body.eachFrame(fn),
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), name: presenceName, refused: reloaded,
   who: () => (account && myPresence ? `${account.id}:${myPresence.handle}` : null),
@@ -3122,6 +3132,15 @@ createEase({ gfx, busy: () => {
   return Boolean(busy || currentSpeak || holos.playing || body.stage.on || body.stage.moving() || f.voice > 0.05 || f.them > 0.05
     || b.contains('in-world') || b.contains('dancing') || $('chat')?.classList.contains('cam-live') || viewing() || social.isHosting());
 } });
+// WHAT IT TURNS INTO BY ITSELF (src/quiet-life.mjs): at rest, at a thought, and as somebody comes back. Only at home, in the
+// room, with nothing open over it and no picture or face that has the body already. No model is asked, and nothing is told
+// to anybody: when this page was last looked at is kept in this browser alone.
+const SEEN = 'y3k.seen.at', seenNow = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* private mode */ } };
+let stirred = -Infinity, hidAt = 0;
+for (const type of ['keydown', 'pointerdown', 'wheel']) window.addEventListener(type, () => { stirred = performance.now(); }, { passive: true, capture: true });
+try { const at = +localStorage.getItem(SEEN); if (at > 0) quietLife.back(Date.now() - at); } catch { /* private mode */ }
+setInterval(() => { if (!document.hidden) quietLife.tick(0.25); }, 250); setInterval(() => { if (!document.hidden) seenNow(); }, 60000); seenNow();
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hidAt = Date.now(); seenNow(); } else if (hidAt) quietLife.back(Date.now() - hidAt); });
 // THEIR NEWS, TOLD (room-hands.js cueWords). When the hands' turn ends, the
 // presence is handed what came of it in a turn of its own, the way a page it
 // opened comes back (pageTurn), with the page they looked at as its picture,
@@ -3955,7 +3974,7 @@ window.addEventListener('resize', fitRailBulge);
 // measure at boot — re-measure once it actually exists on screen.
 new MutationObserver(fitRailBulge).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
-window.Y3K = { body, voice, liquid, camera, settings, social, music, perceive, reach, syncHands, gfx, eye: remoteEye, lend: lender, deviceName, renameDevice, face: setFace, hands: setHands, camView: setCamView, say: handle, home: showHome };
+window.Y3K = { quiet: quietLife, body, voice, liquid, camera, settings, social, music, perceive, reach, syncHands, gfx, eye: remoteEye, lend: lender, deviceName, renameDevice, face: setFace, hands: setHands, camView: setCamView, say: handle, home: showHome };
 
 // ?perf → an on-device frame meter. Inert without the query param.
 startPerfHud();

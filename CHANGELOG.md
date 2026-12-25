@@ -5,7 +5,16 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
+- **2026-12-25** (latest) — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
+  the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
+  small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
+  `<<becoming: thinking, a loom that never finishes its cloth>>` in a reply wishes for one; it is written on a turn of its own, as a hologram is, and up to
+  four are kept for each moment. After that the page chooses when, and no mind is asked. `luck`, `luck2` and `luck3` are new numbers each time
+  one begins, so none is seen twice the same. They have no words, no sound and no other room, they keep the body's own colours, and they make way
+  within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
+  there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
+  looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
+- **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
   A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
   brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
   the scenes, for how long each was on, what was round them, and where they touched it. No mind is asked and nothing is spent. A line goes to
