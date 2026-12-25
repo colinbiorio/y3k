@@ -345,7 +345,7 @@ until the person turns it on in that browser (the switch on the notifications
 page). The engine is not part of it and tells the site nothing: only an open
 page on an awake computer can tell.
 One kind carries the coder's words: a line it writes FOR its person with its
-`tell` tool (y3kode 0.3.68; `orb.mjs` TELL_TOOL → `self.ask` → the page's
+`tell` tool (y3kode 0.3.69; `orb.mjs` TELL_TOOL → `self.ask` → the page's
 `answerSelf` → `main.js` `tell` → `POST /api/notices` `tell`). It has a switch
 of its own on the same page, off until the person turns it on; the site vets it
 as it vets a kept journal line (`code-handoff.mjs` `checkTell`: a sentence, no

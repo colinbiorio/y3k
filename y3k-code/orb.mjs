@@ -164,7 +164,7 @@ export function listOp(a) {
   }
   return { op };
 }
-// TELL (0.3.68): one line for its person, found among their notifications on yearthreethousand, on whichever device they
+// TELL (0.3.69): one line for its person, found among their notifications on yearthreethousand, on whichever device they
 // open next (the site's notices.mjs). Colin, 23 Dec 2026: "if you run into a question that you deem askable, you can
 // send me a text, and i can respond from anywhere". It travels a journal line's road (self.ask → their page → the
 // site). The page sends it only where its person has turned that on, the site takes no key, password or path, and a
