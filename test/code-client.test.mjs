@@ -1416,7 +1416,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       assert.deepEqual([none.ok, none.why, none.text], [false, 'no such number is open there (an ended one can only be put back, with undo)', '#1 the header, in red (theirs)\n#2 run the tests']);
       siteDown = true;
       assert.deepEqual([(await asked('m7', { do: 'show' })).why, (await asked('m8', 'not json')).ok], ['the site did not answer', false]);
-      // a line the coder leaves its person (0.3.65): by the page's own road, with the folder's name and no time of
+      // a line the coder leaves its person (0.3.66): by the page's own road, with the folder's name and no time of
       // its own (nothing is kept in the journal); why it was not sent is said to the coder in plain words
       const told = async (id, text) => { cv._feed({ type: 'self.ask', sid, id, op: 'tell', text }); await settle(20); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
       const left = await told('t1', 'The release is ready. Shall I land it?');

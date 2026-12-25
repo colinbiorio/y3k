@@ -321,7 +321,7 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
 });
 
 await ok('the engine is 0.3.43 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.65');
+  assert.equal(VERSION, '0.3.66');
 });
 
 console.log('\nthe terms, and the sheets:');
