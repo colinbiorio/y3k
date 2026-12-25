@@ -38,8 +38,10 @@ function high(az, R) {
   // rubble, a first cliff, a ledge of rubble again, the great cliff, and the table rising on behind it
   const h = T * (0.30 * ease(-620, 60, d) + 0.17 * ease(40, 110, d) + 0.13 * ease(100, 330, d) + 0.40 * ease(310, 420, d)) + k * Math.max(0, d - 420) * 0.03 + k * 30 * (f - 0.42) * ease(-420, 120, d), p = Math.hypot(x - QURN[0], z - QURN[1]), peak = 345 * k - p * (0.40 + 0.16 * f) - 0.00006 * p * p;
   let y = Math.max(h, peak); for (const [lx, lz, lh, lw] of LOW) { const q = Math.hypot(x - lx, z - lz) / lw; if (q < 1.6) y = Math.max(y, lh * (1 - q * q * 0.75) * (0.72 + 0.6 * f)); }
-  return [Math.max(-3, y), 0.35 * g + 0.65 * f];
+  // (where there is no hill the mesh lies under the river's bed: level with the fields, it hid the river 5 km to the south from whoever flew)
+  return [y < 3 ? Math.max(NONE, NONE + ((3 - NONE) * y) / 3) : y, 0.35 * g + 0.65 * f];
 }
+export const NONE = -16;
 const A0 = 205, A1 = 352, N = 520, RS = (() => { const out = []; for (let R = 4250; R < 9400; R *= R < 6700 ? 1.0125 : 1.05) out.push(R); return out; })();
 let table = null;
 /** The hills as they are drawn: heights `H` and how deep in a gully each part lies `G`, by bearing (n + 1 of them, from A0 to A1 degrees) and by distance (`rows`, m). Reckoned once, when first asked for. */
@@ -48,9 +50,9 @@ export function hillTable() {
   for (let i = 0; i <= N; i++) for (let j = 0; j < w; j++) { const [y, g] = high(A0 + ((A1 - A0) * i) / N, RS[j]); H[i * w + j] = y; G[i * w + j] = g; }
   return (table = { A0, A1, n: N, rows: RS, H, G });
 }
-/** How high the hills are at a place of the world (x east, z south): on the very triangles they are drawn with. -3 where there are none. */
+/** How high the hills are at a place of the world (x east, z south): on the very triangles they are drawn with. NONE where there are none. */
 export function hillAt(x, z) {
-  const R = Math.hypot(x, z), w = RS.length; if (R <= RS[0] || R >= RS[w - 1]) return -3; let az = (Math.atan2(x, -z) * 180) / Math.PI; if (az < 0) az += 360; if (az <= A0 || az >= A1) return -3;
+  const R = Math.hypot(x, z), w = RS.length; if (R <= RS[0] || R >= RS[w - 1]) return NONE; let az = (Math.atan2(x, -z) * 180) / Math.PI; if (az < 0) az += 360; if (az <= A0 || az >= A1) return NONE;
   const { H } = hillTable(), u = ((az - A0) / (A1 - A0)) * N, i = Math.min(N - 1, Math.floor(u)), fu = u - i; let j = 0; while (RS[j + 1] < R) j++; const fv = (R - RS[j]) / (RS[j + 1] - RS[j]), h = (p, q) => H[(i + p) * w + j + q];
   return fu + fv <= 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * fu + (h(0, 1) - h(0, 0)) * fv : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - fu) + (h(1, 0) - h(1, 1)) * (1 - fv);
 }
@@ -63,5 +65,5 @@ export const westOf = (a, c = 0) => S - a + bend(c);
 export function landAt(a, c = 0) {
   if (inLake(a, c)) return LAKE.bed; const b = a - bend(c); if (b >= S) return 0;
   if (b > W) return b > S - 9 ? ((S - b) / 9) * BED : b > W + 14 ? BED : BED + ((0.4 - BED) * (W + 14 - b)) / 14;
-  return Math.max(b > W - 300 ? 0.4 + (0.2 * (W - b)) / 300 : b > -4200 ? 0.6 + (0.4 * (W - 300 - b)) / (4200 + W - 300) : 1, a > -3000 && c < 4000 && c > -4000 ? -3 : hillAt(a * UA - c * UC, a * UC + c * UA));
+  return Math.max(b > W - 300 ? 0.4 + (0.2 * (W - b)) / 300 : b > -4200 ? 0.6 + (0.4 * (W - 300 - b)) / (4200 + W - 300) : 1, a > -3000 && c < 4000 && c > -4000 ? NONE : hillAt(a * UA - c * UC, a * UC + c * UA));
 }
