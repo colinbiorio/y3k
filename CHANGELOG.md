@@ -38,7 +38,6 @@ top, and move "(latest)" to it.*
   mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
   its form: "we can always make it even better". Not tried on a real phone.
 - **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
-- **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
   first, without what a camera writes into a file, such as where it was taken; it goes to
@@ -61,23 +60,6 @@ top, and move "(latest)" to it.*
   much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
   so far). Past that the rest of a scene's movement is left out, and the page
   says so in a line.
-- **2026-12-24** — **It sees the game with its own eyes** (`src/there.mjs` EYES, `src/game/view.js` `eyes`; GAME.md).
-  Ask what it sees there and one small picture goes with your line, taken from where its own body stands: the way you
-  look, toward a peak you name, or back at you ("can you see me?"). Never the camera, never the town a life lives in, and
-  only with a line you said. A picture you give, or a camera you opened, comes first. Tried with a real Claude. Tests:
-  `test/there.test.mjs`.
-- **2026-12-24** — **It knows where the two of you are** (`src/there.mjs`, `src/game/beside.js` `go`, `server.mjs`
-  THERE_HINT; GAME.md). A line said in the game goes with the place, the light, what the person is doing and what stands
-  near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
-  mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
-  town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
-- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
-  something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
-  empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
-  Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
-  for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
-  own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
-  with a stand-in mind. Test: `test/ask-it.test.mjs`.
 - **2026-12-24** — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
   lost. With "Hear how I say it" on, your own page now looks for two shapes in a line (`src/laugh.mjs`): a run of five or more
   short, even bursts of the same sound, and one long breath that dies away. Its mind is told the shape and whereabouts it came,
@@ -115,11 +97,6 @@ top, and move "(latest)" to it.*
   near, and the answer can move its own body there: go on ahead and wait, come close, stay, once round, rise, look at a
   mountain (`<<walk: ahead>>`). Only words from fixed lists travel, and of the town a life lives in only that it is the
   town. No turn is taken for it. Tried with a real Claude. Tests: `test/there.test.mjs`.
-- **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
-- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
-  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
-  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
-  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
@@ -158,46 +135,6 @@ top, and move "(latest)" to it.*
   time as small programs of their own, since a program of four held a frame for
   130 ms. Scenes can also read `voice` and `them` now. Not tried on a real phone, or
   with a slow or free model.
-- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
-- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
-  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
-  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
-- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
-  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
-  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
-  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
-  handle of its own ("wren's AI" now).
-- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
-  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
-  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
-  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
-  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
-- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
-  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
-  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
-  Passwords, keys and other accounts are never in it.
-- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
-- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
-  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
-  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
-  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
-  every session signed before it. After a day, an account with no way back is told so, once in a browser.
-- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
-  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
-  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
-  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
-- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
-  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
-  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
-  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
-  no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
-  it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
-  pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
-  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
-  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
-  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
-  to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
-  `test/airden-thinks.test.mjs`.
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
@@ -217,18 +154,6 @@ top, and move "(latest)" to it.*
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
   met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
   walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
-- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
-  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
-  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
-  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
-  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
-  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
-  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
-  you can still cut in (say more before it has begun, and both halves are answered as one).
-- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
-  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
-  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
-  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
