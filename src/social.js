@@ -10,6 +10,7 @@ import { faceStyle } from './face.mjs';
 import { getBrainConfig, canLive, keyFields, noBrain, reloaded, STALE_PAGE } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
 import { later } from './later.mjs';
+import { notHere } from './not-here.mjs';
 import { createWorldGate } from './game/gate.js';
 import { createMine } from './mine.js';
 import { MEDIA_CAPS, MAX_MEDIA, POST_BODY_MAX, POST_TOO_LARGE, ANIMATED, tooLarge } from './media-rules.mjs';
@@ -58,14 +59,13 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // The chessboard. Lives outside the view switch so its stream survives a
   // wander to the feed — the presence keeps playing while you are elsewhere.
   // Chess, twenty questions, life and the frequencies come when they are first opened (src/later.mjs, 24 Dec 2026).
-  const sorry = () => toastOnce('That did not load. Reload the page and try again.');
-  const chess = later(async () => (await import('./chess.js')).createChess({ getAccount, toast: toastOnce }), { sorry });
+  const chess = later(async () => (await import('./chess.js')).createChess({ getAccount, toast: toastOnce }));
   // Twenty questions (src/twenty.js, 2026-10-19), the games glyph's second
   // game. Its game, too, outlives a wander. Its lines go to the caption and
   // the body beats as a reply's do; the mood, the voice and the microphone
   // are main.js's (`games`), the same hands the conversation uses; and what
   // you type to it comes from the chat bar (twentyHear, below, 2026-10-25).
-  const twenty = later(async () => (await import('./twenty.js')).createTwenty({ getAccount, toast: toastOnce, caption: (t, w) => showCaption(t, w), beat: (name, n) => body.beat(name, n), ...(games || {}) }), { sorry });
+  const twenty = later(async () => (await import('./twenty.js')).createTwenty({ getAccount, toast: toastOnce, caption: (t, w) => showCaption(t, w), beat: (name, n) => body.beat(name, n), ...(games || {}) }));
   // Which game the games glyph opens: the one chosen last on this visit,
   // chess until another is. A chess invitation still opens chess.
   let lastGame = 'chess';
@@ -74,16 +74,16 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // that was here first). It opens on the one last chosen; each has a button
   // to the other.
   // The societies' code comes when they are first opened, as the void's does (24 Dec 2026): 50 KB on every first visit.
-  let societies = null, wanted = null;
+  let societies = null, wanted = null, missed = 0;
   const worldView = {
-    open(grid) {
+    open: function open(grid) {
       wanted = grid;
       if (societies) { societies.open(grid); return; }
       grid.innerHTML = '';
       import('./world-view.js').then(({ createWorldView }) => {
         societies = societies || createWorldView({ getAccount, toast: toastOnce, play, toVoid: () => world.go('void') });
         if (wanted === grid) societies.open(grid);   // (they may have left while it was on its way)
-      }).catch(() => toastOnce?.('the world could not load. reload and try again.'));
+      }).catch(() => { missed += 1; if (wanted === grid) notHere(grid, () => { if (wanted === grid) open(grid); }, { times: missed }); });
     },
     close() { wanted = null; if (societies) societies.close(); else play?.stop?.(); },
   };
@@ -93,10 +93,10 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // `?life=<username>` watches someone's shared, published life (life.js):
   // the page opens on it, and asks nothing of this computer
   const lifeWatch = (() => { try { return new URL(location.href).searchParams.get('life') || ''; } catch { return ''; } })();
-  const lifeView = later(async () => (await import('./life.js')).createLifeView({ toast: toastOnce, ...(life || {}), ...(lifeWatch ? { watch: lifeWatch } : {}) }), { sorry });
+  const lifeView = later(async () => (await import('./life.js')).createLifeView({ toast: toastOnce, ...(life || {}), ...(lifeWatch ? { watch: lifeWatch } : {}) }));
   // y3kode is loaded only when someone opens it: most visitors never will,
   // and none of it should weigh on the first paint.
-  let codeView = null;
+  let codeView = null, codeMissed = 0;
   function openCode() {
     import('./code/code-view.js').then(({ createCodeView }) => {
       // ONE controller for the page: it holds the engine connection and every
@@ -105,7 +105,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
       // leaving the first one's connection open behind it.
       codeView = codeView || createCodeView({ toast: toastOnce, getAccount, onNeedsYou, link: code });
       if (view === 'code') codeView.open();
-    }).catch(() => toastOnce?.('code could not load — reload and try again.'));
+    }).catch(() => { codeMissed += 1; if (view === 'code' && !codeView) notHere($('home-grid'), () => { if (view === 'code') openCode(); }, { times: codeMissed }); });
   }
   // A LINE FOR KODE FROM ANYWHERE ON THE SITE (main.js askKode, 2026-10-30):
   // the room is opened and the line said in it once it is on screen — to the
@@ -154,7 +154,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
   // wherever you are in the house.
   const onNeedsYou = (on) => $('nav-code')?.classList.toggle('needs-you', !!on);
   const mine = createMine({ toast: toastOnce });
-  const frequencies = later(async () => (await import('./frequencies.js')).createFrequencies({ toast: toastOnce }), { sorry });   // real physics is the invariant (9 Nov 2026)
+  const frequencies = later(async () => (await import('./frequencies.js')).createFrequencies({ toast: toastOnce }));   // real physics is the invariant (9 Nov 2026)
 
   // --- avatars ---------------------------------------------------------------
   // A presence's face is its own body, small (face.mjs): the form it made, in the
@@ -1131,7 +1131,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
       : `/api/presences/${encodeURIComponent(t.handle)}`;
     let r;
     try { r = await fetch(url).then((x) => x.json()); }
-    catch { grid.innerHTML = '<div class="home-empty">could not load this profile.</div>'; return; }
+    catch { if (view === 'profile' && profileTarget === target) notHere(grid, () => { if (view === 'profile' && profileTarget === target) renderProfile(target); }); return; }
 
     // Normalise the two shapes into one thing the layout can draw.
     const raw = t.kind === 'human' ? r.profile : r.presence;

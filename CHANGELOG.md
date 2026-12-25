@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
+- **2026-12-25** (latest) — **A part of the site that did not arrive says so, and opens when it can** (`src/not-here.mjs`, used by `src/later.mjs`,
+  `src/game/gate.js` and `src/social.js`). With the connection gone, chess, twenty questions, life and kode were an empty page and a line
+  that went away; a profile said it could not load and never tried again; and the world opened the old societies in place of the game, and
+  stayed there after the connection was back. Now the page itself says there is no connection, with a button to try again, and opens by
+  itself the moment the device is back on a network. A part that will not come although there is a network asks for a fresh page. The
+  societies are still opened where a device cannot draw the game. Tests: `test/later.test.mjs`, `test/game.test.mjs`.
+- **2026-12-25** — **A performance once more, and as a video** (`src/holo-again.js`, `src/holo-tape.mjs`; `test/holo-again.test.mjs`).
   A flow was gone the moment it stopped. Now a small card stands where its own did, for half a minute: play it again, or save it. `/again`
   brings the last one back for as long as the page is open. It is played by the same stage from what was written down while it was watched:
   the scenes, for how long each was on, what was round them, and where they touched it. No mind is asked and nothing is spent. A line goes to
