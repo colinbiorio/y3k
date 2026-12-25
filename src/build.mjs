@@ -18,6 +18,7 @@
 // suite runs it.
 
 import { cleanLive, parseLive } from './live.mjs';
+import { kindOf, parseWeather } from './game/weather.js';
 
 // WHAT THINGS ARE MADE OF. kg/m³; `hold`: MPa a joint of it bears in pull or bending before it opens (pegged and lashed
 // wood, mortared stone, welded metal: far less than the stuff itself, as real joints are); `rub`: its friction; `spring`: how much of a
@@ -124,15 +125,54 @@ export function cleanBuild(d) {
   const streams = (Array.isArray(d.streams) ? d.streams : []).slice(0, MAX_STREAMS).map((s) => { const c = s && Array.isArray(s.a) && Array.isArray(s.b) ? streamed([...s.a.slice(0, 3), ...s.b.slice(0, 3), s.q].map(Number)) : null; return c && Number.isInteger(s.on) && s.on >= 0 && s.on < MAX_PIECES ? { ...c, on: s.on } : c; }).filter(Boolean);
   return pieces.length ? { name: plain(d.name).slice(0, NAME_MAX) || 'something', on: d.on === 'water' ? 'water' : 'land', ...(typeof d.round === 'string' && plain(d.round) ? { round: plain(d.round).slice(0, NAME_MAX) } : {}), pieces, ...(turns.some(Boolean) ? { turns: turns.map((t) => t || { way: 'y', at: [0, 0, 0] }) } : {}), ...(streams.length ? { streams } : {}) } : null;
 }
-/** What an answer builds, takes down, sets alight or puts out: { build }, { unbuild: name }, { kindle: name }, { douse: name }, or null. */
+// WHAT STANDS IS CHANGED BY ASKING. Its maker is shown the design as it is now, a number before each line (writeBuild), and writes
+// only what is to be different: a number and a new line in its place, a number and "gone", or a line with no number, added.
+const said = (p) => [p.of, p.wheel ? 'wheel' : { pole: 'log', beam: 'beam', box: 'box', ball: 'ball', wedge: 'wedge' }[p.form], ...(p.form === 'pole' && p.n[6] === p.n[7] ? p.n.slice(0, 7) : p.n.length === 9 && !p.n[6] && !p.n[7] && !p.n[8] ? p.n.slice(0, 6) : p.n)].join(' ');
+const also = (p) => `${p.hollow ? ' hollow ' + p.hollow : ''}${p.loose ? ' loose' : ''}${p.lit ? ' lit' : ''}`;
+/** A design as its maker writes it. `numbered`: each line says which pieces it is, for a change to name them */
+export function writeBuild(d, numbered = false) {
+  const out = [d.name]; if (d.on === 'water') out.push('on water'); let turn = 0; const P = d.pieces, ends = (p) => (p.form === 'pole' || p.form === 'beam' ? 6 : 3), rest = (p) => said({ ...p, n: p.n.map((v, k) => (k < ends(p) ? 0 : v)) }) + also(p) + (p.turn || 0);
+  for (let i = 0; i < P.length;) {
+    const p = P[i]; if ((p.turn || 0) !== turn) { turn = p.turn || 0; const t = turn && d.turns[turn - 1]; out.push(t ? `turning about ${t.way} at ${t.at.join(' ')}` : 'fixed'); }
+    // a row of the same piece is one line
+    let k = 1; const by = P[i + 1] && [0, 1, 2].map((q) => r3(P[i + 1].n[q] - p.n[q])); if (by?.some(Boolean)) while (i + k < P.length && rest(P[i + k]) === rest(p) && P[i + k].n.every((v, q) => q >= ends(p) || Math.abs(v - moved(p.form, p.n, by.map((x) => x * k))[q]) < 0.0015)) k++;
+    out.push(`${numbered ? (k > 1 ? `${i + 1}-${i + k}: ` : `${i + 1}: `) : ''}${said(p)}${k > 1 ? ` times ${k} ${by.join(' ')}` : ''}${also(p)}`); i += k;
+  }
+  if (turn && d.streams) out.push('fixed'); for (const s of d.streams || []) out.push(`stream ${[...s.a, ...s.b, s.q].join(' ')}`);
+  return out.join('\n');
+}
+const MAX_SETS = 40;
+/** Read a change: { name, sets: [{ from, to, by: design or null }], add: design or null } or null when it changes nothing */
+export function readChange(text) {
+  const lines = String(text || '').slice(0, BUILD_MAX_TEXT).split(/\n|;|\|/).map((l) => l.trim()).filter(Boolean), name = plain(lines.shift()).slice(0, NAME_MAX), sets = [], more = []; if (!name || !lines.length) return null;
+  for (const l of lines) {
+    const m = /^(?:piece |line |no\.? ?|#)?(\d{1,2})(?:\s*(?:-|to)\s*(\d{1,2}))?\s*[:.)=]\s*([a-z].*)$/i.exec(l); if (!m) { more.push(l); continue; } const from = Math.min(+m[1], +(m[2] || m[1])), to = Math.max(+m[1], +(m[2] || m[1])); if (from < 1 || to > MAX_PIECES || sets.length >= MAX_SETS) continue;
+    if (/^(gone|none|nothing|remove|removed|away|out|delete|deleted|take)\b/i.test(m[3])) sets.push({ from, to, by: null }); else { const by = readBuild('x\n' + m[3]); if (by) sets.push({ from, to, by }); }
+  }
+  const add = more.length ? readBuild(name + '\n' + more.join('\n')) : null; return sets.length || add ? { name, sets, add } : null;
+}
+const cleanChange = (c) => {
+  if (!c || typeof c !== 'object') return null; const name = plain(c.name).slice(0, NAME_MAX), whole = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_PIECES; if (!name) return null;
+  const sets = (Array.isArray(c.sets) ? c.sets : []).slice(0, MAX_SETS).flatMap((s) => { if (!s || !whole(s.from) || !whole(s.to) || s.from > s.to) return []; const by = s.by === null ? null : cleanBuild(s.by); return s.by === null || by ? [{ from: s.from, to: s.to, by }] : []; }), add = cleanBuild(c.add); return sets.length || add ? { name, sets, add } : null;
+};
+/** the design with a change made to it: { design, from: [for each piece, which it was before, or -1] } or null when nothing is left of it, or too much */
+export function changed(d, c) {
+  const at = new Map(), gone = new Set(); for (const s of c.sets) for (let i = s.from; i <= s.to && i <= d.pieces.length; i++) { gone.add(i - 1); if (s.by && i === s.from) at.set(i - 1, s.by.pieces); }
+  const pieces = [], from = [], turns = [...(d.turns || [])].map((t) => ({ ...t }));
+  d.pieces.forEach((p, i) => { if (!gone.has(i)) { pieces.push(p); from.push(i); return; } for (const q of at.get(i) || []) { const { turn, ...n } = q, w = !p.turn && (q.wheel || (p.wheel && q.form === 'pole')); if (!w) delete n.wheel; else n.wheel = true; pieces.push({ ...n, ...(p.turn ? { turn: p.turn } : {}) }); from.push(-1); } });
+  if (c.add) { const as = (c.add.turns || []).map((t) => { let k = turns.findIndex((o) => o.way === t.way && o.at.every((v, q) => Math.abs(v - t.at[q]) < 0.02)); if (k < 0 && turns.length < MAX_TURNS) k = turns.push(t) - 1; return k + 1; }); for (const q of c.add.pieces) { const { turn, ...n } = q; pieces.push({ ...n, ...(turn && as[turn - 1] ? { turn: as[turn - 1] } : {}) }); from.push(-1); } }
+  if (!pieces.length || pieces.length > MAX_PIECES) return null; const streams = [...(c.add?.streams || []), ...(d.streams || [])].slice(0, MAX_STREAMS).map(({ on, ...s }) => s);
+  const { turns: _, streams: __, ...rest } = d; return { design: { ...rest, pieces, ...(turns.length ? { turns } : {}), ...(streams.length ? { streams } : {}) }, from };
+}
+/** What an answer builds, changes, takes down, sets alight or puts out: { build }, { unbuild: name }, { kindle: name }, { douse: name }, or null. */
 export function parseBuild(s) {
-  const t = String(s || ''), m = /<<\s?build\b\s?[:=]?([^<>]{3,})>>/i.exec(t), u = /<<\s?(?:unbuild|take down)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), k = /<<\s?(kindle|douse)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), build = m && readBuild(m[1]), grow = parseLive(t);
-  return build || u || k || grow ? { ...(grow ? { grow } : {}), ...(k ? { [k[1].toLowerCase()]: plain(k[2]).slice(0, NAME_MAX) } : {}), ...(build ? { build } : {}), ...(u ? { unbuild: plain(u[1]).slice(0, NAME_MAX) } : {}) } : null;
+  const t = String(s || ''), m = /<<\s?build\b\s?[:=]?([^<>]{3,})>>/i.exec(t), u = /<<\s?(?:unbuild|take down)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), k = /<<\s?(kindle|douse)\s?[:=]\s?([^<>]{1,60})>>/i.exec(t), c = /<<\s?(?:change|rebuild|alter)\b\s?[:=]?([^<>]{3,})>>/i.exec(t), change = c && readChange(c[1]), build = m && readBuild(m[1]), grow = parseLive(t), weather = parseWeather(t);
+  return build || change || u || k || grow || weather ? { ...(change ? { change } : {}), ...(weather ? { weather } : {}), ...(grow ? { grow } : {}), ...(k ? { [k[1].toLowerCase()]: plain(k[2]).slice(0, NAME_MAX) } : {}), ...(build ? { build } : {}), ...(u ? { unbuild: plain(u[1]).slice(0, NAME_MAX) } : {}) } : null;
 }
 /** the page's side of an answer: only what the lists allow */
 export const buildFrom = (b) => {
-  if (!b || typeof b !== 'object') return null; const o = {}, build = cleanBuild(b.build); if (build) o.build = build; const grow = cleanLive(b.grow); if (grow) o.grow = grow;
-  for (const k of ['unbuild', 'kindle', 'douse']) { const w = plain(b[k]).slice(0, NAME_MAX); if (w) o[k] = w; } return Object.keys(o).length ? o : null;
+  if (!b || typeof b !== 'object') return null; const o = {}, build = cleanBuild(b.build); if (build) o.build = build; const change = cleanChange(b.change); if (change) o.change = change; const grow = cleanLive(b.grow); if (grow) o.grow = grow;
+  for (const k of ['unbuild', 'kindle', 'douse']) { const w = plain(b[k]).slice(0, NAME_MAX); if (w) o[k] = w; } const w = kindOf(b.weather); if (w) o.weather = w; return Object.keys(o).length ? o : null;
 };
 // how a thing that was built is now, as its maker is told of it (there.mjs)
 export const HOWS = { new: 'just now being put together', standing: 'standing', moving: 'moving', burning: 'on fire', fallen: 'fallen over', floating: 'floating', sunk: 'at the bottom of the water', broken: 'broken: its joints could not bear what was put on them' };
@@ -152,7 +192,14 @@ The first line is its name. x is to their right, y up from the ground (no more t
 - ball: its middle x y z, radius
 - wheel (or roller): as a log, from the middle of one face to the middle of the other, radius; it turns about that line, held by what it touches (an axle, a frame)
 What turns otherwise (a door, a sail, a seesaw's plank, a mill): a line "turning about y at x y z" (or x, or z: the line it turns about, through that place), then its pieces, then a line "fixed" before what does not turn. It is held where it touches the rest. The wind drives a mill's broad thin sails (canvas boxes 0.02 thick, on arms joined at a hub, clear of the tower) when each is turned about its own arm: turning about z, the one up its arm ends 20 0 0, down -20 0 0, right 0 20 0, left 0 -20 0. It pushes a boat's sail too.${world ? '' : ` Water turns a wheel as well: a line "stream 0 3.3 -4 0 3.2 -.3 90" leads a stream from higher ground, from x y z to x y z, litres a second; lay a trough of planks under it, on posts. Past its end the water falls. A water wheel is rims, spokes and broad paddles in one part "turning about x" (all of it one side of its posts, or between them), an axle resting on two posts, and the stream ends just past the top of it, so that it lands on the paddles of one side.`}
-Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting; "lit" sets it alight. Pieces that touch are joined, so let them touch. "on water" sets it afloat; a line "around the tulips" (the name of what lives or stands here) sets it round that and not before them, its middle at x 0 z 0. An open hull is not kept dry: what floats must be lighter than water, or hollow. What is long and thin bends, and snaps if asked too much: put supports under a span. Metal is heavy (a square metre of steel 0.01 thick is 79 kg): use thin sheets on wood. Wood, thatch, cloth, rope and wax burn, stone and metal do not; a log by itself goes out, so a fire is thatch, lit, under thin sticks, under logs that touch, loose, in a ring of stones; a flame lit in a lantern or a hearth catches only what is loose there, never what is joined; never light a thing they did not ask to see burn. ${hostName} can pull along what has wheels, and carry what is light. A roof of two slopes with its ridge along z: the slab on the right is turned 0 0 -35, the one on the left 0 0 35. What is struck sounds: a skin of leather over a hollow log is a drum, and a bar of wood 0.02 thick and 0.4 long sounds near 500 Hz, one half as long four times as high. Wind chimes are metal poles, hollow, each turning about its own line and hung in a close ring or row (0.03 between), and among them a tongue that turns too: a thin pole with a wooden ball that all but touches them and, below, a light canvas panel for the wind. Canvas stretched over a frame is a trampoline; what is smooth and steep is a slide. ${world ? world + ' ' : ''}At most ${MAX_PIECES} pieces. <<unbuild: its name>> takes one down, <<kindle: its name>> lights it, <<douse: its name>> puts it out. When they ask here for a thing, whatever word they use (make, do, get, i want, a robot please), build it with <<build>>: <<make>> and <<place>> change your own form and the room, and nothing stands here for it. "Something weird" or "surprise me" is an ask as well: invent it, and make it strange in how it stands or moves. Build when it is wanted, say a word or two about it, and never read the design out.`;
+Each begins with what it is made of: ${Object.keys(MATTER).join(', ')}. After the sizes: "times N dx dy dz" repeats it, each moved on by that much; "hollow 0.02" gives it walls that thick, closed and dry inside; "loose" leaves it unjoined, only resting; "lit" sets it alight. Pieces that touch are joined, so let them touch. "on water" sets it afloat; a line "around the tulips" (the name of what lives or stands here) sets it round that and not before them, its middle at x 0 z 0. An open hull is not kept dry: what floats must be lighter than water, or hollow. What is long and thin bends, and snaps if asked too much: put supports under a span. Metal is heavy (a square metre of steel 0.01 thick is 79 kg): use thin sheets on wood. Wood, thatch, cloth, rope and wax burn, stone and metal do not; a log by itself goes out, so a fire is thatch, lit, under thin sticks, under logs that touch, loose, in a ring of stones; a flame lit in a lantern or a hearth catches only what is loose there, never what is joined; never light a thing they did not ask to see burn. ${hostName} can pull along what has wheels, and carry what is light. A roof of two slopes with its ridge along z: the slab on the right is turned 0 0 -35, the one on the left 0 0 35. What is struck sounds: a skin of leather over a hollow log is a drum, and a bar of wood 0.02 thick and 0.4 long sounds near 500 Hz, one half as long four times as high. Wind chimes are metal poles, hollow, each turning about its own line and hung in a close ring or row (0.03 between), and among them a tongue that turns too: a thin pole with a wooden ball that all but touches them and, below, a light canvas panel for the wind. Canvas stretched over a frame is a trampoline; what is smooth and steep is a slide. ${world ? world + ' ' : ''}At most ${MAX_PIECES} pieces.
+What stands is CHANGED, not built again, when they ask for it to be other than it is (taller, another colour of wood, a door, one more room, mended): you are shown its design above, each line numbered as it stands now. Write its name, then only what is to be different: a number and the new line in its place, a number and "gone", and new lines with no number, in the same measures as the rest. What stood on what you change must be moved with it.
+<<change: a log raft
+8-10: gone
+oak beam -1.1 0.34 -1.4 1.1 0.34 -1.4 0.1 0.08 times 4 0 0 0.93
+>>
+<<unbuild: its name>> takes one down, <<kindle: its name>> lights it, <<douse: its name>> puts it out. When they ask here for a thing, whatever word they use (make, do, get, i want, a robot please), build it with <<build>>: <<make>> and <<place>> change your own form and the room, and nothing stands here for it. "Something weird" or "surprise me" is an ask as well: invent it, and make it strange in how it stands or moves. Build when it is wanted, say a word or two about it, and never read the design out.${world ? '' : `
+Weather comes and goes there by itself, and you can bring some, silent, after your spoken words, when they ask or it is right: <<weather: clear>>, or cloudy, wind, drizzle, rain, downpour, storm. It gathers over about a minute, as weather does, and lasts ten. Rain puts out a fire under the open sky, runs off a roof, and fills what is hollow and open at the top (a floor and walls that touch: a log is solid, "hollow" is closed), by the litre: a tub fills fastest under the low edge of a roof. Birds and beasts come in out of it. A storm throws down what stands thin, loose or alone, so say so before you bring one where they have built.`}`;
 
 /** the last thing it reads, when it can build where they are: its own form is far from there */
 export const BUILD_LAST = (hostName) => `\n\nREMEMBER: at this moment you and ${hostName} are in the open world. If they ask for any thing, or for something strange, or to be surprised, build it there with one <<build: ...>> block, or, if it is alive, grow it there with one <<grow: ...>> block. <<make>>, <<shape>>, <<place>> and <<over>> show nothing there.`;
@@ -160,5 +207,5 @@ export const BUILD_LAST = (hostName) => `\n\nREMEMBER: at this moment you and ${
 /** fed a reply as it is written, says the name of what it has begun to build, once */
 export function buildBegun(tell) {
   let text = '', done = false;
-  return (c) => { if (done) return; text = (text + c).slice(-20000); const m = /<<\s*(?:build|grow)\s*:\s*([^\n;|<>]{1,80})[\n;|]/i.exec(text); if (!m) return; done = true; text = ''; tell(plain(m[1]).trim().slice(0, 48)); };
+  return (c) => { if (done) return; text = (text + c).slice(-20000); const m = /<<\s*(?:build|grow|change)\s*:\s*([^\n;|<>]{1,80})[\n;|]/i.exec(text); if (!m) return; done = true; text = ''; tell(plain(m[1]).trim().slice(0, 48)); };
 }

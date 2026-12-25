@@ -3402,7 +3402,9 @@ $('wake-go')?.addEventListener('click', () => {
   if (!firstOn() && firstOffered() && firstYes()) { hideWake(); showCaption(`${myPresence?.nameSet ? myPresence.name : 'Your presence'} is listening. Say something.`, 'y3k'); return; }
   wakeFlow.wake();
 });
-$('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); });   // a key of their own, or their Claude plan
+// a key of their own, or their Claude plan. The other ways are the provider's list, so it stands open: the pane alone offered
+// OpenRouter again, which is what they had just passed by. (once the sheet stands still: the list is hung where its row is)
+$('wake-other')?.addEventListener('click', () => { hideWake(); settings.open('brain'); setTimeout(() => { if (!$('settings-modal')?.hidden) $('brain-provider')?.__glass?.glass?.open(true); }, 420); });
 $('wake-later')?.addEventListener('click', () => {
   hideWake();
   try { sessionStorage.setItem(WAKE_LATER, '1'); } catch { /* this page load only */ }

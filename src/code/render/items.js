@@ -241,9 +241,69 @@ function showCard(it, ctx) {
     if (r?.url) { img.src = r.url; frame.disabled = false; why.remove(); } else why.textContent = r?.why || 'the picture could not be fetched';
   };
   frame.addEventListener('click', () => { if (!frame.disabled) ctx.openPicture?.({ url: img.src, caption: cap || name }); });
-  const now = ctx.picture ? ctx.picture(pic.id) : { why: 'this page cannot fetch a picture' };
-  if (typeof now?.then === 'function') now.then(got, () => got(null)); else got(now);
+  pictureFor(ctx, fig, pic.id, got);
   return fig;
+}
+// A picture is asked of the engine when its place comes near what is seen (ctx.whenNear, code-view.js), not when it
+// is drawn: a conversation is drawn whole when it is opened, and may hold many pictures, megabytes each. One this
+// page already holds is drawn at once. (A page with neither, a test's, asks at once.)
+function pictureFor(ctx, el, id, got) {
+  const held = ctx.pictureHeld?.(id);
+  if (held) { got(held); return; }
+  const ask = () => {
+    const now = ctx.picture ? ctx.picture(id) : { why: 'this page cannot fetch a picture' };
+    if (typeof now?.then === 'function') now.then(got, () => got(null)); else got(now);
+  };
+  if (ctx.whenNear) ctx.whenNear(el, ask); else ask();
+}
+
+// THE PERSON'S OWN PICTURES, IN THEIR OWN WORDS (y3kode 0.3.65). The engine keeps the first few pictures a message
+// carried, as it keeps the ones the coder shows, and names them in the message's own event (`pics`, state.js): each
+// is drawn here, small, and a press opens it large. Until now they were a count ("2 images"), and not even that once
+// the conversation was opened again. Those past what the engine keeps of one message are counted under them ("and 3
+// more images"), and one that is no longer kept is said there in words. Each place is sized from what the engine
+// read of its picture, before the picture comes, so nothing jumps.
+const PIC_LOST = { gone: 'no longer kept on this computer', 'other-account': 'kept for another account on this site' };
+export function picPlace(p, alone) {
+  const most = alone ? { w: 320, h: 220 } : { w: 150, h: 96 };
+  if (!(p?.w > 0 && p?.h > 0)) return { width: `${alone ? 160 : 96}px`, aspectRatio: '1' };
+  const r = Math.min(3, Math.max(0.5, p.w / p.h));              // (a very long or a very tall one shows its middle)
+  const w = Math.max(48, Math.min(most.w, most.h * r, p.w));    // (never drawn larger than it is, nor too small to press)
+  return { width: `${Math.round(w)}px`, aspectRatio: String(Math.round(r * 1000) / 1000) };
+}
+function userPictures(ctx, el, row, lost, pics) {
+  const why = new Map();   // why one is not drawn → how many
+  pics.forEach((p, i) => {
+    const img = h('img.pic-img', { alt: pics.length === 1 ? 'The picture in this message' : `Picture ${i + 1} of ${pics.length} in this message` });
+    const frame = h('button.pic-frame.us-pic', { type: 'button', 'aria-label': 'Open the picture', style: picPlace(p, pics.length === 1) }, img);
+    frame.disabled = true;
+    frame.addEventListener('click', () => { if (!frame.disabled) ctx.openPicture?.({ url: img.src, caption: '' }); });
+    row.append(frame);
+    pictureFor(ctx, el, p.id, (r) => {
+      if (r?.url) { img.src = r.url; frame.disabled = false; return; }
+      frame.remove();
+      if (!row.firstChild) row.remove();
+      const said = PIC_LOST[r?.code] || 'could not be fetched';
+      why.set(said, (why.get(said) || 0) + 1);
+      lost.textContent = [...why].map(([w, n]) => `${n} picture${n === 1 ? '' : 's'} ${w}`).join(' · ');
+      lost.hidden = false;
+    });
+  });
+}
+function userItem(it, ctx) {
+  const pics = Array.isArray(it.pics) ? it.pics : [];
+  const more = (it.images || 0) - pics.length;
+  const row = pics.length ? h('div.us-pics') : null;
+  const lost = row ? h('div.us-img.us-lost.muted', { hidden: true }) : null;
+  const el = h('div.it.us' + (it.auto ? '.auto' : '') + (it.queued ? '.queued' : ''),
+    it.auto ? h('div.us-note', it.auto === 'wake' ? 'went on by itself, after the limit' : 'keep going, on its own') : it.withNote ? h('div.us-note', 'with a note from ' + (ctx.companionName || 'your companion')) : null,
+    it.queued ? h('div.us-note.us-queued', 'follows up: it goes when this turn ends') : null,
+    h('div.us-text', it.text), row,
+    !row ? (it.images ? h('div.us-img.muted', `${it.images} image${it.images === 1 ? '' : 's'}`) : null)
+      : more > 0 ? h('div.us-img.muted', `and ${more} more image${more === 1 ? '' : 's'}`) : null,
+    lost, backButton(ctx, it), stamp(it, 'us-at'));
+  if (row) userPictures(ctx, el, row, lost, pics);
+  return el;
 }
 
 function toolCard(it, ctx) {
@@ -551,10 +611,7 @@ export function updateItem(it, el, ctx) {
 
 export function renderItem(it, ctx) {
   switch (it.kind) {
-    case 'user': return h('div.it.us' + (it.auto ? '.auto' : '') + (it.queued ? '.queued' : ''),
-      it.auto ? h('div.us-note', it.auto === 'wake' ? 'went on by itself, after the limit' : 'keep going, on its own') : it.withNote ? h('div.us-note', 'with a note from ' + (ctx.companionName || 'your companion')) : null,
-      it.queued ? h('div.us-note.us-queued', 'follows up: it goes when this turn ends') : null,
-      h('div.us-text', it.text), it.images ? h('div.us-img.muted', `${it.images} image${it.images === 1 ? '' : 's'}`) : null, backButton(ctx, it), stamp(it, 'us-at'));
+    case 'user': return userItem(it, ctx);
     case 'assistant': return assistant(it, ctx);
     case 'orion': return h('div.it.or.or-' + it.who,
       h('div.or-who', h('span.or-dot'), it.who === 'you' ? `you → ${it.name || ctx.companionName}` : (it.name || ctx.companionName), h('span.muted', ' · the coder does not see this')),

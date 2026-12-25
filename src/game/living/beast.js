@@ -67,7 +67,7 @@ function one(q, L, dt, T, person, hour, all) {
   // ---- in the air: up while there is somewhere to go, a circle round, and down to stand again
   if (q.mode === 'fly' && N.flies) {
     const v = clamp(N.wing.v * 1.15, 1.2, 15); const flock = d.many > 1, K = flock ? (L.sky ||= {}) : q; if (!K.to || Math.hypot(K.to[0] - q.p[0], K.to[2] - q.p[2]) < v * 0.8) { const a = R() * TAU, r = 5 + R() * Math.min(38, v * 3.5), h = flock && L.herd ? L.herd : q.home; K.to = [h[0] + Math.cos(a) * r, 0, h[1] + Math.sin(a) * r]; K.high = 2.6 + R() * Math.min(14, v * 1.3); } if (flock && !(K.left > L.t - 25)) K.left = L.t + 14 + R() * 24; if (flock) { q.to = [...K.to]; q.high = Math.max(1.5, K.high + ((q.seed % 5) - 2.5) * N.long * 0.7); if (!q.scare) q.left = Math.max(-1, K.left - L.t + (q.seed % 3)); }
-    if (q.left < 0) { q.mode = 'land'; if (L.sky) L.sky.to = null; const P = R() < 0.8 && q.fed > 0.3 ? W.built.perch(q.home[0], q.home[1], L.laws.kg, Math.max(0.12, N.long * 0.8), 26, L.list.filter((o) => o !== q && o.perch).map((o) => ({ p: o.perch.p })), R) : null; if (P) { q.perch = P; q.to = [P.p[0], 0, P.p[2]]; } else q.to = spotBy(q, T, N, R, 14); } want = v; face = Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]); if (flock) face = among(q, L, face, 1.8); q.vy += clamp(((q.high || 3) - q.alt) * 0.8 - q.vy, -3, 3) * dt * 2; q.rest -= dt * 0.012;
+    if (q.left < 0) { q.mode = 'land'; if (L.sky) L.sky.to = null; const P = R() < 0.8 && q.fed > 0.3 ? sit(q, L, W, R) : null; if (P) { q.perch = P; q.to = [P.p[0], 0, P.p[2]]; } else q.to = spotBy(q, T, N, R, 14); } want = v; face = Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]); if (flock) face = among(q, L, face, 1.8); q.vy += clamp(((q.high || 3) - q.alt) * 0.8 - q.vy, -3, 3) * dt * 2; q.rest -= dt * 0.012;
   } else if (q.mode === 'land') { const l = q.to ? Math.hypot(q.to[0] - q.p[0], q.to[2] - q.p[2]) : 0, v = clamp(N.wing.v, 1, 12); want = clamp(l * 0.9, 0.4, v); face = q.to ? Math.atan2(q.to[0] - q.p[0], q.to[2] - q.p[2]) : null; const sit = q.perch ? q.perch.p[1] - W.floor(q.p[0], q.p[2]) : 0, high = sit + clamp(l * 0.35 - (sit ? 0.12 : 0.4), 0, 9); q.vy += (clamp((high - q.alt) * (sit ? 2 : 1), -2.4, sit ? 2.4 : 1.5) - q.vy) * Math.min(1, dt * (sit ? 5 : 3));
     // down on what is built: its feet close on it, and its weight comes on
     if (sit && l < 0.35 + N.long * 0.3 && Math.abs(q.alt - sit) < 0.16) { const p = W.built.held(q.perch); if (p) { q.perch.on = true; q.p = p; q.up = p[1] - W.floor(p[0], p[2]); q.alt = 0; q.vy = 0; q.v = 0; q.mode = 'look'; q.left = 6 + R() * 14; W.built.weigh(q.perch, p, L.laws.kg, dt, true); } else q.perch = null; }
@@ -88,6 +88,11 @@ function one(q, L, dt, T, person, hour, all) {
 /** the length of a stride at a speed: longer as it goes faster, by the pull (Alexander) */
 export const strideOf = (N, v, k, g) => { const h = Math.max(0.02, (N.leg || N.girth * 1.5) * k); return 2.3 * h * Math.max(0.12, (v * v) / (g * h)) ** 0.3; };
 /** up from what it sat on */
+/** somewhere to settle: what is built, or a tree when it is light enough for a bough. A flock keeps to the tree one of it sits in */
+function sit(q, L, W, R) {
+  const N = L.nature, wide = Math.max(0.12, N.long * 0.8), taken = L.list.filter((o) => o !== q && o.perch).map((o) => ({ p: o.perch.p })), bough = () => { if (L.laws.kg > 6) return null; const m = L.d.many > 1 && R() < 0.6 && L.list.find((o) => o !== q && o.perch?.tree); return (m && W.built.bough(m.perch.p[0], m.perch.p[2], wide, 1.5, taken, R)) || W.built.bough(q.home[0], q.home[1], wide, 30, taken, R); };
+  const roof = () => W.built.perch(q.home[0], q.home[1], L.laws.kg, wide, 26, taken, R); return R() < 0.5 ? bough() || roof() : roof() || bough();
+}
 function off(q) { if (q.perch?.on) { q.alt = q.up; q.vy = 0.8; } q.perch = null; q.up = 0; }
 /** what is in its way is leapt, when it wants the other side enough: after what it hunts, away from what hunts it, or hungry for what grows there */
 function over(q, L, T) {
@@ -124,17 +129,20 @@ export function goes(x, z, q, W, N, T) {
   return W.wood(x, z) || !W.wood(q.p[0], q.p[2]);
 }
 function spotBy(q, T, N, R, far) { for (let i = 0; i < 12; i++) { const a = R() * TAU, r = (0.25 + 0.75 * R()) * far * (1 - i / 13), x = q.home[0] + Math.cos(a) * r, z = q.home[1] + Math.sin(a) * r; if (goes(x, z, { p: [x, 0, z] }, T.W, N, T) && (!q.p || N.flies || T.W.built.way(q.p, [x, 0, z], N) === Infinity)) return [x, 0, z]; } return [q.home[0], 0, q.home[1]]; }
+const roofed = (q, W, N) => W.roof(q.p[0], W.floor(q.p[0], q.p[2]) + N.leg + N.girth * 2, q.p[2]) < 5;
 /** where it lies down: under something built, near a fire that is only warm if it is a bold or a calm one, else where it is (null) */
 function abed(q, L, T, hour, R) {
   const N = L.nature, W = T.W, taken = (s) => L.list.some((o) => o !== q && (Math.hypot(o.p[0] - s[0], o.p[2] - s[2]) < N.long * 0.6 || (o.then && Math.hypot((o.via || o.to || o.p)[0] - s[0], (o.via || o.to || o.p)[2] - s[2]) < N.long * 0.6))), may = (s) => !taken(s) && W.built.way(q.p, s, N) === Infinity;
   if (L.d.temper !== 'shy' && hour?.night) for (const f of T.fires || []) { const r = f.r * q.heed * 1.15 + N.long * 0.5, m = Math.hypot(f.p[0] - q.p[0], f.p[2] - q.p[2]); if (f.kw < 2 || m > 25) continue; if (m < r + 1.2) return null; const a = Math.atan2(q.p[0] - f.p[0], q.p[2] - f.p[2]) + (R() - 0.5) * 1.6, s = [f.p[0] + Math.sin(a) * r, 0, f.p[2] + Math.cos(a) * r]; if (may(s)) return s; }
   const under = (s) => Math.hypot(s[0] - q.p[0], s[2] - q.p[2]) < 20;
-  if (N.flies || (q.p && W.roof(q.p[0], W.floor(q.p[0], q.p[2]) + N.leg + N.girth * 2, q.p[2]) < 5)) return null; const all = (L.dens || []).filter(under), s = all.find(may); if (s) return s;
+  if (N.flies || roofed(q, W, N)) return null; const all = (L.dens || []).filter(under), s = all.find(may); if (s) return s;
   for (const s of all) { if (taken(s)) continue; const d = (s.doors ||= W.built.doors(s, N)).find((d) => W.built.way(q.p, d, N) === Infinity); if (d) return Object.assign([...s], { via: d }); } return null;
 }
 /** what it does next, by what it lacks most */
 function next(q, L, T, person, near, hour, R) {
   const N = L.nature, d = L.d, go = (to, left = 14, hurry = false) => { q.mode = 'go'; q.to = to; q.left = left; q.hurry = hurry; }; q.meal = null; q.catch = false; q.hurry = false; q.wants = false;
+  // in the rain: what has somewhere dry to go goes there, and stays till it is over; what sits, sits it out
+  const pours = (hour?.rain || 0) > 5; if (pours && q.perch?.on) { q.mode = q.rest < 0.5 ? 'sleep' : 'look'; q.left = 14 + R() * 20; return; }
   // on a roof or a rail: it looks about, sleeps there, and goes down when it is hungry
   if (q.perch?.on) { if (hour?.night || q.rest < 0.3) { q.mode = 'sleep'; q.left = 20 + R() * 20; } else if (q.fed < 0.35 || R() < 0.3) { q.mode = 'fly'; q.left = 6 + R() * 10; q.to = null; } else { if (R() < 0.3) call(q, L, T, 'call'); q.mode = 'look'; q.left = 6 + R() * 12; } return; }
   // (round to the way in first)
@@ -147,6 +155,7 @@ function next(q, L, T, person, near, hour, R) {
   if (R() < (hour?.night ? 0.02 : 0.08)) { call(q, L, T, 'call'); const m = S.mates?.[0]; if (m && m.m < 30) m.q.answer = 0.7 + R() * 0.9; }
   if (N.swims && !N.legs) return go(spotBy(q, T, N, R, 12), 6 + R() * 6);
   if (N.legs && !N.laws.stands && !N.flies) { q.mode = R() < 0.5 ? 'look' : 'lie'; q.left = 5; return; }
+  if (pours && !N.swims && !N.flies && N.legs && L.laws.kg < 900 && q.fed > 0.12) { if (roofed(q, T.W, N)) { q.mode = q.rest < 0.6 ? 'lie' : 'look'; q.left = 12 + R() * 14; return; } const s = abed(q, L, T, { night: false }, R); if (s) { go(s, 16, true); q.then = 'lie'; if (s.via) { q.to = s.via; q.via = s; } return; } }
   if (hour?.night && R() < 0.8) { down('sleep', 20 + R() * 20); return; }
   if (q.rest < 0.25) { down('lie', 18 + R() * 14); return; }
   if (q.fed < (d.eats === 'plants' ? 0.88 : 0.6) && d.eats !== 'light' && !(['meat', 'fish'].includes(d.eats) && q.fed > 0.2 && T.list.some((M) => M.kind === 'animal' && M.list.length > spared(M) && hunts(L, M)))) {

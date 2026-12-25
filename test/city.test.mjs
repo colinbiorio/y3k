@@ -19,6 +19,7 @@ import { LINES, PLACE, packFigures, packLight, unpackFigures, unpackLight } from
 import { AGAIN, FAST, LANES, createLine, sizes, turnOf } from '../src/game/city/arrive.js';
 import { COMPRESSIBLE } from '../delivery.mjs';
 import { BERTHS, createGeruLife } from '../src/game/city/geru-life.js';
+import { FOLK, STALLS, createRemetLife } from '../src/game/city/remet-life.js';
 import { HAUNTS, LEADS, LEAD_IDS, SWIFT, createSeshemLife } from '../src/game/city/seshem-life.js';
 import { findWay, footing, roomAt, straight } from '../src/game/city/paths.js';
 import { advance, createBody } from '../src/game/body.js';
@@ -189,8 +190,30 @@ ok('nothing thrown at Seshem lands on him, and he is back to play', () => {
   }
   const G = seshem({ at: [-137, 0, 0] }); G.L.g.met = true; G.run(1, { follow: false }); for (let i = 0; i < 4; i++) { G.L.struck({ kind: 'arrow', at: [0, 0, 0], dir: [0, 0, 1], power: 1, thing: {} }, null, null, []); G.run(0.5, { follow: false }); } assert.ok(G.said.includes('rings'));
 });
+// Remet's day, with bodies that are only numbers
+function remet({ at = [-160, 0, 0], light = 'pale' } = {}) {
+  const who = { here: true, p: V3(...at), head: V3(at[0], at[1] + 1.6, at[2]), speed: 0, still: 0, yaw: 0 }, said = []; let roll = 11, t = 5; const D = { add: (look) => ({ look, S: { p: V3(), yaw: 0, v: 0, pose: 'stand', carry: 'none', say: 0, look: null }, group: { visible: false } }) };
+  const L = createRemetLife({ D, who, seen: () => true, tell: (e) => { if (e.type === 'line') said.push(e.of); }, rand: (a = 1, b) => { roll = (roll * 16807) % 2147483647; const u = roll / 2147483647; return b === undefined ? u * a : a + (b - a) * u; } });
+  return { L, who, said, light, out: () => L.list.filter((p) => p.stops), run(secs, each = () => {}) { for (let i = 0; i < secs * 30; i++) { t += 1 / 30; L.update(1 / 30, t, null, this.light); each(); } return this; } };
+}
+ok('the people of the city are where their day has them, at every hour, and none of them walks through a wall', () => {
+  const G = remet(), sizes = {}; for (const light of ['pale', 'dusk', 'night']) {
+    G.light = light; let bad = null, fast = 0; const was = new Map(), carried = new Set(), trips = new Set(); G.run(1).run(150, () => { for (const p of G.out()) { const S = p.body.S, q = was.get(p); if (q) fast = Math.max(fast, Math.hypot(S.p.x - q[0], S.p.z - q[1]) * 30); was.set(p, [S.p.x, S.p.z]); if (S.carry !== 'none') carried.add(p.id); if (p.going) trips.add(p.id); if (p.stops[p.at].on === undefined && S.p.x > -184.5 && ![[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]].some(([x, z]) => roomAt(S.p.x + x, S.p.z + z))) bad = `${p.id} at ${S.p.x.toFixed(1)}, ${S.p.z.toFixed(1)}`; } });
+    assert.equal(bad, null, `${light}: ${bad}`); assert.ok(fast < 2, `${light}: ${fast} m/s`); sizes[light] = G.out().length; if (light === 'pale') { for (const id of ['porter1', 'loaves', 'water1', 'buyer1', 'bringer1']) assert.ok(carried.has(id), id); assert.ok(trips.size > 9); } if (light === 'night') assert.ok(carried.has('lamp'));
+  }
+  assert.ok(sizes.pale > 20 && sizes.dusk > 14 && sizes.night > 5 && sizes.night < 12, JSON.stringify(sizes)); for (const s of STALLS) assert.ok(roomAt(...s.at) && FOLK.some((f) => f.id === s.id && f.day[0].at === s.at), s.id);
+});
+ok('what is thrown at one of them is caught, and all who can see it stop and look; whoever goes on is stood round', () => {
+  const G = remet({ at: [-152, 0, 13.4] }); G.L.g.met = true; G.run(2); const p = G.L.nearest().p, S = p.body.S, hit = (kind, thing = {}) => { G.L.struck({ kind, at: [S.p.x, 1, S.p.z], dir: [0, 0, 1], power: 1, thing }, null, null, []); }, ring = { mode: 'out', target: {} }, arrow = { life: 3 };
+  hit('ring', ring); assert.equal(ring.mode, 'back'); assert.equal(ring.target, null); assert.ok(G.said.includes('ring caught')); G.run(1); const near = G.out().filter((q) => Math.hypot(q.body.S.p.x - G.who.p.x, q.body.S.p.z - G.who.p.z) < 12); assert.ok(near.length >= 4); for (const q of near) { assert.equal(q.body.S.look, G.who.head, q.id); assert.ok(q.body.S.v < 0.1, q.id); }
+  hit('arrow', arrow); assert.equal(arrow.life, 0); G.run(1); hit('fire'); assert.ok(G.said.includes('ring'), G.said.join()); let closest = 0; G.run(12, () => { closest = Math.max(closest, G.out().filter((q) => Math.hypot(q.body.S.p.x - G.who.p.x, q.body.S.p.z - G.who.p.z) < 4.6).length); }); assert.ok(closest >= 6, `${closest} came`);
+  assert.equal(G.out().length, FOLK.filter((f) => f.day || f.shop).length, 'nobody is gone'); G.run(110); assert.equal(G.L.g.ring, 0); const back = G.L.list.find((q) => q.id === 'bread'); assert.ok(Math.hypot(back.body.S.p.x - STALLS[0].at[0], back.body.S.p.z - STALLS[0].at[1]) < 0.4, 'and they go back to their work'); assert.equal(back.body.S.pose, 'sell');
+});
+ok('whoever is spoken to of them stops for it, and the one who answers is the nearest', () => {
+  const G = remet({ at: [-155.4, 0, 14.0] }); G.run(3); assert.ok(G.said.includes('meet')); G.L.heed(20); G.run(1); assert.equal(G.L.g.with.id, 'bread'); assert.equal(G.L.doing(), 'bread'); G.L.does.bring(); assert.ok(G.said.includes('gift')); assert.ok(G.L.marks([]).length >= 3); G.L.does.go(); assert.equal(G.L.g.with, null);
+});
 ok('nothing in the city can take a life from them: none of them has one to take', () => {
-  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'geru', 'geru-life', 'seshem', 'seshem-life', 'paths', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
+  const src = ['gods', 'nedjem', 'ashat', 'medjat', 'geru', 'geru-life', 'seshem', 'seshem-life', 'remet', 'remet-life', 'remet-things', 'remet-town', 'hearth', 'paths', 'blows', 'stage'].map((n) => read(`src/game/city/${n}.js`)).join('\n').replace(/\/\/.*$/gm, ''); assert.equal(/\.hp\b|\b(health|hurt|die|dead|killed?)\b\s*[=(:.]/i.exec(src)?.[0], undefined); assert.match(read('src/game/city/gods.js'), /export const BIG = 9\.4/);
 });
 
 console.log('\nwhat is drawn in the sky:');
@@ -200,7 +223,7 @@ ok('every drawing is lines within reach, and is flown evenly by as many as there
 });
 
 console.log('\nwhat it is made of:');
-const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat', 'geru', 'seshem'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
+const ART = join(ROOT, 'src/game/city/art'), art = (f) => readFileSync(join(ART, f)), LIGHTS = ['in', 'out'].flatMap((b) => ['sky', 'pale', 'dusk', 'fire'].map((n) => `light-${b}-${n}.pack`)), FIGURES = ['ram', 'king', 'nedjem', 'medjat', 'geru', 'seshem', 'remet'].map((n) => n + '.pack'), SHEETS = ['colour', 'relief', 'colour-lite', 'relief-lite'].map((n) => n + '.ktx2');
 ok('everything it fetches is here and nothing else, and is no heavier than it was made', () => {
   const size = Object.fromEntries(readdirSync(ART).filter((n) => !n.startsWith('.')).map((n) => [n, statSync(join(ART, n)).size])); assert.deepEqual(Object.keys(size).sort(), ['first.webp', ...LIGHTS, ...FIGURES, ...SHEETS].sort()); for (const [n, k] of Object.entries(size)) assert.ok(k > 5e4, `${n} is missing`);
   assert.ok(Object.values(size).reduce((a, b) => a + b, 0) < 17e6, 'the city has grown past 17 MB'); assert.ok(COMPRESSIBLE.has('.pack'), 'a pack is laid out to be squeezed on its way');

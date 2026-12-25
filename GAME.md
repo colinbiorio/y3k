@@ -302,7 +302,24 @@ own ai. but i want them to be realistic though -- like it should have to follow 
   engineer's.
 - **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
 
-#### What turns, bends and burns (25 December 2026)
+#### Changed, not built again (25 December 2026)
+
+A thing that stands can be asked to be otherwise. Building it anew lost its place, its water and whatever its maker had not
+thought to repeat, so a change is a small answer of its own.
+
+- **Its AI is shown the design** (`there.mjs` plans): the thing they stand on, the last one built or changed, the nearest; two
+  at most, within 60 m, 72 pieces between them. It is the design as it is now, legs cut to the slope and snapped pieces and all,
+  written as a maker writes it (`writeBuild`), a number before each line and a row of the same piece in one line.
+- **It writes only what is different**: `<<change: its name`, then "11: a new line", "8-10: gone", and lines with no number to
+  add. `readChange` reads it, `buildFrom` believes only what the lists allow, `changed` makes the new design.
+- **`T.alter` sets it up where it was**, at its heading, whole and upright. A boat keeps its way. A piece that was not touched
+  keeps its fire. New legs reach the ground on a slope. What is fixed only to a turning part turns with it, though nobody said
+  so (six new sails on a mill). Where a new piece would go into something else that stands there, nothing is changed.
+- **Tried** with a real Claude, eight asks: all eight changed what stood there, and stood or floated after.
+- `test/build-change.test.mjs`; `Y3K.game.make({ change })` in a page does it without a mind.
+- **Left:** a change is not undone by a word yet, and people or animals aboard are not asked to step aside.
+
+### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
   ("turning about y at x y z"). A greased bearing drags a little. A cart rolls down a slope and slows on the flat.
@@ -399,7 +416,41 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
   is high and level is somewhere for birds to settle, and their weight comes on it. A roof is where the others sleep and run to.
   A fire is kept away from by its heat; the calm and the bold lie down where it is only warm. What is sown is grazed and comes up.
 - **Around** (`../../build.mjs`): a line "around the tulips" in a design sets it round them, not before the person.
-- **Left**: birds do not settle in the trees; no rain or cold to shelter from; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+- **In the trees and in the rain**: birds settle in the crowns of palms, pines and broad trees as they do on a rail. In more than
+  5 mm an hour an animal with legs goes under the nearest roof it can reach and stays till it is over.
+- **Left**: cold does nothing to them yet; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+
+### The weather (25 December 2026, `src/game/weather.js`, `things/rain.js`, `weather-art.js`)
+
+Something worth building a roof for. On the island and the open Earth it comes and goes by the clock, the same for everyone in
+that place and whether or not anyone is there: cloud first, then wind, then rain. It rains about a sixth of the time and is clear
+nearly half of it; a dry country has less, and under about half a degree it snows. The void has weather only when it is asked for;
+the Moon, Mars, the made worlds, the town and the ancient city have none. The true sky (`sky.js`) keeps its own dome.
+
+- **Asked for**: its AI writes `<<weather: rain>>`, or clear, cloudy, wind, drizzle, downpour, storm. It gathers over about a
+  minute and lasts ten. **A storm never comes by itself**, since it can throw down what somebody built. Lightning is in storms
+  only, soft, and there is none with reduced motion; its thunder comes as much later as it is far off.
+- **On a fire**: rain cools what burns in the open. A wood fire boils away about 2 grams a square metre a second; what falls
+  beyond that wets it, and at 90 grams it is out: 72 seconds in 12 mm an hour, 8 in a downpour, never under a roof. Wet wood does
+  not catch until it has dried.
+- **Where it runs** (`drains`): what is built is looked at from above in squares, and each square's rain is followed down to the
+  edge it leaves by or the hollow it stays in. So a tub fills by the litre, faster under the low side of a roof, holds what it can
+  hold and no more, is as much heavier, and keeps its water. A solid block holds nothing.
+- **The storm leans** on what is built by the side it shows: a wall in the lee of another feels less, what already goes with the
+  wind feels less. Tried at 24 m/s: a lone board wall came down; a hut, a pen and a stone wall stood. 12 m/s moved nothing.
+- **Weights are loads now** (`bears` in `physics.js`): water and wind push all through a step. Given once a frame they kept a full
+  tub from ever coming to rest.
+- **Clouds go before the stars** (`createVeil`): what truly stands in the sky (`space/heavens.js`) is hung over the painted sky, so the
+  clouds are drawn once more after it. What an eclipse leaves of the light is taken from them as well.
+- **Seen and heard**: one cloud shader in every sky, the light under it greyer, the far land gone into it; streaks that stop at
+  whatever is above them, drops that break, strings of water off the eaves, water standing in what holds it; rain that is
+  quieter under a roof.
+- **Measured** on the M2 Air, 1280 by 800, on a busy machine: 16.7 to 19 ms a frame with a clear sky and with a downpour alike.
+  No real phone was tried, and no ear has judged the rain or the thunder.
+- **Asked of a real Claude**: five asks. Rain, a storm and a clear sky came; its rain catcher took 5 litres a minute in a
+  downpour and stood in the storm; its hearth burned on under its roof.
+- **Left**: water in a tub is only looked at and weighed; nothing drinks it, floats in it or pours it. No puddles, no wet ground.
+`test/weather.test.mjs`.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -2482,8 +2533,31 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   has its own pull, air and light: blue air and a sea to swim in, sand, snow, a bright cloud the star is never seen through, orange
   haze, lava in the cracks of black rock. Its planets and moons hang in the sky where they are, a giant's rings too. What is built
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
-- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No life, weather, rivers or clouds are on them; the
+- **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### What a world has of its own (25 December 2026, `src/game/stars/own.mjs`, `own-art.js`)
+
+So that first light on a world is a discovery: nearly every world with seas, and two in three of the others, have one thing that few
+others have, and every system with ground has at least one such world.
+
+- **Alive**: `leaves` (forests), `lamps`, `drift` (bells in the air), `under` (light beneath the ice). **Not alive**: `crystal`, `arch`,
+  `columns`, `blades` (of ice), `plume`.
+- **What is made up, and what follows.** Nobody knows of life round any star, so all of that is this universe's own, its AI is told to
+  say so, and a world that astronomers have measured never has any. What it is like follows from the place: taller where the pull is
+  less; nearly black leaves round a cool red star, pale ones round a hot one; crowns that face their star, so that where it never
+  moves a whole country leans one way; drifters only where the air is as heavy as the Earth's or more. The rest really forms so: lava that
+  cools slowly cracks into six-sided columns, a high sun cuts ice into blades that lean to it, and moons kneaded by a giant blow
+  vapour, each grain of which falls back on its own arc.
+- **The word is kept, the things are not.** The server puts one word on a new world's page (`own`); where each piece stands is
+  worked out from its place on the globe, the same for everyone. A page kept before this has no such word, and that world is as it was.
+- **Among them**: one walks round the trunks, climbs the columns and passes under the arches. Lamps lean away and brighten as one
+  comes near, tall crowns draw in, and by night leaves shut and glow at their edges.
+- **Room to arrive**: one is never set down inside a blade or a trunk, and a ship that sets down slowly clears the place under it for as
+  long as somebody stays about; one that flies past, or through an arch, moves nothing.
+- **From the ship** the list and the line on coming to a world give a hint ("a glitter on its ground"), never the thing itself.
+- Measured on the M2 Air, the Mac busy with other work: 16.6 to 21 ms a frame; at phone size some 20.
+- Not yet: they make no sound, nothing walks or feeds, and nothing of it shows on the face seen from space.
 
 ## What is next
 

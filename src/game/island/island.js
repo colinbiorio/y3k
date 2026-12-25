@@ -27,6 +27,8 @@ import { PLANTS } from './plants.js';
 import { FAR } from './far.js';
 import { rockField } from './rocks.js';
 import { createStones } from './stones.js';
+import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
+import { under } from '../weather.js';
 
 export const ISLAND_LIGHTS = {
   pale: { sun: [0.55, 0.62, -0.56], sunCol: [1.0, 0.95, 0.86], sunAmt: 2.4, zenith: [0.16, 0.38, 0.74], horizon: [0.68, 0.80, 0.92], sky: [0.58, 0.70, 0.92], ground: [0.32, 0.30, 0.25], hemi: 0.9, env: 0.9, stars: 0, fog: 3.6e-5 },
@@ -37,6 +39,7 @@ export const ISLAND_LIGHTS = {
 const SKY_VERT = 'varying vec3 vDir; void main() { vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }';
 const SKY_FRAG = `
   varying vec3 vDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uStars; uniform vec3 uPaint;
+  ${CLOUDS}
   float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   void main() {
     vec3 d = normalize(vDir);
@@ -48,6 +51,7 @@ const SKY_FRAG = `
     // stars, by night: a fixed field, brighter ones rarer
     vec3 q = floor(d * 420.0); float st = h1(q);
     c += uPaint.z * uStars * vec3(0.9, 0.92, 1.0) * smoothstep(0.9965, 1.0, st) * smoothstep(0.0, 0.15, d.y) * (0.6 + 0.4 * h1(q + 3.0));
+    if (uVeil < 0.5) c = clouded(c, d); else c += uCloudLit * uFlash * 0.5;
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -110,11 +114,13 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
   // the true sky, where it is asked for and this machine can draw it
   const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, lat: shape.lat, lon: shape.lon, ground }) : null;
   // ---- the sky
-  const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uStars: { value: 0 }, uPaint: { value: new THREE.Vector3(1, 1, 1) } };
+  const skyU = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uStars: { value: 0 }, uPaint: { value: new THREE.Vector3(1, 1, 1) }, ...cloudUniforms() };
   const skyGeo = new THREE.IcosahedronGeometry(1, 5); geos.push(skyGeo);
   const skyMat = new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(50000);
   scene.add(air ? air.dome : dome);
+  // the clouds go before the stars and the Moon (../space/heavens.js), so on the screen they are drawn after them
+  const veil = air ? null : createVeil(skyGeo, skyU, { vert: SKY_VERT }); if (veil) { mats.push(veil.material); dome.add(veil); }
   // ---- the light: the sun (the key a building's room asks after), and the sky and ground round everything
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   scene.add(key, key.target, fill);
@@ -240,28 +246,30 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
 
   // ---- the lights, by name
   const pmrem = new THREE.PMREMGenerator(renderer);
-  let envRT = null, lightName = 'pale', indoor = 1, heavens = null, left = 1;
+  let envRT = null, lightName = '', indoor = 1, heavens = null, left = 1, full = 0, cover = 0, rains = 0, wrapped = '';
+  const lit = () => under(ISLAND_LIGHTS[lightName], cover, rains);
+  /** the painted sky and its light as they are now: the named light, under its cloud, with what an eclipse leaves of it */
+  function shine() {
+    const L = lit(); skyU.uZenith.value.setRGB(...L.zenith).multiplyScalar(left); skyU.uHorizon.value.setRGB(...L.horizon).multiplyScalar(left); if (full) { skyU.uHorizon.value.r += 0.075; skyU.uHorizon.value.g += 0.038; skyU.uHorizon.value.b += 0.016; }
+    skyU.uSunCol.value.setRGB(...L.sunCol).multiplyScalar(left); skyU.uStars.value = L.stars; tintClouds(skyU, L, cover, left); skyU.uCloud.value = cover;
+    key.color.setRGB(...L.sunCol); key.intensity = L.sunAmt * indoor * left; fill.color.setRGB(...L.sky); fill.groundColor.setRGB(...L.ground); fill.intensity = L.hemi * indoor * left;
+    hazed(skyU, scene.fog.color.setRGB(...L.horizon).multiplyScalar(left), cover); scene.fog.density = L.fog; scene.environmentIntensity = left; presentSea(L);
+  }
   function setLight(name) {
-    const L = ISLAND_LIGHTS[name] || ISLAND_LIGHTS.pale;
-    lightName = ISLAND_LIGHTS[name] ? name : 'pale';
+    const old = lightName; lightName = ISLAND_LIGHTS[name] ? name : 'pale';
     // the true sky is lit by the clock, not by a name; under it the ground's colours are its own (terrain.js). The present
     // light was painted for a ground of brighter colours (its sand reflected 0.65 to 0.74): under it the ground is raised
     // by 0.15, so the island keeps the brightness it had
     look.paint = air ? 1 : 1.15;
     if (air) return lightName;
-    skyU.uZenith.value.setRGB(...L.zenith); skyU.uHorizon.value.setRGB(...L.horizon);
-    skyU.uSun.value.set(...L.sun).normalize(); skyU.uSunCol.value.setRGB(...L.sunCol); skyU.uStars.value = L.stars;
-    key.color.setRGB(...L.sunCol); key.intensity = L.sunAmt * indoor;
-    fill.color.setRGB(...L.sky); fill.groundColor.setRGB(...L.ground); fill.intensity = L.hemi * indoor;
-    scene.fog.color.setRGB(...L.horizon); scene.fog.density = L.fog;
-    presentSea(L);
-    // the sky wrapped round whatever stands in it
-    const envScene = new THREE.Scene(), d2 = new THREE.Mesh(skyGeo, skyMat); d2.frustumCulled = false; envScene.add(d2);
-    const was = dome.scale.x; d2.scale.setScalar(10);
-    const next = pmrem.fromScene(envScene, 0, 0.1, 100);
-    envRT?.dispose(); envRT = next; dome.scale.setScalar(was);
-    scene.environment = envRT.texture; left = 1; scene.environmentIntensity = 1; heavens?.setLight(lightName);
-    return lightName;
+    if (old !== lightName) { left = 1; full = 0; skyU.uSun.value.set(...ISLAND_LIGHTS[lightName].sun).normalize(); heavens?.setLight(lightName); }
+    // the sky wrapped round whatever stands in it, as it is without an eclipse (made again only when it has changed enough to be seen)
+    const w = `${lightName}${Math.round(cover * 8)}`; if (w !== wrapped) {
+      wrapped = w; const l = left, f = full; left = 1; full = 0; shine(); skyU.uVeil.value = 0;
+      const envScene = new THREE.Scene(), d2 = new THREE.Mesh(skyGeo, skyMat); d2.frustumCulled = false; envScene.add(d2); d2.scale.setScalar(10);
+      const next = pmrem.fromScene(envScene, 0, 0.1, 100); envRT?.dispose(); envRT = next; scene.environment = envRT.texture; left = l; full = f; skyU.uVeil.value = 1;
+    }
+    shine(); return lightName;
   }
   // ---- what truly stands in the painted sky (../space/heavens.js): the stars, the planets, the Moon; an eclipse. It comes after
   // the island is there, and nothing waits for it. (left: what an eclipse leaves of the day's light, 1 on any other day)
@@ -271,10 +279,7 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     if (!heavens) return; const s = skyU.uSun.value, L = ISLAND_LIGHTS[lightName]; behind.copy(skyU.uHorizon.value).lerp(skyU.uZenith.value, Math.pow(Math.max(0, s.y), 0.55)); for (const k of 'rgb') behind[k] += skyU.uSunCol.value[k] * 0.33;
     if (!heavens.step({ camera, dt, sun: s, behind, height: renderer.domElement.height, px: renderer.getPixelRatio() })) return;
     const h = heavens.told, night = lightName === 'night';
-    if (h.left !== left) {
-      left = h.left; skyU.uZenith.value.setRGB(...L.zenith).multiplyScalar(left); skyU.uHorizon.value.setRGB(...L.horizon).multiplyScalar(left); if (h.full) { skyU.uHorizon.value.r += 0.075; skyU.uHorizon.value.g += 0.038; skyU.uHorizon.value.b += 0.016; } skyU.uSunCol.value.setRGB(...L.sunCol).multiplyScalar(left);
-      key.intensity = L.sunAmt * indoor * left; fill.intensity = L.hemi * indoor * left; scene.fog.color.setRGB(...L.horizon).multiplyScalar(left); scene.environmentIntensity = left; presentSea(L);
-    }
+    if (h.left !== left) { left = h.left; full = h.full; shine(); }
     // by night the light comes from where the Moon is, when it is up; the painted one is taken down
     if (night && h.moon && h.moon[1] > 0.1) s.set(h.moon[0], Math.max(0.2, h.moon[1]), h.moon[2]).normalize(); else s.set(...L.sun).normalize();
     skyU.uPaint.value.set(night || h.hid > 0.001 ? 0 : 1, night ? (h.moon && h.moon[1] > 0 ? 0.45 * h.phase * (1 - 0.95 * h.dark) : 0) : 1, 0);
@@ -297,7 +302,9 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     scene, drops, place: 'island', ground, shape, life, stones,
     get light() { return lightName; },
     setLight,
-    setIndoor(k) { indoor = k; if (air) return; const L = ISLAND_LIGHTS[lightName]; key.intensity = L.sunAmt * k * left; fill.intensity = L.hemi * k * left; presentSea(L); },
+    setIndoor(k) { indoor = k; if (air) return; const L = lit(); key.intensity = L.sunAmt * k * left; fill.intensity = L.hemi * k * left * (1 + 2 * skyU.uFlash.value); presentSea(L); },
+    /** the weather over it (weather.js): the cloud, the rain that draws the distance in, and where the clouds are */
+    setWeather(w, dt) { if (air) return; skyU.uCloudT.value += dt * (0.4 + w.speed * 0.12); skyU.uFlash.value = w.flash; if (Math.abs(w.cloud - cover) > 0.012 || Math.abs(w.rain - rains) > 1.5 || (!w.rain && rains)) { cover = w.cloud; rains = w.rain; setLight(lightName); } },
     // the true sky, where it is drawn: what the rooms and ships ask after (air.state), and its numbers (air.read())
     get air() { return air; },
     get key() { return key; },

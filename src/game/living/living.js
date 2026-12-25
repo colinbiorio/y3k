@@ -16,7 +16,7 @@ const UPS = [[0, 1, 0], ...Array.from({ length: 5 }, (_, i) => [Math.cos(i * TAU
 const ROUND = Array.from({ length: 8 }, (_, i) => [Math.cos(i * TAU / 8 + 0.2) * 0.98, 0.2, Math.sin(i * TAU / 8 + 0.2) * 0.98]);
 
 /** `floor`, `sea`, `here` { g, air }: as things.js has them. `ground(x, z)`: { is, warm, wet, deep }. `things`: () → what is built here. `bed`: no soil of its own (the void): what is sown brings a bed of earth */
-export function createLiving({ site = 'void', floor = () => 0, sea = null, here = {}, ground = null, things = () => null, trunks = null, bed = false, kept = null } = {}) {
+export function createLiving({ site = 'void', floor = () => 0, sea = null, here = {}, ground = null, things = () => null, trunks = null, seats = null, bed = false, kept = null } = {}) {
   const T = { site, list: [], bed, events: [] }; let next = 1;
   const bodies = () => things()?.physics.bodies || [], g = here.g ?? 9.81, air = here.air ?? 1.225, breath = air >= 0.3 && here.breath !== false;          // thick air is not always air that can be breathed
   const steep = (x, z) => Math.hypot(floor(x + 0.6, z) - floor(x - 0.6, z), floor(x, z + 0.6) - floor(x, z - 0.6)) / 1.2;
@@ -44,7 +44,7 @@ export function createLiving({ site = 'void', floor = () => 0, sea = null, here 
   };
 
   // what is built, as one that walks or flies finds it (built.js)
-  W.built = builtIn({ things, floor, g, met, free: W.free });
+  W.built = builtIn({ things, floor, g, met, free: W.free, seats });
 
   /** life begins, before a body at `p` looking `yaw`: { did: 'up', t, m } or 'full', 'nowhere' */
   T.grow = (raw, { p, yaw }) => {
