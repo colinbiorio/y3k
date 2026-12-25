@@ -75,7 +75,8 @@ export function resetText(ms, { now = Date.now(), locale, short = false } = {}) 
   const time = d.toLocaleTimeString(locale || [], { hour: 'numeric', minute: '2-digit' });
   const today = d.toDateString() === new Date(now).toDateString();
   if (today) return time;
-  const day = d.toLocaleDateString(locale || [], { weekday: 'short' });
+  // (the day in the page's own language, English: "ends on sábado" stood in an English line on a Spanish computer)
+  const day = d.toLocaleDateString(locale || 'en', { weekday: 'short' });
   return short ? day : `${day} ${time}`;
 }
 function barState(w, opts) {

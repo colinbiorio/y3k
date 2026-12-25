@@ -161,7 +161,9 @@ await ok('before keep going\'s own line, rapid goes off for good and ultracode i
   await r.until(() => autos().length >= 1);
   assert.equal(autos()[0].text, FREE_REIGN);
   assert.deepEqual(r.flagsSent().slice(before), [{ fastMode: false }, { ultracode: false }], 'rapid and ultracode were not both switched off first');
-  const keepLine = r.users().find((m) => r.textOf(m).startsWith(FREE_REIGN));
+  const lineSent = () => r.users().find((m) => r.textOf(m).startsWith(FREE_REIGN));
+  await r.until(lineSent);   // (the page hears of it before Claude Code has read it)
+  const keepLine = lineSent();
   assert.ok(keepLine && !keepLine.origin, 'keep going\'s line is stamped as typed by a person');
   const order = r.sent();
   const lineAt = order.findIndex((m) => m.type === 'user' && r.textOf(m).startsWith(FREE_REIGN));
@@ -319,7 +321,7 @@ await ok('the orb remembered: its server says it is the coder\'s body; the first
 });
 
 await ok('the engine is 0.3.43 (rapid and ultracode came with 0.3.25)', () => {
-  assert.equal(VERSION, '0.3.55');
+  assert.equal(VERSION, '0.3.61');
 });
 
 console.log('\nthe terms, and the sheets:');

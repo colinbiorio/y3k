@@ -23,7 +23,7 @@ import { modelOf } from '../y3k-code/brain.mjs';
 import { describe, title, KINDS } from '../y3k-code/consent.mjs';
 import { validateCommand, COMMANDS } from '../y3k-code/protocol.mjs';
 import { COMMANDS as PAGE_COMMANDS } from '../src/code/protocol.js';
-import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, KEEP_HOOK_FILE,
+import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsReady, rootPattern, browserHomes, siteHosts, ownPage, claudeEnv, handsEnv, COMPACT_KEEP, LOOK_BACK, KEEP_HOOK_FILE,
   handsSandbox, ownAddresses, handsLoose, handsSettingsFiles, HANDS_LOOSE_KEYS, HANDS_SETTINGS_MAX, HOST_NEARBY, HOST_LASTS, HOST_UNREAD, createAdapter } from '../y3k-code/adapters/claude.mjs';
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
   hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
@@ -1781,7 +1781,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.ok(!existsSync(join(dirname(file), HOOK_FILE)));
     // WHAT TO KEEP (0.3.29): one hook and no other, for the compactions Claude Code makes by itself, printing kode's words
     assert.deepEqual(Object.keys(json), ['permissions', 'hooks']);
-    assert.deepEqual(Object.keys(json.hooks), ['PreCompact'], 'nothing is hooked on what a kode conversation runs');
+    assert.deepEqual(Object.keys(json.hooks), ['PreCompact', 'SessionStart'], 'nothing is hooked on what a kode conversation runs');
     assert.equal(json.hooks.PreCompact.length, 1);
     assert.equal(json.hooks.PreCompact[0].matcher, 'auto', 'a compaction someone asked for is told what to keep by whoever asked');
     const [h0] = json.hooks.PreCompact[0].hooks;
@@ -1791,7 +1791,11 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const keepPath = h0.args.find((a) => a.endsWith(KEEP_HOOK_FILE));
     assert.ok(keepPath && existsSync(keepPath), 'the hook is a file of its own');
     assert.equal(statSync(keepPath).mode & 0o777, 0o600);
-    assert.deepEqual(json, denyRules(store.dir, { compact: { command: h0.command, args: h0.args } }));
+    // (0.3.58) and where to look for what a summary lost, after any compaction
+    assert.equal(json.hooks.SessionStart[0].matcher, 'compact');
+    const [h1] = json.hooks.SessionStart[0].hooks;
+    assert.equal(spawnSync(h1.command, h1.args, { encoding: 'utf8', input: '{}' }).stdout, LOOK_BACK);
+    assert.deepEqual(json, denyRules(store.dir, { compact: { command: h0.command, args: h0.args }, look: { command: h1.command, args: h1.args } }));
     const out = spawnSync(h0.command, h0.args, { encoding: 'utf8', input: JSON.stringify({ hook_event_name: 'PreCompact', trigger: 'auto', custom_instructions: null }) });
     assert.equal(out.status, 0);
     assert.equal(out.stdout, COMPACT_KEEP, 'what the hook prints is what Claude Code is told to keep');
@@ -2198,8 +2202,8 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     un();
   });
 
-  await ok('the engine is 0.3.55 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
-    assert.equal(VERSION, '0.3.55');   // (the checklist's tool, 23 Dec 2026)
+  await ok('the engine is 0.3.61 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
+    assert.equal(VERSION, '0.3.61');   // (the checklist's tool, 23 Dec 2026)
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

@@ -5,11 +5,68 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
-  a second try three times in one night, and a second try costs a landing its whole run. A test reads a stand-in's log while
-  the stand-in is still writing it, and sometimes got half a line. Eighteen test files read only the lines that have ended
-  now. That file's two minutes are for each check, not for all of it, and `outward` waits 30 s for its card, not 8. What a
-  test asks for is the same; nothing in y3kode changed.
+- **2026-12-25** (latest) — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
+  `proc.mjs` versionOf). **"Not installed", when it was:** Claude Code is asked its version as y3kode starts, and one that
+  took over ten seconds was taken for missing until somebody pressed refresh, its conversations and the room's thinking
+  refused with it. Slow is not missing now, and a no is asked again before it is said. **Files that had not changed:** after a
+  conversation's first edit every later turn was said to have changed files, the first six of the whole conversation, and
+  that went into the presence's memory of it. A turn names its own now. **More of a long conversation:** opened again, it is
+  the last 5,000 rows of its file, and half of those could be bookkeeping a later row had replaced. Those are passed over:
+  one long conversation shows 101 of the person's messages where it showed 18.
+- **2026-12-25** — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+- **2026-12-24** — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
+  `y3k-code/workspace.mjs` projectsNote, `y3k-code/engine.mjs` systemFor). Asked which copy in a folder of 71 projects was
+  worked on last, a real coder began with git status in every one and was still in that command seven minutes later. Now,
+  in a folder that is no repository itself and holds four or more, its instructions say how many there are, which twelve
+  moved last and on which branch, which are worktrees of one repository, and that going through all of them is slow. Read
+  from a few small files in 43 ms, with no git run; names that are not plain are left out. The same question was then
+  answered rightly in 28 seconds. Not given to the hands. Test: `test/code-engine.test.mjs`.
+- **2026-12-24** — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
+  listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
+  turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It
+  goes level by level, a little of every project, and waits between folders so the engine goes on answering; and once a
+  folder is named after the "@", that folder is listed for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  `test/code-engine.test.mjs`.
+- **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
+  `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
+  compressed three times, a real coder did look back without being asked, but mostly by writing scripts to read Claude
+  Code's own transcript file, which its summary names: one such answer took 45,000 tokens of its room. Now `earlier` is
+  always at hand instead of waiting to be searched for; each passage it finds has a mark, and the mark opens it whole, a
+  command with what it answered (12,000 characters at most, both ends kept); and a SessionStart hook names it right after
+  a compaction. What a script read out of Claude Code's transcript is not found again as if it were new. Tried again in a
+  new conversation after a third compression: the coder chose `earlier` by itself for both questions, and the harder
+  answer, over two looks, took 2,600 tokens. The hands still have neither. Tests: `test/code-earlier.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-hands-engine.test.mjs`.
+- **2026-12-24** — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
+  `src/code/render/items.js`). In a narrow card the clock time took the room and a title was cut to a few letters. Now the
+  time goes, whole, when the title would have under 200px (or under its own length), and holding the pointer over the
+  card's head says it in full. Measured on a search card with a result count, before and after: at 260px wide the title
+  had 0 and has 95px, at 280 8 and 115, at 300 28 and 135, at 360 88 and 192, which is all of it.
+  After the time, a search's count ("12 results") gives way too, and how long it took stays. Written by kode's own coder
+  in a trial of a long conversation. Test: `test/code-client.test.mjs`.
+- **2026-12-24** — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
+  nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
+  the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,
+  and the line after it runs. So when nothing has been heard of the turn and the stop is not answered in 0.3 s, y3kode says
+  "Stopped" there and then, and takes that late result in without a word. Test: `test/code-claude.test.mjs`.
+- **2026-12-24** — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
+  `y3k-code/adapters/claude.mjs`). A copy of kode was used for real work, and the worst of what got in the way was mended.
+  **A page reloaded over a running conversation finds it:** the first question a page asks y3kode could not say whose page
+  it was, so y3kode listed nothing, the page showed the folders, and "Continue" began a second conversation beside the one
+  at work. It is asked again with the account, and "Continue" shows the one that is running. **Esc is a stop:** Claude Code
+  names it two new ways (`aborted_streaming`, `aborted_tools`), so every stop said "Something went wrong" and counted as a
+  failure for keep going. **The right model before the first line:** with none chosen, the bar said the plan's default while
+  the first line ran on the one in the person's own Claude Code settings, which can cost more. **Less said twice:** a
+  thought with no words left an empty bubble with a time in it, and a running command was listed a third time under the
+  conversation. **Looking takes no lock:** y3kode's look at a folder's changes took git's lock for a moment, and a
+  `git add` or a commit in that moment failed ("index.lock: File exists"). The approval banner says what is being asked, and the names of days are in English. Tried in a real page
+  with a real Claude: the reload, the stop, the model. Not mended: a stop in the very first seconds of a conversation, on a
+  busy computer, took 13 seconds to be heard, because Claude Code was still starting. Tests: `test/code-client.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-reader.test.mjs`.
+- **2026-12-24** — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
+  a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
+  the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.
 - **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
@@ -185,6 +242,12 @@ top, and move "(latest)" to it.*
   it follows the hour where you are. Nothing is dreamed for it, no mind is asked, nothing leaves the computer, and the life is
   neither woken nor changed. "let it dream" goes back.
 - **2026-12-24** — **The coder can look back in its own conversation** (y3kode 0.3.53; `y3k-code/earlier.mjs`,
+  `y3k-code/orb.mjs`). Each time a long conversation makes room, a summary stays. Measured over one that did it 398 times,
+  what the person asked and ruled out is carried through dozens of them; what is lost is the exact finding (the number, the
+  reason, the line), and two in three files opened after making room had been open shortly before. y3kode already writes
+  all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
+  most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
+  second each. Only the conversation that asks is read, for its own account; nothing is written.
 - **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
   (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
   takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to

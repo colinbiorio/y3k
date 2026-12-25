@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, handoffBlock } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
-import { buildArgs, claudeEnv, COMPACT_ENV, SKILLS_ENV, skillChars, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
+import { buildArgs, claudeEnv, COMPACT_ENV, SKILLS_ENV, skillChars, COMPACT_KEEP, KEEP_HOOK_SOURCE, KEEP_HOOK_MIN, keepHook, lookHook, LOOK_BACK, LOOK_HOOK_SOURCE, FORBIDDEN_ARGS, denyRules, OPTIONAL_FLAGS, planWindows, hasTranscript, projectDirName, transcriptHome, NO_TRANSCRIPT, AUTH_FAIL, readAuthStatus } from '../y3k-code/adapters/claude.mjs';
 import { thinkWithClaude, LIMIT_HIT } from '../y3k-code/brain.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,6 +137,11 @@ await ok('what to keep when Claude Code makes room by itself: a hook for automat
   assert.equal(keepHook(null), null, 'no way to run it: no hook, and the summary is Claude Code\'s own');
   assert.equal(keepHook({}), null);
   assert.deepEqual(denyRules('/cfg', { compact: run }).hooks, { PreCompact: keepHook(run) });
+  // (0.3.58) and where to look for what it lost, said right after room is made; never to the hands, who have no such tool
+  assert.deepEqual(denyRules('/cfg', { compact: run, look: run }).hooks, { PreCompact: keepHook(run), SessionStart: lookHook(run) });
+  assert.equal(lookHook(run)[0].matcher, 'compact'); assert.equal(lookHook(null), null);
+  assert.equal(denyRules('/cfg', { hands: {}, compact: run, look: run, platform: 'darwin', home: '/Users/c', env: {} }).hooks.SessionStart, undefined);
+  assert.match(LOOK_BACK, /mcp__y3k__earlier/); assert.ok(LOOK_HOOK_SOURCE.includes(JSON.stringify(LOOK_BACK)));
   assert.equal(denyRules('/cfg').hooks, undefined, 'the rules alone, as they were');
   assert.deepEqual(denyRules('/cfg', { compact: run }).permissions, denyRules('/cfg').permissions, 'the rules themselves are not changed by it');
   // the hands' settings carry it beside their own hook
@@ -244,6 +249,17 @@ await ok('starts with the person\'s own sign-in', async () => {
   assert.ok(spawn.argv.includes('--settings'), 'deny rules are passed');
 });
 
+await ok('the model nobody chose is said before the first line, from Claude Code\'s own settings; one chosen is not asked about (0.3.56)', async () => {
+  const is = await waitFor((e) => e.type === 'model.is' && e.sid === sid);
+  assert.equal(is.model, 'claude-haiku-4-5-20251001');
+  assert.ok(!events.some((e) => e.type === 'model.changed' && e.sid === sid), 'nobody chose it: keep going and the wait must not hear a choice');
+  const own = await cmd({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', model: 'opus' });
+  await waitFor((e) => e.type === 'provider.status' && events.indexOf(e) > events.findIndex((x) => x.type === 'session.started' && x.sid === own.sid));
+  await new Promise((r) => setTimeout(r, 150));
+  assert.ok(!events.some((e) => e.type === 'model.is' && e.sid === own.sid));
+  await cmd({ cmd: 'session.stop', sid: own.sid });
+});
+
 await cmd({ cmd: 'session.send', sid, text: "Use the Edit tool to change the word 'world' to 'y3k' in hello.txt. Then reply with just: done." });
 const perm = await waitFor((e) => e.type === 'permission.request' && e.sid === sid);
 
@@ -297,6 +313,9 @@ await ok('allowed: the edit happens, and its green/red diff comes back', async (
   const res = events.find((e) => e.type === 'tool.result' && e.callId === perm.callId);
   assert.deepEqual(res.diff[0].hunks[0].lines, [' hello', '-world', '+y3k']);
   assert.ok(events.some((e) => e.type === 'files.changed' && e.paths.some((p) => p.endsWith('hello.txt'))));
+  // (0.3.61) said by a step that changed one, and by no other
+  const said = events.map((e, i) => (e.type === 'files.changed' ? events.slice(0, i).findLast((x) => x.type === 'tool.result') : null)).filter(Boolean);
+  assert.ok(said.length && said.every((r) => r.diff?.length), 'a step with no edit said that files had changed');
   assert.ok(events.some((e) => e.type === 'permission.resolved' && e.requestId === perm.requestId && e.decision === 'allow'));
 });
 
@@ -823,6 +842,37 @@ console.log('\nyour presence, on your own sign-in:');
   });
   engineT.shutdown();
 }
+await ok('a stop before Claude Code has finished starting is said at once; the line is not run, and the next one is (0.3.57)', async () => {
+  const st = createStore(join(base, 'config-early')); st.setConfig({ signIn: true });
+  const e = createEngine({ store: st, consent: fixedConsent(true), env: { ...env, FAKE_CLAUDE_DEAF_MS: '1500' }, bins: { claude: FAKE } });
+  const seen = []; e.subscribe((ev) => seen.push(ev));
+  const till = async (f, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out; last: ' + seen.slice(-6).map((x) => x.type)); };
+  const ends = () => seen.filter((x) => x.type === 'turn.ended').map((x) => x.status);
+  try {
+    await e.handle({ cmd: 'workspace.open', path: repo });
+    const s = await e.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' });
+    // (a first turn, so that the fake's plain answer is what the next line gets)
+    await e.handle({ cmd: 'session.send', sid: s.sid, text: 'go slow, still starting' });
+    const t = Date.now();
+    assert.equal((await e.handle({ cmd: 'session.interrupt', sid: s.sid })).ok, true);
+    assert.ok(Date.now() - t < 1200, 'the stop waited for Claude Code to be ready');
+    assert.deepEqual(ends(), ['interrupted']);
+    assert.equal(seen.filter((x) => x.type === 'session.state').at(-1).state, 'idle');
+    assert.equal((await e.handle({ cmd: 'session.interrupt', sid: s.sid })).ok, true, 'Esc again is no error');
+    // the next line, sent while it is still starting: the aborted result it owes is not taken for this one's end
+    await e.handle({ cmd: 'session.send', sid: s.sid, text: 'hello again' });
+    await till(() => ends().length === 2);
+    assert.deepEqual(ends(), ['interrupted', 'success'], 'the late result ended the next turn');
+    assert.ok(seen.some((x) => x.type === 'message.block' && /again: hello again/.test(x.text || '')), 'the next line was answered');
+    // and a stop in a turn that has spoken is answered by Claude Code itself, once
+    await e.handle({ cmd: 'session.send', sid: s.sid, text: 'now slow' });
+    await till(() => seen.some((x) => x.type === 'message.delta' && /Working on it/.test(x.text || '')));
+    await e.handle({ cmd: 'session.interrupt', sid: s.sid });
+    await till(() => ends().length === 3);
+    await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual(ends(), ['interrupted', 'success', 'interrupted']);
+  } finally { e.shutdown(); }
+});
 engine.shutdown();
 engine2.shutdown();
 rmSync(base, { recursive: true, force: true });
