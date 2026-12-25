@@ -59,4 +59,9 @@ ok('the shipyard is a sheet the page keeps, and has the canvas while it is open'
   for (const s of ['role="radiogroup"', 'role="radio"', 'aria-checked="${isOn}"', 'aria-labelledby="game-yard-l-${esc(r.id)}"', 'prefers-reduced-motion']) assert.ok(yard.includes(s), s);
   assert.ok(css.includes('#game-yard .sheet { width: 100vw; max-height: 52vh;'));
 });
+ok('in space too: the ship there wears its look, and the shipyard opens there', () => {
+  const view = read('src/game/view.js'), space = read('src/game/space/space.js');
+  assert.ok(view.includes('look: (k) => looks[k]')); assert.ok(view.includes('K.space?.wear(kind, look);')); assert.ok(view.includes("if (K.space && k !== 'yard')")); assert.ok(space.includes('look: look(sh.kind)'));
+  assert.ok(read('src/game/ships/hangar.js').includes('renderer.autoClear = true;'), 'space leaves the clearing to itself: the hangar clears its own');
+});
 console.log(`\n${n} checks passed.`);

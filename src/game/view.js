@@ -760,12 +760,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // THE SHIPYARD (shipyard.js): how each of the five looks, kept; a ship already out there wears a new look at once (other fins: it is made again)
   const looks = loadLooks(storage);
   function wearShip(kind, look) {
-    looks[kind] = look; saveLooks(storage, looks);
+    looks[kind] = look; saveLooks(storage, looks); K.space?.wear(kind, look);
     for (const [sh, art] of K.shipArts) if (sh.kind === kind) { if (reshapes(art.look(), look)) { K.void.scene.remove(art.group); art.dispose(); K.shipArts.delete(sh); } else art.wear(look); }
   }
   function openYard() {
     if (!yard || yard.isOpen() || menu.isOpen() || chooser.isOpen()) return;
-    wire?.release(); input.clear(); hideTip(); yard.open(K.renderer, { at: (K.aboard || K.world.ships[0])?.kind, plain: K.lite });
+    wire?.release(); input.clear(); hideTip(); yard.open(K.renderer, { at: (K.space?.sh || K.aboard || K.world.ships[0])?.kind, plain: K.lite });
   }
   let shipWake = 0, nearSaid = null, throttleTo = null, thrShown = -1, wheelQuiet = 1, wheelGate = false;
   // COMING OUT OF THE LIGHT, AND GOING ROUND (wrap.js; Colin, 19 Nov 2026: "when you exit lightspeed, you should always
@@ -914,7 +914,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (!root || K.space || (from && K.aboard !== sh)) return;
       listShips(false); listBuilds(false); listBots(false); listWeapons(false); planEnd();
       K.void.scene.remove(K.figure.group); K.at.ground = [...K.body.p]; if (K.aboard && K.aboard.p[1] > CLIMB) K.aboard.p[1] = CLIMB * 0.7;
-      K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { backDown(h); } });
+      K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { backDown(h); } });
       if (sh) { sh.thr = 0; sh.v = [0, 0, 0]; }
       root.classList.add('in-space'); if (!from) say('', 0); standing = ''; still = 0; showMode();
     } catch (e) { console.error('[space]', e); say('space could not be opened here', 5); if (K.aboard) K.aboard.p[1] = Math.min(K.aboard.p[1], CLIMB - 200); }
@@ -1316,7 +1316,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       on(el, 'click', (e) => {
         const btn = e.target.closest?.('[data-ship]'); if (!btn || btn.disabled) return;
         if (e.detail > 0) focusCanvas();
-        const k = btn.dataset.ship; listShips(false); if (K.space) { if (SHIP_ARTS[k]) K.space.ship(k); return; }
+        const k = btn.dataset.ship; listShips(false); if (K.space && k !== 'yard') { if (SHIP_ARTS[k]) K.space.ship(k); return; }
         if (k === 'board' || k === 'leave') boardOrLeave();
         else if (k === 'yard') openYard();
         else if (k === 'away') { const n = K.world.ships[0]; K.world.ships = []; if (n) say(`the ${n.kind} lifts away`, 2); }

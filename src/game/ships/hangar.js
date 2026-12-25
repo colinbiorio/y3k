@@ -68,10 +68,10 @@ export function createHangar(renderer, { lite = false, calm = false } = {}) {
       camera.near = S.length * 0.01; camera.far = S.length * 60; camera.position.set(d * Math.sin(eye.yaw) * cp, Math.max(S.length * 0.012, mid + d * Math.sin(eye.pitch)), d * Math.cos(eye.yaw) * cp); camera.lookAt(0, mid, 0);
       camera.setViewOffset(w, h, w * (0.5 - (room[0] + room[2]) / 2), h * (0.5 - (room[1] + room[3]) / 2), w, h); camera.updateMatrixWorld();
       dome.position.copy(camera.position); dome.scale.setScalar(S.length * 30);
-      const was = [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.shadowMap.autoUpdate];
-      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true;
+      const was = [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.shadowMap.autoUpdate, renderer.autoClear];
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = true; renderer.autoClear = true;
       renderer.render(scene, camera);
-      [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.shadowMap.autoUpdate] = was;
+      [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.shadowMap.autoUpdate, renderer.autoClear] = was;
     },
     wear(look) { art?.wear?.(look); },
     dispose() { if (art) { scene.remove(art.group); art.dispose(); art = null; } for (const o of off) o.dispose(); sun.shadow.map?.dispose(); sun.dispose(); },

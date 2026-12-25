@@ -6815,7 +6815,7 @@ body:has(#game-body:not([hidden])) .game-touch { display: none; }
   #game-yard { align-items: flex-end; justify-content: center; }
   #game-yard .sheet { width: 100vw; max-height: 52vh; margin: 0; border-radius: 18px 18px 0 0; background: rgba(15, 17, 23, 0.97); }
 }
-body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game-hud, .game-light, .game-throttle, .game-said) { visibility: hidden; }
+body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game-hud, .game-light, .game-throttle, .game-said, .space-hud, .space-open, .space-list) { visibility: hidden; }
 .game-line { margin: 8px 0 0; }
 .game-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
 .game-segb { padding: 6px 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; cursor: pointer; }
