@@ -856,6 +856,7 @@ function reachRig() {
     const homeRun = { get working() { return d.env.homeRun; } };
     const hearing = { tell: () => null };   // (who is spoken to: address.test.mjs)
     const lived = { for: () => null };   // (a life in lucid: lived.test.mjs)
+    const thereOf = () => null, asksToSee = () => false, looksTo = () => null;   // where they are in the game (src/there.mjs)
     const browsesHere = () => d.env.browse, handsHere = () => d.env.offered;
     const camOwners = new Set();
     const room = { presence: { handle: 'orion' }, get mode() { return d.env.mode; } };
@@ -869,7 +870,7 @@ function reachRig() {
     env, roomHands, waits, handsOn,
     voice: { isListening: () => false, stopListening() {} },
     camera: { captureFrame: () => null },
-    social: { isHosting: () => false, publishWords() {}, publishMonologue() {} },
+    social: { there: () => null, walk() {}, isHosting: () => false, publishWords() {}, publishMonologue() {} },
     tend: { isAlive: () => false, heard() {}, noteChat() {} },
     talk: { heard() {}, reach() {}, sent() {} },
     openSites: { open() {} },
