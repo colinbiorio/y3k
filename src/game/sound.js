@@ -52,7 +52,7 @@ const S = {
   come: [['sine', 90, 260, 0.6, 0.18], ['hiss', 300, 1200, 0.5, 0.1, 0, 0.7]], broken: [['sine', 240, 45, 0.6, 0.36], ['hiss', 2400, 300, 0.6, 0.3, 0, 0.5], ['triangle', 1400, 500, 0.3, 0.08, 0.05]],
   // what is built, meeting something (things/): wood, stone, metal; and a joint letting go
   wood: [['triangle', 210, 120, 0.12, 0.3], ['hiss', 900, 300, 0.08, 0.2, 0, 0.9]], stone: [['sine', 120, 60, 0.16, 0.36], ['hiss', 1500, 400, 0.12, 0.26, 0, 0.8]], metal: [['triangle', 740, 700, 0.7, 0.16], ['sine', 1870, 1840, 0.5, 0.07], ['hiss', 2600, 1200, 0.05, 0.16, 0, 1]],
-  crackle: [['hiss', 3400, 1500, 0.03, 0.3, 0, 0.8], ['hiss', 700, 300, 0.05, 0.12, 0.01, 0.8]], roar: [['hiss', 260, 200, 0.9, 0.16, 0, 0.5]], quench: [['hiss', 5200, 1800, 1.1, 0.3, 0, 0.4]],
+  crackle: [['hiss', 3400, 1500, 0.03, 0.3, 0, 0.8], ['hiss', 700, 300, 0.05, 0.12, 0.01, 0.8]], roar: [['hiss', 260, 200, 0.9, 0.16, 0, 0.5]], quench: [['hiss', 5200, 1800, 1.1, 0.3, 0, 0.4]], pour: [['hiss', 1900, 1500, 0.95, 0.12, 0, 0.35], ['hiss', 520, 430, 0.95, 0.14, 0, 0.5]],
   crack: [['hiss', 2600, 500, 0.14, 0.42, 0, 0.7], ['triangle', 260, 70, 0.16, 0.36], ['hiss', 1500, 400, 0.1, 0.24, 0.07, 0.8]],
   gold: [['sine', 330, 495, 0.4, 0.14], ['sine', 495, 742, 0.4, 0.07, 0.05]],
   // the journey's lights (journey.js): each its own note, heard from where it stands; the note as it wakes; all four at the end
@@ -93,8 +93,8 @@ export function createGameSound({ make = () => new (window.AudioContext || windo
     for (const [hz, beat] of [[4150, 17], [4620, 21.5]]) { const g = gain(0.006, air.night), o = ctx.createOscillator(); o.frequency.value = hz; o.connect(g); slow(beat, 0.006, g.gain); slow(0.21, 0.003, g.gain); o.start(); }
   }
   /** one sound, now: `where` as heardFrom gives it, or nothing for the person's own */
-  function play(name, where = null, loud = 1) {
-    const parts = S[name]; if (!ctx || !on || !parts || ctx.state === 'suspended' || alive + parts.length > MOST) return false;
+  function play(name, where = null, loud = 1, parts = S[name]) {
+    if (!ctx || !on || !parts || ctx.state === 'suspended' || alive + parts.length > MOST) return false;
     const t = ctx.currentTime; if (t - (last[name] ?? -9) < 0.045) return false;      // a dozen at once are one
     last[name] = t;
     const pan = ctx.createStereoPanner(); pan.pan.value = where?.pan || 0; pan.connect(out);

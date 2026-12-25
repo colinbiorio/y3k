@@ -7,6 +7,12 @@ top, and move "(latest)" to it.*
 
 - **2026-12-25** (latest) — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
   town and space the message box no longer says "build a swing…".
+- **2026-12-25** — **Water that turns a wheel, and things that sound when they are struck** (`src/game/things/stream.js`,
+  `voice.js`; GAME.md "Water that runs, and things that sound"). A design may have a stream, led from higher ground, that falls and pushes
+  what it lands on: water wheels and mills go round. A drum, a xylophone, a bell sound by their size and stuff, with no note written
+  down, and wind chimes ring in gusts. A lantern no longer burns down what it hangs on, a post drawn alone gets a foot, and while
+  its AI is at work the game says so, by name ("is building a little wooden bridge"). A smaller model, asked for a thing in the open
+  world, builds it there and does not change its own form instead. Tests: `test/build-sound.test.mjs`.
 - **2026-12-25** — **A first walk through, and what it stumbled on** (`src/main.js`, `src/ask-it.mjs`, `src/game/view.js`,
   `styles.css`). Somebody new was played from the door to the game, on a computer and at a phone's size, with a real Claude.
   What they had the body wear before it had a mind is let go as the mind first speaks: it woke still a castle. A line typed while a
