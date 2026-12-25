@@ -29,6 +29,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' };
 export const PLACE_LINES = {
   void: 'an endless still water, an inch deep: where every stage begins',
+  town: 'the places your AI has lived in, standing in the water, and what was said there. walk up to one and its streets go on',
   island: `31.55° S, 159.08° E, in the Tasman Sea: a crescent ${Math.round(SHAPE.length / 100) / 10} km long, Mount Gower at its south end, a coral lagoon in its hollow`,
 };
 // what the map says of the island, plainly: where its numbers come from, and what is not there yet
@@ -45,13 +46,15 @@ export function cellText(b, action, slot) {
   return keyLabel(b.keys[action][slot]) || '—';
 }
 
-export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', setPlace = () => {}, where = () => null, onClose = () => {} } = {}) {
+export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', setPlace = () => {}, hasTown = async () => false, where = () => null, onClose = () => {} } = {}) {
   const sheet = doc?.getElementById?.('game-menu'), bodyEl = doc?.getElementById?.('game-menu-body'), x = doc?.getElementById?.('game-menu-close');
   if (!sheet || !bodyEl) return { open() {}, close() {}, isOpen: () => false, off() {} };
   const offs = [];
   const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); offs.push(() => t.removeEventListener(ev, fn, opt)); };
   let listening = null;                 // { action, slot } while a box waits for its key
   let tab = 'controls';                 // the sheet's tab: the controls, or the map
+  let town = false;                     // is there a life whose town can be walked (town.js)? asked when the sheet opens
+  const askTown = () => hasTown().then((yes) => { if (yes === town) return; town = yes; if (!sheet.hidden && tab === 'map') { const on = doc.activeElement?.dataset?.place; render(); if (on) bodyEl.querySelector(`[data-place="${on}"]`)?.focus?.(); } }).catch(() => {});
   let padRaf = 0, padWas = null, padId = '';
   const b = () => input.bindings;
   const keep = () => { saveBindings(storage, b()); input.setBindings(b()); };
@@ -92,7 +95,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
     const place = getPlace(), w = where();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }];
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.id])}</small></button>`).join('')}</div></div>
@@ -214,7 +217,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   if (x) on(x, 'click', close);
   on(sheet, 'mousedown', (e) => { if (e.target === sheet && !listening) close(); });   // the dark round the sheet closes it, as on the other sheets
   return {
-    open(at = 'controls') { if (!sheet.hidden) return; listening = null; tab = at === 'map' ? 'map' : 'controls'; render(); sheet.hidden = false; padWas = null; padRaf = win.requestAnimationFrame(padTick); },
+    open(at = 'controls') { if (!sheet.hidden) return; listening = null; tab = at === 'map' ? 'map' : 'controls'; render(); sheet.hidden = false; askTown(); padWas = null; padRaf = win.requestAnimationFrame(padTick); },
     close,
     isOpen: () => !sheet.hidden,
     render: () => { if (!sheet.hidden) render(); },

@@ -222,7 +222,7 @@ await ok('the published life: which source the page shows, how old a moment read
   assert.match(life, /el\.share\.hidden = !\(mine && pub\.life\);/, 'sharing is the owner\'s only, one small word');
   assert.match(life, /return \{ open, close, setWatch, hear \};/, 'the chat bar reaches it through hear');
   // 2026-10-25, Colin: "formatting of life should be fixed so that nothing overlaps" — one column above the chat bar's measured top
-  assert.match(life, /el\.under\.append\(el\.words, el\.line, el\.people, el\.acts\);/, 'the words, the line and the buttons are one column');
+  assert.match(life, /el\.under\.append\(el\.words, el\.line, el\.ways, el\.people, el\.acts\);/, 'the words, the line and the buttons are one column');
   assert.match(life, /root\.style\?\.setProperty\?\.\('--life-chat-top'/, 'anchored to where the chat bar is');
   assert.match(life, /for \(const id of \['chat', 'chat-air', 'nav-collapse-bottom', 'caption'\]\)/, 'above the bar, its air mark, its fold button and a caption alike');
   // 2026-10-26, Colin: one sentence on the screen; nothing carried over; a way to hide the words; "go to sleep" that reaches the life or says why not
@@ -576,6 +576,9 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
         if (c.cmd === 'engine.hello') return { ok: true, version, update: true };
         if (c.cmd === 'life.dream') return { ok: true, scene: { id: 1, moments: scenes[c.of || ''] }, people: [{ id: 'o1', name: 'Ann' }, { id: 'o2', name: 'Ben' }] };
         if (c.cmd === 'life.picture') return { ok: true, n: c.n, frame: 'P' + c.n };
+        if (c.cmd === 'life.walk') return c.to === 'gone' ? { ok: true, place: null } : { ok: true, place: { id: c.of ? 'p9' : c.to || 'p1', name: c.of ? 'the mill' : c.to ? 'the lane' : 'The bakery' }, ways: [...(c.from ? [{ id: c.from, name: 'where they were', back: true }] : []), { id: 'p2', name: 'the lane' }, { id: 'gone', name: 'nowhere' }],
+          moments: [{ n: 21, when: 'Sunday, morning', thought: 't', say: 'One loaf.', answer: 'Ann: “One it is.”' }, { n: 20, when: 'Friday, dusk', thought: 't', say: 'Two loaves.', answer: 'Ann: “Two!”' }] };
+        if (c.cmd === 'life.place') return { ok: true, id: c.place, frame: 'PLACE' + c.place };
         return { ok: true };
       },
       fetchFn: async (u, o) => { if (o?.method === 'POST') posts.push(u); return { ok: false, status: 401, json: async () => ({}) }; },
@@ -607,11 +610,93 @@ await ok('the page: asleep it shows its days, silently and unrecorded; a name dr
   assert.ok(!/dreaming of/.test(a.html()) && a.names().length === 2 ? document.body.querySelector('.life-people').hidden : true, 'awake, the dream is gone');
   assert.ok(!q.some((x) => x.ms >= 6000 && x.ms <= 14000), 'and nothing of it still waits');
   a.view.close(); q.length = 0;
+  // walking there (LIFE_WALK_ENGINE)
+  const w = make('0.3.54'), walkBtn = () => document.body.querySelector('.life-walk'), ways = () => document.body.querySelectorAll('.life-way'), pics = () => [...document.body.querySelectorAll('img.life-frame')].map((x) => x.src || '').join(' ');
+  w.view.open(); await settle();
+  assert.equal(walkBtn().hidden, false); assert.equal(ways().length, 0);
+  walkBtn().click(); await settle(); assert.equal(w.asked.find((c) => c.cmd === 'life.walk').n, 7, 'into the place on the screen');
+  await run(700);
+  assert.match(w.html(), /where it has lived · The bakery · Sunday, morning/); assert.match(w.html(), /One loaf\./); assert.match(pics(), /PLACEp1/);
+  assert.equal(walkBtn().textContent, 'let it dream'); assert.equal(q.filter((x) => x.ms >= 6000 && x.ms <= 14000).length, 1, 'the dream goes on underneath');
+  await run(q.find((x) => x.ms >= 6000 && x.ms <= 14000).ms); await run(700);
+  assert.match(w.html(), /Two loaves\./); assert.match(pics(), /base64,P20/, 'what is remembered there comes with what it saw');
+  ways()[0].click(); await settle(); await run(700);
+  assert.deepEqual([w.asked.filter((c) => c.cmd === 'life.walk').at(-1)].map((c) => [c.to, c.from]), [['p2', 'p1']]);
+  assert.match(w.html(), /where it has lived · the lane/); assert.equal(ways()[0].textContent, '← where they were');
+  ways()[2].click(); await settle();
+  assert.match(w.html(), /where it has lived · the lane/, 'a way that is gone leaves them where they are'); assert.ok(!/turning/.test(w.html())); assert.ok(q.some((x) => x.ms >= 6000 && x.ms <= 14000), 'and what is remembered there goes on');
+  w.names()[1].click(); await settle(); await run(700);
+  assert.match(w.html(), /the mill/); assert.equal(w.asked.filter((c) => c.cmd === 'life.walk').at(-1).of, 'o2');
+  walkBtn().click(); await settle(); await run(700);
+  assert.match(w.html(), /asleep · dreaming/); assert.equal(document.body.querySelector('.life-ways').hidden, true); assert.ok(!/walking/.test(w.html()));
+  walkBtn().click(); await settle(); await run(700); w.state.running = true; await run(3000);
+  assert.equal(walkBtn().hidden, true, 'awake, there is no walking there'); assert.ok(!q.some((x) => x.ms >= 6000 && x.ms <= 14000));
+  assert.deepEqual([w.said, w.posts], [[], []]);
+  w.view.close(); q.length = 0;
+  const y = make('0.3.53'); y.view.open(); await settle(); assert.equal(walkBtn().hidden, true, 'offered on a y3kode that cannot'); y.view.close(); q.length = 0;
   // an older y3kode: never asked for what it does not know, and offered the update
   const b = make('0.3.48');
   b.view.open(); await settle();
   assert.ok(!b.asked.some((c) => c.cmd === 'life.dream')); assert.match(b.html(), /From y3kode 0\.3\.49 you can see what it dreams of/);
   b.view.close(); q.length = 0;
+});
+
+// WALK WHERE IT HAS LIVED (2026-12-24; y3k-code/walk.mjs, src/life.js).
+console.log('\na walk through where it has lived (y3k-code/walk.mjs):');
+const { createWalk, townOf, folkOf, waysFrom, WAYS_MAX } = await import('../y3k-code/walk.mjs');
+const PLACES = [['p1', 'the quay, tar and ropes'], ['p2', 'Ann\'s kitchen, a red table'], ['p3', 'stripes'], ['p4', 'the lighthouse'], ['p5', 'Ann\'s kitchen, at night'], ['p6', 'a gap in the wall']].map(([id, name]) => ({ id, name }));
+// a moment stands where the one before it went: quay, kitchen (Ann), stripes, lighthouse, kitchen at night (Ben), quay
+const DAYS = [line(1, { place: 'p1' }), line(2, { place: 'p2' }), line(3, { place: 'p3', ...withWho('o1', 'Ann') }), line(4, { place: 'p4', holds: false }), line(5, { place: 'p5' }), line(6, { place: 'p1', ...withWho('o2', 'Ben') }), line(7, { place: 'p1' })];
+function townFolder({ gone = [] } = {}) {
+  const dir = lifeFolder(DAYS, { places: PLACES });
+  mkdirSync(join(dir, 'places'));
+  for (const p of PLACES) if (!gone.includes(p.id)) writeFileSync(join(dir, 'places', p.id + '.jpg'), PIC);
+  writeFileSync(join(dir, 'places', 'p2-night.jpg'), Buffer.from([0xff, 0xd8, 9]));
+  return dir;
+}
+await ok('the streets are the ones it took, there and back; a place that never held is stepped over', () => {
+  const dir = townFolder(), d = createDream({ dir: () => dir }), w = createWalk({ dir: () => dir, life: d.life });
+  const at = (q) => w.walk(q), to = (r) => r.ways.map((x) => x.id).sort();
+  assert.equal(at({}).place.id, 'p1', 'it begins where the life last stood');
+  assert.equal(at({}).places, 4);
+  assert.deepEqual(to(at({ id: 'p1' })), ['p2', 'p5']);
+  assert.deepEqual(to(at({ id: 'p2' })), ['p1', 'p4'], 'the stripes between the kitchen and the lighthouse are a street, not a stop');
+  assert.deepEqual(at({ id: 'p4', from: 'p5' }).ways[0], { id: 'p5', name: 'Ann\'s kitchen, at night', back: true }, 'the way back is first');
+  assert.equal(at({ id: 'p1' }).ways.find((x) => x.id === 'p2').name, 'Ann\'s kitchen, a red table', 'two ways with one name');
+  assert.equal(at({ id: 'p2' }).ways.find((x) => x.id === 'p1').name, 'the quay', 'a name longer than it need be');
+  rmSync(dir, { recursive: true, force: true });
+  const gone = townFolder({ gone: ['p4'] }), g = createWalk({ dir: () => gone, life: createDream({ dir: () => gone }).life });
+  assert.deepEqual(to(g.walk({ id: 'p2' })), ['p1', 'p5'], 'a place with no picture left is a stop');
+  rmSync(gone, { recursive: true, force: true });
+});
+await ok('a name goes to where they were last met, a moment to where it was; someone never met, to where it last stood', () => {
+  const dir = townFolder(), d = createDream({ dir: () => dir }), w = createWalk({ dir: () => dir, life: d.life });
+  const ann = w.walk({ of: 'o1' });
+  assert.equal(ann.place.id, 'p2'); assert.equal(ann.moments[0].answer, 'Ann: “Ann answers”');
+  assert.equal(w.walk({ n: 6 }).place.id, 'p5');
+  for (const q of [{ of: 'nobody' }, { id: '../p1' }, { n: 999 }, { id: 'p3' }, {}]) assert.equal(w.walk(q).place.id, 'p1', JSON.stringify(q));
+  rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(createWalk({ dir: () => dir, life: createDream({ dir: () => dir }).life }).walk({}), { ok: true, place: null }, 'a life not begun');
+  // who stands where (0.3.54): each in the place they last spoke, the newest first; no more of them than their name and looks
+  const m = (n, w) => ({ n, with: w, say: 'x', answer: 'y' }), F = folkOf(new Map([['p1', { id: 'p1', moments: [m(1, 'o1'), m(4, 'o2')] }], ['p2', { id: 'p2', moments: [m(3, 'o1')] }]]), [{ id: 'o1', name: 'Ann', who: 'a tall woman', notes: ['private'] }, { id: 'o2', looks: 'a man' }, { id: 'o9', name: 'Cy', looks: 'never met' }, null]);
+  assert.deepEqual([...F.at].map(([p, l]) => [p, l.map((o) => o.id)]), [['p2', ['o1']], ['p1', ['o2']]]); assert.deepEqual(F.all.get('o1'), { id: 'o1', name: 'Ann', looks: 'a tall woman', n: 3 }); assert.equal(folkOf(new Map(), null).all.size, 0);
+});
+await ok('there are never more ways than fit, and every place can still be come to', () => {
+  const hub = []; let n = 0;
+  for (let i = 1; i <= 9; i++) for (const [place, more] of [['p0', {}], [`p${i}`, {}]]) hub.push({ n: ++n, place, placeName: `place ${place}`, holds: true, ...more });
+  const t = townOf(hub); assert.equal(waysFrom(t, 'p0').length, WAYS_MAX);
+  assert.ok(waysFrom(t, 'p0', 'p7').some((x) => x.back && x.id === 'p7'), 'the way back was cut');
+  assert.deepEqual(waysFrom(t, 'nowhere'), []);
+});
+await ok('a picture is found by its place alone, in the light asked for where there is one; it only reads', () => {
+  const dir = townFolder(), w = createWalk({ dir: () => dir, life: () => null });
+  assert.equal(Buffer.from(w.view({ id: 'p2', light: 'night' }).frame, 'base64')[2], 9);
+  assert.equal(w.view({ id: 'p2', light: 'day' }).frame, PIC.toString('base64')); assert.equal(w.view({ id: 'p1', light: '../x' }).frame, PIC.toString('base64'));
+  for (const id of ['p99', '../places/p1', 'p1-night', '', null, 1]) assert.equal(w.view({ id }).ok, false, String(id));
+  assert.ok(!/writeFile|appendFile|unlink|rmSync|rename|mkdir/.test(read('y3k-code/walk.mjs')), 'walking can write');
+  assert.equal(validateCommand({ cmd: 'life.walk', to: 'p1', from: 'p2' }).ok, true); assert.equal(validateCommand({ cmd: 'life.walk', n: 3 }).ok, true);
+  assert.equal(validateCommand({ cmd: 'life.place', place: 'p1', light: 'night' }).ok, true); assert.equal(validateCommand({ cmd: 'life.place' }).ok, false);
+  rmSync(dir, { recursive: true, force: true });
 });
 
 // THE REAL THING, when it is here: lucid's scripted brain and placeholder
