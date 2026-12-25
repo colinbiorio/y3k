@@ -6480,6 +6480,10 @@ body.alive:not(.dancing) .wait-chip {   /* (#win-monologue and #win-memory: thei
 body:has(.home-run:not([hidden])) .holo:not([data-state="playing"]) { margin-bottom: 58px; }
 body:is(.panel-open, .gated, .viewing, .in-code) .holo:not([data-state="playing"]) { display: none; }
 body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden]) { display: flex; bottom: auto; top: calc(max(14px, env(safe-area-inset-top, 0px)) + 58px); }      /* in the game's sky (game/drones.js): under the bar, clear of the line at the foot */
+@media (max-width: 480px) {      /* there the game's own bar is a row lower: the card stands under it, in the place of the hint */
+  body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden]) { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 102px); }
+  body.in-void:has(.holo:is([data-state="flow"], [data-state="kept"], [data-state="again"]):not([hidden])) .game-hint { visibility: hidden; }
+}
 .holo-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; padding: 5px 6px; min-height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; background: rgba(18, 20, 26, 0.74);
