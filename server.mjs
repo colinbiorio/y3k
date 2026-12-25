@@ -25,7 +25,7 @@ import { MOODS, FORMS, SCHEMES, MORPHS, SHAPES, HEADINGS, parseScore, parseBody,
 import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
-import { MAY_I, mayAsk, overThem } from './src/mayi.mjs';
+import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
 import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
@@ -4407,10 +4407,12 @@ const server = http.createServer(async (req, res) => {
       const own = lifeBrain(user, b);
       if (!own || own.error) return json(200, { say: '' });
       const mem = getPresenceMemory(pres.id);
-      const out = await own.p.chat(own.key, own.model, [{ role: 'user', content: ask }], null, false,
+      let text = '', told = false, still = 0;
+      const tell = (say) => { clearTimeout(still); if (told) return; told = true; json(200, { say }); };
+      const out = await own.p.chatStream(own.key, own.model, [{ role: 'user', content: ask }], (c) => { text += c; clearTimeout(still); const say = decided(text); if (say !== undefined) return tell(say); still = setTimeout(() => { const s = decided(`${text} `); if (s !== undefined) tell(s); }, STILL_MS); }, null, false, AbortSignal.timeout(20000),
         { system: MAY_I(pres.name, user.username, [mem.long, mem.short].filter(Boolean).join('\n').slice(0, 4000)), raw: true, noThink: true, source: sourceOf(req), holds: bodyHeld(req) }).catch(() => null);
       if (out?.usage) apiUsage.record(user.id, { provider: own.pid, model: own.model, inTok: out.usage.in, outTok: out.usage.out, cost: ledgerCost(own.pid, own.model, out.usage) });
-      return json(200, { say: out?.ok ? overThem(out.text) : '' });
+      return tell(out?.ok ? overThem(text) : '');
     }
     // whether a model of OpenRouter's takes sound, from its public list (src/sound.mjs)
     if (req.method === 'GET' && req.url.startsWith('/api/brain/hears?')) {

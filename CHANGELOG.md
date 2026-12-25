@@ -5,7 +5,20 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
+- **2026-12-24** (latest) — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
+  voice sounds like coming back into the microphone is remembered from one reply to the next while the microphone is open
+  (`src/cutin.mjs` `createStartle`), and where the page plays the voice itself (a voice service, or the voice kept on the
+  device) it is measured against what was playing a moment ago (`src/voice.js` `loud()`), so a word in one of its own pauses
+  stands out. In the real page with recordings as the microphone, 12 of 12 quick words were caught, within half a second,
+  and none of its own; turning the volume up can cost one pause for nothing. With the browser's own voice the page cannot know
+  what it plays, and a word is lost more often when the speakers are as loud as the person. And whether to cut in on somebody
+  is answered as the words are written (`src/mayi.mjs` `decided`): Claude Code took two seconds more to close the turn. The
+  question now says to look first at what was said before.
+- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
+  whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
+  to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
+  while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **What to ask of it.** Once a new person's AI had a mind, the message box said "say
   something…" for good, and nothing told them it could become a whale, make a hologram or build the place it is in. The
   empty box now offers one thing at a time (`src/ask-it.mjs`): a body, a hologram, a place, its memory, face to face.
   Each goes once it has been asked for in any words, or after three lines that left it alone, and then the box is plain
@@ -99,7 +112,6 @@ top, and move "(latest)" to it.*
   it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
   stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
   live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
-- **2026-12-24** — **And it can cut in on you.** While you talk to it at length, its own mind is asked at a breath
 - **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
   `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
   it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
