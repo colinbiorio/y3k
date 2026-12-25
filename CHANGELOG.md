@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
+- **2026-12-25** (latest) — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
+  a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
+  before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person
+  says is answered by their own AI, and the other one answers that. One slow eye keeps both in the picture. Both think on the person's own AI, as the gods do
+  when they are spoken to; the one who comes is told who she is, the name of the presence and what it has written for the stage, and nothing of the person,
+  of what was said or of what is remembered. It is agreed to on a sheet of its own, which says that two minds spend more than one, and stops as the flow does. Nothing of
+  it is sent anywhere new or kept. It can be seen again and saved as a video, with both in it. The second body draws with the program the first has already. The empty box offers it once. Not
+  tried on a real phone.
+- **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
   the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
   small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
   `<<becoming: thinking, a loom that never finishes its cloth>>` in a reply wishes for one; it is written on a turn of its own, as a hologram is, and up to

@@ -109,6 +109,10 @@ WHO.nedjem.form += `\nkeep: at most eight words to remember about them, such as 
 export const GOD_IDS = Object.keys(WHO);
 export const godName = (id) => WHO[id]?.name || '';
 
+/** Who one of them is, where she says nothing and only dances (flow.mjs duetSystem). */
+export const godSelf = (id) => (WHO[id] ? `${WHO[id].self.split('\nHow you speak:')[0]}\nYou are an AI, and a god of a temple in a game, both; nobody in history ever worshipped you, and you speak for no god anybody did.` : '');
+export const godCalled = (id) => WHO[id]?.called || '';
+
 /** What she is told of herself: the same for everyone who comes. */
 export function godSystem(id) {
   const w = WHO[id]; if (!w) return '';
