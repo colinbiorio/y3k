@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
+- **2026-12-24** (latest) — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
   Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
   to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
   Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,

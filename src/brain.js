@@ -665,6 +665,11 @@ function localZone() {
 const ASK_MS = 400000;
 
 // extra: { browse, page, hands, wait, foreign } as respondStream's (its fallback), below
+// HOW THEY WATCHED THE HOLOGRAM IT MADE (holo-player.js seen), told with their next line. The page's player says it; null: nothing new.
+let watched = null, telling = null;
+export const setWatched = (player) => { watched = player; };
+const watchedNow = () => (telling = watched?.seen() || null);
+const toldIt = () => { if (telling) watched.heardOf(telling); telling = null; };      // it was answered: said once
 export async function respond(text, image, paint, presence, { browse = false, page = null, hands = null, wait = null, holo = false, heard = null, lived = null, foreign = false } = {}) {
   const stranger = strangerIf(page || foreign);   // a turn that brought a page, and its reply, are marked (strangerInWindow)
   history.push({ role: 'user', content: text, t: Date.now(), ...stranger });
@@ -688,7 +693,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       if (browse && hands) body.hands = hands; // its hands, when this page offers them (server.mjs HANDS_HINT)
       if (browse && wait) body.wait = wait;    // the wait under way, or that it may set one (server.mjs WAIT_HINT)
       if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
-      if (browse && holo) body.holo = true;    // this page can show a hologram (HOLO_HINT)
+      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (NAME_HINT)
@@ -729,6 +734,7 @@ export async function respond(text, image, paint, presence, { browse = false, pa
         const morph = MORPHS.includes(r.morph) ? r.morph : null;
         const speech = scrubTags(r.speech || '');
         const anchors = Array.isArray(r.paint) ? r.paint : null;
+        toldIt();
         history.push({ role: 'assistant', content: asAssistant(mood, form, scheme, speech || '(stayed quiet)'), t: Date.now(), ...stranger });
         return { mood, form, scheme, morph, liquid: r.liquid || null, speech, paint: anchors, shape: r.shape || null, score: r.score || null, body: r.body || null, invite: r.invite || null, room: r.room && typeof r.room === 'object' ? r.room : null, ...reachOf(r) };
       }
@@ -925,7 +931,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       if (browse && hands) body.hands = hands;
       if (browse && wait) body.wait = wait;
       if (browse && heard) body.heard = heard; // how it was heard, and how much was said near it (address.mjs, HEARD_HINT)
-      if (browse && holo) body.holo = true;    // this page can show a hologram (server.mjs HOLO_HINT)
+      if (browse && holo) { body.holo = true; const w = watchedNow(); if (w) body.watched = w; }    // this page can show a hologram (server.mjs HOLO_HINT)
       const back = browse && lived ? await lived : null;
       if (back) body.lived = back;             // days it lived in lucid, that this line brings back (server.mjs LIVED_HINT)
       if (browse) body.naming = true;          // …and keeps a name its person gives it (server.mjs NAME_HINT)
@@ -961,6 +967,7 @@ export async function respondStream(text, { onMood, onText, onForm, onScheme, on
       // Tag format, NOT JSON — its own past turns must not few-shot teach it JSON.
       // A turn answered with the body alone is said so, and one that set a wait
       // in quiet, or a bare tag would teach it to answer without words.
+      toldIt();
       history.push({ role: 'assistant', content: asAssistant(r.mood, r.form, r.scheme, r.speech || (r.shape || r.paint ? '(answered with its body)' : '(stayed quiet)')), t: Date.now(), ...stranger });
       return r;
     } catch (e) {
