@@ -184,7 +184,7 @@ let waiting = null; // { id, resolve }
 let interrupted = false;
 
 async function turn(text) {
-  turns++;
+  const mine = ++turns;
   interrupted = false;
   remember(text);
   if (process.env.FAKE_CLAUDE_SCENARIO === 'signedout') {
@@ -309,7 +309,7 @@ async function turn(text) {
   out(req);
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
   log({ kind: 'permission-answer', pid: process.pid, answer });
-  if (interrupted) return;
+  if (interrupted || mine !== turns) return;   // (stopped, and the next line perhaps begun already)
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
     const before = readFileSync(inp.file_path, 'utf8');
@@ -431,7 +431,14 @@ function credits() {
 }
 
 const rl = createInterface({ input: process.stdin });
+// FAKE_CLAUDE_DEAF_MS: from a line that says "still starting", nothing is read for that long, then all of it in order
+// (a real one whose connections are slow to come up: a stop sent meanwhile waits with the rest)
+let deafTill = 0;
 rl.on('line', (line) => {
+  if (!deafTill && process.env.FAKE_CLAUDE_DEAF_MS && /still starting/.test(line)) deafTill = Date.now() + Number(process.env.FAKE_CLAUDE_DEAF_MS);
+  if (Date.now() < deafTill) setTimeout(() => heardLine(line), deafTill - Date.now()); else heardLine(line);
+});
+function heardLine(line) {
   let m;
   try { m = JSON.parse(line); } catch { log({ kind: 'bad-line', line }); return; }
   log({ kind: 'in', pid: process.pid, msg: m });
@@ -484,10 +491,10 @@ rl.on('line', (line) => {
         interrupted = true;
         if (waiting) { out({ type: 'control_cancel_request', request_id: waiting.id }); waiting.resolve({ behavior: 'deny' }); waiting = null; }
         ok(m.request_id);
-        return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted', session_id: sessionId, usage: {}, total_cost_usd: 0 });
+        return out({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_streaming', session_id: sessionId, usage: {}, total_cost_usd: 0 });
       default: return ok(m.request_id);
     }
   }
-});
+}
 rl.on('close', () => process.exit(0));
 }

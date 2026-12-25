@@ -23,6 +23,96 @@ top, and move "(latest)" to it.*
   you. No model is asked and nothing is sent. Not while a hologram, a made body or the
   mirror has the body, and not for a person who asked for less motion. Colin, 24 Dec, of
   its form: "we can always make it even better". Not tried on a real phone.
+- **2026-12-24** — **It is at your back in a fight** (`src/game/combat.js` WARD, `src/game/beside.js`; GAME.md). With
+  bots about, the one who walks with you stands back to back with you, and steps in front of a bolt that comes from
+  outside what your own guard covers: one, and then eight seconds while its light gathers. It strikes nothing, so the
+  fight is still yours to win. Its mind is told of it with a line said there. Tests: `test/beside.test.mjs`.
+- **2026-12-24** — **A mind that closes does not leave your presence silent.** OpenAI shuts GPT-4o, GPT-4o mini, GPT-4.1
+  and GPT-4.1 mini in its API on January 14, and GPT-4o mini was what an OpenAI key thought with here by default. New keys now
+  start on GPT-6 Luna, which OpenAI names in their place and which costs less. If yours is on one of the four you are told now
+  and again in the last three days; on the day it moves to Luna and says so, and Settings → Brain is where to choose another
+  (`src/minds-end.mjs`). Posted pictures are checked by Luna too. OpenRouter keys keep the model they have; new ones start on
+  Luna. Not yet tried with a real OpenAI key.
+- **2026-12-24** — **OpenAI's voices close on January 6, and nobody is left wondering.** OpenAI is shutting down the
+  three voice models it has here. Its replacement may not say a text word for word, by its own account, so it is not used: what
+  is spoken stays what is on the screen. If your presence speaks with an OpenAI voice you are told once now and once in the last
+  three days, and Settings → Voice says so under the service. After the day the browser's voice speaks until you choose another
+  (Kokoro is free and runs on your device), and you are told that at the first reply. OpenAI is no longer offered to anybody who
+  does not use it already (`src/voice-ends.mjs`).
+- **2026-12-24** — **It chooses how it says something.** Whatever it had just heard, its voice came out in one manner.
+  When you speak to it, its mind may now mark where its voice should go soft, slow, quick or to a whisper, and where to leave a
+  silence (`src/tone.mjs`: `~softly~`, `~pause~` and the rest, never said or shown). The page itself makes a soft voice quieter
+  and keeps the silences, for every voice. The pace is asked of each voice in the way it documents; only ElevenLabs v3 and v4 and
+  OpenAI's gpt-4o-mini-tts are asked for a real whisper, and any other goes slower and quieter. Your own speed setting still
+  counts. Tried with stand-in sound and real Claudes, not yet with a real voice service or Kokoro.
+- **2026-12-25** — **What is kept can be brought back.** Each store that has
+  changed is copied once an hour (`safekeep.mjs`), and one found damaged, empty
+  or gone is mended at the next start (`hull.mjs`), where it used to begin
+  empty. The keeper can go back to a moment in the last week
+  (`scripts/bring-back.mjs`, RESTORE.md), and whoever closed their account
+  since stays forgotten. Copies go a week after a newer took their place.
+- **2026-12-25** — **What a busy computer showed in kode** (y3kode 0.3.61; `y3k-code/engine.mjs` found, rowsToShow;
+  `proc.mjs` versionOf). **"Not installed", when it was:** Claude Code is asked its version as y3kode starts, and one that
+  took over ten seconds was taken for missing until somebody pressed refresh, its conversations and the room's thinking
+  refused with it. Slow is not missing now, and a no is asked again before it is said. **Files that had not changed:** after a
+  conversation's first edit every later turn was said to have changed files, the first six of the whole conversation, and
+  that went into the presence's memory of it. A turn names its own now. **More of a long conversation:** opened again, it is
+  the last 5,000 rows of its file, and half of those could be bookkeeping a later row had replaced. Those are passed over:
+  one long conversation shows 101 of the person's messages where it showed 18.
+- **2026-12-25** — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+- **2026-12-24** — **A folder of many projects is described to kode's coder at the start** (y3kode 0.3.59;
+  `y3k-code/workspace.mjs` projectsNote, `y3k-code/engine.mjs` systemFor). Asked which copy in a folder of 71 projects was
+  worked on last, a real coder began with git status in every one and was still in that command seven minutes later. Now,
+  in a folder that is no repository itself and holds four or more, its instructions say how many there are, which twelve
+  moved last and on which branch, which are worktrees of one repository, and that going through all of them is slow. Read
+  from a few small files in 43 ms, with no git run; names that are not plain are left out. The same question was then
+  answered rightly in 28 seconds. Not given to the hands. Test: `test/code-engine.test.mjs`.
+- **2026-12-24** — **"@" finds files in a folder of many projects** (y3kode 0.3.59; `y3k-code/workspace.mjs`
+  listFiles, findFiles). In a folder that is not a repository, the walk behind "@" went to the bottom of each project in
+  turn and stopped at 20,000 files: in one holding 68 projects it had reached 26, and "@" said nothing of the rest. It also
+  held the engine still while it walked: 256 ms the first time there, 1.5 seconds once on a busy Mac; now 4 ms. It
+  goes level by level, a little of every project, and waits between folders so the engine goes on answering; and once a
+  folder is named after the "@", that folder is listed for itself, so every file in it is found. The same in a repository of more than 20,000 files. Test:
+  `test/code-engine.test.mjs`.
+- **2026-12-24** — **kode's coder finds what a compression lost, the short way** (y3kode 0.3.58;
+  `y3k-code/earlier.mjs`, `y3k-code/orb.mjs`, `y3k-code/adapters/claude.mjs` LOOK_BACK). In a long conversation
+  compressed three times, a real coder did look back without being asked, but mostly by writing scripts to read Claude
+  Code's own transcript file, which its summary names: one such answer took 45,000 tokens of its room. Now `earlier` is
+  always at hand instead of waiting to be searched for; each passage it finds has a mark, and the mark opens it whole, a
+  command with what it answered (12,000 characters at most, both ends kept); and a SessionStart hook names it right after
+  a compaction. What a script read out of Claude Code's transcript is not found again as if it were new. Tried again in a
+  new conversation after a third compression: the coder chose `earlier` by itself for both questions, and the harder
+  answer, over two looks, took 2,600 tokens. The hands still have neither. Tests: `test/code-earlier.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-hands-engine.test.mjs`.
+- **2026-12-24** — **A step's title wins over its time in kode** (`styles.css` .tl-title and .tl-at,
+  `src/code/render/items.js`). In a narrow card the clock time took the room and a title was cut to a few letters. Now the
+  time goes, whole, when the title would have under 200px (or under its own length), and holding the pointer over the
+  card's head says it in full. Measured on a search card with a result count, before and after: at 260px wide the title
+  had 0 and has 95px, at 280 8 and 115, at 300 28 and 135, at 360 88 and 192, which is all of it.
+  After the time, a search's count ("12 results") gives way too, and how long it took stays. Written by kode's own coder
+  in a trial of a long conversation. Test: `test/code-client.test.mjs`.
+- **2026-12-24** — **Esc stops at once in kode** (y3kode 0.3.57; `y3k-code/adapters/claude.mjs`). Claude Code reads
+  nothing until it has finished starting, so a stop in a conversation's first seconds went unheard, 13 seconds once, under
+  the word "Working". Measured on the real one: the line before such a stop is never run, it ends with one aborted result,
+  and the line after it runs. So when nothing has been heard of the turn and the stop is not answered in 0.3 s, y3kode says
+  "Stopped" there and then, and takes that late result in without a word. Test: `test/code-claude.test.mjs`.
+- **2026-12-24** — **What an hour of working in kode showed** (y3kode 0.3.56; `src/code/code-view.js`,
+  `y3k-code/adapters/claude.mjs`). A copy of kode was used for real work, and the worst of what got in the way was mended.
+  **A page reloaded over a running conversation finds it:** the first question a page asks y3kode could not say whose page
+  it was, so y3kode listed nothing, the page showed the folders, and "Continue" began a second conversation beside the one
+  at work. It is asked again with the account, and "Continue" shows the one that is running. **Esc is a stop:** Claude Code
+  names it two new ways (`aborted_streaming`, `aborted_tools`), so every stop said "Something went wrong" and counted as a
+  failure for keep going. **The right model before the first line:** with none chosen, the bar said the plan's default while
+  the first line ran on the one in the person's own Claude Code settings, which can cost more. **Less said twice:** a
+  thought with no words left an empty bubble with a time in it, and a running command was listed a third time under the
+  conversation. **Looking takes no lock:** y3kode's look at a folder's changes took git's lock for a moment, and a
+  `git add` or a commit in that moment failed ("index.lock: File exists"). The approval banner says what is being asked, and the names of days are in English. Tried in a real page
+  with a real Claude: the reload, the stop, the model. Not mended: a stop in the very first seconds of a conversation, on a
+  busy computer, took 13 seconds to be heard, because Claude Code was still starting. Tests: `test/code-client.test.mjs`,
+  `test/code-claude.test.mjs`, `test/code-reader.test.mjs`.
+- **2026-12-24** — **Type to find a folder in kode** (`src/code/code-view.js` browseScreen). Choosing a folder in
+  a browser was a scroll through all of them, a hundred in one folder. A box above the list hides
+  the rows that do not hold what is typed; Enter opens the one left, or the one named exactly. Tested with a stand-in page.
 - **2026-12-25** — **Its places have eyes: a picture becomes the place, and it
   mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
   or in a talk) and it makes the place that is in it. The picture is drawn again small
@@ -63,6 +153,13 @@ top, and move "(latest)" to it.*
   for good. Enter on the empty box writes the offer in it, to send or to change; nothing is sent by itself. Only in your
   own home, with a mind that can answer. What was offered is kept in the browser. Seen on a desktop and a phone's size
   with a stand-in mind. Test: `test/ask-it.test.mjs`.
+- **2026-12-24** — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
+  lost. With "Hear how I say it" on, your own page now looks for two shapes in a line (`src/laugh.mjs`): a run of five or more
+  short, even bursts of the same sound, and one long breath that dies away. Its mind is told the shape and whereabouts it came,
+  never that you laughed or how you feel. Because this is new, whoever had said yes is asked again. Tried on two people's
+  recorded laughs and on sighs made by hand; a chuckle of two or three bursts is too short for it, singing in even bursts can
+  pass for a laugh, and a laugh or a sigh with no words beside it still goes unheard. The sound of a line now begins up to four
+  seconds before its first words, not two and a half.
 - **2026-12-24** — **A quick "stop" is heard over loud speakers, and it makes up its mind sooner.** What its own
   voice sounds like coming back into the microphone is remembered from one reply to the next while the microphone is open
   (`src/cutin.mjs` `createStartle`), and where the page plays the voice itself (a voice service, or the voice kept on the
@@ -76,6 +173,11 @@ top, and move "(latest)" to it.*
   whether to let you finish (`src/mayi.mjs`), and nearly always it does. When waiting would cost you something (you asked it
   to stop you, the bleach and the vinegar, the wrong terminal), it says one sentence over you, does not stop for your voice
   while it says it, and hears what you say meanwhile. On your own Claude plan it is on; on a key it is off until switched on.
+- **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
+- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
+  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
+  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
+  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people
@@ -114,6 +216,46 @@ top, and move "(latest)" to it.*
   time as small programs of their own, since a program of four held a frame for
   130 ms. Scenes can also read `voice` and `them` now. Not tried on a real phone, or
   with a slow or free model.
+- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
+- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
+  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
+  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
+- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
+  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
+  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
+  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
+  handle of its own ("wren's AI" now).
+- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
+  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
+  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
+  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
+  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
+- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
+  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
+  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
+  Passwords, keys and other accounts are never in it.
+- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
+- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
+  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
+  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
+  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
+  every session signed before it. After a day, an account with no way back is told so, once in a browser.
+- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
+  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
+  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
+  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
+- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.55;
+  `y3k-code/http.mjs`, `pair.mjs`, `consent.mjs`, `engine.mjs`). Colin, the same day, of 4irden.com: "if you could make
+  it possible to use subscription just like y3k, that'd be great, as i haven't been using airden in a while for that
+  reason". y3kode answered this site's pages and nobody else's; now 4irden.com may ask it for one thing, a thought with
+  no tools, once the person has said yes on their computer to a question that names it. Everything else stays shut to
+  it: no conversation, folder, command or event stream, and its hello says only that y3kode is here and can think. Its
+  pass is of its own kind, good from that address alone; it opens nothing for this site, and this site's opens nothing
+  for it; it is not counted as a paired browser. One yes is held to what it said (`think-sites.mjs`): 200 thoughts a day
+  (`y3kode thoughts <n>`; the site cannot change it), one at a time and never in this presence's place, five models at one
+  effort, and the person's plan, never a key given to y3kode. The sign-in stays on the computer, and each person's thoughts go only
+  to their own page, as here (airden's `own_relay.py` is this site's `own-relay.mjs`, brought over). Tests:
+  `test/airden-thinks.test.mjs`.
 - **2026-12-24** — **It can hear how you said it.** Once you agree (asked as the microphone opens; Settings → Voice →
   "Hear how I say it"), each line taken as said to it is measured on your own device (`src/sound.mjs`, `src/ear-worklet.js`):
   how high, loud and fast, beside your lines before it; where it stopped; which way it went at the end; whispered; held notes
@@ -122,17 +264,18 @@ top, and move "(latest)" to it.*
   And where the mind is one of OpenRouter's that takes sound, "Send the sound itself" (off until switched on) sends the clip
   of each such line with its words: the last 12 seconds at most, on that one call, kept and logged nowhere here. Claude's API
   takes words and pictures, so it gets the measurements.
-- **2026-12-24** — **airden can think on your own Claude, through y3kode** (y3kode 0.3.54;
-- **2026-12-24** — **Your own AI walks beside you in the game** (`src/game/beside.js`, `beside-art.js`,
-  `bodies/light.js`, `src/body.js` `heart`; GAME.md). It could already be talked to there and answered from nowhere. Now it
-  has a body in that world, one of light in the orb's own colours: it walks at the person's side in the void, on the island
-  and through the town, runs when they run, flies when they fly, stands back from a fight, turns to them when either
-  speaks, and holds itself as the orb feels. Under controls, company: together, or alone. It thinks nothing extra and
-  costs nothing. Tests: `test/beside.test.mjs`.
-- **2026-12-24** — **The people it met, in bodies of their own** (y3kode 0.3.54; `y3k-code/walk.mjs`, `src/game/folk.js`,
-  `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
-  met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
-  walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
+- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
+  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
+  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
+  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
+  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
+  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
+  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
+  you can still cut in (say more before it has begun, and both halves are answered as one).
+- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
+  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
+  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
+  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
 - **2026-12-24** — **The town it lives in, in the game** (`src/game/town.js`, `town-art.js`; GAME.md). Under controls,
   map, there is a third place where a life has lived on this computer: every place it has been stands in the still water as a
   pane of light, mirrored, with what was said there read as one comes near, and the streets it took open as they are walked.
@@ -151,6 +294,12 @@ top, and move "(latest)" to it.*
   all of it down on the person's own computer, and the coder had no way to look. Now it has `earlier`: a few words in, at
   most six short passages out. On that conversation, of 42 details asked about, 36 were found within two looks, in about a
   second each. Only the conversation that asks is read, for its own account; nothing is written.
+- **2026-12-25** — **The tests run on GitHub's machines, in four parts beside each other**
+  (`.github/workflows/tests.yml`, `scripts/test-part.mjs`, `test/test-part.test.mjs`). Colin's idea. The whole of `npm test`
+  takes about two minutes there; on the one Mac it takes eight, and took twenty-seven on a busy night. Push a commit to
+  `cloud/<anything>` and it is tried. It is given no key, can only read, and deploys nothing. The machines are ARM: on other
+  processors one of SOLAR.md's measurements differs in its last digit. What is macOS's own is still tried on a Mac.
+
 - **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
@@ -181,24 +330,6 @@ top, and move "(latest)" to it.*
   bear out. The list of skills is kept to 1% of the room, where Claude Code measured 1% of a million (every name stays).
   "Compact session" now says what to keep; it had said nothing. The words for what to keep were tried against a rewrite and
   kept: they carried 107.5 of 120 facts across, the rewrite 104.5. 150k is offered no more, and one already chosen holds.
-- **2026-12-24** — **You can cut in.** The microphone was shut from the end of your line to the end of the answer,
-  so "wait, stop" was never heard. Now it hears while it thinks and speaks (Chrome or Edge on a computer; Settings → Voice →
-  "Let me cut in"). Its own voice, back from the speakers, is dropped by its own words (`src/cutin.mjs`); "mm-hm" is a
-  listener; a voice clearly louder than its own echo stops it before a word is understood, so a quick "stop" is not lost; anything else holds it at once. A line for it ends the reply there, the call is stopped, its memory of the turn
-  ends where its voice did, and its mind is told what was left, and chooses to let it go, come back to it or go on. A line
-  for someone else, and it goes on from the word it stopped at. On its last few words it finishes them.
-  How long a silence ends a line now depends on the line: longer after "and" or "the", sooner after a whole question where
-  you can still cut in (say more before it has begun, and both halves are answered as one).
-- **2026-12-24** — **"That was not for me", however a small model writes it.** The free models a new account
-  starts on may write `[not me]`, `<not me>`, "Not me." or the marker with a sentence after it, and all of those would have
-  been said aloud. On a turn that was asked who a line was for, the start of the reply is now read for any of them before a
-  word goes out (`src/tags.mjs` beginsNotMe, hearsNotMe), on both routes. Everywhere else, words are words.
-- **2026-12-24** — **It knows how the hologram it made was watched.** With their next line its AI is told, once, whether they saw it to the end or closed it and during which scene, how many times they played it, which scenes they touched, and whether they saved it as a video; so it can speak of it as whoever made it. It is told that this is all the page knows, that it did not see their face, and to answer what they said first. The page sends only a film's id and numbers: its title and words are looked up on the site (`holograms.mjs watchedLine`), and only for its maker's own films. The player asks the stage one question, whether it is being touched, and still cannot read what the body senses of a face.
-- **2026-12-24** — **By keyboard, and by ear.** Walked with only a keyboard: everything has a name and is reached.
-  Three things were missing. A line of the site's own (its mind refused, it is resting) was only drawn, and is now told
-  to a screen reader; a reply is still left to its voice. The room you are in is said as well as lit (`aria-current`).
-  Escape in the feed, discover, live and a profile goes home (`src/inert-hidden.js`). And with the connection cut, the feed,
-  discover and live say the site cannot be reached, where they were blank or said nobody had written yet.
 - **2026-12-24** — **The one you talk to remembers the life it lived** (y3kode 0.3.50; `src/lived.mjs`,
   `y3k-code/dream.mjs` remember). The presence in the room and the one living in lucid are the same mind, and the one in
   the room had never heard the names of the people the other knows. Now a line said to it at home brings back whom it knows
@@ -209,38 +340,6 @@ top, and move "(latest)" to it.*
   guest, or in a turn that carries a page or anyone else's words. It is told that it has only what came back, and to say so
   rather than make the rest up. It is off until the person agrees: a sheet asks the first time it would matter, a switch in
   Settings → Brain says the same in one sentence, and the terms match (`terms-lived`). The site neither stores nor logs them.
-- **2026-12-24** — **A copy of everything.** The privacy page promised people a copy of what is held about them, by
-  email, within 30 days. It is a button now: Settings → Account → Your copy (`my-copy.mjs`, `src/my-copy.js`). One file,
-  after the password again. Every store has a line there or a reason why not, and a test fails for a store with neither.
-  Passwords, keys and other accounts are never in it.
-- **2026-12-24** — **The safety review before the beta** (`test/doors.test.mjs`): the site's own code read for
-  what a stranger could do in it, each thing tried on a private copy with made-up people, and shut. (What was most
-  pressing went first, in the entry on sign-in and live rooms.) The password asked for again for a recovery code or a new
-  password is counted as a sign-in's is. In a live room the presence is told to keep to itself what it was told in private.
-  **A chess game with somebody else's presence** had the presence's memory in its prompt beside the other side's words; it
-  has only its past games now. **A block** holds at the board: what they had asked is turned down, and they can ask no more.
-  **The pages it reads:** the address was checked, then looked up again by the fetch, so a name could answer one thing and
-  then another; the connection's own answer is what is judged now (`fetchproxy.mjs` `publicLookup`). **The disk:** one
-  account may keep 100 MB, not all of it. **The terms** name every service a browser or this server goes to, say what a live
-  room sees and what can slip, and lose a voice meter that has not existed since October. y3kode's own doors were read too:
-  nothing to change.
-- **2026-12-24** — **A way back in.** Someone who forgot their password had lost the account and everything their
-  presence had become: no mail is sent from here, and a password could not be changed. Settings → Account now changes
-  one, and makes a recovery code (`auth.mjs`, `src/way-back.js`): it asks for the password again, is shown once, is kept
-  only as a hash, and is good for one new password. "forgot your password?" on the card takes it. A new password ends
-  every session signed before it. After a day, an account with no way back is told so, once in a browser.
-- **2026-12-24** — **A small phone's bar and card.** On a phone the box had 118 px between its marks, 48 on the
-  smallest: two words. While there are words in it, it has the whole row, and a camera or microphone that is on keeps
-  its mark. A second line shows whole, on every screen. "wake it" hung out of its card at 360 px and under; it has a row.
-  Discover's search box went through its bar's edge; a profile's two tabs both said the person's name until its AI had a
-  handle of its own ("wren's AI" now).
-- **2026-12-24** — **The rooms come when they are opened** (`src/later.mjs`). Chess, twenty questions, the
-  frequencies and life were on every first visit: 14 files, for the few who open them. Found on the way: a shared life's
-  link (`?life=`) and the way back from lichess both opened, and the next line put the orb over them. They stay now.
-- **2026-12-24** — **Sign-in and live rooms, made safer** (`test/doors.test.mjs`). A wrong password is counted before
-  it is checked, for the account however it is named and by who is asking (`auth.mjs` `takeTry`), so the one guessing is
-  stopped and the owner, elsewhere, is not; the password asked for to close an account is counted too. While a presence is
-  live, its letters and its shelf are not sent to the room: it is told that something of its own is being read, and none of it.
 - **2026-12-24** — **A Christmas tree, Santa, a reindeer and a present** (`src/wardrobe.mjs`), for a body with no
   mind connected: "a christmas tree" had come out as the apple tree, and "santa" was only spelled.
 - **2026-12-24** — **A hologram can be touched.** A film knows whether a finger or a pointer is on it and where (`near`, `nx`, `ny`), and its AI is taught to let a scene answer: snow blown aside, fish scattering. It follows the hand onto a film that has been turned. On a phone, a finger on a scene that answers one touches it and no longer turns it; a tap still pauses, and every other scene still turns. Its rehearsal has a finger on it too, so a touch cannot make it flash. **Two faults mended on the way:** a film whose AI called a value of its own `face` or `near` could not be drawn at all, and a value first set under a condition (`a = t if part == fish`) was dropped with every line that read it. It is nothing for the motes the condition leaves out.
