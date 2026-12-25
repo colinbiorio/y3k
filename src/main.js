@@ -1821,6 +1821,15 @@ function speakLine(text) {
   });
 }
 
+// WHERE IT TOOK THEM (src/show.mjs): the words it kept for the arrival, said once as the place opens in the game. They are its
+// own, written with the reply that set out; over somebody's words, or its own, they are only shown.
+window.addEventListener('y3k:taken', (e) => {
+  const line = scrubTags(String(e.detail?.say || '')).trim(); if (!line || !social.inGame()) return;
+  noteSpoken(line, { foreign: false }); showCaption(line, 'y3k');
+  clearTimeout(captionTimer); captionTimer = setTimeout(() => $('caption').classList.remove('show'), 5000 + 60 * line.length);
+  if (!currentSpeak && !replySpeaker && !voice.isListening()) speakLine(line);
+});
+
 // Your one AI presence — the home orb IS it, so chat, the brain (budget + wake
 // up), and broadcast all act on it. Loaded once you're signed in.
 let myPresence = null;
@@ -2532,7 +2541,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, walk: result?.walk || null, built: result?.built || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, walk: result?.walk || null, take: result?.take || null, built: result?.built || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
     held: result?.held === true, shaped: !!result?.shape, lastFirst: result?.lastFirst === true, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
@@ -2729,6 +2738,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
   if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
+  if (roomGen === gen && browse && hosting && r?.take && !r.local && !r.seeded) social.take(r.take);   // where it takes them there (show.mjs)
   if (roomGen === gen && browse && hosting && r?.built && !r.local && !r.seeded) social.make(r.built);   // what it builds there (build.mjs)
   if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo, attachedImage), r.holo.begin && begins.take(r.holo.begin, { said, stranger: stranger || r.held === true });
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
@@ -3147,7 +3157,7 @@ const begins = createBegins({
     if (b.what === 'flow') flow.start(); else if (b.what === 'duet') flow.two(b.with || ''); else if (b.what === 'again') flow.again(); else if (b.what === 'films') holos.open(); else askFace('/' + b.what);
   },
 });
-setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => { if (flow.on && saysStop(t)) flow.now.stop(); else flow.said(t); }, begins: () => begins.state() });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
+setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => { if (flow.on && saysStop(t)) flow.now.stop(); else flow.said(t); }, begins: () => (social.inGame() && !social.canSky() ? null : begins.state()) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
 let typedAt = 0;

@@ -27,6 +27,9 @@ import { lengthWords, quoted, WAITS_IN_A_ROW } from './src/wait.mjs';
 import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
+import { SHOW_HINT, parseShow } from './src/show.mjs';
+import { waysFrom } from './src/game/space/lead.mjs';
+import { when as gameWhen } from './src/game/solar/clock.js';
 import { thereFrom, THERE_HINT, parseWalk, PLACES as GAME_PLACES, LIGHTS as GAME_LIGHTS } from './src/there.mjs';
 import { buildBegun, parseBuild, BUILD_LAST } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
@@ -104,7 +107,7 @@ import { crossSiteRefused, BASE_HEADERS, appShellCsp, inlineScriptHashes, noteCs
 import { HANDOFF_HINT, cleanNote, checkNote, createNoteCap, publicFace, NOTE_PREFIX, checkTurn, REMEMBER_PER_DAY,
   checkKept, createDayCaps, KEEP_PER_DAY, RECALL_PER_DAY, SELF_PER_DAY, LIST_PER_DAY, KEEP_STRIKE_MS } from './code-handoff.mjs';
 import { VOICE_MODEL, VOICE_MAX_IN, voicePrompt, faithful, rankOf, createVoiceCap, readVoiced } from './code-voice.mjs';
-import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light, byName } from './delivery.mjs';
+import { COMPRESSIBLE, MIN_COMPRESS_BYTES, negotiate, notModified, describe, cached, encoded, appShell, byteRange, etagOf, light, byName, again, sentAs, statOf, asItIs } from './delivery.mjs';
 import { POST_BODY_MAX, POST_TOO_LARGE, BRAIN_BODY_MAX, MAX_MEDIA } from './src/media-rules.mjs';
 import { appBuilds, createDownloadTokens, engineTarball } from './code-download.mjs';
 import * as lifePub from './life-publish.mjs';
@@ -1405,6 +1408,7 @@ function replyFrom(text, paint) {
   const wait = parseWait(text); // when it means to come back by itself (reachedFor, WAIT_HINT)
   if (wait) out.wait = wait;
   const walk = parseWalk(text); if (walk) out.walk = walk;   // what it does with its body in the game (reachedFor, there.mjs)
+  const take = parseShow(text); if (take) out.take = take;   // where it takes them there (reachedFor, show.mjs)
   const built = parseBuild(text); if (built) out.built = built;   // what it builds there (reachedFor, build.mjs)
   const holo = parseHoloAsk(text); // something to compose, or play again (reachedFor, holograms.mjs HOLO_HINT)
   if (holo) out.holo = holo;
@@ -1510,9 +1514,16 @@ function reachedFor(out, { held = false, hands = null, wait = null, holo = false
   if (wait && out?.wait) o.wait = out.wait;   // as tags.mjs parseWait gives it
   if (holo && out?.holo) o.holo = out.holo;   // as tags.mjs parseHoloAsk gives it
   if (there?.beside && out?.walk) o.walk = out.walk;   // what it does with its body in the game (there.mjs parseWalk)
+  if (there && out?.take) o.take = out.take;   // where it takes them there (show.mjs parseShow)
   if (there && there.place !== 'town' && out?.built) o.built = out.built;   // what it builds there (build.mjs parseBuild)
   if (naming && typeof out?.name === 'string') o.name = out.name;   // a name its person gave it (src/naming.mjs)
   return o;
+}
+// THE PLACES IT CAN TAKE THEM TO in the game, and how long the way to each is from where they are now (src/show.mjs)
+function guideHint(host, t) {
+  if (!t.show) return '';
+  const by = t.space ? (t.space.star || t.space.over ? '' : t.space.by) : t.spot?.made ? '' : t.spot?.body || 'earth', { way, dark } = waysFrom(by, gameWhen());
+  return SHOW_HINT(host, t, way, dark, Math.floor(Date.now() / 240000));
 }
 // THE PAGE IT OPENED, BROUGHT BACK TO IT (6 Dec 2026). The page a
 // conversation turn read (src/reading.js, through /api/fetch) comes with the
@@ -2276,6 +2287,8 @@ function forgetEverything(uid, were = null) {
 
 const server = http.createServer(async (req, res) => {
   try {
+    // a file by its own name that has gone out before: from memory, at once (delivery.mjs, A RUSH)
+    { const out = again(req); if (out) return send(res, 200, out.buf, out.headers); }
     const reqPath = (req.url || '/').split('?')[0];
     bodyDeadline(req, req.method === 'POST' && reqPath === '/api/posts' ? POST_BODY_MS : BODY_MS);
     if (reqPath.startsWith('/api/') && reqPath !== '/api/health') {
@@ -4784,7 +4797,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (thereHere ? THERE_HINT(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
+          + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
@@ -5447,7 +5460,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
-          + (thereHere ? THERE_HINT(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
+          + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
@@ -6199,7 +6212,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     // what makes it foreign; where it sits does not change that.
     if (rel.split(/[\\/]/).some((seg) => FOREIGN_DIRS.has(seg))) return send(res, 403, 'Forbidden');
     const ext = extname(filePath).toLowerCase();
-    const st = await stat(filePath); // ENOENT here → the outer catch returns 404
+    const st = await statOf(filePath); // ENOENT here → the outer catch returns 404
     if (!st.isFile()) return send(res, 404, 'Not found');
     let cache = cacheFor(ext, urlPath);
     // HOW IT TRAVELS (delivery.mjs). index.html goes out with the preload list
@@ -6233,10 +6246,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
     const ours = !rel.split(/[\\/]/).includes('vendor');   // (another's code goes as it came)
     // A compressed copy in memory means the disk is not read at all — except
     // for a page, whose inline scripts the policy header below is made from.
-    let out = enc && ext !== '.html' && !known.data ? cached(known.etag, enc) : null;
+    let out = ext !== '.html' && !known.data ? cached(known.etag, enc || 'raw') : null;
     const data = out ? null : known.data || await readFile(filePath);
-    if (!out) out = enc ? await encoded(ours && (ext === '.js' || ext === '.mjs' || ext === '.css') ? light(data, ext) : data, known.etag, enc) : { buf: data, tag: known.etag };
-    return send(res, 200, out.buf, {
+    if (!out) out = enc ? await encoded(ours && (ext === '.js' || ext === '.mjs' || ext === '.css') ? light(data, ext) : data, known.etag, enc) : ext === '.html' ? { buf: data, tag: known.etag } : asItIs(data, known.etag);
+    const headers = {
       // The app shell's content policy, enforced (security.mjs): the browser
       // refuses anything it does not list, and reports it.
       ...(ext === '.html' ? { 'content-security-policy': appShellCsp(inlineScriptHashes(data.toString('utf8')), { dev: CSP_DEV }) } : {}),
@@ -6247,7 +6260,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       ...(enc ? { 'Content-Encoding': enc } : {}),
       ...vary,
       'Content-Length': out.buf.length,
-    });
+    };
+    if (/immutable/.test(cache) && byName(req.url, base.etag)) sentAs(req, enc, known.etag, headers);
+    return send(res, 200, out.buf, headers);
   } catch (err) {
     if (res.headersSent) { try { res.end(); } catch { /* already closed */ } return; }
     if (err && err.code === 'ENOENT') return send(res, 404, 'Not found');

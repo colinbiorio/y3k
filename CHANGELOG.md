@@ -11,6 +11,22 @@ top, and move "(latest)" to it.*
   alone and, once put away, is not followed by another. The page decides which it is, not the reply, since a reply can be moved by a page it has read. Whatever spends more
   of a plan or opens a camera goes through the same sheet as before. The first time music is played here, once and never again, a card says that it could dance to it; no
   mind is asked for that. "Stop" ends a performance. The typed commands still work.
+- **2026-12-25** — **"Take me somewhere beautiful"** (`src/show.mjs`, `src/game/space/lead.mjs`; GAME.md "It is your guide"). Asked in the
+  game, a person's own AI chooses a place for them, says why, and the ship flies there by itself with both aboard: Mount Fuji, a fjord, the Earth over
+  the edge of the Moon, Saturn's night side, the Orion Nebula, twenty-two in all, and any planet or large moon by name. What it wants to have said on
+  arrival waits, and is said as the place opens; then it is quiet, and so is the ship. A hand on the keys takes the ship back. The way takes as long as
+  light does, and the AI says so first. It knows which of these they have been to and where they lingered: that is kept in the browser, and goes to
+  their AI with a line said in the game, as names from the list and nothing else. No star nobody has reached is ever chosen. Tried with real Claudes.
+  Not tried on a real phone. Test: `test/show.test.mjs`.
+- **2026-12-25** — **After y3kode restarts, the coder keeps its journal and its checklist** (y3kode 0.3.67; `y3k-code/engine.mjs`, `src/code/code-view.js`).
+  With keep going on, a restart of y3kode picked the conversation up without its presence's memory, so the coder could
+  no longer read or mark the checklist, or keep a journal line, until a new conversation was started. Now the engine
+  asks the open page for the memory first and waits a few seconds. With no page open it goes on without, as before.
+  Needs "update y3kode". Tests: `test/code-self-engine.test.mjs`.
+- **2026-12-25** — **Many people at the door at once** (`delivery.mjs`, `server.mjs`; `test/delivery.test.mjs`). When two
+  hundred people arrive within five seconds, each making an account, the door opens in about half the time it did, and this server
+  works about a quarter less (old and new measured in turn, three times each, on a test copy on a busy Mac: 5.8, 10.6 and 72 seconds before,
+  2.0, 5.5 and 8.5 after. How busy the Mac was changed the seconds more than this did). Every file used to ask the disk whether it had changed, and those questions stood in one queue with the hashing of
 - **2026-12-25** — **Its music** (`src/holo-sound.mjs`; `test/holo-sound.test.mjs`). What a performance sounds like is composed as freely as its shapes. Every
   note of a line used to be the same length, so there were chords going round and no tunes. Now a note has a length of its own (`D4*1.5`), may be struck
   hard (`!`), barely touched (`?`) or slid into (`~`); a line may slow to its end (`slowing`); and a scene may ask for silence, in which what was struck rings
@@ -19,6 +35,8 @@ top, and move "(latest)" to it.*
   stopped ends as it had written to (`ending` lines), or on its own theme, slowed, in eight seconds at the most, and is not cut off; the ending is in
   the replay and the video too. What holds a chord makes way for a tune. Made in the browser, as before: nothing is fetched or sent anywhere new. Measured,
   and not yet judged by anybody's ear.
+- **2026-12-25** — **Every test is run** (`package.json`, `test/test-part.test.mjs`). The tests of Tyre and of the sea road were written,
+  and passed when somebody ran them by hand, but no run included them. Both are in it now, and a test file that is in no step fails the run.
 - **2026-12-25** — **Water makes a farm grow** (`src/game/things/field.js`, `field-art.js`; GAME.md "Water on the ground, and farms").
   Water that lands on the ground used to vanish. Now it runs downhill and the ground drinks it. Ask for a ditch, or for a farm that waters itself: a
   design has a new line, `ditch`, that finds its own way to the field. In dry land what is sown waits for water, comes up where it reaches, and

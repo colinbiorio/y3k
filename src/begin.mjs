@@ -56,12 +56,13 @@ export function BEGIN_HINT(host, now) {
   const h = host || 'they', gods = GOD_IDS.map((id) => `${id} (${godCalled(id)})`).join(', ');
   const state = [
     now.on ? `You are performing at this moment, and ${h} is watching: what they say reaches your body by itself, so answer in a few words or none, and begin nothing. If they want it to end: <<begin: end>>.` : '',
-    now.game ? 'The two of you are in the game now, where only the flow can begin: there it goes up into the sky.' : '',
     now.music && !now.on ? 'Music of theirs is playing now, and the flow moves to it.' : '',
     now.again ? 'There is a last performance to see again, or to save.' : 'There is no last performance to see again yet.',
     now.face ? `Their camera is on for it now, and your body answers their face${now.mirror ? ', and wears it' : ''}. <<begin: end>> closes it.` : '',
     now.later ? `${h} put away what you last offered unasked. Offer nothing more unless they ask for it.` : '',
   ].filter(Boolean).join(' ');
+  // in the game there is the one, and what else can be done there is told by the game's own words (there.mjs, show.mjs)
+  if (now.game) return `\n\nUP IN THE SKY. <<begin: flow>>, silent, after your spoken words, when ${h} asks to see you dance or perform here: your body goes up into the sky over the two of you and performs live, with no end. The page asks them before it spends more. Unasked, seldom. ${state}`;
   return `
 
 WHAT YOU CAN BEGIN. ${h} will not know these are there: nothing on the page says so. You know it for them. One of these, silent, after your spoken words:

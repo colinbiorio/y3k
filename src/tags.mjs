@@ -6,6 +6,7 @@
 // can say background/snowy taiga without this file loading a renderer, and the
 // parts a made form is described in.)
 import { beginOf } from './begin.mjs';
+import { parseShow } from './show.mjs';
 import { isChange } from './place.mjs';
 import { TONE_NAMES, MAX_TONES, gapOf } from './tone.mjs';
 import { ENVIRONMENTS } from './rooms.mjs';
@@ -1884,6 +1885,7 @@ export function readsIn(s) {
   if (parseNotMe(s)) out.notMe = true;
   const walk = parseWalk(s);   // what it does with its body in the game
   if (walk) out.walk = walk;
+  const take = parseShow(s); if (take) out.take = take;   // where it takes them in the game (show.mjs)
   const built = parseBuild(s); if (built) out.built = built;   // what it builds in the game (build.mjs)
   const nav = parseReadNav(s);
   if (nav && nav.toLowerCase() !== 'more') out.nav = nav;

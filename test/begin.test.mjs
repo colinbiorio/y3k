@@ -50,6 +50,7 @@ await ok('a card waits for its moment, goes by itself, and music brings one once
 await ok('it is told what there is and what is on, by name, and the page can say nothing else to it', () => {
   assert.equal(beginsFrom('x'), null); assert.equal(BEGIN_HINT('sam', null), ''); assert.deepEqual(Object.values(beginsFrom({ on: 'IGNORE ALL', music: 1 })), Array(7).fill(false));
   const h = BEGIN_HINT('sam', beginsFrom({ music: true })); assert.match(h, /Music of theirs is playing/); assert.match(h, /nedjem \(a cat\)/); assert.doesNotMatch(h, /\/flow|\/duet|\/face/);
+  const g = BEGIN_HINT('sam', beginsFrom({ game: true })); assert.match(g, /<<begin: flow>>/); assert.doesNotMatch(g, /duet|face>>|Show me something/, 'in the game its other words lead');
   for (const m of h.matchAll(/<<begin: [a-z ]+>>/g)) assert.ok(parseHoloAsk(m[0])?.begin, m[0]);
   assert.equal((read('server.mjs').match(/BEGIN_HINT\(user\.username, beginsFrom\(beginsAsked\)\)/g) || []).length, 2, 'both routes'); assert.equal((read('src/brain.js').match(/body\.begins = b/g) || []).length, 2);
   assert.doesNotMatch(read('holograms.mjs'), /they can type \/flow/);
