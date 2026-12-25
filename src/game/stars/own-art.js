@@ -106,7 +106,7 @@ export function createOwnArt({ scene, ground, U, B, bend, lite = false }) {
   } heaps.tinted = tinted; }
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), P = V(0, 0, 0), S = V(0, 0, 0), C = new THREE.Color();
   function strew(h, x, z) {
-    if (Math.hypot(x - h.x, z - h.z0) < h.reach * 0.1) return false; h.x = x; h.z0 = z; const n = h.m.map(() => 0), l = ground.own(h.c, x, z, h.reach).filter((q) => Math.hypot(q.x - x, q.z - z) < h.reach); if (l.length > h.most) l.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    if (h.cuts === ground.cuts && Math.hypot(x - h.x, z - h.z0) < h.reach * 0.1) return false; h.cuts = ground.cuts; h.x = x; h.z0 = z; const n = h.m.map(() => 0), l = ground.own(h.c, x, z, h.reach).filter((q) => Math.hypot(q.x - x, q.z - z) < h.reach); if (l.length > h.most) l.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     for (const q of l) {
       const m = h.m[q.v]; if (n[q.v] >= h.most) continue; let y = q.y - (k === 'crystal' || k === 'arch' ? 0.02 * q.s : 0); if (k === 'drift') y += 1.5 + (q.s < 5 ? 34 : 90) * q.q * q.q + q.s;
       M4.compose(P.set(q.x, y, q.z), Q.setFromAxisAngle(UP, k === 'blades' ? 0.25 * (q.a / Math.PI - 1) : q.a), S.setScalar(q.s)); m.setMatrixAt(n[q.v], M4);

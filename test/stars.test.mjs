@@ -13,6 +13,8 @@ import { airOf, hueOf, ringOf } from '../src/game/stars/look.mjs';
 import { createCross, crossAt, stepCross } from '../src/game/stars/cross.mjs';
 import { OWN, topAt } from '../src/game/stars/own.mjs';
 import { madeRecipe, solid, worldFrom } from '../src/game/stars/ground.mjs';
+import { addWorld } from '../src/game/worlds/recipe.mjs';
+import { createWorldGround } from '../src/game/worlds/ground.js';
 import { createUniverse, LEAST, MOST } from '../src/universe.mjs';
 import { thereFrom, THERE_HINT } from '../src/there.mjs';
 
@@ -98,6 +100,14 @@ await ok('each piece of it stands where it stands, for everyone, whoever asks fr
     assert.ok(seen > 5, `${k} ${seen}`); assert.ok(tall > 0 && Number.isFinite(tall));
   }
   const q = { s: 10, a: 0.7 }; assert.equal(topAt([[0, 0, 0.03, -1]], q, 0.1, 0.1), 3.2); assert.equal(topAt([[0, 0, 0.03, -1]], q, 1, 1), 0); const [x, z] = [3 * Math.cos(0.7) + 1 * Math.sin(0.7), -3 * Math.sin(0.7) + 1 * Math.cos(0.7)]; assert.equal(topAt([[0.3, 0.1, 0.05, 0.6]], q, x, z), 6);          // turned as three.js turns it
+});
+await ok('nobody lands inside one: there is room to stand near by, a ship clears where it sets down, and one that flies through an arch moves nothing', () => {
+  for (const k of ['blades', 'columns', 'crystal', 'leaves', 'arch']) {
+    let o = null, id = ''; for (id of ['hr5459', 'hr509', 'proxima-cen', 'hr7001']) { for (let i = 1; i < 400 && !o; i++) o = page(i, id).list.find((x) => x.own === k); if (o) break; }
+    const key = `${id}/${o.id}`, B = worldFrom(star(id), o); addWorld(key, B); const g = createWorldGround({ world: key, lat: 14, lon: 40, recipe: madeRecipe(B) }); let q = null, x0 = 0; for (; !q && x0 < 60000; x0 += 200) q = g.own(0, x0, 0, 150)[0]; assert.ok(q, k);
+    const spot = [...Array(300)].map((_, i) => [q.x + Math.cos(i * 2.4) * Math.sqrt(i) * 1.6, q.z + Math.sin(i * 2.4) * Math.sqrt(i) * 1.6]).find(([x, z]) => g.free(x, z)); assert.ok(spot, `${k}: room`); assert.ok(Math.abs(g.height(...spot) - g.base(...spot)) < 1.6, k);
+    const n = () => g.own(0, q.x, q.z, 60).length, was = n(), at = [q.x, g.base(q.x, q.z) + 6, q.z]; g.clearing(at, [{ p: at, v: [60, 0, 0] }]); assert.equal(n(), was, `${k}: flown past`); g.clearing(at, [{ p: at, v: [0, -3, 0] }]); assert.ok(n() < was, `${k}: set down`); assert.ok(g.free(q.x, q.z), k); const c = g.cuts; g.clearing(at, [{ p: at, v: [0, 0, 0] }]); assert.equal(g.cuts, c); g.clearing([q.x + 900, 0, q.z], []); assert.equal(n(), was, `${k}: back again`);
+  }
 });
 await ok('its AI is told what it has of its own, and that life there is made up', () => {
   const at = (own) => THERE_HINT('Ann', thereFrom({ place: 'earth', body: 'human', spot: { lat: 1, lon: 2, up: 3, made: { name: 'Vega c', star: 'Vega', t: 'sea', g: 9, own } } })); for (const [k, w] of Object.entries(OWN)) { assert.ok(at(k).includes(w.words), k); assert.equal(at(k).includes('nobody knows yet of life'), !!w.alive); assert.ok(THERE_HINT('Ann', thereFrom({ place: 'space', body: 'human', space: { by: 'c', km: 9000, star: { name: 'Vega', by: 'Vega c', t: 'sea', own: k } } })).includes(w.far), k); }

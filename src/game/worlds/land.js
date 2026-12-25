@@ -202,7 +202,7 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
       const b = bodyAt, tx = key.shadow.camera.right * 2 / key.shadow.mapSize.x, X = Math.round(b[0] / tx) * tx, Z = Math.round(b[2] / tx) * tx; key.target.position.set(X, b[1], Z); key.position.copy(U.uSun.value).multiplyScalar(450).add(key.target.position);
       if (adoptN++ % 20 === 0) adopt();
     },
-    live(dt, t, body) { bodyAt = body.p; },
+    live(dt, t, body, world) { bodyAt = body.p; ground.clearing(body.p, world?.ships); },
     dispose() { dead = true; points?.dispose(); own?.dispose(); dust?.dispose(); worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }

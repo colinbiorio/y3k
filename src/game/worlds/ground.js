@@ -33,7 +33,16 @@ export function createWorldGround({ world, lat, lon, survey, tint = null, rho = 
   const stones = (k, x, z, reach) => { near.length = 0; F.from(x, z, ll); return C.stones(k, ll[0], ll[1], reach, near).map(put); };
   // what a made world has of its own (../stars/own.mjs), in these metres: walked among, and round
   const owned = new WeakMap(), some = [], seat = (q) => { let p = owned.get(q); if (p === undefined) { const [x, z] = F.to(q.lat, q.lon), y = g.base(x, z), e = Math.max(1, Math.min(6, q.s * 0.2)); p = Math.hypot(g.base(x + e, z) - y, g.base(x, z + e) - y) / e > 0.75 ? null : { x, z, y, s: q.s, v: q.v, a: q.a, q: q.q }; owned.set(q, p); } return p; };
-  const own = (c, x, z, reach) => { some.length = 0; F.from(x, z, ll); return C.own.near(c, ll[0], ll[1], reach, some).map(seat).filter(Boolean); }, about = { x: Infinity, z: 0, list: [] };
+  const STANDS = C.own && C.own.k !== 'drift' && C.own.k !== 'plume', own = (c, x, z, reach) => { some.length = 0; F.from(x, z, ll); return C.own.near(c, ll[0], ll[1], reach, some).map(seat).filter((q) => q && !(STANDS && cut.some((s) => Math.hypot(q.x - s[0], q.z - s[1]) < 9 + q.s * (C.own.sizes[c].wide || 0)))); }, about = { x: Infinity, z: 0, list: [] };
+  // a ship that sets down among them stands in a clearing, and so does whoever steps out of it, for as long as they stay about; one that flies past or through an arch moves nothing
+  const cut = [];
+  function clearing(body, ships = []) {
+    if (!C.own) return; const was = g.cuts; for (let i = cut.length; i--;) if (Math.hypot(body[0] - cut[i][0], body[2] - cut[i][1]) > 250) { cut.splice(i, 1); g.cuts++; }
+    for (const { p, v } of ships) if ((!v || Math.hypot(...v) < 14) && Math.hypot(body[0] - p[0], body[2] - p[2]) < 200 && p[1] - g.base(p[0], p[2]) < 40 && !cut.some((s) => Math.hypot(p[0] - s[0], p[2] - s[1]) < 5)) { cut.push([p[0], p[2]]); g.cuts++; }
+    if (g.cuts !== was) about.x = Infinity;
+  }
+  /** is there room to stand here: nothing of the world's own in or right beside it */
+  const free = (x, z, wide = 2.8) => { if (!C.own) return true; for (let k = 0; k < 25; k++) { const r = k ? (k < 9 ? 1.2 : k < 17 ? wide * 0.6 : wide) : 0, a = k * Math.PI / 4, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (among(px, pz, -Infinity) > -Infinity) return false; } return true; };
   function among(x, z, h) {
     if (Math.hypot(x - about.x, z - about.z) > 6) { about.x = x; about.z = z; about.list = C.own.sizes.flatMap((o, c) => (o.wide ? own(c, x, z, o.size[1] * C.own.like.light * o.wide + 8).map((q) => ((q.solid = C.own.solids[c][q.v]), q)) : [])); }
     for (const q of about.list) { const t = topAt(q.solid, q, x - q.x, z - q.z); if (t > 0) h = Math.max(h, q.y + t); } return h;
@@ -45,7 +54,7 @@ export function createWorldGround({ world, lat, lon, survey, tint = null, rho = 
     return h;
   }
   const g = {
-    frame: F, lift: LIFTED, dry: !sea, flats: [], corner, world, datum, stones, own: C.own ? own : null, version: 0, failed: 0, waiting: () => 0, squares: () => 0, recipe: C,
+    frame: F, lift: LIFTED, dry: !sea, flats: [], corner, world, datum, stones, own: C.own ? own : null, clearing, free, cuts: 0, version: 0, failed: 0, waiting: () => 0, squares: () => 0, recipe: C,
     base(x, z) {
       const gx = x / FINE, gz = z / FINE, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, h10 = fine(i + 1, j), h01 = fine(i, j + 1);
       return fx + fz <= 1 ? ((h) => h + (h10 - h) * fx + (h01 - h) * fz)(fine(i, j)) : ((h) => h + (h01 - h) * (1 - fx) + (h10 - h) * (1 - fz))(fine(i + 1, j + 1));

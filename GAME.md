@@ -2486,6 +2486,8 @@ others have, and every system with ground has at least one such world.
   worked out from its place on the globe, the same for everyone. A page kept before this has no such word, and that world is as it was.
 - **Among them**: one walks round the trunks, climbs the columns and passes under the arches. Lamps lean away and brighten as one
   comes near, tall crowns draw in, and by night leaves shut and glow at their edges.
+- **Room to arrive**: one is never set down inside a blade or a trunk, and a ship that sets down slowly clears the place under it for as
+  long as somebody stays about; one that flies past, or through an arch, moves nothing.
 - **From the ship** the list and the line on coming to a world give a hint ("a glitter on its ground"), never the thing itself.
 - Measured on the M2 Air, the Mac busy with other work: 16.6 to 21 ms a frame; at phone size some 20.
 - Not yet: they make no sound, nothing walks or feeds, and nothing of it shows on the face seen from space.
