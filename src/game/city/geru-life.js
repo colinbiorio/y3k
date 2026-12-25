@@ -13,6 +13,7 @@ import { LAKE, RIVER, SLIDE, inLake, landAt, waterAt } from './land.js';
 import { toCity, toWorld } from './plan.js';
 import { BELLY, LINE, backAt, halfAt } from './geru-shape.js';
 
+const LAMP = 5;          // how brightly the gold on his neck shines at night
 export const SPEED = 5.4;          // m/s, with somebody on his back
 const DRAFT = LINE - BELLY, PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (v) => v - 2 * PI * Math.round(v / (2 * PI)), ease = (dt, s) => 1 - Math.exp(-dt / s);
 
@@ -123,10 +124,10 @@ export function createGeruLife({ D, who, eye, seen, tell = () => {}, rand, water
         lie(dt);
       }
       // ---- his mouth open on the bank, which is how he keeps cool; his eyes on whoever is near; a breath now and then
-      S.open = g.open > 0 || (g.mode === 'lie' && BERTHS[g.berth].dry && night < 0.4 && g.heed <= 0 && d > 2.5) ? 1 : 0; S.hum = g.hum > 0 ? 1 : 0; S.blink = (g.mode === 'under' && g.under < 6) || g.shut > 0 ? 1 : 0; S.up = g.mode === 'swim' && S.water < 0.5 && S.slope > -0.4 ? 1 : 0; S.wide = 0.12 + 0.8 * night; S.shine = 0.75 * clamp((night - 0.3) * 2, 0, 1);
+      S.open = g.open > 0 || (g.mode === 'lie' && BERTHS[g.berth].dry && night < 0.4 && g.heed <= 0 && d > 2.5) ? 1 : 0; S.hum = g.hum > 0 ? 1 : 0; S.blink = (g.mode === 'under' && g.under < 6) || g.shut > 0 ? 1 : 0; S.up = g.mode === 'swim' && S.water < 0.5 && S.slope > -0.4 ? 1 : 0; S.wide = 0.12 + 0.8 * night; S.shine = 0.75 * clamp((night - 0.3) * 2, 0, 1); S.lamp = LAMP * clamp((night - 0.2) * 1.6, 0, 1);
       if (d < 18 || g.heed > 0) S.look.set(who.head.x, who.head.y, who.head.z); else { const [s, k] = fwd(), w = Math.sin(t * 0.13) * 0.7; S.look.set(S.p.x + 9 * (s + k * w), S.p.y + 0.3, S.p.z + 9 * (k - s * w)); }
       if ((g.breath -= dt) < 0) { g.breath = rand(22, 48); if (d < 12 && S.water > 0.5 && S.sunk < 2) { tell({ type: 'geru', of: 'breath', at: S.p }); const [s, k] = fwd(); splash(S.p.x + s * 2.55, S.p.z + k * 2.55, 0.16); } }
-      const w = wrap(S.yaw - g.wasYaw) / Math.max(1e-3, dt); g.wasYaw = S.yaw; g.bend += ((S.v > 0.5 ? clamp(w / S.v, -0.18, 0.18) : 0) - g.bend) * ease(dt, 0.6); const out = S.water > 0.5 ? clamp(1.4 - S.sunk, 0, 1) : 0; water?.him(S.p.x, S.p.z, S.yaw, S.water > 0.5 && out > 0 ? S.v : 0, g.bend, out, S.hum * out);
+      const w = wrap(S.yaw - g.wasYaw) / Math.max(1e-3, dt); g.wasYaw = S.yaw; g.bend += ((S.v > 0.5 ? clamp(w / S.v, -0.18, 0.18) : 0) - g.bend) * ease(dt, 0.6); const out = S.water > 0.5 ? clamp(1.4 - S.sunk, 0, 1) : 0; if (water?.U) water.U.uGold.value = S.lamp * (S.water > 0.5 ? 1 : 0.2) * clamp(1.6 - 0.55 * S.sunk, 0, 1); water?.him(S.p.x, S.p.z, S.yaw, S.water > 0.5 && out > 0 ? S.v : 0, g.bend, out, S.hum * out);
       if (body) bear(body, p0, yaw0); return d;
     },
     /** What came at him. */

@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
+- **2026-12-25** (latest) — **A fourth god in the ancient city: Geru, a crocodile who carries you over the Nile** (`src/game/city/geru-life.js`, `geru.js`,
+  `water.js`; CITY.md "Geru's back"). He lies by the landing. Stand still on his back and he swims to the west bank, and home again. What strikes him goes in as a
+  stone goes into water, and a thrown ring is given back. With an AI connected he answers in one to five words, or none. The river has waves, rings and a wake now.
+  Beside it: a ring or an arrow falls into the city's river at its own height (`combat.js`), and a skirt hangs down by water lower than the void's (`bodies/common.js`):
+  it had stood up over its wearer's head. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
+
+- **2026-12-25** — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
   `src/game/city/CITY.md` "The year in the fields"). They were green paint on level ground. Now wheat, clover and flax stand in their own strips,
   blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
   western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
