@@ -10,7 +10,7 @@
 
 import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
-import { createAway } from './away.mjs';
+import { createAway, sharedTouch } from './away.mjs';
 import { kodeTells } from '../notice-words.mjs';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
@@ -780,16 +780,24 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // a coder waits on them, that the work reached the plan's limit, that it finished. A kind and a few facts (the
   // folder's name, a time), never a word of a conversation; only while nobody is at the page; never the hands.
   // OFF UNTIL THEY TURN IT ON in this browser, with the switch on the notifications page (kodeTells).
-  const away = createAway({ post: (kind, facts) => { if (kodeTells()) link?.notice?.(kind, facts); } });
+  // (with the switch off nothing is sent, and the thing is settled: it is not kept for a later yes)
+  const away = createAway({ post: (kind, facts) => (kodeTells() && link?.notice ? link.notice(kind, facts) : true), shared: sharedTouch() });
+  const STREAMS = new Set(['message.delta', 'message.block', 'tool.progress', 'subagent.progress', 'usage.context', 'usage.turn', 'usage.cost']);
   function tellAway(e, late) {
-    if (!link?.notice) return;
-    const of = e.sid ? S.sessions.get(e.sid) : e.type === 'keep.changed' && S.keep?.sid ? S.sessions.get(S.keep.sid) : null;
-    const s = of || currentSession();
+    if (!link?.notice || STREAMS.has(e.type)) return;   // (what streams by the hundred changes nothing it holds)
+    const of = e.sid ? S.sessions.get(e.sid) : null;
+    const kept = S.keep?.sid ? S.sessions.get(S.keep.sid) : null;
+    const ends = !!of && (e.type === 'turn.ended' || e.type === 'session.ended');
     away.heard(e, {
-      where: s?.cwd ? folderName(s.cwd) : '',
-      waiting: [...S.sessions.values()].some((x) => x.waiting > 0 && !x.hands),
-      keep: S.keep,
+      where: of?.cwd ? folderName(of.cwd) : '',
+      waiting: !!of && of.waiting > 0,          // this conversation's own cards, not anybody's
       hands: !!of?.hands,
+      keep: S.keep,
+      keepWhere: kept?.cwd ? folderName(kept.cwd) : '',
+      // (asked at an end only) work of this conversation that goes on by itself: a task still at it in the
+      // background; its line armed for the limit's reset
+      goesOn: ends && [...of.byKey.values()].some((it) => it.kind === 'tool' && it.status === 'running' && it.background),
+      wake: ends ? S.wake.get(e.sid) || null : null,
     }, { late });
   }
   // (anything they do on the page says they are here; so does coming back to it: the visibilitychange below)

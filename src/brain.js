@@ -102,6 +102,9 @@ const ACCOUNT_KEYS = [THREAD_KEY, 'y3k.brain', KEYS_KEY, 'y3k.brainPick', 'y3k.b
   // 2026) are the account's yes in the same way.
   'y3k.consent.openrouter', 'y3k.consent.room-ultracode', 'y3k.consent.kode-ultracode', 'y3k.consent.kode-rapid', 'y3k.consent.hands-room',
   'y3k.consent.microphone',   // the open microphone (main.js micAgreed)
+  // kode telling the site while they are away, the coder writing to them, and the last touch kode keeps for that
+  // (src/notice-words.mjs, src/code/away.mjs): each is a yes the next person here gives for themselves
+  'y3k.notices.kode', 'y3k.notices.coder', 'y3k.kode.touched',
   'y3k.hearing.breakin',
   'y3k.consent.sound-how', 'y3k.hearing.how', 'y3k.hearing.sound',   // that how a line was said may go with it (sound.mjs), or that it may not
   'y3k.consent.lived', 'y3k.lived'];   // that what it lived in lucid may go with a line (lived.mjs), or that it may not

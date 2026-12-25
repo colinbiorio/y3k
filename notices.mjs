@@ -10,8 +10,10 @@
 //  - FACTS, NOT WORDS. A person's own page may add only the kinds kode's page sees (FROM_PAGE), and each is a kind and
 //    a few cleaned facts (tidy): there is no field a conversation's words could travel in. The one kind with words
 //    is the line a presence left (left.mjs), added by the site itself.
-//  - BOUNDED. The newest KEEP for an account; one nobody cleared is let go after a month; so many a day from a
-//    page; and the same thing said again within ten minutes is the same notice, not another.
+//  - BOUNDED. The newest KEEP for an account; one nobody cleared is let go after a month, for every account (sweep:
+//    when the site starts and a few times a day); so many a day from a page; and the same thing said again within
+//    ten minutes is the same notice, not another. The same thing is the same kind, folder and outcome: an end that
+//    went wrong is not written over by one that went well.
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
@@ -22,6 +24,7 @@ export const KEEP = 100;
 export const LASTS = 30 * 24 * 60 * 60 * 1000;
 export const A_DAY = 200;
 export const SAME_MS = 10 * 60 * 1000;
+const SAME = ['where', 'text', 'ok', 'why', 'from'];   // the facts that make a thing itself (a later reset time does not)
 
 export function createNotices({ file = join(process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)), '.notices.json'), now = Date.now } = {}) {
   let all = {};   // uid → [ { id, t, kind, ...facts, seen? } ], oldest first
@@ -37,6 +40,15 @@ export function createNotices({ file = join(process.env.DATA_DIR || fileURLToPat
     return kept.length ? all[uid] : [];
   };
   const put = (uid, list) => { if (list.length) all[uid] = list; else delete all[uid]; return save(); };
+  // one more of something today, or false when that is enough. A full map lets go of other days' counts only, so
+  // one busy day cannot hand everyone a fresh allowance.
+  const within = (map, uid, t, max) => {
+    const day = Math.floor(t / 86400000), d = map.get(uid);
+    if (d && d.day === day) return ++d.n <= max;
+    if (map.size > 5000) { for (const [k, v] of map) if (v.day !== day) map.delete(k); if (map.size > 50_000) return false; }
+    map.set(uid, { day, n: 1 });
+    return true;
+  };
 
   return {
     // One more for this account. `page`: it came from their own page, which may say only so much, so often.
@@ -47,15 +59,12 @@ export function createNotices({ file = join(process.env.DATA_DIR || fileURLToPat
       const body = tidy(kind, facts);
       if (!body) return null;
       const list = mine(uid).slice(), t = now();
-      if (page) {   // (counted whether or not it turns out to be the same thing again: each one is a write)
-        const day = Math.floor(t / 86400000), d = days.get(uid);
-        if (!d || d.day !== day) { if (days.size > 5000) days.clear(); days.set(uid, { day, n: 1 }); }
-        else if (++d.n > A_DAY) return null;
-      }
-      const same = list.findLast((n) => n.kind === kind && (n.where || '') === (body.where || '') && !n.seen && t - n.t < SAME_MS && (kind !== 'word' || n.text === body.text));
+      if (page && !within(days, uid, t, A_DAY)) return null;   // (counted whether or not it turns out to be the same thing again: each one is a write)
+      const same = list.findLast((n) => n.kind === kind && !n.seen && t - n.t < SAME_MS && SAME.every((f) => n[f] === body[f]));
       if (same) {
-        const next = { id: same.id, t: same.t, kind, ...body };   // the newest facts (a later reset time), its first moment
-        list[list.indexOf(same)] = next;
+        // its newest facts (a later reset time) at its newest moment: a look that came before this does not mark it seen
+        const next = { id: same.id, t, kind, ...body };
+        list.splice(list.indexOf(same), 1); list.push(next);
         return put(uid, list) ? { ...next } : null;
       }
       const n = { id: randomBytes(9).toString('base64url'), t, kind, ...body };
@@ -78,6 +87,18 @@ export function createNotices({ file = join(process.env.DATA_DIR || fileURLToPat
       return next.length !== list.length && put(uid, next);
     },
     clear(uid) { return mine(uid).length ? put(uid, []) : true; },
+    // what is over a month old is let go, for every account: also one that never looks again → how many accounts it touched
+    sweep() {
+      let n = 0;
+      for (const uid of Object.keys(all)) {
+        const had = Array.isArray(all[uid]) ? all[uid] : [], kept = had.filter((x) => x && now() - x.t <= LASTS);
+        if (kept.length === had.length && Array.isArray(all[uid])) continue;
+        n += 1;
+        if (kept.length) all[uid] = kept; else delete all[uid];
+      }
+      if (n) save();
+      return n;
+    },
     // the account is closed (/api/me/delete asks this of every store)
     forget(uid) { days.delete(uid); if (who(uid) && Object.hasOwn(all, uid)) { delete all[uid]; save(); } },
   };
@@ -85,4 +106,6 @@ export function createNotices({ file = join(process.env.DATA_DIR || fileURLToPat
 
 // the site's own, and what /api/me/delete asks of every store
 export const notices = createNotices();
+notices.sweep();
+setInterval(() => notices.sweep(), 6 * 60 * 60 * 1000).unref();
 export function forgetNotices(uid) { notices.forget(uid); }

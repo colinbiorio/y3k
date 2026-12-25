@@ -9,7 +9,7 @@ const DIR = mkdtempSync(join(tmpdir(), 'y3k-notices-'));
 process.env.DATA_DIR = DIR;   // (the site's own store is made when the file is read: it must not look at a real one)
 const { createNotices, KEEP, LASTS, A_DAY, SAME_MS } = await import('../notices.mjs');
 const { tidy, sayOf, fromOf, inKode, clock, plain, KINDS, FROM_PAGE, WHERE_MAX, TEXT_MAX, KODE_TELLS, kodeTells, setKodeTells } = await import('../src/notice-words.mjs');
-const { createAway, ASK_MS, IDLE_MS } = await import('../src/code/away.mjs');
+const { createAway, sharedTouch, ASK_MS, SETTLE_MS, IDLE_MS, CHECK_MS, AGAIN_MS, TRIES, TOUCH_KEY } = await import('../src/code/away.mjs');
 
 const ROOT = new URL('../', import.meta.url);
 const read = (f) => readFileSync(new URL(f, ROOT), 'utf8');
@@ -23,6 +23,7 @@ await ok('a notice from kode is a kind and a few facts: there is no field a conv
   assert.deepEqual(tidy('kode.limit', { where: 'a', until: T0, auto: true, why: 'errors' }), { where: 'a', until: T0, auto: true });
   assert.deepEqual(tidy('kode.done', { ok: false, where: 7 }), { where: '7', ok: false });
   assert.deepEqual(tidy('kode.done', { ok: 'no' }), {});
+  assert.deepEqual(tidy('kode.ask', { where: { toString: 0 } }), {}); assert.deepEqual(tidy('kode.ask', { where: ['a'] }), {}); assert.equal(tidy('word', { text: { toString: 0 } }), null);
   for (const k of FROM_PAGE) assert.ok(!KINDS[k].includes('text') && !KINDS[k].includes('name'), k + ' could carry words');
   assert.deepEqual(FROM_PAGE.sort(), Object.keys(KINDS).filter((k) => k !== 'word').sort());
 });
@@ -90,16 +91,22 @@ await ok('the same thing said again within ten minutes is the same notice, with 
   const a = s.add('u-wren', 'kode.limit', { where: 'p', until: T0 + 3600000 }, { page: true });
   now += SAME_MS - 1;
   const b = s.add('u-wren', 'kode.limit', { where: 'p', until: T0 + 7200000, auto: true }, { page: true });
-  assert.deepEqual([b.id, b.t, b.until, b.auto], [a.id, a.t, T0 + 7200000, true]);
+  assert.deepEqual([b.id, b.t, b.until, b.auto], [a.id, now, T0 + 7200000, true], 'its newest facts, at its newest moment');
+  assert.equal(s.seen('u-wren', a.t), 0, 'a look that came before its newest facts marked it seen');
   assert.equal(s.list('u-wren').length, 1);
   s.add('u-wren', 'kode.limit', { where: 'another folder' }, { page: true });   // another folder is another notice
   s.add('u-wren', 'kode.ask', { where: 'p' }, { page: true });                  // and another kind
   assert.equal(s.list('u-wren').length, 3);
-  now += 2;
-  s.add('u-wren', 'kode.limit', { where: 'p' }, { page: true });                // and so is one after the ten minutes
+  now += SAME_MS + 1;
+  s.add('u-wren', 'kode.limit', { where: 'p' }, { page: true });                // and so is one ten minutes after it was last said
   assert.equal(s.list('u-wren').length, 4);
   s.seen('u-wren'); s.add('u-wren', 'kode.limit', { where: 'p' }, { page: true });   // and one after they looked
   assert.equal(s.list('u-wren').length, 5); assert.equal(s.unread('u-wren'), 1);
+  s.clear('u-wren');
+  // a different outcome is another thing: an end that went wrong is not written over by one that went well
+  s.add('u-wren', 'kode.done', { where: 'p', ok: false }, { page: true }); now += 1000; s.add('u-wren', 'kode.done', { where: 'p' }, { page: true });
+  s.add('u-wren', 'kode.paused', { where: 'p', why: 'errors' }, { page: true }); s.add('u-wren', 'kode.paused', { where: 'p', why: 'ended' }, { page: true });
+  assert.deepEqual(s.list('u-wren').map((n) => [n.kind, n.ok, n.why]), [['kode.paused', undefined, 'ended'], ['kode.paused', undefined, 'errors'], ['kode.done', undefined, undefined], ['kode.done', false, undefined]]);
   s.clear('u-wren');
 });
 await ok('bounded: the newest hundred, a month, and so many a day from a page', () => {
@@ -118,6 +125,10 @@ await ok('bounded: the newest hundred, a month, and so many a day from a page', 
   assert.ok(s.add('u-wren', 'kode.ask', { where: 'the site itself' }), 'the site\'s own are not counted as a page\'s');
   now += 86400000; assert.ok(s.add('u-wren', 'kode.ask', { where: 'tomorrow' }, { page: true }));
   s.forget('u-wren'); assert.deepEqual(s.list('u-wren'), []); assert.equal(make().unread('u-wren'), 0); assert.ok(make().unread('u-moss') > 0);
+  // the month is kept for an account that never looks again too: the sweep, and nothing of anyone else's goes with it
+  s.add('u-gone', 'kode.ask', { where: 'old' }); now += LASTS - 10; s.add('u-moss', 'kode.ask', { where: 'kept' }); now += 20;
+  assert.ok(readFileSync(FILE, 'utf8').includes('u-gone')); assert.ok(s.sweep() >= 1); assert.equal(s.sweep(), 0);
+  const disk = readFileSync(FILE, 'utf8'); assert.ok(!disk.includes('u-gone') && disk.includes('"where":"kept"'));
 });
 
 // --- how it is said --------------------------------------------------------------------------------------------------
@@ -125,7 +136,7 @@ await ok('every kind has its sentence, in the reader\'s own clock', () => {
   const at = new Date(2026, 11, 24, 0, 7).getTime(), later = new Date(2026, 11, 24, 1, 0).getTime();
   const say = (kind, f = {}) => sayOf({ kind, t: at, ...f }, T0);
   assert.equal(say('kode.ask'), 'The coder is waiting for your answer.');
-  assert.equal(say('kode.limit', { until: later, auto: true }), 'The work reached your plan\'s limit. Keep going carries on at 1:00 AM.');
+  assert.equal(say('kode.limit', { until: later, auto: true }), 'The work reached your plan\'s limit. It carries on by itself at 1:00 AM.');
   assert.equal(say('kode.limit', { until: later }), 'The work reached your plan\'s limit, which lifts at 1:00 AM.');
   assert.equal(say('kode.limit'), 'The work reached your plan\'s limit.');
   assert.match(say('kode.paused', { why: 'errors' }), /three turns of its own failed/);
@@ -147,95 +158,215 @@ await ok('a time is short today, has its day this week, and its date before that
   assert.equal(clock(new Date(2026, 11, 3, 21, 30).getTime(), T0), 'Dec 3, 9:30 PM');
 });
 
-// --- when kode's page sends one ----------------------------------------------------------------------------------------
-// One page: its clock, whether it is shown, what it posts.
-function page({ hidden = false } = {}) {
-  const sent = []; let t = T0, timers = [];
-  const away = createAway({
-    now: () => t, hidden: () => p.hidden, post: (kind, facts) => { sent.push({ kind, ...facts }); },
+// --- when kode's page tells --------------------------------------------------------------------------------------------
+// One page: its clock, whether it is shown, what it asks the site to keep (and whether the site takes it).
+const tick = () => new Promise((r) => setImmediate(r));
+function page({ hidden = false, shared = null } = {}) {
+  const p = { hidden, sent: [], ok: true }; let t = T0, timers = [];
+  p.away = createAway({
+    now: () => t, hidden: () => p.hidden, shared, post: (kind, facts) => { p.sent.push({ kind, ...facts }); return p.ok; },
     later: (fn, ms) => { const x = { fn, at: t + ms }; timers.push(x); return x; }, never: (x) => { timers = timers.filter((y) => y !== x); },
   });
-  const p = { hidden, sent, away, pass(ms) { t += ms; for (const x of timers.filter((y) => y.at <= t)) { timers = timers.filter((y) => y !== x); x.fn(); } } };
+  // time passes: every look that falls due on the way is made at its own moment, and what it began is let finish
+  p.pass = async (ms) => {
+    const end = t + ms;
+    for (;;) {
+      await tick();
+      const next = timers.filter((x) => x.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      timers = timers.filter((x) => x !== next); t = Math.max(t, next.at); next.fn();
+    }
+    t = end; await tick();
+  };
+  p.hear = async (e, st, o) => { p.away.heard(e, st, o); await tick(); };
+  p.touch = () => p.away.touched();
+  p.now = () => t;
   return p;
 }
-const S = (over = {}) => ({ where: 'p-vs-np', waiting: false, keep: null, hands: false, ...over });
-await ok('a coder left waiting is told once it has waited a minute, and only while they are away', () => {
+const S = (over = {}) => ({ where: 'p-vs-np', waiting: false, hands: false, keep: null, keepWhere: 'p-vs-np', goesOn: false, wake: null, ...over });
+const K = (o = {}) => S({ keep: { on: true, sid: 'a', paused: null, waiting: null, ...o } });
+const ASK = { kind: 'kode.ask', where: 'p-vs-np' };
+
+await ok('a coder left waiting is told once it has waited a minute, once, and only while they are away', async () => {
   const p = page({ hidden: true });
-  p.away.heard({ type: 'permission.request' }, S({ waiting: true }));
-  p.pass(ASK_MS - 1); assert.deepEqual(p.sent, []);
-  p.pass(1); assert.deepEqual(p.sent, [{ kind: 'kode.ask', where: 'p-vs-np' }]);
-  p.away.heard({ type: 'question.request' }, S({ waiting: true })); p.pass(ASK_MS * 3);
+  await p.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true }));
+  await p.pass(ASK_MS - 1); assert.deepEqual(p.sent, []);
+  await p.pass(1); assert.deepEqual(p.sent, [ASK]);
+  await p.hear({ type: 'question.request', sid: 'a' }, S({ waiting: true })); await p.pass(ASK_MS * 3);
   assert.equal(p.sent.length, 1, 'one waiting, told once');
   // answered before the minute: nothing
   const q = page({ hidden: true });
-  q.away.heard({ type: 'permission.request' }, S({ waiting: true })); q.pass(ASK_MS / 2);
-  q.away.heard({ type: 'permission.resolved' }, S({ waiting: false })); q.pass(ASK_MS * 2);
+  await q.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true })); await q.pass(ASK_MS / 2);
+  await q.hear({ type: 'permission.resolved', sid: 'a' }, S()); await q.pass(ASK_MS * 2);
   assert.deepEqual(q.sent, []);
-  // and they are here, looking: nothing
-  const r = page({ hidden: false });
-  r.away.touched(); r.away.heard({ type: 'permission.request' }, S({ waiting: true })); r.pass(ASK_MS);
+  // they are here, looking: nothing. Then they leave it shown and untouched, and it still waits: told then, once.
+  // (seeing a card does not answer it: this is the one thing their being there does not settle)
+  const r = page();
+  r.touch(); await r.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true })); await r.pass(ASK_MS);
   assert.deepEqual(r.sent, []);
-  // ...and then they leave it, shown and untouched (the app's window, nobody at it), and it still waits: told then, once
-  r.pass(IDLE_MS); assert.deepEqual(r.sent, [{ kind: 'kode.ask', where: 'p-vs-np' }]);
-  r.pass(ASK_MS * 5); assert.equal(r.sent.length, 1);
-  // answered, and another one waits: that is another
-  r.away.heard({ type: 'permission.resolved' }, S({ waiting: false }));
-  r.away.heard({ type: 'permission.request' }, S({ waiting: true, where: 'other' })); r.pass(ASK_MS);
-  assert.deepEqual(r.sent[1], { kind: 'kode.ask', where: 'other' });
+  await r.pass(IDLE_MS); assert.deepEqual(r.sent, [ASK]);
+  await r.pass(ASK_MS * 5); assert.equal(r.sent.length, 1);
 });
-await ok('the plan\'s limit, a dropped connection and a pause of keep going are told as they begin, once each', () => {
-  const p = page({ hidden: true });
-  const lim = { on: true, waiting: { reason: 'limit', until: T0 + 3600000 } };
-  p.away.heard({ type: 'keep.changed' }, S({ keep: lim })); p.away.heard({ type: 'keep.changed' }, S({ keep: lim }));
-  assert.deepEqual(p.sent, [{ kind: 'kode.limit', where: 'p-vs-np', until: T0 + 3600000, auto: true }]);
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, waiting: { reason: 'net', until: T0 + 60000 } } }));
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, waiting: { reason: 'net', until: T0 + 120000 } } }));
-  assert.deepEqual(p.sent.slice(1), [{ kind: 'kode.net', where: 'p-vs-np', until: T0 + 60000 }]);
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, paused: 'errors' } }));
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, paused: 'stopped' } }));   // their own stop: they know
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, paused: 'ended' } }));
-  assert.deepEqual(p.sent.slice(2), [{ kind: 'kode.paused', where: 'p-vs-np', why: 'errors' }, { kind: 'kode.paused', where: 'p-vs-np', why: 'ended' }]);
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, waiting: { reason: 'idle', until: T0 } } }));
-  assert.equal(p.sent.length, 4, 'choosing what to do next is not news');
+await ok('waiting is each conversation\'s own: the one still waiting is named, and one that asks later is told too', async () => {
+  const p = page();
+  await p.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true, where: 'alpha' }));
+  await p.pass(30_000); await p.hear({ type: 'permission.request', sid: 'b' }, S({ waiting: true, where: 'beta' }));
+  await p.pass(10_000); p.touch(); await p.hear({ type: 'permission.resolved', sid: 'a' }, S({ where: 'alpha' }));   // they answer alpha, and leave
+  await p.pass(IDLE_MS + CHECK_MS);
+  assert.deepEqual(p.sent, [{ kind: 'kode.ask', where: 'beta' }], 'the one answered was told, or the one still waiting was not');
+  await p.hear({ type: 'permission.request', sid: 'c' }, S({ waiting: true, where: 'gamma' })); await p.pass(ASK_MS + CHECK_MS);
+  assert.deepEqual(p.sent[1], { kind: 'kode.ask', where: 'gamma' }, 'a coder that asks after another was told is never told');
+  // a card open in one conversation does not swallow another's end
+  await p.hear({ type: 'turn.ended', sid: 'd', status: 'success' }, S({ where: 'delta' })); await p.pass(SETTLE_MS + CHECK_MS);
+  assert.deepEqual(p.sent[2], { kind: 'kode.done', where: 'delta' });
 });
-await ok('a turn that ends is told only when nothing carries on by itself; a sleep is told with its times', () => {
+await ok('what begins just after they walk out is still told; what they were there for is not, then or later', async () => {
+  const lim = K({ waiting: { reason: 'limit', until: T0 + 3600e3 } });
+  const p = page();
+  p.touch();                                                   // a line sent, the room left, the page still showing
+  await p.pass(5000); await p.hear({ type: 'keep.changed' }, lim);
+  await p.pass(60_000); assert.deepEqual(p.sent, [], 'told while they may still be there');
+  await p.pass(IDLE_MS); assert.deepEqual(p.sent, [{ kind: 'kode.limit', where: 'p-vs-np', until: T0 + 3600e3, auto: true }]);
+  const q = page();
+  await q.hear({ type: 'keep.changed' }, lim);
+  await q.pass(10_000); q.touch(); await q.pass(IDLE_MS * 3); q.hidden = true; await q.pass(IDLE_MS);
+  await q.hear({ type: 'keep.changed' }, lim); await q.pass(IDLE_MS);
+  assert.deepEqual(q.sent, [], 'they were at the page after it began: they saw it');
+});
+await ok('keep going: a limit or a dropped connection is told once for as long as it lasts, a pause is told, their own stop is not', async () => {
   const p = page({ hidden: true });
-  p.away.heard({ type: 'turn.ended', status: 'success' }, S({ keep: { on: true } }));
-  assert.deepEqual(p.sent, []);
-  p.away.heard({ type: 'turn.ended', status: 'success' }, S());
-  p.away.heard({ type: 'turn.ended', status: 'error' }, S({ where: 'other' }));
-  assert.deepEqual(p.sent, [{ kind: 'kode.done', where: 'p-vs-np' }, { kind: 'kode.done', where: 'other', ok: false }]);
-  p.away.heard({ type: 'turn.ended', status: 'success' }, S({ waiting: true }));   // it ended on a question: that is told as one
-  assert.equal(p.sent.length, 2);
-  p.away.heard({ type: 'notice', code: 'slept', from: T0 - 7200000, to: T0 - 60000 }, S());
-  assert.deepEqual(p.sent[2], { kind: 'kode.slept', from: T0 - 7200000, to: T0 - 60000 });
-  p.away.heard({ type: 'notice', code: 'slept' }, S()); p.away.heard({ type: 'notice', code: 'other', from: 1, to: 2 }, S());
-  assert.deepEqual(p.sent.slice(3), [{ kind: 'kode.slept' }], 'an engine that does not say when is told without times; another notice is not told');
-  // refused by the plan's limit with nothing to carry on: said as that, and its turn's end is not said again
+  const net = (n) => K({ waiting: { reason: 'net', until: T0 + n * 600e3 } });
+  await p.hear({ type: 'keep.changed' }, net(1));
+  assert.deepEqual(p.sent, [{ kind: 'kode.net', where: 'p-vs-np', until: T0 + 600e3 }]);
+  // a night without the provider: each retry lets the wait go, sends its line, fails and waits again
+  for (let i = 2; i < 8; i++) {
+    await p.hear({ type: 'keep.changed' }, K());
+    await p.hear({ type: 'turn.started', sid: 'a' }, K()); await p.hear({ type: 'turn.ended', sid: 'a', status: 'error' }, K());
+    await p.hear({ type: 'keep.changed' }, net(i)); await p.pass(600e3);
+  }
+  assert.equal(p.sent.length, 1, 'one outage was told at every retry');
+  await p.pass(AGAIN_MS); await p.hear({ type: 'keep.changed' }, K()); await p.hear({ type: 'keep.changed' }, net(60));
+  assert.equal(p.sent.length, 2, 'hours on, it is said once more');
+  // it ends well, and the next one is another
+  await p.hear({ type: 'turn.started', sid: 'a' }, K()); await p.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, K({ waiting: { reason: 'idle', until: 1 } }));
+  await p.hear({ type: 'keep.changed' }, K({ waiting: { reason: 'limit', until: T0 + 9e6 } }));
+  assert.deepEqual(p.sent[2], { kind: 'kode.limit', where: 'p-vs-np', until: T0 + 9e6, auto: true });
+  await p.hear({ type: 'keep.changed' }, K({ paused: 'errors' })); await p.hear({ type: 'keep.changed' }, K({ paused: 'errors' }));
+  await p.hear({ type: 'keep.changed' }, K({ paused: 'stopped' }));   // their own stop: they know
+  await p.hear({ type: 'keep.changed' }, K({ paused: 'ended' }));
+  assert.deepEqual(p.sent.slice(3), [{ kind: 'kode.paused', where: 'p-vs-np', why: 'errors' }, { kind: 'kode.paused', where: 'p-vs-np', why: 'ended' }]);
+  await p.hear({ type: 'keep.changed' }, K({ waiting: { reason: 'idle', until: 5 } })); await p.hear({ type: 'keep.changed' }, K({ waiting: { reason: 'step', until: 5 } }));
+  await p.pass(IDLE_MS); assert.equal(p.sent.length, 5, 'choosing what to do next, or stepping down a model, is not news');
+});
+await ok('a turn that ends is told when nothing carries it on, and keep going carries on one conversation only', async () => {
+  const idle = { on: true, sid: 'a', paused: null, waiting: { reason: 'idle', until: T0 + 9 } };
+  const p = page({ hidden: true });
+  // its own conversation, whichever of the two events comes first
+  await p.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, K()); await p.hear({ type: 'keep.changed' }, S({ keep: idle }));
+  await p.hear({ type: 'turn.started', sid: 'a' }, S({ keep: idle })); await p.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, S({ keep: idle }));
+  await p.pass(SETTLE_MS + CHECK_MS); assert.deepEqual(p.sent, []);
+  // another conversation's end; its own when it leaves the end to them (an error that is neither the network nor the
+  // limit); and any end while it is paused
+  await p.hear({ type: 'turn.ended', sid: 'b', status: 'success' }, S({ where: 'other', keep: idle }));
+  await p.hear({ type: 'turn.started', sid: 'a' }, S({ keep: idle })); await p.hear({ type: 'turn.ended', sid: 'a', status: 'error' }, K());
+  await p.hear({ type: 'turn.ended', sid: 'c', status: 'success' }, S({ where: 'third', keep: { ...idle, paused: 'hands' } }));
+  await p.pass(SETTLE_MS - 1); assert.deepEqual(p.sent, [], 'told before anything had the time to carry it on');
+  await p.pass(CHECK_MS);
+  assert.deepEqual(p.sent, [{ kind: 'kode.done', where: 'other' }, { kind: 'kode.done', where: 'p-vs-np', ok: false }, { kind: 'kode.done', where: 'third' }]);
+  // told once for that turn; the next turn's end is another
+  await p.hear({ type: 'turn.ended', sid: 'b', status: 'success' }, S({ where: 'other' })); await p.pass(CHECK_MS * 2); assert.equal(p.sent.length, 3);
+  await p.hear({ type: 'turn.started', sid: 'b' }, S({ where: 'other' })); await p.hear({ type: 'turn.ended', sid: 'b', status: 'success' }, S({ where: 'other' }));
+  await p.pass(CHECK_MS * 2); assert.equal(p.sent.length, 4);
+  // not their own stop, not an end on a question (told as one), not while a task of it works on in the background
   const q = page({ hidden: true });
-  q.away.heard({ type: 'turn.started' }, S());
-  q.away.heard({ type: 'usage.limits', status: 'rejected' }, S()); q.away.heard({ type: 'usage.limits', status: 'rejected' }, S());
-  q.away.heard({ type: 'turn.ended', status: 'error' }, S());
-  assert.deepEqual(q.sent, [{ kind: 'kode.limit', where: 'p-vs-np' }]);
-  q.away.heard({ type: 'usage.limits', status: 'rejected' }, S({ keep: { on: true } }));   // keep going says its own, with the time
-  q.away.heard({ type: 'usage.limits', status: null }, S());                               // (a reading of the windows is not a refusal)
-  assert.equal(q.sent.length, 1);
+  await q.hear({ type: 'turn.ended', sid: 'a', status: 'interrupted' }, S());
+  await q.hear({ type: 'turn.ended', sid: 'b', status: 'success' }, S({ goesOn: true }));
+  await q.hear({ type: 'turn.ended', sid: 'c', status: 'success' }, S({ waiting: true, where: 'asks' }));
+  await q.pass(ASK_MS + CHECK_MS); assert.deepEqual(q.sent, [{ kind: 'kode.ask', where: 'asks' }]);
 });
-await ok('nothing is told of what was played back, of the hands, or while they are here', () => {
+await ok('the plan\'s limit is decided at the turn\'s end, for its own conversation; a line armed for the reset is said', async () => {
   const p = page({ hidden: true });
-  p.away.heard({ type: 'turn.ended', status: 'success' }, S(), { late: true });
-  p.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, paused: 'errors' } }), { late: true });
-  p.away.heard({ type: 'turn.ended', status: 'success' }, S({ hands: true }));
-  p.away.heard({ type: 'permission.request' }, S({ waiting: true, hands: true })); p.pass(ASK_MS * 2);
-  assert.deepEqual(p.sent, []);
-  const q = page({ hidden: false });
-  q.away.touched();
-  q.away.heard({ type: 'turn.ended', status: 'success' }, S());
-  q.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, waiting: { reason: 'limit', until: T0 + 5 } } }));
-  assert.deepEqual(q.sent, []);
-  // (what was not told because they were here is not told later either: they saw it)
-  q.hidden = true; q.away.heard({ type: 'keep.changed' }, S({ keep: { on: true, waiting: { reason: 'limit', until: T0 + 5 } } }));
-  assert.deepEqual(q.sent, []);
+  // refused, and the turn ends in an error: the limit. Refused on one model, went on on the next and ended well: finished.
+  await p.hear({ type: 'turn.started', sid: 'a' }, S()); await p.hear({ type: 'usage.limits', sid: 'a', status: 'rejected' }, S()); await p.hear({ type: 'usage.limits', sid: 'a', status: 'rejected' }, S());
+  await p.hear({ type: 'turn.started', sid: 'b' }, S({ where: 'other' })); await p.hear({ type: 'usage.limits', sid: 'b', status: 'rejected' }, S({ where: 'other' }));
+  await p.hear({ type: 'usage.limits', sid: 'b', status: null }, S({ where: 'other' }));   // (a reading of the windows is not a refusal)
+  await p.hear({ type: 'turn.ended', sid: 'b', status: 'success' }, S({ where: 'other' }));
+  await p.hear({ type: 'turn.ended', sid: 'a', status: 'error' }, S());
+  await p.pass(SETTLE_MS + CHECK_MS);
+  assert.deepEqual(p.sent, [{ kind: 'kode.done', where: 'other' }, { kind: 'kode.limit', where: 'p-vs-np' }]);
+  // its line is armed for the reset (known at the end, or a moment after it): it carries on by itself, and that is said
+  await p.hear({ type: 'turn.started', sid: 'c' }, S({ where: 'c' })); await p.hear({ type: 'turn.ended', sid: 'c', status: 'error' }, S({ where: 'c', wake: { state: 'armed', until: T0 + 7e6 } }));
+  await p.hear({ type: 'turn.started', sid: 'd' }, S({ where: 'd' })); await p.hear({ type: 'turn.ended', sid: 'd', status: 'error' }, S({ where: 'd' }));
+  await p.hear({ type: 'wake.changed', sid: 'd', state: 'armed', resetsAt: T0 + 8e6 }, S({ where: 'd' }));
+  await p.hear({ type: 'wake.changed', sid: 'e', state: 'armed', until: 5 }, S({ where: 'e' }));   // (nothing was ending there)
+  await p.pass(SETTLE_MS + CHECK_MS);
+  assert.deepEqual(p.sent.slice(2), [{ kind: 'kode.limit', where: 'c', until: T0 + 7e6, auto: true }, { kind: 'kode.limit', where: 'd', until: T0 + 8e6, auto: true }]);
+  // keep going takes the same refusal over: one notice, with when it carries on
+  const q = page({ hidden: true });
+  await q.hear({ type: 'turn.started', sid: 'a' }, K()); await q.hear({ type: 'usage.limits', sid: 'a', status: 'rejected' }, K());
+  await q.hear({ type: 'turn.ended', sid: 'a', status: 'error' }, K()); await q.hear({ type: 'keep.changed' }, K({ waiting: { reason: 'limit', until: T0 + 6e6 } }));
+  await q.pass(SETTLE_MS + CHECK_MS);
+  assert.deepEqual(q.sent, [{ kind: 'kode.limit', where: 'p-vs-np', until: T0 + 6e6, auto: true }]);
+});
+await ok('a conversation that dies in the middle of a turn is told; a sleep is told, each one, with its times when they are known', async () => {
+  const p = page({ hidden: true });
+  await p.hear({ type: 'turn.started', sid: 'a' }, S()); await p.hear({ type: 'session.ended', sid: 'a', reason: 'crashed' }, S());
+  await p.hear({ type: 'turn.started', sid: 'b' }, S({ where: 'b' })); await p.hear({ type: 'session.ended', sid: 'b', reason: 'stopped' }, S({ where: 'b' }));   // their own stop
+  await p.hear({ type: 'session.ended', sid: 'c', reason: 'crashed' }, S({ where: 'c' }));   // (no turn was under way)
+  await p.hear({ type: 'turn.started', sid: 'd' }, K({ sid: 'd' })); await p.hear({ type: 'session.ended', sid: 'd', reason: 'crashed' }, K({ sid: 'd', waiting: { reason: 'restart', until: 9 } }));   // (keep going picks it up)
+  await p.pass(SETTLE_MS + CHECK_MS);
+  assert.deepEqual(p.sent, [{ kind: 'kode.done', where: 'p-vs-np', ok: false }]);
+  await p.hear({ type: 'notice', code: 'slept', sid: 'a', from: T0 - 7200e3, to: T0 - 60e3 }, S());
+  await p.hear({ type: 'notice', code: 'slept', sid: 'b', from: T0 - 7200e3, to: T0 - 60e3 }, S());   // (said in each conversation: one sleep)
+  await p.hear({ type: 'notice', code: 'slept', sid: 'a' }, S()); await p.hear({ type: 'notice', code: 'other', from: 1, to: 2 }, S());
+  assert.deepEqual(p.sent.slice(1), [{ kind: 'kode.slept', from: T0 - 7200e3, to: T0 - 60e3 }, { kind: 'kode.slept' }]);
+});
+await ok('what is played back says only whether a coder waits now; never the hands; a telling the site did not take is tried again', async () => {
+  const p = page({ hidden: true });
+  await p.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, S(), { late: true });
+  await p.hear({ type: 'keep.changed' }, K({ paused: 'errors' }), { late: true });
+  await p.hear({ type: 'turn.ended', sid: 'h', status: 'success' }, S({ hands: true }));
+  await p.hear({ type: 'permission.request', sid: 'h' }, S({ waiting: true, hands: true }));
+  await p.pass(ASK_MS * 2); assert.deepEqual(p.sent, []);
+  // a card that was open when the page was loaded waits all the same; one answered in what was played back does not
+  await p.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true }), { late: true });
+  await p.hear({ type: 'permission.request', sid: 'b' }, S({ waiting: true, where: 'other' }), { late: true });
+  await p.hear({ type: 'permission.resolved', sid: 'b' }, S({ where: 'other' }), { late: true });
+  await p.pass(ASK_MS + CHECK_MS); assert.deepEqual(p.sent, [ASK]);
+  // the site does not take it (it is restarting): asked again at the next look, until it does; given up after a few
+  const q = page({ hidden: true }); q.ok = false;
+  await q.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true })); await q.pass(ASK_MS + CHECK_MS);
+  assert.equal(q.sent.length, 2); q.ok = true; await q.pass(CHECK_MS); assert.equal(q.sent.length, 3);
+  await q.pass(ASK_MS * 5); assert.equal(q.sent.length, 3, 'told again after the site had kept it');
+  const r = page({ hidden: true }); r.ok = false;
+  await r.hear({ type: 'permission.request', sid: 'a' }, S({ waiting: true })); await r.pass(ASK_MS * 10);
+  assert.equal(r.sent.length, TRIES);
+  const z = page({ hidden: true }); z.away = createAway({ now: z.now, hidden: () => true, post: () => { throw new Error('no site'); }, later: () => 0, never: () => {} });
+  await z.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, S());   // (a telling that throws is not an error of the page's)
+});
+await ok('away is asked of every tab of kode, and a line of their own is a touch', async () => {
+  const kept = new Map(), store = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)) };
+  // this tab is hidden, and they are at kode in another: nothing is told while that one is touched
+  const p = page({ hidden: true, shared: sharedTouch(store) });
+  await p.pass(30_000); kept.set(TOUCH_KEY, String(p.now()));
+  await p.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, S());
+  await p.pass(IDLE_MS - 30_000); assert.deepEqual(p.sent, []);
+  await p.pass(30_000 + CHECK_MS); assert.deepEqual(p.sent, [{ kind: 'kode.done', where: 'p-vs-np' }], 'the other tab was left too');
+  // a touch here is kept for the others, not at every move of the pointer
+  const q = page({ shared: sharedTouch(store) });
+  await q.pass(20_000); q.touch(); const first = kept.get(TOUCH_KEY); await q.pass(3000); q.touch();
+  assert.equal(kept.get(TOUCH_KEY), first); assert.equal(Number(first), q.now() - 3000);
+  assert.equal(sharedTouch({ getItem() { throw new Error('none'); }, setItem() { throw new Error('none'); } }).get(), 0);
+  // hands-free: nothing is touched, and each line they say is their being there
+  const r = page();
+  await r.pass(IDLE_MS * 2);
+  await r.hear({ type: 'message.user', sid: 'a', text: 'go on', auto: 'keep' }, S());   // (keep going's own line is not theirs)
+  await r.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, S()); await r.pass(SETTLE_MS + CHECK_MS);
+  assert.equal(r.sent.length, 1);
+  await r.hear({ type: 'message.user', sid: 'a', text: 'and then?' }, S()); await r.hear({ type: 'turn.started', sid: 'a' }, S());
+  await r.hear({ type: 'turn.ended', sid: 'a', status: 'success' }, S()); await r.pass(30_000);
+  await r.hear({ type: 'message.user', sid: 'a', text: 'good' }, S()); await r.pass(IDLE_MS * 2);
+  assert.equal(r.sent.length, 1, 'a turn of the conversation they were having aloud was told');
 });
 
 await ok('kode tells nothing until its person turns it on, in the browser kode runs in', () => {
@@ -248,8 +379,19 @@ await ok('kode tells nothing until its person turns it on, in the browser kode r
   assert.equal(kodeTells(broken), false); assert.equal(setKodeTells(true, broken), false); assert.equal(kodeTells(null), false);
   // kode's page asks it before every one, and sends through the one road; the engine has no part in it
   const view = read('src/code/code-view.js');
-  assert.match(view, /const away = createAway\(\{ post: \(kind, facts\) => \{ if \(kodeTells\(\)\) link\?\.notice\?\.\(kind, facts\); \} \}\);/);
-  assert.equal(view.split('link?.notice?.(').length - 1, 1); assert.match(view, /\n    tellAway\(e, late\);\n/);
+  assert.match(view, /const away = createAway\(\{ post: \(kind, facts\) => \(kodeTells\(\) && link\?\.notice \? link\.notice\(kind, facts\) : true\), shared: sharedTouch\(\) \}\);/);
+  assert.equal(view.split('link.notice(').length - 1, 1); assert.match(view, /\n    tellAway\(e, late\);\n/);
+  // each conversation's own state goes to it: its cards, its folder, whether its work goes on by itself
+  const heard = view.slice(view.indexOf('function tellAway(e, late)'), view.indexOf('// (anything they do on the page says they are here'));
+  for (const w of ['waiting: !!of && of.waiting > 0,', 'hands: !!of?.hands,', 'keep: S.keep,', 'wake: ends ? S.wake.get(e.sid) || null : null,']) assert.ok(heard.includes(w), 'tellAway does not pass: ' + w);
+  // seen means opened or touched: the page's own look, once a minute or after kode posted, marks nothing
+  const bell = read('src/notices.js');
+  assert.match(bell, /async open\(g\) \{ grid = g; draw\(\); await refresh\(true\); \}/); assert.match(bell, /const look = \(\) => \(grid \? refresh\(false\) : ask\(null\)\);/);
+  assert.equal(bell.split("do: 'seen'").length - 1, 1, 'one place says they were seen'); assert.match(bell, /if \(mark\) await seenNow\(\);/);
+  assert.match(bell, /if \(marking \|\| !grid \|\| !unread \|\| !list\.length \|\| document\.visibilityState === 'hidden'\) return;/);
+  // the switch is the account's yes: it leaves the browser with the account
+  assert.match(read('src/brain.js'), /'y3k\.notices\.kode', 'y3k\.notices\.coder', 'y3k\.kode\.touched',/);
+  assert.match(read('.gitignore'), /^\.notices\.json$/m);
   const main = read('src/main.js'), at = main.indexOf('async notice(kind, facts = {})'), road = main.slice(at, main.indexOf('async list(', at));
   assert.ok(at > 0 && /body: JSON\.stringify\(\{ \.\.\.facts, as: account\.id, do: 'add', kind \}\)/.test(road), 'the page names its account, its kind and nothing over the facts');
   for (const f of ['engine.mjs', 'orb.mjs', 'keep.mjs', 'awake.mjs']) assert.ok(!/api\/notices/.test(read('y3k-code/' + f)), f + ' tells the site');
@@ -265,7 +407,10 @@ await ok('the door is its person\'s alone, says whose page asked, and lets a pag
   assert.ok(at > 0 && r.length < 3000);
   const o = ['sessionUser(req)', "return json(401, { error: 'sign in' })", 'forAnother(req, body?.as)', 'body?.as == null', "'Cache-Control': 'private, no-store'", 'notices.list(user.id)'].map((x) => r.indexOf(x));
   assert.ok(o.every((n, i) => n > 0 && (!i || n > o[i - 1])), 'the door\'s order: ' + o);
-  assert.match(r, /notices\.add\(user\.id, body\.kind, body, \{ page: true \}\)/);
+  assert.match(r, /notices\.add\(user\.id, body\.kind, \{ \.\.\.body, where: folder\(body\.where\) \}, \{ page: true \}\)/);
+  assert.match(r, /const folder = \(v\) => \(typeof v === 'string' && !\/\[\\\\\/\]\/\.test\(v\) && !looksSecret\(v\) \? v : undefined\);/);
+  assert.ok(!/readJsonBody\([^)]*\)\.catch/.test(r), 'a body it cannot read is answered with the pages\' word to reload');
+  assert.match(r, /typeof body\.upTo === 'number' \? body\.upTo : NaN/); assert.match(r, /typeof body\.id === 'string' \? body\.id : ''/);
   assert.equal(r.split('notices.add(').length - 1, 1);
   assert.ok(!/presence|handle/.test(r.replace(/\/\/.*$/gm, '')), 'the door takes nobody\'s name from the page');
   // the one kind with words is added by the site, for the presence's owner, from the line it already keeps

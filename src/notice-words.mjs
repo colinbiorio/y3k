@@ -20,7 +20,7 @@ export const WHYS = ['errors', 'ended'];
 // kind → the facts it may carry
 export const KINDS = {
   'kode.ask': ['where'],                      // the coder is waiting on an answer
-  'kode.limit': ['where', 'until', 'auto'],   // the plan's limit; `auto`: keep going carries on by itself then
+  'kode.limit': ['where', 'until', 'auto'],   // the plan's limit; `auto`: it carries on by itself then (keep going, or a line armed for the reset)
   'kode.paused': ['where', 'why'],            // keep going paused (WHYS)
   'kode.net': ['where', 'until'],             // the connection dropped; it tries again at `until`
   'kode.done': ['where', 'ok'],               // a turn ended and nothing carries on by itself
@@ -38,7 +38,7 @@ export const setKodeTells = (on, store = globalThis.localStorage) => { try { if 
 export const FROM_PAGE = Object.keys(KINDS).filter((k) => k.startsWith('kode.'));
 
 // one short line of plain characters: no controls, no marks that turn text round or hide it
-export const plain = (s, max) => [...String(s ?? '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+export const plain = (s, max) => [...(typeof s === 'string' || typeof s === 'number' ? String(s) : '').replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
 const when = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 1.5e12 && v < 4.2e12 ? Math.round(v) : null);
 
 // → the facts of one notice, cleaned, or null for what is not one. Anything it does not name is dropped.
@@ -83,7 +83,7 @@ export function sayOf(n, now = Date.now()) {
   switch (n?.kind) {
     case 'kode.ask': return 'The coder is waiting for your answer.';
     case 'kode.limit':
-      if (n.auto && n.until) return `The work reached your plan's limit. Keep going carries on at ${at(n.until)}.`;
+      if (n.auto && n.until) return `The work reached your plan's limit. It carries on by itself at ${at(n.until)}.`;
       if (n.until) return `The work reached your plan's limit, which lifts at ${at(n.until)}.`;
       return 'The work reached your plan\'s limit.';
     case 'kode.paused':

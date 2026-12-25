@@ -32,6 +32,8 @@ node_modules/
 .holograms.json.tmp
 .left.json
 .left.json.tmp
+.notices.json
+.notices.json.tmp
 .usage.json
 .usage.json.tmp
 .house.json
