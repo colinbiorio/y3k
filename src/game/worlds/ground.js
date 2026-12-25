@@ -5,6 +5,7 @@ import { anchorOf, clamp01, frameOf, tintAt } from '../earth/lay.mjs';
 import { STEEP, SWIM } from '../island/ground.js';
 import { levelled } from '../plinth.js';
 import { WORLDS, createRecipe, openSurvey, worldAt } from './recipe.mjs';
+import { moonRecipe } from './moons.mjs';
 
 export const FINE = 4, LIFT = 12000;         // LIFT: the anchor's own height in these numbers, so that no ground is under nought, where the water would be
 /** how far apart the anchors of a world are, degrees: some 60 km */
@@ -22,7 +23,7 @@ export function surveyOf(body, get = (f) => fetch(new URL(`./heights/${f}.y3w`, 
 
 /** recipe: a made world's (../stars/ground.mjs madeRecipe). One with a sea has it at nought, as the Earth's */
 export function createWorldGround({ world, lat, lon, survey, tint = null, rho = 1, recipe = null }) {
-  const B = worldAt(world), F = frameOf(lat, lon, B.R), C = recipe || createRecipe(world, survey), sea = !!B.sea, LIFTED = sea ? 0 : LIFT, datum = sea ? 0 : C.survey(lat, lon)[0], ll = [0, 0], out = [0, 0, 14], memo = new Map();
+  const B = worldAt(world), F = frameOf(lat, lon, B.R), C = recipe || (survey ? createRecipe(world, survey) : moonRecipe(world)), sea = !!B.sea, LIFTED = sea ? 0 : B.lift || LIFT, datum = sea ? 0 : C.survey(lat, lon)[0], ll = [0, 0], out = [0, 0, 14], memo = new Map();
   function corner(x, z, S) { F.from(x, z, ll); const s = C.survey(ll[0], ll[1]), h = s[0], b = s[1], f = C.fine(ll[0], ll[1], S, b, h); out[0] = h + f[0] - datum + LIFTED; out[1] = f[1]; return out; }
   const fine = (i, j) => { if (memo.size > 60000) memo.clear(); const k = i * 1048576 + j; let h = memo.get(k); if (h === undefined) { h = corner(i * FINE, j * FINE, FINE)[0]; memo.set(k, h); } return h; };
   // the stones about a point, in these metres; those of a stride and more are stood on, and walked round
@@ -60,8 +61,8 @@ export function createWorldGround({ world, lat, lon, survey, tint = null, rho = 
         F.from(x, z, ll); const [glow, white] = C.colour(ll[0], ll[1], y - LIFTED + datum, slope, col); cover[k] = fresh; cover[k + 1] = Math.min(255, slope * 255); cover[k + 2] = glow * 255; cover[k + 3] = white * 255;
         for (let n = 0; n < 3; n++) hue[k + n] = Math.min(255, Math.sqrt(clamp01(col[n])) * 255); return;
       }
-      F.from(x, z, ll); if (tint) tintAt(tint, ll[0], ll[1], col); else col.fill(0.3);
-      cover[k] = fresh; cover[k + 1] = C.survey(ll[0], ll[1])[1] * 255; for (let n = 0; n < 3; n++) hue[k + n] = Math.min(255, Math.sqrt(clamp01(col[n] * rho)) * 255);
+      F.from(x, z, ll); if (tint) tintAt(tint, ll[0], ll[1], col); else col.fill(0.3 / rho); for (let n = 0; n < 3; n++) col[n] *= rho;
+      cover[k] = fresh; cover[k + 1] = C.survey(ll[0], ll[1])[1] * 255; if (C.tone) cover[k + 2] = 255 * C.tone(ll[0], ll[1], y - LIFTED + datum, slope, col); for (let n = 0; n < 3; n++) hue[k + n] = Math.min(255, Math.sqrt(clamp01(col[n])) * 255);
     },
   };
   return g;

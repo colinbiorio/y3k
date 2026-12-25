@@ -3,12 +3,15 @@
 // the dust, with craters down to a hand's breadth; the stones; and the sky, which is the true one: the Sun where it is at this
 // instant, over the horizon or under it, and the worlds that hang there at their own size and phase.
 import * as THREE from 'three';
+import { createDust } from './dust.js';
+import { siteOf } from '../space/site.mjs';
 import { DROPS, createDrops } from '../rings.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
 import { RINGS } from '../earth/lay.mjs';
 import { NOISE, SKY_VERT, seaMaterial, tintFor } from '../earth/land.js';
 import { MOON_MAPS } from '../solar/moonmaps.js';
 import { GLOBE_MAPS } from '../solar/globemaps.js';
+import { RING, ringStrip } from '../solar/globes.js';
 import { when } from '../solar/clock.js';
 import { createSol } from '../space/sol.mjs';
 import { groundWay } from '../space/way.mjs';
@@ -18,7 +21,7 @@ import { TALL } from './ground.js';
 const SOLAR = '../solar/', FAR = 900;
 const mapOf = (id) => (id === 'earth' ? { url: '../space/maps/earth.jpg', rho: 1 } : id === 'moon' ? { url: SOLAR + MOON_MAPS.albedo.file, rho: MOON_MAPS.RHO_MAX, mean: MOON_MAPS.rhoMean } : GLOBE_MAPS[id]?.file ? { url: SOLAR + GLOBE_MAPS[id].file, rho: GLOBE_MAPS[id].RHO_MAX, mean: GLOBE_MAPS[id].rhoMean } : null);
 /** the colours of a world round a place, as numbers (../earth/lay.mjs tintAt), and what a full white in them reflects */
-export async function groundTint(body, lat, lon) { const M = mapOf(body); return { tint: await tintFor(lat, lon, M.url, Math.min(40, 300000 / (WORLDS[body].R * Math.PI / 180))), rho: M.rho }; }
+export async function groundTint(body, lat, lon) { const M = mapOf(body); if (!M) return { tint: null, rho: 1 }; return { tint: await tintFor(lat, lon, M.url, Math.min(40, 300000 / (WORLDS[body].R * Math.PI / 180))), rho: M.rho }; }
 
 const SKY = `varying vec3 vDir; uniform vec3 uZenith, uHorizon, uDusk, uSun, uSunCol; uniform float uStars, uAir, uDip, uSunR, uDay;
 float h1(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -128,15 +131,17 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
   const sys = over ? over.sys : createSol(), self = over ? over.id : id, hung = new Map(), ballGeo = new THREE.SphereGeometry(1, 48, 32), W3 = new THREE.Vector3(); geos.push(ballGeo); let skyT = -1e9, sunUp = 1, glow = 0;
   const loader = new THREE.TextureLoader(), white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; geos.push(white);
   function ball(b) {
-    let o = hung.get(b.id); if (o) return o; const M = over ? null : mapOf(b.id), u = { uMap: { value: white }, uRho: { value: M ? M.rho : over ? 1 : 0.3 }, uTurn: { value: new THREE.Matrix3() }, uTo: V3(), uFade: { value: 1 }, uHorizon: U.uHorizon, uK: { value: 5 } };
+    let o = hung.get(b.id); if (o) return o; const M = over ? null : mapOf(b.id), bare = !over && !M && GLOBE_MAPS[b.id]?.rhoMean, u = { uHue: V3(bare || [1, 1, 1]), uMap: { value: white }, uRho: { value: M ? M.rho : 1 }, uTurn: { value: new THREE.Matrix3() }, uTo: V3(), uFade: { value: CLEAR ** 2 }, uHorizon: U.uHorizon, uK: { value: 5 } };
     const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, fog: false, vertexShader: 'varying vec3 vN; void main() { vN = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
-      fragmentShader: 'varying vec3 vN; uniform sampler2D uMap; uniform float uRho, uFade, uK; uniform mat3 uTurn; uniform vec3 uTo; void main() { vec3 n = normalize(vN), q = uTurn * n; vec2 uv = vec2(atan(q.y, q.x) / 6.2831853 + 0.5, asin(clamp(q.z, -1.0, 1.0)) / 3.14159265 + 0.5); vec3 c = textureLod(uMap, uv, 1.0).rgb * uRho * (max(dot(n, uTo), 0.0) * uK + 0.004); gl_FragColor = vec4(c, uFade);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
-    mats.push(m); const mesh = new THREE.Mesh(ballGeo, m); mesh.frustumCulled = false; mesh.renderOrder = -9; mesh.visible = false; mesh.userData.world = true; dome.add(mesh); o = { mesh, u }; if (over) { over.face(b.id, (t) => { if (dead) return t.dispose(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; u.uMap.value = t; geos.push(t); }); if (b.look.ring) o.rings = ringsOf(b); } hung.set(b.id, o);
+      fragmentShader: 'varying vec3 vN; uniform sampler2D uMap; uniform float uRho, uFade, uK; uniform mat3 uTurn; uniform vec3 uTo, uHue; void main() { vec3 n = normalize(vN), q = uTurn * n; vec2 uv = vec2(atan(q.y, q.x) / 6.2831853 + 0.5, asin(clamp(q.z, -1.0, 1.0)) / 3.14159265 + 0.5); vec3 c = textureLod(uMap, uv, 1.0).rgb * uHue * uRho * (max(dot(n, uTo), 0.0) * uK + 0.004); gl_FragColor = vec4(c, uFade);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    mats.push(m); const mesh = new THREE.Mesh(ballGeo, m); mesh.frustumCulled = false; mesh.renderOrder = -9; mesh.visible = false; mesh.userData.world = true; dome.add(mesh); o = { mesh, u }; if (over) { over.face(b.id, (t) => { if (dead) return t.dispose(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; u.uMap.value = t; geos.push(t); }); if (b.look.ring) o.rings = ringsOf(b); } else if (b.id === 'saturn') o.rings = ringsOf(b); hung.set(b.id, o);
     if (M) loader.load(new URL(M.url, import.meta.url).href, (t) => { if (dead) return t.dispose(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; u.uMap.value = t; geos.push(t); }); return o;
   }
+  // Saturn's, from its true strip (../solar/globes.js): how bright each part is, and what it lets through
+  function saturns() { const S = ringStrip(), n = S.n, u = new Uint8Array(4 * n); let top = 0; for (let i = 0; i < 3 * n; i++) top = Math.max(top, S.wp[i] * (1 - S.T[Math.floor(i / 3)])); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) u[4 * i + c] = 255 * Math.sqrt(S.wp[3 * i + c] * (1 - S.T[i]) / top); u[4 * i + 3] = 255 * S.T[i]; } const t = new THREE.DataTexture(u, n, 1); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }
   // a ringed world's rings: what lies behind the ball is drawn before it, what lies before it after
   function ringsOf(b) {
-    const [a, z] = b.look.ring, g = new THREE.RingGeometry(a, z, 160, 1), t = over.ring(b.look), u = { uStrip: { value: t }, uEdge: { value: new THREE.Vector2(a, z) }, uTo: V3(), uAt: V3(), uHalf: { value: 0 }, uFace: { value: 1 } }; geos.push(g, t);
+    const [a, z] = over ? b.look.ring : [RING.in, RING.out], g = new THREE.RingGeometry(a, z, 160, 1), t = over ? over.ring(b.look) : saturns(), u = { uStrip: { value: t }, uEdge: { value: new THREE.Vector2(a, z) }, uTo: V3(), uAt: V3(), uHalf: { value: 0 }, uFace: { value: 1 } }; geos.push(g, t);
     return [0, 1].map((k) => { const m = new THREE.ShaderMaterial({ uniforms: { ...u, uHalf: { value: k } }, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 vR, vW; varying vec2 vQ; uniform vec3 uAt; void main() { vQ = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz - cameraPosition; vR = mat3(modelMatrix) * position / length(vec3(modelMatrix[0])); gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w * 0.99999; }',
       fragmentShader: 'varying vec3 vR, vW; varying vec2 vQ; uniform sampler2D uStrip; uniform vec2 uEdge; uniform vec3 uTo, uAt; uniform float uHalf, uFace; void main() { if ((dot(vR, uAt) > 0.0) == (uHalf > 0.5)) discard; vec4 s = texture2D(uStrip, vec2((length(vQ) - uEdge.x) / (uEdge.y - uEdge.x), 0.5)); float d = dot(vR, uTo), dark = d < 0.0 ? smoothstep(0.97, 1.02, length(vR - d * uTo)) : 1.0; gl_FragColor = vec4(s.rgb * s.rgb * 2.6 * dark * uFace, (1.0 - s.a));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
       mats.push(m); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = k ? -8.8 : -9.2; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.userData.world = true; dome.add(mesh); return mesh; });
@@ -150,6 +155,8 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
       if (b === me || b === sys.star) continue; const v = b.at.map((x, i) => x - here[i]), d = Math.hypot(...v), a = b.r / d; if (a < 0.0012) continue; const w = way(v), o = ball(b); o.mesh.visible = true; o.mesh.position.set(...w); o.mesh.scale.setScalar(Math.tan(Math.asin(Math.min(0.99, a))));
       // its own axes, seen from this ground's: n (here) -> the sky's -> the body's
       const T = sys.turn(b), col = [H.east, H.up, H.north.map((x) => -x)], m = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m.push(T[3 * r] * col[c][0] + T[3 * r + 1] * col[c][1] + T[3 * r + 2] * col[c][2]); o.u.uTurn.value.set(...m);
+      // flattened by its turning: Saturn by a tenth
+      if (b.radii && b.radii[2] < b.radii[0] * 0.99 && b.giant) { const q = o.mesh.scale.x, f = 1 - b.radii[2] / b.radii[0], z = [m[6], m[7], m[8]]; o.mesh.matrixAutoUpdate = false; o.mesh.matrix.set(q * (1 - f * z[0] * z[0]), -q * f * z[0] * z[1], -q * f * z[0] * z[2], w[0], -q * f * z[1] * z[0], q * (1 - f * z[1] * z[1]), -q * f * z[1] * z[2], w[1], -q * f * z[2] * z[0], -q * f * z[2] * z[1], q * (1 - f * z[2] * z[2]), w[2], 0, 0, 0, 1); o.mesh.matrixWorldNeedsUpdate = true; }
       const s = way(b.at.map((x) => -x)); o.u.uTo.value.set(...s); o.u.uK.value = b.id === 'earth' ? 7 : 5;
       if (o.rings) for (const r of o.rings) { const k = o.mesh.scale.x, ax = [0, 1, 2].map((c) => [0, 1, 2].map((q) => T[3 * c] * col[q][0] + T[3 * c + 1] * col[q][1] + T[3 * c + 2] * col[q][2])); r.matrix.makeBasis(new THREE.Vector3(...ax[0]), new THREE.Vector3(...ax[1]), new THREE.Vector3(...ax[2])).scale(new THREE.Vector3(k, k, k)).setPosition(...w); r.matrixWorldNeedsUpdate = true; r.visible = true; r.material.uniforms.uTo.value.set(...s); r.material.uniforms.uAt.value.set(...w); const up = ax[2][0] * s[0] + ax[2][1] * s[1] + ax[2][2] * s[2], eye = -(ax[2][0] * w[0] + ax[2][1] * w[1] + ax[2][2] * w[2]); r.material.uniforms.uFace.value = Math.min(1, Math.abs(up) * 3) * (up * eye > 0 ? 1 : 0.35); }
       if (w[1] > 0) { const lit = (1 - dot(w, s)) / 2, k = lit * a * a * 1200; if (k > glow) { glow = k; shine.position.set(...w); } } 
@@ -160,22 +167,24 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
     if (B.sea) { const k = Math.max(0.12, 1 - Math.max(0, y) / 0.32); U.uDusk.value.setRGB(...B.dusk).multiplyScalar(k); }          // blue air is red only about a low sun
     const low = B.air ? Math.max(0, 1 - y / 0.25) : 0; key.color.setRGB(HUE[0], (0.965 - 0.16 * low) * HUE[1], (0.91 - 0.34 * low) * HUE[2]); key.intensity = (B.air ? 2.7 * (1 - 0.6 * low) * CLEAR : 3.3) * up * indoor; key.castShadow = up > 0 && close;
     // by night one sees by the stars and by whatever world hangs there, with eyes that have opened to it
-    shine.intensity = Math.min(0.9, glow * 1.6) * (1 - 0.9 * day) * indoor; fill.intensity = (B.air ? 0.55 + (0.5 + 1.1 * (1 - CLEAR)) * day : 0.75 - 0.6 * up) * indoor; fill.color.setRGB(...(B.air && day > 0.05 ? B.sky.map((x) => x * 1.9) : [0.72, 0.8, 1])); fill.groundColor.setRGB(...(over && B.air ? B.sky.map((v) => v * 0.5) : B.air ? [0.36, 0.22, 0.13] : [0.42, 0.40, 0.37])); U.uStars.value = B.air ? 0.85 * (1 - day) ** 3 * CLEAR ** 2 : 0.9 - 0.62 * up;
+    shine.intensity = Math.min(0.9, glow * 1.6) * (1 - 0.9 * day) * indoor; fill.intensity = (B.air ? 0.55 + (0.5 + 1.1 * (1 - CLEAR)) * day : 0.75 - 0.6 * up) * indoor; fill.color.setRGB(...(B.air && day > 0.05 ? B.sky.map((x) => x * 1.9) : [0.72, 0.8, 1])); fill.groundColor.setRGB(...((over || B.thick) && B.air ? B.sky.map((v) => v * 0.5) : B.air ? [0.36, 0.22, 0.13] : [0.42, 0.40, 0.37])); U.uStars.value = B.air ? 0.85 * (1 - day) ** 3 * CLEAR ** 2 : 0.9 - 0.62 * up;
     if (scene.fog) scene.fog.color.setRGB(...B.sky).multiplyScalar(U.uDay.value);
     if (B.sea) { const k = U.uAir.value * U.uDay.value; SEA.uZenith.value.copy(U.uZenith.value).multiplyScalar(k); SEA.uHorizon.value.copy(U.uHorizon.value).multiplyScalar(k); SEA.uSunCol.value.copy(U.uSunCol.value).multiplyScalar(up); }
   }
   let bodyAt = [ground.frame.to(ground.frame.lat, ground.frame.lon)[0], 0, 0], indoor = 1, close = true, lightName = light, shaded = new WeakSet(), adoptN = 0; heavens(1e9); daylight(); skyT = -1e9;
   const adopt = () => scene.traverse((o) => { if (o.isMesh && !shaded.has(o)) { shaded.add(o); if (o !== dome && !o.userData.world && !rings.some((r) => r.land === o) && [].concat(o.material).every((m) => m && !m.transparent && m.type !== 'ShaderMaterial')) { o.castShadow = true; o.receiveShadow = true; } } });
+  // dust to tread in: everywhere but on Venus, whose ground is bare slabs, and where there is a sea or a thick air to lay it
+  let dust = null; const dusty = !B.sea && !(B.thick && id === 'venus'), grain = () => (dust ||= createDust(scene, { g: siteOf(`${over ? id : `sol/${id}`}/0,0`)?.g || 1.62, air: B.air || 0, sun: U.uSun, day: U.uDay, hue: (() => { const h = [128, 128, 128], c = []; ground.paint(bodyAt[0], bodyAt[2], 0, 0, c, h, tmp); return h.map((v) => (v / 255) ** 2 * U.uGain.value * 1.2); })(), height: (x, z) => ground.height(x, z), lite }));
   return {
     scene, drops, place: 'earth', ground, trees: { near: () => [], live() {}, frame() {}, read: () => ({ trees: 0, waiting: 0 }) }, get light() { return lightName; }, get key() { return key; }, air: null,
     /** the Sun is the true one here, so the light one chose for the island is only remembered */
     setLight(name) { lightName = name; return name; }, setIndoor(k) { indoor = k; },
-    drop() {}, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
+    drop() {}, tread(x, z, speed, yaw, hard) { if (dusty) grain().step(x, z, speed, yaw, hard); }, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
     country(p) { const up = ground.height(p[0], p[2]) - ground.lift + ground.datum, s = U.uSun.value.y; return { up, is: over ? 'made' : id === 'mars' ? 'dust' : 'regolith', ...(over ? { made: { name: B.name, star: B.starName, t: B.kind, g: B.g, wet: !!B.sea && up < 0 } } : {}), body: id, day: s > 0.02 ? 'day' : s < -0.02 ? 'night' : 'edge' }; },
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting: 0, trees: { trees: 0, waiting: 0 }, sun: U.uSun.value.toArray().map((x) => Math.round(x * 1000) / 1000), hung: [...hung].filter(([, o]) => o.mesh.visible).map(([k]) => k), stones: heaps.map((h) => h.m.reduce((a, m) => a + m.count, 0)), tris: rings.reduce((a, r) => a + (r.on ? (r.g.index?.count || 0) / 3 : 0), 0) }),
     update(t, camera) {
-      time.value = t; const p = camera.position, high = Math.max(1, p.y - Math.max(B.sea ? 0 : -1e9, ground.height(p.x, p.z))), now = performance.now(), above = Math.max(0, p.y - ground.lift); if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
+      time.value = t; dust?.update(t, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))); const p = camera.position, high = Math.max(1, p.y - Math.max(B.sea ? 0 : -1e9, ground.height(p.x, p.z))), now = performance.now(), above = Math.max(0, p.y - ground.lift); if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
       close = high < 260; U.uDip.value = Math.sqrt(2 * high / B.R); if (B.air) { U.uAir.value = Math.exp(-above / HIGH); scene.fog.density = B.fog * Math.exp(-above / HIGH); }
       const near = high < 30 ? 0.1 : Math.min(2, 0.1 + (high - 30) * 0.004); if (Math.abs(near - camera.near) > 0.02) { camera.near = near; camera.updateProjectionMatrix(); }
       heavens(now); daylight(); U.uEye.value.copy(p); dome.position.copy(p); if (high < 900) strew(p.x, p.z);
@@ -183,6 +192,6 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
       if (adoptN++ % 20 === 0) adopt();
     },
     live(dt, t, body) { bodyAt = body.p; },
-    dispose() { dead = true; worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
+    dispose() { dead = true; dust?.dispose(); worker?.terminate(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg?.dispose(); } for (const h of heaps) for (const m of h.m) m.dispose(); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }
