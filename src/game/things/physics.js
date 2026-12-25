@@ -8,6 +8,7 @@
 import { MATTER, wayOf, moved } from '../../build.mjs';
 import { along, bent, halves, lay, slimOf, swing } from './bend.js';
 import { burnt, TICK } from './fire.js';
+import { abeam, hold, sailOf, slips } from './sail.js';
 import { asked, hang, hingeOf, ready, turn } from './hinge.js';
 import { add, cross, dot, few, inv, len, mm, mul, mv, placed, qmul, qnorm, quatM, solidOf, sub, tmv, touch, tr, unit } from './hull.js';
 
@@ -32,9 +33,11 @@ const PEGGED = new Set(['wood', 'cane', 'straw', 'cloth', 'hide', 'metal', 'rubb
 const CARVED = new Set(['stone', 'marble', 'ice', 'clay', 'glass']), LIMP = new Set(['rope', 'canvas', 'leather']);
 let uids = 1;
 /** a design's piece as a solid with its weight, and how it bends */
+// canvas is drawn no thinner than two fingers, and is a cloth three millimetres thick: it weighs what that weighs
+const CLOTH = 0.003, cloth = (d, s) => (d.of === 'canvas' && d.form === 'box' && s.thin <= 0.03 ? CLOTH / s.thin : 1);
 function pieceOf(d) {
-  const s = solidOf(d), M = MATTER[d.of], inner = d.hollow ? Math.max(0, 1 - 2 * d.hollow / s.thin) : 0, full = M.rho * s.v, m = full * (1 - inner ** 3);
-  const x = { uid: uids++, of: d.of, form: d.form, d, hull: s.hull, p: s.p, q: s.q, thin: s.thin, v: s.v, m, I: s.I.map((x) => x * M.rho * (1 - inner ** 5)), loose: !!d.loose, burnt: 0, heat: d.lit ? 1 : 0, lit: !!d.lit, tame: !!d.lit, wet: samples(s.hull, s.v) };
+  const s = solidOf(d), M = MATTER[d.of], inner = d.hollow ? Math.max(0, 1 - 2 * d.hollow / s.thin) : 0, thinly = cloth(d, s), full = M.rho * s.v * thinly, m = full * (1 - inner ** 3);
+  const x = { uid: uids++, of: d.of, form: d.form, d, hull: s.hull, p: s.p, q: s.q, thin: s.thin, v: s.v, m, I: s.I.map((x) => x * M.rho * thinly * (1 - inner ** 5)), loose: !!d.loose, burnt: 0, heat: d.lit ? 1 : 0, lit: !!d.lit, tame: !!d.lit, wet: samples(s.hull, s.v * thinly) };
   x.slim = slimOf(x); return x;
 }
 // eaten away by fire, or melted: `k` of its thickness is gone. It weighs less, bears less, and takes less room
@@ -235,31 +238,31 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   function water(b, h) {
     b.wetness = 0; if (P.sea === null || b.lo > P.sea) return;
-    let under = 0;
+    let under = 0; const slim = slips(b);
     b.parts.forEach((x, i) => {
       const o = b.at[i], W = x.wet; let F = [0, 0, 0], T = [0, 0, 0], sub_ = 0;
       const side = b.side * x.v / b.vol / W.at.length;
       for (const q of W.at) {
         const p = add(o.p, mv(o.m, q)), f = Math.min(1, Math.max(0, (P.sea - p[1]) / (2 * W.half) + 0.5)); if (!f) continue;
-        const v = speedAt(b, p), s = len(v), k = SEA * f * 0.22 * side * s, up = SEA * f * W.v * 1.6;       // it pushes back as the square of the speed; bobbing, it carries the water under it with it, and slows
+        const v = speedAt(b, p), s = len(v), k = SEA * f * 0.22 * side * s * slim, up = SEA * f * W.v * 1.6;       // it pushes back as the square of the speed; bobbing, it carries the water under it with it, and slows
         const J = [-v[0] * (k + up * 0.03), SEA * G * W.v * f - v[1] * (k * 3 + up), -v[2] * (k + up * 0.03)]; F = add(F, J); T = add(T, cross(sub(p, b.p), J)); sub_ += f;
       }
       if (sub_ > 0.35 * W.at.length) { if (x.lit) { x.lit = false; P.events.push({ type: 'hiss', at: [...o.p], of: [x.of, null] }); } x.heat = 0; x.soaked = 40; }
       if (!sub_) return; under += sub_ / W.at.length * x.v;
       b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, T), h); evenly(b, i, F, sub(T, cross(sub(o.p, b.p), F)));
     });
-    b.wetness = under / b.parts.reduce((n, x) => n + x.v, 0);
+    b.wetness = under / b.parts.reduce((n, x) => n + x.v, 0); if (b.wetness > 0.01) abeam(b, P.sea, h);
   }
   // THE WIND on what is broad and thin and free to go with it: a mill's sails, a boat's. It presses square to the face, by how
   // fast it meets it there, so a sail that lies flat to it is only pushed, and one turned a little is driven round
-  function blow(b, h) {
+  function blow(b, h, set = false) {
     b.parts.forEach((x, i) => {
-      const w = x.broad ??= broadOf(x); if (!w) return; const o = b.at[i], n = [o.m[w.k], o.m[3 + w.k], o.m[6 + w.k]], v = sub(P.wind, speedAt(b, o.p)), s = dot(v, n), F = mul(n, 0.5 * AIR * 1.6 * w.A * s * Math.abs(s));
+      const w = x.broad ??= broadOf(x); if (!w) return; const o = b.at[i], n = [o.m[w.k], o.m[3 + w.k], o.m[6 + w.k]], v = sub(P.wind, speedAt(b, o.p)), s = dot(v, n), F = mul(n, 0.5 * AIR * 1.6 * w.A * (set ? b.reef ?? 1 : 1) * s * (set ? len(v) : Math.abs(s)));      // (a sail that somebody sets is pressed as a flat thing is, by the whole of the wind)
       b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]);
     });
   }
   // what is light and hangs (a wind chime's tongue, a lantern) swings with the gusts: a wind is never even
-  let blown = 0; const LIGHT = 15, light = (b) => b.m < LIGHT && b.lo > 0.02 + P.floor(b.p[0], b.p[2]);
+  let blown = 0; const LIGHT = 15, light = (b) => b.m < LIGHT && !b.parts.some((x) => (x.broad ??= broadOf(x))) && b.lo > 0.02 + P.floor(b.p[0], b.p[2]);
   function sway(b, h) {
     const t = blown, s = b.p[0] * 0.13 + b.p[2] * 0.17, g = Math.max(0, 0.75 + 0.6 * Math.sin(t * 1.9 - s) * Math.sin(t * 0.53 + s) + 0.45 * Math.sin(t * 3.7 - s * 2)), W = mul(P.wind, g);
     b.parts.forEach((x, i) => {
@@ -275,7 +278,8 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
       if (P.sea !== null) water(b, h);
       if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
     }
-    if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0)])) if (!b.asleep) { if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h); }
+    const sails = P.sea === null ? null : new Set(hung.filter((k) => k.A.wetness > 0 && sailOf(k, broadOf)).map((k) => k.B)); if (sails?.size) for (const k of hung) if (sails.has(k.B) && k.sail) hold(k, P.helm, AIR ? P.wind : [0, 0, 0], h);
+    if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0)])) if (!b.asleep) { if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h, sails?.has(b)); }
     const list = contacts(h); for (const k of hung) ready(k, h);
     for (const c of list) for (const s of c.pts) if (s.jn) hit(c, s, add(add(mul(c.n, s.jn), c.t[0], s.j1), c.t[1], s.j2), 1);
     for (let i = 0; i < ROUNDS; i++) solve(list, h, true);
