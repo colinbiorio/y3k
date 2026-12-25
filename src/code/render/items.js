@@ -206,8 +206,49 @@ function orbCard(it) {
     st === 'error' && out ? h('span.orb-why.muted', out.replace(/^The orb did not move:\s*/, '')) : null);
 }
 
+// A picture the coder showed (its `show` tool, y3k-code/show.mjs, y3kode 0.3.64). The engine keeps a copy of the
+// file and answers the call with the name it keeps it by, `[picture <name> <wide>x<tall>]`: the view asks the engine
+// for it by that name (ctx.picture) and it is drawn here, where it was shown, over the line the coder wrote for it.
+// Not a tool card: until now a picture was a path, and the person could not see what was made.
+export const isShowCall = (it) => it?.kind === 'tool' && typeof it.input?.path === 'string'
+  && (/(^|_)y3k(__|_)show$/i.test(String(it.name || '')) || (/\by3k\b/i.test(String(it.title || it.name || '')) && /\bshow\b/i.test(String(it.title || it.name || ''))));
+export function shownPicture(it) {
+  const m = /\[picture ([a-f0-9]{16})(?: (\d{1,6})x(\d{1,6}))?\]/.exec(String(it?.output?.text || ''));
+  return m ? { id: m[1], w: Number(m[2]) || 0, h: Number(m[3]) || 0 } : null;
+}
+function showCard(it, ctx) {
+  const st = it.status || 'running';
+  const out = String(it.output?.text || '');
+  const pic = st === 'ok' ? shownPicture(it) : null;
+  const name = String(it.input.path).split(/[\\/]/).pop().slice(0, 80) || 'a picture';
+  const cap = String(it.input.caption || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!pic) {
+    const going = st === 'running' || st === 'waiting';
+    return h('div.it.tl.orbcall.showcall.st-' + st,
+      h('span.or-dot'),
+      h('span.orb-what', going ? 'showing a picture' : 'the picture was not shown'),
+      h('code.orb-k', { title: it.input.path }, name),
+      !going && out ? h('span.orb-why.muted', out.replace(/^Not shown:\s*/, '').replace(/\s*\[picture [^\]]*\]\s*$/, '')) : null);
+  }
+  const img = h('img.pic-img', { alt: cap || name });
+  if (pic.w && pic.h) { img.setAttribute('width', String(pic.w)); img.setAttribute('height', String(pic.h)); }
+  const frame = h('button.pic-frame', { type: 'button', 'aria-label': cap ? `Open the picture: ${cap}` : 'Open the picture' }, img);
+  frame.disabled = true;
+  const why = h('span.pic-why.muted', 'fetching the picture…');
+  const fig = h('figure.it.picture', { title: it.input.path }, frame,
+    h('figcaption.pic-cap', cap ? h('span.pic-said', cap) : null, h('span.pic-name.muted', name), why));
+  const got = (r) => {
+    if (r?.url) { img.src = r.url; frame.disabled = false; why.remove(); } else why.textContent = r?.why || 'the picture could not be fetched';
+  };
+  frame.addEventListener('click', () => { if (!frame.disabled) ctx.openPicture?.({ url: img.src, caption: cap || name }); });
+  const now = ctx.picture ? ctx.picture(pic.id) : { why: 'this page cannot fetch a picture' };
+  if (typeof now?.then === 'function') now.then(got, () => got(null)); else got(now);
+  return fig;
+}
+
 function toolCard(it, ctx) {
   if (isOrbCall(it)) return orbCard(it);
+  if (isShowCall(it)) return showCard(it, ctx);
   // An edit opens once it has happened (while it waits, its permission card
   // shows the change); a command opens while it runs or when it fails.
   const done = it.status === 'ok' || it.status === 'error';

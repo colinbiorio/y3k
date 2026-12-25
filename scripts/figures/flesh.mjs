@@ -8,6 +8,7 @@
 // What comes out (src/game/figures/flesh.js): three meshes on one set of bones, `body`, `tights` (a second skin, for clothes)
 // and `lashes`; each corner's place, how it moves from woman to man and from one people's shape to another's, its bones, how
 // shut in it is, and how much of a lip, a brow, an ear and so on it is.
+import { tell } from '../../src/game/figures/told.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 const [dir, out = new URL('../../src/game/figures/flesh.js', import.meta.url).pathname] = process.argv.slice(2);
@@ -91,13 +92,13 @@ const keptQ = bodyQ.filter((f) => f.some((v) => open[v]) || f.every((v) => P[v][
 const sum = (v, re) => Object.entries(raw[v]).reduce((t, [b, w]) => t + (re.test(b) ? w : 0), 0), sat = (x) => Math.min(1, Math.max(0, x)), ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // ---- written
 const parts = { body: keptQ, tights: quads.filter((q) => q[0] === 'helper-tights').map((q) => q[1]), lashes: quads.filter((q) => /eyelashes/.test(q[0])).map((q) => q[1]) };
-const b64 = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64'), r5 = (x) => +x.toFixed(5), lines = [];
+const row = (a, step) => JSON.stringify(tell(a, step)), r5 = (x) => +x.toFixed(5), lines = [];
 for (const [name, Q] of Object.entries(parts)) {
   const vs = [...new Set(Q.flat())].sort((a, b) => a - b), at = new Map(vs.map((v, i) => [v, i])), n = vs.length, pos = new Int16Array(3 * n), ds = [dM, dA, dE].map(() => new Int16Array(3 * n)), bi = new Uint8Array(4 * n), bw = new Uint8Array(4 * n), shut = new Uint8Array(n), lip = new Uint8Array(n), idx = new Uint16Array(4 * Q.length);
   vs.forEach((v, i) => { for (let k = 0; k < 3; k++) { pos[3 * i + k] = Math.round((P[v][k] - (k === 1 ? 0.9 : 0)) * 30000); [dM, dA, dE].forEach((D, q) => { ds[q][3 * i + k] = Math.round(D[v][k] * 100000); }); } W4[v].forEach(([b, w], k) => { bi[4 * i + k] = b; bw[4 * i + k] = Math.round(w * 255); }); shut[i] = Math.round(255 * (ao[v] ?? 1)); lip[i] = Math.round(255 * sat(sum(v, /^oris/))); });
   Q.forEach((f, i) => idx.set([at.get(f[0]), at.get(f[1]), at.get(f[2]), at.get(f[3] ?? f[2])], 4 * i));
   console.log(name, n, 'corners', Q.length, 'faces');
-  lines.push(`export const ${name.toUpperCase()} = { n: ${n}, pos: '${b64(pos)}', man: '${b64(ds[0])}', south: '${b64(ds[1])}', east: '${b64(ds[2])}', bi: '${b64(bi)}', bw: '${b64(bw)}',${name === 'body' ? ` shut: '${b64(shut)}', lip: '${b64(lip)}',` : ''} quads: '${b64(idx)}' };`);
+  lines.push(`export const ${name.toUpperCase()} = { n: ${n}, pos: ${row(pos, 3)}, man: ${row(ds[0], 3)}, south: ${row(ds[1], 3)}, east: ${row(ds[2], 3)}, bi: ${row(bi, 4)}, bw: ${row(bw, 4)},${name === 'body' ? ` shut: ${row(shut, 1)}, lip: ${row(lip, 1)},` : ''} quads: ${row(idx, 4)} };`);
 }
 const src = `// flesh.js — made by scripts/figures/flesh.mjs from MakeHuman's hm08 base mesh and its macro targets
 // (github.com/makehumancommunity/makehuman, released as CC0 1.0). Numbers only; ./flesh-read.js reads them.

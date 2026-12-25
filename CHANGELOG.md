@@ -11,11 +11,41 @@ top, and move "(latest)" to it.*
   Beside it: a ring or an arrow falls into the city's river at its own height (`combat.js`), and a skirt hangs down by water lower than the void's (`bodies/common.js`):
   it had stood up over its wearer's head. Tests: `test/city.test.mjs`, `test/gods.test.mjs`.
 
+- **2026-12-25** — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
+  `src/holo.mjs`, `/api/flow`). Several long flows were watched from end to end with a real Claude, while somebody talked to them and
+  touched them. It took 17 to 21 seconds to begin, 7 to 18 to answer, and half of what it showed was loose dust, whatever it had been
+  asked for ("faster! go wild" was more dust). So:
+  - **It begins at once**: its own body comes loose and opens (`OPENING`) while its mind writes, and the first scene takes over from it.
+  - **It answers the moment they speak.** A ring of light goes out over whatever is on (`hear`), and again, fainter, while it is thinking. When what
+    they say plainly names a weather or an hour ("make it snow", "bring the dawn"), that comes at once (`reflexOf`), and its mind is told so and may
+    change it. And the line of its answer that changes the world is shown when that line is written, before the rest of the scene is.
+  - **The world goes on from scene to scene.** Each scene was read alone, so a sea said once was gone in the next, and `make same` had nothing to add to. Now each is
+    read after the one before it (`readHolo` `after`), or after the one on the stage when it takes its place. It is told all that is round it.
+    A tint laid on everything ends with its scene, for they add up.
+  - **It says first what a scene is**, in a few words nobody hears, and those are what it is told not to be again. It was told only the names of parts.
+  - **Its lesson is new**: many of one thing, the eye, the world round it, what bursts, and that dust is the failure. Two short examples.
+  - It is told where it is, as the composer is, and in a place of its own it may leave (`room dark`) and come back (`room here`).
+  - The light meter goes all the way for a blaze: forty dragons packed into a band were fourteen seconds of white. Lightning strikes in a flow too.
+- **2026-12-25** — **The coder can show you a picture** (y3kode 0.3.64). Until now the coder in kode could only
+  say where a picture was: one written in a reply is drawn as a link. It has a tool, `show`, that names a picture file
+  on the computer. y3kode checks that it is a picture (png, jpg, gif or webp, told by its first bytes; 8 MB at most),
+  keeps a copy in its own folder, and the conversation draws it where it was shown, with a line about it. A press opens
+  it large, and Esc puts it away without stopping the work. The copy is kept so that what was shown stays what was
+  shown (a screenshot is written over by the next one): two hundred at most, a month each. Only a page of the account
+  the conversation belongs to is given it, the coder is handed nothing of the file back, and nothing leaves the
+  computer. The presence's hands do not have it. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/orb.mjs`,
+  `src/code/render/items.js`; `test/code-show.test.mjs`.
 - **2026-12-25** — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
   `src/game/city/CITY.md` "The year in the fields"). They were green paint on level ground. Now wheat, clover and flax stand in their own strips,
   blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
   western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
 
+- **2026-12-25** — **The world opens before the bodies come** (`src/game/figure-soon.js`, `src/game/figures/told.js`).
+  A person's shape is the largest thing the game is made of, and over a slow phone connection everything waited behind it.
+  Now the world opens first, a gathering of light stands where you will, and you take its place when your body is here: 4.4 s
+  to the world and 6.7 s to the body, where both took 8.7 s (phone size, 1.6 Mb/s). Over a quick connection nothing looks
+  different. The shape itself is kept 40 percent smaller (`told.js`: each number as how far it is from the last), the same to
+  the last digit.
 - **2026-12-25** — **The ancient city opens in half the time over a slow connection** (`src/game/city/arrive.js`, `pack.js`;
   `src/game/city/CITY.md` "How it comes"). Everything was asked for at once, the largest pictures with the rest, and the gate stood bare for
   most of a minute. Now what the eye is on comes first, by the hour and by where one stands. The first picture has the painted walls, the
