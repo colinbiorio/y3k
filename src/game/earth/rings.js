@@ -4,11 +4,12 @@
 import { createEarthGround } from './ground.js';
 import { RINGS, clamp01, countryAt, depthOf, forestAt, pxOf, pyOf, SIDE, warmth } from './lay.mjs';
 
-export function createRings({ lat, lon, tint, lite = false, get, open, onCome = () => {} }) {
-  const N = lite ? RINGS.lite : RINGS.n, M = N + 3, H2 = N / 2, G = createEarthGround({ lat, lon, get, open, onCome });
+export function createRings({ lat, lon, tint, lite = false, get, open, onCome = () => {}, ground = null }) {
+  const N = lite ? RINGS.lite : RINGS.n, M = N + 3, H2 = N / 2, G = ground || createEarthGround({ lat, lon, get, open, onCome });          // (another world's own: ../worlds/ground.js)
   const rings = Array.from({ length: RINGS.count }, (_, k) => ({ k, S: RINGS.first * 2 ** k, depth: depthOf(k, G.frame.lat), ci: NaN, cj: NaN, on: false, h: new Float32Array(M * M), got: new Float32Array(M * M).fill(NaN), lake: new Uint8Array(M * M), hole: '' })), ll = [0, 0], col = [0, 0, 0];
   // the squares a ring needs, asked for; how many have not come
   function ask(r, ci, cj) {
+    if (!G.square) return 0;
     const e = (H2 + 2) * r.S, x0 = ci * r.S, z0 = cj * r.S; let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
     for (const [x, z] of [[-e, -e], [0, -e], [e, -e], [-e, 0], [e, 0], [-e, e], [0, e], [e, e]]) { G.frame.from(x0 + x, z0 + z, ll); let X = pxOf(r.depth, ll[1]); const Y = pyOf(r.depth, ll[0]), w = SIDE * 2 ** r.depth, X0 = pxOf(r.depth, lon); if (X - X0 > w / 2) X -= w; else if (X0 - X > w / 2) X += w; a = Math.min(a, X); b = Math.max(b, X); c = Math.min(c, Y); d = Math.max(d, Y); }
     let n = 0, miss = 0; for (let y = Math.floor(c / SIDE); y <= Math.floor(d / SIDE); y++) for (let x = Math.floor(a / SIDE); x <= Math.floor(b / SIDE) && n < 60; x++) { n++; if (y >= 0 && y < 2 ** r.depth && !G.square(r.depth, x, y) && !G.lost(r.depth, x, y)) miss++; }
@@ -22,7 +23,7 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
       got.set(g2); lake.set(l2);
     } else got.fill(NaN);
     r.ci = ci; r.cj = cj;
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const q = j * M + i; if (got[q] === got[q]) continue; const o = G.corner((ci - H2 - 1 + i) * S, (cj - H2 - 1 + j) * S, S, r.depth); got[q] = o[0]; lake[q] = o[1]; }
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const q = j * M + i; if (got[q] === got[q]) continue; const o = G.corner((ci - H2 - 1 + i) * S, (cj - H2 - 1 + j) * S, S, r.depth); got[q] = o[0]; lake[q] = G.paint ? o[1] * 255 : o[1]; }
   }
   // the shown heights: a ring's own, eased into the ring outside it over its last cells
   function ease(r) {
@@ -48,6 +49,7 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i, q = (j + 1) * M + i + 1, h = r.h[q], sx = (r.h[q + 1] - r.h[q - 1]) / (2 * S), sz = (r.h[q + M] - r.h[q - M]) / (2 * S), l = 127 / Math.hypot(sx, sz, 1), x = (r.ci - H2 + i) * S, z = (r.cj - H2 + j) * S; lo = Math.min(lo, h); hi = Math.max(hi, h);
       pos[3 * k] = (i - H2) * S; pos[3 * k + 1] = h; pos[3 * k + 2] = (j - H2) * S; nor[4 * k] = -sx * l; nor[4 * k + 1] = l; nor[4 * k + 2] = -sz * l;
+      if (G.paint) { G.paint(x, z, r.lake[q], 4 * k, cover, hue, col); continue; }
       G.frame.from(x, z, ll); const high = h - G.lift, c = countryAt(tint, ll[0], ll[1], high, col);
       cover[4 * k] = c.green * 255; cover[4 * k + 1] = c.bare * 255; cover[4 * k + 2] = r.lake[q] ? 0 : forestAt(x, z, c.wood, warmth(ll[0], high), G.dry ? Math.max(high, 9) : high, Math.hypot(sx, sz)) * 255; cover[4 * k + 3] = r.lake[q] ? 255 : 0;
       for (let n = 0; n < 3; n++) hue[4 * k + n] = Math.min(255, Math.sqrt(col[n]) * 255);
@@ -89,6 +91,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     if (o) { const give = []; for (const r of o.list) for (const v of Object.values(r)) if (ArrayBuffer.isView(v)) give.push(v.buffer); self.postMessage({ list: o.list, waiting: R.ground.waiting() }, give); due = setTimeout(go, 0); }
   };
   self.onmessage = ({ data }) => {
+    if (data.world) { import('../worlds/ground.js').then(({ createWorldGround }) => { R = createRings({ ...data, ground: createWorldGround(data) }); due ??= setTimeout(go, 0); }).catch((e) => self.postMessage({ failed: String(e?.stack || e) })); return; }
     if (data.lat !== undefined) { R = createRings({ ...data, onCome: () => { due ??= setTimeout(go, 160); } }); return; }
     eye = data; due ??= setTimeout(go, 0);
   };
