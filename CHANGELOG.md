@@ -14,6 +14,10 @@ top, and move "(latest)" to it.*
   within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
   there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
   looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
+- **2026-12-25** — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
 - **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
   to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
   Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the

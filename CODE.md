@@ -681,6 +681,9 @@ own colour while it is on, and said as Claude Code reports it, never as the wish
   turn's. Codex's and OpenCode's adapters put the cache inside the input, so
   theirs is said only once their engine reports it apart (`cacheApart`).
   `src/code/state.js` `turnSummary`, `src/code/render/items.js` `turnSum`.
+  The conversation's whole is said in the context panel, beside the room's
+  choice that keeps it down ("So far this conversation has re-read 3M tokens
+  over 2 turns."): `usage.reread`, `context-panel.js`.
 - **Effort** was already here (the toolbar's "thinking:" and `/thinking`). The
   other tools: Codex has its own fast and ultrafast tiers (app-server
   `serviceTier`), not wired yet because Codex could not be tested here. Gemini CLI
