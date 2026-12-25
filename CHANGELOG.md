@@ -11,6 +11,17 @@ top, and move "(latest)" to it.*
   the one probe that ever fell into Jupiter. At 22 bars the ship turns back by itself. Up and down now go by a giant's own flattened shape. All drawn
   by code, no new art files, nothing on the server. On worlds with a sea, a body of light is no longer lost in front of the water. On a phone the
   line that says where the ship is stands beside the bar, where the hint no longer covers it. Not tried on a real phone. Test: `test/giants.test.mjs`.
+- **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+  In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
+  coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
+  lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
+  and it holds from the next conversation you start. The panel no longer grows past a small window: it ends inside it and scrolls. Also in this update: a shell line
+  waits a little longer for its last words. Needs "update y3kode". Tests: `test/kode-more.test.mjs`, `test/code-claude.test.mjs`, `test/code-client.test.mjs`.
+- **2026-12-25** — **Getting a mind, for somebody new** (`src/main.js` showWake, showAround; `src/openrouter.js` unfinished). The card
+  that offers a mind now says what OpenRouter is, and that a free account there asks for no card. "Not now" is answered with what needs no
+  mind: the island, two ancient cities and the real sky, one press away. Making an account there may take an hour, where it had ten minutes
+  from the first press, and whoever left halfway is told so when they come back and can go on. Speaking to it after "not now" brings the card again
+  in place of a long line. The consent sheet and the terms are as they were. Tests: `test/openrouter.test.mjs`.
 - **2026-12-25** — **What turns raises water** (`src/game/things/stream.js`; GAME.md). Ask your AI for a windmill that fills a tank, a water
   wheel that lifts water to a tower, a wind pump for a garden, or a well with a wheel you turn yourself. A design has a new line, `pump`. How much comes
   up is what the wind, the water or a person's arms can lift, and no more. What it falls into fills; dry land it falls on will grow things. The board
