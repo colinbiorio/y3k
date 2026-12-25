@@ -1817,8 +1817,7 @@ function showHome() {
   // Establish the home context once; keep an active broadcast/autonomy alive as
   // you move across the feed/search/live panels (they overlay home).
   if (!(room && room.mode === 'host')) homeContext();
-  social.enterHome();
-  social.showView('orb');
+  social.enterHome();   // (it shows the orb, or what the page was opened for)
 }
 
 // Watch someone's live stream: leave your own presence's space (stopping your
@@ -2627,6 +2626,7 @@ $('chat-form').addEventListener('pointerdown', (e) => {
 });
 chatInput.addEventListener('input', () => autoGrow(chatInput));
 function expandTyping() {
+  chatInput.classList.remove('two');
   dismissHint(); document.body.classList.add('chat-typing'); chatEl.classList.add('open');
   // autoGrow pins an inline height while collapsed; inline beats the expanded
   // CSS (flex:1), leaving a 34px strip of text floating in a full panel
@@ -2635,7 +2635,10 @@ function expandTyping() {
 function collapseTyping() { document.body.classList.remove('chat-typing'); chatEl.classList.remove('open'); autoGrow(chatInput); }
 function autoGrow(el) {
   if (document.body.classList.contains('chat-typing')) return; // fixed tall while expanded
-  el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 34) + 'px';
+  // one line, or two whole ones (.two): a second line used to show as the lower half of the first
+  el.classList.remove('two'); el.style.height = 'auto';
+  if (el.value && el.scrollHeight > 44) el.classList.add('two');   // (its placeholder can be two lines, and is not a line of theirs)
+  el.style.height = Math.min(el.scrollHeight, 34) + 'px'; el.scrollTop = el.classList.contains('two') ? el.scrollHeight : 0;
 }
 // Tap outside the chat (while typing) collapses it; Escape does too. The
 // RAILS and their chevrons are not "outside": moving the frame around the
