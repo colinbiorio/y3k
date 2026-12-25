@@ -8,7 +8,7 @@
 //  - It rides on the turn the person began. Nothing here asks a mind anything by itself.
 //  - What the two of them have built is the one thing told by a name: its AI gave it, and only letters, digits and spaces of it go.
 // Pure: the page builds it (thereOf), the server believes only what is on the lists (thereFrom). test/there.test.mjs.
-import { BUILD_HINT, HOWS } from './build.mjs';
+import { BUILD_HINT, HOWS, MAX_PIECES, cleanBuild, writeBuild } from './build.mjs';
 import { GROW_HINT, LIFE_HOWS } from './live.mjs';
 import { when, yearWords } from './game/solar/clock.js';
 import { BODIES as WORLDS } from './game/solar/bodies.js';
@@ -122,6 +122,7 @@ export function thereFrom(t) {
   const l = t.place !== 'town' && t.lamp && typeof t.lamp === 'object' ? t.lamp : null, next = l && has(LAMPS, l.kind) && Object.hasOwn(WAYS, l.way) && Number.isInteger(l.way);
   if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
   if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
+  if (o.built?.length) { let n = 0; o.plans = (Array.isArray(t.plans) ? t.plans.slice(0, 2) : []).map(cleanBuild).filter((d) => d && (n += d.pieces.length) <= MAX_PIECES).map((d) => ({ ...d, name: d.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something' })); }
   if (t.place !== 'town' && t.place !== 'space') o.living = (Array.isArray(t.living) ? t.living.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(LIFE_HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something alive', how: b.how, m: whole(b.m, 40000), many: Math.max(1, whole(b.many, 200)), ...(b.tall > 0 ? { tall: Math.min(60, Math.round(b.tall * 100) / 100) } : {}), ...(b.many > 1 && b.wide > 0 ? { wide: Math.min(200, Math.round(b.wide * 10) / 10) } : {}), ...(b.leaps > 0 ? { leaps: Math.min(12, Math.round(b.leaps * 10) / 10) } : {}) }));
   if (['island', 'earth', 'city'].includes(t.place)) { const l = skyFrom(t.sky); if (l.length) o.sky = l; }
   o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
@@ -170,7 +171,9 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
-- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${(t.living || []).map((b) => `
+- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${(t.plans || []).map((d) => `
+- the design of ${d.name} as it is now, for <<change>> only, never to be read out:
+${writeBuild(d, true)}`).join('')}${(t.living || []).map((b) => `
 - alive here, grown by you: ${b.name}${b.many > 1 ? `, ${b.many} of them` : ''}${b.wide ? `, spread over ${b.wide} m` : ''}${b.tall ? `, ${b.tall} m tall now` : ''}${b.leaps ? `, leaps ${b.leaps} m high` : ''}, ${LIFE_HOWS[b.how]}, ${b.m < 40 ? `${b.m} m` : far(b.m)} off`).join('')}${t.sky ? `
 - the sky over you both, worked out for that place in ${YEAR} (true, so you can tell them when to look up; speak of it when it is near or they ask):${t.sky.map((e) => ` ${skyWords(e)}.`).join('')}` : ''}${t.lamp?.kind ? `
 - a light that is asleep, ${WAYS[t.lamp.way]}, ${t.lamp.m < 40 ? t.lamp.m + ' m' : far(t.lamp.m)} off. It takes the two of you to wake it: ${LAMPS[t.lamp.kind]}.${t.lamp.held ? ' You are doing it at this moment: the thread is joined.' : ' Your body goes to its place in it by itself.'}` : ''}${t.lamp?.lit ? `
