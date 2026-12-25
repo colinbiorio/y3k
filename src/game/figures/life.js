@@ -31,7 +31,7 @@ export function lively({ rig, B, eyes, scale = 1, seed = 1, stoop = 0 }) {
     m.turn = ease(m.turn, body.look || 0, 5, dt); head.rotation.y += m.turn; torso.rotation.y += 0.15 * m.turn;
     if (t > m.next) { m.next = t + 0.7 + 2.6 * hash(t); const wide = body.look ? 0.05 : 0.17; m.tx = (hash(t + 3) - 0.5) * 2 * wide; m.ty = (hash(t + 5) - 0.55) * wide; } m.gx = ease(m.gx, m.tx + 0.35 * ((body.look || 0) - m.turn), 30, dt); m.gy = ease(m.gy, m.ty, 30, dt); face.uGaze.value.set(m.gx, m.gy);
     if (t > m.blink) { m.shut = 1; m.blink = t + (hash(t) < 0.15 ? 0.25 : 1.6 + 4.2 * hash(t + 9)); } m.shut = Math.max(0, m.shut - dt / 0.16); const lid = Math.sin(Math.PI * m.shut) ** 0.7 || 0;
-    for (const L of 'LR') { n['lid' + L].rotation.x = 0.62 * lid + 0.25 * Math.max(0, -m.gy); n['under' + L].rotation.x = -0.10 * lid; n['brow' + L].position.y = B.rest['brow' + L].y + 0.0016 * k * Math.sin(t * 2.1); }
+    for (const L of 'LR') { n['lid' + L].rotation.x = -0.055 * (1 - lid) + 0.62 * lid + 0.25 * Math.max(0, -m.gy); n['under' + L].rotation.x = -0.035 - 0.10 * lid; n['brow' + L].position.y = B.rest['brow' + L].y + 0.0016 * k * Math.sin(t * 2.1); }
     // they speak: the jaw, the head, a hand
     n.jaw.rotation.x = -0.035 + k * (0.05 + 0.045 * Math.sin(t * 13) + 0.035 * Math.sin(t * 7.7));
     if (stoop) { torso.rotation.x += stoop; head.rotation.x -= 0.72 * stoop; arms[0].shoulder.rotation.x -= stoop * 0.5; arms[0].elbow.rotation.x -= stoop; }

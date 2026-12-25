@@ -1,12 +1,14 @@
 // Copies of the stores, and the way back (safekeep.mjs, hull.mjs, scripts/bring-back.mjs, RESTORE.md). On folders and a server of its own, with made-up people.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { COPIED, NOBODYS } from '../my-copy.mjs';
-import { ASIDE_FOR, KEPT_FOR, createSafekeep } from '../safekeep.mjs';
+import { ASIDE_FOR, KEPT_FOR, LISTS, PAGES, createSafekeep } from '../safekeep.mjs';
+import { LEAST, createUniverse } from '../src/universe.mjs';
+import { createEarthLight } from '../src/game/earth/light.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname, HOUR = 3600e3, DAY = 24 * HOUR;
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ok  ' + name); };
@@ -57,6 +59,22 @@ try {
   });
 
   // ---- the whole site, broken and brought back -------------------------------
+  await ok('what the first to come fixed for everyone is copied and comes back the same: ground, stars, their worlds, a seed on the way', async () => {
+    const d = folder(), k = createSafekeep({ dir: d, now: () => clock, log: quiet }), stars = join(d, PAGES); let t = clock, n = 100; const mk = () => createUniverse({ dir: d, now: () => t, seed: () => ++n });
+    const U = mk(), E = createEarthLight({ dir: d }), { ticket, system } = await U.cross('hr509'), far = await U.cross('hr7001'); t += LEAST.forming; await U.arrive('hr509', ticket); await U.save(); E.arrive(46, 7); await E.save();
+    mkdirSync(join(d, 'first-light/earth/9'), { recursive: true }); writeFileSync(join(d, 'first-light/earth/9/1.y3e'), 'ground');
+    assert.deepEqual((await k.take()).sort(), [...Object.keys(LISTS), PAGES].sort()); assert.deepEqual(await k.take(), []); assert.ok(!readdirSync(join(d, '.copies'), { recursive: true }).some((f) => /y3e|earth/.test(f)), 'the ground is not copied');
+    const page = join(stars, '9', 'hr509.json'), was = readFileSync(page, 'utf8'), lit = readFileSync(join(d, 'first-light/lit.json'), 'utf8');
+    for (const spoil of [() => rmSync(join(d, 'first-light'), { recursive: true }), () => { writeFileSync(page, was.slice(0, 40)); writeFileSync(join(stars, 'index.json'), ''); writeFileSync(join(d, 'first-light/lit.json'), '{'); }]) {
+      spoil(); const r = spawnSync(process.execPath, ['--input-type=module', '-e', "await import('./hull.mjs')"], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, DATA_DIR: d } }); assert.equal(r.status, 0, r.stderr);
+      assert.equal(readFileSync(page, 'utf8'), was); assert.equal(readFileSync(join(d, 'first-light/lit.json'), 'utf8'), lit); const V = mk(), again = await V.cross('hr509'); assert.ok(again.lit); assert.deepEqual(again.system, system); assert.deepEqual((await V.cross('hr7001', far.ticket)).system, far.system, 'the seed on the way'); assert.equal(createEarthLight({ dir: d }).arrive(46, 7).first, false);
+    }
+    // the list went back to before it was reached: its page says it was, and nobody makes other worlds there
+    writeFileSync(join(stars, 'index.json'), '{"v":1,"lit":{}}'); const W = mk(); assert.deepEqual(W.list().lit, ['hr509']); assert.deepEqual((await W.cross('hr509')).system, system);
+    const to = folder(); assert.ok(k.writeOut(to).some((o) => o.name === 'first-light/lit.json')); assert.equal(readFileSync(join(to, 'first-light/lit.json'), 'utf8'), lit);
+    clock += KEPT_FOR * 3; await k.tidy(); assert.ok(existsSync(join(d, '.copies/first-light-pages/9/hr509.json.gz')), 'a page is kept for good');
+  });
+
   const data = folder(), PW = 'a-made-up-password', port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }), base = `http://127.0.0.1:${port}`;
   let child;
   const boot = async () => { child = spawn(process.execPath, ['server.mjs'], { cwd: ROOT, stdio: 'ignore', env: { ...process.env, PORT: String(port), DATA_DIR: data, FOUNDER_PASSWORD: '', ANTHROPIC_API_KEY: '', RENDER: '' } }); for (let i = 0; i < 100; i++) { try { if ((await fetch(base + '/api/health')).ok) return; } catch { /* booting */ } await new Promise((r) => setTimeout(r, 100)); } throw new Error('it did not start'); };
