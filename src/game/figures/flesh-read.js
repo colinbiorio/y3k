@@ -3,16 +3,16 @@
 // are cut from. Everything stands straight in the bones' own space: the soles at 0, the hips' joints at 0.96, facing +Z,
 // the left at +X, the arms down. No page, no three.
 import * as F from './flesh.js';
+import { told } from './told.js';
 
-const raw = (b64, T) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new T(u.buffer); };
 export const BONES = F.BONES, ID = Object.fromEntries(BONES.map(([n], i) => [n, i]));
 const kept = {};
 function part(name) {
   if (kept[name]) return kept[name];
-  const p = F[name], f = (x, k) => Float32Array.from(raw(x, Int16Array), (v) => v * k), pos = f(p.pos, 1 / 30000);
+  const p = F[name], f = (x, k) => Float32Array.from(told(x, 3, Int16Array), (v) => v * k), pos = f(p.pos, 1 / 30000);
   for (let i = 1; i < pos.length; i += 3) pos[i] += 0.9;
-  const bw = Float32Array.from(raw(p.bw, Uint8Array)); for (let i = 0; i < bw.length; i += 4) { const t = bw[i] + bw[i + 1] + bw[i + 2] + bw[i + 3]; for (let j = 0; j < 4; j++) bw[i + j] /= t; }      // (whole again: a two-hundredth short is a centimetre at the head)
-  return (kept[name] = { n: p.n, pos, ways: [f(p.man, 1e-5), f(p.south, 1e-5), f(p.east, 1e-5)], bi: raw(p.bi, Uint8Array), bw, shut: p.shut && Float32Array.from(raw(p.shut, Uint8Array), (v) => v / 255), lip: p.lip && Float32Array.from(raw(p.lip, Uint8Array), (v) => v / 255), quads: raw(p.quads, Uint16Array) });
+  const bw = Float32Array.from(told(p.bw, 4, Uint8Array)); for (let i = 0; i < bw.length; i += 4) { const t = bw[i] + bw[i + 1] + bw[i + 2] + bw[i + 3]; for (let j = 0; j < 4; j++) bw[i + j] /= t; }      // (whole again: a two-hundredth short is a centimetre at the head)
+  return (kept[name] = { n: p.n, pos, ways: [f(p.man, 1e-5), f(p.south, 1e-5), f(p.east, 1e-5)], bi: told(p.bi, 4, Uint8Array), bw, shut: p.shut && Float32Array.from(told(p.shut, 1, Uint8Array), (v) => v / 255), lip: p.lip && Float32Array.from(told(p.lip, 1, Uint8Array), (v) => v / 255), quads: told(p.quads, 4, Uint16Array) });
 }
 const sat = (x) => Math.min(1, Math.max(0, x)), ss = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); }, bump = (dx, dy, dz, r) => Math.exp(-(dx * dx + dy * dy + dz * dz) / (r * r));
 export { sat, ss };

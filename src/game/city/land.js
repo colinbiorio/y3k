@@ -8,6 +8,7 @@
 export const AXIS = (27 * Math.PI) / 180;                                  // south of east
 const UA = Math.cos(AXIS), UC = Math.sin(AXIS), S = -186, W = -640, BED = -9;
 export const RIVER = { shore: S, far: W, level: -4.2, bed: BED };
+export const SLIDE = 75;          // where, along the near bank, Geru comes up out of the river to lie: the reeds are pressed down there
 export const LAKE = { a0: 146, a1: 270, c0: 74, c1: 154, level: -1.5, bed: -4.2, steps: 6 };
 
 // ---- the river's bends: how far it has gone over from its line before the temple, at each `c` (none within 900 m of the axis). A table,
@@ -66,4 +67,11 @@ export function landAt(a, c = 0) {
   if (inLake(a, c)) return LAKE.bed; const b = a - bend(c); if (b >= S) return 0;
   if (b > W) return b > S - 9 ? ((S - b) / 9) * BED : b > W + 14 ? BED : BED + ((0.4 - BED) * (W + 14 - b)) / 14;
   return Math.max(b > W - 300 ? 0.4 + (0.2 * (W - b)) / 300 : b > -4200 ? 0.6 + (0.4 * (W - 300 - b)) / (4200 + W - 300) : 1, a > -3000 && c < 4000 && c > -4000 ? NONE : hillAt(a * UA - c * UC, a * UC + c * UA));
+}
+
+// ---- the year in the fields: [day of the year, how high the crops stand, how ripe, how much is cut, how much of the flax is in flower]
+const YEAR = [[0, 0.40, 0, 0, 0], [31, 0.66, 0, 0, 0.5], [50, 0.86, 0, 0, 1], [70, 1, 0.2, 0, 0.3], [88, 1, 0.95, 0, 0], [100, 1, 1, 0.1, 0], [118, 0.9, 1, 1, 0], [200, 0.5, 1, 1, 0], [290, 0, 0, 1, 0], [312, 0.02, 0, 0.4, 0], [330, 0.16, 0, 0, 0], [366, 0.40, 0, 0, 0]];
+export function seasonOf(ms) {
+  const d = new Date(ms), day = (Date.UTC(2001, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(2001, 0, 1)) / 86400000; let i = 0; while (YEAR[i + 1][0] <= day) i++;
+  const A = YEAR[i], B = YEAR[i + 1], k = (day - A[0]) / (B[0] - A[0]); return A.slice(1).map((v, j) => v + (B[j + 1] - v) * k);
 }

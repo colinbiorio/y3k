@@ -368,7 +368,16 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
 - **Measured** on the M2 Air, 1280 by 800: 16.7 ms a frame with nothing, with six trees, and with two trees, a meadow and
   twelve animals. The same with the phone setting; no real phone was tried. A wood shares its leaves out among its trees.
 - **Asked of real Claudes**: thirty-one living things and one boat, Opus and Haiku; every one grew, and the boat was built.
-- **Left**: animals do not hunt or meet each other; nothing is heard of them; snakes and fins are plain; a real phone.
+- **Together** (`together.js`): a few times a second each learns who of its own kind, who hunts it and what it could hunt is near.
+  From that they keep together, move on to greener ground (what they crop is bare for some minutes), start up when one does, and
+  hunt: a slow walk, a rush of six seconds, and mostly nothing. What is caught lies down as if asleep and goes back to the earth.
+- **The balance**: the last few of a kind are never caught; hunters have young only while there is enough to hunt; the hungry have
+  none; the next ones are there before the old go. Three runs of eight hours with rabbits, deer, terns and foxes: rabbits 3 to 9,
+  foxes 2 to 7. One animal alone lives its life and is gone.
+- **Voices** (`voice.js`): weight gives the pitch, the length of the throat its colour, and what it is made like the way of it: a
+  whistle, a hoot, a bark, a rasp. Its own tune comes out of its measures. Fish are silent, and so is any place without air. What
+  is sung swells and falls (`sung` in `../sound.js`); looked at as pictures, never yet judged by an ear.
+- **Left**: snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
@@ -2369,7 +2378,7 @@ flies on, and climbs out again; the map takes one back to where one last stood.
 
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
 
-A city of that year as it stood, whole, painted and in use, and three gods in it who are AI and cannot be killed. On the map it is *Karnak*; a
+A city of that year as it stood, whole, painted and in use, and four gods in it who are AI and cannot be killed. On the map it is *Karnak*; a
 ship out of space, or over the wild country, comes down to it as to a place made by hand (`earth/door.js` OWN). What is known of it, what
 is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`](src/game/city/CITY.md), and the gods are told only the first.
 
@@ -2380,11 +2389,14 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
   (`scripts/city/light.mjs`) and mixed anew as the day turns. By night there are bowls of fire along the way and in the hall.
 - **Nedjem, Ashat and Medjat** (`gods.js`): a cat, a thousand swallows of one mind, the keeper of the hall's writing. Each weapon does something to
   each of them, and nothing takes a life from them; none has one to take. With no AI connected they only behave.
+- **Geru** (`geru-life.js`, `geru.js`, `water.js`): a crocodile who says almost nothing. Stand still on his back and he swims you over the Nile, or
+  round the sacred lake. The floor under a body can now be something that moves (`world.raft`, `city/world.js`).
 - **Spoken to** (`speak.js`, `src/gods.mjs`, `POST /api/god`): R when one is near. She thinks with the visitor's own AI, says what
   she says, and may choose one thing her body knows how to do. What she remembers of somebody is kept on that person's device only.
 - **Measured** on the M2 MacBook Air, 1280 x 800: 16.7 to 17.4 ms a frame, in the hall and from the air, by day and by night. It is fetched
-  only by who goes there.
-- **Not yet**: no boats go by, no other animals, and nobody else is seen there. A real phone has not been tried.
+  only by who goes there, in an order (`arrive.js`): over a slow phone connection the painted gate, the rams and the light are there in some
+  five seconds, and the rest comes while one looks.
+- **Not yet**: no boats go by, no animals but the gods, and nobody else is seen there. A real phone has not been tried.
 
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
 
