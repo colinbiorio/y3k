@@ -39,11 +39,15 @@ of its own, hosted by their account. The rails around the room are its places.
   chooses to share is a post, with a link that plays for anyone (`/h/<id>`). Each has a score its
   presence writes with it, made in the browser (`src/holo-sound.mjs`), which the motes can move to. "save" makes a
   video of it on the device (`src/holo-video.mjs`). A scene
-  can answer a finger on it (`near`, `nx`, `ny`). How it was watched is
+  can answer a finger on it (`near`, `nx`, `ny`). It has an eye the presence moves
+  (`eye X, Y, Z at X, Y, Z`), ways that things travel along (`way`, `follow`), and
+  the world round it changes while it plays: sky, sun, sea, weather, lightning
+  (`around`, `placeRound` in `src/place.mjs`), all put back after. How it was watched is
   told to the AI that made it, once, with the person's next line.
 - **The flow** (`flow.mjs`, `src/holo-flow.js`) — `/flow`: a performance with no
   end. While one scene plays the next few are written, and what the person says is
-  answered by the field. It begins only when they agree to what it spends, and stops
+  answered by the field: at once by a ring of light and by what its words plainly ask of the sky (`src/flow-reflex.mjs`),
+  and seconds later by its mind. It begins only when they agree to what it spends, and stops
   when they leave or have not stirred for five minutes.
 - **Places** (`src/place.mjs`, `src/place-stage.js`, `src/places.js`, `places.mjs`) — the
   world around its body, written by the AI itself in short lines and kept: `<<place: …>>`

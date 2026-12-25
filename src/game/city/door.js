@@ -7,7 +7,25 @@ let stage = null, world = null;
 export const CITY_NAME = 'Karnak', CITY_AT = { lat: 25.7188, lon: 32.6573 }, LEAVE = 12000;
 const frame = frameOf(CITY_AT.lat, CITY_AT.lon);
 export const cityEdge = (p) => { if (Math.hypot(p[0], p[2]) < LEAVE) return null; const [lat, lon] = frame.from(p[0], p[2]); return { lat, lon }; };
-export const openCity = async (o) => { stage ||= import('./stage.js').catch((e) => { stage = null; throw e; }); return (await stage).createCity(o); };
+// all the code it is drawn with, asked for together: found one file inside another it came in five rounds, each as long as the line is
+// (test/city.test.mjs holds this list to what stage.js and world.js bring)
+export const CODE = ['./stage.js', './plan.js', './land.js', './stone.js', './build.js', './statues.js', './figure.js', './around.js', './noise.js', './underfoot.js', './town.js', './pack.js', './light.js', './maps.js', './light-code.js', './arrive.js', './gods.js', '../../shapes.mjs', './ways.js', './blows.js', './nedjem.js', './rig.js', './medjat.js', './ashat.js', './world.js',
+  '../sky.js', '../solar/air.js', '../solar/daylight.js', '../solar/ephemeris.js', '../solar/vsop87b.js', '../solar/elp2000.js', '../solar/orbits.js', '../solar/globes.js', '../solar/globemaps.js', '../solar/ringmaps.js', '../solar/night.js', '../solar/milkyway.js', '../solar/moon.js', '../solar/moonmaps.js', '../solar/stars.js'];
+// and with it what the first look needs: the rams beside the way, every wall's paint in small, and at night the fires' light on the gate.
+// The rest comes in its turn (arrive.js)
+export const FIRST = (light) => ['ram.pack', 'first.webp', ...(light === 'night' ? ['light-out-fire.pack'] : [])];
+let asked = false;
+function ahead(light) {
+  if (!asked) { asked = true; for (const f of CODE) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = new URL(f, import.meta.url).href; document.head.append(l); } }
+  const file = (f) => { const p = fetch(new URL('./art/' + f, import.meta.url).href, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(`${f} did not arrive (${r.status})`); return r.arrayBuffer(); }); p.catch(() => {}); return p; };
+  return { files: Object.fromEntries(FIRST(light).map((f) => [f, file(f)])), tables: tables() };
+}
+// the air's two tables, worked out in a worker meanwhile (solar/air-worker.js); without one they are worked out where the sky is opened
+let tabled = null;
+const tables = () => (tabled ||= new Promise((done) => {
+  try { const w = new Worker(new URL('../solar/air-worker.js', import.meta.url).href, { type: 'module' }), end = () => { w.terminate(); done(); }; w.onerror = end; setTimeout(end, 9000); w.onmessage = async (e) => { try { (await import('../solar/air.js')).giveTables(e.data); } finally { end(); } }; } catch { done(); }
+}));
+export const openCity = async (o) => { const already = ahead(o.light); stage ||= import('./stage.js').catch((e) => { stage = null; throw e; }); return (await stage).createCity({ ...o, already }); };
 export const cityWorld = async () => { const m = await (world ||= import('./world.js').catch((e) => { world = null; throw e; })); return m.createCityWorld(); };
 // where one comes in: on foot off the landing; aboard, `over` the far bank, a mile out, the river and the gate ahead
 export const cityArrival = async () => { const { ARRIVE, toWorld, yawOf } = await import('./plan.js'), [x, z] = toWorld(ARRIVE.a, ARRIVE.c), [ox, oz] = toWorld(-1650, 0); return { p: [x, 0, z], yaw: yawOf(1, 0), over: [ox, 260, oz] }; };

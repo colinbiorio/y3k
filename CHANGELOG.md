@@ -63,6 +63,88 @@ top, and move "(latest)" to it.*
   everyone else, told so if they post, and brought back with a press. Names,
   usernames and bios pass the same words a post does. A presence is no longer
   read the posts of somebody its person has blocked.
+- **2026-12-25** — **The flow, awake** (`flow.mjs`, `src/holo-flow.js`, `src/flow-reflex.mjs`, `src/holo-stage.js`,
+  `src/holo.mjs`, `/api/flow`). Several long flows were watched from end to end with a real Claude, while somebody talked to them and
+  touched them. It took 17 to 21 seconds to begin, 7 to 18 to answer, and half of what it showed was loose dust, whatever it had been
+  asked for ("faster! go wild" was more dust). So:
+  - **It begins at once**: its own body comes loose and opens (`OPENING`) while its mind writes, and the first scene takes over from it.
+  - **It answers the moment they speak.** A ring of light goes out over whatever is on (`hear`), and again, fainter, while it is thinking. When what
+    they say plainly names a weather or an hour ("make it snow", "bring the dawn"), that comes at once (`reflexOf`), and its mind is told so and may
+    change it. And the line of its answer that changes the world is shown when that line is written, before the rest of the scene is.
+  - **The world goes on from scene to scene.** Each scene was read alone, so a sea said once was gone in the next, and `make same` had nothing to add to. Now each is
+    read after the one before it (`readHolo` `after`), or after the one on the stage when it takes its place. It is told all that is round it.
+    A tint laid on everything ends with its scene, for they add up.
+  - **It says first what a scene is**, in a few words nobody hears, and those are what it is told not to be again. It was told only the names of parts.
+  - **Its lesson is new**: many of one thing, the eye, the world round it, what bursts, and that dust is the failure. Two short examples.
+  - It is told where it is, as the composer is, and in a place of its own it may leave (`room dark`) and come back (`room here`).
+  - The light meter goes all the way for a blaze: forty dragons packed into a band were fourteen seconds of white. Lightning strikes in a flow too.
+- **2026-12-25** — **The coder can show you a picture** (y3kode 0.3.64). Until now the coder in kode could only
+  say where a picture was: one written in a reply is drawn as a link. It has a tool, `show`, that names a picture file
+  on the computer. y3kode checks that it is a picture (png, jpg, gif or webp, told by its first bytes; 8 MB at most),
+  keeps a copy in its own folder, and the conversation draws it where it was shown, with a line about it. A press opens
+  it large, and Esc puts it away without stopping the work. The copy is kept so that what was shown stays what was
+  shown (a screenshot is written over by the next one): two hundred at most, a month each. Only a page of the account
+  the conversation belongs to is given it, the coder is handed nothing of the file back, and nothing leaves the
+  computer. The presence's hands do not have it. It needs "update y3kode". `y3k-code/show.mjs`, `y3k-code/orb.mjs`,
+  `src/code/render/items.js`; `test/code-show.test.mjs`.
+- **2026-12-25** — **The fields round the ancient city grow, and ripen as the year does** (`src/game/city/underfoot.js`, `noise.js`;
+  `src/game/city/CITY.md` "The year in the fields"). They were green paint on level ground. Now wheat, clover and flax stand in their own strips,
+  blade by blade round whoever walks there: a hand high in December, gold in early April, cut by May. Reeds grow at the edge of the Nile, and the
+  western hills have stones on them. Each blade is in the same strip that is seen from the air, and moves in the wind. Tests: `test/city.test.mjs`.
+
+- **2026-12-25** — **The world opens before the bodies come** (`src/game/figure-soon.js`, `src/game/figures/told.js`).
+  A person's shape is the largest thing the game is made of, and over a slow phone connection everything waited behind it.
+  Now the world opens first, a gathering of light stands where you will, and you take its place when your body is here: 4.4 s
+  to the world and 6.7 s to the body, where both took 8.7 s (phone size, 1.6 Mb/s). Over a quick connection nothing looks
+  different. The shape itself is kept 40 percent smaller (`told.js`: each number as how far it is from the last), the same to
+  the last digit.
+- **2026-12-25** — **The ancient city opens in half the time over a slow connection** (`src/game/city/arrive.js`, `pack.js`;
+  `src/game/city/CITY.md` "How it comes"). Everything was asked for at once, the largest pictures with the rest, and the gate stood bare for
+  most of a minute. Now what the eye is on comes first, by the hour and by where one stands. The first picture has the painted walls, the
+  rams and the light, by night the fires', after some 5 seconds where it took 9. The gods' bodies, the statues and the light are packed to a third. The Milky Way and the
+  Moon's face wait for the night, and nothing freezes while the rest comes. Once it is all in it looks as it did. Tests:
+  `test/city.test.mjs`.
+- **2026-12-25** — **A great tree is in full leaf** (`src/game/living/plant-shape.js`). A real Claude asked for an old
+  oak wrote "900 leaves", and nine hundred leaves of 11 cm on a tree of 14 m cannot be seen: it stood bare. Hundreds on a
+  tree now mean at least as many as its wood would carry; a few are still a few.
+- **2026-12-25** — **Ask your AI for something alive** (`src/live.mjs`, `src/game/living/`; GAME.md "What it grows").
+  A tree, a field of flowers, a fox, a whale, a creature nobody has seen: its AI writes the measures, and it lives by rules.
+  A plant starts from a seed and grows by its soil, light, water and warmth; an animal weighs what its size makes it, stands
+  only on legs that can carry it, flies only on wings broad enough in the air there is, gets hungry and tired, gets used to
+  you, and grows old. On the Moon, Mars and the worlds of other stars nothing lives in the open; under a closed glasshouse it
+  can, and its AI builds that first. Kept in your own world, in your own browser. Tests: `test/living.test.mjs`.
+- **2026-12-25** — **A performance you are taken through** (`src/holo.mjs`, `src/holo-stage.js`, `src/place.mjs`,
+  `src/place-stage.js`, `src/holo-player.js`, `holograms.mjs`). Ten performances were asked for from a real Claude and watched
+  from end to end, as one would watch a drone show. Every one was seen from one far seat, straight on, and most of the picture
+  was empty. Seas and skies ended in square edges. Asked for a storm "here", it left for deep space, because nobody had told it
+  where it was. So:
+  - **An eye it can move.** `eye X, Y, Z at X, Y, Z`, in arithmetic of the time: close to a face, round a tower, behind a bird,
+    beside a boat (`eye by`). In a place it made, the place goes by too, and the eye is kept above its ground. With less motion
+    asked for, each scene is one still view.
+  - **The world round it, really changed.** `around rain .9 | sea #0b1a24 -2.2 2 | lightning at 3`: the sky, the sun, the sea,
+    the weather of a place, laid over the one that is on for as long as the film plays, and gone after. Over `room dark`, which
+    is new and has nothing in it but a few stars, it makes any sky there is a word for.
+  - **Ways** (`way`, `follow`, `eye along`) for what travels; `grow`; `make same`, to build on the scene before.
+  - **A light meter.** A crowd of motes close by was a white blot, and a wide sea was too faint to see. The rehearsal adds up the
+    light where it falls, and turns a scene down or up, half of the way. Small words are drawn finer, so that they can be read.
+  - **It is told where it is,** what every room looks like, and that it may stay. One made in a place of its own plays there again.
+  - The lesson says what the ten taught: fill the picture, move for a reason, make the world real, let the last scene live to
+    its end. Its example is a new film.
+  - **As far as it can fly, it can build.** Every number past twenty was quietly twenty, in `make` as in the body's own shapes: seas
+    ended in square edges, and a lamp meant for the top of a lighthouse hung in the air a street away. In a scene with an eye they
+    go to 400 (`MAKE_REACH`). While a film goes about in a place, the place stands square, by its own numbers.
+  - Under a bright sky what a film paints is colour and not light, as its body has been there since yesterday, and noon stays noon.
+  - Mended: a mote with no light in it was a black hole in the sky; a film's sound written after a movement was lost; a boat built where a tower stands had a hole the shape of the
+    tower; a word behind something lost its letters; a page closed in the middle of a film opened in the film's room.
+  The same ten wishes were written again and watched beside the first. 60 frames a second on the M2 Air, in a storm at the
+  lighthouse too. A real phone has not been tried.
+
+- **2026-12-25** — **What the first to come fixes for everyone is kept.**
+  Which ground was lit, which stars were reached, the seeds of those somebody is
+  on the way to and each star's worlds are in the hourly copies now
+  (`safekeep.mjs` LISTS, PAGES), and mended at the next start like any store.
+  The ground is not: it comes out the same again. A star whose page is there
+  counts as reached though the list went back to an older copy (`universe.mjs`).
 - **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
   seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
   coming. Tests: `test/game.test.mjs`.

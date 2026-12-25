@@ -8,11 +8,14 @@ holds is on one disk, in the folder `DATA_DIR` (`/data` on the host): a file to 
 | One store is damaged, empty or gone | It mends itself at the next start: `hull.mjs` puts the newest good copy in its place (`safekeep.mjs`) | at most the last hour of that store, or since the start if the site had just begun |
 | Something went wrong inside the stores (a bug, a mistake) | Go back to a moment in the last week, below | what was written to those stores since |
 | The whole disk is lost or wrong | The host's own daily copy: Render, the service, **Disks**, a snapshot, **Restore** | everything since that snapshot, up to a day |
+| A place in the one universe: what ground was lit, which stars were reached, their worlds | It mends itself at the next start, as a store does. A star's worlds are copied once and never go | at most the last hour's arrivals; a star whose page is there counts as reached whatever the list says |
 | Uploads, or a published life's pictures | The host's daily copy only | up to a day |
 | The host's account itself is gone | Nothing. No copy is kept anywhere else | everything |
 
 Copies are in `DATA_DIR/.copies`, taken once an hour of each store that has changed. Every one of the last day is kept,
-then the last of each day, and one goes a week after a newer took its place. They use at most 150 MB.
+then the last of each day, and one goes a week after a newer took its place. They use at most 150 MB. The worlds of each star
+reached are beside them, one small copy each (about 13 MB if every star there is were reached). The ground itself is not copied: it is made again
+the same from open surveys.
 
 ## Go back to a moment
 

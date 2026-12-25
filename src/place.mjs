@@ -220,6 +220,29 @@ export function placeWith(text, change) {
   }
   return all.map((b) => b.lines.join('\n')).join('\n').slice(0, PLACE_MAX_TEXT);
 }
+// ---- a performance that changes the place it plays in (holo.mjs `around`), and only while it plays ----
+const ROUND = new Set(['sky', 'sun', 'moon', 'stars', 'clouds', 'aurora', 'fog', 'mist', 'sea', 'go', 'lamp', ...WEATHERS]);
+/** One such line in the plainest words there are for it, or null: a header, its numbers and its colours, and nothing else that
+ *  was said on it (one that is shared goes to people nobody chose the words for). */
+export function roundLine(said, { colorOf } = {}) {
+  const line = words(said, 240), p = readPlace(line, { colorOf }); if (!p || p.odd.length) return null;
+  if (p.paints.length) { const m = /^(paint|light)\s+.+?\s+(?:by|where)\s+(.+)$/i.exec(line); return `${m[1].toLowerCase()} ${p.paints[0].c} by ${m[2]}`; }
+  const m = HEAD.exec(line), k = m?.[1].toLowerCase(); if (!ROUND.has(k)) return null;
+  if (/\b(none|off|gone|stops?)$/i.test(m[2])) return `${k} none`;
+  const b = bits(m[2], colorOf); return [k, ...b.n.slice(0, 6), ...b.c.slice(0, 4)].join(' ');
+}
+/** The place that is there, with those lines laid over it. The place itself is not touched. */
+export function placeRound(made, lines, { colorOf } = {}) {
+  const over = readPlace(lines.join('\n'), { colorOf }); if (!over) return made;
+  const out = { ...made, weather: { ...made.weather } };
+  for (const l of lines) {
+    const k = (HEAD.exec(l)?.[1] || 'paints').toLowerCase(), none = /\bnone$/.test(l);
+    if (WEATHERS.includes(k)) { if (none) delete out.weather[k]; else if (over.weather[k]) out.weather[k] = over.weather[k]; }
+    else if (k === 'lamp') out.lamps = over.lamps; else if (k === 'sky' && none) continue;
+    else if (none) out[k] = k === 'stars' ? 0 : null; else out[k] = k === 'paints' ? [...made.paints, ...over.paints].slice(-PLACE_MAX_PAINTS) : over[k];
+  }
+  return out;
+}
 /** Is this a change to a place, in its own words, or a wish for one? */
 export function isChange(said) {
   const lines = String(said || '').split(/\n|;/).map((s) => s.trim()).filter(Boolean);

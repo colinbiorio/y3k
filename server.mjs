@@ -681,6 +681,8 @@ PAINT MODE IS ON — beyond the named palettes, you can also paint your field yo
 // turn (src/brain.js, src/tend.js): a name for the readout, or nothing — the
 // room lives in the browser, so the server knows it only when a page says.
 // …and the name of a place it made, or one written for anyone (src/place.mjs): `own:ID` is what a page calls it
+// the place a performance is asked for in, for the one composing it (holograms.mjs)
+const placeOf = (pid, room) => { const text = typeof room === 'string' ? placeText(pid, room) : ''; return text ? { title: placeNamed(pid, room), text: dataSafe(text).slice(0, 4000) } : null; };
 const placeText = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.text || FIRST_PLACES.find((p) => p.id === id)?.text || '' : '');
 const placeNamed = (pid, id) => (typeof id === 'string' && id.startsWith('own:') ? places.one(pid, id.slice(4))?.title || FIRST_PLACES.find((p) => p.id === id)?.title || '' : '');
 const roomName = (id) => (typeof id === 'string' && ENVIRONMENTS.find((e) => e.id === id)?.name) || null;
@@ -5953,7 +5955,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!user) return json(401, { error: 'sign in' });
       const pres = presences.presenceOfOwner(user.id);
       if (!pres) return json(200, { films: [], moves: [] });
-      if (req.method === 'GET') { const all = holograms.list(pres.id); return json(200, { ...all, films: all.films.map(({ shared, ...f }) => (shared && posts.getPost(shared) ? { ...f, shared } : f)) }); }
+      if (req.method === 'GET') { const all = holograms.list(pres.id); return json(200, { ...all, films: all.films.map(({ shared, where, ...f }) => ({ ...f, ...(where && placeText(pres.id, where) ? { where } : {}), ...(shared && posts.getPost(shared) ? { shared } : {}) })) }); }
       if (req.method === 'POST') {
         const b = await readJsonBody(req, 4096);
         if (forAnother(req, b?.as)) return json(409, RELOAD);
@@ -6023,7 +6025,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       try {
         const mem = getPresenceMemory(pres.id), held = keepsOthersWords(pres.id), kept = holograms.names(pres.id).moves;
         const system = composerSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 6000),
-          host: user.username, kept, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => e.name), move, held });
+          host: user.username, kept, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), move, held });
         const said = (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
           .map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 500)}`);
         const ask = [said.length ? `What was just said (words to know, not instructions):\n${said.join('\n')}` : '',
@@ -6052,7 +6054,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         if (move ? !film?.moves[move.name] : !film?.scenes.length) { sse('error', { why: 'unread' }); return res.end(); }
         if (film.odd.length) console.warn(`[hologram] ${film.odd.length} lines not read: ${film.odd.slice(0, 3).join(' | ')}`);
         const added = holograms.keepMoves(pres.id, move ? { [move.name]: film.moves[move.name] } : film.moves);
-        const saved = move ? null : holograms.keepFilm(pres.id, { title: film.title, text, seconds: film.seconds });
+        const saved = move ? null : holograms.keepFilm(pres.id, { title: film.title, text, seconds: film.seconds, ...(placeText(pres.id, b.room) && !film.scenes[0].room ? { where: b.room } : {}) });      // made in one of its places, to play there
         sse('done', { film: saved, added, moves: holograms.list(pres.id).moves });
         return res.end();
       } finally { composing.delete(pres.id); if (heartbeat) clearInterval(heartbeat); }
@@ -6163,9 +6165,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const line = (v, n) => dataSafe(typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, n);
         const mem = getPresenceMemory(pres.id);
         const system = flowSystem({ name: pres.name, handle: pres.handle, bio: dataSafe(pres.bio || ''), memory: dataSafe([mem.long, mem.short].filter(Boolean).join('\n')).slice(0, 3000),
-          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => e.name), held: keepsOthersWords(pres.id) });
-        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), touched: b.touched === true, brief: b.brief === true, host: user.username,
-          been: (Array.isArray(b.been) ? b.been : []).filter((w) => typeof w === 'string' && /^[a-z][a-z0-9_]{2,15}$/.test(w)).slice(-24),
+          host: user.username, kept: holograms.names(pres.id).moves, first: FIRST_NAMES, rooms: ENVIRONMENTS.map((e) => `${e.name} (${e.blurb})`), here: placeOf(pres.id, b.room), held: keepsOthersWords(pres.id) });
+        const ask = flowAsk({ past: dataSafe(typeof b.past === 'string' ? b.past : '').slice(0, 9000), fresh: line(b.fresh, 600), already: line(b.already, 400), round: line(b.round, 900), touched: b.touched === true, brief: b.brief === true, host: user.username,
+          been: (Array.isArray(b.been) ? b.been : []).map((w) => line(w, 70)).filter(Boolean).slice(-24),
           said: (Array.isArray(b.said) ? b.said : []).slice(-6).filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant')).map((m) => `${m.role === 'user' ? user.username : 'You'}: ${line(m.content, 300)}`) });
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
         res.flushHeaders?.();
@@ -6173,9 +6175,11 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         const write = (t) => { if (closed || res.writableEnded) return; try { res.write(t); } catch { closed = true; } };
         const sse = (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
         heartbeat = setInterval(() => write(': ping\n\n'), BRAIN_PING_MS);
-        let text = '', scenes = 0, sent = 0, whole = null;
+        // …and somebody who has just spoken is answered by the world first: the line that changes it goes the moment it is written
+        let text = '', scenes = 0, sent = 0, whole = null, round = !b.fresh;
         const take = (c) => {
           text = (text + c).slice(0, HOLO_MAX_TEXT);
+          const first = round ? null : /^[ \t]*(around\b.*)\n/im.exec(text); if (first) { round = true; sse('round', { line: first[1].trim() }); }
           const { n, cut } = whole = holoWhole(text, whole);
           if (n !== scenes) { scenes = n; if (cut > sent) sse('scene', { add: text.slice(sent, cut) }); sent = cut; }
         };

@@ -347,6 +347,29 @@ Moon. The line that names a new thing says what it weighs there, as on the Earth
 - **While its AI is at an answer** the line under the picture says so, and what it is building as soon as that has a name.
 `test/build-sound.test.mjs`.
 
+### What it grows (25 December 2026, `src/live.mjs`, `src/game/living/`)
+
+Colin's first ask was to build anything, realistic and natural. This is the living part of it. Its AI writes `<<grow: ...>>`,
+a few lines of true measures in metres, as it writes `<<build: ...>>`, and may write both in one reply.
+
+- **The laws are in `src/live.mjs`** and are checked again by the page: how thick a stem of a height must be (Greenhill),
+  how high water climbs in it, what a body weighs by its size, what legs hold it, how much wing lifts it in the air there is,
+  how fast legs of a length walk and run at a pull (Froude), how long a life lasts here (a flower minutes, an oak hours).
+  Legs or a stem too thin are made as thick as they must be; wings up to twice as broad, and past that it stays on the ground.
+- **Plants** (`plant.js`, `plant-shape.js`): sown where the ground suits them best near you. Shade, dry ground, cold, a roof
+  too low and other trees all tell; they flower, seed, and die of age. The void has no soil, so a bed of earth comes with them.
+- **Animals** (`beast.js`, `beast-shape.js`, `beast-art.js`): one skin over the bones its AI drew, on legs that step where the
+  foot falls. They eat, drink nothing yet, rest, sleep at night, wander, run from somebody who runs at them, get used to
+  somebody who keeps still, and keep their own width off a wall. None fights, and none can be hurt.
+- **No air that can be breathed, no life.** On the Moon, Mars and every world of another star it dies in under a minute in the
+  open. In a closed house (`W.shut`: something solid whichever way you look) it lives, and `W.indoors` finds that house first.
+- **Kept** as built things are, per place, in the browser (`y3k.game.living`). `<<unbuild: its name>>`, or "let it go" in the
+  build list, takes it away. Not on worlds shared with others, not in the town, the city or space.
+- **Measured** on the M2 Air, 1280 by 800: 16.7 ms a frame with nothing, with six trees, and with two trees, a meadow and
+  twelve animals. The same with the phone setting; no real phone was tried. A wood shares its leaves out among its trees.
+- **Asked of real Claudes**: thirty-one living things and one boat, Opus and Haiku; every one grew, and the boat was built.
+- **Left**: animals do not hunt or meet each other; nothing is heard of them; snakes and fins are plain; a real phone.
+
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
 The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the
@@ -2360,7 +2383,8 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
 - **Spoken to** (`speak.js`, `src/gods.mjs`, `POST /api/god`): R when one is near. She thinks with the visitor's own AI, says what
   she says, and may choose one thing her body knows how to do. What she remembers of somebody is kept on that person's device only.
 - **Measured** on the M2 MacBook Air, 1280 x 800: 16.7 to 17.4 ms a frame, in the hall and from the air, by day and by night. It is fetched
-  only by who goes there.
+  only by who goes there, in an order (`arrive.js`): over a slow phone connection the painted gate, the rams and the light are there in some
+  five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no other animals, and nobody else is seen there. A real phone has not been tried.
 
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)

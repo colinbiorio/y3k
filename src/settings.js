@@ -2541,9 +2541,12 @@ function kommandPane() {
 
   // A room from outside the sheet — a kommand like background/snowy taiga —
   // lands exactly as picking it in the Room pane would, and stays.
-  function setRoom(patch) {
+  // `keep` false: only while a performance is on (holo-player.js). It was kept, and a page closed in the middle
+  // of one opened again in the film's room and not in theirs.
+  function setRoom(patch, keep = true) {
     const cfg = { ...loadRoom(), ...patch };
     body.setRoom?.(cfg);
+    if (!keep) return;
     try { localStorage.setItem('y3k.room', JSON.stringify(cfg)); } catch { /* full */ }
     onRoomChanged?.(cfg);
   }
