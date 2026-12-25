@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
+- **2026-12-25** (latest) — **Pictures keep the order you picked them in, in kode** (`src/code/code-view.js`). Several pictures
+  or files picked, pasted or dropped at once were each read on their own and joined the message as each finished, so a
+  small one could land ahead of a large one picked before it. Now that a message's pictures are drawn in your own words
+  that order is seen: each joins before any picked after it, however long it took to read. The page only: no update of
+  y3kode is needed. Test: `test/kode-drop.test.mjs`.
+- **2026-12-25** — **Nothing holds a picture while its AI performs** (`src/holo-code.mjs`, `src/holo-work.mjs`,
   `src/holo-worker.js`, `src/sound-ready.js`; `test/holo-code.test.mjs`). In a flow, and in the show in the game's sky, a picture was
   now and then held for a twentieth of a second to most of a second. Four causes, found by recording what the page and the card did in
   each long picture, and each mended where it was. (1) Every scene was a program of its own, and a card holds the page at the first use
