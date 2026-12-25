@@ -690,6 +690,11 @@ export function apply(S, e, { replay = false } = {}) {
     case 'usage.turn':
       s.usage.lastTurn = e;
       if (e.fast) s.usage.fastTurns = (s.usage.fastTurns | 0) + 1;   // a rapid turn: billed to usage credits (the cost chip)
+      // the whole conversation's re-reading so far, and over how many turns (the context panel says it beside the
+      // room's choice, which is what keeps it down); counted as a turn's own is, below
+      if ((s.provider === 'claude' || e.cacheApart === true) && Number(e.cacheRead) > 0) {
+        s.usage.reread = { tokens: (s.usage.reread?.tokens || 0) + Number(e.cacheRead), turns: (s.usage.reread?.turns || 0) + 1 };
+      }
       if (s.turn) {
         s.turn.tin += e.inputTokens | 0; s.turn.tout += e.outputTokens | 0;
         // the conversation read again from the cache (2026-12-10): most of what a long one costs.

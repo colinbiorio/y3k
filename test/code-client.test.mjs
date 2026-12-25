@@ -418,6 +418,7 @@ rmSync(base, { recursive: true, force: true });
     assert.equal(t.ms, 2500, 'the tool\'s own duration before the stamps');
     assert.equal(t.tokens, 1500);
     assert.equal(t.reread, null, 'Codex\'s cached input is inside its input and only the last step\'s: no re-read said for it');
+    assert.equal(x.usage.reread, undefined, 'nor summed for the conversation');
     // Claude Code's is the whole turn's and apart from the input: said, one turn's to one turn
     const cl = feed(T, 'cl', [
       { type: 'session.started', provider: 'claude', cwd: '/w', mode: 'ask' },
@@ -427,6 +428,7 @@ rmSync(base, { recursive: true, force: true });
       { type: 'turn.ended', status: 'success', t: 34000 },
     ]);
     assert.deepEqual(cl.items.filter((i) => i.kind === 'turn-sum').map((i) => [i.tokens, i.reread, i.cwrite]), [[138, 2246131, 951], [20, 748285, 182]]);
+    assert.deepEqual(cl.usage.reread, { tokens: 2994416, turns: 2 }, 'and the conversation\'s whole, over its turns');
     assert.equal(t.cost, null, 'nothing said, nothing shown');
     // a turn the tool said nothing about leaves no line; a failed one has its own
     const y = feed(T, 'cy', [
@@ -888,6 +890,11 @@ await ok('the context panel: Claude\'s popover in y3k glass — the window by pa
   assert.deepEqual(opts.map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['150k', 'false'], ['200k', 'true'], ['300k', 'false'], ['500k', 'false'], ['whole window', 'false']]);
   assert.match(roomy.textContent, /Makes room at/);
   assert.match(roomy.textContent, /Long, busy work spends least at 300k\. It holds from the next time a conversation starts\./);
+  assert.equal(roomy.querySelector('.cx-reread'), null, 'nothing read again yet: nothing said');
+  const heavy = cp.contextPanel({ ctx, limits, room: { window: 200000, own: null, choices: [150000, 200000] }, reread: { tokens: 2994416, turns: 2 } });
+  assert.equal(heavy.querySelector('.cx-reread').textContent, 'So far this conversation has re-read 3M tokens over 2 turns.');
+  assert.equal(cp.contextPanel({ ctx, limits, room: { window: 0, own: null, choices: [150000] }, reread: { tokens: 41747, turns: 1 } }).querySelector('.cx-reread').textContent, 'So far this conversation has re-read 41.7k tokens over 1 turn.');
+  assert.equal(cp.contextPanel({ ctx, limits, reread: { tokens: 41747, turns: 1 } }).querySelector('.cx-reread'), null, 'no room to choose (another coder, an older engine): not said');
   opts[1].click();
   assert.equal(chose, null, 'the one already chosen asks nothing');
   opts[2].click();

@@ -11,6 +11,19 @@ top, and move "(latest)" to it.*
   it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
   importmaps), a file is sent as it always was and asked about each time. And since the house is now there at once, on a slow page the
   card is still up before it is built (`src/doorstep.js`). Tests: `test/delivery.test.mjs`, `test/doorstep.test.mjs`.
+- **2026-12-25** — **What its body turns into by itself** (`src/quiet-life.mjs`; `test/quiet-life.test.mjs`). Between performances
+  the body moved by the same few lines for an hour, did one swirl for every thought, and took no notice of somebody coming back. Now its AI can write
+  small pieces for its own body, for three moments: at rest, while it thinks, and as its person returns after ten minutes or more.
+  `<<becoming: thinking, a loom that never finishes its cloth>>` in a reply wishes for one; it is written on a turn of its own, as a hologram is, and up to
+  four are kept for each moment. After that the page chooses when, and no mind is asked. `luck`, `luck2` and `luck3` are new numbers each time
+  one begins, so none is seen twice the same. They have no words, no sound and no other room, they keep the body's own colours, and they make way
+  within a second for a word, a key or a press. At rest there is one every minute or two, and plain quiet between. Until its AI has written its own
+  there are five to begin with. Its few lines for living can read three more things: `mood`, `hour`, and `back` as somebody returns. When this page was last
+  looked at is kept in the browser and sent nowhere. There is none for a person who asked for less motion. Not tried on a real phone.
+- **2026-12-25** — **kode says how much a whole conversation has read again** (`src/code/state.js`, `src/code/render/context-panel.js`).
+  In the context panel, beside "Makes room at", one line now says what the conversation has read again so far and over
+  how many turns ("So far this conversation has re-read 3M tokens over 2 turns."). It stands beside the one choice that
+  keeps it down. Said for Claude Code, as a turn's own is. The page only. Test: `test/code-client.test.mjs`.
 - **2026-12-25** — **The great sights between the stars** (`src/game/sights/`; GAME.md "The great sights"). Five real places a ship can fly
   to, each where the real one is: the nearest black hole known, which bends the sky and shows its star twice; the great one at the middle of the
   Galaxy, with its gas; the first pulsar ever found, turning at its true pace; two dead stars that circle each other in seven minutes; and the
