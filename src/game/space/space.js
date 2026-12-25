@@ -150,7 +150,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     x.asking = true;
     for (let i = 0; !gone; i++) {
       try {
-        const r = await comeTo(x.id); if (r) { x.first = r.first; x.k.lit = r.lit; x.open = true; told.lit.add(x.id); return; }
+        const r = await comeTo(x.id, x.k.ticket); if (r?.early) { await new Promise((f) => setTimeout(f, r.early + 60)); if (X !== x) return; i--; continue; }
+        if (r?.full) { x.loose = true; x.open = true; return; } if (r) { x.first = r.first; x.k.lit = r.lit; x.open = true; told.lit.add(x.id); return; }
         const k = await setOut(x.id, x.k.ticket); if (k.S.seed !== x.k.S.seed) { if (X !== x) return; pages.set(x.id, k); X = null; F.cross = false; set(star(x.id), k, { from: x.from, under: true }); return; } x.k.ticket = k.ticket; if (k.lit) { x.k.lit = k.lit; x.open = true; return; }
       } catch { if (i === 2) { x.open = true; say('these worlds could not be kept just yet: it is tried again', 6); } }
       if (X !== x && sys !== x.sys) return; await new Promise((f) => setTimeout(f, i < 3 ? 3300 : 20000));
@@ -174,7 +175,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     x.gather?.frame(dt, x.made, (part === 'away' && c.t > c.R * 0.6) || (part === 'over' && c.m < 0.985) ? 1 : 0);
     if (part === 'there') {
       const b = x.world; X = null; x.gather?.dispose(); F.cross = false; F.at = null; F.near = b.id; F.rel = [...x.end]; F.v = [0, 0, 0]; F.thr = 0; F.idle = 0; armed = true; target = null; light = Math.min(light, 0.3);
-      say(x.id === 'sol' ? 'the Earth' : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : ''}`, 9); keep(); if (x.id !== 'sol' && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
+      say(x.id === 'sol' ? 'the Earth' : `${b.name}${b.look ? ` · ${KIND_WORDS[b.look.t]}` : ''}${x.first ? ' · you are the first here, and these worlds are now the same for everyone' : x.loose ? ' · you have lit many stars today, so these worlds are not kept yet' : ''}`, 9); keep(); if (x.id !== 'sol' && x.k.ready && x.sys.list.length > 1) paint(x, true, 12); return null;
     }
     return { world: part === 'in', way: part === 'in' && c.in > c.R * 0.45 ? unit(sub(x.world.at, F.at)) : c.way, v: C * c.v, begun: true, gone: c.age < 3 || part === 'in' ? 0 : Infinity, along: c.way };
   }
