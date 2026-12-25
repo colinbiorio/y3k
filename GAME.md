@@ -354,6 +354,21 @@ and never pushes, and is solved with the touches, so whatever it is made fast to
 
 `rope-art.js` draws them: slack hangs, a kite has its tail. A cloth laid on a slope lies along it.
 
+### What turns raises water (25 December 2026)
+
+A pump (`things/stream.js`, the `pump` line of a design) is worked by whatever turns nearest it in the same thing: a mill, a
+water wheel, a wheel a person turns.
+
+- **Nothing for nothing.** A turn brings up so many litres, and is as hard to make as lifting them is work, with a third of it
+  lost on the way. The lift is from where water stands: the sea, or in the ground, lower than the ground and higher than the sea.
+- Whoever set the pump up fits its stroke to what drives it, so a light wind works it slowly and does not stand still before it.
+- **What it falls into fills**, by the litre, as rain fills it (`rain.js`), shows its water, weighs more, and is kept.
+- **What it falls on is watered**: within five metres, land too dry to grow on is wet enough when something is sown.
+- **By hand.** The board key takes a wheel that works a pump and is in reach; ahead and back turn it, as hard as a person can
+  push at its rim. The same key sits a person on a swing from beside it.
+- What is put up is braced to bear twice its own weight at its joints where it only just bore it (`physics.js`), so that a hand laid
+  on it, or a slope under it, does not bring it down later.
+
 ### What turns, bends and burns (25 December 2026)
 
 - **What turns** (`things/hinge.js`): a wheel about its own line; a door, a seesaw, a mill's sails about a line its AI names
@@ -2550,6 +2565,19 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
   only by who goes there, in an order (`arrive.js`): over a slow phone connection the painted gate, the rams and the light are there in some
   five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no animals but the gods, and nobody else is seen there. A real phone has not been tried.
+
+### Tyre, 974 BC (25 December 2026, `src/game/tyre/`, `src/game/earth/cities.mjs`)
+
+A second ancient city, and the first that stands on the game's own Earth: an island off the coast of Lebanon with two harbours, 950 houses, a
+temple, a market and the works where purple was made. On the map it is *Tyre*; or fly to it, or walk to the shore over against it and swim.
+How it looked is mostly not known, and [`TYRE.md`](src/game/tyre/TYRE.md) says which parts are known, likely and made.
+
+- **On the Earth's ground**: `earth/cities.mjs` lists such cities and `ground.js` asks it for the land under them. A next one is a plan and a line there.
+- **Argaman** is one purple cloth in some two dozen empty garments; **Oni** a ship with a horse's head who sails herself, and takes whoever stands
+  still on her deck round the island or over to the shore; **Sefer** the twenty-two letters, who answer by standing in the air as a word. None can be killed.
+- They are spoken to and struck as Karnak's are: `city/speak.js` takes a `city`, `city/blows.js` a frame, `src/gods.mjs` knows who lives where (`godsOf`).
+- **Drawn by code**: nothing is fetched for it but the code.
+- **Not yet**: a real phone.
 
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
 

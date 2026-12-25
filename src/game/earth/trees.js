@@ -70,7 +70,7 @@ function createLow(scene, { ground, tint, lite, time }) {
   function block(i, j) {
     const out = [[], [], []], cx = (i + 0.5) * size, cz = (j + 0.5) * size, h0 = ground.height(cx, cz), sea = h0 - ground.lift, G = ground.dry ? Math.max(9, sea) : sea; if (G < 1.4) return out; const s = ground.slope(cx, cz, 2), steep = Math.hypot(...s); if (steep > 0.85) return out;
     ground.frame.from(cx, cz, ll); const c = countryAt(tint, ll[0], ll[1], sea, col), warm = ground.warm(cx, cz); if (warm < -4) return out; const f = forestAt(cx, cz, c.wood, warm, G, steep), dry = c.bare > 0.45 || c.green < 0.3, thick = f > 0.45 ? 0.3 : 0.04 + 0.86 * Math.min(1, c.green * (1 - 0.5 * f)) ** 1.6 + (dry && Math.abs(ll[0]) < 15 && col[0] < 0.24 ? 0.5 : 0), l = Math.max(0.03, col[0] * 0.3 + col[1] * 0.6 + col[2] * 0.1);
-    for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) { const ci = i * B + a, cj = j * B + b, n1 = hash(ci + 7001, cj * 3 + 5), n2 = hash(ci * 3 + 1, cj + 8009), n3 = hash(ci * 5 + 77, cj * 7 + 3); const x = (ci + n1) * P.cell, z = (cj + n2) * P.cell; if (n3 > thick * (0.35 + 1.3 * noise(x / 3.7 + 9.1, z / 3.7)) || ground.lakeAt(x, z)) continue;
+    for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) { const ci = i * B + a, cj = j * B + b, n1 = hash(ci + 7001, cj * 3 + 5), n2 = hash(ci * 3 + 1, cj + 8009), n3 = hash(ci * 5 + 77, cj * 7 + 3); const x = (ci + n1) * P.cell, z = (cj + n2) * P.cell; if (n3 > thick * (0.35 + 1.3 * noise(x / 3.7 + 9.1, z / 3.7)) || ground.town?.kept(x, z) || ground.lakeAt(x, z)) continue;          // TYRE
       const k = f > 0.45 ? (n1 * 7 % 1 < 0.62 ? 1 : 0) : dry ? 2 : 0, y = ground.height(x, z), big = (k === 1 ? 0.75 : 0.7) + 0.75 * n2, v = 0.75 + 0.5 * n1; const e = k === 2 ? [0.40, 0.33, 0.17] : k === 1 ? [0.10, 0.17, 0.045] : [0.17, 0.21, 0.07], t = 0.35; out[k].push(x, y - 0.02, z, n3 * 99, big, ...e.map((w, q) => (w * (1 - t) + col[q] / l * (w > 0.3 ? 0.3 : 0.14) * t) * v)); }
     return out;
   }
@@ -106,7 +106,7 @@ export function createTrees(scene, { ground, tint, lite = false, sun, time }) {
   function block(i, j) {
     const list = []; const x0 = i * size, z0 = j * size, h0 = ground.height(x0 + size / 2, z0 + size / 2); if (h0 < -20 + ground.lift * 0) return list;
     for (let b = 0; b < B; b++) for (let a = 0; a < B; a++) {
-      const ci = i * B + a, cj = j * B + b, n1 = hash(ci * 3 + 11, cj * 5 + 7), n2 = hash(ci * 7 + 3, cj * 3 + 19), x = x0 + (a + 0.12 + 0.76 * n1) * P.cell, z = z0 + (b + 0.12 + 0.76 * n2) * P.cell; ground.frame.from(x, z, ll);
+      const ci = i * B + a, cj = j * B + b, n1 = hash(ci * 3 + 11, cj * 5 + 7), n2 = hash(ci * 7 + 3, cj * 3 + 19), x = x0 + (a + 0.12 + 0.76 * n1) * P.cell, z = z0 + (b + 0.12 + 0.76 * n2) * P.cell; if (ground.town?.kept(x, z)) continue; ground.frame.from(x, z, ll);          // TYRE
       const h = ground.height(x, z), sea = h - ground.lift; if (sea < 1.6 && !ground.dry) continue; const c = countryAt(tint, ll[0], ll[1], sea, col); const s = ground.slope(x, z, 2), warm = ground.warm(x, z), f = forestAt(x, z, c.wood, warm, ground.dry ? Math.max(9, sea) : sea, Math.hypot(...s)), n3 = hash(ci + 977, cj + 313);
       // a close wood where the ground says wood; here and there one by itself on green land
       if (n3 > f * 0.92 + (c.green > 0.3 && warm > -3 ? 0.012 : Math.abs(ll[0]) < 15 && col[0] < 0.24 ? 0.02 : 0) * (Math.hypot(...s) < 0.7 ? 1 : 0) || ground.lakeAt(x, z)) continue;
