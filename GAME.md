@@ -2580,6 +2580,15 @@ where one's own ship is. The black holes bend everything behind them, by tables 
 holds still there instead of going round, and stops at three radii. What is measured, what is coloured in and what is made up is listed in
 `src/game/sights/README.md`, and the person's AI is told the same (`SIGHT_WORDS` in `there.mjs`).
 
+### Into the giants (25 December 2026, `src/game/giants/`)
+
+By a giant the ship's list has "down into its clouds": it goes to the lit side by itself and stops over them, and from there one flies. Three
+layers of cloud, one under another, with clear air between: ammonia ice, brown, and water, where the lightning is. The line over the picture says
+how deep, how heavy, how warm and how windy. At 22 bars the ship turns back by itself. Whoever chooses another world from in there is taken up out
+of the clouds first. In the air the ship is carried round as the world turns, and does not fall round it. All of it is reckoned in `air.mjs`, checked against
+the one probe that fell into Jupiter; what is measured, what is thought and what is drawn in is listed in `src/game/giants/README.md`, and the
+person's AI is told the same (`AIR_WORDS` in `there.mjs`). The giants of other stars cannot be gone into yet.
+
 ### The voyage (25 December 2026, `src/game/space/voyage.mjs`, `ashore.mjs`)
 
 A journey takes as long as light does, and goes on by the real clock while its person is away. Nothing is made up to fill it: all that is told is reckoned from the way (`space/voyage.mjs`).

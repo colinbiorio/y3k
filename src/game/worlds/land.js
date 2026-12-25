@@ -93,7 +93,7 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
   U.uGrey = { value: id === 'moon' ? 0.45 : 0 }; U.uGain = { value: id === 'moon' ? 1.9 : B.gain || 1.35 };          // the eye opens to so dark a ground
   const SEA = { uZenith: C3(), uHorizon: C3(), uSunCol: C3() };          // what the sea has to mirror: the sky as it is now
   const rings = Array.from({ length: RINGS.count }, (_, k) => { const own = { uMid: { value: new THREE.Vector2() } }, g = new THREE.BufferGeometry(), land = new THREE.Mesh(g, landMat(own)); land.receiveShadow = k < 3; land.visible = false; land.renderOrder = RINGS.count - k; scene.add(land); if (!B.sea) return { k, own, g, land };
-    own.uCut = { value: k >= 3 ? 1 : 0 }; const sg = new THREE.BufferGeometry(), m = seaMaterial({ ...U, uSunDir: U.uSun, uZenith: SEA.uZenith, uHorizon: SEA.uHorizon, uSunCol: SEA.uSunCol, ...own }, BEND), sea = new THREE.Mesh(sg, m); mats.push(m); sea.visible = false; sea.renderOrder = 20 + RINGS.count - k; scene.add(sea); return { k, own, g, land, sg, sea }; });
+    own.uCut = { value: k >= 3 ? 1 : 0 }; const sg = new THREE.BufferGeometry(), m = seaMaterial({ ...U, uSunDir: U.uSun, uZenith: SEA.uZenith, uHorizon: SEA.uHorizon, uSunCol: SEA.uSunCol, ...own }, BEND), sea = new THREE.Mesh(sg, m); mats.push(m); sea.visible = false; sea.renderOrder = -5 + (RINGS.count - k) / 100; scene.add(sea); return { k, own, g, land, sg, sea }; });
   function put(r) {
     const o = rings[r.k]; if (!r.on) { o.land.visible = false; if (o.sea) o.sea.visible = false; o.on = false; return; }
     if (r.pos) {

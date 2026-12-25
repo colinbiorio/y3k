@@ -243,7 +243,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     guide = { d: { lat, lon }, b, stop: 75, t: 0, T: 6 + 3 * a + 1.3 * Math.log10(1 + high / 10), a, high, from: unit(F.rel) }; F.thr = 0; F.orbit = null; F.v = [0, 0, 0]; say(`down to ${the(b.name)}'s clouds`, 4);
   }
   /** up to so high over the clouds by itself; then what was asked for */
-  function climb(to9, then = null) { rise = { to: to9, then, t: 0 }; F.thr = 0; }
+  function climb(to9, then = null) { rise = { to: to9, then, t: 0 }; F.thr = 0; F.low = false; }
   function rising(dt) {
     const b = sys.by[F.near], z = highOver(sys, b, at()), up = upAt(b, sys.turn(b), F.rel), v = clamp((rise.to - z) * 0.5 + 0.4, 0.4, rise.then ? 28 : 3) * Math.min(1, (rise.t += dt) / 1.5); F.v = up.map((x) => x * v); F.rel = add(F.rel, F.v, dt); ride(F, sys, b, z, dt); F.push += (1 - F.push) * ease(3, dt); F.bank *= 1 - ease(3, dt);
     const f = turned(F.eye, [0, 0, -1]), on = unit(sub(f, up.map((x) => x * dot(f, up)))), want = looking(unit(add(on, up, 0.55)), up); F.eye = slerp(F.eye, want, ease(1.1, dt)); F.q = slerp(F.q, shipFor(F.eye), ease(2, dt)); if (z >= rise.to - 0.5) { const n = rise.then; rise = null; n?.(); }
@@ -277,7 +277,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   function setOff(at0 = ms) { way = wayside(F.journey, sys, ms); told9 = passed(way, at0).length; log = writeLog(addWay(log, F.journey, sys.id)); if (!book.hidden) drawBook(); }
   function sights() { return worthALook(sys, at()).filter((x) => x.b.id !== 'earth' || F.near !== 'earth' || F.journey); }
   function showGlass(on = !glass, id = null) {
-    if (!!on === !!glass && !id) return; if (on && (X || wait)) { say('between the stars there is nothing near enough to turn it to', 4); return; }
+    if (!!on === !!glass && !id) return; if (on && (inAir()?.z ?? 99) < 40) { say('nothing to be seen from in here but cloud', 4); return; } if (on && (X || wait)) { say('between the stars there is nothing near enough to turn it to', 4); return; }
     if (!on) { glass = null; root.classList.remove('in-glass'); eyepiece.hidden = true; glassOpen.setAttribute('aria-pressed', 'false'); return; }
     showBook(false); showList(false); const l = sights(), first = id || [F.journey?.to, target, aim].find((x) => l.some((y) => y.b.id === x)) || (l.find((x) => x.b.kind !== 'star') || l[0])?.b.id;
     glass ||= { q: [...F.eye], fov: GLASS.wide, want: GLASS.wide, on: null, said: '', listed: '', t: 0 }; root.classList.add('in-glass'); eyepiece.hidden = false; glassOpen.setAttribute('aria-pressed', 'true'); if (first) turnGlass(first);
@@ -323,10 +323,10 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const V = new THREE.Vector3(), IQ = new THREE.Quaternion(), WHITE = new THREE.Color(1, 1, 1);
   function labels(w, h) {
     const p = at(), k = 1 / Math.tan(camera.fov * Math.PI / 360), rows = []; IQ.copy(camera.quaternion).invert();
-    const bodies = X || wait || (sys.by[F.near]?.deep && !F.journey && highOver(sys, sys.by[F.near], p) < 12) || len(p) > 3000 * AU * Math.sqrt(sys.star.L || 1) ? [] : sys.list, seen = [];
-    if (!X && !wait) lookStars(p); for (const t of new Set([target, starAim && '*' + starAim])) { const s = starOf(t); if (s && s.id !== sys.id) { const o = sub(s.p, place()), l = len(o) || 1; seen.push({ id: t, name: s.name, r: 0, parent: null, at: add(p, o.map((x) => x / l), l * PC) }); } }
+    const muffled = sys.by[F.near]?.deep && !F.journey && !X && !wait && highOver(sys, sys.by[F.near], p) < 70, dip = sys.by[F.near]?.deep && !F.journey && !X && !wait ? highOver(sys, sys.by[F.near], p) : Infinity, floor9 = dip < 6000 ? { up: upAt(sys.by[F.near], sys.turn(sys.by[F.near]), F.rel), low: -Math.sqrt(2 * Math.max(0, dip) / sys.by[F.near].r) } : null, bodies = X || wait || muffled || len(p) > 3000 * AU * Math.sqrt(sys.star.L || 1) ? [] : sys.list, seen = [];
+    if (muffled) starAim = null; else if (!X && !wait) lookStars(p); for (const t of new Set([target, starAim && '*' + starAim])) { const s = starOf(t); if (s && s.id !== sys.id) { const o = sub(s.p, place()), l = len(o) || 1; seen.push({ id: t, name: s.name, r: 0, parent: null, at: add(p, o.map((x) => x / l), l * PC) }); } }
     for (const b of [...bodies, ...seen]) {
-      const o = sub(b.at, p), d = len(o); V.set(...o).divideScalar(d).applyQuaternion(IQ);
+      const o = sub(b.at, p), d = len(o); if (floor9 && b.id !== F.near && dot(o, floor9.up) < floor9.low * d) continue; V.set(...o).divideScalar(d).applyQuaternion(IQ);
       const px = b.r / d * k * h, x = (V.x / -V.z * k / camera.aspect + 1) / 2 * w, y = (1 - V.y / -V.z * k) / 2 * h, on = V.z < -0.05 && x > -20 && x < w + 20 && y > -20 && y < h + 20;
       rows.push({ b, d, px, x, y, on, off: Math.acos(clamp(-V.z, -1, 1)), dir: [V.x, V.y], wide: sys.by[b.parent] && b.parent !== 'sun' ? len(sub(b.at, sys.by[b.parent].at)) / d * (glass ? FOV / glass.fov : 1) : 9 });
     }

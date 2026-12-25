@@ -18,9 +18,9 @@ export const AIR = {
     decks: [{ id: 'ammonia', bar: [0.78, 0.38], cover: 0.62, tau: 9, col: [0.97, 0.88, 0.74] }, { id: 'sulphur', bar: [2.3, 1.45], cover: 0.55, tau: 10, col: [0.72, 0.47, 0.27] }, { id: 'water', bar: [5.4, 3.2], cover: 0.60, tau: 34, col: [0.80, 0.82, 0.86] }],
   },
   saturn: {
-    T1: 134, cold: 85, mu: 0.0022, k: 0.305, g: 9.6, spin: 810.7939, flash: 0.3, grain: 1.7,
+    T1: 134, cold: 85, mu: 0.0022, k: 0.305, g: 9.6, spin: 810.7939, flash: 0.3, grain: 1.35,
     wind: [[-90, 0], [-70, 80], [-55, 0], [-45, 90], [-35, -10], [-20, 250], [-8, 370], [0, 390], [8, 370], [20, 250], [35, -10], [45, 110], [55, 0], [65, 90], [70, 0], [77, 100], [90, 30]], more: 1.1,
-    sip: 0.22, blue: 1, mist: [0.014, [1.0, 0.82, 0.48]],
+    sip: 0.22, blue: 1, mist: [0.010, [1.0, 0.82, 0.48]],
     decks: [{ id: 'ammonia', bar: [1.7, 0.75], cover: 0.70, tau: 10, col: [0.96, 0.83, 0.58] }, { id: 'sulphur', bar: [5.2, 3.4], cover: 0.58, tau: 12, col: [0.68, 0.46, 0.27] }, { id: 'water', bar: [12, 7.4], cover: 0.60, tau: 40, col: [0.80, 0.82, 0.86] }],
   },
   uranus: {
@@ -94,7 +94,7 @@ const deg = (K) => { const c = Math.round(K - 273.15); return `${c < 0 ? '−' :
 /** what the ship's glass says there */
 export function airWords(id, z, lat) {
   const A = AIR[id], P = barAt(A, z), w = Math.round(windAt(A, lat, z) / 10) * 10;
-  return `${P < 0.1 ? P.toFixed(2) : P < 10 ? P.toFixed(1) : Math.round(P)} bar · ${deg(heatAt(A, z))}${P > 0.05 && Math.abs(w) >= 20 ? ` · wind ${Math.abs(w)} m/s ${w > 0 ? 'eastward' : 'westward'}` : ''}`;
+  return `${P < 0.005 ? 'hardly any air' : `${P < 0.1 ? P.toFixed(2) : P < 10 ? P.toFixed(1) : Math.round(P)} bar`} · ${deg(heatAt(A, z))}${P > 0.05 && Math.abs(w) >= 20 ? ` · wind ${Math.abs(w)} m/s ${w > 0 ? 'eastward' : 'westward'}` : ''}`;
 }
 /** what is come to on the way down: [bar, words], each said once */
 export function fallOf(id) {

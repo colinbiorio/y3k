@@ -105,7 +105,7 @@ export function stepFlight(F, sys, inp, dt, { turn = 2 } = {}) {
   // the throttle: held, sprint opens it; back cuts it
   const [mx, mz] = inp.move || [0, 0];
   if (mz < -0.2) F.thr = Math.max(0, F.thr - dt * 14); else if (inp.sprint) F.thr = Math.min(10, F.thr + dt * (F.thr < 9 ? 3 : 0.8));
-  const ice = ringNear(sys, at).gap, deep = N.b.deep, room = Math.min(deep ? N.high + deep : N.high, Math.max(0.12, ice)), most = Math.max(LEAST, Math.min(room * ROOM, deep ? 2.2 + ROOM * Math.max(0, N.high - 40) : Infinity)), own = Math.min(most, Math.max(LEAST, deep && N.high < 200 ? 0.9 : room * 0.12)), top = Math.min(most, F.thr > 0 ? notchSpeed(F.thr) : own);
+  const ice = ringNear(sys, at).gap, deep = N.b.deep, room = Math.min(deep ? N.high + deep : N.high, Math.max(0.12, ice)), most = Math.max(LEAST, Math.min(room * ROOM, deep ? deep / 60 + ROOM * Math.max(0, N.high - 40) : Infinity)), own = Math.min(most, Math.max(LEAST, deep && N.high < 200 ? deep / 80 : room * 0.12)), top = Math.min(most, F.thr > 0 ? notchSpeed(F.thr) : own);
   const a = aheadOf(F.q), r = turned(F.q, [-1, 0, 0]), u = turned(F.q, [0, 1, 0]), f = F.thr > 0 ? 1 : mz > 0 ? mz : mz * 0.4, h = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
   const hands = F.thr > 0 || Math.abs(mx) > 0.05 || Math.abs(mz) > 0.05 || !!h;
   F.push += ((hands ? Math.min(1.3, Math.abs(f) + 0.3 * Math.abs(h) + 0.3 * Math.abs(mx) + F.thr * 0.03) : 0) - F.push) * (1 - Math.exp(-4 * dt));
