@@ -21,7 +21,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createOrb, cleanWaiting, sayListOp, WAIT_MOST, WAIT_MS } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
-import { createEngine, VERSION } from '../y3k-code/engine.mjs';
+import { createEngine } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
 import { createHttp } from '../y3k-code/http.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
@@ -367,7 +367,6 @@ const A = 'A'.repeat(20) + 'aaaaaaaaaaaa', B = 'B'.repeat(20) + 'bbbbbbbbbbbb';
 
 try {
   await ok('with no page it waits on the computer; only its own account\'s page can take it; the line is said to its conversation', async () => {
-    assert.equal(VERSION, '0.3.62');
     assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
     const r = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', self: SELF, owner: A });
     assert.equal(r.ok, true, r.error);

@@ -2383,7 +2383,8 @@ is likely, and what is ours to invent are kept apart in [`src/game/city/CITY.md`
 - **Spoken to** (`speak.js`, `src/gods.mjs`, `POST /api/god`): R when one is near. She thinks with the visitor's own AI, says what
   she says, and may choose one thing her body knows how to do. What she remembers of somebody is kept on that person's device only.
 - **Measured** on the M2 MacBook Air, 1280 x 800: 16.7 to 17.4 ms a frame, in the hall and from the air, by day and by night. It is fetched
-  only by who goes there.
+  only by who goes there, in an order (`arrive.js`): over a slow phone connection the painted gate, the rams and the light are there in some
+  five seconds, and the rest comes while one looks.
 - **Not yet**: no boats go by, no other animals, and nobody else is seen there. A real phone has not been tried.
 
 ### The other stars (25 December 2026, `src/game/stars/`, `src/universe.mjs`)
