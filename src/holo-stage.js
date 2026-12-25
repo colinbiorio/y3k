@@ -217,7 +217,7 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
 
 /** uniforms: the body's, whose guide this fills. where(): the body's own places as a texture (carry.js).
  *  build(scene, target): the programs, compiled without holding a frame. */
-export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able, senses = () => null, hears = () => null, seat = () => SEAT, held = () => false, floor = () => null, beside = null }) {
+export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able, senses = () => null, hears = () => null, seat = () => SEAT * STAGE, held = () => false, floor = () => null, beside = null }) {
   const rows = Math.ceil(count / WIDE), cam = new THREE.Camera(), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));   // the count alone: gl_VertexID names the mote
   let target = null;
