@@ -73,6 +73,7 @@ import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
 import { createBeside, tintsOf } from './beside.js';
+import { heard as worldHeard, setHeard } from '../heard.mjs';
 import { createGameSound, weatherOf, shoreAt, heardFrom, MOVES } from './sound.js';
 import { createJourney, WORDS as JOURNEY, litWords, LAMPS } from './journey.js';
 import { createJourneyArt } from './journey-art.js';
@@ -1198,14 +1199,15 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.worn !== worn(st)) dress();                   // chosen somewhere else since it was last here
 
     menu = createMenu({ input, storage, getMode: () => K.body.mode, setMode: (m) => modeTo(m, false), getLight: () => st.light, setLight: lightTo,
-      getPlace: () => K.place, setPlace: (p) => { placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => st.sound, setSound: (v) => { st.sound = v; sound.on = v; save(); still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
+      getPlace: () => K.place, setPlace: (p) => { placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => worldHeard(), setSound: (v) => { setHeard(v); sound.on = v; still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     chooser = createChooser({ get: () => ({ kind: st.kind, look: st.looks[st.kind] }), set: wear, turn: (by) => { turned += by; },
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     wire = wireInput(input, { el: holder, paused: () => !root || root.inert || menu.isOpen(), onLock: (on) => { locked = on; root?.classList.toggle('locked', on); standing = ''; } });
     const on = (t, ev, fn, opt) => { t.addEventListener(ev, fn, opt); offs.push(() => t.removeEventListener(ev, fn, opt)); };
-    // it is heard from the press that opened it, or the next one where a browser asks for its own; out of sight, it is silent
-    sound.on = st.sound; for (const ev of ['pointerdown', 'keydown']) on(root, ev, () => { if (sound.read().state !== 'running') sound.start(); });
+    // it is heard from the press that opened it, or the next one where a browser asks for its own; out of sight, it is silent.
+    // (one switch with the places it lives in, ../heard.mjs: read as the world opens)
+    sound.on = worldHeard(); for (const ev of ['pointerdown', 'keydown']) on(root, ev, () => { if (sound.read().state !== 'running') sound.start(); });
     on(document, 'visibilitychange', () => { if (document.hidden) sound.stop(); else sound.start(); });
     // the throttle's gauge, dragged (a mouse with the pointer free, or a finger): its height is the throttle, its top the light
     { const g = $('.game-throttle'); let dragT = false;

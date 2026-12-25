@@ -51,6 +51,7 @@ ok('played: many at once are bounded, one name is one sound at a time, off is of
 ok('the view tells it what happened, stops it when closed or out of sight, and the menu can turn it off', () => {
   const v = read('src/game/view.js'), m = read('src/game/menu.js');
   assert.ok(v.includes('K.fight.events(evs); sound.fight(evs, body.p, eye.yaw + Math.PI);')); assert.ok(v.includes("if (document.hidden) sound.stop(); else sound.start();")); assert.ok(/if \(!root\) return;\n\s+sound\.stop\(\);/.test(v));
+  assert.ok(v.includes('sound.on = worldHeard();') && v.includes('setHeard(v); sound.on = v;') && !read('src/game/state.js').includes('sound'), 'one switch with the places (src/heard.mjs), kept in one record');
   assert.ok(m.includes('data-sound') || m.includes("seg('sound'")); assert.ok(m.includes('setSound(t.dataset.sound'));
 });
 console.log(`game-sound: ${passed} checks passed`);
