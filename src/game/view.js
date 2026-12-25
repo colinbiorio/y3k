@@ -1276,10 +1276,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         standT = now + POSE.every;
         const sheet = chooser.rect(), cv = $('.game-canvas').getBoundingClientRect(), room = $('.game-room')?.getBoundingClientRect() || cv, bar = $('.game-bar')?.getBoundingClientRect();
         if (sheet) stand = standIn(cv, { left: room.left, right: room.right, bottom: room.bottom, top: Math.max(room.top, bar ? bar.bottom : room.top) }, sheet, { fov: FOV, tall: K.size.tall, wide: K.size.wide });
+        if (sheet) stand.near = standIn(cv, { left: room.left, right: room.right, bottom: room.bottom, top: Math.max(room.top, bar ? bar.bottom : room.top) }, sheet, { fov: FOV, tall: 0.56, wide: 0.5, least: 0.7 });
       }
     } else if (stand && pose < 0.002) { stand = null; pose = 0; camera.clearViewOffset(); }
+    K.near = (K.near || 0) + ((posing && chooser.near() ? 1 : 0) - (K.near || 0)) * ease(5, dt);       // choosing a face, the eye comes up to it
     const u = stand ? pose : 0, pitch0 = eye.pitch + (POSE.pitch - eye.pitch) * u;
-    const tx = pos[0], ty = pos[1] + figure.look + ((K.size ? K.size.tall / 2 : figure.look) - figure.look) * u, tz = pos[2];
+    const tx = pos[0], ty = pos[1] + figure.look + ((K.size ? K.size.tall / 2 + (figure.look * 1.09 - K.size.tall / 2) * K.near : figure.look) - figure.look) * u, tz = pos[2];
     if (!eye.has) { eye.at.set(tx, ty, tz); eye.has = true; eye.d = st.zoom; }
     else if (body.light && body.light.phase !== 'gather') eye.at.set(tx, ty, tz);     // in the light the eye keeps up at once
     else { const kh = ease(16, dt), kv = ease(10, dt); eye.at.x += (tx - eye.at.x) * kh; eye.at.z += (tz - eye.at.z) * kh; eye.at.y += (ty - eye.at.y) * kv; }
@@ -1292,7 +1294,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const sy = Math.sin(eye.yaw), cy = Math.cos(eye.yaw);
     const along = (p) => { const c = Math.cos(p); return [-sy * c, Math.sin(p), -cy * c]; };
     const zoomNow = K.aboard ? Math.max(st.zoom, SHIP_KIND[K.aboard.kind].view) : st.zoom;          // aboard, the eye stands back enough for the ship
-    let d = zoomNow + ((stand ? stand.d : zoomNow) - zoomNow) * u;
+    let d = zoomNow + ((stand ? stand.d + (stand.near.d - stand.d) * K.near : zoomNow) - zoomNow) * u;
     // running along a wall on the eye's right, the eye stands off the body's other shoulder (the wall would bring it in close)
     const onWall = body.wallrun, flip = onWall && onWall.n[0] * cy - onWall.n[1] * sy < 0 ? -1 : 1;
     eye.side = (eye.side ?? 1) + (flip - (eye.side ?? 1)) * ease(onWall ? 14 : 5, dt);
@@ -1530,7 +1532,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     on(holder, 'pointerdown', (e) => { if (e.pointerType === 'touch' && !touch) { touch = true; $('.game-touch').hidden = false; standing = ' '; } });
     ro = new ResizeObserver(size); ro.observe(holder); size();
     // read only, for whoever is checking the game from outside it (a test's browser, the console). `seen` is where the body's middle is on the canvas, in px
-    const seen = () => { const cv = K.renderer.domElement, v = new THREE.Vector3(pos[0], pos[1] + (K.size ? K.size.tall / 2 : K.figure.look), pos[2]).project(K.camera); return [Math.round(((v.x + 1) / 2) * cv.clientWidth), Math.round(((1 - v.y) / 2) * cv.clientHeight)]; };
+    const seen = () => { const cv = K.renderer.domElement, v = new THREE.Vector3(pos[0], pos[1] + (K.size && !(K.near > 0.5) ? K.size.tall / 2 : K.figure.look), pos[2]).project(K.camera); return [Math.round(((v.x + 1) / 2) * cv.clientWidth), Math.round(((1 - v.y) / 2) * cv.clientHeight)]; };
     (globalThis.Y3K ||= {}).game = { space: () => K?.space || null, read: () => (K ? { space: K.space ? K.space.read() : null, p: [...K.body.p], v: [...K.body.v], mode: K.body.mode, flying: K.body.flying, grounded: K.body.grounded,
       dashing: K.body.dashT > 0, lightspeed: K.body.light ? { phase: K.body.light.phase, v: K.body.light.v, dist: K.body.light.dist, frac: Math.round(K.body.light.frac * 1000) / 1000, veil: Math.round(K.body.light.veil * 1000) / 1000, line: $('.game-light')?.textContent || '' } : null, yaw: K.eye.yaw, pitch: K.eye.pitch, zoom: st.zoom, light: st.light, device: input.device, open: !!root, ms: Math.round(K.ms * 10) / 10,
       fine: K.rs ? { ratio: K.rs[Math.min(K.fine.level, K.rs.length - 1)], level: K.fine.level, steps: K.rs.length, plain: K.lite, trying: K.fine.why, trials: K.fine.trials, mean: Math.round(K.fine.mean * 10) / 10, px: [K.renderer.domElement.width, K.renderer.domElement.height] } : null,
