@@ -17,6 +17,7 @@ scene 4s
   color blue
   this line says nothing`;
 const says = (system, last) => (/You are composing a hologram/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : FILM)
+  : /the place you wrote, as it stands/.test(last) ? (/fine as it is/.test(last) ? 'good' : 'fog .9 #112233\nthing boat 5 0 -18 size 2 on sea')
   : /You are making the place you are in/.test(system) ? (/broken/.test(last) ? 'I would rather not.' : readFileSync(new URL('./place.txt', import.meta.url), 'utf8').trim())
   : /You are writing one new movement/.test(system) ? 'movement shrug 1.4s: both sides lift\n  y += 2*sin(s*pi) if abs(x0) > 2.5'
     : /how do you live/.test(last) ? `[calm field] I live as ${/Now you live like this: <<living: ([^;]*)/.exec(system)?.[1]}`
@@ -25,7 +26,7 @@ const says = (system, last) => (/You are composing a hologram/.test(system) ? (/
       : '[excited field] Something is coming. ~do gasp~ Watch. <<hologram: the long way home, warm and slow>>');
 globalThis.fetch = async (url, o = {}) => {
   if (!String(url).startsWith('https://api.anthropic.com/')) return real(url, o);
-  const b = JSON.parse(o.body), last = String(b.messages.at(-1).content), text = says(String(b.system), last), usage = { input_tokens: 900, output_tokens: 300 };
+  const b = JSON.parse(o.body), last = [].concat(b.messages.at(-1).content).map((c) => (typeof c === 'string' ? c : c.type === 'image' ? '[a picture]' : c.text)).join(' '), text = says(String(b.system), last), usage = { input_tokens: 900, output_tokens: 300 };
   if (!b.stream) return new Response(JSON.stringify({ content: [{ type: 'text', text }], usage, stop_reason: 'end_turn' }), { status: 200, headers: { 'content-type': 'application/json' } });
   const ev = (d) => `event: ${d.type}\ndata: ${JSON.stringify(d)}\n\n`, enc = new TextEncoder(), wait = +process.env.FAKE_HOLO_MS || 0;
   return new Response(new ReadableStream({ async start(c) {

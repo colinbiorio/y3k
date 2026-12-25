@@ -5,7 +5,30 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
+- **2026-12-25** (latest) — **Its places have eyes: a picture becomes the place, and it
+  mends what it made.** Give your AI a picture and ask for it (`/place` with one attached,
+  or in a talk) and it makes the place that is in it. The picture is drawn again small
+  first, without what a camera writes into a file, such as where it was taken; it goes to
+  the mind you chose and the site does not keep it. Once any place stands, the page takes
+  a picture of it with the body left out (`src/environments.js` picture), shows that to
+  the same mind once, beside yours if you gave one, and what it writes again changes
+  around you. That is one more request for each place: Settings, Room, "It looks at what
+  it made" turns it off, and `/place undo` puts the last change back. And `mist`: low
+  cloud that fills a valley and is a sea from above, since clouds built of balls never
+  looked like cloud. In a bright place most of its dust takes deep colour (`src/body.js`
+  uDay): against a noon sky a body of light was all but gone. And a bright place goes
+  down like a theatre's lights while a hologram plays. Tried with real Claude Opus on
+  four pictures. Most came nearer to
+  their picture when mended and one garden came out plainer, which is why there is an
+  undo. 60 frames a second with mist on an M2 Air. Not tried on a real phone, or with a
+  free model.
+- **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
+  Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
+  rehearsal rests about every millisecond of work, and one film may ask only so
+  much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
+  so far). Past that the rest of a scene's movement is left out, and the page
+  says so in a line.
+- **2026-12-24** — **It can hear a laugh, or a sigh.** A recogniser writes words, so what is let out between them was
   lost. With "Hear how I say it" on, your own page now looks for two shapes in a line (`src/laugh.mjs`): a run of five or more
   short, even bursts of the same sound, and one long breath that dies away. Its mind is told the shape and whereabouts it came,
   never that you laughed or how you feel. Because this is new, whoever had said yes is asked again. Tried on two people's
@@ -47,12 +70,6 @@ top, and move "(latest)" to it.*
   `folk-art.js`, `bodies/human.js`). In the town a life has lived in, each person it spoke with stands by the place they last
   met, dressed from the life's own few words about them. They turn to whoever comes, and the one who said what is being read
   walks over and lifts a hand. Nobody there thinks, and nothing leaves the computer.
-- **2026-12-25** — **A hologram is ready sooner, and never asks too much.**
-  Its arithmetic is made into functions once (`src/holo.mjs` `asFn`), its
-  rehearsal rests about every millisecond of work, and one film may ask only so
-  much of whoever watches it (`HOLO_MAX_WORK`, four times the heaviest real one
-  so far). Past that the rest of a scene's movement is left out, and the page
-  says so in a line.
 - **2026-12-24** — **The newest parts, tried as a stranger would.**
   Recovery codes, the copy of your data, shared holograms, places, the endless
   performance and cutting in, on a private server with made-up people

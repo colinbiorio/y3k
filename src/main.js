@@ -2695,7 +2695,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
   if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
-  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo);
+  if (roomGen === gen && browse && hosting && r?.holo && !r.local && !r.seeded) holos.ask(r.holo), wished(r.holo, attachedImage);
   // A NAME (naming.mjs): kept at once when it is in their own words this turn (`said`), else on their tap; and,
   // once, after it has answered, that it can be named at all
   if (roomGen === gen && browse && hosting && r && !r.local && !r.seeded) { if (r.name) naming.take(r.name, said); else if (r.speech) naming.tell(); }
@@ -3027,8 +3027,9 @@ const places = createPlaces({
   room: () => body.room?.(), here: () => !viewing(), signedIn: () => !!(account && myPresence),
 });
 // /place a harbour at dusk · /place alone: the ones there are, in Settings
-const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); if (w) places.ask(w); else settings.open('room'); };
-function wished(h) { if (h?.place) places.ask(h.place); }      // <<place: …>> in a reply
+const placed = (text) => { const w = text.replace(/^\/place\s*/i, ''); const pic = chatImageB64; if (pic) clearChatImage(); if (w || pic) places.ask(w, pic); else settings.open('room'); };
+// …and a picture they gave with the line is the place it is asked for, unless its words are a change or a name (src/places.js)
+function wished(h, picture = null) { if (h?.place) places.ask(h.place, picture); }      // <<place: …>> in a reply
 // THE FLOW (src/holo-flow.js): its whole field, performing with no end, written while it plays. They go on talking meanwhile.
 const flow = createHoloFlow({
   stage: body.stage, fields: keyFields, said: () => recentTurns(6), note: (text) => toast(text, 7000), refused: reloaded,
