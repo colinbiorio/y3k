@@ -155,17 +155,13 @@ export function fewer(P0, F0, want, { care = null, colours = null, colourCare = 
   return { P: Float64Array.from(OP), F: OF };
 }
 
-// ---- kept small: one file, a line of JSON and then the numbers (figure.js reads it)
+// ---- kept small: one file (src/game/city/pack.js tells how; figure.js reads it)
 export function pack(list) {
-  const heads = [], bufs = []; let at = 0; const u8 = (v) => clamp(Math.round(v * 255), 0, 255), srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
-  for (const [name, m] of Object.entries(list)) {
+  const u8 = (v) => clamp(Math.round(v * 255), 0, 255), srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  return packFigures(Object.entries(list).map(([name, m]) => {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < m.n; i++) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], m.P[3 * i + k]); hi[k] = Math.max(hi[k], m.P[3 * i + k]); }
-    // corners near one another in the list, triangles in the order that uses them
-    const order = new Int32Array(m.n).fill(-1); let c = 0; const F = m.F.map((v) => { if (order[v] < 0) order[v] = c++; return order[v]; }), back = new Int32Array(m.n); order.forEach((v, i) => { if (v >= 0) back[v] = i; });
-    const p = new Uint16Array(3 * m.n), n3 = new Int8Array(3 * m.n), col = new Uint8Array(4 * m.n), col2 = new Uint8Array(4 * m.n), line = new Float32Array(m.n), cut = new Uint8Array(2 * m.n), bone = m.bones.length ? new Uint8Array(8 * m.n) : null;
-    for (let q = 0; q < m.n; q++) { const i = back[q]; for (let k = 0; k < 3; k++) { p[3 * q + k] = Math.round(((m.P[3 * i + k] - lo[k]) / (hi[k] - lo[k] || 1)) * 65535); n3[3 * q + k] = Math.round(m.N[3 * i + k] * 127); col[4 * q + k] = u8(srgb(m.C[3 * i + k])); col2[4 * q + k] = u8(srgb(m.C2[3 * i + k])); } col[4 * q + 3] = u8(m.shut[i]); col2[4 * q + 3] = u8(m.stripe[i]); line[q] = m.phase[i]; cut[2 * q] = u8(m.groove[i]); cut[2 * q + 1] = clamp(Math.round(m.kind[i]), 0, 255); if (bone) for (let k = 0; k < 4; k++) { bone[8 * q + k] = m.B[4 * i + k]; bone[8 * q + 4 + k] = u8(m.W[4 * i + k]); } }
-    const idx = m.n < 65536 ? Uint16Array.from(F) : Uint32Array.from(F), parts = [idx, p, n3, col, col2, line, cut, ...(bone ? [bone] : [])], sizes = []; for (const a of parts) { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4; sizes.push(b.length); bufs.push(b, Buffer.alloc(pad)); at += b.length + pad; }
-    heads.push({ name, n: m.n, f: F.length / 3, lo, hi, sizes, bones: m.bones.map((b) => ({ n: b.name, p: b.parent, at: b.at.map((v) => +v.toFixed(5)) })) });
-  }
-  let head = Buffer.from(JSON.stringify(heads)); head = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]); const n = Buffer.alloc(4); n.writeUInt32LE(head.length); return Buffer.concat([n, head, ...bufs]);
+    const q = new Uint16Array(3 * m.n), nor = new Int8Array(3 * m.n), t1 = new Uint8Array(4 * m.n), t2 = new Uint8Array(4 * m.n), line = new Float32Array(m.n), cut = new Uint8Array(2 * m.n), bone = m.bones.length ? new Uint8Array(8 * m.n) : null;
+    for (let i = 0; i < m.n; i++) { for (let k = 0; k < 3; k++) { q[3 * i + k] = Math.round(((m.P[3 * i + k] - lo[k]) / (hi[k] - lo[k] || 1)) * PLACE); nor[3 * i + k] = Math.round(m.N[3 * i + k] * 127); t1[4 * i + k] = u8(srgb(m.C[3 * i + k])); t2[4 * i + k] = u8(srgb(m.C2[3 * i + k])); } t1[4 * i + 3] = u8(m.shut[i]); t2[4 * i + 3] = u8(m.stripe[i]); line[i] = m.phase[i]; cut[2 * i] = u8(m.groove[i]); cut[2 * i + 1] = clamp(Math.round(m.kind[i]), 0, 255); if (bone) for (let k = 0; k < 4; k++) { bone[8 * i + k] = m.B[4 * i + k]; bone[8 * i + 4 + k] = u8(m.W[4 * i + k]); } }
+    return { name, n: m.n, lo, hi, idx: Uint32Array.from(m.F), q, nor, t1, t2, line, cut, bone, bones: m.bones.map((b) => ({ n: b.name, p: b.parent, at: b.at.map((v) => +v.toFixed(5)) })) };
+  }));
 }

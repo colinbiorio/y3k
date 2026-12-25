@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
+- **2026-12-25** (latest) — **The ancient city opens in half the time over a slow connection** (`src/game/city/arrive.js`, `pack.js`;
+  `src/game/city/CITY.md` "How it comes"). Everything was asked for at once, the largest pictures with the rest, and the gate stood bare for
+  most of a minute. Now what the eye is on comes first, by the hour and by where one stands. The first picture has the painted walls, the
+  rams and the light, by night the fires', after some 5 seconds where it took 9. The gods' bodies, the statues and the light are packed to a third. The Milky Way and the
+  Moon's face wait for the night, and nothing freezes while the rest comes. Once it is all in it looks as it did. Tests:
+  `test/city.test.mjs`.
+- **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
   seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
   coming. Tests: `test/game.test.mjs`.
 - **2026-12-25** — **It offers to build only where things are built** (`src/game/view.js` canBuild). In the ancient city, the
