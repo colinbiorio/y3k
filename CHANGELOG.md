@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
+- **2026-12-25** (latest) — **What the first to come fixes for everyone is kept.**
+  Which ground was lit, which stars were reached, the seeds of those somebody is
+  on the way to and each star's worlds are in the hourly copies now
+  (`safekeep.mjs` LISTS, PAGES), and mended at the next start like any store.
+  The ground is not: it comes out the same again. A star whose page is there
+  counts as reached though the list went back to an older copy (`universe.mjs`).
+- **2026-12-25** — **The game says it is coming** (`src/game/gate.js`). Over a slow connection its code takes eight
   seconds and the ancient city half a minute, and the tap looked unheard. Now a line says that the world, or the city, is
   coming. Tests: `test/game.test.mjs`.
 - **2026-12-25** — **A figure of your own, and the other four bodies made again** (`src/game/kinds.js`,
