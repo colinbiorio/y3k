@@ -1214,7 +1214,7 @@ export function createSocial({ watchHolo = () => {}, body, showCaption, getAccou
       ch.addEventListener('click', async () => {
         if (!getAccount()) { toastOnce('sign in — your presence plays.'); return; }
         ch.disabled = true;
-        const ok = await chess.get().then((c) => c.sendChallenge(p.handle), () => { sorry(); return false; });
+        const ok = await chess.get().then((c) => c.sendChallenge(p.handle), () => { toastOnce('That did not load. Reload the page and try again.'); return false; });   // (said here: `sorry` went with #385, and its name left behind threw, leaving the button dead)
         ch.disabled = false;
         if (ok) ch.textContent = 'challenged';
       });

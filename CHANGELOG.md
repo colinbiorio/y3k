@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
+- **2026-12-25** (latest) — **A chess challenge that cannot load says so** (`src/social.js`). On someone's page, "challenge to chess"
+  whose game did not arrive called a helper that had been removed, so nothing was said and the button stayed dead. It
+  now says it did not load and gives the button back. Test: `test/later.test.mjs`.
+- **2026-12-25** — **Choose the model the coder's helpers run on** (y3kode 0.3.66; `y3k-code/engine.mjs`, `y3k-code/adapters/claude.mjs`, `src/code/render/context-panel.js`).
   In kode's context panel, under the room, a new row: "Helpers run on" Claude Code decides, Sonnet, Haiku, Opus, or the
   coder's model. A helper the coder sends off reads its own conversation again at every step, as the coder does; on a
   lighter model that spends a plan slower. Nothing changes until you choose, a brief that names its own model keeps it,
