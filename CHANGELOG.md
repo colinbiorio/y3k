@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
+- **2026-12-25** (latest) — **A second visit asks for only what changed** (`delivery.mjs` "a second visit", `server.mjs`). Every visit asked the server
+  about each file it already had, some 165 of them, before the house could open. Now the page names its files by what is in them
+  (`/src/main.js?v=1a2b3c4d`), in its tags and through its importmap for every import early or late, and a file asked for by the name of what
+  it is now may be kept for good. The source is written as it was. Asked for by an old name, or by none (a worker, a browser without
+  importmaps), a file is sent as it always was and asked about each time. Test: `test/delivery.test.mjs`.
+- **2026-12-25** — **A turn in kode says how much it read again** (`src/code/state.js`, `src/code/render/items.js`). Under
   each turn, beside its tokens, kode now says what the coder read again from the cache ("2.2M re-read"). Every step of
   a turn reads the whole conversation again, and in a long conversation that is most of what the turn weighs against
   the plan; until now only the new tokens were said, so a turn that looked small could be a heavy one. Said for Claude
