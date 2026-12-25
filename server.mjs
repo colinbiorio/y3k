@@ -167,6 +167,7 @@ const UNIVERSE_OPEN = process.env.UNIVERSE_OPEN === '1'; if (UNIVERSE_OPEN) comm
 const groundAt = createGroundAt({ square: (...k) => earthLight.square(...k), made: (key) => universe.worldOf(key) });
 // WHO MAY SEE WHAT SOMEBODY LEFT: the only way to ask common.near and told.deeds. Not somebody they have blocked, not
 // somebody set aside, not a thing they have reported themselves. `viewerUid` null: a guest, or everyone at once.
+common.someone = (word, uid) => { const o = idByUsername(word); return !!o && o !== uid; };
 function onCommon(viewerUid) {
   const owners = new Set(safety.blocksOf(viewerUid).map((id) => presences.byId(id)?.ownerUid).filter(Boolean)), said = safety.reportedBy(viewerUid, 'left');
   const person = (uid) => uid === viewerUid || (!owners.has(uid) && !safety.isAside(uid));
@@ -2813,7 +2814,7 @@ const server = http.createServer(async (req, res) => {
     if (reqPath === '/api/common' && req.method === 'GET') {
       const q = new URL(req.url, 'http://x').searchParams, at = String(q.get('at') || '').split(',').map(Number), me = sessionUser(req);
       if (at.length !== 3 || !at.every(Number.isFinite)) return json(400, { error: 'There is no such place.' });
-      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), UNIVERSE_OPEN ? onCommon(me?.id || null).row : (r) => !!me && r.uid === me.id).map((r) => leftHere(r, me?.id)), closed: common.closed, you: me?.username || null, ...(UNIVERSE_OPEN ? {} : { shut: true }) });
+      return json(200, { left: common.near(String(q.get('site') || ''), at, q.get('r'), UNIVERSE_OPEN ? onCommon(me?.id || null).row : (r) => !!me && r.uid === me.id, me?.id).map((r) => leftHere(r, me?.id)), closed: common.closed, you: me?.username || null, ...(UNIVERSE_OPEN ? {} : { shut: true }) });
     }
     if (reqPath === '/api/common' && req.method === 'POST') {
       const user = sessionUser(req);

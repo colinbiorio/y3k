@@ -2,7 +2,7 @@
 // place those words are; the terms and the privacy page say the same (COMMON.md).
 export const PROMISE = [
   ['Who sees it', 'Anyone who comes to this spot, signed in or not. It stands there under your username, with the name you give it. They can walk on it and bump into it, but not move or change it.'],
-  ['How long it stays', 'Until you take it back or close your account. If three people report it, it is hidden from everyone else until a person has looked at it, and we may take it down. If we do, you keep your own copy in this browser, and the game tells you when you are next there.'],
+  ['How long it stays', 'Until you take it back or close your account. If three people report it, it is hidden from everyone else until a person has looked at it, and we may take it down. If we do, you keep your own copy in this browser, and the game tells you when you are next there in this browser.'],
   ['How to take it back', 'Come back to it and press build, then "take back". It goes from everyone else\'s world within a minute or so, and is yours alone again in this browser. A copy may stay in our backups for up to 30 days.'],
 ];
 /** → the name it is to have, or null */

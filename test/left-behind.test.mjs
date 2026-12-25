@@ -14,7 +14,7 @@ import { createGroundAt } from '../src/game/things/ground-at.mjs';
 import { anchorOf, frameOf } from '../src/game/earth/lay.mjs';
 import { anchorIn } from '../src/game/worlds/ground.js';
 import { boxOf, cleanLeft, clearAt, keptForm, leaveForm, mayLeaveAt, nearGround } from '../src/game/things/left.mjs';
-import { AGAIN, createLeft } from '../src/game/things/left.js';
+import { AGAIN, COPIES, createLeft } from '../src/game/things/left.js';
 import { PROMISE } from '../src/game/things/left-sheet.js';
 import { ISLAND } from '../src/game/space/site.mjs';
 
@@ -100,6 +100,11 @@ try {
     const { T, t } = built(HUT), w = world({ you: 'ann' }), S = store(), L = createLeft({ T, site: SITE, floor: () => 0, storage: S, send: w.send }), p = [0, 0, 0]; await L.fresh(p); assert.ok((await L.leave(t, 'our hut', p)).ok); w.rows.length = 0;
     for (const you of [null, 'bea']) { w.you = you; await L.fresh(p); assert.deepEqual([T.list.length, L.said], [0, undefined]); }
     w.you = 'ann'; await L.fresh(p); assert.deepEqual([T.list.length, T.list[0].name, L.said.name], [1, 'our hut', 'our hut']); L.said = null; await L.fresh(p); assert.deepEqual([T.list.length, L.said], [1, null]);
+    // in a crowded place too: what is theirs is always sent (server.mjs), so what is not among them is gone; and a copy of all that one person may leave is kept
+    for (let i = 0; i < 230; i++) w.rows.push({ ...theirs(BLOCK, [300, 0, i]), id: 'c' + i });
+    const old = Object.fromEntries(Array.from({ length: 199 }, (_, i) => ['old' + i, { by: 'ann', at: [0, 0, 0], entry: { site: 'elsewhere' } }])); S.setItem(COPIES, JSON.stringify(old)); w.you = 'ann'; const N = built(BLOCK, [30, 0, 5]), K = createLeft({ T: N.T, site: SITE, floor: () => 0, storage: S, send: w.send }); await K.fresh(p); assert.ok((await K.leave(N.t, 'mine', p)).ok);
+    assert.equal(Object.keys(JSON.parse(S.getItem(COPIES))).length, 200); await K.fresh(p); assert.equal(N.T.list.length, 0, 'it stands: nothing comes back'); w.rows.splice(w.rows.findIndex((r) => r.mine), 1); await K.fresh(p); assert.deepEqual([N.T.list.length, K.said.name], [1, 'mine']);
+    assert.match(readFileSync(join(ROOT, 'server.mjs'), 'utf8'), /UNIVERSE_OPEN \? onCommon\(me\?\.id \|\| null\)\.row : \(r\) => !!me && r\.uid === me\.id, me\?\.id\)\.map/);
   });
   await check('nothing is left that stands on what others cannot see', async () => {
     const { T, t } = built(BLOCK), c = T.bodies(t)[0].p, r = T.build(readBuild('a stone\ngranite box 0 .3 0 .6 .6 .6'), { p: [c[0], 1.2, c[2]], yaw: 0 }); const b = T.bodies(r.t)[0]; b.p = [c[0], 1.4, c[2]]; b.asleep = false; run(T); assert.ok(b.p[1] > 1.1, String(b.p));

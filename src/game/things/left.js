@@ -49,10 +49,10 @@ export function createLeft({ T, site, floor, sea = null, storage = null, send = 
   }
   // THE COPIES of what they left: { id: { by, entry } }, for this browser
   const full = new Set(), copies = () => { try { const o = JSON.parse(storage?.getItem?.(COPIES) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } };
-  const setCopies = (o) => { try { storage?.setItem?.(COPIES, JSON.stringify(Object.fromEntries(Object.entries(o).slice(-60)))); } catch { /* full: then without */ } };
+  const setCopies = (o) => { try { storage?.setItem?.(COPIES, JSON.stringify(Object.fromEntries(Object.entries(o).slice(-200)))); } catch { /* full: then without */ } };
   /** what of theirs should be there and is not: it was taken down, or taken back elsewhere. It is theirs again, here */
   function known(r, p) {
-    if (!r.you || r.left?.length >= 200) return; const all = copies(); let changed = false;
+    if (!r.you) return; const all = copies(); let changed = false;
     for (const [id, c] of Object.entries(all)) {
       const row = rows.get(id)?.row; if (row?.mine && c.by !== r.you) { c.by = r.you; changed = true; }
       if (row || c.by !== r.you || c.entry?.site !== site || !Array.isArray(c.at) || flat(c.at, p) > ROUND) continue;
