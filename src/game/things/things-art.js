@@ -155,10 +155,10 @@ export function createThingsArt(scene, { lite = false } = {}) {
     });
     for (const [of, t] of by) {
       const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2], ['aC', new Float32Array(t.p.length / 3 * 2), 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
-      const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; group.add(m);
+      const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; m.matrixAutoUpdate = false; group.add(m);
     }
     for (const p of spans) { p.m = group.children.find((m) => m.userData.of === p.of); p.base = p.m.geometry.attributes.position.array.slice(p.at * 3, p.to * 3); }
-    scene.add(group); return { group, spans, came: [...b.came] };
+    group.matrixAutoUpdate = false; scene.add(group); return { group, spans, came: [...b.came] };
   }
   // a piece that is bent, or burnt thinner, is drawn so: each corner moved, only while it changes
   function reshape(d, b) {
@@ -200,7 +200,9 @@ export function createThingsArt(scene, { lite = false } = {}) {
       for (const [b, d] of drawn) if (!live.has(b)) { drop(d); drawn.delete(b); }
       for (const b of live) {
         let d = drawn.get(b); if (!d) { d = make(b); drawn.set(b, d); }
-        reshape(d, b); d.group.position.set(...add(b.p, mv(b.R, sub(d.came, b.came)))); d.group.quaternion.set(...b.q);
+        // (what lies as it lay is drawn as it was)
+        const calm = b.asleep && !b.swings && d.whole && !b.parts.some((x) => x.lit || x.heat > 0); if (calm && d.calm && d.px === b.p[0] && d.pz === b.p[2] && d.py === b.p[1]) continue; d.calm = calm; [d.px, d.py, d.pz] = b.p;
+        reshape(d, b); d.group.position.set(...add(b.p, mv(b.R, sub(d.came, b.came)))); d.group.quaternion.set(...b.q); d.group.updateMatrix();
         // put together piece by piece, when it is new
         const t = T.at(b.thing)?.t ?? 9; if (t < GROW || !d.whole) { d.whole = t >= GROW; for (const m of d.group.children) { const s = m.userData.steps, k = Math.min(s.length, Math.ceil(t / GROW * s.length)); m.geometry.setDrawRange(0, d.whole ? Infinity : k ? s[k - 1] : 0); } }
       }

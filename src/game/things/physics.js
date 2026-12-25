@@ -166,14 +166,14 @@ function feel(b, i, x, F, T = null, mid = null) {
 function evenly(b, i, F, T) { (b.f[i] ||= [0, 0, 0]); (b.t[i] ||= [0, 0, 0]); b.f[i] = add(b.f[i], F); b.t[i] = add(add(b.t[i], T), cross(sub(b.at[i].p, b.p), F)); const S = b.parts[i].slim; if (S) { const f = tmv(b.R, F); S.share.forEach((k, q) => { for (let c = 0; c < 3; c++) S.F[q][c] += f[c] * k; }); } }
 
 /** `floor(x, z)`: how high the ground is; `sea`: how high the water stands, or null; `rub`: the ground's friction */
-export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 480, here = EARTH } = {}) {
+export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 6000, here = EARTH } = {}) {
   const { g: G, air: AIR, brine: SEA, burns = true } = { ...EARTH, ...here };
-  const P = { bodies: [], events: [], cords: [], hand: null, hinges: [], wind: [0, 0, 0], floor, sea, rub, broke: 0 }; let where = new Map(), hung = [], tied = [], flown = new Set();
-  const find = (uid) => where.get(uid), look = () => { where = new Map(); for (const b of P.bodies) b.parts.forEach((x, i) => where.set(x.uid, { b, i })); };
+  const P = { bodies: [], events: [], cords: [], hand: null, hinges: [], wind: [0, 0, 0], floor, sea, rub, broke: 0, stamp: 0 }; let lookedAt = '', where = new Map(), hung = [], tied = [], flown = new Set();
+  const find = (uid) => where.get(uid), look = () => { const k = P.stamp + ':' + P.bodies.length; if (k === lookedAt) return; lookedAt = k; where = new Map(); for (const b of P.bodies) b.parts.forEach((x, i) => where.set(x.uid, { b, i })); };
   const same = new Set(), pair = (a, b) => (a.id < b.id ? a.id * 1e7 + b.id : b.id * 1e7 + a.id);         // two that a hinge joins do not press on one another
   let kept = new Map(), left = 0, ticks = 0;
-  P.add = (list, joints, p, q) => { const made = bodiesOf(list, joints, p, q); P.bodies.push(...made); return made; };
-  P.remove = (gone) => { for (const b of P.bodies) if (!gone.includes(b) && gone.some((g) => len(sub(g.p, b.p)) < g.r + b.r + 0.2)) wake(b); P.bodies = P.bodies.filter((b) => !gone.includes(b)); const u = new Set(gone.flatMap((b) => b.parts.map((x) => x.uid))); P.hinges = P.hinges.filter((h) => !u.has(h.a) && !u.has(h.b)); P.cords = P.cords.filter((k) => !u.has(k.ua) && !u.has(k.ub)); };
+  P.add = (list, joints, p, q) => { const made = bodiesOf(list, joints, p, q); P.bodies.push(...made); P.stamp += 1; return made; };
+  P.remove = (gone) => { for (const b of P.bodies) if (!gone.includes(b) && gone.some((g) => len(sub(g.p, b.p)) < g.r + b.r + 0.2)) wake(b); P.bodies = P.bodies.filter((b) => !gone.includes(b)); P.stamp += 1; const u = new Set(gone.flatMap((b) => b.parts.map((x) => x.uid))); P.hinges = P.hinges.filter((h) => !u.has(h.a) && !u.has(h.b)); P.cords = P.cords.filter((k) => !u.has(k.ua) && !u.has(k.ub)); };
   // a foot set into the ground stays as deep as it was dug, and no deeper
   P.dig = (bs) => { for (const b of bs) b.parts.forEach((x, i) => { if (x.hull.ball || x.d.wheel) return; const d = b.at[i].v.map((v) => Math.max(0, P.floor(v[0], v[2]) - v[1])); x.dug = d.some((k) => k > 0.002) ? d : null; }); };
   /** a push that goes on, and does not keep awake what it cannot move */
@@ -308,8 +308,9 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     const of = new Map(P.bodies.map((b) => [b, b])), root = (b) => { while (of.get(b) !== b) b = of.get(b); return b; };
     for (const c of list) if (c.b) of.set(root(c.a), root(c.b)); for (const k of hung) of.set(root(k.A), root(k.B)); for (const k of P.cords) if (k.B && k.A && of.has(k.A) && of.has(k.B)) of.set(root(k.A), root(k.B));
     const least = new Map(); for (const b of P.bodies) { if (b.asleep) continue; b.still = len(b.v) < SLEEP.v && len(b.w) < SLEEP.w ? b.still + h : 0; const r = root(b); least.set(r, Math.min(least.get(r) ?? Infinity, b.still)); }
-    const sails = new Set(hung.flatMap((k) => [k.A, k.B]).filter((b) => b && (b.poured = Math.max(0, (b.poured || 0) - h)) > 0 || b && ((P.wind[0] || P.wind[2]) && (b.parts.some((x) => x.broad) || (b.m < LIGHT && light(b))))).map(root));      // (a mill is slow to start)
-    for (const b of P.bodies) if (!b.asleep && least.get(root(b)) > (sails.has(root(b)) ? 8 : SLEEP.t) && b.wetness === 0) { b.asleep = true; b.K = null; b.v = [0, 0, 0]; b.w = [0, 0, 0]; }
+    const sails = new Set(hung.filter((k) => k.want === undefined).flatMap((k) => [k.A, k.B]).filter((b) => b && (b.poured = Math.max(0, (b.poured || 0) - h)) > 0 || b && ((P.wind[0] || P.wind[2]) && (b.parts.some((x) => x.broad) || (b.m < LIGHT && light(b))))).map(root));      // (a mill is slow to start; a door on its latch is not waited for)
+    for (const b of P.bodies) if (!b.asleep && least.get(root(b)) > (sails.has(root(b)) || b.wetness > 0 ? 8 : SLEEP.t) && (b.wetness === 0 || (b.feet?.length && b.wetness * b.vol * 1025 < b.m * 0.5))) {          // (a house or a pier that stands in the sea rests as well, when the ground bears most of it)
+      b.asleep = true; b.K = null; b.v = [0, 0, 0]; b.w = [0, 0, 0]; }
   }
   // pieces of one thing that were drawn into one another, as builders' notches are, and are not joined (any more): they are let
   // lie as deep as they do, and no deeper
@@ -411,7 +412,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   function again(b, parts, joints, quiet = false) {
     const made = bodiesOf(parts, joints, originOf(b), b.q, b.v, b.w);
     for (const m of made) { m.v = speedAt(b, m.p); m.thing = b.thing; }
-    P.bodies.splice(P.bodies.indexOf(b), 1, ...made); P.lap(made); P.events.push({ type: quiet ? 'less' : 'parted', from: b, into: made });
+    P.bodies.splice(P.bodies.indexOf(b), 1, ...made); P.stamp += 1; P.lap(made); P.events.push({ type: quiet ? 'less' : 'parted', from: b, into: made });
   }
   // ---- fire (fire.js), and what it leaves: lighter, thinner, weaker, and then nothing
   let fireT = 0; P.near = []; P.fire = { kw: 0, lit: 0 }; P.heat = (p, r, kw) => { if (P.near.length < 40) P.near.push({ p: [...p], r, kw }); };
@@ -424,7 +425,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   function without(b, gone) {
     const at = b.parts.map((_, i) => i).filter((i) => !gone.has(i)), to = new Map(at.map((i, k) => [i, k])); for (const i of gone) { const u = b.parts[i].uid; P.hinges = P.hinges.filter((h) => h.a !== u && h.b !== u); }
-    for (const k of P.bodies) if (len(sub(k.p, b.p)) < k.r + b.r + 0.1) wake(k); if (!at.length) { P.bodies.splice(P.bodies.indexOf(b), 1); return; }
+    for (const k of P.bodies) if (len(sub(k.p, b.p)) < k.r + b.r + 0.1) wake(k); if (!at.length) { P.bodies.splice(P.bodies.indexOf(b), 1); P.stamp += 1; return; }
     again(b, at.map((i) => ({ ...b.parts[i], p: b.parts[i].p0 })), b.joints.filter((j) => to.has(j.a) && to.has(j.b)).map((j) => ({ ...j, a: to.get(j.a), b: to.get(j.b), c: j.c0 })), true);
   }
   function fires(dt) {

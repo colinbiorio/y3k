@@ -15,11 +15,14 @@ export function open(P, p, far = 40) { for (const b of P.bodies) { const dx = b.
 /** how much of a piece's top the sky sees: 0..1 */
 export function bare(P, o) { let n = 0; const at = [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]; const hx = Math.max(...o.v.map((v) => Math.abs(v[0] - o.p[0]))), hz = Math.max(...o.v.map((v) => Math.abs(v[2] - o.p[2]))); for (const [i, j] of at) { const x = o.p[0] + i * hx, z = o.p[2] + j * hz, h = ray(o, [x, o.hi + 0.5, z], [0, -1, 0], o.hi - o.lo + 1), y = h ? o.hi + 0.5 - h.t : o.hi; if (open(P, [x, y + 0.02, z])) n++; } return n / at.length; }
 
+// (what lies still is asked again only when something was built or taken away, or after a while: a door may have opened over it)
+const sky = (P, b, i) => { const x = b.parts[i], k = x.sky; if (k && b.asleep && k.s === P.stamp && k.n-- > 0) return k.v; const v = bare(P, b.at[i]); x.sky = { v, s: P.stamp, n: 20 + (x.uid % 20) }; return v; };
+
 /** rain on what burns and what might: `rain` mm an hour, for `dt` seconds */
 export function wets(P, rain, dt) {
   const fall = rain / 3.6; for (const b of P.bodies) b.parts.forEach((x, i) => {
     if (!MATTER[x.of].burn) return; if (!x.lit && !(fall > 0)) { if (x.rained) x.rained = Math.max(0, x.rained - dt * 0.4); return; }
-    const f = fall > 0 ? fall * bare(P, b.at[i]) : 0; if (x.lit) { x.rained = Math.max(0, (x.rained || 0) + (f - BOILS) * dt); if (x.rained > FILM) { x.lit = false; x.heat = 0; x.soaked = 60; P.events.push({ type: 'hiss', at: [...b.at[i].p], of: [x.of, null] }); } }
+    const f = fall > 0 ? fall * sky(P, b, i) : 0; if (x.lit) { x.rained = Math.max(0, (x.rained || 0) + (f - BOILS) * dt); if (x.rained > FILM) { x.lit = false; x.heat = 0; x.soaked = 60; P.events.push({ type: 'hiss', at: [...b.at[i].p], of: [x.of, null] }); } }
     else if (f > 0) { x.rained = Math.min(400, (x.rained || 0) + f * dt); if (x.rained > 40) x.soaked = Math.max(x.soaked || 0, Math.min(180, x.rained)); }
   });
 }
@@ -50,9 +53,12 @@ export function drains(bodies, floor) {
 /** how high so many litres stand in it */
 export function levelOf(q, L) { let left = L / 1000 / (q.c * q.c), y = q.low; for (let k = 0; k < q.hs.length; k++) { const up = (q.hs[k + 1] ?? q.top) - y, take = up * (k + 1); if (take >= left) return y + left / (k + 1); left -= take; y += up; } return q.top; }
 
+// each of a list but those that are the same as one before it, which is looked for only near it
+function once(list, same) { const by = new Map(), out = []; for (const q of list) { const i = Math.round(q.x), j = Math.round(q.z); let had = false; for (let a = -1; a < 2 && !had; a++) for (let b = -1; b < 2 && !had; b++) had = !!by.get(i + a + ',' + (j + b))?.some((o) => same(o, q)); if (had) continue; const k = i + ',' + j; by.has(k) ? by.get(k).push(q) : by.set(k, [q]); out.push(q); } return out; }
+
 /** The rain on the things of a place. step() a frame; R.pools: { ...a pool, L (litres), y }, R.runs: where water comes off an edge */
 export function createRain(T, { floor }) {
-  const P = T.physics, R = { pools: [], runs: [] }, known = new Map(); let wetT = 0, lookT = 0, leanT = 0;
+  const P = T.physics, R = { pools: [], runs: [] }, known = new Map(); let fresh = false, count = 0, wetT = 0, lookT = 0, leanT = 0;
   const sign = (bs) => bs.map((b) => [...b.p, ...b.q].map((v) => Math.round(v * 50)).join()).join('|') + bs.reduce((n, b) => n + b.parts.length, 0);
   // (what turns on a bearing holds no water, and would be looked at anew at every turn)
   const still = (b) => !P.hinges.some((h) => h.B === b), standing = (t) => T.bodies(t).filter(still), near = (t) => { const bs = standing(t); return P.bodies.filter((b) => bs.includes(b) || still(b) && bs.some((a) => Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < a.r + b.r + 0.3)); };
@@ -63,8 +69,8 @@ export function createRain(T, { floor }) {
     // the hollows and the edges: looked at when it first rains on a thing, and again when it has moved. One thing at a time
     if ((lookT -= dt) <= 0 && (rain > 0.2 || R.pools.length || T.water?.list.length || T.list.some((t) => t.water))) { lookT = 0.4;
       for (const id of known.keys()) if (!T.at(id)) known.delete(id);
-      for (const t of T.list) { const bs = standing(t); if (t.t < 3 || !bs.length || bs.some((b) => b.wetness > 0.3 || Math.hypot(...b.v) > 0.4)) continue; const all = near(t), s = sign(all), k = known.get(t.id); if (k?.s === s) continue; const D = drains(all, floor), was = k?.pools || []; for (const q of D.pools) { const o = was.find((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.6 && o.L); q.L = Math.min(q.cap, o?.L ?? t.water?.shift() ?? 0); if (o) o.L = 0; } t.water = null; known.set(t.id, { s, pools: D.pools, runs: D.runs, exit: D.exit }); break; }
-      const all = [...known.values()], seen = []; for (const k of all) for (const q of k.pools) if (!seen.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.25 && Math.abs(o.top - q.top) < 0.1)) seen.push(q); R.pools = seen; const off = []; for (const k of all) for (const r of k.runs) if (!off.some((o) => Math.hypot(o.x - r.x, o.z - r.z) < 0.2 && Math.abs(o.y - r.y) < 0.2)) off.push(r); R.runs = off; }
+      for (const t of T.list) { if (known.get(t.id)?.at === P.stamp && T.bodies(t).every((b) => b.asleep)) continue; const bs = standing(t); if (t.t < 3 || !bs.length || bs.some((b) => b.wetness > 0.3 || Math.hypot(...b.v) > 0.4)) continue; const all = near(t), s = sign(all), k = known.get(t.id); if (k?.s === s) { k.at = P.stamp; continue; } const D = drains(all, floor), was = k?.pools || []; for (const q of D.pools) { const o = was.find((o) => Math.hypot(o.x - q.x, o.z - q.z) < 0.6 && o.L); q.L = Math.min(q.cap, o?.L ?? t.water?.shift() ?? 0); if (o) o.L = 0; } t.water = null; known.set(t.id, { s, pools: D.pools, runs: D.runs, exit: D.exit }); fresh = true; break; }
+      if (fresh || known.size !== count) { fresh = false; count = known.size; const all = [...known.values()]; R.pools = once(all.flatMap((k) => k.pools), (o, q) => Math.hypot(o.x - q.x, o.z - q.z) < 0.25 && Math.abs(o.top - q.top) < 0.1); R.runs = once(all.flatMap((k) => k.runs), (o, r) => Math.hypot(o.x - r.x, o.z - r.z) < 0.2 && Math.abs(o.y - r.y) < 0.2); } }
     // a stream or a pump that lands in a hollow fills it
     // (and what it cannot hold, or what lands on the ground, runs on over the land: field.js)
     const over = [], ground = (x, z, q) => over.push({ x, z, q });
@@ -77,7 +83,7 @@ export function createRain(T, { floor }) {
       for (let n = 0; n < 5; n++) { if (go?.out) { ground(go.out[0], go.out[1], w.q); break; } if (go) into = k.pools.find((q) => q.lake === go.lake); if (go && !into) into = null; if (!into) break; into.L = Math.min(into.cap, (into.L || 0) + w.q * dt); if (into.L < into.cap * 0.995) break; go = into.off; into = null; if (!go) break; }
     }
     T.field?.step(dt, over, T.ditches(), snow ? 0 : rain);
-    for (const q of R.pools) { const b = q.on?.b; if (!b || !P.bodies.includes(b)) { q.L = 0; continue; } if (rain > 0 && !snow) q.L = Math.min(q.cap, q.L + rain / 3600 * q.area * dt); if (Math.hypot(...b.v) > 0.8) q.L = Math.max(0, q.L - q.cap * dt); if (!q.L) continue; q.y = levelOf(q, q.L);
+    for (const q of R.pools) { const b = q.on?.b; if (!b || !T.bodies({ id: b.thing }).includes(b)) { q.L = 0; continue; } if (rain > 0 && !snow) q.L = Math.min(q.cap, q.L + rain / 3600 * q.area * dt); if (Math.hypot(...b.v) > 0.8) q.L = Math.max(0, q.L - q.cap * dt); if (!q.L) continue; q.y = levelOf(q, q.L);
       // it weighs on what holds it
       if (q.L - (q.felt || 0) > 15) { q.felt = q.L; b.asleep = false; b.still = 0; } if (!b.asleep) bear(b, Math.min(q.on.i, b.parts.length - 1), [q.x, q.low, q.z], [0, -q.L * P.here.g, 0]); }
     for (const t of T.list) if (known.has(t.id)) t.holds = R.keep(t);
