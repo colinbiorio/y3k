@@ -15,7 +15,7 @@ const D = Math.PI / 180, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Mat
  *  (the width up to which they are in balance on smooth and on broken ground, how deep, what share of them); rocks: how strewn;
  *  air: 0 none, else how much light it scatters; sky, dusk: its colours by day and about a low sun */
 export const WORLDS = {
-  moon: { R: 1737400, file: 'moon', rough: [0.012, 0.075], old: [140, 900], deep: 1, many: 0.92, rocks: 0.5, air: 0, name: 'the Moon' },
+  moon: { R: 1737400, file: 'moon', rough: [0.012, 0.075], old: [230, 900], deep: 1, many: 0.92, rocks: 0.5, air: 0, name: 'the Moon' },
   mars: { R: 3389500, file: 'mars', rough: [0.010, 0.085], old: [30, 160], deep: 0.55, many: 0.5, rocks: 1, air: 0.62, sky: [0.46, 0.34, 0.215], zenith: [0.21, 0.155, 0.105], dusk: [0.36, 0.44, 0.56], fog: 1.1e-5, name: 'Mars' },
 };
 export const landable = (id) => Object.prototype.hasOwnProperty.call(WORLDS, id);
@@ -66,13 +66,13 @@ export function createRecipe(id, M) {
     for (let w = px * 0.55, n = 0; w > Math.max(S * 2.2, 5); w *= 0.47, n++) { h += (noise3(sx / w + 9.1 * n, sy / w, sz / w - 4.7 * n) - 0.5) * w * amp * a * 2; a *= 0.96; }
     const old = B.old[0] * (B.old[1] / B.old[0]) ** broken;
     for (let o = top; o >= 0; o--) {
-      const L = 32 * 2 ** o; if (L * 0.5 < S * 3) break; const j0 = Math.floor(y / L);
+      const L = 32 * 2 ** o; if (L * 0.5 < S * 2.2) break; const j0 = Math.floor(y / L);
       for (let j = j0 - 1; j <= j0 + 1; j++) {
         const mid = (j + 0.5) * L / R; if (Math.abs(mid) > Math.PI / 2) continue; const n = Math.max(1, Math.round(TAU * R * Math.cos(mid) / L)), i0 = Math.floor((lo + Math.PI) / TAU * n);
         for (let e = -1; e <= 1; e++) {
-          const i = ((i0 + e) % n + n) % n, size = cell(o, j, i, 0), W = L * 0.25 * 2 ** size; if (W < S * 3) continue;
+          const i = ((i0 + e) % n + n) % n, size = cell(o, j, i, 0), W = L * 0.25 * 2 ** size; if (W < S * 2.2) continue;
           const dy = y - (j + cell(o, j, i, 1)) * L; if (Math.abs(dy) > W) continue; let dl = lo - ((i + cell(o, j, i, 2)) / n * TAU - Math.PI); if (dl > Math.PI) dl -= TAU; else if (dl < -Math.PI) dl += TAU; const dx = dl * R * c, r = Math.sqrt(dx * dx + dy * dy) / (W / 2); if (r >= 2) continue;
-          if (cell(o, j, i, 3) > B.many * Math.min(1, (old / W) ** 1.25)) continue; const f = cell(o, j, i, 4) ** 3, k = Math.min(1, W / (S * 3) - 1 + 0.25);
+          if (cell(o, j, i, 3) > B.many * Math.min(1, (old / W) ** 1.1)) continue; const f = cell(o, j, i, 4) ** 2, k = Math.min(1, W / (S * 2.2) - 1 + 0.25);
           h += craterAt(r, W, f, B.deep) * k; if (f > 0.4) fresh = Math.max(fresh, (f - 0.4) / 0.6 * Math.max(0, 1 - r / 2) * Math.min(1, W / 60));
         }
       }

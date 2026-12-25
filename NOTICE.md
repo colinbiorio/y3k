@@ -29,3 +29,15 @@ it, takes out the surveys' spikes, finds the lakes, and keeps its own form of it
   courtesy of the U.S. Geological Survey.
 
 The country's colours are read from the picture of the Earth the game already shows from space (`src/game/space/README.md`).
+
+## The ground of the Moon and of Mars (`src/game/worlds/heights/`)
+
+The heights are NASA's, from two surveys in the public domain, each thinned to eight points a degree by
+`scripts/world-heights.mjs`. NASA does not endorse Y3K.
+
+* The Moon: the Lunar Orbiter Laser Altimeter (LOLA) on the Lunar Reconnaissance Orbiter, LDEM_16, NASA / Goddard Space Flight
+  Center / MIT, from the Planetary Data System.
+* Mars: the Mars Orbiter Laser Altimeter (MOLA) on the Mars Global Surveyor, MEGDR, NASA / Goddard Space Flight Center / MIT,
+  from the Planetary Data System.
+
+What is finer than the surveys (small craters, stones, ripples) is Y3K's own, made by numbers, and is not a record of what is there.

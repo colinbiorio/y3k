@@ -70,6 +70,8 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const open = document.createElement('button'); open.type = 'button'; open.className = 'space-open login-alt'; open.textContent = 'where to';
   root.append(hud, open, list);
   const names = hud.querySelector('.space-names'), mark = hud.querySelector('.space-mark'), to = hud.querySelector('.space-to'), veil = hud.querySelector('.space-veil'), pool = [];
+  const haze = () => { veil.dataset.over = landable(F.near) ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
+  haze();
   const at = () => whereIs(F, sys), gap = (b, p = at()) => Math.max(0, len(sub(b.at, p)) - b.r);
   function draw() {
     const p = at(), row = (b, moon) => { const d = gap(b, p); return `<button type="button" class="space-row${moon ? ' moon' : ''}${b.id === target ? ' on' : ''}" data-to="${b.id}"><b>${esc(b.name)}</b><small>${farWords(d)} · ${timeWords(d / C)}</small></button>`; };
@@ -120,6 +122,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   }
   // the ground under it is lit as it comes, and it is let down there
   function downOn(b) {
+    haze();
     const f = sys.turn(b), u = unit(F.rel), c = (k) => dot(u, [f[k], f[k + 1], f[k + 2]]), lat = Math.asin(clamp(c(6), -1, 1)) * 180 / Math.PI, lon = Math.atan2(c(3), c(0)) * 180 / Math.PI, e = eyeBack(groundWay(f, lat, lon), F.eye), thr = F.thr; coming = 1e-3; F.thr = 0; F.v = [0, 0, 0]; F.orbit = null; keep(); onGround({ ...e, lat, lon, thr, kind: F.kind, ...(b === earth ? {} : { body: b.id }) });
   }
   function keep() { sinceSave = 0; try { const f = keepFlight(F); storage?.setItem?.(SPACE_KEY, JSON.stringify({ v: 1, in: !gone, flight: f, target })); } catch { /* it is still flown */ } }

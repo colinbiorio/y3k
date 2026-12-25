@@ -857,7 +857,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const seated = inSeat(); art?.within(seated); root.classList.toggle('in-seat', seated);
     const h = heart?.(), mate = !!art && !!h && st.beside;
     if (K.mateArt && (!mate || K.mateArt.scene !== art.body)) { K.mateArt.dispose(); K.mateArt = null; }
-    if (mate) (K.mateArt ||= createBesideArt(art.body, { lite: K.lite || touch })).update(mateOf(kind), h, dt, env, pale);
+    if (mate) (K.mateArt ||= createBesideArt(art.body, { lite: K.lite || touch, aboard: true })).update(mateOf(kind), h, dt, env, pale);
     if (art && seated) (K.pane ||= createPane()).show(art.body, kind, said, { dt, aspect: camera.aspect, fov: camera.fov, tint: mate ? tintsOf(h.tints)[0] : null, level: h?.speaking ? 0.3 + 0.7 * (h.level || 0) : 0 });
     else K.pane?.hide();
     return seated;
