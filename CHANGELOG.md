@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
+- **2026-12-25** (latest) — **Its music** (`src/holo-sound.mjs`; `test/holo-sound.test.mjs`). What a performance sounds like is composed as freely as its shapes. Every
+  note of a line used to be the same length, so there were chords going round and no tunes. Now a note has a length of its own (`D4*1.5`), may be struck
+  hard (`!`), barely touched (`?`) or slid into (`~`); a line may slow to its end (`slowing`); and a scene may ask for silence, in which what was struck rings
+  away. The body can be moved by the tune: `tune` is how high its note is now. In the flow and the duet its first tune is its theme, given back to it each turn,
+  so that it can come home to it. Each performance opens on a note of its own: they all began in D minor, and nearly all stayed there. And one that is
+  stopped ends as it had written to (`ending` lines), or on its own theme, slowed, in eight seconds at the most, and is not cut off; the ending is in
+  the replay and the video too. What holds a chord makes way for a tune. Made in the browser, as before: nothing is fetched or sent anywhere new. Measured,
+  and not yet judged by anybody's ear.
+- **2026-12-25** — **A duet** (`src/duet.js`; `test/duet.test.mjs`). `/duet` brings one of the gods of the ancient city to the stage, or `/duet geru`
   a certain one, and there are two bodies of light in one sky, each written by a mind of its own. Each is shown what the other has written, second for second,
   before it writes, and a scene can read where the other one is at that moment (`ox oy oz`), so they catch, carry, chase and refuse each other. What the person
   says is answered by their own AI, and the other one answers that. One slow eye keeps both in the picture. Both think on the person's own AI, as the gods do

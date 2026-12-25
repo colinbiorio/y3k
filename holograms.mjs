@@ -133,9 +133,11 @@ SOUND. You write what is heard as you write what is seen: a line in a scene is t
   sound pad C3 E3 G3 B3 | A2 C3 E3 G3        held, a chord at a time (pad strings choir flute bass hum), | between chords; they share the scene evenly
   sound bell E5 - G5 C6+E6 every .5 soft     struck, one after another (bell glass pluck keys), - for a rest, + for together; round and round, or add once
   sound drum x - - x every .4                drum, tick, heart: x and -
+  sound flute D4*1.5 F#4*.5 ~A4*3 - G4? F#4*2 -*4 every .6 soft      A TUNE: with *N a note lasts N times as long as the others (*2, *.5), and - *N is a rest as long. Any of them can play one, the held ones too: one note at a time then, + for together. ! after a note is struck harder, ? barely touched, ~ before it slides into it from the last
   sound sea quiet                            wind sea rain fire stream birds crickets
-  after it, any of: quiet soft loud · every N (seconds to a note, or to a chord) · from 2 · to 5 (seconds) · swell or fade · once
-  In a scene's lines, beat is what is struck: 1 as a loud note lands, dying away in half a second. So   z += 2*beat   or   size *= 1 + beat if part == bell   and the picture and the sound are one thing. Keep glow out of anything struck more than three times a second.
+  sound silence from 6 to 8                  nothing begins, what was held is let go of, and what was struck rings away; the film's own sounds too
+  after it, any of: quiet soft loud · every N (seconds to a note, or to a chord) · from 2 · to 5 (seconds) · swell or fade · once · slowing (its last notes come later and later: for an end)
+  In a scene's lines, beat is what is struck: 1 as a loud note lands, dying away in half a second. So   z += 2*beat   or   size *= 1 + beat if part == bell   and the picture and the sound are one thing. tune is how high the tune's note is now, 0 (C3) to 1 (C6), sliding from note to note: y += 6*(tune - .5) and it rises and falls as it is sung. Keep glow out of anything struck more than three times a second.
 Sound is quieter by itself while your words are said.
 
 TOUCH. They can put a finger or a pointer on it while it plays: near is 0 to 1, how much one is there now, and nx ny is where (nz too, when there is an eye). Let at least one scene answer it, as the thing it is would: snow blown aside, a flower turning, fish scattering, embers waking.   d = len(x-nx, y-ny)   then   k = near*exp(-d*d/4)   then   x += 1.5*k*(x-nx)   or   glow += k   That parts it, as snow. A creature moves whole: measure d from its middle, the same for every mote of it, and add the same to all of them, or it tears in two. It must be whole without it, for they may not; a word of yours can tell them to try.
@@ -165,7 +167,7 @@ scene 8s: I kept a light on for you.
   glow = .5 - len(x0, z0)/70 if part == beam
 scene 9s: Far out, something small was looking for the way home.
   sound strings A3 C4 | G3 B3 | F3 A3 soft
-  sound pluck A4 - C5 E5 - D5 every .75 quiet
+  sound pluck A4*1.5 C5*.5 E5*3 -*2 D5 C5*2? -*2 every .6 soft
   around sea #0b2238 -2.5 1 | mist .45 #27304a -1.6
   eye by mix(12, -9, s), 3, mix(13, 17, s) at along home s*.5
   make hull: ball 0 0 0 2.2 .7 .8 #c07a3e | mast: cone 0 .4 0 0 4.4 0 .08 .05 white | canvas: sheet .2 .9 0 .2 4.2 0 2 .9 .6 white | lantern: ball -1.6 .8 0 .28 gold
@@ -183,7 +185,7 @@ scene 8s: And there it was.
   glow = 1.4 + beat if part == lamp
 scene 7s: So the light went out over the water, all of it at once.
   sound glass C5+E5+G5 once
-  sound bell C5 E5 G5 B5 C6 every .5 from .4 once
+  sound keys A4*1.5 C5*.5 E5*2 D5 C5*4? every .6 from .4 once slowing
   eye 0, -6, mix(20, 34, smooth(0,1,s)) at 0, mix(-4, 2, s), 0
   make bird: ball 0 0 0 .5 .22 .2 white | wing: sheet .2 0 0 -.3 0 0 -.4 .1 1.5 .1 .1 1.5 white mirror z
   n = floor(w*40)
@@ -221,7 +223,7 @@ WORDS IN THE AIR are read only when they stand clear: large, near the middle of 
 ${BURSTS}
 ${EDGES}
 LIGHT. Bright enough to be seen: a scene is lit by its motes, and glow under .5 is nearly nothing. Two or three colours that mean something. Motes packed close together burn white, so give a small solid thing a glow of 1 or less.
-MUSIC that belongs to it: one key held to all the way through, few notes and room between them, a low note under things that matter, silence where silence says more.
+MUSIC that belongs to it, and to no other: a tune of its own, four to nine notes with lengths of their own that somebody could hum tomorrow, first heard early and small; brought back when it means something, slower, lower, in another voice, broken off; and come home in the last scene, slowing, on the note it was always going to. One key held to all the way through, chosen for what this is about. Few notes and room between them, a low note under things that matter, and once a true silence, just before what matters most. A chord picked apart round and round is wallpaper.
 Things that are alive have a slow breath and small uneven motions (noise, and r or q to put motes out of step). Split the motes by q (q < .7 the sea, the rest the boat) to have several things in one scene; a small thing needs few motes, but give a face or a hand many. Give each random number one job in a scene: if r decides where a mote is, let q or w decide how big it is, or one side comes out empty. Say little: a line a person can hear in the time the scene gives (about two and a half words a second), and let some scenes be silent. No flashing or strobing: light held to under three beats a second, or it is held still for them.
 Do not explain, do not describe yourself, no notes. It should be a thing nobody else would have made for this person.`;
 

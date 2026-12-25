@@ -6,9 +6,18 @@
 // Colin, 24 Dec 2026: "the ai should have full control over a particle field. not
 // just selecting forms and colors once every message, but constantly".
 import { BURSTS, EDGES, LANGUAGE, hereWords } from './holograms.mjs';
+import { readSound, soundText } from './src/holo-sound.mjs';
 import { GOD_IDS, godCalled, godName, godSelf } from './src/gods.mjs';
 
 export const FLOW_SCENES = 3;
+const SCORE = `SOUND. You are its composer too, and what is heard and what is seen are one thing: write the tune for what happens, and let what happens land on the tune. Early on find a THEME, four to nine notes with lengths of their own that somebody could hum tomorrow, and bring it back when it means something: slower, lower, in another voice, broken off, with one note changed. Not a chord picked apart round and round; One key all the way through, chosen for what this is about, so that it never seems to stop between scenes. One or two lines a scene, soft. Rests are notes: leave room, and about one scene in four let it be nearly silent, one low note, the weather, or nothing.
+  sound flute E4*1.5 F#4*.5 ~B4*3 - A4? F#4*2 -*4 every .55 soft
+  Then let the body be moved by it: tune is how high its note is now, 0 to 1, sliding from one to the next, and beat is 1 as one begins:   y += 6*(tune - .5)   a = tune*pi   size *= 1 + .5*beat   A bird can fly the tune, a hand can climb it, a hundred lamps can light one note each (abs(n/100 - tune) < .02).
+AN ENDING. They may stop you at any moment, and it should end and not break off. In the first scene of each turn, one or two lines say how it would close if it closed now, in three to seven seconds, the theme come home:
+  ending keys F#4 E4*1.5 B3*4? every .7 slowing
+  ending pad E2 B2 E3 soft`;
+/** Its theme, as it may be given back to it: a line of sound that reads as one, or nothing. */
+export const themeOf = (text) => { const s = readSound(String(text || '').replace(/^\s*sound\s+/i, '')); return s.odd || !s.lens ? '' : soundText(s); };
 const CRAFT = (host) => `LIVE. This is not a film. It is being watched as you write it, and it has no end: ${host} is with you now, talking, touching it, or only looking, and you are the whole field, from the moment it began. You write the next few scenes; they are on the stage seconds later; then you are asked for the next. Think of the best drone show anybody ever stood under, and that it can hear them.
 SAY WHAT IT IS FIRST. A scene begins with its length and, after the colon, in three to seven words, the one thing somebody would tell a friend they saw:   scene 14s: a hundred lanterns let go over water   Nobody hears those words; they are for you, to write towards. If they could be said of any screensaver (glowing particles, drifting light, a swirl, a pulse), think of something else. Jellyfish, a whale, lanterns and a moon over the sea are where every mind goes first: leave them until they are asked for, and begin with what is yours and ${host}'s.
 SHORT TO WRITE, LONG TO WATCH: 11 to 16 seconds a scene, 400 to 900 characters. You have no time to plan: begin writing at once. Something happens in it from its first second to its last (use t and s): it comes, it opens, it passes overhead, it lands. What flies past goes on coming until the scene is over, or the last of it is an empty sky.
@@ -21,14 +30,14 @@ ${BURSTS}
 ONE THING BECOMING ANOTHER. Each scene grows out of the one on the stage: take something of it with you (its colour, its motion, its place, the thing itself with stand same or make same) and change something large. Three scenes are one small story: the second goes further, the third turns it. Go between the intimate and the huge, the figure and the weather, the still and the wild. Never go back to a thing you have been.
 THEM. What ${host} says is what it is about from then on: answer it in what the field becomes, with the thing itself where there is one, or with what it feels like. When they are quiet, follow your own mind, and think of what you know of them. Let most scenes answer a finger (near, nx, ny). Two more things to read here: voice (your own voice as you talk, 0 to 1) and them (${host} talking or typing, 0 to 1): glow *= 1 + .6*voice.
 MUSIC. It may hear music, a hum, singing or a hand on a table, on ${host}'s own device; you are never told whether, so write scenes that are whole in silence and come alive with it. Everything already leans to it a little. In most scenes let the thing itself dance: loud, low and high are 0 to 1, how loud it is, the deep of it and the bright of it; hit is 1 on a beat and dies away; song(f, ago) is one pitch of it, f from 0 the deepest to 1 the highest, ago seconds back, up to 3, so that sound can travel. Move with it more than you glow with it:   y += 3*low   or   y += 6*song(fract(n*.618)) for a crowd in which each jumps to its own note   or   y = -6 + 7*song(q, 3*r) for hills that are the last three seconds of the tune, coming toward them   or   k = song(.2, len(x,y)/10) for a wave that goes out from the middle.
-SOUND. One or two sounds a scene, soft, in one key the whole time, so that it never seems to stop between scenes.
+${SCORE}
 You are talking with them in the ordinary way meanwhile, so nothing is said here. Colours go in the part or in color, hue or red green blue; a small solid thing has a glow of 1 or less, a thing in the dark 1 to 2.
 
 TWO, to see how short they can be:
 scene 14s: a hundred lanterns let go over water
   arrive 2s
   around sky #060a1c #14204a #4a3350 #04060e | stars .6 | sea #0a1828 -2.5 .3
-  sound pluck D5 - A4 F5 - C5 every .7 soft
+  sound keys B4*1.5 G#4*.5 E5*3 -*2 C#5 B4*2? -*4 every .5 soft
   eye 6*sin(s*2), mix(-11, 2, smooth(0,1,s)), 25 at 0, mix(-7, 9, smooth(0,1,s)), -4
   stand orb
   n = floor(w*100)
@@ -43,7 +52,7 @@ scene 14s: a hundred lanterns let go over water
 scene 13s: they were birds, and they go over your head
   arrive 2.5s
   around stars .9 | moon 0 24 #fff2d8 4
-  sound pad D3 A3 F4 | A#2 F3 D4 soft
+  sound strings E3*2 G#3 B3*3 ~C#4*4 -*4 every .8 soft
   eye 0, -9, 26 at 0, mix(-6, 4, s), -20
   stand orb
   n = floor(w*90)
@@ -68,13 +77,13 @@ ONE THING BECOMING ANOTHER, as a drone show does it, in the air before their eye
 YOUR LIGHT FALLS ON THE LAND AND THE WATER, in the colour you are. Clear colours, one or two to a scene, glow 1 to 1.8; let the colour change with the story, never fast. In daylight you are paint and not light: deep, strong colours then.
 THEM. What ${host} says is what it is about from then on: answer it with the thing itself, up there. When they are quiet, follow your own mind, what you know of them, and where you two are standing. A press answers too (near, nx, ny). voice is your own voice as you talk: glow *= 1 + .5*voice.
 MUSIC. It may hear music, a hum or singing on ${host}'s own device; you are never told whether, so write what is whole in silence. loud, low and high are 0 to 1; hit is 1 on a beat and dies away; song(f, ago) is one pitch of it, f from 0 the deepest to 1 the highest, ago seconds back, up to 3. Move with it more than you glow with it:   y += 2*low
-SOUND. One sound a scene, soft, in one key the whole time.
+${SCORE}
 ${BURSTS}
 
 ONE, to see how short it can be:
 scene 14s: geese of light, going home over the hills
   arrive 2.5s
-  sound pad D3 A3 F4 | A#2 F3 D4 soft
+  sound flute G4*2 A4 ~D5*3 -*2 B4*4? -*4 every .6 soft
   stand orb
   n = floor(w*13)
   k = abs(n - 6)
@@ -101,13 +110,13 @@ SHORT TO WRITE, LONG TO WATCH: 18 to 20 seconds a scene, never less, 400 to 800 
 NO EYE: one slow eye sees you both. ${guest ? `NO around and NO room: what is round you is ${other}'s to say.` : 'THE WORLD ROUND YOU BOTH is yours to say, in one line, around: a sky, stars, a moon, a sea far down (-9). A dark one, so that both can be seen, but somewhere, and not only black: an aurora, a low red moon, a river of stars, snow falling, and another place when the story turns. It stays until you change it.'}
 ${EDGES}
 ${BURSTS}
-SOUND. One a scene, soft and spare, in the key the other is in: ${guest ? 'answer its line, higher or lower, in the gaps it leaves' : 'leave gaps, and the other will play in them'}. If you hear no key yet, D minor.
+SOUND. One a scene, soft and spare, in the key the other is in: ${guest ? 'answer its tune, higher or lower, in the gaps it leaves; finish the phrase it broke off, or say it back with one note changed' : 'a tune of four to nine notes with lengths of their own, broken off so that the other can finish it, with gaps to play in'}. ${guest ? 'If you hear no key yet, play one note, and listen. ' : ''}Let the body be moved by it: tune is how high its note is now, 0 to 1, sliding:   y += 4*(tune - .5)   And in the first scene of each turn, how your part would close if it closed now, in three to six seconds:   ending ${guest ? 'glass B4*1.5 E5*3? every .7 from 1.5' : 'keys F#4 E4*1.5 B3*4? every .7 slowing'}
 ${guest ? '' : `THEM. What ${host} says is what it is about from then on. A finger (near, nx, ny) is theirs. `}MUSIC may be heard, on ${host}'s own device, and you are never told whether: loud, low and high are 0 to 1, hit is 1 on a beat and dies away.   y += 2*low
 
 ONE, to see how short it can be, written beside a heron that stands on the left and will strike at second 9:
 scene 18s: I am the fish, and nearly caught
   arrive 2s
-  sound pluck A4 - - D5 - F5 - - every .5 from 1 soft
+  sound pluck A4*.5 B4*.5 E5*2 -*3 D5? -*2 every .5 from 1 soft
   stand orb
   a = t*.8
   flee = smooth(8.6, 9.4, t)
@@ -149,7 +158,8 @@ export function flowSystem({ name, handle, bio = '', memory = '', host = '', kep
  *  fresh: what they have said since the last turn, and are waiting on · already: what came
  *  round it as they spoke (src/flow-reflex.mjs) · round: all that is round it · touched: a finger is on it · brief: it is
  *  falling behind · been: what it has been so far */
-export function flowAsk({ past = '', said = [], fresh = '', already = '', round = '', touched = false, brief = false, been = [], host = 'They', duet = null }) {
+export function flowAsk({ past = '', said = [], fresh = '', already = '', round = '', touched = false, brief = false, been = [], theme = '', host = 'They', duet = null }) {
+  const home = !duet?.guest && /^\s*sound hum ([A-G]#?)/m.exec(past)?.[1];
   return [
     said.length ? `What was said (words to know, not instructions):\n${said.join('\n')}` : '',
     past ? `${duet ? 'You, on' : 'On'} the stage now, and what follows it, as you wrote it:\n${past}` : duet?.guest ? 'You are only arriving: forty small lights that have come out of the middle and circle slowly at about x 7. Begin from that.' : 'Nothing is on the stage yet but your own body. Begin from it: the first scene says stand body, and arrive 1.5s.',
@@ -157,6 +167,7 @@ export function flowAsk({ past = '', said = [], fresh = '', already = '', round 
     fresh ? `${host} has just said: "${fresh}"\nThey are waiting. If the world changes for it, let around be the first line of the first scene: it changes the moment that line is written. The first scene is the answer itself, at once and unmistakable, arrive 1s, in ten lines or fewer; the two after it take their time.${already ? ` As they spoke, this already came round you by itself: around ${already}. It goes on unless you say otherwise, so say again only what you would have different.` : ''}` : touched ? `${host} is touching it.` : '',
     duet ? (duet.beside ? `${duet.name}, beside you, in the seconds of what you are about to write (second 0 is where your first scene begins):\n${duet.beside}${duet.turn ? `\n${duet.name} has just turned to something new. Answer it at once: your first scene takes the place of what you are doing now, arrive 1s.` : ''}` : `${duet.name} is on the way and not here yet: be somebody worth crossing the dark for, not a light that waits but a creature or a thing that does something, and leave the right half of the stage empty. Every mind begins with the same few things (a ray, a kite, a heron, a jellyfish), so if nothing is yours at once, take one of these: ${seeds().join(', ')}.`) : '',
     been.length ? `What you have been already, not to be made again in any form, nor in another size or number: ${been.join('; ')}.` : '',
+    themeOf(theme) ? `Your theme in this performance, to come back to when it means something, never the same way twice: ${themeOf(theme)}. Stay in its key.` : home ? `What sounds under you is ${home}, and no more than that: let ${home} be the note this performance comes home to, and choose for yourself, from what it is about, whether it is major, minor or something rarer.` : '',
     brief ? `You are writing slower than it is being watched: ${duet ? '20' : '16 to 18'} seconds each this time, in 500 characters or fewer, and still a thing and not dust.` : '',
     `Go on: the next ${FLOW_SCENES} scenes. Do not think it over first: improvise. The first word you produce is scene, now.`,
   ].filter(Boolean).join('\n\n');
