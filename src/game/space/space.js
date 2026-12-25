@@ -85,7 +85,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   root.append(hud, open, list);
   const names = hud.querySelector('.space-names'), mark = hud.querySelector('.space-mark'), to = hud.querySelector('.space-to'), veil = hud.querySelector('.space-veil'), pool = [];
   const groundKey = () => (sys === sol ? (landable(F.near) ? F.near : null) : solid(sys.by[F.near]?.look) ? keyOf(sys.id, F.near) : null);
-  const haze = () => { const k = sys === sol ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = landable(F.near) ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
+  const haze = () => { const k = sys === sol && ['moon', 'mars'].includes(F.near) ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = F.near === 'moon' || F.near === 'mars' ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
   haze();
   // ---- the other stars: the way there (X), and which this one is
   let X = null, wait = null, asked = false, brush = createPainter(), queue = [], told = { lit: new Set(), near: new Set() }, find = '', starAim = null, starLook = 0; const pages = new Map();

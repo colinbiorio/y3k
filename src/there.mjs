@@ -12,6 +12,7 @@ import { BUILD_HINT, HOWS } from './build.mjs';
 import { GROW_HINT, LIFE_HOWS } from './live.mjs';
 import { when, yearWords } from './game/solar/clock.js';
 import { BODIES as WORLDS } from './game/solar/bodies.js';
+import { KNOWN, nameAt } from './game/worlds/moons.mjs';
 
 // the year it is in the game: 3,000 years before this one (game/solar/clock.js ERA, the one place that says so): 2027 is 974 BC
 export const YEAR = yearWords(when());
@@ -51,7 +52,31 @@ export const LAMPS = { join: 'two rings lie under it: when each of you stands in
 // what a country of the Earth is where one stands in it (game/earth/)
 export const COUNTRY = { wood: 'in a wild wood', grass: 'on open grass', bare: 'on bare dry ground', snow: 'on snow', shore: 'at the edge of the sea', sea: 'out over the sea' };
 // …and what another world's is (game/worlds/): [its name, what lies underfoot, its pull and its air]
-export const WORLD_GROUND = { moon: ['the Moon', 'on grey dust among craters', 'a sixth of the pull of the Earth, no air, no sound, a black sky'], mars: ['Mars', 'on red dust and stones', 'a little over a third of the pull of the Earth, air too thin to breathe'] };
+export const WORLD_GROUND = { moon: ['the Moon', 'on grey dust among craters', 'a sixth of the pull of the Earth, no air, no sound, a black sky'], mars: ['Mars', 'on red dust and stones', 'a little over a third of the pull of the Earth, air too thin to breathe'],
+  mercury: ['Mercury', 'on grey-brown dust among craters', 'a little over a third of the pull of the Earth, no air; the Sun looks two or three times as wide as from the Earth'],
+  venus: ['Venus', 'on flat dark lava under a thick orange sky', 'nine tenths of the pull of the Earth; its air is ninety times as heavy as the Earth\'s and hot enough to melt lead, and the Sun is never seen'],
+  io: ['Io, a moon of Jupiter', 'on yellow frost of sulphur among volcanoes', 'under a fifth of the pull of the Earth, hardly any air; Jupiter hangs huge over one side of it'],
+  europa: ['Europa, a moon of Jupiter', 'on ice cracked into long twin ridges', 'an eighth of the pull of the Earth, no air to breathe; there is a sea under the ice'],
+  ganymede: ['Ganymede, the largest moon of Jupiter', 'on ice, part of it old and dark, part ploughed in long grooves', 'a seventh of the pull of the Earth, no air to breathe'],
+  callisto: ['Callisto, a moon of Jupiter', 'on dark old ice full of craters', 'an eighth of the pull of the Earth, no air to breathe'],
+  mimas: ['Mimas, a small moon of Saturn', 'on ice full of craters', 'so little pull that a jump lasts for minutes, and no air'],
+  enceladus: ['Enceladus, a small moon of Saturn', 'on clean white ice, split in places', 'hardly a hundredth of the pull of the Earth, no air; ice blows out of cracks at its south pole'],
+  tethys: ['Tethys, a moon of Saturn', 'on white ice full of craters', 'a sixtieth or so of the pull of the Earth, no air'],
+  dione: ['Dione, a moon of Saturn', 'on pale ice, craters and long cliffs', 'a fortieth of the pull of the Earth, no air'],
+  rhea: ['Rhea, a moon of Saturn', 'on pale ice full of craters', 'a fortieth of the pull of the Earth, no air'],
+  titan: ['Titan, the largest moon of Saturn', 'on dark sand and ice hard as rock, under an orange haze', 'a seventh of the pull of the Earth; the air is thicker than the Earth\'s and very cold, and its lakes are not water but liquid methane'],
+  iapetus: ['Iapetus, a moon of Saturn', 'on ice that is black on one half of it and white on the other', 'a fortieth of the pull of the Earth, no air'],
+  miranda: ['Miranda, a small moon of Uranus', 'on broken grey ice, with great cliffs', 'hardly any pull, and no air'],
+  ariel: ['Ariel, a moon of Uranus', 'on grey ice cut by deep valleys', 'a fortieth of the pull of the Earth, no air'],
+  umbriel: ['Umbriel, a moon of Uranus', 'on dark old ice full of craters', 'a fortieth of the pull of the Earth, no air'],
+  titania: ['Titania, the largest moon of Uranus', 'on grey ice, craters and long canyons', 'under a twentieth of the pull of the Earth, no air'],
+  oberon: ['Oberon, a moon of Uranus', 'on dark grey ice full of craters', 'under a twentieth of the pull of the Earth, no air'],
+  triton: ['Triton, the largest moon of Neptune', 'on pale pinkish ice, dimpled like the skin of a melon', 'a twelfth of the pull of the Earth, hardly any air, and one of the coldest grounds there is'],
+  pluto: ['Pluto', 'on ices of nitrogen and water, some of it as pale as cream and some as dark as rust', 'a sixteenth of the pull of the Earth, hardly any air; the Sun is only a very bright star'],
+  charon: ['Charon, the companion of Pluto', 'on grey ice, with great canyons', 'a thirty-fourth of the pull of the Earth, no air; Pluto hangs still in one place in its sky'],
+  eris: ['Eris, a far dwarf world', 'on white frost', 'under a tenth of the pull of the Earth, no air to speak of; nobody has ever seen its ground, so this one is a guess'],
+  makemake: ['Makemake, a far dwarf world', 'on reddish frost', 'about a twenty-fourth of the pull of the Earth, no air to speak of; nobody has ever seen its ground, so this one is a guess'],
+};
 // …and a world of another star, seen from out in space (game/stars/)
 const STAR_WORLD = { ember: 'molten in places, dark rock and lava', bare: 'bare rock and craters, no air', dust: 'a desert under thin air', cloud: 'rock hidden under heavy cloud', sea: 'seas and land under blue air', ice: 'a world of ice', haze: 'ice under an orange haze', blue: 'an ice giant', giant: 'a gas giant' };
 // …and where one stands on it: what lies underfoot, and its air
@@ -101,7 +126,7 @@ const far = (m) => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${
 export const THERE_HINT = (hostName, t) => `
 
 WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say this, and ${t.beside ? `you are there with them: a hooded body of light in your own colours, ${t.doing === 'fly' ? 'flying' : 'keeping'} at their right side. They can see it.` : t.space ? 'you fly with them: your voice is aboard, and you look out with the ship. You have no body there now.' : 'speaks to you from there; they have chosen to walk alone, so you have no body there now.'}
-- the place: ${t.spot?.made ? `the ground of ${t.spot.made.name}, a world of the star ${t.spot.made.star}. The star is real; its worlds were made here when somebody first flew to it, and are the same for everyone. Nobody else is on it` : t.spot?.body ? `the ground of ${WORLD_GROUND[t.spot.body][0]} in ${YEAR}, its true land and heights, nobody else on it and nothing built` : PLACES[t.place]}${t.spot ? `, at ${Math.abs(t.spot.lat)}° ${t.spot.lat < 0 ? 'S' : 'N'}, ${Math.abs(t.spot.lon)}° ${t.spot.lon < 0 ? 'W' : 'E'}, ${t.spot.made ? `${STAR_GROUND[t.spot.made.t][0]}; its pull is ${t.spot.made.g} m/s² (the Earth's is 9.8), ${STAR_GROUND[t.spot.made.t][1]}` : t.spot.body ? `${WORLD_GROUND[t.spot.body][1]}; ${WORLD_GROUND[t.spot.body][2]}` : `${COUNTRY[t.spot.is]}, the ground there ${t.spot.up} m above the sea`}` : ''}${t.space ? '' : `
+- the place: ${t.spot?.made ? `the ground of ${t.spot.made.name}, a world of the star ${t.spot.made.star}. The star is real; its worlds were made here when somebody first flew to it, and are the same for everyone. Nobody else is on it` : t.spot?.body ? `the ground of ${WORLD_GROUND[t.spot.body][0]} in ${YEAR}, ${Object.hasOwn(KNOWN, t.spot.body) || ['eris', 'makemake'].includes(t.spot.body) ? 'its great landmarks where they truly are and the rest made in its manner' : 'its true land and heights'}, nobody else on it and nothing built${nameAt(t.spot.body, t.spot.lat, t.spot.lon).replace(/(.+)/, '; this is $1')}` : PLACES[t.place]}${t.spot ? `, at ${Math.abs(t.spot.lat)}° ${t.spot.lat < 0 ? 'S' : 'N'}, ${Math.abs(t.spot.lon)}° ${t.spot.lon < 0 ? 'W' : 'E'}, ${t.spot.made ? `${STAR_GROUND[t.spot.made.t][0]}; its pull is ${t.spot.made.g} m/s² (the Earth's is 9.8), ${STAR_GROUND[t.spot.made.t][1]}` : t.spot.body ? `${WORLD_GROUND[t.spot.body][1]}; ${WORLD_GROUND[t.spot.body][2]}` : `${COUNTRY[t.spot.is]}, the ground there ${t.spot.up} m above the sea`}` : ''}${t.space ? '' : `
 - the light: ${t.spot?.body ? DAY[t.spot.day] : (HOURS[t.place] || LIGHTS)[t.light]}`}${t.city ? `
 - where in it: ${CITY_PARTS[t.city.at]}${t.city.gods.map((s) => `
 - ${CITY_GODS[s.id]}: ${WAYS[s.way]}, ${s.m < 40 ? `${Math.max(1, s.m)} m` : far(s.m)} off`).join('')}

@@ -7,7 +7,7 @@
 // What is made: everything between them. It is made in the manner of that world (grooves on Ganymede, twin ridges on Europa, the
 // melon's skin of Triton, dunes on Titan), out of the place itself, so it is the same for everyone; but no such hill was ever measured.
 // Half of the moons of Uranus, and much of Triton, Pluto and Charon, has never been seen well by anybody. Eris and Makemake never have.
-import { createRecipe, noise3, WORLDS } from './recipe.mjs';
+import { bowlAt, createRecipe, noise3, WORLDS } from './recipe.mjs';
 
 const D = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], to = (lat, lon) => { const c = Math.cos(lat * D); return [c * Math.cos(lon * D), c * Math.sin(lon * D), Math.sin(lat * D)]; };
@@ -32,7 +32,7 @@ export const KNOWN = {
   mimas: [{ k: 'crater', name: 'Herschel', at: [-1.4, -111.8], d: 139, deep: 10500, rim: 5000, peak: 7000 }],
   enceladus: [
     // (their places are worked out from their spacing and the way they run: four of them side by side across the south pole)
-    { k: 'chasm', name: 'Baghdad Sulcus', path: [[-79, -38], [-89, -38], [-81, 142]], wide: 2, deep: 500, rim: 100, vent: 1 }, { k: 'chasm', name: 'Damascus Sulcus', path: [[-77.5, -73], [-81.5, -128], [-74.5, 158 - 360 + 10]], wide: 2, deep: 500, rim: 100, vent: 1 },
+    { k: 'chasm', name: 'Baghdad Sulcus', path: [[-79, -38], [-89, -38], [-81, 142]], wide: 2, deep: 500, rim: 100, vent: 1 }, { k: 'chasm', name: 'Damascus Sulcus', path: [[-77.5, -73], [-81.5, -128], [-74.5, 168]], wide: 2, deep: 500, rim: 100, vent: 1 },
     { k: 'chasm', name: 'Cairo Sulcus', path: [[-76.5, -8], [-81.5, 52], [-75, 110]], wide: 2, deep: 500, rim: 100, vent: 1 }, { k: 'chasm', name: 'Alexandria Sulcus', path: [[-69, 8], [-73.4, 52], [-69, 95]], wide: 2, deep: 500, rim: 100, vent: 1 },
   ],
   tethys: [
@@ -69,13 +69,6 @@ export const KNOWN = {
   charon: [{ k: 'chasm', name: 'Serenity Chasma', path: [[24, -28], [19, -5], [12, 15]], wide: 45, deep: 6000, rim: 900 }, { k: 'chasm', name: 'Mandjet Chasma', path: [[8, -84], [4.8, -65.6], [2, -48]], wide: 30, deep: 6000, rim: 700 }, { k: 'mount', name: 'Kubrick Mons', at: [3.6, 30.8], d: 40, high: 3500, moat: 2000 }],
 };
 
-/** a wide crater's shape: r in its own radii (nothing past 2). Flat of floor, its wall in steps, a peak in the middle; m */
-export function bowlAt(r, deep, rim, peak = 0) {
-  if (r >= 2) return 0; if (r >= 1) return rim / (r * r * r) * Math.min(1, (1 - r / 2) * 2);
-  const w = clamp((r - 0.64) / 0.36, 0, 1), step = w * w * (3 - 2 * w) + 0.045 * Math.sin(w * Math.PI * 6) * (1 - w) * w * 4, m = clamp(1 - r / 0.22, 0, 1);
-  return -deep + (deep + rim) * clamp(step, 0, 1) + peak * m * m * (3 - 2 * m);
-}
-
 // what each is made of between its landmarks. land: the height of its broad swells, as a share of its width of them; and its own manner
 const shapes = new Map();
 /** the broad shape of a world: { survey(lat, lon) -> [m, how broken 0..1], px, wide, name(lat, lon), glow(lat, lon) } */
@@ -94,7 +87,7 @@ export function shapeOf(id) {
     // toward its two ends it dies away
     const A = q.seg[0].a, Z = q.seg[q.seg.length - 1].b, e = Math.min(Math.acos(clamp(dot(v, A), -1, 1)), Math.acos(clamp(dot(v, Z), -1, 1))) * km; line[2] = ease(0, Math.min(q.wide * 1.5, q.seg[0].long * km * 0.6), e); return line;
   }
-  let glow = 0, name = '', flat = 0, best = 0; const say = (q, w) => { if (w > best) { best = w; name = q.name; } };
+  let glow = 0, name = '', flat = 0, best = 0, wet = 0; const say = (q, w) => { if (w > best) { best = w; name = q.name; } };
   function mark(q, h, rough) {
     const c = dot(v, q.c); if (c < q.near) return h; const d = Math.acos(clamp(c, -1, 1)) * km;
     if (q.k === 'crater') { const r = d / (q.d / 2) * (1 + 0.10 * n3(q.d * 0.16, 1) + 0.12 * n3(q.d * 0.5, 2)), b = bowlAt(r, q.deep, q.rim, q.peak); if (r < 1.02) say(q, 2 - r); flat = Math.max(flat, 0.75 * (1 - ease(0.5, 0.7, r)) * ease(0.2, 0.3, r)); rough[0] = Math.max(rough[0], 0.85 * ease(0.62, 0.8, r) * (1 - ease(1.05, 1.5, r))); return h * (r < 1 ? 0.25 + 0.75 * ease(0.6, 1, r) : 1) + b; }
@@ -110,10 +103,10 @@ export function shapeOf(id) {
     if (q.k === 'plain') {          // ice that flows, so it lies level; where it is warmed from under, it turns over in cells with a furrow between them
       const w = q.d / 2, r = d / w * (1 + 0.42 * n3(w * 0.9, 5) + 0.16 * n3(w * 0.2, 6)), k = 1 - ease(0.92, 1.0, r); if (k <= 0) return h; say(q, 1.5 - r); flat = Math.max(flat, k); let y = -q.deep; if (q.cells) y += 45 - 110 * ease(0.86, 1, cellEdge(q.cells)); return h + (y - h) * k; }
     if (q.k === 'blocks') { const w = q.d / 2, r = d / w * (1 + 0.5 * n3(q.d * 0.4, 5)), k = 1 - ease(0.55, 1, r); if (k <= 0) return h; say(q, 1.6 - r); const e = cellEdge(17), u = ease(0.95, 0.55, e), top = 0.25 + 0.75 * cellSaid; rough[0] = Math.max(rough[0], 0.9 * k); return h + k * q.high * u * top * (0.85 + 0.5 * n3(6, 6)); }
-    if (q.k === 'lake') { const w = q.d / 2, r = d / w * (1 + 1.15 * n3(w * 0.75, q.seed) + 0.6 * n3(w * 0.22, q.seed + 1) + 0.25 * n3(w * 0.07, q.seed + 2)), t = ease(1.25, 0.55, r); if (r < 1.02) say(q, 2 - r); return h * (1 - ease(1.3, 0.95, r)) + ease(1.3, 0.95, r) * (90 * ease(0.88, 1.3, r) - q.deep * t * ease(0.93, 0.6, r) - 6 * ease(0.95, 0.85, r)); }
+    if (q.k === 'lake') { const w = q.d / 2, r = d / w * (1 + 1.15 * n3(w * 0.75, q.seed) + 0.6 * n3(w * 0.22, q.seed + 1) + 0.25 * n3(w * 0.07, q.seed + 2)), t = ease(1.25, 0.55, r); if (r < 1.02) say(q, 2 - r); if (r < 1.3) wet = 1; return h * (1 - ease(1.3, 0.95, r)) + ease(1.3, 0.95, r) * (90 * ease(0.88, 1.3, r) - q.deep * t * ease(0.93, 0.6, r) - 6 * ease(0.95, 0.85, r)); }
     // the lines: a chasm (a ridge, where it is deep upward), a cliff
     const o = off(q), w = q.wide / 2;
-    if (q.k === 'cliff') { const x = o[0] * Math.sign(o[1]) + 0.8 * w * 2 * n3(q.wide * 2.2, 5) + 0.3 * w * n3(q.wide * 0.4, 6), t = clamp((x + w) / (2 * w), 0, 1), k = o[2] * (1 - ease(w, q.far, Math.abs(x))); if (Math.abs(x) < q.far * 0.5) say(q, 1.4); rough[0] = Math.max(rough[0], 0.9 * k * (t > 0 && t < 1 ? 1 : 0)); return h + q.high * k * (t < 0.12 ? t * 0.8 : t > 0.88 ? 1 - (1 - t) * 0.8 : 0.096 + (t - 0.12) * 1.0632) - (x < 0 ? 0 : 0) - q.high * 0.35 * k; }
+    if (q.k === 'cliff') { const x = o[0] * Math.sign(o[1]) + 0.8 * w * 2 * n3(q.wide * 2.2, 5) + 0.3 * w * n3(q.wide * 0.4, 6), t = clamp((x + w) / (2 * w), 0, 1), k = o[2] * (1 - ease(w, q.far, Math.abs(x))); if (Math.abs(x) < q.far * 0.5) say(q, 1.4); rough[0] = Math.max(rough[0], 0.9 * k * (t > 0 && t < 1 ? 1 : 0)); return h + q.high * k * (t < 0.12 ? t * 0.8 : t > 0.88 ? 1 - (1 - t) * 0.8 : 0.096 + (t - 0.12) * 1.0632) - q.high * 0.35 * k; }
     const x = o[0] * (1 + 0.45 * n3(q.wide * 0.8, 5) + 0.2 * n3(q.wide * 0.2, 6)), r = x / w; if (r >= 2) return h; if (r < 1.1) say(q, 1.5 - r / 2); const edge = q.deep < 0 ? 0.12 : 0.55, cut = 1 - ease(edge, 1, r); let y = q.deep * cut; if (q.broken) y *= 1 - q.broken + 2 * q.broken * clamp(n3(q.wide * 0.9, 7) + 0.6, 0, 1) + 0.22 * n3(3, 8); if (q.deep > 0 && q.wide > 15) y -= 0.22 * q.deep * clamp(1 - Math.abs(r - 0.28) / 0.14, 0, 1);
     rough[0] = Math.max(rough[0], 0.85 * o[2] * ease(edge * 0.8, edge + 0.15, r) * (1 - ease(1, 1.4, r))); if (q.vent) glowIce = Math.max(glowIce, o[2] * (1 - ease(0.1, 0.9, r))); return h - o[2] * (y - q.rim * ease(0.95, 1.12, r) * (1 - ease(1.12, 2, r)));
   }
@@ -132,7 +125,7 @@ export function shapeOf(id) {
     // two grounds: the old, dark and cratered; and the bright, ploughed in long grooves
     ganymede(rough) { const g = ease(-0.05, 0.03, n3(620, 10)); if (g <= 0) return 220 * n3(60, 13); let h = 0; const e = cellEdge(240), t = cellSaid * 6.283, ax = [Math.cos(t), Math.sin(t) * 0.8, Math.sin(t * 2.3)], x = dot(v, ax) * km / Math.hypot(...ax) + 9 * n3(70, 11); h += 330 * Math.sin(x / 9 * 6.2832) + 130 * Math.sin(x / 3.7 * 6.2832 + 1); h *= ease(1, 0.9, e) * (0.6 + 0.8 * (n3(120, 12) + 0.5)); rough[0] = Math.max(rough[0], 0.35 * g); return g * (h - 350) + (1 - g) * 220 * n3(60, 13); },
     // smooth plains of frost and lava, tables with steep sides, and small calderas, many of them hot
-    io() { const e = ease(0.10, 0.125, n3(170, 10)); let h = 650 * e + 260 * ease(0.16, 0.18, n3(90, 11)); const c = cellEdge(210); if (cellSaid > 0.45) { const r = (1 - c); void r; } return h; },
+    io() { const e = ease(0.10, 0.125, n3(170, 10)); let h = 650 * e + 260 * ease(0.16, 0.18, n3(90, 11)); return h; },
     // the melon's skin: hollows thirty and forty km wide, each with a ridge about it; in the east it is smoother
     triton(rough) { const k = ease(0.10, -0.10, v[1] - 0.15 + 0.3 * n3(700, 10)), e = cellEdge(38); rough[0] = Math.max(rough[0], 0.35 * k); return k * (420 * ease(0.62, 0.96, e) - 210 + 90 * n3(8, 11)) + (1 - k) * 160 * n3(60, 12); },
     // sand of tar and ice: long dunes about its middle, running east, a hundred metres high and two or three km apart; rivers cut the high ground
@@ -145,12 +138,14 @@ export function shapeOf(id) {
     venus(rough) { const t = ease(0.11, 0.17, n3(1500, 10)); let h = 60 * (1 - ease(0, 0.05, Math.abs(n3(24, 11)))); if (t > 0) { h = h * (1 - t) + t * (1100 + 420 * Math.sin((v[0] - v[1]) * km / 14 + 3 * n3(40, 12)) * 0.6 + 380 * Math.sin((v[2] + v[0] * 0.4) * km / 9 + 3 * n3(30, 13)) * 0.6); rough[0] = Math.max(rough[0], 0.7 * t); } return h; },
   };
   let dune = 0; const way = WAYS[id], rough = [0], pats = id === 'io' ? 190 : 0;
+  let la0 = NaN, lo0 = NaN;
   function survey(lat, lon) {
+    if (lat === la0 && lon === lo0) return out; la0 = lat; lo0 = lon;          // (one place is asked about several times running)
     const c = Math.cos(lat * D); v[0] = c * Math.cos(lon * D); v[1] = c * Math.sin(lon * D); v[2] = Math.sin(lat * D); glow = glowIce = flat = best = dune = 0; name = '';
     const w = km * 0.8; rough[0] = B.broken + 0.5 * Math.max(0, n3(km * 0.13, 30)); let h = (n3(w, 31) * 2 + n3(w * 0.37, 32) + n3(w * 0.15, 33) * 0.5) * B.land; if (way) h += way(rough);
     // (Io's lesser calderas: where two of a skin of points lie, one in three is open)
     if (pats) { const e = cellNear(pats); if (e < 26 && cellSaid > 0.5) { const R0 = 8 + 18 * (cellSaid - 0.5) * 2, r = e / R0 * (1 + 0.5 * n3(20, 21)), dn = 1 - ease(0.95, 1.1, r); h -= dn * (500 + 500 * cellSaid); flat = Math.max(flat, dn); if (cellSaid > 0.72) glow = Math.max(glow, dn * (0.35 + 0.5 * cellSaid) * ease(0.3, 0.95, r)); } }
-    for (const q of marks) h = mark(q, h, rough);
+    wet = 0; for (const q of marks) h = mark(q, h, rough); if (B.sea && !wet && h < 40) h = 12 + 28 * Math.exp((h - 40) / 200);          // (a hollow with no lake in it is dry)
     out[0] = h; out[1] = clamp(rough[0], 0, 1) * (1 - 0.95 * flat); return out;
   }
   // how far (km) the nearest of a scatter of points is, one to every w km
@@ -159,12 +154,15 @@ export function shapeOf(id) {
   shapes.set(id, S); return S;
 }
 
+/** the landmark one is in or on there, or '' */
+export const nameAt = (id, lat, lon) => (Object.hasOwn(KNOWN, id) ? shapeOf(id).name(lat, lon) : '');
+
 /** a world's ground, as recipe.mjs answers, by the shape above; tone(lat, lon, up, slope, col): what the pictures do not show of its colour -> how it glows */
 export function moonRecipe(id) {
   const B = WORLDS[id], S = shapeOf(id), C = createRecipe(id, S), fine = C.fine;
   // level ground stays level: what lies finer on it is less
-  C.fine = (lat, lon, s, broken, h) => { const f = fine(lat, lon, s, broken); if (B.sea) { const up = h ?? S.survey(lat, lon)[0], most = Math.abs(up) * 0.85 + 0.25; f[0] = most * Math.tanh(f[0] / most); } else { S.survey(lat, lon); const t = S.told(); if (t[3] > 0) f[0] *= 1 - 0.8 * t[3]; } return f; };
-  C.height = (lat, lon, s = 4) => { const q = S.survey(lat, lon), h = q[0], b = q[1]; return h + C.fine(lat, lon, s, b, h)[0]; };
+  C.fine = (lat, lon, s, broken) => { const f = fine(lat, lon, s, broken); if (B.sea) { const up = S.survey(lat, lon)[0], most = Math.abs(up) * 0.85 + 0.25; f[0] = most * Math.tanh(f[0] / most); } else { S.survey(lat, lon); const t = S.told(); if (t[3] > 0) f[0] *= 1 - 0.8 * t[3]; } return f; };
+  C.height = (lat, lon, s = 4) => { const q = S.survey(lat, lon), h = q[0], b = q[1]; return h + C.fine(lat, lon, s, b)[0]; };
   C.tone = (lat, lon, up, slope, col) => {
     S.survey(lat, lon); const [glow, ice, sand] = S.told();
     if (B.col) { const k = B.sand && sand ? sand : 0; for (let i = 0; i < 3; i++) col[i] = B.col[i] + (k ? (B.sand[i] - B.col[i]) * k : 0); if (B.high && up > B.snow) { const s = ease(B.snow, B.snow + 700, up); for (let i = 0; i < 3; i++) col[i] += (0.5 - col[i]) * s * 0.6; } if (B.sea && up < 4) { const w = ease(4, 0, up); for (let i = 0; i < 3; i++) col[i] *= 1 - 0.45 * w; } }

@@ -661,7 +661,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   let pourT = 0, roarT = 0, reachSaid = null, thingsT = 0, paddles = false, afloatSaid = null;
   function thingsHere() {
     const w = K.world, site = siteNow(); if (!site || (K.place === 'island' && !w.ground)) return null;
-    if (!w.things) { const G = w.ground, at = K.place === 'earth' && K.earth.body, S = at && siteAt(site), here = at ? { g: S.g, air: S.air, burns: false } : undefined; w.things = createThings({ site, here, wind: at ? HERE[at]?.wind || S.wind : [2.6, 0, 4.2], floor: G ? (x, z) => G.height(x, z) : () => 0, sea: at && !S.water ? null : G ? 0 : WATER, trunks: w.trunks && ((x, z) => K.world.trunks?.(x, z) || []), kept: loadThings(storage, site) }); if (!G && K.origin) w.things.shift(K.origin[0], K.origin[1]); }
+    if (!w.things) { const G = w.ground, at = K.place === 'earth' && K.earth.body, S = at && siteAt(site), here = at ? { g: S.g, air: S.air, burns: false } : undefined; w.things = createThings({ site, here, wind: at ? HERE[at]?.wind || S.wind || [0, 0, 0] : [2.6, 0, 4.2], floor: G ? (x, z) => G.height(x, z) : () => 0, sea: at && !S.water ? null : G ? 0 : WATER, trunks: w.trunks && ((x, z) => K.world.trunks?.(x, z) || []), kept: loadThings(storage, site) }); if (!G && K.origin) w.things.shift(K.origin[0], K.origin[1]); }
     return w.things;
   }
   // LIVING: what its AI has grown here (living/): under the sky, the ground and the air of the place
@@ -1116,8 +1116,9 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const { lat, lon, body } = spotNow(), high = Math.max(0, p[1] - floorAt(p[0], p[2]));
     const own = ownAt(lat, lon, body, true); if (own && K.aboard) { const sh = K.aboard; if (own === 'island') backDown({ yaw: K.eye.yaw, thr: sh.thr, kind: sh.kind }); else placeTo(own, true, { kind: sh.kind, thr: sh.thr }); return; }          // CITY: aboard still
     if (Math.hypot(p[0], p[2]) < MOVE_ON) return;
-    if (!moving) { const m = moving = { E: null }; lightEarth({ lat, lon, high, body }, { renderer: K.renderer, lite: K.lite, light: st.light, alive: () => !!root && K.place === 'earth' && !K.space }).then((E) => { m.E = E; if (!E) moving = null; }).catch(() => { setTimeout(() => { if (moving === m) moving = null; }, 8000); }); }
-    const E = moving.E; if (!E) return; moving = null; if (E.site === K.earth.site) { E.land.dispose(); return; }
+    if (!moving) { const m = moving = { E: null, from: K.earth.site }; lightEarth({ lat, lon, high, body }, { renderer: K.renderer, lite: K.lite, light: st.light, alive: () => !!root && K.place === 'earth' && !K.space }).then((E) => { m.E = E; if (!E) moving = null; }).catch(() => { setTimeout(() => { if (moving === m) moving = null; }, 8000); }); }
+    const E = moving.E, { from } = moving; if (!E) return; moving = null; if (E.site === K.earth.site || from !== K.earth.site) {          // (or they are somewhere else by now)
+      E.land.dispose(); return; }
     // the same ship, the same way through the sky: north there is turned a little from north here
     const [x, z] = E.ground.frame.to(lat, lon), G = K.earth.ground.frame, q = G.from(p[0], p[2] - 100), n = E.ground.frame.to(q[0], q[1]), turn = Math.atan2(n[0] - x, -(n[1] - z)), sh = K.aboard, y = p[1] - (K.world.ground.lift || 0) + (E.ground.lift || 0), yaw = K.eye.yaw - turn, was = K.eye.pitch, v = sh ? sh.v : K.body.v, c = Math.cos(-turn), s = Math.sin(-turn), v2 = [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c], by = (sh ? sh.yaw : K.body.yaw) - turn, fly = K.body.flying; E.x = x; E.z = z;
     placeTo('earth', false, { lat, lon, body, yaw: by, ready: E, ...(sh ? { kind: sh.kind, ship: sh, thr: sh.thr, y } : {}) }).then(() => { if (!root) return; K.eye.yaw = yaw; K.eye.pitch = was; if (sh) sh.v = v2; else { K.body.v = v2; K.body.flying = fly; K.body.p[1] = Math.max(K.body.p[1], y); } });
