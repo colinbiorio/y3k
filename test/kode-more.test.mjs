@@ -8,6 +8,7 @@
 // turn out of usage credits not counted as fast; ultracode read back; both held off before keep going's own
 // lines; the person's lines stamped as typed by a person; usage credits in the limits; a workflow its own kind;
 // 100 pictures a message; the orb remembered.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,7 +47,7 @@ async function room(name, extraEnv = {}, opts = {}) {
   assert.equal((await engine.handle({ cmd: 'workspace.open', path: repo })).ok, true);
   const st = await engine.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'auto' });
   assert.equal(st.ok, true, st.error);
-  const sent = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []).filter((r) => r.kind === 'in').map((r) => r.msg);
+  const sent = () => rowsOf(LOG).filter((r) => r.kind === 'in').map((r) => r.msg);
   const until = async (fn, ms = 8000) => { for (let i = 0; i < ms / 20 && !fn(); i++) await tick(20); assert.ok(fn(), 'timed out waiting; last: ' + live.slice(-6).map((e) => e.type).join(', ')); };
   const mine = (type) => live.filter((e) => e.type === type && e.sid === st.sid);
   const cmd = (c) => engine.handle(c);
@@ -348,7 +349,7 @@ console.log('\nthe room (how full a conversation gets before it makes room):');
 
 await ok('a conversation is started with a room of 250,000 tokens unless the person chose another; 0 leaves it to Claude Code; one set outside y3k is left alone', async () => {
   // (what the fake Claude was started with, once it has written it down)
-  const spawned = (name) => { const f = join(base, name + '.log'); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool')) || null : null; };
+  const spawned = (name) => { const f = join(base, name + '.log'); return existsSync(f) ? rowsOf(f).find((x) => x.kind === 'spawn' && x.argv.includes('--permission-prompt-tool')) || null : null; };
   const spawnOf = async (r, name) => { await r.until(() => spawned(name)); return spawned(name); };
   // until the person chooses
   const a = await room('room-default');

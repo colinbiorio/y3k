@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
+- **2026-12-25** (latest) — **Tests that failed only on a busy machine** (`test/fakes/rows.mjs`). `code-hands-engine` needed
+  a second try three times in one night, and a second try costs a landing its whole run. A test reads a stand-in's log while
+  the stand-in is still writing it, and sometimes got half a line. Eighteen test files read only the lines that have ended
+  now. That file's two minutes are for each check, not for all of it, and `outward` waits 30 s for its card, not 8. What a
+  test asks for is the same; nothing in y3kode changed.
+- **2026-12-24** — **The work goes on while you are away** (y3kode 0.3.52; `y3k-code/awake.mjs`, `keep.mjs`).
   Colin, the same day: "the most harmful glitch is that i keep leaving my computer running and i come back to see that
   the work has stopped for whatever reason". His Mac's own log said why: plugged in, it put itself to sleep ten
   minutes after he left it, and Claude Code holds a Mac awake only while a turn is thinking. Five things. **The

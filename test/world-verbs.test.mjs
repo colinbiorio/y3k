@@ -16,6 +16,7 @@
 //      (2b) that tend.js tells the next play beat what the last one did.
 //   3. the route: the same reply through POST /api/brain moves the world on a
 //      play beat and leaves it alone on an auto beat.
+import { rowsOf } from './fakes/rows.mjs';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
@@ -251,7 +252,7 @@ site = await boot();
 const post = (path, body, cookie) => fetch(BASE + path, {
   method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
 });
-const calls = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const calls = () => rowsOf(LOG);
 
 try {
   const login = await post('/api/auth/login', { identifier: 'colinbiorio@gmail.com', password: PASSWORD });
