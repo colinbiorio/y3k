@@ -685,7 +685,8 @@ export function renderItem(it, ctx) {
       }
       // the line between a conversation and the one it continues
       if (it.code === 'prior') return h('div.it.sys.cv-priorline', h('i'), h('span', it.text), h('i'));
-      return h('div.it.sys.lv-' + (it.level || 'info'), it.text);
+      // (a long one runs to several lines: the pill's round ends cut its first and last letters, 25 Dec 2026)
+      return h('div.it.sys.lv-' + (it.level || 'info') + (String(it.text || '').length > 90 ? '.cv-longnote' : ''), it.text);
     default: return h('div.it.sys', it.kind);
   }
 }
