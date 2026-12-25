@@ -12,6 +12,12 @@ top, and move "(latest)" to it.*
   twenty questions its last words fade as they do at home, and on the white they have a dark behind them. The message box offers
   something to build while in the game, and the home's offers only at home. A phone is told how to walk, and the standing hint
   says the map is behind the controls. The wall walk of `scripts/void-smoke.mjs` watches the whole leap: it looked too late.
+- **2026-12-25** — **The ground of other stars' worlds** (`src/game/stars/ground.mjs`, `down.js`; GAME.md "The other
+  stars"). A ship can come down on any made world that has ground, and walk, build, swim and climb out again. The ground is made
+  from the same numbers as the face seen from space, so the coast one saw is the coast one lands on, and it is the same for
+  everyone. Seas, sand, snow, lava in its cracks, orange haze; each with its own pull, air and light, and its planets and moons
+  hung in the sky where they are, rings and all. Nothing burns there. The server keeps only the day a country was first lit. Its
+  AI is told where they stand. Tests: `test/star-ground.test.mjs`.
 - **2026-12-25** — **What the coder wrote with y3k closed is not lost**
   (y3kode 0.3.62). The coder's journal line, a thing it noticed and a change to the
   checklist go to its person's page, which keeps them with their account. With no
