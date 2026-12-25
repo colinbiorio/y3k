@@ -377,7 +377,13 @@ a few lines of true measures in metres, as it writes `<<build: ...>>`, and may w
 - **Voices** (`voice.js`): weight gives the pitch, the length of the throat its colour, and what it is made like the way of it: a
   whistle, a hoot, a bark, a rasp. Its own tune comes out of its measures. Fish are silent, and so is any place without air. What
   is sung swells and falls (`sung` in `../sound.js`); looked at as pictures, never yet judged by an ear.
-- **Left**: snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
+- **With what is built** (`built.js`): nothing in it knows what a fence, a roof or a bridge is. An animal is as wide as it is and
+  goes through a gap or does not; it steps up as high as its knees and leaps as high as its legs lift it by the pull there (a fox
+  0.9 m, a deer 1.4, an elephant nothing). So a high fence holds, a low one does not, a bridge is crossed, straw is lain on. What
+  is high and level is somewhere for birds to settle, and their weight comes on it. A roof is where the others sleep and run to.
+  A fire is kept away from by its heat; the calm and the bold lie down where it is only warm. What is sown is grazed and comes up.
+- **Around** (`../../build.mjs`): a line "around the tulips" in a design sets it round them, not before the person.
+- **Left**: birds do not settle in the trees; no rain or cold to shelter from; snakes and fins are plain; young do not follow their mother; a real ear, a real phone.
 
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
