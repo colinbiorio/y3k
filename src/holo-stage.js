@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { HOLO_MAX_SCENES, SEAT, eyeAt, holoGlsl, isSo, goes, livingGlsl, movesGlsl, rehearse, rehearsing, talk, touching, lasts, whereAt } from './holo.mjs';
 import { MAKE_REACH, standOn } from './make.mjs';
 import { beatIn } from './holo-sound.mjs';
+import { BANDS as SONG_BANDS, ROWS as SONG_ROWS, createSong, pretend } from './song.mjs';
 import { FACE_POINTS, motesOnFace, onStage } from './meet.mjs';
 
 const WIDE = 160;                  // texels a row, as carry.js
@@ -90,6 +91,12 @@ void main(){
   if (uHeard.x < 2.4) {
     float deep = max(1.0, uSeat - p.z) / uSeat; vec2 m = p.xy / deep; float d = length(m) - uHeard.x * 10.0, b = exp(-d * d * 0.22) * uHeard.y * (1.0 - uHeard.x / 2.4);
     p.xy += m / max(length(m), 0.3) * b * uHeard.z * deep; p.w *= 1.0 + 0.5 * b; e.x = min(2.5, e.x + 0.9 * b);
+  }
+  // and music: it goes out from the middle of the picture as it is heard, the low notes in what is low and the high in what is high.
+  // Whatever the scene is, it moves to it; what the scene itself does with it is on top of this
+  if (uSongOn > 0.0) {
+    float deep = max(1.0, uSeat - p.z) / uSeat; vec2 m = p.xy / deep; float v = hSong(0.5 + m.y / 18.0 + 0.16 * (uR.y - 0.5), length(m) / 14.0) * uSongOn;
+    p.xy += (m / max(length(m), 2.0) * 0.55 * v + vec2(0.0, 0.5 * uMusic.y * uSongOn)) * deep; p.w *= 1.0 + 0.45 * v; e.x = min(2.5, e.x * (1.0 + 0.55 * v));
   }
   vP = vec4(uOut * p.xyz * ${STAGE.toFixed(6)}, p.w); vC = c; vE = e;
   ${PLACE}
@@ -196,13 +203,22 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
 
 /** uniforms: the body's, whose guide this fills. where(): the body's own places as a texture (carry.js).
  *  build(scene, target): the programs, compiled without holding a frame. */
-export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able, senses = () => null, seat = () => SEAT, held = () => false, floor = () => null }) {
+export function createHoloStage({ renderer, count, uniforms, where, build, rig, letters, able, senses = () => null, hears = () => null, seat = () => SEAT, held = () => false, floor = () => null }) {
   const rows = Math.ceil(count / WIDE), cam = new THREE.Camera(), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));   // the count alone: gl_VertexID names the mote
   let target = null;
   const into = () => (target ||= new THREE.WebGLMultipleRenderTargets(WIDE, rows, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat,
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false }));
-  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) } };
+  const shared = { uBody: { value: null }, uIn: { value: new THREE.Matrix3() }, uOut: { value: new THREE.Matrix3() }, uCount: { value: count }, uTo: { value: new THREE.Vector2(WIDE, rows) }, uHeard: { value: new THREE.Vector3(9, 0, 0) },
+    uSong: { value: null }, uSongAt: { value: 0 }, uSongOn: { value: 0 }, uMusic: { value: new THREE.Vector4() } };
+  // what it moves to, while a flow is on (song.mjs)
+  let song = null, tune = null;
+  function listen(dt) {
+    if (!song) { song = createSong(); tune = new THREE.DataTexture(song.past, SONG_BANDS, SONG_ROWS, THREE.RedFormat, THREE.UnsignedByteType); tune.minFilter = tune.magFilter = THREE.LinearFilter; tune.wrapT = THREE.RepeatWrapping; tune.unpackAlignment = 1; shared.uSong.value = tune; }
+    const s = hears(); song.feed(s?.spec || null, s?.hz || 1, dt);
+    if (song.on || shared.uSongOn.value) tune.needsUpdate = true;
+    shared.uSongAt.value = song.at; shared.uSongOn.value = held() || !film?.holo.flows ? 0 : song.on; shared.uMusic.value.set(song.loud, song.low, song.high, song.hit);
+  }
   function program(vertexShader, own) {
     const mat = new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader, fragmentShader: FRAG, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     const pts = new THREE.Points(geo, mat), scene = new THREE.Scene(); pts.frustumCulled = false; scene.add(pts);
@@ -263,7 +279,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         grain.push(at.grain);
       }
       onStep?.((k + 0.5) / (list.length + 1)); await breathe();
-      const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, grain: at.grain, sense: (t) => ({ ...talk(t), ...touching(t), beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
+      const o = [0, 0, 0, 0], r = await share(rehearsing({ ...s, grain: at.grain, sense: (t) => ({ ...talk(t), ...touching(t), ...pretend(t), beat: beatIn(holo, k, t, before_(holo, k) + t) }) }, moves, (id) => { at.put(id, o); return { x: o[0], y: o[1], z: o[2], part: o[3], c: at.rgb ? [at.rgb[id * 3], at.rgb[id * 3 + 1], at.rgb[id * 3 + 2]] : PLAIN }; }, count));
       // one that looks at nothing for most of it is seen from the seat; but in a flow, where it is only that all of it has left, it ends there
       const left = r.gone && holo.flows, lost = r.blind && !left; if (left) s.gone = r.gone;
       meter.push(lost ? 0 : r.meter || 1); if (lost) s.eye = null;
@@ -459,6 +475,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get touched() { return this.touchable && feel.near > 0.6; },
     /** Does the scene that is on answer a finger? */
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
+    /** What is heard, as it moves to it (song.mjs). */
+    get song() { return song; },
     /** They have just spoken: whatever is on answers with a ring of light, at once. much: how strongly. */
     hear(much = 1) { shared.uHeard.value.set(0, much, held() ? 0 : 0.9 * much); },
     hold(on) { hold = !!on; }, get slack() { return slack; }, get held() { return lag.k >= 0 && film && whereAt(film.holo, T).k === lag.k ? lag.s : 0; },
@@ -485,6 +503,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
         else if (want) heed(dt);
       }
       else if (film) sense(dt);
+      if (film) listen(dt);
       const lives = !!way && much > 0;
       if (glassy && !run.length && !lives) {        // what was going on is laid down first, as for a film
         front.copy(rig.quaternion).invert();       // a mirror faces whoever looks in it, however the body was turned
