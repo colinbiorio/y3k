@@ -12,12 +12,13 @@
 // named in `odd`, and the rest stands.
 import { exprGlsl, exprValue, flashes, readExpr } from './holo.mjs';
 import { readMade } from './make.mjs';
+import { readSound, settled } from './holo-sound.mjs';
 
 export const PLACE_MAX_TEXT = 9000;
-export const PLACE_MAX_THINGS = 16, PLACE_MAX_MANY = 400, PLACE_MAX_LAMPS = 4, PLACE_MAX_PAINTS = 8, PLACE_MAX_PARTS = 24;
+export const PLACE_MAX_THINGS = 16, PLACE_MAX_MANY = 400, PLACE_MAX_LAMPS = 4, PLACE_MAX_PAINTS = 8, PLACE_MAX_PARTS = 24, PLACE_MAX_SOUNDS = 5;
 export const WEATHERS = ['snow', 'rain', 'embers', 'petals', 'leaves', 'dust', 'fireflies', 'bubbles', 'ash'];
 const WEATHER_COLOR = { snow: '#eef4ff', rain: '#a9bccb', embers: '#ff8a3a', petals: '#ffc4d8', leaves: '#d9793a', dust: '#d8c8a8', fireflies: '#d8ff8a', bubbles: '#bfeaf5', ash: '#9a948f' };
-const HEAD = new RegExp(`^(place|sky|sun|moon|stars|clouds|aurora|fog|land|sea|go|eye|lamp|lightning|thing|many|${WEATHERS.join('|')})\\b\\s*[:=]?\\s*(.*)$`, 'i');
+const HEAD = new RegExp(`^(place|sky|sun|moon|stars|clouds|aurora|fog|mist|land|sea|go|eye|lamp|lightning|sound|thing|many|${WEATHERS.join('|')})\\b\\s*[:=]?\\s*(.*)$`, 'i');
 
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const fin = (v, d) => (Number.isFinite(+v) ? +v : d);
@@ -56,7 +57,7 @@ const after = (w, word, k = 1) => { const i = w.indexOf(word); if (i < 0) return
 
 /** Read a place. null when there is nothing of one in it. */
 export function readPlace(text, { colorOf } = {}) {
-  const p = { title: '', sky: null, sun: null, moon: null, stars: 0, clouds: null, aurora: null, paints: [], fog: null, land: null, sea: null, go: null, eye: null, weather: {}, lamps: [], lightning: 0, things: [], odd: [] };
+  const p = { title: '', sky: null, sun: null, moon: null, stars: 0, clouds: null, aurora: null, paints: [], fog: null, mist: null, land: null, sea: null, go: null, eye: null, weather: {}, lamps: [], lightning: 0, things: [], sounds: null, odd: [] };
   let on = null, cost = { nodes: 0, noise: 0 }, found = 0, many = 0;
   const color = (s) => long(colorOf(String(s).trim().toLowerCase()));
   for (const raw of String(text || '').slice(0, PLACE_MAX_TEXT).split(/\n|;/)) {
@@ -83,6 +84,7 @@ export function readPlace(text, { colorOf } = {}) {
         else if (kind === 'stars') p.stars = clampN(fin(b.n[0], 0.6), 0, 1);
         else if (kind === 'clouds') p.clouds = { n: clampN(fin(b.n[0], 0.5), 0, 1), c: b.c[0] || '#c8ccd8', v: clampN(fin(b.n[1], 0.3), 0, 4) };
         else if (kind === 'aurora') p.aurora = { n: clampN(fin(b.n[0], 0.6), 0, 1), c: b.c[0] || '#6dffb8', c2: b.c[1] || b.c[0] || '#8a6dff' };
+        else if (kind === 'mist') p.mist = /^(none|off|gone)$/i.test(rest) ? null : { n: clampN(fin(b.n[0], 0.5), 0, 1), y: clampN(fin(b.n[1], -1.5), -30, 40), c: b.c[0] || null };
         else if (kind === 'fog') p.fog = { n: clampN(fin(b.n[0], 0.3), 0, 1), c: b.c[0] || null };
         else if (kind === 'sea') p.sea = /^(none|off|gone)$/i.test(rest) ? null : { c: b.c[0] || '#12384a', y: clampN(fin(b.n[0], -2), -30, 20), swell: clampN(fin(b.n[1], 0.3), 0, 3) };
         else if (kind === 'land') {
@@ -91,7 +93,11 @@ export function readPlace(text, { colorOf } = {}) {
         } else if (kind === 'go') p.go = [clampN(fin(b.n[0], 0), -12, 12), clampN(fin(b.n[1], b.n.length === 1 ? 0 : -1), -12, 12)];
         else if (kind === 'eye') on = p.eye = { kind, turn: null, tilt: null, rise: null, x: null, z: null, src: [] };
         else if (kind === 'lamp') { if (b.n.length < 3) throw new Odd('a lamp needs a place'); if (p.lamps.length >= PLACE_MAX_LAMPS) throw new Odd(`more than ${PLACE_MAX_LAMPS} lamps`); p.lamps.push({ at: b.n.slice(0, 3).map((v) => clampN(v, -90, 90)), reach: clampN(fin(b.n[3], 8), 1, 60), c: b.c[0] || '#ffd9a0' }); }
-        else if (kind === 'lightning') p.lightning = clampN(fin(b.n[0], 0.4), 0, 1);
+        else if (kind === 'sound') {
+          p.sounds ||= []; if (/^(none|off|gone)$/i.test(rest)) { p.sounds = []; continue; }
+          const s = readSound(rest); if (s.odd) throw new Odd(s.odd); if (p.sounds.length >= PLACE_MAX_SOUNDS) throw new Odd(`more than ${PLACE_MAX_SOUNDS} sounds`);
+          p.sounds.push(settled(s));
+        } else if (kind === 'lightning') p.lightning = clampN(fin(b.n[0], 0.4), 0, 1);
         else if (kind === 'thing' || kind === 'many') {
           if (p.things.length >= PLACE_MAX_THINGS) throw new Odd(`more than ${PLACE_MAX_THINGS} kinds of thing`);
           const name = words((/^[a-z][\w-]*/i.exec(rest) || ['thing'])[0], 24).toLowerCase(), w = bits(rest.slice(name.length), colorOf).w;
@@ -172,6 +178,22 @@ export function landUp(land, x, z, t = 0) {
   return Math.abs(h) < 200 ? clampN(h, -40, 60) : -2;
 }
 
+/**
+ * What is heard there. What it wrote, when it wrote any; or what the place itself would sound like, from what is in it:
+ * a place that was made before there was sound has some too. `sound none` is silence.
+ */
+export function placeSounds(p) {
+  if (!p) return []; if (p.sounds) return p.sounds;
+  const out = [], add = (line) => { if (out.length < 3) out.push(settled(readSound(line))); }, w = p.weather, day = p.sun && p.sun.h > 2;
+  if (w.rain) add(w.rain.n > 0.5 ? 'rain' : 'rain soft');
+  if (p.sea && p.sea.swell > 0.08) add(p.sea.swell > 0.9 ? 'sea' : p.sea.swell > 0.3 ? 'sea soft' : 'sea quiet');
+  if (w.embers) add('fire soft');
+  if ((p.go && Math.hypot(...p.go) > 1) || w.snow || w.ash) add(w.snow?.n > 0.6 || Math.hypot(...(p.go || [0])) > 5 ? 'wind soft' : 'wind quiet');
+  if (w.fireflies) add('crickets quiet');
+  if (day && !w.rain && !w.snow && (w.petals || w.leaves)) add('birds quiet');
+  return out;
+}
+
 /** The lines of a place as blocks, each with what it is: `sky`, `snow`, `land`, `thing lighthouse`, `paint`… */
 function blocks(text) {
   const out = []; let last = null;
@@ -179,7 +201,7 @@ function blocks(text) {
     const line = raw.trimEnd(); if (!line.trim() || /^\s*```/.test(line)) continue;
     const m = HEAD.exec(line.trim()), paint = /^\s*(paint|light)\s/i.test(line);
     if (m && !/^[a-z]+\s*[-+*]?=\s/i.test(line.trim())) {
-      const k = m[1].toLowerCase(), key = k === 'thing' || k === 'many' ? 'thing ' + (/^[a-z][\w-]*/i.exec(m[2]) || [''])[0].toLowerCase() : k === 'lamp' ? 'lamp' : k;
+      const k = m[1].toLowerCase(), key = k === 'thing' || k === 'many' ? 'thing ' + (/^[a-z][\w-]*/i.exec(m[2]) || [''])[0].toLowerCase() : k;
       out.push(last = { key, lines: [line.trim()], rest: m[2] });
     } else if (paint && last?.key !== 'land') out.push(last = { key: 'paint', lines: [line.trim()], rest: line });
     else if (last) last.lines.push('  ' + line.trim());
@@ -192,7 +214,7 @@ export function placeWith(text, change) {
   for (const b of now) {
     // a thing set down somewhere else, with nothing said of what it is built of: the one that is there, moved
     if (b.key.startsWith('thing ') && b.lines.length === 1) { const o = all.find((v) => v.key === b.key); if (o && !/\b(none|off|gone)\s*$/i.test(b.lines[0])) { o.lines = [b.lines[0], ...o.lines.slice(1)]; continue; } }
-    const many = b.key === 'lamp' || b.key === 'paint', gone = /\b(none|off|gone)\s*$/i.test(b.lines[0]) && b.lines.length === 1;
+    const many = b.key === 'lamp' || b.key === 'paint' || b.key === 'sound', gone = b.key !== 'sound' && /\b(none|off|gone)\s*$/i.test(b.lines[0]) && b.lines.length === 1;   // silence is written down: with no such line it has the sounds of what is in it
     if (gone || !many || !fresh.has(b.key)) { const i = all.findIndex((o) => o.key === b.key); all = all.filter((o) => o.key !== b.key); fresh.add(b.key); if (!gone) all.splice(i < 0 ? all.length : i, 0, b); }
     else all.push(b);
   }
@@ -201,7 +223,7 @@ export function placeWith(text, change) {
 /** Is this a change to a place, in its own words, or a wish for one? */
 export function isChange(said) {
   const lines = String(said || '').split(/\n|;/).map((s) => s.trim()).filter(Boolean);
-  return lines.length > 0 && lines.every((l) => /^(paint|light)\s.+\s(by|where)\s/i.test(l) || (HEAD.test(l) && !/^place\b/i.test(l) && /[\d#=]|\b(none|off|gone)$/i.test(l)));
+  return lines.length > 0 && lines.every((l) => /^(paint|light)\s.+\s(by|where)\s/i.test(l) || (/^sound\s/i.test(l) && !/\s(none|off|gone)$/i.test(l) && !readSound(l.slice(6)).odd) || (HEAD.test(l) && !/^place\b/i.test(l) && /[\d#=]|\b(none|off|gone)$/i.test(l)));
 }
 /** How much of it is whole, while it is still being written: up to the start of the block that is being written now. */
 export function placeWhole(text) {

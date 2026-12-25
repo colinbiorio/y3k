@@ -38,7 +38,7 @@ import * as THREE from 'three';
 
 // The list itself lives in rooms.mjs, where the kommand grammar can read it.
 import { ENVIRONMENTS } from './rooms.mjs';
-import { createPlaceStage, glareOf } from './place-stage.js';
+import { createPlaceStage } from './place-stage.js';
 export { ENVIRONMENTS };
 // The sand plate's maths: the figure's ladder of modes and what a voice does to them.
 import { LADDER, RUNGS, modeAt, agitationOf, rungOf, idleRung, cadence, QUIET } from './plate.mjs';
@@ -2615,8 +2615,25 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     }
   }
 
+  // THE PLACE AS IT STANDS, WITHOUT THE BODY IN IT: what its AI looks at to mend what it made (src/places.js), and
+  // the card in Settings. The eye is the page's own, held as wide as asked. → a JPEG data URL, or null.
+  function picture(w = 640, h = 400) {
+    if (!renderer || !camera) return null;
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), cam = camera.clone(), orb = getOrb ? getOrb() : null, was = orb?.visible, to = renderer.getRenderTarget();
+    try {
+      cam.aspect = w / h; cam.updateProjectionMatrix(); if (orb) orb.visible = false;
+      renderer.setRenderTarget(rt); renderer.render(scene, cam);
+      const buf = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h), G = gammaTable();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((h - 1 - y) * w + x) * 4, d = (y * w + x) * 4; for (let k = 0; k < 3; k++) img.data[d + k] = G[buf[s + k]]; img.data[d + 3] = 255; }
+      ctx.putImageData(img, 0, 0); return cv.toDataURL('image/jpeg', 0.82);
+    } catch (err) { console.warn('[environments] no picture:', err?.message || err); return null; }
+    finally { renderer.setRenderTarget(to); if (orb) orb.visible = was; rt.dispose(); }
+  }
+
   const api = {
     list: ENVIRONMENTS,
+    picture,
     thumbnails,
     thumbnailsAsync,
     get current() { return current; },
@@ -2640,7 +2657,7 @@ export function createEnvironments({ scene, renderer, camera = null, getOrb, roo
     },
     get placeMoving() { return !!ownWorld && active === ownWorld && ownWorld.stage.moving; },
     /** The body's own light, which falls on what stands near it. */
-    glare() { return ownWorld && active === ownWorld ? glareOf(ownWorld.stage.place) : 0; },   // the body's glow asks (body.js bloom)
+    glare() { return ownWorld && active === ownWorld ? ownWorld.stage.glare : 0; }, get place() { return ownWorld && active === ownWorld ? ownWorld.stage.place : null; }, houseLights(film) { if (ownWorld) ownWorld.stage.house(film); },   // the body's glow asks (body.js bloom)
     glow(c) { if (ownWorld) ownWorld.stage.glow(c); },
     // The orb's own glow is the only light in the room; out here the sky carries
     // its own brightness, so the Room slider drives both.
