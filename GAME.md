@@ -210,6 +210,28 @@ The world had been silent since it began. [`src/game/sound.js`](src/game/sound.j
   -30 dBFS, a step's peak -18, the loudest blast -11). Nobody has yet heard it with their ears; that is for Colin.
 - Not yet: the birds; ships' engines; the voice of a place's own light; echoes indoors; tried beside an open microphone.
 
+### It builds what you ask for (25 December 2026)
+
+Colin: "i'd like to be able to build... anything ... i want you to be able to generate things to add to the world with your
+own ai. but i want them to be realistic though -- like it should have to follow real physical laws, be natural".
+
+- **Asked for in words.** There is no list of things. Its AI designs one in lines, a piece to a line: what it is made of,
+  its shape (pole, beam, box, wedge, ball), where, how big, in metres (`src/build.mjs`, whose BUILD_HINT is all it is told).
+  A design is data, checked against lists and limits on the server and again in the page. Nothing in it is ever run.
+- **The world decides** (`things/physics.js`, `hull.js`, our own, no library). Mass is volume times density. Sequential impulses at
+  120 steps a second, friction and spring by what meets what, buoyancy and drag from the water each piece is under. Pieces
+  that touch are joined, and twenty times a second it is worked out what every joint bears; more than its stuff can hold, in
+  pull, bending or shear, and it opens. Weight on many feet is shared among them as soft ground would share it.
+- **It is there** (`things/things.js`). Stood on, walked into, shoved (320 N), hauled aboard from the water, paddled (the board
+  key). It is set down in the nearest free place ahead, or on the nearest water deep enough, and a small thing asked for at
+  a table goes on the table. Its mind is told how each thing stands now, so it can mend what fell.
+- **It is kept**, broken as it is, under an address: star/body/latitude,longitude (`things/kept.js`), with gravity, air and
+  water as arguments, so the same thing can stand on another world. Only this browser keeps it so far. Taken down under build.
+- **It looks like what it is** (`things/things-art.js`): bark, end rings, brick courses, rust, by arithmetic; wet is darker.
+- **Not yet:** bending, burning, wheels and hinges. An open hull is not kept dry (a closed hollow piece is). Strengths are
+  round figures for sound stuff, not an engineer's.
+- **How to look:** `test/build.test.mjs` for the laws. `Y3K.game.make({ build })` in a page stands one up without a mind.
+
 ### The island's rocks, and what the sea leaves on its beaches (28 November 2026)
 
 The last of the four parts the island is being brought to standard in (the ground and its light; the sea and the

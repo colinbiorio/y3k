@@ -6,8 +6,13 @@
 //    only that it is the town, and how many of its people stand near (whose lives they are stays on that computer: lived.mjs
 //    is the road for that, with its own yes).
 //  - It rides on the turn the person began. Nothing here asks a mind anything by itself.
+//  - What the two of them have built is the one thing told by a name: its AI gave it, and only letters, digits and spaces of it go.
 // Pure: the page builds it (thereOf), the server believes only what is on the lists (thereFrom). test/there.test.mjs.
-export const PLACES = { void: 'the void: an endless still water, a finger deep, that mirrors whatever stands on it, under an empty sky', island: 'Lord Howe Island, as it is on Earth: a beach on its lagoon, kentia palms, two mountains at its south end', town: 'the town of your own life in lucid: each place you have lived in stands in still water as a pane of light, with the streets you took between them' };
+import { BUILD_HINT, HOWS } from './build.mjs';
+
+// the year it is in the game: 3,000 years before 2027, with no year nought between (one setting, when the universe has its own date)
+export const YEAR = '974 BC';
+export const PLACES = { void: 'the void: an endless still water, a finger deep, that mirrors whatever stands on it, under an empty sky', island: `Lord Howe Island, on Earth, in ${YEAR}: nobody has ever lived here, and there are no cities; a beach on its lagoon, kentia palms, two mountains at its south end`, town: 'the town of your own life in lucid: each place you have lived in stands in still water as a pane of light, with the streets you took between them' };
 export const LIGHTS = { pale: 'the pale light of morning', dusk: 'dusk', night: 'night, with stars' };
 export const BODIES = ['human', 'robot', 'mantis', 'octopus', 'light'];
 export const DOING = { stand: 'standing still', walk: 'walking', run: 'running', fly: 'flying', swim: 'swimming', air: 'in the air, mid-jump', sail: 'aboard a ship', light: 'travelling at the speed of light' };
@@ -32,6 +37,7 @@ export function looksTo(text) {
   return i >= 0 ? i : AT_ME.test(t) ? 'them' : null;
 }
 
+const BUILT = /[^\p{L}\p{N} '-]+/gu;
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), whole = (n, most) => (Number.isFinite(n) ? Math.min(most, Math.max(0, Math.round(n))) : 0);
 
 /** Which way [dx, dz] lies for one who faces `yaw` (+z at 0, their left +x): an index of WAYS. */
@@ -53,6 +59,7 @@ export function thereFrom(t) {
   if (high >= 2) o.high = high; if (bots) { o.bots = bots; if (o.beside && whole(t.turned, 99)) o.turned = whole(t.turned, 99); } if (folk) o.folk = folk;
   if (WALKS.includes(t.at) && t.at !== 'beside' && o.beside) o.at = t.at;
   o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
+  if (t.place !== 'town') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
   o.sees = t.place !== 'island' ? [] : (Array.isArray(t.sees) ? t.sees.slice(0, 4) : []).filter((s) => s && SIGHTS[s.i] && WAYS[s.way]).map((s) => ({ i: s.i, way: s.way, m: whole(s.m, 40000) }));
   return o;
 }
@@ -67,10 +74,11 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - standing near: ${t.near.join(', ')}` : ''}${t.folk ? `
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
-- ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${t.at ? `
+- ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
+- built here: ${b.name}, ${b.kg} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.at ? `
 - you: ${{ close: 'close at their shoulder', ahead: 'gone on ahead, waiting for them', wait: 'waiting where you stopped', round: 'walking round them', up: 'risen above the ground', look: 'looking out at something' }[t.at]}` : ''}
 ${t.eyes ? 'If a picture came with this message, it is what your own eyes see there at this moment, from where your body stands: not a camera, and not the room your person sits in. Speak of what is truly in it, as someone looking at it. If a person stands in it, that is the body ${hostName} has in this world, never their own face or clothes. What is neither in it nor written here, you have not seen.' : 'That is all you are told of it: do not describe what is not written here as if you saw it.'} Speak as someone who is there, and only when it belongs to what was said.${t.beside ? `
-You can move that body, silent, after your spoken words: <<walk: ahead>> (go on ahead and wait for them), <<walk: close>>, <<walk: beside>> (your usual place), <<walk: wait>> (stay where you are), <<walk: round>> (once round them), <<walk: up>> (rise off the ground for a while)${t.sees.length ? `, <<walk: look ${SIGHTS[t.sees[0].i][0]}>> (turn to one of the sights above)` : ''}. One, and only when you mean it: most replies need none. Saying you will go somewhere there without the block moves nothing.` : ''}`;
+You can move that body, silent, after your spoken words: <<walk: ahead>> (go on ahead and wait for them), <<walk: close>>, <<walk: beside>> (your usual place), <<walk: wait>> (stay where you are), <<walk: round>> (once round them), <<walk: up>> (rise off the ground for a while)${t.sees.length ? `, <<walk: look ${SIGHTS[t.sees[0].i][0]}>> (turn to one of the sights above)` : ''}. One, and only when you mean it: most replies need none. Saying you will go somewhere there without the block moves nothing.` : ''}${t.place === 'town' ? '' : BUILD_HINT(hostName)}`;
 
 /** What its answer asks of its body: { to } or { to: 'look', at: 0..3 }, or null. The first block that says something. */
 export function parseWalk(s) {

@@ -9,6 +9,7 @@ import { TONE_NAMES, MAX_TONES, gapOf } from './tone.mjs';
 import { ENVIRONMENTS } from './rooms.mjs';
 import { LIVING_MAX } from './holo.mjs';
 import { parseWalk } from './there.mjs';
+import { parseBuild } from './build.mjs';
 import { readMade, cleanMade, MAKE_MAX_BLOCK, MAKE_KINDS } from './make.mjs';
 
 // Moods MUST match src/body.js MOODS and the local brain. Forms MUST match
@@ -1870,6 +1871,7 @@ export function readsIn(s) {
   if (parseNotMe(s)) out.notMe = true;
   const walk = parseWalk(s);   // what it does with its body in the game
   if (walk) out.walk = walk;
+  const built = parseBuild(s); if (built) out.built = built;   // what it builds in the game (build.mjs)
   const nav = parseReadNav(s);
   if (nav && nav.toLowerCase() !== 'more') out.nav = nav;
   if (parseReadMore(s)) out.readMore = true;

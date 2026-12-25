@@ -28,6 +28,7 @@ import { heardFrom, HEARD_HINT } from './src/address.mjs';
 import { clipFrom } from './src/sound.mjs';
 import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
 import { thereFrom, THERE_HINT, parseWalk } from './src/there.mjs';
+import { parseBuild } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
 import { ENVIRONMENTS } from './src/rooms.mjs';
 // The rooms by name, for the lesson (SYSTEM, below) — from the list itself, so
@@ -1387,6 +1388,7 @@ function replyFrom(text, paint) {
   const wait = parseWait(text); // when it means to come back by itself (reachedFor, WAIT_HINT)
   if (wait) out.wait = wait;
   const walk = parseWalk(text); if (walk) out.walk = walk;   // what it does with its body in the game (reachedFor, there.mjs)
+  const built = parseBuild(text); if (built) out.built = built;   // what it builds there (reachedFor, build.mjs)
   const holo = parseHoloAsk(text); // something to compose, or play again (reachedFor, holograms.mjs HOLO_HINT)
   if (holo) out.holo = holo;
   const named = parseName(text); // what its person calls it now (reachedFor, NAME_HINT)
@@ -1491,6 +1493,7 @@ function reachedFor(out, { held = false, hands = null, wait = null, holo = false
   if (wait && out?.wait) o.wait = out.wait;   // as tags.mjs parseWait gives it
   if (holo && out?.holo) o.holo = out.holo;   // as tags.mjs parseHoloAsk gives it
   if (there?.beside && out?.walk) o.walk = out.walk;   // what it does with its body in the game (there.mjs parseWalk)
+  if (there && there.place !== 'town' && out?.built) o.built = out.built;   // what it builds there (build.mjs parseBuild)
   if (naming && typeof out?.name === 'string') o.name = out.name;   // a name its person gave it (src/naming.mjs)
   return o;
 }

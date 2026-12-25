@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-24** (latest) — **One switch for the sound of the world** (`src/heard.mjs`). The game's sound and a place's are
+- **2026-12-25** (latest) — **Ask for anything, and it is built** (`src/build.mjs`, `src/game/things/`; GAME.md "It builds
+  what you ask for"). In the void and on the island, the person's AI designs a thing piece by piece (`<<build: …>>`: a
+  shape, a size, one of 35 materials) and the world decides the rest: it weighs what that stuff weighs, falls, rests, floats
+  or sinks, topples, and breaks at a joint asked for too much. It can be stood on, walked into, shoved, hauled aboard from
+  the water and paddled. What stands is there on the next visit (this browser keeps it). A design is data, held to lists
+  and limits, never code. Tried with real Claudes: a raft, a house, a bridge, Stonehenge. Tests: `test/build.test.mjs`.
+- **2026-12-24** — **One switch for the sound of the world** (`src/heard.mjs`). The game's sound and a place's are
   turned off together, from the game's controls or from Settings, Room.
 - **2026-12-24** — **The game is heard** (`src/game/sound.js`; GAME.md). The sea, louder the nearer it is; the wind,
   with height and speed; steps on sand, floor and water; crickets on the island at night; and every weapon and bot. A shot
