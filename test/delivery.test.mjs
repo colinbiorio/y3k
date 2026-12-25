@@ -19,7 +19,7 @@ import { request } from 'node:http';
 import { createHash } from 'node:crypto';
 import { brotliDecompressSync, gunzipSync, brotliCompressSync } from 'node:zlib';
 import {
-  negotiate, notModified, staticImports, maskSource, resolveSpecifier, moduleEntries, injectPreloads,
+  negotiate, notModified, staticImports, maskSource, resolveSpecifier, moduleEntries, injectPreloads, namedPage,
   describe, encoded, cached, settled, etagOf, tagFor, POLISH_MAX, light,
 } from '../delivery.mjs';
 import { inlineScriptHashes } from '../security.mjs';
@@ -284,7 +284,7 @@ try {
 
   const page = await raw('/', { 'accept-encoding': 'br' });
   const html = decode(page).toString('utf8');
-  const links = [...html.matchAll(/<link rel="(?:modulepreload|y3k-later)" href="([^"]+)" \/>/g)].map((m) => m[1]);
+  const named = [...html.matchAll(/<link rel="(?:modulepreload|y3k-later)" href="([^"]+)" \/>/g)].map((m) => m[1]), links = named.map((l) => l.replace(/\?.*/, ''));
   const atOnce = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)" \/>/g)].map((m) => m[1]);
 
   await ok('index.html lists its whole static module graph, once each, in the head', () => {
@@ -321,13 +321,19 @@ try {
     }
   });
 
-  await ok('the page\'s content policy still hashes the file\'s own importmap', () => {
-    const disk = readFileSync(join(ROOT, 'index.html'), 'utf8');
-    const body = disk.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1];
-    const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
+  await ok('a second visit asks only for what changed: each file goes by what is in it, and by that name it is kept', async () => {
+    const map = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+    for (const l of named) if (!l.startsWith('/src/vendor/')) { assert.match(l, /\?v=[0-9a-f]{8}$/, l); assert.equal(map[l.replace(/\?.*/, '')], l, 'asked for early and imported by one name, or it would come twice'); }
+    assert.ok(map['/src/game/view.js'] && map['/src/code/code-view.js'], 'what comes later is named too'); assert.equal(map.three, THREE); assert.ok(!Object.keys(map).some((k) => k.startsWith('/src/vendor/')));
+    for (const p of [map['/src/main.js'], html.match(/href="(\/styles\.css\?v=\w+)"/)[1], html.match(/src="(\/src\/boot-gfx\.js\?v=\w+)"/)[1]]) assert.match((await raw(p, { 'accept-encoding': 'br' })).headers['cache-control'], /immutable/, p);
+    for (const p of ['/src/main.js', '/src/main.js?v=00000000', '/src/main.js?v=', '/?v=00000000']) assert.equal((await raw(p)).headers['cache-control'], 'no-cache', p + ' is asked about every time');
+    assert.equal(namedPage('<p>no map</p><script src="src/a.js"></script>', { '/src/a.js': 'aaaaaaaa' }), '<p>no map</p><script src="src/a.js"></script>', 'without a map nothing is renamed');
+  });
+
+  await ok('the page\'s content policy hashes the importmap it goes out with', () => {
+    const body = html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1], hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
     assert.ok(page.headers['content-security-policy'].includes(hash), 'the enforced policy carries the page\'s own hash');
     assert.equal(page.headers['content-security-policy-report-only'], undefined, 'and no report-only beside it');
-    assert.deepEqual(inlineScriptHashes(html), inlineScriptHashes(disk));
   });
 
   await ok('the page\'s tag names its policy, so a policy change reaches a returning visitor', () => {

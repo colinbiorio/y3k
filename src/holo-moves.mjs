@@ -4,7 +4,7 @@
 // (holo.mjs), about the middle of the stage, where the body rests.
 // …and how a body lives with someone until its presence writes how it would rather (holo.mjs readLiving):
 // it comes nearer while they talk or type, turns something over while it thinks, brightens a little with its voice.
-export const FIRST_LIVING = 'lean = smooth(-3, 5, z0); z += 1.3*them*lean; y += .3*them*lean; x += .4*thinking*sin(y0*1.1 - t*2.6); z += .4*thinking*cos(y0*1.1 - t*2.6); glow = 1 + .2*voice; when quiet > 45: sigh';
+export const FIRST_LIVING = 'lean = smooth(-3, 5, z0); z += 1.3*them*lean; y += .3*them*lean; x += .4*thinking*sin(y0*1.1 - t*2.6); z += .4*thinking*cos(y0*1.1 - t*2.6); glow = 1 + .2*voice; when quiet > 45: sigh; when back > .5: lean';
 export const FIRST_MOVES = [
 `movement gasp 1.8s: shock, everything jumps back from the middle and holds
   k = smooth(0, .12, s)*(1 - smooth(.5, 1, s))

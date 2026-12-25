@@ -16,7 +16,7 @@ export const CODE = ['./stage.js', './plan.js', './land.js', './stone.js', './bu
 export const FIRST = (light) => ['ram.pack', 'first.webp', ...(light === 'night' ? ['light-out-fire.pack'] : [])];
 let asked = false;
 function ahead(light) {
-  if (!asked) { asked = true; for (const f of CODE) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = new URL(f, import.meta.url).href; document.head.append(l); } }
+  if (!asked) { asked = true; for (const f of CODE) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = import.meta.resolve ? import.meta.resolve(f) : new URL(f, import.meta.url).href; document.head.append(l); } }
   const file = (f) => { const p = fetch(new URL('./art/' + f, import.meta.url).href, { priority: 'low' }).then((r) => { if (!r.ok) throw new Error(`${f} did not arrive (${r.status})`); return r.arrayBuffer(); }); p.catch(() => {}); return p; };
   return { files: Object.fromEntries(FIRST(light).map((f) => [f, file(f)])), tables: tables() };
 }
